@@ -1,0 +1,78 @@
+Ploutus - 3.7.0a0.
+[2022-01-10 10:55:29.173652583] [info] Connect to MD server: tcp://180.168.146.187:10211
+[2022-01-10 10:55:29.198219694] [info] Server is connected - login (broker & user): 9999 & 193423
+[2022-01-10 10:55:29.204670354] [info] Loggin succeeds
+[2022-01-10 10:55:29.205830471] [info] Connect to TD server: tcp://180.168.146.187:10201
+------当前版本号 ：6.3.15_20190220 15:47:00 ------
+Authenticaion Starting
+Authenticaion Started
+[2022-01-10 10:55:29.227754082] [info] [TD]:  penetrate testing CTP Server is connected - login (broker & user): 9999 & 193423
+OnRspAuthenticate
+Authenticaion succeed, ErrorID=0x0000, ErrMsg=��ȷ
+
+[2022-01-10 10:55:29.260984663] [debug] OnRspUserLogin MaxOrderRef: 1
+[2022-01-10 10:55:29.260995845] [info] [TD]:  Loggin succeeds.
+[2022-01-10 10:55:29.261846975] [debug] [callback_pricer_t] subscribe contract = i2201
+[2022-01-10 10:55:29.261854747] [debug] [md_exchange_imp] subscribe contract i2201
+response: name: "i2201"
+is_accept: true
+
+response: contract: "i2201"
+timestamps {
+  exchange: 1641812071500000000
+  dataserver: 1641812130210416657
+}
+lastprice: 701.0
+volume: 80
+turnover: 5652550.0
+openinterest: 13362
+bid {
+  price: 701.0
+  volume: 1
+}
+bid {
+  price: 1.79769313486e+308
+  volume: 0
+}
+bid {
+  price: 1.79769313486e+308
+  volume: 0
+}
+bid {
+  price: 1.79769313486e+308
+  volume: 0
+}
+bid {
+  price: 1.79769313486e+308
+  volume: 0
+}
+ask {
+  price: 713.5
+  volume: 5
+}
+ask {
+  price: 1.79769313486e+308
+  volume: 0
+}
+ask {
+  price: 1.79769313486e+308
+  volume: 0
+}
+ask {
+  price: 1.79769313486e+308
+  volume: 0
+}
+ask {
+  price: 1.79769313486e+308
+  volume: 0
+}
+max_price: 770.0
+min_price: 630.0
+tradingday: "20220110"
+open_price: 700.5
+highest_price: 701.0
+lowest_price: 700.0
+
+[2022-01-10 10:55:30.205662847] [info] Send subscription of instrument size: 1
+[2022-01-10 10:55:30.209490256] [info] On submarketdate isLast true
+[2022-01-10 10:55:30.209512120] [info] Subscription of i2201 succeeded

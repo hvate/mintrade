@@ -1,0 +1,168 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="12.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{A8426B94-C659-4E7E-BBEE-594AA2D51652}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>c_mod</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v120</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v120</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <LinkIncremental>true</LinkIncremental>
+    <TargetName>c_mod</TargetName>
+    <CustomBuildAfterTargets>
+    </CustomBuildAfterTargets>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <LinkIncremental>false</LinkIncremental>
+    <TargetName>c_mod</TargetName>
+    <CustomBuildAfterTargets>
+    </CustomBuildAfterTargets>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <PrecompiledHeader>
+      </PrecompiledHeader>
+      <WarningLevel>Level3</WarningLevel>
+      <Optimization>Disabled</Optimization>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;C_MOD_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(SolutionDir);..\..\boost\include\boost-1_55</AdditionalIncludeDirectories>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalLibraryDirectories>..\..\boost\lib</AdditionalLibraryDirectories>
+    </Link>
+    <PostBuildEvent>
+      <Command>mkdir "$(TargetDir)$(SolutionName)"
+copy /Y "$(SolutionDir)$(ProjectName)\scripts\*.py" "$(TargetDir)$(SolutionName)"
+copy /Y "$(SolutionDir)ctp\lib\*.dll" "$(TargetDir)$(SolutionName)"
+copy /Y "$(SolutionDir)lts\lib\*.dll" "$(TargetDir)$(SolutionName)"
+copy /Y "$(SolutionDir)lts_l2\lib\*.dll" "$(TargetDir)$(SolutionName)"
+copy /Y "$(TargetDir)$(TargetName).dll" "$(TargetDir)$(SolutionName)"
+copy /Y "..\..\rabbitmq-c\bin\*.dll" "$(TargetDir)$(SolutionName)"
+copy /Y "..\..\openssl\bin\*.dll" "$(TargetDir)$(SolutionName)"</Command>
+    </PostBuildEvent>
+    <CustomBuildStep>
+      <Command>
+      </Command>
+      <Inputs>
+      </Inputs>
+    </CustomBuildStep>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <PrecompiledHeader>
+      </PrecompiledHeader>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;C_MOD_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(SolutionDir);..\..\boost\include\boost-1_55</AdditionalIncludeDirectories>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <AdditionalLibraryDirectories>..\..\boost\lib</AdditionalLibraryDirectories>
+    </Link>
+    <PostBuildEvent>
+      <Command>mkdir "$(TargetDir)$(SolutionName)"
+copy /Y "$(SolutionDir)$(ProjectName)\scripts\*.py" "$(TargetDir)$(SolutionName)"
+copy /Y "$(SolutionDir)ctp\lib\*.dll" "$(TargetDir)$(SolutionName)"
+copy /Y "$(SolutionDir)lts\lib\*.dll" "$(TargetDir)$(SolutionName)"
+copy /Y "$(SolutionDir)lts_l2\lib\*.dll" "$(TargetDir)$(SolutionName)"
+copy /Y "$(TargetDir)$(TargetName).dll" "$(TargetDir)$(SolutionName)"
+copy /Y "..\..\rabbitmq-c\bin\*.dll" "$(TargetDir)$(SolutionName)"
+copy /Y "..\..\openssl\bin\*.dll" "$(TargetDir)$(SolutionName)"</Command>
+    </PostBuildEvent>
+    <CustomBuildStep>
+      <Command>
+      </Command>
+      <Inputs>
+      </Inputs>
+    </CustomBuildStep>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="export.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="db.cpp" />
+    <ClCompile Include="log.cpp" />
+    <ClCompile Include="mkt.cpp" />
+    <ClCompile Include="prc.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <Library Include="..\ctp\lib\thostmduserapi.lib" />
+    <Library Include="..\ctp\lib\thosttraderapi.lib" />
+    <Library Include="..\lts\lib\securitymduserapi.lib" />
+    <Library Include="..\lts\lib\securityqueryapi.lib" />
+    <Library Include="..\lts\lib\securitytraderapi.lib" />
+    <Library Include="..\lts_l2\lib\L2mduserapi.lib" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\amqp\amqp.vcxproj">
+      <Project>{9e1aaf59-68b6-42c8-b583-d41697f6b375}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\ctp\ctp.vcxproj">
+      <Project>{e53ff39e-e3f0-44dc-9d93-6946f8ae7ce6}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\lts\lts.vcxproj">
+      <Project>{68e2a2bc-0567-480d-8b0c-289bb8ec4b98}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\lts_l2\lts_l2.vcxproj">
+      <Project>{eee85bc3-8097-4c31-9b17-27432752fd1b}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\ploutus\ploutus.vcxproj">
+      <Project>{780df522-f8b9-474e-8b3c-85e7222ae60f}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="scripts\c_mod.py" />
+    <None Include="scripts\db.py" />
+    <None Include="scripts\log.py" />
+    <None Include="scripts\mkt.py" />
+    <None Include="scripts\prc.py" />
+    <None Include="scripts\__init__.py" />
+    <None Include="setup.py" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

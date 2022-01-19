@@ -1,0 +1,11 @@
+package ploutus.protobuf;
+
+message signal_t {
+  required string name = 1;
+  required double value = 2;
+  required bool is_ready = 3 [default = false];
+  required fixed64 time = 4;
+  optional fixed64 local_time = 5;
+  optional string contract = 6;
+  optional signal_t more = 7;
+}

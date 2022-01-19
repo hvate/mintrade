@@ -1,0 +1,60 @@
+build/debug/md_exchange_t.d build/debug/md_exchange_t.o: \
+ md_exchange_t.cpp md_exchange_t.h ../ploutus/i/sender_i.h \
+ ../ploutus/i/receptor_i.h ../ploutus/i/../protobuf/msg_t.h \
+ ../ploutus/log/logger_t.h v0.1/include/MdApi.h \
+ v0.1/include/DFITCL2ApiDataType.h v0.1/include/BasicDataType.h \
+ ../ploutus/exchange/ftdc/md_exchange_imp_t.h \
+ ../ploutus/exchange/ftdc/../../time/calendar_time_t.h \
+ ../ploutus/exchange/ftdc/../../utils/dist_thread_pool.h \
+ ../ploutus/exchange/ftdc/../../utils/lf_thread_pool.h \
+ ../ploutus/exchange/ftdc/../../utils/container_monitor.h \
+ ../ploutus/exchange/ftdc/../../utils/obj_pool.h \
+ ../ploutus/exchange/ftdc/../../exchange/md_monitor_t.h \
+ ../ploutus/exchange/ftdc/../../exchange/../i/receptor_i.h \
+ ../ploutus/build/debug/protobuf/market_data_t.pb.h \
+ ../ploutus/exchange/ftdc/../../log/logger_t.h \
+ ../ploutus/exchange/ftdc/../../os/string_s.h \
+ ../ploutus/exchange/ftdc/../../protobuf/msg_t.h \
+ ../ploutus/build/debug/protobuf/subscription_t.pb.h
+
+md_exchange_t.h:
+
+../ploutus/i/sender_i.h:
+
+../ploutus/i/receptor_i.h:
+
+../ploutus/i/../protobuf/msg_t.h:
+
+../ploutus/log/logger_t.h:
+
+v0.1/include/MdApi.h:
+
+v0.1/include/DFITCL2ApiDataType.h:
+
+v0.1/include/BasicDataType.h:
+
+../ploutus/exchange/ftdc/md_exchange_imp_t.h:
+
+../ploutus/exchange/ftdc/../../time/calendar_time_t.h:
+
+../ploutus/exchange/ftdc/../../utils/dist_thread_pool.h:
+
+../ploutus/exchange/ftdc/../../utils/lf_thread_pool.h:
+
+../ploutus/exchange/ftdc/../../utils/container_monitor.h:
+
+../ploutus/exchange/ftdc/../../utils/obj_pool.h:
+
+../ploutus/exchange/ftdc/../../exchange/md_monitor_t.h:
+
+../ploutus/exchange/ftdc/../../exchange/../i/receptor_i.h:
+
+../ploutus/build/debug/protobuf/market_data_t.pb.h:
+
+../ploutus/exchange/ftdc/../../log/logger_t.h:
+
+../ploutus/exchange/ftdc/../../os/string_s.h:
+
+../ploutus/exchange/ftdc/../../protobuf/msg_t.h:
+
+../ploutus/build/debug/protobuf/subscription_t.pb.h:

@@ -1,0 +1,14 @@
+--- xtp_api_struct_common.h.orig	2017-04-11 23:42:57.797627832 +0800
++++ xtp_api_struct_common.h	2017-04-11 23:44:26.061627832 +0800
+@@ -27,9 +27,9 @@
+ typedef struct XTPRspInfoStruct
+ {
+ 	///´íÎó´úÂë
+-	int32_t	error_id;
++	int32_t	ErrorID;
+ 	///´íÎóÐÅÏ¢
+-	char	error_msg[XTP_ERR_MSG_LEN];
++	char	ErrorMsg[XTP_ERR_MSG_LEN];
+ } XTPRI;
+ 
+ #endif // !_XTP_API_STRUCT_COMMON_H_

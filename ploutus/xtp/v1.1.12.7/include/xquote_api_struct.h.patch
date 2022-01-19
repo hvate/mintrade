@@ -1,0 +1,77 @@
+--- xquote_api_struct.h.orig	2017-04-11 23:42:21.441627832 +0800
++++ xquote_api_struct.h	2017-04-11 23:49:07.957627832 +0800
+@@ -15,7 +15,7 @@
+     ///交易所代码
+     XTP_EXCHANGE_TYPE exchange_id;
+     ///合约代码（不包含交易所信息）例如"600000"，不带空格，以'\0'结尾
+-	char	ticker[XTP_TICKER_LEN];
++	char	InstrumentID[XTP_TICKER_LEN];
+ } XTPST;
+ 
+ 
+@@ -26,11 +26,11 @@
+     ///交易所代码
+     XTP_EXCHANGE_TYPE exchange_id;
+     ///合约代码（不包含交易所信息），不带空格，以'\0'结尾
+-    char	ticker[XTP_TICKER_LEN];
++    char	InstrumentID[XTP_TICKER_LEN];
+ 
+     // 股票等价格
+ 	///最新价
+-	double	last_price;
++	double	LastPrice;
+ 	///昨收盘
+ 	double	pre_close_price;
+ 	///今开盘
+@@ -46,16 +46,16 @@
+     ///昨持仓量（目前未填写）
+     double	pre_open_interest;
+     ///持仓量（目前未填写）
+-	double	open_interest;
++	double	OpenInterest;
+     ///上次结算价（目前未填写）
+     double	pre_settlement_price;
+     ///本次结算价（目前未填写）
+ 	double	settlement_price;
+ 
+ 	///涨停板价（目前未填写）
+-	double	upper_limit_price;
++	double	UpperLimitPrice;
+ 	///跌停板价（目前未填写）
+-	double	lower_limit_price;
++	double	LowerLimitPrice;
+ 	///昨虚实度（目前未填写）
+ 	double	pre_delta;
+ 	///今虚实度（目前未填写）
+@@ -66,21 +66,25 @@
+ 
+     // 量额数据
+     ///数量，为总成交量（单位股，与交易所一致）
+-    int32_t	qty;
++    int32_t	Volume;
+     ///成交金额，为总成交金额（单位元，与交易所一致）
+-    double	turnover;
++    double	Turnover;
+     ///当日均价=(turnover/qty)
+     double	avg_price;
+ 
+     // 买卖盘
+     ///十档申买价
+-    double bid[10];
++    double BidPrice1;
++    double bid[9];
+     ///十档申卖价
+-    double	ask[10];
++    double	AskPrice1;
++    double	ask[9];
+     ///十档申买量
+-    int32_t	bid_qty[10];
++    int32_t	BidVolume1;
++    int32_t	bid_qty[9];
+     ///十档申卖量
+-    int32_t	ask_qty[10];
++    int32_t	AskVolume1;
++    int32_t	ask_qty[9];
+ 
+     // 额外数据（以下数据目前未填写）
+     ///成交笔数

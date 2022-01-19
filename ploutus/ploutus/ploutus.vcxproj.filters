@@ -1,0 +1,444 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
+    </Filter>
+    <Filter Include="Resource Files">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="Header Files\fix">
+      <UniqueIdentifier>{bfd31610-5d99-43eb-9eef-aba49ee1ce99}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\fix\market_data">
+      <UniqueIdentifier>{62eb44ed-32ed-4c75-9fc8-9e76ff98cfa7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\fix">
+      <UniqueIdentifier>{fab95733-31a0-42c3-ab96-4101eba88e07}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\fix\types">
+      <UniqueIdentifier>{b7bdf171-efce-492a-9208-ced3ae8cfe44}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\fix\types">
+      <UniqueIdentifier>{2a943780-4735-4d92-80df-a94a949605a1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\fix\market_data">
+      <UniqueIdentifier>{90c83095-4463-49fd-a03c-be54256c8bd8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\i">
+      <UniqueIdentifier>{86972ad5-92de-4c34-9cd2-930fd5bdc34b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\ctp">
+      <UniqueIdentifier>{944d9154-8844-4e84-b3c5-539e5072e949}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\ctp">
+      <UniqueIdentifier>{74e0b9cd-68fa-4f17-b20b-85d38d079750}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\utils">
+      <UniqueIdentifier>{91a9b406-459d-4c7f-9737-bfc94519732d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\sim">
+      <UniqueIdentifier>{6c158a1c-ef04-426b-aab9-08c5cc5bd367}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\sim">
+      <UniqueIdentifier>{1af1f6eb-a604-44b7-8959-497256371b3b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\pricer">
+      <UniqueIdentifier>{30c9d572-48f1-459a-831f-0d9e8ba6522d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\pricer">
+      <UniqueIdentifier>{0b0fd378-6a75-47fc-a765-c5aa00ed1d67}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="ReadMe.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="stdafx.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="targetver.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\message_i.h">
+      <Filter>Header Files\fix</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\market_data\market_data_request_t.h">
+      <Filter>Header Files\fix\market_data</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\market_data\market_data_snapshot_full_refresh_t.h">
+      <Filter>Header Files\fix\market_data</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\basics.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\instrument_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\subscription_request_type_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\market_depth_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\instrmt_md_req_grp_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\md_req_grp_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\md_entry_type_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\msg_type_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\md_full_grp_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\utc_time_only_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\float_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\utc_date_only_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="i\receptor_i.h">
+      <Filter>Header Files\i</Filter>
+    </ClInclude>
+    <ClInclude Include="utils\container_monitor.h">
+      <Filter>Header Files\utils</Filter>
+    </ClInclude>
+    <ClInclude Include="utils\lf_thread_pool.h">
+      <Filter>Header Files\utils</Filter>
+    </ClInclude>
+    <ClInclude Include="sim\exchange_t.h">
+      <Filter>Header Files\sim</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\utc_timestamp_t.h">
+      <Filter>Header Files\fix\types</Filter>
+    </ClInclude>
+    <ClInclude Include="i\sender_i.h">
+      <Filter>Header Files\i</Filter>
+    </ClInclude>
+    <ClInclude Include="time\calendar_period_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="time\clock_period_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="time\clock_time_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="time\calendar_time_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="time\time_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="utils\range_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="time\duration_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="db\db_i.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="db\storage_i.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="db\journal_i.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="db\tier_i.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="db\entry_i.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="db\filesys\journal_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="db\filesys\storage_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="db\filesys\db_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="i\serializable_i.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="i\serializer_i.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pricer\tick_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="db\etype_i.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pricer\tick_dumper_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="exchange\md_monitor_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="os\fstream.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="os\timer_i.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pricer\bar_calc_i.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pricer\bar_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pricer\short_momentum\algorithm_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pricer\short_momentum\pricer_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pricer\day_bar_dumper_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\single_general_order_handling\new_order_single_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\single_general_order_handling\execution_report_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\ord_type_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\side_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\order_qty_data_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\time_in_force_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\position_effect_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\ord_status_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="fix\types\exec_type_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pricer\short_momentum\test_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="exchange\ftdc\td_exchange_imp_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pricer\broker_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="log\logger_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="utils\date_serializer_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="utils\line_serializer_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pricer\cond_trader_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="utils\csv_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="utils\stream_serializer_t.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="stdafx.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\message_i.cpp">
+      <Filter>Source Files\fix</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\md_entry_type_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\subscription_request_type_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\market_depth_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\msg_type_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\market_data\market_data_request_t.cpp">
+      <Filter>Source Files\fix\market_data</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\instrmt_md_req_grp_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\instrument_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\md_req_grp_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\md_full_grp_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\utc_time_only_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\float_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\utc_date_only_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\market_data\market_data_snapshot_full_refresh_t.cpp">
+      <Filter>Source Files\fix\market_data</Filter>
+    </ClCompile>
+    <ClCompile Include="sim\exchange_t.cpp">
+      <Filter>Source Files\sim</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\utc_timestamp_t.cpp">
+      <Filter>Source Files\fix\types</Filter>
+    </ClCompile>
+    <ClCompile Include="time\calendar_period_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="time\clock_period_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="time\clock_time_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="time\calendar_time_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="i\serializable_i.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="i\serializer_i.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="db\entry_i.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="db\db_i.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="db\journal_i.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="db\storage_i.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="db\filesys\journal_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pricer\tick_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="db\filesys\storage_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="db\filesys\db_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pricer\tick_dumper_t.cpp">
+      <Filter>Source Files\ctp</Filter>
+    </ClCompile>
+    <ClCompile Include="exchange\md_monitor_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="exchange\ftdc\md_exchange_imp_t.h">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="os\fstream.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="os\timer_i.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pricer\bar_calc_i.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pricer\bar_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pricer\short_momentum\algorithm_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pricer\short_momentum\pricer_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pricer\day_bar_dumper_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\single_general_order_handling\new_order_single_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\single_general_order_handling\execution_report_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\ord_type_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\side_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\order_qty_data_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\time_in_force_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\position_effect_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\ord_status_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="fix\types\exec_type_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pricer\short_momentum\test_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pricer\broker_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="log\logger_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="utils\date_serializer_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="utils\line_serializer_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pricer\cond_trader_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="utils\csv_t.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

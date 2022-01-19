@@ -1,0 +1,164 @@
+/*
+ * Copyrights (c) 2016 Zhenyu Wu
+ * All rights reserved.
+ */
+#include "channel_t.h"
+#include "die.h"
+#include <zmq.h>
+#include <vector>
+#include <boost/endian/conversion.hpp>
+
+using namespace zmq;
+using boost::endian::native_to_little_inplace;
+using boost::endian::little_to_native_inplace;
+
+static inline int _mode2zmq(channel_t::mode_t mode)
+{
+    switch(mode)
+    {
+        case channel_t::PUSHER:
+            return ZMQ_PUSH;
+        case channel_t::PULLER:
+            return ZMQ_PULL;
+        case channel_t::PUBLISHER:
+            return ZMQ_PUB;
+        case channel_t::SUBSCRIBER:
+            return ZMQ_SUB;
+        default:
+            assert(false);
+    };
+}
+
+channel_t::channel_t(const std::string & addr, mode_t mode, bool is_svr)
+    : channel_t(addr, _mode2zmq(mode), is_svr)
+{
+}
+
+static inline bool _is_recv(int type)
+{
+    return type == ZMQ_PULL || type == ZMQ_SUB;
+}
+
+static const size_t BUF_SIZE = UINT16_MAX;
+
+channel_t::channel_t(const std::string & addr, int type, bool is_svr)
+    : ctx_(die_on_nullptr(zmq_ctx_new(), "zmq_ctx_new")),
+      sock_(die_on_nullptr(zmq_socket(ctx_, type), "zmq_socket")),
+      buf_(_is_recv(type) ? new uint8_t[BUF_SIZE] : nullptr),
+      thread_(_is_recv(type) ? new std::thread(&channel_t::do_thread, this) : nullptr)
+{
+    if (is_svr)
+    {
+        assert(type != ZMQ_SUB);
+        die_on_error(
+                zmq_bind(
+                    sock_,
+                    addr.c_str()),
+                "server construct");
+    }
+    else
+    {
+        assert(type != ZMQ_PUB);
+        die_on_error(
+                zmq_connect(
+                    sock_,
+                    addr.c_str()),
+                "client construct");
+    }
+}
+
+channel_t::~channel_t()
+{
+    term();
+    if (sock_)
+    {
+        zmq_close(sock_);
+    }
+    zmq_ctx_destroy(ctx_);
+}
+
+void channel_t::term()
+{
+    if (thread_)
+    {
+        zmq_ctx_term(ctx_);
+        thread_->join();
+        thread_.reset();
+    }
+}
+
+void channel_t::send(const msg_t &msg, const void * buf, size_t len, bool more)
+{
+    uint32_t head = static_cast<uint32_t>(msg);
+    native_to_little_inplace(head);
+    send(&head, sizeof(head), true);
+    send(buf, len, more);
+}
+
+void channel_t::send(const void * buf, size_t len, bool more)
+{
+    zmq_send(sock_, buf, len, more ? ZMQ_SNDMORE : 0);
+}
+
+void channel_t::on_recv(const msg_t &, const void *, size_t)
+{
+    assert(false);
+}
+
+static inline void _construct_filvec(std::vector<uint8_t> &filvec, const msg_t &msg, const void *buf, size_t len)
+{
+    filvec.resize(sizeof(msg) + len);
+    uint32_t head = static_cast<uint32_t>(msg);
+    native_to_little_inplace(head);
+    memcpy(&filvec[0], &head, sizeof(head));
+    memcpy(&filvec[sizeof(head)], buf, len);
+}
+
+void channel_t::filter(const msg_t &msg, const void *buf, size_t len)
+{
+    std::vector<uint8_t> filvec;
+    _construct_filvec(filvec, msg, buf, len);
+    die_on_error(zmq_setsockopt(sock_, ZMQ_SUBSCRIBE, &filvec[0], filvec.size()), "filter()");
+}
+
+void channel_t::unfilter(const msg_t &msg, const void *buf, size_t len)
+{
+    std::vector<uint8_t> filvec;
+    _construct_filvec(filvec, msg, buf, len);
+    die_on_error(zmq_setsockopt(sock_, ZMQ_UNSUBSCRIBE, &filvec[0], filvec.size()), "unfilter()");
+}
+
+int channel_t::do_recv()
+{
+    int size = 0;
+    int more = 0;
+    auto more_size = sizeof(more);
+    do
+    {
+        int res = zmq_recv(sock_, &buf_[size], BUF_SIZE - size - 1, 0);
+        if (res <= 0)
+        {
+            return res;
+        }
+        size += res;
+        die_on_error(zmq_getsockopt(sock_, ZMQ_RCVMORE, &more, &more_size), "check more rcv");
+        assert(size < static_cast<int>(BUF_SIZE));
+    } while (more);
+    return size;
+}
+
+void channel_t::do_thread()
+{
+    auto size = do_recv();
+    while(size > 0)
+    {
+        uint32_t head;
+        memcpy(&head, buf_.get(), sizeof(head));
+        little_to_native_inplace(head);
+        on_recv(static_cast<msg_t>(head), &buf_[sizeof(head)], size - sizeof(head));
+        size = do_recv();
+    }
+    zmq_close(sock_);
+    sock_ = nullptr;
+}
+
