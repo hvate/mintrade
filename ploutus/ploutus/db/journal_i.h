@@ -19,18 +19,18 @@ namespace ploutus
         public:
             typedef std::shared_ptr<const etype_i> type_ptr_t;
             typedef std::shared_ptr<entry_i> entry_ptr_t;
+
         public:
             journal_i(type_ptr_t type);
             virtual ~journal_i() { }
             virtual bool append(entry_ptr_t) = 0;
             virtual std::vector<entry_ptr_t> tail(size_t n) const = 0;
             type_ptr_t type() const;
+
             template <typename E>
             std::vector<std::shared_ptr<E>> tail(size_t n) const
             {
-                static_assert(
-                    std::is_base_of<entry_i, E>::value,
-                    "E must be inherited from entry_i");
+                static_assert(std::is_base_of<entry_i, E>::value, "E must be inherited from entry_i");
                 std::vector<std::shared_ptr<E>> entries;
                 auto bases = tail(n);
                 for (auto base : bases)
@@ -39,9 +39,9 @@ namespace ploutus
                 }
                 return entries;
             }
-            bool is_time_stale(
-                const time::calendar_time_t & now,
-                const time::calendar_time_t & latest);
+
+            bool is_time_stale(const time::calendar_time_t & now, const time::calendar_time_t & latest);
+
         private:
             type_ptr_t type_;
         };

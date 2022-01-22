@@ -8,7 +8,6 @@
 
 using namespace ploutus::utils;
 using ploutus::conf::conf_t;
-using std::string;
 
 static const conf_t::json_t & _get_symbol_json(const std::string & symbol)
 {

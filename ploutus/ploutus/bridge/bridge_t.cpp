@@ -12,22 +12,14 @@
 #include "../exchange/td_sim_i.h"
 #include "../../protobuf/msg_t.h"
 
-#include <vector>
-#include <unordered_map>
-#include <cassert>
-#include <cmath>
-
 #include "../log/logger_t.h"
 
 using namespace ploutus::bridge;
 using ploutus::exchange::td_sim_i;
 using ploutus::trade::trade_server_t;
-using std::string;
-using std::shared_ptr;
 
-bridge_t::bridge_t(
-    std::shared_ptr<ploutus::exchange::td_sim_i> td):
-    td_(td)
+bridge_t::bridge_t(std::shared_ptr<ploutus::exchange::td_sim_i> td)
+    : td_(td)
 {
 }
 

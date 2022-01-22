@@ -18,9 +18,7 @@ namespace ploutus
 		class sender_i
 		{
 		public:
-			virtual void send(
-                protobuf::msg_t & req,
-                std::shared_ptr<receptor_i> receptor) = 0;
+			virtual void send(protobuf::msg_t & req, std::shared_ptr<receptor_i> receptor) = 0;
 			virtual ~sender_i() {}
 		};
 	}

@@ -11,13 +11,14 @@
 #include "../../signal/market_data_t.h"
 #include "protobuf/order_t.pb.h"
 
-#include <mutex>
-#include <memory>
 #include <boost/multi_index_container.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index/ordered_index.hpp>
+
 #include <map>
 #include <set>
+#include <mutex>
+#include <memory>
 #include <vector>
 #include <atomic>
 
@@ -27,9 +28,7 @@ namespace ploutus
     {
         namespace strategy
         {
-            class losswin_handler_t:
-                public i::receptor_wchain_i,
-                public std::enable_shared_from_this<losswin_handler_t>
+            class losswin_handler_t : public i::receptor_wchain_i, public std::enable_shared_from_this<losswin_handler_t>
             {
             private:
                 struct rid {};
@@ -49,6 +48,7 @@ namespace ploutus
                     std::vector<uint64_t> related_ids;
                     ploutus::protobuf::order_result_t result;
                 };
+
             public:
                 struct order_stat_t
                 {
@@ -60,16 +60,9 @@ namespace ploutus
                     double flat_qty;
                 };
 
-                losswin_handler_t(
-                        std::shared_ptr<order_handler_t> order_handler);
-
-                losswin_handler_t(
-                        std::shared_ptr<order_handler_t> order_handler,
-                        double multiplier);
-
-                static std::shared_ptr<losswin_handler_t> get_losswin(
-                        const std::string & key,
-                        std::shared_ptr<order_handler_t> order_handler);
+                losswin_handler_t(std::shared_ptr<order_handler_t> order_handler);
+                losswin_handler_t(std::shared_ptr<order_handler_t> order_handler, double multiplier);
+                static std::shared_ptr<losswin_handler_t> get_losswin(const std::string & key, std::shared_ptr<order_handler_t> order_handler);
 
                 ~losswin_handler_t(void);
                 losswin_handler_t(const losswin_handler_t &) = delete;
@@ -81,50 +74,23 @@ namespace ploutus
                 /**
                  * @return local id
                  */
-                uint64_t place_limit_order(
-                    uint64_t timestamp,
-                    int64_t volume,
-                    double target_px,
-                    double profit_px,
-                    double loss_px);
+                uint64_t place_limit_order(uint64_t timestamp, int64_t volume, double target_px, double profit_px, double loss_px);
 
-                uint64_t place_market_order(
-                    uint64_t timestamp,
-                    int64_t volume,
-                    double profit_px,
-                    double loss_px);
+                uint64_t place_market_order(uint64_t timestamp, int64_t volume, double profit_px, double loss_px);
 
                 /**
                  * Only need to do profit & loss orders
                  */
-                uint64_t place_win_order(
-                    uint64_t timestamp,
-                    int64_t volume,
-                    double filled_price,
-                    double profit_px,
-                    double loss_px);
+                uint64_t place_win_order(uint64_t timestamp, int64_t volume, double filled_price, double profit_px, double loss_px);
                 /**
                  * Only need to do loss orders
                  */
-                uint64_t place_loss_order(
-                    uint64_t timestamp,
-                    int64_t volume,
-                    double filled_px,
-                    double loss_px);
+                uint64_t place_loss_order(uint64_t timestamp, int64_t volume, double filled_px, double loss_px);
 
                 /**
                  * place a set of orders
                  */
-                void place_adjust_orders(
-                    uint64_t timestamp,
-                    int64_t volume,
-                    double target_px,
-                    double take_profit,
-                    double stop_loss,
-                    double ticksize,
-                    double (&adjust)[5],
-                    std::vector<uint64_t> & order_id,
-                    std::string & tag);
+                void place_adjust_orders(uint64_t timestamp, int64_t volume, double target_px, double take_profit, double stop_loss, double ticksize, double (&adjust)[5], std::vector<uint64_t> & order_id, std::string & tag);
                 void stop_order(uint64_t local_id);
                 void terminate(uint64_t ticks);
                 void log_order(uint64_t local_id, order_stat_t & stat);
@@ -134,12 +100,8 @@ namespace ploutus
                 virtual void recv(const ploutus::protobuf::msg_t & msg) override;
 
             private:
-                void place_profit(
-                        const record_t & base,
-                        int64_t volume);
-                void place_flat(
-                        const record_t & base,
-                        int64_t volume);
+                void place_profit(const record_t & base, int64_t volume);
+                void place_flat(const record_t & base, int64_t volume);
                 void place_terminate(void);
                 void stop_order_nolock(uint64_t local_id);
                 bool is_order_done(uint64_t local_id);
@@ -151,17 +113,13 @@ namespace ploutus
                 /**
                  * @return non new/accept trade result
                  */
-                bool handle_result(
-                        const ploutus::protobuf::order_result_t & result,
-                        ploutus::protobuf::order_result_t & local_result);
-                void handle_new_order(
-                        const ploutus::protobuf::order_result_t & result);
+                bool handle_result(const ploutus::protobuf::order_result_t & result, ploutus::protobuf::order_result_t & local_result);
+                void handle_new_order(const ploutus::protobuf::order_result_t & result);
                 /**
                  * @return if new order is made
                  */
-                bool handle_base_order(
-                        const ploutus::protobuf::order_result_t & result,
-                        ploutus::protobuf::order_result_t & local_result);
+                bool handle_base_order(const ploutus::protobuf::order_result_t & result, ploutus::protobuf::order_result_t & local_result);
+
             private:
                 std::mutex mutex_;
                 boost::multi_index_container<
@@ -171,9 +129,7 @@ namespace ploutus
                             boost::multi_index::tag<rid>,
                             BOOST_MULTI_INDEX_MEMBER(record_t, uint64_t, rid)>,
                         boost::multi_index::ordered_unique<
-                            boost::multi_index::tag<lid>,
-                            BOOST_MULTI_INDEX_MEMBER(record_t, uint64_t, lid)>>> records_;
-
+                            boost::multi_index::tag<lid>, BOOST_MULTI_INDEX_MEMBER(record_t, uint64_t, lid)>>> records_;
                 std::map<uint64_t, record_t> profits_, flats_;
                 std::map<uint64_t, int64_t> to_profits_, to_flats_;
                 std::set<uint64_t> to_places_;

@@ -14,21 +14,14 @@ namespace ploutus
         class tick_t : public db::entry_i
         {
         public:
-            tick_t(
-                const time::calendar_time_t & time
-                = time::calendar_time_t(),
-                const double & price = 0,
-                const uint64_t & volume = 0,
-                const double & bid_price = 0,
-                const uint64_t & bid_volume = 0,
-                const double & ask_price = 0,
-                const uint64_t & ask_volume = 0);
+            tick_t(const time::calendar_time_t & time = time::calendar_time_t(), const double & price = 0, const uint64_t & volume = 0, const double & bid_price = 0, const uint64_t & bid_volume = 0, const double & ask_price = 0, const uint64_t & ask_volume = 0);
             tick_t(const tick_t &) = default;
             tick_t & operator = (const tick_t &) = default;
             friend bool operator == (const tick_t & t1, const tick_t & t2);
         private:
             virtual void do_emit(i::serializer_i & s) const override;
             virtual void do_absorb(i::deserializer_i & d) override;
+
         private:
             double price_;
             uint64_t volume_;
@@ -48,22 +41,15 @@ namespace ploutus
         class oitick_t: public db::entry_i
         {
         public:
-            oitick_t(
-                const time::calendar_time_t & time
-                = time::calendar_time_t(),
-                const double & price = 0,
-                const uint64_t & volume = 0,
-                const double & bid_price = 0,
-                const uint64_t & bid_volume = 0,
-                const double & ask_price = 0,
-                const uint64_t & ask_volume = 0,
-                const uint64_t & open_interest = 0);
+            oitick_t(const time::calendar_time_t & time = time::calendar_time_t(), const double & price = 0, const uint64_t & volume = 0, const double & bid_price = 0, const uint64_t & bid_volume = 0, const double & ask_price = 0, const uint64_t & ask_volume = 0, const uint64_t & open_interest = 0);
             oitick_t(const oitick_t &) = default;
             oitick_t & operator = (const oitick_t &) = default;
             friend bool operator == (const oitick_t & t1, const oitick_t & t2);
+
         private:
             virtual void do_emit(i::serializer_i & s) const override;
             virtual void do_absorb(i::deserializer_i & d) override;
+
         private:
             double price_;
             uint64_t volume_;

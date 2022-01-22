@@ -29,31 +29,23 @@ using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::order_result_op_t;
 using ploutus::protobuf::msg_t;
 
-using std::string;
 using std::this_thread::sleep_for;
 using std::chrono::seconds;
-using std::shared_ptr;
-using std::unique_lock;
-using std::recursive_mutex;
-using std::map;
 
 static const char * const _LOG = "[TradeServer]: ";
 
-trade_server_t::trade_server_t(shared_ptr<sender_i> td, bool allow_close_today) :
-    td_(td)
+trade_server_t::trade_server_t(std::shared_ptr<sender_i> td, bool allow_close_today) 
+    : td_(td),
+      pm_(position_manage_t::new_position_manager(allow_close_today))
 {
-    logger_t::info("{} Initializing...", _LOG);
-
-    pm_ = position_manage_t::new_position_manager(allow_close_today);
     auto om = order_manage_t::new_order_manager(pm_);
     //auto sc = self_trade_checker_t::new_self_trade_checker(om);
     sm_ = strategy_manager_t::new_strategy_manager(om);
 }
 
-shared_ptr<trade_server_t> trade_server_t::new_trade_server(
-    shared_ptr<sender_i> td, bool allow_close_today)
+std::shared_ptr<trade_server_t> trade_server_t::new_trade_server(std::shared_ptr<sender_i> td, bool allow_close_today)
 {
-    return shared_ptr<trade_server_t>(new trade_server_t(td, allow_close_today));
+    return std::shared_ptr<trade_server_t>(new trade_server_t(td, allow_close_today));
 }
 
 trade_server_t::~trade_server_t()
@@ -75,7 +67,7 @@ void trade_server_t::init_query()
     td_->send(msg, shared_from_this());
 }
 
-void trade_server_t::send(protobuf::msg_t & msg, shared_ptr<receptor_i> receptor)
+void trade_server_t::send(protobuf::msg_t & msg, std::shared_ptr<receptor_i> receptor)
 {
     if (msg.type == protobuf::msg_t::ABT_ORD)
     {
@@ -195,44 +187,44 @@ void trade_server_t::recv(const protobuf::msg_t & msg)
 
 order_result_t & trade_server_t::get_result(const uint64_t id)
 {
-    unique_lock<recursive_mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     return id2result_[id];
 }
 
 void trade_server_t::del_result(const uint64_t id)
 {
-    unique_lock<recursive_mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     id2result_.erase(id);
 }
 
 bool trade_server_t::know_id(const uint64_t from_id)
 {
-    unique_lock<recursive_mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     return idmap_.find(from_id) != idmap_.end();
 }
 
 void trade_server_t::map_id(const uint64_t from_id, const uint64_t to_id)
 {
-    unique_lock<recursive_mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     idmap_[from_id] = to_id;
     ridmap_[to_id] = from_id;
 }
 
 uint64_t trade_server_t::get_id(const uint64_t from_id)
 {
-    unique_lock<recursive_mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     return idmap_[from_id];
 }
 
 uint64_t trade_server_t::rget_id(const uint64_t to_id)
 {
-    unique_lock<recursive_mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     return ridmap_[to_id];
 }
 
 void trade_server_t::clean_idmap(const uint64_t from_id)
 {
-    unique_lock<recursive_mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     if (know_id(from_id))
     {
         ridmap_.erase(idmap_[from_id]);

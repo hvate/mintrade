@@ -18,18 +18,13 @@ namespace ploutus
     {
         namespace strategy
         {
-            class test_place_order_t:
-                public ploutus::i::receptor_i,
-                public std::enable_shared_from_this<test_place_order_t>
+            class test_place_order_t : public ploutus::i::receptor_i, public std::enable_shared_from_this<test_place_order_t>
             {
             private:
-                test_place_order_t(
-                    std::shared_ptr<i::sender_i> trade_server,
-                    std::shared_ptr<i::sender_i> signal_server);
+                test_place_order_t(std::shared_ptr<i::sender_i> trade_server, std::shared_ptr<i::sender_i> signal_server);
+
             public:
-                static std::shared_ptr<test_place_order_t> new_test_place_order(
-                    std::shared_ptr<ploutus::i::sender_i> trade_server,
-                    std::shared_ptr<ploutus::i::sender_i> signal_server);
+                static std::shared_ptr<test_place_order_t> new_test_place_order(std::shared_ptr<ploutus::i::sender_i> trade_server, std::shared_ptr<ploutus::i::sender_i> signal_server);
 
                 ~test_place_order_t(void);
                 test_place_order_t(const test_place_order_t &) = delete;
@@ -37,10 +32,12 @@ namespace ploutus
 
                 virtual void recv(const ploutus::protobuf::msg_t & msg) override final;
                 void init(const std::string & strategy_name);
+
             private:
                 void subscribe_symbol(const std::string & symbol);
                 void place_order(int volume, double price);
                 void order_update(const ploutus::protobuf::order_result_t order_result);
+
             private:
                 std::shared_ptr<ploutus::i::sender_i> trade_server_;
                 std::weak_ptr<ploutus::i::sender_i> signal_server_;

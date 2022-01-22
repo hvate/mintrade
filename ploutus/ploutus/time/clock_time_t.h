@@ -15,15 +15,17 @@ namespace ploutus
         /*
          * time within one day which can be represented by a clock.
          */
-        class clock_time_t: public time_t<boost::posix_time::time_duration, clock_time_t>
+        class clock_time_t : public time_t<boost::posix_time::time_duration, clock_time_t>
         {
         private:
             typedef time_t<boost::posix_time::time_duration, clock_time_t> base_t;
+
         public:
             typedef boost::posix_time::time_duration::hour_type hour_t;
             typedef boost::posix_time::time_duration::min_type minute_t;
             typedef boost::posix_time::time_duration::sec_type second_t;
             typedef long micro_t;
+
         public:
             clock_time_t(hour_t hour = 0, minute_t minute = 0, second_t second = 0, long micro = 0);
             explicit clock_time_t(const std::string & str);

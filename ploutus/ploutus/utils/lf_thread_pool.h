@@ -28,17 +28,19 @@ namespace ploutus
                 TASK_USER,
                 THREAD_KILL
             };
+
             struct task_t
             {
                 task_type_t type_;
                 task_T user_;
             };
+
         public:
-            lf_thread_pool(size_t thread_num = 0) :
-                has_lead_(false),
-                task_(128),
-                killed_(1),
-                threads_(thread_num)
+            lf_thread_pool(size_t thread_num = 0) 
+                : has_lead_(false),
+                  task_(128),
+                  killed_(1),
+                  threads_(thread_num)
             {
             }
 
@@ -47,17 +49,16 @@ namespace ploutus
                 task_t t{ TASK_USER, task };
                 task_.push_front(t);
             }
+
             void kill()
             {
                 task_.push_front(task_t{ THREAD_KILL, task_T() });
                 std::thread::id id = killed_.pop_front();
-                auto it = std::find_if(
-                    threads_.begin(),
-                    threads_.end(),
-                    [&id](std::shared_ptr<std::thread> t) { return id == t->get_id(); });
+                auto it = std::find_if(threads_.begin(), threads_.end(), [&id](std::shared_ptr<std::thread> t) { return id == t->get_id(); });
                 (*it)->join();
                 threads_.erase(it);
             }
+
             void start_all(size_t n)
             {
                 for (size_t i = 0; i < n; ++i)
@@ -65,6 +66,7 @@ namespace ploutus
                     spawn();
                 }
             }
+
             void spawn(cpu_set_t * cpus = nullptr)
             {
                 threads_.push_back(std::shared_ptr<std::thread>(new std::thread(&lf_thread_pool::tfunc, this)));
@@ -73,6 +75,7 @@ namespace ploutus
                     pthread_setaffinity_np(threads_.back()->native_handle(), sizeof(*cpus), cpus);
                 }
             }
+
             void kill_all()
             {
                 while (threads_.size())
@@ -82,11 +85,13 @@ namespace ploutus
             }
             virtual ~lf_thread_pool() { }
             virtual void handle_task(task_T t) = 0;
+
         private:
             task_t wait()
             {
                 return task_.pop_front();
             }
+
             void tfunc()
             {
                 for (;;)
@@ -95,18 +100,20 @@ namespace ploutus
                     task_t t = wait();
                     switch (t.type_)
                     {
-                    case THREAD_KILL:
-                        promote();
-                        killed_.push_front(std::this_thread::get_id());
-                        return;
-                    case TASK_USER:
-                    default:
-                        promote();
-                        handle_task(t.user_);
-                        break;
+                        case THREAD_KILL:
+                            promote();
+                            killed_.push_front(std::this_thread::get_id());
+                            
+                            return;
+                        case TASK_USER:
+                        default:
+                            promote();
+                            handle_task(t.user_);
+                            break;
                     }
                 }
             }
+
             void join()
             {
                 std::unique_lock<std::mutex> lock(m_);
@@ -116,6 +123,7 @@ namespace ploutus
                 }
                 has_lead_ = true;
             }
+
             void promote()
             {
                 std::unique_lock<std::mutex> lock(m_);
@@ -125,6 +133,7 @@ namespace ploutus
                     cv_.notify_one();
                 }
             }
+
         private:
             bool has_lead_;
             std::mutex m_;

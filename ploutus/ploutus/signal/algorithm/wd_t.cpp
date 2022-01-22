@@ -21,11 +21,7 @@ void wd_t::process(const market_data_t &md)
     
     datum_t<>::data_t data =
     {
-        uint64_t(md.timestamps().exchange()),
-        field_func_(md)
-            - (md.ask(0).price() * md.ask(0).volume()
-                    + md.bid(0).price() * md.bid(0).volume())
-            / (md.ask(0).volume() + md.bid(0).volume())
+        uint64_t(md.timestamps().exchange()), field_func_(md)- (md.ask(0).price() * md.ask(0).volume() + md.bid(0).price() * md.bid(0).volume()) / (md.ask(0).volume() + md.bid(0).volume())
     };
     datum_.add(data);
 }
@@ -38,21 +34,13 @@ double wd_t::get_val()
     }
     else
     {
-        return post_(
-            datum_.back().val,
-            datum_.front().val,
-            datum_.get_sum(),
-            datum_.get_size());
+        return post_(datum_.back().val, datum_.front().val, datum_.get_sum(), datum_.get_size());
     }
 }
 
-wd_t::wd_t(
-    field_func_t field_func,
-    post_func_t post,
-    size_t keep_extra,
-    uint64_t seconds):
-field_func_(field_func),
-post_(post),
-datum_(seconds, keep_extra)
+wd_t::wd_t(field_func_t field_func, post_func_t post, size_t keep_extra, uint64_t seconds)
+    : field_func_(field_func),
+      post_(post),
+      datum_(seconds, keep_extra)
 {
 }

@@ -7,13 +7,12 @@
 #include "../i/receptor_i.h"
 #include "protobuf/market_data_t.pb.h"
 
+#include <set>
 #include <memory>
 #include <string>
 #include <vector>
-#include <unordered_map>
-#include <map>
 #include <mutex>
-#include <set>
+#include <unordered_map>
 
 namespace ploutus
 {
@@ -22,22 +21,14 @@ namespace ploutus
         class md_monitor_t
         {
         public:
-            void register_receptor(
-                const std::string & instr,
-                const std::shared_ptr<i::receptor_i> & recptor);
-            void unregister_receptor(
-                const std::shared_ptr<i::receptor_i> & recptor,
-                std::set<std::string> & unused_contracts);
-            std::vector<std::shared_ptr<i::receptor_i>> find_receptors(
-                const std::string & instr);
+            void register_receptor(const std::string & instr, const std::shared_ptr<i::receptor_i> & recptor);
+            void unregister_receptor(const std::shared_ptr<i::receptor_i> & recptor, std::set<std::string> & unused_contracts);
+            std::vector<std::shared_ptr<i::receptor_i>> find_receptors(const std::string & instr);
             bool empty();
+
         private:
             std::mutex mutex_;
-            std::unordered_map<
-                std::string,
-                std::vector<std::shared_ptr<i::receptor_i>>>
-                    instr2receptors_;
-
+            std::unordered_map<std::string, std::vector<std::shared_ptr<i::receptor_i>>> instr2receptors_;
         };
     }
 }

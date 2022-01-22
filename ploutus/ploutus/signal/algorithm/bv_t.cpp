@@ -10,7 +10,6 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 using ploutus::log::logger_t;
-using std::sqrt;
 
 void bv_t::process(const market_data_t &md)
 {
@@ -19,7 +18,7 @@ void bv_t::process(const market_data_t &md)
         return;
     }
     
-    double tick = sqrt((md.ask(0).price()-md.bid(0).price()) / ticksize_);
+    double tick = std::sqrt((md.ask(0).price()-md.bid(0).price()) / ticksize_);
     datum_t<>::data_t data = 
     {
         uint64_t(md.timestamps().exchange()),
@@ -42,25 +41,15 @@ double bv_t::get_val()
     }
     else
     {
-        return post_(              
-            datum_.back().val,
-            datum_.front().val,
-            datum_.get_sum(),
-            datum_.get_size());
+        return post_(datum_.back().val, datum_.front().val, datum_.get_sum(), datum_.get_size());
     }
 }
 
-bv_t::bv_t(
-        calc_func_t calc,
-        pwr_func_t pwr,
-        post_func_t post,
-        size_t keep_extra,
-        int64_t seconds,
-        double ticksize):
-    calc_(calc),
-    pwr_(pwr),
-    post_(post),
-    ticksize_(ticksize),
-    datum_(seconds, keep_extra)
+bv_t::bv_t(calc_func_t calc, pwr_func_t pwr, post_func_t post, size_t keep_extra, int64_t seconds, double ticksize)
+    : calc_(calc),
+      pwr_(pwr),
+      post_(post),
+      ticksize_(ticksize),
+      datum_(seconds, keep_extra)
 {
 }

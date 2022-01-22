@@ -19,12 +19,9 @@
 
 using namespace ploutus::pricer::strategy;
 using boost::lexical_cast;
-using std::string;
-using std::map;
-using std::shared_ptr;
+using ploutus::log::logger_t;
 using ploutus::signal::signal_t;
 using ploutus::signal::market_data_t;
-using ploutus::log::logger_t;
 using ploutus::utils::strategy_parser_t;
 using ploutus::utils::signal_parser_t;
 using ploutus::utils::symbol_parser_t;
@@ -38,22 +35,18 @@ using ploutus::pricer::strategy::get_mid_px;
 using ploutus::pricer::strategy::get_weighted_px;
 using ploutus::time::nano_to_string;
 
-model_dumper_t::model_dumper_t(
-    shared_ptr<sender_i> signal_server,
-    const string & output_filename):
-    subscriber_t(signal_server)
+
+model_dumper_t::model_dumper_t(std::shared_ptr<sender_i> signal_server, const std::string & output_filename)
+    : subscriber_t(signal_server)
 {
     path output_filepath(output_filename);
-    storage_ = shared_ptr<storage_t>(new storage_t(output_filepath));
+    storage_ = std::shared_ptr<storage_t>(new storage_t(output_filepath));
     clock_range_ = clock_range_t("09:00:00", "15:00:00");
 }
 
-shared_ptr<model_dumper_t> model_dumper_t::new_model_dumper(
-    shared_ptr<sender_i> signal_server,
-    const string & output_filename)
+std::shared_ptr<model_dumper_t> model_dumper_t::new_model_dumper(std::shared_ptr<sender_i> signal_server, const std::string & output_filename)
 {
-    auto dumper = shared_ptr<model_dumper_t>(
-        new model_dumper_t(signal_server, output_filename));
+    auto dumper = std::shared_ptr<model_dumper_t>(new model_dumper_t(signal_server, output_filename));
     return dumper;
 }
 
@@ -63,12 +56,12 @@ model_dumper_t::~model_dumper_t()
 
 void model_dumper_t::run()
 {
-    std::vector<string> models = strategy_parser_t::get_all_strategy();
+    std::vector<std::string> models = strategy_parser_t::get_all_strategy();
     logger_t::info("find {} models", models.size());
-    std::map<string, double> signals;
-    string symbol;
-    
-    std::map<string, bool> subscribed;
+    std::map<std::string, double> signals;
+    std::string symbol;
+    std::map<std::string, bool> subscribed;
+
     for(auto model : models)
     {
         signals = strategy_parser_t::get_map_param(model, "signals");
@@ -88,14 +81,14 @@ void model_dumper_t::run()
         model2ticksize_[model] = symbol_parser_t::get_ticksize(symbol);
         model2contract_[model] = symbol_parser_t::get_contract(symbol);
     }
+
     for (auto model : models)
     {
         signals = strategy_parser_t::get_map_param(model, "signals");
         symbol = strategy_parser_t::get_string_param(model, "symbol");
         for (auto signal : signals)
         {
-            logger_t::info("model {} signal {} coeff {}",
-                           model, signal.first, signal.second);
+            logger_t::info("model {} signal {} coeff {}", model, signal.first, signal.second);
             model2signals_[model].push_back(signal.first);
             coeffmap_[model][signal.first] = signal.second;
             
@@ -107,18 +100,15 @@ void model_dumper_t::run()
             }
         }
         logger_t::info("subscribe symbol {} ", symbol);
+
         if (subscribed.find(symbol)==subscribed.end())
         {
             subscribe_symbol(symbol, shared_from_this());
             subscribed[symbol] = true;
         }
-        logger_t::warn("model {} has {} signals symbol {} contract {} ticksize {}",
-                       model, signals.size(), symbol,
-                       model2contract_[model],
-                       model2ticksize_[model]);
+        logger_t::warn("model {} has {} signals symbol {} contract {} ticksize {}", model, signals.size(), symbol, model2contract_[model], model2ticksize_[model]);
     }
-    logger_t::warn("model dumper find {} models and subscribed {} signals and symbols",
-                   models.size(), subscribed.size());
+    logger_t::warn("model dumper find {} models and subscribed {} signals and symbols", models.size(), subscribed.size());
 }
 
 void model_dumper_t::recv(const msg_t & msg)
@@ -182,11 +172,11 @@ void model_dumper_t::recv(const msg_t & msg)
     }
 }
 
-void model_dumper_t::update_signals(const string & model)
+void model_dumper_t::update_signals(const std::string & model)
 {
     double val = 0;
-    string all_signals = "";
-    string updated_signals = "";
+    std::string all_signals = "";
+    std::string updated_signals = "";
 
     uint64_t last = 0L;
     ploutus::signal::signal_t * signal;
@@ -202,12 +192,10 @@ void model_dumper_t::update_signals(const string & model)
         }
         if (signals_[it]->time == last)
         {
-            updated_signals += (updated_signals==""?"":", ") + signals_[it]->name + ": "
-                + lexical_cast<string>(double(signals_[it]->value));
+            updated_signals += (updated_signals==""?"":", ") + signals_[it]->name + ": " + lexical_cast<std::string>(double(signals_[it]->value));
         }
         val += coeff[signals_[it]->name] * double(signals_[it]->value);
-        all_signals += (all_signals==""?"":", ") + signals_[it]->name + ": "
-            + lexical_cast<string>(coeff[signals_[it]->name]*double(signals_[it]->value));
+        all_signals += (all_signals==""?"":", ") + signals_[it]->name + ": " + lexical_cast<std::string>(coeff[signals_[it]->name]*double(signals_[it]->value));
     }
     logger_t::verbose(
         "model {} [received_signal]"
@@ -222,6 +210,7 @@ void model_dumper_t::update_signals(const string & model)
         updated_signals,
         val,
         all_signals);
+
     if (last > last_signals_[model].lastupdate)
     {
         copy_signal(last_signals_[model], cmpl_signals_[model]);
@@ -229,6 +218,7 @@ void model_dumper_t::update_signals(const string & model)
     last_signals_[model].lastupdate = last;
     last_signals_[model].md_time = uint64_t(md->timestamps.exchange);
     last_signals_[model].mid_px = get_mid_px(md);
+
     if (model2type_[model])
     {
         last_signals_[model].signal_value = ((exp(val/1000.0)-1)*last_signals_[model].mid_px) / model2ticksize_[model];

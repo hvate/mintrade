@@ -13,6 +13,7 @@ void serializable_i::do_serialize(serializer_i & srlz) const
         .emit(*this)
         .commit();
 }
+
 void serializable_i::do_deserialize(deserializer_i & drlz)
 {
     drlz.refresh()

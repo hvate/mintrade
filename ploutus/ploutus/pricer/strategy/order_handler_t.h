@@ -24,12 +24,11 @@ namespace ploutus
         namespace strategy
         {
             
-            class order_handler_t:
-                public i::receptor_wchain_i,
-                public std::enable_shared_from_this<order_handler_t>
+            class order_handler_t : public i::receptor_wchain_i, public std::enable_shared_from_this<order_handler_t>
             {
             public:
                 typedef protobuf::place_order_t_time_condition_t time_cond_t;
+
             public:
                 order_handler_t(
                         const std::string & contract,
@@ -38,10 +37,8 @@ namespace ploutus
                         std::shared_ptr<position_monitor_t> position_monitor,
                         std::shared_ptr<ploutus::i::sender_i> trade_server,
                         std::shared_ptr<ploutus::i::sender_i> signal_server); 
-                order_handler_t(
-                        const std::string & strategy_name,
-                        std::shared_ptr<ploutus::i::sender_i> trade_server,
-                        std::shared_ptr<ploutus::i::sender_i> signal_server);
+
+                order_handler_t(const std::string & strategy_name, std::shared_ptr<ploutus::i::sender_i> trade_server, std::shared_ptr<ploutus::i::sender_i> signal_server);
                 ~order_handler_t(void);
                 order_handler_t(const order_handler_t &) = delete;
 
@@ -50,31 +47,17 @@ namespace ploutus
                 void unsubscribe();
                 void unsubscribe_from_losswin(std::shared_ptr<i::receptor_i> receptor);
                 void set_chain(std::shared_ptr<i::receptor_i> receptor, bool only_chain_traded = true);
-                void gfd_limit_order(
-                    uint64_t timestamp,
-                    int64_t volume,
-                    double price);
-                void smart_market_order(
-                    uint64_t timestamp,
-                    int64_t volume);
-                void smart_limit_order(
-                    uint64_t timestamp,
-                    int64_t volume);
-                void aggressive_limit_order(
-                    uint64_t timestamp,
-                    int64_t volume);
-                void place_limit_order(
-                    uint64_t timestamp,
-                    int64_t volume,
-                    double price,
-                    time_cond_t time_cond);
+                void gfd_limit_order(uint64_t timestamp, int64_t volume, double price);
+                void smart_market_order(uint64_t timestamp, int64_t volume);
+                void smart_limit_order(uint64_t timestamp, int64_t volume);
+                void aggressive_limit_order(uint64_t timestamp, int64_t volume);
+                void place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond);
                 void cancel_all_orders();
                 void cancel_all_bids();
                 void cancel_all_asks();
                 void cancel_orders(bool is_bid, bool is_greater, double price);
                 void cancel_bid_orders(double best_bid);
                 void cancel_ask_orders(double best_ask);
-
                 virtual void recv(const ploutus::protobuf::msg_t & msg) override;
 
                 void log();
@@ -91,23 +74,27 @@ namespace ploutus
                 {
                     return position_monitor_->get_position();
                 }
+
                 void log_position()
                 {
                     position_monitor_->log(tag_);
                 }
+
                 void log_position(const std::string & prefix)
                 {
                     position_monitor_->log(prefix);
                 }
+
                 void cancel_limit_order(uint64_t local_id);
                 std::string get_tag();
                 std::string get_strat();
                 std::string get_contract();
                 double get_ticksize();
+
             private:
-                void add_order(
-                        const ploutus::protobuf::order_result_t result);
+                void add_order(const ploutus::protobuf::order_result_t result);
                 void remove_order(uint64_t local_id);
+
             private:
                 struct order_info_t
                 {
@@ -117,6 +104,7 @@ namespace ploutus
                     double price;
                     int64_t stat;
                 };
+
             private:
                 std::recursive_mutex mutex_;
                 std::map<uint64_t, order_info_t> bid_orders_;
@@ -134,7 +122,6 @@ namespace ploutus
                 std::atomic<uint64_t> cancel_count_;
                 std::atomic<bool> only_chain_traded_;
             };
-                
         }
     }
 }

@@ -25,10 +25,11 @@ namespace ploutus
         {
             public:
                 receptor_chain_i() = default;
-                receptor_chain_i(const std::shared_ptr<receptor_i> & chain):
-                    chain_(chain)
+                receptor_chain_i(const std::shared_ptr<receptor_i> & chain)
+                    : chain_(chain)
                 {
                 }
+
                 void set_chain(const std::shared_ptr<receptor_i> & chain)
                 {
                     std::unique_lock<std::mutex> lock(mutex_);
@@ -42,6 +43,7 @@ namespace ploutus
                         chain->recv(resp);
                     }
                 }
+
             private:
                 std::shared_ptr<receptor_i> get_chain()
                 {
@@ -49,6 +51,7 @@ namespace ploutus
                     auto chain = chain_;
                     return chain;
                 }
+
             private:
                 std::mutex mutex_;
                 std::shared_ptr<receptor_i> chain_;
@@ -58,15 +61,17 @@ namespace ploutus
         {
             public:
                 receptor_wchain_i() = default;
-                receptor_wchain_i(const std::shared_ptr<receptor_i> & chain):
-                    chain_(chain)
+                receptor_wchain_i(const std::shared_ptr<receptor_i> & chain)
+                    : chain_(chain)
                 {
                 }
+
                 void set_chain(const std::shared_ptr<receptor_i> & chain)
                 {
                     std::unique_lock<std::mutex> lock(mutex_);
                     chain_ = chain;
                 }
+
                 void chain_recv(const protobuf::msg_t & resp)
                 {
                     if (auto chain = get_chain())
@@ -74,6 +79,7 @@ namespace ploutus
                         chain->recv(resp);
                     }
                 }
+
             private:
                 std::shared_ptr<receptor_i> get_chain()
                 {
@@ -81,6 +87,7 @@ namespace ploutus
                     auto chain = chain_.lock();
                     return chain;
                 }
+
             private:
                 std::mutex mutex_;
                 std::weak_ptr<receptor_i> chain_;

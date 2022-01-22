@@ -18,10 +18,8 @@ namespace
 {
     std::tuple<uint32_t, uint32_t, uint32_t> civil_from_days(uint32_t z) noexcept
     {
-        static_assert(std::numeric_limits<uint32_t>::digits >= 18,
-                "This algorithm has not been ported to a 16 bit uint32_t integer");
-        static_assert(std::numeric_limits<uint32_t>::digits >= 20,
-                "This algorithm has not been ported to a 16 bit signed integer");
+        static_assert(std::numeric_limits<uint32_t>::digits >= 18, "This algorithm has not been ported to a 16 bit uint32_t integer");
+        static_assert(std::numeric_limits<uint32_t>::digits >= 20, "This algorithm has not been ported to a 16 bit signed integer");
         z += 719468;
         const uint32_t era = (z >= 0 ? z : z - 146096) / 146097;
         const uint32_t doe = static_cast<uint32_t>(z - era * 146097);          // [0, 146096]
@@ -39,30 +37,27 @@ namespace
 
 static const uint64_t kNanoPerSec = 1000000000;
 
-static inline time_point<high_resolution_clock> _str2time(
-        const std::string & str)
+static inline time_point<high_resolution_clock> _str2time(const std::string & str)
 {
     std::istringstream iss(str);
     std::tm tm = {};
     double frac = {};
     iss >> std::get_time(&tm, "%Y%m%dT%H:%M:%S") >> frac;
-    return high_resolution_clock::from_time_t(std::mktime(&tm))
-            + nanoseconds(static_cast<uint64_t>(frac * kNanoPerSec));
+    return high_resolution_clock::from_time_t(std::mktime(&tm)) + nanoseconds(static_cast<uint64_t>(frac * kNanoPerSec));
 }
 
-static inline time_point<high_resolution_clock> _str2time(
-    const std::string & date,
-    const std::string & time)
+static inline time_point<high_resolution_clock> _str2time(const std::string & date, const std::string & time)
 {
     return _str2time(date + "T" + time);
 }
 
-calendar_time_t::calendar_time_t(
-    const std::string & date, const std::string & time) : tp_{_str2time(date, time)}
+calendar_time_t::calendar_time_t(const std::string & date, const std::string & time) 
+    : tp_{_str2time(date, time)}
 {
 }
 
-calendar_time_t::calendar_time_t(const std::string & str) : tp_{_str2time(str)}
+calendar_time_t::calendar_time_t(const std::string & str) 
+    : tp_{_str2time(str)}
 {
 }
 
@@ -70,9 +65,7 @@ calendar_time_t::calendar_time_t(const tp_t & tp) : tp_{tp}
 {
 }
 
-static inline void _days2tm(
-        const days & d,
-        std::tm & tm)
+static inline void _days2tm(const days & d, std::tm & tm)
 {
     uint32_t year, month, day;
     std::tie(year, month, day) = civil_from_days(d.count());
@@ -81,9 +74,7 @@ static inline void _days2tm(
     tm.tm_mday = day;
 }
 
-static inline void _time2tm(
-        time_point<high_resolution_clock>::duration t,
-        std::tm & tm)
+static inline void _time2tm(time_point<high_resolution_clock>::duration t, std::tm & tm)
 {
     tm.tm_hour = duration_cast<hours>(t).count();
     t -= hours(tm.tm_hour);

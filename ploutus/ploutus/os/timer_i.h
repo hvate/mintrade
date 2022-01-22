@@ -15,12 +15,11 @@ namespace ploutus
     {
         struct timer_abs_tag;
         struct timer_tag;
-        class timer_i
-            : public boost::intrusive::set_base_hook<boost::intrusive::tag<timer_abs_tag>>,
-            public boost::intrusive::set_base_hook<boost::intrusive::tag<timer_tag>>
+        class timer_i : public boost::intrusive::set_base_hook<boost::intrusive::tag<timer_abs_tag>>, public boost::intrusive::set_base_hook<boost::intrusive::tag<timer_tag>>
         {
         public:
             typedef std::chrono::milliseconds millis_t;
+
         public:
             static bool init(void);
             static void fini(void);
@@ -29,15 +28,18 @@ namespace ploutus
             bool start(const millis_t & interval);
             void stop();
             virtual ~timer_i();
+
         private:
             virtual void ontime() = 0;
             bool try_waiting();
             void done();
             void wait_done();
             void cancel();
+
         private:
             class timer_sys_t;
             static timer_sys_t * _sys;
+
 #ifdef __GNUC__
             std::chrono::steady_clock::time_point abs_;
 #else

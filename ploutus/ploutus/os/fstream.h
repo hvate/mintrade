@@ -29,6 +29,7 @@ namespace ploutus
             {
                 app
             };
+
         public:
             ofstream();
             bool is_open() const;
@@ -36,6 +37,7 @@ namespace ploutus
             {
                 return is_open();
             }
+
             streamoff tellp() const;
             void open(const std::wstring & path, openmode m);
             void close();
@@ -48,6 +50,7 @@ namespace ploutus
             ofstream & operator << (const double & v);
             ofstream & operator << (const uint64_t & v);
             ofstream & operator << (const int64_t & v);
+
         private:
             HANDLE f_;
             streamoff pos_;

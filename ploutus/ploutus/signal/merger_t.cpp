@@ -11,16 +11,13 @@ using ploutus::protobuf::msg_t;
 using ploutus::log::logger_t;
 using ploutus::i::receptor_i;
 
-using std::unique_lock;
-using std::mutex;
-using std::shared_ptr;
 
 static const char * const _LOG = "[SignalMerger]";
 
-merger_t::merger_t(const shared_ptr<receptor_i> & receptor):
-    receptor_(receptor),
-    cur_signal_(&signal_),
-    merging_count_(0)
+merger_t::merger_t(const std::shared_ptr<receptor_i> & receptor)
+    : receptor_(receptor),
+      cur_signal_(&signal_),
+      merging_count_(0)
 {
 }
 
@@ -33,26 +30,30 @@ void merger_t::recv(const msg_t & msg)
     switch (msg.type)
     {
         case msg_t::ACK_SIG:
+        {
             receptor_->recv(msg);
-            return;
+        }
+        return;
+
         case msg_t::PUB_SIG:
+        {
+            auto & sig = *reinterpret_cast<const signal_t*>(msg.buf);
+            std::unique_lock<std::mutex> lock(mutex_);
+            if (merging_count_)
             {
-                auto & sig = *reinterpret_cast<const signal_t*>(msg.buf);
-                unique_lock<mutex> lock(mutex_);
-                if (merging_count_)
+                if (cur_signal_)
                 {
-                    if (cur_signal_)
-                    {
-                        cur_signal_ = cur_signal_->mutable_more();
-                    }
-                    else
-                    {
-                        cur_signal_ = &signal_;
-                    }
-                    *cur_signal_ = sig;
+                    cur_signal_ = cur_signal_->mutable_more();
                 }
+                else
+                {
+                    cur_signal_ = &signal_;
+                }
+                *cur_signal_ = sig;
             }
-            return;
+        }
+        return;
+
         default:
             logger_t::warn("recv unexpected type msg {}", _LOG);
             return;
@@ -61,7 +62,7 @@ void merger_t::recv(const msg_t & msg)
 
 void merger_t::start()
 {
-    unique_lock<mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
     if (merging_count_++)
     {
         return;
@@ -71,11 +72,12 @@ void merger_t::start()
 
 void merger_t::stop()
 {
-    unique_lock<mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
     if (--merging_count_)
     {
         return;
     }
+
     if (!cur_signal_)
     {
         return;

@@ -27,6 +27,7 @@ namespace ploutus
             }
             serializer_i & commit();
             virtual ~serializer_i();
+
 		private:
             virtual void do_prepare();
             virtual void do_emit(const int64_t &) = 0;
@@ -50,9 +51,11 @@ namespace ploutus
                 }
                 return *this;
             }
+
             deserializer_i & finish();
             virtual bool is_end();
             virtual ~deserializer_i();
+
         private:
             virtual void do_refresh();
             virtual void do_absorb(int64_t &) = 0;

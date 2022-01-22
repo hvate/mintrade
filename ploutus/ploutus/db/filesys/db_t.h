@@ -20,9 +20,10 @@ namespace ploutus
             {
             public:
                 db_t(const boost::filesystem::path & dir);
+
             private:
-                virtual std::shared_ptr<storage_i> do_new_storage(
-                    const std::string & instr) final;
+                virtual std::shared_ptr<storage_i> do_new_storage(const std::string & instr) final;
+
             private:
                 boost::filesystem::path dir_;
             };

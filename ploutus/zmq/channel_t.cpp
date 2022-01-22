@@ -50,20 +50,12 @@ channel_t::channel_t(const std::string & addr, int type, bool is_svr)
     if (is_svr)
     {
         assert(type != ZMQ_SUB);
-        die_on_error(
-                zmq_bind(
-                    sock_,
-                    addr.c_str()),
-                "server construct");
+        die_on_error(zmq_bind(sock_, addr.c_str()), "server construct");
     }
     else
     {
         assert(type != ZMQ_PUB);
-        die_on_error(
-                zmq_connect(
-                    sock_,
-                    addr.c_str()),
-                "client construct");
+        die_on_error(zmq_connect(sock_, addr.c_str()), "client construct");
     }
 }
 

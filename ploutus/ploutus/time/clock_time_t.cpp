@@ -11,7 +11,7 @@ using boost::posix_time::time_duration;
 static const long MILLI2MICRO = 1000;
 
 clock_time_t::clock_time_t(hour_t hour, minute_t minute, second_t second, micro_t micro)
-    :base_t(hour, minute, second, micro)
+    : base_t(hour, minute, second, micro)
 {
     assert(hour < 24);
     assert(minute < 60);

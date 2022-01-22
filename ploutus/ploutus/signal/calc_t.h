@@ -26,6 +26,7 @@ namespace ploutus
                 void del(const std::set<std::shared_ptr<i::receptor_i>> & receptors);
                 bool empty();
                 virtual void recv(const protobuf::msg_t & msg) override final;
+
             private:
                 class imp_t;
                 std::unique_ptr<imp_t> imp_;

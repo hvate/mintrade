@@ -16,18 +16,14 @@ namespace ploutus
             class vi_t : public algorithm_i
             {
                 public:
-                    vi_t(
-                        field_func_t field_func,
-                        post_func_t post,
-                        size_t keep_extra,
-                        uint64_t seconds,
-                        uint64_t std_seconds);
+                    vi_t(field_func_t field_func, post_func_t post, size_t keep_extra, uint64_t seconds, uint64_t std_seconds);
                     virtual void process(const protobuf::market_data_t &md) override;
                     virtual bool is_ready() override
                     {
                         return raw_datum_.is_ready() && datum_.is_ready();
                     }
                     virtual double get_val() override;
+
                 private:
                     struct data_t
                     {

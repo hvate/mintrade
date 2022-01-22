@@ -19,12 +19,11 @@ namespace ploutus
             class journal_t: public journal_i
             {
             public:
-                journal_t(
-                    journal_i::type_ptr_t type,
-                    const boost::filesystem::path dir);
+                journal_t(journal_i::type_ptr_t type, const boost::filesystem::path dir);
                 virtual bool append(entry_ptr_t) final;
                 virtual std::vector<entry_ptr_t> tail(size_t n) const final;
                 using journal_i::tail;
+
             private:
                 boost::filesystem::path dir_;
                 utils::date_serializer_t writer_;

@@ -26,14 +26,10 @@ using ploutus::pricer::strategy::daily_param_t;
 using ploutus::pricer::strategy::regression_stat_t;
 using ploutus::time::str2nano;
 
-using std::string;
 
-void regression_t::init_intraday_volume_param(const string & strategy, intraday_volume_param_t & param)
+void regression_t::init_intraday_volume_param(const std::string & strategy, intraday_volume_param_t & param)
 {
-    assert(strategy_parser_t::has_param(strategy, "volume_thresholds")
-           && strategy_parser_t::has_param(strategy, "flat_time")
-           && strategy_parser_t::has_param(strategy, "stops_sizes")
-           && strategy_parser_t::has_param(strategy, "terminate"));
+    assert(strategy_parser_t::has_param(strategy, "volume_thresholds") && strategy_parser_t::has_param(strategy, "flat_time") && strategy_parser_t::has_param(strategy, "stops_sizes") && strategy_parser_t::has_param(strategy, "terminate"));
 
     param.terminate = strategy_parser_t::get_uint64_param(strategy, "terminate");
     std::map<std::string, double> stop2size = strategy_parser_t::get_map_param(strategy, "stops_sizes");
@@ -86,7 +82,8 @@ void regression_t::init_intraday_volume_param(const string & strategy, intraday_
 
     std::vector<std::string> check_inputs = strategy_parser_t::get_str_vec_param(strategy, "checkpoints");
     std::map<std::string, double> volume_thresh = strategy_parser_t::get_map_param(strategy, "volume_thresholds");
-    assert(check_inputs.size()==5 && volume_thresh.size()==5);
+    assert(check_inputs.size() == 5 && volume_thresh.size() == 5);
+
     for (unsigned i=0; i<5; i++)
     {
         param.check_points[i] = str2nano(check_inputs.at(i));

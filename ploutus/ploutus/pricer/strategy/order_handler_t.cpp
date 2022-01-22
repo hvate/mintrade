@@ -44,46 +44,28 @@ using ploutus::time::nano_to_string;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::unsubscription_t;
 
-order_handler_t::order_handler_t(
-                        const string & contract,
-                        const string & strat_name,
-                        double ticksize,
-                        shared_ptr<position_monitor_t> position_monitor,
-                        shared_ptr<sender_i> trade_server,
-                        shared_ptr<sender_i> signal_server):
-    contract_(contract),
-    strat_name_(strat_name),
-    tag_("[order_handler " + strat_name + "]"),
-    ticksize_(ticksize),
-    trade_server_(trade_server),
-    signal_server_(signal_server),
-    position_monitor_(position_monitor),
-    market_data_(nullptr),
-    last_order_time_(0L),
-    order_number_(0L),
-    cancel_count_(0L),
-    only_chain_traded_(true)
+order_handler_t::order_handler_t(const std::string & contract, const std::string & strat_name, double ticksize, std::shared_ptr<position_monitor_t> position_monitor, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
+    : contract_(contract),
+      strat_name_(strat_name),
+      tag_("[order_handler " + strat_name + "]"),
+      ticksize_(ticksize),
+      trade_server_(trade_server),
+      signal_server_(signal_server),
+      position_monitor_(position_monitor),
+      market_data_(nullptr),
+      last_order_time_(0L),
+      order_number_(0L),
+      cancel_count_(0L),
+      only_chain_traded_(true)
 {
-    logger_t::info("{} [order_handler] find ticksize: {}->{}",
-                   tag_, contract, ticksize);
+    logger_t::info("{} [order_handler] find ticksize: {}->{}", tag_, contract, ticksize);
 }
 
-order_handler_t::order_handler_t(
-        const string & strategy_name,
-        shared_ptr<sender_i> trade_server,
-        shared_ptr<sender_i> signal_server):
-    order_handler_t(
-            symbol_parser_t::get_contract(
-                strategy_parser_t::get_string_param(strategy_name, "trade_symbol")),        
-            strategy_name,
-            symbol_parser_t::get_ticksize(
-                strategy_parser_t::get_string_param(strategy_name, "trade_symbol")),
-            shared_ptr<position_monitor_t>(
-                new position_monitor_t(
-                    symbol_parser_t::get_contract(
-                        strategy_parser_t::get_string_param(strategy_name, "trade_symbol")))),
-            trade_server,
-            signal_server)
+order_handler_t::order_handler_t(const std::string & strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
+    : order_handler_t(symbol_parser_t::get_contract(strategy_parser_t::get_string_param(strategy_name, "trade_symbol")),        
+      strategy_name,
+      symbol_parser_t::get_ticksize(strategy_parser_t::get_string_param(strategy_name, "trade_symbol")),
+      std::shared_ptr<position_monitor_t>(new position_monitor_t(symbol_parser_t::get_contract(strategy_parser_t::get_string_param(strategy_name, "trade_symbol")))), trade_server, signal_server)
 {
 }
 
@@ -125,15 +107,13 @@ void order_handler_t::unsubscribe_from_losswin(std::shared_ptr<i::receptor_i> re
     signal_server_.lock()->send(msg, receptor);
 }
 
-void order_handler_t::set_chain(
-        shared_ptr<receptor_i> receptor,
-        bool only_chain_traded)
+void order_handler_t::set_chain(std::shared_ptr<receptor_i> receptor, bool only_chain_traded)
 {
     only_chain_traded_ = only_chain_traded;
     receptor_wchain_i::set_chain(receptor);
 }
 
-static string _status_name(const order_result_t & result, const string & tag)
+static std::string _status_name(const order_result_t & result, const std::string & tag)
 {
     switch (result.status())
     {
@@ -146,8 +126,7 @@ static string _status_name(const order_result_t & result, const string & tag)
         case order_result_t::PARTIAL:
             return "PARTIAL";
         default:
-            logger_t::erro("{} [UNEXPECTED status] {} done",
-                    tag, int(result.status()));
+            logger_t::erro("{} [UNEXPECTED status] {} done", tag, int(result.status()));
             return "UNKNOWN";
     }
 }
@@ -157,8 +136,7 @@ void order_handler_t::recv(const msg_t & msg)
     if (msg.type == msg_t::ACK_MKT)
     {
         market_data_ = static_cast<ploutus::signal::market_data_t *>(msg.buf);
-        logger_t::info("{} ACK_MKT {}",
-                       tag_, market_data_->contract);
+        logger_t::info("{} ACK_MKT {}", tag_, market_data_->contract);
         return;
     }
     else if (msg.type==msg_t::AKU_MKT)
@@ -185,13 +163,7 @@ void order_handler_t::recv(const msg_t & msg)
     {
         if (result.done())
         {
-            logger_t::warn("{} [order is rejected in NEW]: orderNum: {} "
-                    "reason: {}, px: {}, qty: {} md time: {}",
-                    tag_, order_number_,
-                    result.reason(),
-                    result.target_px(),
-                    result.target_vo(),
-                    last_md_time);
+            logger_t::warn("{} [order is rejected in NEW]: orderNum: {} reason: {}, px: {}, qty: {} md time: {}", tag_, order_number_, result.reason(), result.target_px(), result.target_vo(), last_md_time);
             position_monitor_->on_order_rejected(result.remain_volume());
         }
         if (!only_chain_traded_)
@@ -243,19 +215,14 @@ void order_handler_t::recv(const msg_t & msg)
         order_number_++;
         remove_order(result.local_id());
     }
+
     if (result.time_condition() == place_order_t::IOC)
     {
-        position_monitor_->on_trade_done(
-                result.filled_volume(),
-                result.cancel_volume(),
-                result.avg_filled_px());
+        position_monitor_->on_trade_done(result.filled_volume(), result.cancel_volume(), result.avg_filled_px());
     }
     else if (result.time_condition() == place_order_t::GFD)
     {
-        position_monitor_->on_trade_done(
-                result.volume(),
-                result.cancel(),
-                result.avg_filled_px());
+        position_monitor_->on_trade_done(result.volume(), result.cancel(), result.avg_filled_px());
     }
     else
     {
@@ -267,10 +234,7 @@ void order_handler_t::recv(const msg_t & msg)
 
 void order_handler_t::add_order(order_result_t result)
 {
-    auto target_volume = result.remain_volume()
-        + result.filled_volume()
-        + result.cancel_volume();
-
+    auto target_volume = result.remain_volume() + result.filled_volume() + result.cancel_volume();
     order_info_t order_info =
     {
         result.local_id(),
@@ -291,49 +255,30 @@ void order_handler_t::remove_order(uint64_t local_id)
     if (bid_orders_.find(local_id)!=bid_orders_.end())
     {
         bid_orders_.erase(local_id);
-        logger_t::info("[remove_order]: remove bid {} remain {}",
-                       local_id, bid_orders_.size());
+        logger_t::info("[remove_order]: remove bid {} remain {}", local_id, bid_orders_.size());
     }
     else if (ask_orders_.find(local_id)!=ask_orders_.end())
     {
         ask_orders_.erase(local_id);
-        logger_t::info("[remove_order]: remove ask {} remain {}",
-                       local_id, ask_orders_.size());
+        logger_t::info("[remove_order]: remove ask {} remain {}", local_id, ask_orders_.size());
     }
     else
     {
-        logger_t::erro("[remove_order]: CANNOT find local id {}",
-                       local_id);
+        logger_t::erro("[remove_order]: CANNOT find local id {}", local_id);
     }
 }
                       
-void order_handler_t::gfd_limit_order(
-    uint64_t timestamp,
-    int64_t volume,
-    double price)
+void order_handler_t::gfd_limit_order(uint64_t timestamp, int64_t volume, double price)
 {
-    logger_t::info(
-        "[smart_order_gfd]: "
-        "orderNum: {} "
-        "symbol: {} "
-        "side: {} "
-        "targetPrice: {} "
-        "targetQty: {} "
-        "md_timestamp: {} ",
-        order_number_,
-        contract_,
-        (volume > 0 ? "BUY":"SELL"),
-        price,
-        volume,
-        nano_to_string(timestamp));
+    logger_t::info("[smart_order_gfd]: orderNum: {} symbol: {} side: {} targetPrice: {} targetQty: {} md_timestamp: {} ", order_number_, contract_, (volume > 0 ? "BUY":"SELL"), price, volume, nano_to_string(timestamp));
     place_limit_order(timestamp, volume, price, place_order_t::GFD);
 }
 
 void order_handler_t::cancel_limit_order(uint64_t local_id)
 {
-    string exchange_id;
     double price;
     int64_t volume;
+    std::string exchange_id;
     if (bid_orders_.find(local_id)!=bid_orders_.end())
     {
         exchange_id = bid_orders_[local_id].exchange_id;
@@ -348,19 +293,10 @@ void order_handler_t::cancel_limit_order(uint64_t local_id)
     }
     else
     {
-        logger_t::erro("[cancel_order]: "
-                       "cannot find local_id {}",
-                       local_id);
+        logger_t::erro("[cancel_order]: cannot find local_id {}", local_id);
         return;
     }
-    logger_t::info("[cancel_order]: "
-                   "local_id {} exchange_id {} "
-                   "contract {} price {} volume {}",
-                   local_id,
-                   exchange_id,
-                   contract_,
-                   price,
-                   volume);
+    logger_t::info("[cancel_order]: local_id {} exchange_id {} contract {} price {} volume {}", local_id, exchange_id, contract_, price, volume);
                    
     ++cancel_count_;
     cancel_order_t cancel;
@@ -417,6 +353,7 @@ void order_handler_t::log()
                        it.second.stat);
     }
 }
+
 void order_handler_t::cancel_all_orders()
 {
     cancel_all_bids();
@@ -444,18 +381,13 @@ void order_handler_t::cancel_all_asks()
 }
 
 
-void order_handler_t::cancel_orders(
-    bool is_bid, bool is_greater, double price)
+void order_handler_t::cancel_orders(bool is_bid, bool is_greater, double price)
 {
     auto & orders = (is_bid ? bid_orders_ : ask_orders_);
     unique_lock<recursive_mutex> lock(mutex_);
     for (auto & it : orders)
     {
-        if ((is_greater &&
-             round(it.second.price/ticksize_)>round(price/ticksize_))
-            ||
-            (!is_greater &&
-             round(it.second.price/ticksize_)<round(price/ticksize_)))
+        if ((is_greater && round(it.second.price/ticksize_)>round(price/ticksize_)) || (!is_greater && round(it.second.price/ticksize_)<round(price/ticksize_)))
         {
             it.second.stat = -1;
             cancel_limit_order(it.first);
@@ -514,22 +446,15 @@ bool order_handler_t::has_ask(double ask)
     return false;
 }
 
-static double _pick_price(
-        int64_t volume,
-        const ploutus::signal::market_data_t * md,
-        double ticksize)
+static double _pick_price(int64_t volume, const ploutus::signal::market_data_t * md, double ticksize)
 {
     assert(md);
-    return volume > 0 
-        ? md->ask[0].price+2*ticksize
-        : md->bid[0].price-2*ticksize;
+    return volume > 0 ? md->ask[0].price + 2 * ticksize : md->bid[0].price - 2 * ticksize;
 }
 
 // buy at ask1 + 2 ticks
 // sell at bid1 - 2 ticks
-void order_handler_t::smart_market_order(
-    uint64_t timestamp,
-    int64_t volume)
+void order_handler_t::smart_market_order(uint64_t timestamp, int64_t volume)
 {
     auto adjust_price = _pick_price(volume, market_data_, ticksize_);
     //TODA check max/min 
@@ -555,9 +480,7 @@ void order_handler_t::smart_market_order(
 
 // buy at ask1
 // sell at bid1
-void order_handler_t::smart_limit_order(
-    uint64_t timestamp,
-    int64_t volume)
+void order_handler_t::smart_limit_order(uint64_t timestamp, int64_t volume)
 {
     auto price = _pick_price(volume, market_data_, ticksize_);
     logger_t::info(
@@ -580,20 +503,16 @@ void order_handler_t::smart_limit_order(
 
 // buy at ask1
 // sell at bid1
-void order_handler_t::aggressive_limit_order(
-    uint64_t timestamp,
-    int64_t volume)
+void order_handler_t::aggressive_limit_order(uint64_t timestamp, int64_t volume)
 {
     auto md = market_data_;
     int bv = md->bid[0].volume;
     int av = md->ask[0].volume;
     double bp = md->bid[0].price;
     double ap = md->ask[0].price;
-    bool one_more_tick_sell = (abs(volume)>bv || abs(volume)>(bv*bv)/av);
-    bool one_more_tick_buy  = (abs(volume)>av || abs(volume)>(av*av)/bv);
-    double adjust_price =
-        (volume > 0) ? ((one_more_tick_buy) ? ap+ticksize_ : ap):
-        ((one_more_tick_sell)? bp-ticksize_ : bp);
+    bool one_more_tick_sell = (abs(volume) > bv || abs(volume)>(bv * bv)/av);
+    bool one_more_tick_buy  = (abs(volume) > av || abs(volume)>(av * av)/bv);
+    double adjust_price = (volume > 0) ? ((one_more_tick_buy) ? ap+ticksize_ : ap) : ((one_more_tick_sell) ? bp-ticksize_ : bp);
 
     logger_t::info(
         "[aggresive_limit_order]: "
@@ -615,11 +534,7 @@ void order_handler_t::aggressive_limit_order(
     place_limit_order(timestamp, volume, adjust_price, place_order_t::IOC);
 }
 
-void order_handler_t::place_limit_order(
-    uint64_t timestamp,
-    int64_t volume,
-    double price,
-    time_cond_t time_cond)
+void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond)
 {
     position_monitor_->on_order_placed(volume, price);
     last_order_time_ = timestamp;

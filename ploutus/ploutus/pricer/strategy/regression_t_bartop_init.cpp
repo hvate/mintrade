@@ -26,9 +26,8 @@ using ploutus::pricer::strategy::daily_param_t;
 using ploutus::pricer::strategy::regression_stat_t;
 using ploutus::time::str2nano;
 
-using std::string;
 
-void regression_t::init_bartop_param(const string & strategy, bartop_param_t & param)
+void regression_t::init_bartop_param(const std::string & strategy, bartop_param_t & param)
 {
     assert(strategy_parser_t::has_param(strategy, "take")
            && strategy_parser_t::has_param(strategy, "hl_ratio")

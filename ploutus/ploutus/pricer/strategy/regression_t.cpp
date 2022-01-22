@@ -50,12 +50,9 @@ using ploutus::utils::strategy_parser_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::time::nano_to_string;
 
-regression_t::regression_t(
-        const string & strategy_name,
-        shared_ptr<sender_i> trade_server,
-        shared_ptr<sender_i> signal_server):
-    subscriber_t(signal_server),
-    order_handler_(new order_handler_t(strategy_name, trade_server, nullptr))
+regression_t::regression_t(const std::string & strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
+    : subscriber_t(signal_server),
+      order_handler_(new order_handler_t(strategy_name, trade_server, nullptr))
 {
 }
 
@@ -93,8 +90,7 @@ void regression_t::update_mkt_status()
             symbol_.max_price = md_->max_price;
             symbol_.min_price = md_->min_price;
             stat_.mkt_status = regression_stat_t::NORMAL;
-            logger_t::info("{} max_price {} min_price {}",
-                           LOG_, symbol_.max_price, symbol_.min_price);
+            logger_t::info("{} max_price {} min_price {}", LOG_, symbol_.max_price, symbol_.min_price);
         }
         else
         {
@@ -108,21 +104,19 @@ void regression_t::update_mkt_status()
     {
         if (!is_valid(md_))
         {
-            logger_t::verbose("{} mkt data hit price limit",
-                              LOG_);
+            logger_t::verbose("{} mkt data hit price limit", LOG_);
             stat_.mkt_status = regression_stat_t::HIT_LIMIT;
             return;
         }
+
         double mid_price = get_mid_px(md_);
-        if (mid_price > symbol_.max_price - symbol_.hard_alert
-            || mid_price < symbol_.min_price + symbol_.hard_alert)
+        if (mid_price > symbol_.max_price - symbol_.hard_alert || mid_price < symbol_.min_price + symbol_.hard_alert)
         {
             stat_.mkt_status = regression_stat_t::HARD_ALERT;
             return;
         }
         
-        if (mid_price > symbol_.max_price - symbol_.soft_alert
-            || mid_price < symbol_.min_price + symbol_.soft_alert)
+        if (mid_price > symbol_.max_price - symbol_.soft_alert || mid_price < symbol_.min_price + symbol_.soft_alert)
         {
             stat_.mkt_status = regression_stat_t::SOFT_ALERT;
             return;
@@ -133,11 +127,7 @@ void regression_t::update_mkt_status()
     return;
 }
 
-shared_ptr<regression_t> regression_t::new_strategy(
-        const std::string & strategy_name,
-        const std::string & tradingday,
-        shared_ptr<sender_i> trade_server,
-        shared_ptr<sender_i> signal_server)
+std::shared_ptr<regression_t> regression_t::new_strategy(const std::string & strategy_name, const std::string & tradingday, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
 {
     shared_ptr<regression_t> strategy{};
 
@@ -162,28 +152,20 @@ shared_ptr<regression_t> regression_t::new_strategy(
      * XXX: to stop order
      strategy->losswin_handler_->stop_order(id);
     */
-    string pricer_type = strategy_parser_t::get_string_param(strategy_name, "pricer_type");
-    if (pricer_type.find("NEXT_TICK_TOP")!=std::string::npos
-        || pricer_type == "BAR_INTERVAL"
-        || pricer_type == "VOLUME_REVERSE"
-        || pricer_type == "VOLUME_BAR"
-        || pricer_type == "INTRADAY_VOLUME")
+    std::string pricer_type = strategy_parser_t::get_string_param(strategy_name, "pricer_type");
+    if (pricer_type.find("NEXT_TICK_TOP") != std::string::npos || pricer_type == "BAR_INTERVAL" || pricer_type == "VOLUME_REVERSE" || pricer_type == "VOLUME_BAR" || pricer_type == "INTRADAY_VOLUME")
     {
         //auto symbol = strategy_parser_t::get_string_param(strategy_name, "trade_symbol");
         //auto contract = symbol_parser_t::get_contract(symbol);
         //auto self_trader = trade::self_trader_t::new_self_trader(contract, trade_server, signal_server);
-        strategy = shared_ptr<regression_t> (
-                new regression_t(strategy_name, trade_server, signal_server));
-        strategy->losswin_handler_.reset(
-            new losswin_handler_t(strategy->order_handler_));
-        strategy->order_handler_->set_chain(
-            strategy->losswin_handler_, false);
+        strategy = shared_ptr<regression_t> (new regression_t(strategy_name, trade_server, signal_server));
+        strategy->losswin_handler_.reset(new losswin_handler_t(strategy->order_handler_));
+        strategy->order_handler_->set_chain(strategy->losswin_handler_, false);
         strategy->losswin_handler_->set_chain(strategy);
     }
     else
     {
-        auto strategy = shared_ptr<regression_t> (
-                new regression_t(strategy_name, trade_server, signal_server));
+        auto strategy = std::shared_ptr<regression_t> (new regression_t(strategy_name, trade_server, signal_server));
         strategy->order_handler_->set_chain(strategy);
     }
     strategy->init(strategy_name, tradingday);
@@ -199,9 +181,7 @@ void regression_t::recv(const msg_t & msg)
     if (msg.type==msg_t::ACK_SIG)
     {
         auto signal = static_cast<signal_t *>(msg.buf);
-        logger_t::debug(
-                "{} subscribed signal {} {}", LOG_,
-                signal->name, signal->is_accept ? " successfully" : " failed");
+        logger_t::debug("{} subscribed signal {} {}", LOG_, signal->name, signal->is_accept ? " successfully" : " failed");
         if (signal->is_accept)
         {
             stat_.signal_ready -= 1;
@@ -239,9 +219,7 @@ void regression_t::recv(const msg_t & msg)
     else if (msg.type==msg_t::PUB_MKT)
     {
         uint64_t md_time = uint64_t(md_->timestamps.exchange);
-        logger_t::verbose("{} recv PUB_MKT msg "
-                          "contract {} timestamp {}",
-                          LOG_, md_->contract, nano_to_string(md_time));
+        logger_t::verbose("{} recv PUB_MKT msg contract {} timestamp {}", LOG_, md_->contract, nano_to_string(md_time));
 
         print_md();
         //currently TOP, BAR_INTERVAL, VOLUME_REVERSE, VOLUME_BAR, INTRADAY_VOLUME use losswin pricer
@@ -253,6 +231,7 @@ void regression_t::recv(const msg_t & msg)
         {
             order_handler_->recv(msg);
         }
+
         update_trading_status();
         if (exch_time_ != md_time)
         {
@@ -310,9 +289,7 @@ void regression_t::recv(const msg_t & msg)
     else if (msg.type==msg_t::PUB_SIG)
     {
         uint64_t md_time = uint64_t(md_->timestamps.exchange);
-        logger_t::verbose("{} recv PUB_SIG msg "
-                          " contract {} timestamp {} ",
-                          LOG_, md_->contract, nano_to_string(md_time));
+        logger_t::verbose("{} recv PUB_SIG msg contract {} timestamp {} ", LOG_, md_->contract, nano_to_string(md_time));
         bool updated = false;
         uint64_t lastupdate = update_signal(param_.signal_param, updated);
         if (exch_time_ != lastupdate)
@@ -401,14 +378,14 @@ void regression_t::recv(const msg_t & msg)
 
 bool regression_t::update_status(int status)
 {
-    if (stat_.trading_status==status)
+    if (stat_.trading_status == status)
     {
         return true;
     }
     //INIT->READY
-    if (stat_.trading_status==regression_stat_t::INIT)
+    if (stat_.trading_status == regression_stat_t::INIT)
     {
-        if (status==regression_stat_t::READY && is_ready())
+        if (status == regression_stat_t::READY && is_ready())
         {
             stat_.trading_status = regression_stat_t::READY;
             logger_t::info("{} status:INIT->READY", LOG_);
@@ -416,9 +393,9 @@ bool regression_t::update_status(int status)
         }
     }
     //READY->TRADING
-    if (stat_.trading_status==regression_stat_t::READY)
+    if (stat_.trading_status == regression_stat_t::READY)
     {
-        if (status==regression_stat_t::TRADING)
+        if (status == regression_stat_t::TRADING)
         {
             stat_.trading_status = regression_stat_t::TRADING;
             logger_t::info("{} status:READY->TRADING", LOG_);
@@ -428,76 +405,73 @@ bool regression_t::update_status(int status)
     //TRADING->STOPPED(max loss, stop())
     //TRADING->PSEUDO_TRADING(unrealized max loss)
     //TRADING->INIT(reset())
-    if (stat_.trading_status==regression_stat_t::TRADING)
+    if (stat_.trading_status == regression_stat_t::TRADING)
     {
-        if (status==regression_stat_t::STOPPED)
+        if (status == regression_stat_t::STOPPED)
         {
             stat_.trading_status = regression_stat_t::STOPPED;
             logger_t::info("{} status:TRADING->STOPPED", LOG_);
             return true;
         }
-        else if (status==regression_stat_t::PSEUDO_TRADING) {
+        else if (status == regression_stat_t::PSEUDO_TRADING) 
+        {
             stat_.trading_status = regression_stat_t::PSEUDO_TRADING;
             stat_.resume_time = exch_time_ + stat_.freeze_seconds * 1000000000;
-            logger_t::info("{} status:TRADING->PSEUDO_TRADING. Resume at timesstamp {}",
-                           LOG_,
-                           nano_to_string(stat_.resume_time));
+            logger_t::info("{} status:TRADING->PSEUDO_TRADING. Resume at timesstamp {}", LOG_, nano_to_string(stat_.resume_time));
             return true;
         }
-        else if (status==regression_stat_t::INIT) {
+        else if (status == regression_stat_t::INIT) 
+        {
             stat_.trading_status = regression_stat_t::INIT;
             stat_.is_start = false;
-            logger_t::info("{} status:TRADING->INIT reset is_start_ {} ",
-                           LOG_, stat_.is_start);
+            logger_t::info("{} status:TRADING->INIT reset is_start_ {} ", LOG_, stat_.is_start);
             return true;
         }
     }
     //PSEUDO_TRADING->TRADING(resume time)
     //PSEUDO_TRADING->STOPPED(max loss, stop())
     //PSEUDO_TRADING->INIT(reset())
-    if (stat_.trading_status==regression_stat_t::PSEUDO_TRADING)
+    if (stat_.trading_status == regression_stat_t::PSEUDO_TRADING)
     {
-        if (status==regression_stat_t::TRADING)
+        if (status == regression_stat_t::TRADING)
         {
             stat_.resume_time = 0;
             stat_.trading_status = regression_stat_t::TRADING;
             logger_t::info("{} status:PSEUDO_TRADING->TRADING/reset resume time", LOG_);
             return true;
         }
-        else if(status==regression_stat_t::STOPPED)
+        else if(status == regression_stat_t::STOPPED)
         {
             stat_.trading_status = regression_stat_t::STOPPED;
             logger_t::info("{} status:PSEUDO_TRADING->STOPPED", LOG_);
             return true;
         }
-        else if(status==regression_stat_t::INIT) {
+        else if(status == regression_stat_t::INIT) 
+        {
             stat_.trading_status = regression_stat_t::INIT;
             stat_.is_start = false;
-            logger_t::info("{} status:PSEUDO_TRADING->INIT reset is_start_ {}",
-                           LOG_, stat_.is_start);
+            logger_t::info("{} status:PSEUDO_TRADING->INIT reset is_start_ {}", LOG_, stat_.is_start);
             return true;
         }
     }
     //STOPPED->INIT(reset())
-    if (stat_.trading_status==regression_stat_t::STOPPED)
+    if (stat_.trading_status == regression_stat_t::STOPPED)
     {
-        if (status==regression_stat_t::INIT)
+        if (status == regression_stat_t::INIT)
         {
             stat_.trading_status = regression_stat_t::INIT;
             stat_.is_start = false;
-            logger_t::info("{} status:STOPPED->INIT reset is_start_ {} ",
-                           LOG_, stat_.is_start);
+            logger_t::info("{} status:STOPPED->INIT reset is_start_ {} ", LOG_, stat_.is_start);
             return true;
         }
     }
-    logger_t::warn("{} status:cannot switch from {} to {}",
-                   LOG_, int(stat_.trading_status), int(status));
+    logger_t::warn("{} status:cannot switch from {} to {}", LOG_, int(stat_.trading_status), int(status));
     return false;
 }
 
 void regression_t::update_trading_status()
 {
-    if (stat_.trading_status==regression_stat_t::INIT)
+    if (stat_.trading_status == regression_stat_t::INIT)
     {
         if (is_ready())
         {
@@ -509,7 +483,7 @@ void regression_t::update_trading_status()
         }
         return;
     }
-    else if (stat_.trading_status==regression_stat_t::READY)
+    else if (stat_.trading_status == regression_stat_t::READY)
     {
         if (stat_.is_start)
         {
@@ -518,11 +492,11 @@ void regression_t::update_trading_status()
         return;
     }
 
-    if (stat_.trading_status==regression_stat_t::STOPPED)
+    if (stat_.trading_status == regression_stat_t::STOPPED)
     {
         return;
     }
-    else if (stat_.trading_status==regression_stat_t::PSEUDO_TRADING)
+    else if (stat_.trading_status == regression_stat_t::PSEUDO_TRADING)
     {
         if (exch_time_ > stat_.resume_time)
         {
@@ -530,7 +504,7 @@ void regression_t::update_trading_status()
         }
         return;
     }
-    else if (stat_.trading_status==regression_stat_t::TRADING)
+    else if (stat_.trading_status == regression_stat_t::TRADING)
     {
 
         bool max_loss = false;
@@ -543,11 +517,9 @@ void regression_t::update_trading_status()
         if (max_loss)
         {
             // hit max loss, stop!
-            logger_t::warn("{} HIT MAX_LOSS! STOPPED at timestamp {}",
-                           LOG_, nano_to_string(exch_time_));
+            logger_t::warn("{} HIT MAX_LOSS! STOPPED at timestamp {}", LOG_, nano_to_string(exch_time_));
             update_status(regression_stat_t::STOPPED);
-            if (position.theo_position==0
-                && position.current_position!=0)
+            if (position.theo_position == 0 && position.current_position != 0)
             {
                 close_all_position();
             }
@@ -555,11 +527,9 @@ void regression_t::update_trading_status()
         else if (unrealized_max_loss)
         {
             //hit unrealized max loss, pause!!!
-            logger_t::warn("{} HIT UNREALIZED_MAX_LOSS! at timestamp {}",
-                           LOG_, nano_to_string(exch_time_));
+            logger_t::warn("{} HIT UNREALIZED_MAX_LOSS! at timestamp {}", LOG_, nano_to_string(exch_time_));
             update_status(regression_stat_t::PSEUDO_TRADING);
-            if (position.theo_position==0
-                && position.current_position!=0)
+            if (position.theo_position == 0 && position.current_position != 0)
             {
                 close_all_position();
             }
@@ -576,18 +546,13 @@ void regression_t::close_all_position()
     {
         return;
     }
+    logger_t::info("{} [calc_order] signal_val {} orderNum {} ", LOG_, NAN, order_handler_->get_order_number());
 
-    logger_t::info("{} [calc_order] signal_val {} orderNum {} ",
-                   LOG_, NAN, order_handler_->get_order_number());
     if (stat_.use_bigsig)
     {
-        logger_t::info("{} [bigsig] bigsig_value {} bigsig_time {}",
-                       LOG_, param_.bigsig_param.bigsig.bigsig_value,
-                       nano_to_string(param_.bigsig_param.bigsig.bigsig_time));
+        logger_t::info("{} [bigsig] bigsig_value {} bigsig_time {}", LOG_, param_.bigsig_param.bigsig.bigsig_value, nano_to_string(param_.bigsig_param.bigsig.bigsig_time));
     }
-    logger_t::warn("{} [close_all_pos] mkt_time {} pos {}->{} px {}/{}",
-                   LOG_, nano_to_string(exch_time_), position.current_position, 0,
-                   md_->bid[0].price, md_->ask[0].price);
+    logger_t::warn("{} [close_all_pos] mkt_time {} pos {}->{} px {}/{}", LOG_, nano_to_string(exch_time_), position.current_position, 0, md_->bid[0].price, md_->ask[0].price);
 
     order_handler_->smart_market_order(exch_time_, -position.current_position);
 }
@@ -598,8 +563,8 @@ uint64_t regression_t::update_signal(signal_param_t & signal_param, bool & updat
     signal_stat_t & cmpl_signal = signal_param.cmpl_signal;
 
     double val = 0;
-    string all_signals = "";
-    string updated_signals = "";
+    std::string all_signals = "";
+    std::string updated_signals = "";
 
     uint64_t last = 0L;
     uint64_t md_time = md_->timestamps.exchange;
@@ -618,12 +583,10 @@ uint64_t regression_t::update_signal(signal_param_t & signal_param, bool & updat
         }
         if (it->time == last)
         {
-            updated_signals += (updated_signals==""?"":", ") + it->name + ": "
-                + lexical_cast<string>(double(it->value));
+            updated_signals += (updated_signals==""?"":", ") + it->name + ": " + lexical_cast<std::string>(double(it->value));
         }
         val += sig2coeff_[it->name]*double(it->value);
-        all_signals += (all_signals==""?"":", ") + it->name + ": "
-            + lexical_cast<string>(sig2coeff_[it->name]*double(it->value));
+        all_signals += (all_signals == "" ? "" : ", ") + it->name + ": " + lexical_cast<std::string>(sig2coeff_[it->name]*double(it->value));
     }
     logger_t::verbose(
             "{} [received_signal] md_time {} local_time {} "
@@ -655,8 +618,7 @@ uint64_t regression_t::update_signal(signal_param_t & signal_param, bool & updat
     last_signal.md_time = md_->timestamps.exchange;
     last_signal.local_time = last_local;
     last_signal.mid_px = get_mid_px(md_);
-    last_signal.signal_value = (signal_param.is_delta_model ? val :
-                                ((exp(val/1000.0)-1)*last_signal.mid_px) / symbol_.ticksize);
+    last_signal.signal_value = (signal_param.is_delta_model ? val : ((exp(val/1000.0)-1)*last_signal.mid_px) / symbol_.ticksize);
     last_signal.raw_value = val;
 
     logger_t::verbose("{} [last_signal] lastupdate{} md_time {} local_time {}"
@@ -698,12 +660,9 @@ void regression_t::update_bigsig(bigsig_param_t & param, const signal_stat_t & s
     }
 
     bigsig_stat_t & bigsig = param.bigsig;
-    if (signal_value > param.pos_thr ||
-        signal_value <-param.neg_thr)
+    if (signal_value > param.pos_thr || signal_value <-param.neg_thr)
     {
-        bigsig.valid = (param.valid_check==0 ? true
-                        :(signal_value * bigsig.bigsig_value > 0
-                          && signal.lastupdate<bigsig.bigsig_time+param.valid_check*1000000000));
+        bigsig.valid = (param.valid_check == 0 ? true : (signal_value * bigsig.bigsig_value > 0 && signal.lastupdate<bigsig.bigsig_time+param.valid_check*1000000000));
         logger_t::info("{} [bigsig_update] valid_check {} "
                        "signal_value {} signal_lastupdate {} "
                        "bigsig_value {} bigsig_time {} bigsig_valid {}",
@@ -719,8 +678,7 @@ void regression_t::update_bigsig(bigsig_param_t & param, const signal_stat_t & s
 
 bool regression_t::is_ready()
 {
-    return (stat_.market_ready
-            && stat_.signal_ready == 0);
+    return (stat_.market_ready && stat_.signal_ready == 0);
 }
 
 void regression_t::show_status()
@@ -770,9 +728,7 @@ void regression_t::show_pnl()
 
 void regression_t::show_risk()
 {
-    logger_t::info(
-        "{} [risk] max_loss {} unrealized_max_loss {}",
-        LOG_, risk_.max_loss, risk_.unrealized_max_loss);
+    logger_t::info("{} [risk] max_loss {} unrealized_max_loss {}", LOG_, risk_.max_loss, risk_.unrealized_max_loss);
 }
 
 void regression_t::print_bigsig_param(const bigsig_param_t & param)
@@ -809,16 +765,12 @@ void regression_t::print_param(const daily_param_t & param)
 
 void regression_t::print_param(const take_param_t & param)
 {
-    logger_t::info(
-        "{} [take_param] take {} low_take {}",
-        LOG_, param.take, param.low_take);
+    logger_t::info("{} [take_param] take {} low_take {}", LOG_, param.take, param.low_take);
 }
 
 void regression_t::print_param(const swing_param_t & param)
 {
-    logger_t::info(
-        "{} [swing_param] stop_loss {} take_profit {}",
-        LOG_, param.stop_loss, param.take_profit);
+    logger_t::info("{} [swing_param] stop_loss {} take_profit {}", LOG_, param.stop_loss, param.take_profit);
 }
 
 void regression_t::print_param(const bar_interval_param_t & param)
@@ -970,43 +922,43 @@ void regression_t::print_param(const intraday_volume_param_t & param)
 
 void regression_t::show_param()
 {
-    if (param_.type==param_t::TAKE)
+    if (param_.type == param_t::TAKE)
     {
         print_param(param_.data.take);
         print_signal_param(param_.signal_param);
         print_bigsig_param(param_.bigsig_param);
     }
-    else if (param_.type==param_t::SWING)
+    else if (param_.type == param_t::SWING)
     {
         print_param(param_.data.swing);
         print_signal_param(param_.signal_param);
         print_bigsig_param(param_.bigsig_param);
     }
-    else if (param_.type==param_t::BAR_INTERVAL)
+    else if (param_.type == param_t::BAR_INTERVAL)
     {
         print_param(param_.data.bar_interval);
         print_signal_param(param_.signal_param);
     }
-    else if (param_.type==param_t::VOLUME_REVERSE)
+    else if (param_.type == param_t::VOLUME_REVERSE)
     {
         print_param(param_.data.volume_reverse);
         print_signal_param(param_.signal_param);
     }
-    else if (param_.type==param_t::VOLUME_BAR)
+    else if (param_.type == param_t::VOLUME_BAR)
     {
         print_param(param_.data.volume_bar);
         print_signal_param(param_.signal_param);
     }
-    else if (param_.type==param_t::TOP)
+    else if (param_.type == param_t::TOP)
     {
         print_param(param_.data.top);
         print_signal_param(param_.signal_param);
     }
-    else if (param_.type==param_t::DAILY)
+    else if (param_.type == param_t::DAILY)
     {
         print_param(param_.data.daily);
     }
-    else if (param_.type==param_t::BARTOP)
+    else if (param_.type == param_t::BARTOP)
     {
         print_param(param_.data.bartop, param_.bar_size);
     }
@@ -1019,12 +971,11 @@ void regression_t::show_param()
 void regression_t::start()
 {
     stat_.is_start = true;
-    if (stat_.trading_status==regression_stat_t::READY)
+    if (stat_.trading_status == regression_stat_t::READY)
     {
         update_status(regression_stat_t::TRADING);
     }
-    logger_t::warn("{} strategy start. status {}",
-                   LOG_, stat_.trading_status);
+    logger_t::warn("{} strategy start. status {}", LOG_, stat_.trading_status);
 }
 
 void regression_t::freeze()
@@ -1042,8 +993,7 @@ void regression_t::unfreeze()
 void regression_t::stop()
 {
     update_status(regression_stat_t::STOPPED);
-    if (stat_.pricer_type!=regression_stat_t::NEXT_TICK_TOP
-        || stat_.pricer_type == regression_stat_t::BAR_INTERVAL)
+    if (stat_.pricer_type!=regression_stat_t::NEXT_TICK_TOP || stat_.pricer_type == regression_stat_t::BAR_INTERVAL)
     {
         order_handler_->cancel_all_orders();
         close_all_position();
@@ -1060,17 +1010,13 @@ void regression_t::kill()
 
 void regression_t::set_max_loss(double max_loss)
 {
-    logger_t::console(
-        "{} [set max_loss]: {} -> {}",
-        LOG_, risk_.max_loss, max_loss);
+    logger_t::console("{} [set max_loss]: {} -> {}", LOG_, risk_.max_loss, max_loss);
     risk_.max_loss = max_loss;
 }
 
 void regression_t::set_trade_size(int trade_size)
 {
-    logger_t::console(
-        "{} [set trade_size]: {} -> {}",
-        LOG_, stat_.size, trade_size);
+    logger_t::console("{} [set trade_size]: {} -> {}", LOG_, stat_.size, trade_size);
     stat_.size = trade_size;
 }
 
@@ -1084,7 +1030,7 @@ uint64_t regression_t::get_lastupdate()
     return exch_time_;
 }
 
-string regression_t::get_trade_contract()
+std::string regression_t::get_trade_contract()
 {
     return symbol_.contract;
 }

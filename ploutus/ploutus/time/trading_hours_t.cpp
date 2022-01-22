@@ -11,8 +11,7 @@
 #include "../log/logger_t.h"
 
 using namespace ploutus::time;
-using std::vector;
-using std::string;
+
 using ploutus::log::logger_t;
 using ploutus::time::clock_range_t;
 using ploutus::time::nano_in_day;
@@ -21,7 +20,7 @@ using ploutus::time::nano_to_string;
 
 static const char * const _LOG = "[TRADING_HOURS]: ";
 
-static inline bool is_day(const string & start_end)
+static inline bool is_day(const std::string & start_end)
 {
     auto start_hour = std::stoull(start_end.substr(0, start_end.find(":")));
     return (start_hour>=9 && start_hour<15);
@@ -31,17 +30,12 @@ trading_hours_t::trading_hours_t()
 {
 }
 
-void trading_hours_t::set_trading_hours(
-    vector<string> trading_hours,
-    const string & stime,
-    const string & etime,
-    vector<string> force_flat_time,
-    uint64_t force_flat_seconds)
+void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string & stime, const std::string & etime, std::vector<std::string> force_flat_time, uint64_t force_flat_seconds)
 {
     trading_hours_.set_range(stime, etime);
     force_flat_nanos_ = force_flat_seconds * 1000000000;
     current_time_ = 0L;
-    for (string start_end : trading_hours)
+    for (std::string start_end : trading_hours)
     {
         if (is_day(start_end))
         {
@@ -53,24 +47,20 @@ void trading_hours_t::set_trading_hours(
         }
     }
 
-    for (string flat_time : force_flat_time)
+    for (std::string flat_time : force_flat_time)
     {
         force_flat_time_.push_back(str2nano(flat_time));
     }
     log();
 }
 
-void trading_hours_t::set_trading_hours(
-    vector<string> trading_hours,
-    const string & stime,
-    const string & etime,
-    uint64_t force_flat_seconds)
+void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string & stime, const std::string & etime, uint64_t force_flat_seconds)
 {
     trading_hours_.set_range(stime, etime);
     force_flat_nanos_ = force_flat_seconds * 1000000000;
     current_time_ = 0L;
     
-    for (string start_end : trading_hours)
+    for (std::string start_end : trading_hours)
     {
         if (is_day(start_end))
         {
@@ -86,10 +76,7 @@ void trading_hours_t::set_trading_hours(
     log();
 }
 
-void trading_hours_t::set_trading_hours(
-    vector<string> trading_hours,
-    const string & stime,
-    const string & etime)
+void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string & stime, const std::string & etime)
 {
     trading_hours_.set_range(stime, etime);
     force_flat_nanos_ = 0L;
@@ -114,8 +101,7 @@ bool trading_hours_t::is_trading_hour(uint64_t nano)
 {
     if (!trading_hours_.is_within(nano))
     {
-        logger_t::warn("{} timestamp {} is NOT in trading hours",
-                       _LOG, nano_to_string(nano));
+        logger_t::warn("{} timestamp {} is NOT in trading hours", _LOG, nano_to_string(nano));
         return false;
     }
 
@@ -134,8 +120,7 @@ bool trading_hours_t::is_trading_hour(uint64_t nano)
             return true;
         }
     }
-    logger_t::info("{} timestamp {} is NOT in trading hours",
-                   _LOG, nano_to_string(nano));
+    logger_t::info("{} timestamp {} is NOT in trading hours", _LOG, nano_to_string(nano));
     return false;
 }
 
@@ -143,8 +128,7 @@ bool trading_hours_t::is_force_close(uint64_t nano)
 {
     for (auto flat : force_flat_time_)
     {
-        if (nano_in_day(nano) >= nano_in_day(flat-force_flat_nanos_)
-            && nano_in_day(nano) <= nano_in_day(flat))
+        if (nano_in_day(nano) >= nano_in_day(flat-force_flat_nanos_) && nano_in_day(nano) <= nano_in_day(flat))
         {
             return true;
         }
@@ -177,33 +161,20 @@ uint64_t trading_hours_t::get_etime()
 
 void trading_hours_t::log()
 {
-    logger_t::info("{} stime {} etime {}", 
-                   _LOG,
-                   nano_to_string(trading_hours_.get_start()),
-                   nano_to_string(trading_hours_.get_end()));
-
+    logger_t::info("{} stime {} etime {}", _LOG, nano_to_string(trading_hours_.get_start()), nano_to_string(trading_hours_.get_end()));
     for (auto range : day_session_)
     {
-        logger_t::info("{} day_session {}-{}",
-                       _LOG,
-                       nano_to_string(range.get_start()),
-                       nano_to_string(range.get_end()));
+        logger_t::info("{} day_session {}-{}", _LOG, nano_to_string(range.get_start()), nano_to_string(range.get_end()));
     }
 
     for (auto range : night_session_)
     {
-        logger_t::info("{} night_session {}-{}",
-                       _LOG,
-                       nano_to_string(range.get_start()),
-                       nano_to_string(range.get_end()));
+        logger_t::info("{} night_session {}-{}", _LOG, nano_to_string(range.get_start()), nano_to_string(range.get_end()));
     }
 
     for (auto flat : force_flat_time_)
     {
-        logger_t::info("{} force_flat_time {}-{}",
-                       _LOG,
-                       nano_to_string(flat-force_flat_nanos_),
-                       nano_to_string(flat));
+        logger_t::info("{} force_flat_time {}-{}", _LOG, nano_to_string(flat-force_flat_nanos_), nano_to_string(flat));
     }
 }
 

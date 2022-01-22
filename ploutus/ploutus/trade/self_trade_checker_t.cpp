@@ -13,11 +13,6 @@ using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::log::logger_t;
 
-using std::shared_ptr;
-using std::string;
-using std::map;
-using std::unique_lock;
-using std::mutex;
 
 static const char * const _LOG = "[SelfTradeChecker]: ";
 
@@ -27,14 +22,16 @@ class singler_checker_t
         singler_checker_t() = default;
         singler_checker_t(const singler_checker_t&) = delete;
         singler_checker_t & operator = (const singler_checker_t&) = delete;
+
         bool check(double price, int64_t volume)
         {
-            unique_lock<mutex> lock(mutex_);
+            std::unique_lock<std::mutex> lock(mutex_);
             return check_nolock(price, volume);
         }
+
         bool add(double price, int64_t volume)
         {
-            unique_lock<mutex> lock(mutex_);
+            std::unique_lock<std::mutex> lock(mutex_);
             if (check_nolock(price, volume))
             {
                 if (volume > 0)
@@ -49,9 +46,10 @@ class singler_checker_t
             }
             return false;
         }
+
         void remove(double price, int64_t volume)
         {
-            unique_lock<mutex> lock(mutex_);
+            std::unique_lock<std::mutex> lock(mutex_);
             if (volume > 0)
             {
                 if (m_buys.find(price) == m_buys.end())
@@ -77,6 +75,7 @@ class singler_checker_t
                 }
             }
         }
+
     private:
         bool check_nolock(double price, int64_t volume)
         {
@@ -99,18 +98,17 @@ class singler_checker_t
                 return price > (*rit).first;
             }
         }
+
     private:
-        mutex mutex_;
-        map<double, int64_t> m_buys;
-        map<double, int64_t> m_sells;
+        std::mutex mutex_;
+        std::map<double, int64_t> m_buys;
+        std::map<double, int64_t> m_sells;
 };
 
 class self_trade_checker_t::impl_t
 {
     public:
-        bool pre_place_order(
-                protobuf::place_order_t & order,
-                protobuf::order_result_t & result)
+        bool pre_place_order(protobuf::place_order_t & order, protobuf::order_result_t & result)
         {
             bool ret = false;
             auto & checker = get_checker(order.contract());
@@ -130,10 +128,8 @@ class self_trade_checker_t::impl_t
             }
             return ret;
         }
-        bool post_place_order(
-                protobuf::place_order_t & order,
-                protobuf::order_result_t &,
-                const bool success)
+
+        bool post_place_order(protobuf::place_order_t & order, protobuf::order_result_t &, const bool success)
         {
             if (!success)
             {
@@ -145,71 +141,62 @@ class self_trade_checker_t::impl_t
             }
             return success;
         }
-        void pre_on_result(
-                protobuf::order_result_t & result)
+
+        void pre_on_result(protobuf::order_result_t & result)
         {
-            if (result.done()
-                    && result.time_condition() == place_order_t::GFD)
+            if (result.done() && result.time_condition() == place_order_t::GFD)
             {
                 auto & checker = get_checker(result.contract());
                 checker.remove(result.target_px(), result.target_vo());
             }
         }
-        void post_on_result(
-                protobuf::order_result_t &)
+
+        void post_on_result(protobuf::order_result_t &)
         {
         }
+
     private:
-        singler_checker_t & get_checker(const string & contract)
+        singler_checker_t & get_checker(const std::string & contract)
         {
-            unique_lock<mutex> lock(mutex_);
+            std::unique_lock<std::mutex> lock(mutex_);
             return m_checkers[contract];
         }
+
     private:
-        mutex mutex_;
-        map<string, singler_checker_t> m_checkers;
+        std::mutex mutex_;
+        std::map<std::string, singler_checker_t> m_checkers;
 };
 
-self_trade_checker_t::self_trade_checker_t(
-        const shared_ptr<order_handler_i> & handler)
+self_trade_checker_t::self_trade_checker_t(const std::shared_ptr<order_handler_i> & handler)
     : order_handler_i(handler), m_impl(new impl_t{})
 {
 }
 
-shared_ptr<self_trade_checker_t> self_trade_checker_t::new_self_trade_checker(
-    const shared_ptr<order_handler_i> & handler)
+std::shared_ptr<self_trade_checker_t> self_trade_checker_t::new_self_trade_checker(const std::shared_ptr<order_handler_i> & handler)
 {
-    return shared_ptr<self_trade_checker_t>(
-        new self_trade_checker_t(handler));
+    return std::shared_ptr<self_trade_checker_t>(new self_trade_checker_t(handler));
 }
 
 self_trade_checker_t::~self_trade_checker_t()
 {
 }
 
-bool self_trade_checker_t::pre_place_order(
-    place_order_t & order,
-    order_result_t & result)
+bool self_trade_checker_t::pre_place_order(place_order_t & order, order_result_t & result)
 {
     return m_impl->pre_place_order(order, result);
 }
 
-bool self_trade_checker_t::post_place_order(
-        place_order_t & order,
-        order_result_t & result,
-        const bool success)
+bool self_trade_checker_t::post_place_order(place_order_t & order, order_result_t & result, const bool success)
 {
     return m_impl->post_place_order(order, result, success);
 }
 
-void self_trade_checker_t::pre_on_result(
-        protobuf::order_result_t & result)
+void self_trade_checker_t::pre_on_result(protobuf::order_result_t & result)
 {
     m_impl->pre_on_result(result);
 }
 
-void self_trade_checker_t::post_on_result(
-        protobuf::order_result_t & result)
+void self_trade_checker_t::post_on_result(protobuf::order_result_t & result)
 {
     m_impl->post_on_result(result);
 }

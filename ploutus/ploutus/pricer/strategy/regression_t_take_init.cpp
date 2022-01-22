@@ -26,12 +26,10 @@ using ploutus::pricer::strategy::daily_param_t;
 using ploutus::pricer::strategy::regression_stat_t;
 using ploutus::time::str2nano;
 
-using std::string;
 
-void regression_t::init_take_param(const string & strategy, take_param_t & param)
+void regression_t::init_take_param(const std::string & strategy, take_param_t & param)
 {
-    assert(strategy_parser_t::has_param(strategy, "take")
-           && strategy_parser_t::has_param(strategy, "low_take"));
+    assert(strategy_parser_t::has_param(strategy, "take") && strategy_parser_t::has_param(strategy, "low_take"));
     param.take     = strategy_parser_t::get_double_param(strategy, "take");
     param.low_take = strategy_parser_t::get_double_param(strategy, "low_take");
 

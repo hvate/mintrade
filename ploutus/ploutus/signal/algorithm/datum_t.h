@@ -24,12 +24,14 @@ namespace ploutus
                 uint64_t time;
                 double val;
             };
+
             template <typename T=default_data_t>
             class datum_t
             {
                 public:
                     typedef T data_t;
                     typedef std::function<double(const data_t&)> val_func_t;
+
                     static double default_valfunc(const data_t & d)
                     {
                         return d.val;
@@ -39,16 +41,14 @@ namespace ploutus
                     {
                         return 0.0;
                     }
+
                 public:
-                    datum_t(
-                            uint64_t secs,
-                            size_t keep_extra = 0,
-                            val_func_t val_func = default_valfunc):
-                        nanos_(time::calendar_time_t::sec2nano(secs)),
-                        ready_(nanos_==0),
-                        sum_(0.0),
-                        keep_extra_(keep_extra),
-                        val_func_(val_func)
+                    datum_t(uint64_t secs, size_t keep_extra = 0, val_func_t val_func = default_valfunc)
+                        : nanos_(time::calendar_time_t::sec2nano(secs)),
+                          ready_(nanos_==0),
+                          sum_(0.0),
+                          keep_extra_(keep_extra),
+                          val_func_(val_func)
                     {
                     }
 
@@ -56,6 +56,7 @@ namespace ploutus
                     {
                         return datum_.empty();
                     }
+
                     const data_t & back() const
                     {
                         return datum_.back();
@@ -114,6 +115,7 @@ namespace ploutus
                     {
                         return std::sqrt(get_sample_variance());
                     }
+
                 private:
                     void clean_oldest()
                     {
@@ -131,8 +133,7 @@ namespace ploutus
                             return;
                         }
                         const auto expected_nanos = nanos_ + (keep_extra_ == 0 ? 1 : 0);
-                        while ((get_size() > keep_extra_ + 1)
-                                && ((back().time - datum_[keep_extra_].time) >= expected_nanos))
+                        while ((get_size() > keep_extra_ + 1) && ((back().time - datum_[keep_extra_].time) >= expected_nanos))
                         {
                             sum_ -= val_func_(front());
                             datum_.pop_front();
@@ -145,11 +146,13 @@ namespace ploutus
                         {
                             return;
                         }
+
                         if ((back().time - front().time) >= nanos_)
                         {
                             ready_ = true;
                         }
                     }
+
                 private:
                     uint64_t nanos_;
                     std::deque<data_t> datum_;

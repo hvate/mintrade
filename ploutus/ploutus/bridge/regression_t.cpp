@@ -13,9 +13,9 @@
 #include "protobuf/signal_t.pb.h"
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/order_t.pb.h"
+
 #include <map>
 #include <cassert>
-#include <cmath>
 
 #include "../log/logger_t.h"
 
@@ -30,17 +30,13 @@ using ploutus::protobuf::msg_t;
 using ploutus::time::calendar_time_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::signal::signal_t;
-using std::map;
-using std::string;
-
 using ploutus::log::logger_t;
+
 
 class regression_t::ss_t: public i::sender_i
 {
     public:
-        virtual void send(
-                protobuf::msg_t & msg,
-                std::shared_ptr<ploutus::i::receptor_i> receptor) final
+        virtual void send(protobuf::msg_t & msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final
         {
             if (msg.type == msg_t::SUB_SYM)
             {
@@ -50,8 +46,7 @@ class regression_t::ss_t: public i::sender_i
                 logger_t::verbose("sub sym {}", sub_mkt.name());
                 
                 assert(symbol_parser_t::has_contract(sub_mkt.name()));
-                auto contract 
-                    = symbol_parser_t::get_contract(sub_mkt.name());
+                auto contract = symbol_parser_t::get_contract(sub_mkt.name());
                 result.set_name(contract);
                 result.set_is_accept(true);
                 msg_t ack = {protobuf::msg_t::ACK_MKT, &result};
@@ -71,28 +66,29 @@ class regression_t::ss_t: public i::sender_i
                 assert(false);
             }
         }
-        void update(const string &name, double value, uint64_t time)
+
+        void update(const std::string &name, double value, uint64_t time)
         {
             name2signal_[name].value = value;
             name2signal_[name].time = time;
         }
+
     private:
-        void init(const string &name)
+        void init(const std::string &name)
         {
             name2signal_[name].name = name;
             name2signal_[name].is_accept = true;
             update(name, NAN, 0);
         }
+
     private:
-        map<string, signal_t> name2signal_;
+        std::map<std::string, signal_t> name2signal_;
 };
 
 class regression_t::td_t: public i::sender_i
 {
     public:
-        virtual void send(
-                protobuf::msg_t & msg,
-                std::shared_ptr<ploutus::i::receptor_i> receptor) final
+        virtual void send(protobuf::msg_t & msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final
         {
             assert(msg.type == msg_t::PLC_ORD);
             auto now = calendar_time_t::local_time().nano_since_epoch();
@@ -105,31 +101,33 @@ class regression_t::td_t: public i::sender_i
             receptor->recv(msg_t{msg_t::ORD_STS, &order_result});
             place_order.SerializeToString(&order_);
         }
-        string spit()
+
+        std::string spit()
         {
             auto aux = order_;
             order_.clear();
             return aux;
         }
+
     private:
-        string order_;
+        std::string order_;
 };
 
-regression_t::regression_t(const string & param):
-    td_(new td_t),
-    ss_(new ss_t),
-    core_(core_t::new_strategy(param, "", td_, ss_))
+regression_t::regression_t(const std::string & param)
+    : td_(new td_t),
+      ss_(new ss_t),
+      core_(core_t::new_strategy(param, "", td_, ss_))
 {
     logger_t::info("bridge load strategy {} ", param);
     core_->start();
 }
 
-string regression_t::spit()
+std::string regression_t::spit()
 {
     return td_->spit();
 }
 
-void regression_t::feed(int type, const string & buffer)
+void regression_t::feed(int type, const std::string & buffer)
 {
     if (type == msg_t::PUB_MKT)
     {

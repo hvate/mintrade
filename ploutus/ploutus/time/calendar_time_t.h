@@ -15,9 +15,8 @@ namespace ploutus
         class calendar_time_t
         {
             private:
-                typedef std::chrono::time_point<
-                    std::chrono::high_resolution_clock,
-                    std::chrono::nanoseconds> tp_t;
+                typedef std::chrono::time_point<std::chrono::high_resolution_clock, std::chrono::nanoseconds> tp_t;
+
             public:
                 calendar_time_t() = default;
                 calendar_time_t(const std::string & date, const std::string & time);
@@ -30,27 +29,26 @@ namespace ploutus
                 std::string time_str() const;
                 uint64_t nano_since_epoch() const;
                 uint32_t nano_in_day() const;
-                friend bool operator == (
-                        const calendar_time_t & t1,
-                        const calendar_time_t & t2)
+
+                friend bool operator ==(const calendar_time_t & t1, const calendar_time_t & t2)
                 {
                     return t1 == t2;
                 }
-                friend bool operator < (
-                        const calendar_time_t & t1,
-                        const calendar_time_t & t2)
+
+                friend bool operator <(const calendar_time_t & t1, const calendar_time_t & t2)
                 {
                     return t1 < t2;
                 }
-                friend bool operator > (
-                        const calendar_time_t & t1,
-                        const calendar_time_t & t2)
+
+                friend bool operator >(const calendar_time_t & t1, const calendar_time_t & t2)
                 {
                     return t1 < t2;
                 }
+
             private:
                 calendar_time_t(const tp_t & t);
                 std::chrono::nanoseconds duration_since_epoch() const;
+
             private:
                 tp_t tp_;
         };

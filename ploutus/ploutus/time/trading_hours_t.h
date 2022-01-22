@@ -24,27 +24,16 @@ namespace ploutus
              * @param hours "HH:MM:SS-HH:MM:SS"
              & @param force_flat_time "HH:MM:SS“
              */
-            void set_trading_hours(
-                std::vector<std::string> trading_hours,
-                const std::string & stime,
-                const std::string & etime,
-                std::vector<std::string> force_flat_time,
-                uint64_t force_flat_seconds);
-            void set_trading_hours(
-                std::vector<std::string> trading_hours,
-                const std::string & stime,
-                const std::string & etime,
-                uint64_t force_flat_seconds);
-            void set_trading_hours(
-                std::vector<std::string> trading_hours,
-                const std::string & stime,
-                const std::string & etime);
+            void set_trading_hours(std::vector<std::string> trading_hours, const std::string & stime, const std::string & etime);
+            void set_trading_hours(std::vector<std::string> trading_hours, const std::string & stime, const std::string & etime, uint64_t force_flat_seconds);
+            void set_trading_hours(std::vector<std::string> trading_hours, const std::string & stime, const std::string & etime, std::vector<std::string> force_flat_time, uint64_t force_flat_seconds);
             bool is_trading_hour(uint64_t nano_time);
             bool is_force_close(uint64_t nano_time);
             bool is_day_session(uint64_t nano_time);
             uint64_t get_stime();
             uint64_t get_etime();
             void log();
+
         private:
             ploutus::time::clock_range_t trading_hours_;
             std::vector<ploutus::time::clock_range_t> day_session_;

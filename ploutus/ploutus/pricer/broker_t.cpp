@@ -26,31 +26,21 @@ using ploutus::time::calendar_time_t;
 using ploutus::i::sender_i;
 using ploutus::i::receptor_i;
 
-using std::shared_ptr;
-using std::weak_ptr;
-using std::mutex;
-using std::unique_lock;
 
-broker_t::broker_t(
-    std::weak_ptr<ploutus::i::sender_i> trader,
-    const std::string & instrument)
+broker_t::broker_t(std::weak_ptr<ploutus::i::sender_i> trader, const std::string & instrument)
     : trader_(trader),
-    instrument_(instrument),
-    cl_ord_(0)
+      instrument_(instrument),
+      cl_ord_(0)
 {
 }
+
 broker_t::~broker_t()
 {
 }
 
-static inline shared_ptr<new_order_single_t> _new_order(
-    const std::string & instrument,
-    const uint64_t & cl_ord,
-    const double & price,
-    const uint64_t & volume,
-    const calendar_time_t & time)
+static inline std::shared_ptr<new_order_single_t> _new_order(const std::string & instrument, const uint64_t & cl_ord, const double & price, const uint64_t & volume, const calendar_time_t & time)
 {
-    shared_ptr<new_order_single_t> order(new new_order_single_t);
+    std::shared_ptr<new_order_single_t> order(new new_order_single_t);
     order->cl_ord_id() = std::to_string(cl_ord);
     order->instrument().symbol().reset(new string_t(instrument));
     order->ord_type() = ord_type_t::LIMIT;
@@ -59,21 +49,16 @@ static inline shared_ptr<new_order_single_t> _new_order(
     order->transact_time() = utc_timestamp_t(time);
     return order;
 }
-static inline void _put_order(
-    weak_ptr<sender_i> trader_wptr,
-    shared_ptr<new_order_single_t> order,
-    shared_ptr<receptor_i> receptor)
+
+static inline void _put_order(std::weak_ptr<sender_i> trader_wptr, std::shared_ptr<new_order_single_t> order, std::shared_ptr<receptor_i> receptor)
 {
     if (auto trade = trader_wptr.lock())
     {
         trade->send(order, receptor);
     }
 }
-void broker_t::open(
-    const double & price,
-    const uint64_t & volume,
-    const int & to_position,
-    const calendar_time_t & time)
+
+void broker_t::open(const double & price, const uint64_t & volume, const int & to_position, const calendar_time_t & time)
 {
     auto order = _new_order(instrument_, cl_ord_++, price, volume, time);
     assert(to_position != 0);
@@ -81,11 +66,8 @@ void broker_t::open(
     order->position_effect().reset(new position_effect_t(position_effect_t::OPEN));
     _put_order(trader_, order, shared_from_this());
 }
-void broker_t::close(
-    const double & price,
-    const uint64_t & volume,
-    const int & from_position,
-    const calendar_time_t & time)
+
+void broker_t::close(const double & price, const uint64_t & volume, const int & from_position, const calendar_time_t & time)
 {
     auto order = _new_order(instrument_, cl_ord_++, price, volume, time);
     assert(from_position != 0);
@@ -94,12 +76,7 @@ void broker_t::close(
     _put_order(trader_, order, shared_from_this());
 }
 
-static inline void _notify_client(
-    weak_ptr<broker_t::client_i> client_wptr,
-    bool succeed,
-    const int & position,
-    const double & price,
-    const calendar_time_t & time)
+static inline void _notify_client(std::weak_ptr<broker_t::client_i> client_wptr, bool succeed, const int & position, const double & price, const calendar_time_t & time)
 {
     if (auto client = client_wptr.lock())
     {
@@ -137,12 +114,7 @@ void broker_t::recv(std::shared_ptr<ploutus::fix::message_i> rsp)
     else if (rpt.exec_type() == exec_type_t::TRADE)
     {
         assert(rpt.ord_status() == ord_status_t::FILLED);
-        _notify_client(
-            client_,
-            true,
-            _to_position(*rpt.position_effect(), rpt.side()),
-            *rpt.last_px(),
-            calendar_time_t(*rpt.transact_time()));
+        _notify_client(client_, true, to_position(*rpt.position_effect(), rpt.side()), *rpt.last_px(), calendar_time_t(*rpt.transact_time()));
     }
     else
     {

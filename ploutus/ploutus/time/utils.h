@@ -21,15 +21,13 @@ namespace ploutus
         static inline uint64_t nano_in_day(uint64_t nanos)
         {
             uint64_t nanos_ = nanos % (24ULL*60*60*sec_to_nano);
-            return (nanos_ > 6ULL*60*60*sec_to_nano) ?
-                nanos_ : nanos_+24ULL*60*60*sec_to_nano ;
+            return (nanos_ > 6ULL*60*60*sec_to_nano) ? nanos_ : nanos_+24ULL*60*60*sec_to_nano ;
         }
 
         static inline bool nano_is_day(uint64_t nanos)
         {
             uint64_t nanos_ = nano_in_day(nanos % (24ULL*60*60*sec_to_nano));
-            return (nanos_ > 6ULL*60*60*sec_to_nano
-                    && nanos_ < 16ULL*60*60*sec_to_nano);
+            return (nanos_ > 6ULL*60*60*sec_to_nano && nanos_ < 16ULL*60*60*sec_to_nano);
         }
 
         static inline bool nano_is_nite(uint64_t nanos)

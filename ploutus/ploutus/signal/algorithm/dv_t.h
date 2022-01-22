@@ -14,7 +14,7 @@ namespace ploutus
     {
         namespace algorithm
         {
-            class dv_t final: public algorithm_i
+            class dv_t final : public algorithm_i
             {
                 public:
                     dv_t(int64_t seconds);
@@ -24,6 +24,7 @@ namespace ploutus
                         return datum2_.is_ready();
                     }
                     virtual double get_val() override;
+
                 private:
                     datum_t<> datum1_;
                     datum_t<> datum2_;

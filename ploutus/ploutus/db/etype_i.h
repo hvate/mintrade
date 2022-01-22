@@ -15,6 +15,7 @@ namespace ploutus
         {
         public:
             typedef std::shared_ptr<entry_i> entry_ptr_t;
+
         public:
             virtual ~etype_i() { }
             virtual std::string tag() const = 0;

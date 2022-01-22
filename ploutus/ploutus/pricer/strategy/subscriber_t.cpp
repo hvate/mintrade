@@ -13,8 +13,6 @@
 #include "../../i/receptor_i.h"
 
 using namespace ploutus::pricer::strategy;
-using std::shared_ptr;
-using std::string;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::subscription_signal_t;
 using ploutus::protobuf::unsubscription_t;
@@ -23,9 +21,8 @@ using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using ploutus::log::logger_t;
 
-subscriber_t::subscriber_t(
-    shared_ptr<sender_i> signal_server):
-    signal_server_(signal_server)
+subscriber_t::subscriber_t(std::shared_ptr<sender_i> signal_server)
+    : signal_server_(signal_server)
 {
 }
 
@@ -33,9 +30,7 @@ subscriber_t::~subscriber_t()
 {
 }
 
-void subscriber_t::subscribe_symbol(
-    const std::string & symbol,
-    std::shared_ptr<ploutus::i::receptor_i> receptor)
+void subscriber_t::subscribe_symbol(const std::string & symbol, std::shared_ptr<ploutus::i::receptor_i> receptor)
 {
     subscription_t sub_mkt;
     sub_mkt.set_name(symbol);
@@ -44,9 +39,7 @@ void subscriber_t::subscribe_symbol(
     signal_server_.lock()->send(mkt_msg, receptor);
 }
 
-void subscriber_t::subscribe_signal(
-    const std::string & signal,
-    std::shared_ptr<ploutus::i::receptor_i> receptor)
+void subscriber_t::subscribe_signal(const std::string & signal, std::shared_ptr<ploutus::i::receptor_i> receptor)
 {
     subscription_signal_t sub_signal;
     sub_signal.mutable_subscription()->set_name(signal);
@@ -55,24 +48,21 @@ void subscriber_t::subscribe_signal(
     signal_server_.lock()->send(sig_msg, receptor);
 }
 
-void subscriber_t::unsubscribe_symbol(
-    std::shared_ptr<ploutus::i::receptor_i> receptor)
+void subscriber_t::unsubscribe_symbol(std::shared_ptr<ploutus::i::receptor_i> receptor)
 {
     unsubscription_t uns;
     msg_t msg = {msg_t::UNS_SYM, &uns};
     signal_server_.lock()->send(msg, receptor);
 }
 
-void subscriber_t::unsubscribe_signal(
-   std::shared_ptr<ploutus::i::receptor_i> receptor)
+void subscriber_t::unsubscribe_signal(std::shared_ptr<ploutus::i::receptor_i> receptor)
 {
     unsubscription_t uns;
     msg_t msg = {msg_t::UNS_SIG, &uns};
     signal_server_.lock()->send(msg, receptor);
 }
 
-void subscriber_t::unsubscribe_all(
-    std::shared_ptr<ploutus::i::receptor_i> receptor)
+void subscriber_t::unsubscribe_all(std::shared_ptr<ploutus::i::receptor_i> receptor)
 {
     unsubscription_t uns;
     msg_t msg = {msg_t::UNS_SYM, &uns};

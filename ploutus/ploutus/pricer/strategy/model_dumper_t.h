@@ -13,31 +13,27 @@
 #include "../../signal/signal_t.h"
 #include "../../signal/market_data_t.h"
 #include "../../time/clock_range_t.h"
-#include <boost/filesystem/path.hpp>
 #include "market_stat_t.h"
 
+#include <boost/filesystem/path.hpp>
+
+#include <map>
 #include <memory>
 #include <vector>
-#include <map>
+
 namespace ploutus
 {
     namespace pricer
     {
         namespace strategy
         {
-            class model_dumper_t :
-                public ploutus::i::receptor_i,
-                public subscriber_t,
-                public std::enable_shared_from_this<model_dumper_t>
+            class model_dumper_t : public ploutus::i::receptor_i, public subscriber_t, public std::enable_shared_from_this<model_dumper_t>
             {
             private:
-                model_dumper_t(
-                    std::shared_ptr<ploutus::i::sender_i> signal_server,
-                    const std::string & output_filename);
+                model_dumper_t(std::shared_ptr<ploutus::i::sender_i> signal_server, const std::string & output_filename);
+
             public:
-                static std::shared_ptr<model_dumper_t> new_model_dumper(
-                    std::shared_ptr<ploutus::i::sender_i> signal_server,
-                    const std::string & output_filename);
+                static std::shared_ptr<model_dumper_t> new_model_dumper(std::shared_ptr<ploutus::i::sender_i> signal_server, const std::string & output_filename);
                 
                 ~model_dumper_t(void);
                 model_dumper_t(const model_dumper_t &) = delete;
@@ -45,10 +41,12 @@ namespace ploutus
 
                 void run();
                 virtual void recv(const ploutus::protobuf::msg_t & msg) override final;
+
             private:
                 void update_md(const std::string & model);
                 void update_signals(const std::string & model);
                 void copy_signal(signal_stat_t & from, signal_stat_t & to);
+
             private:
                 std::shared_ptr<ploutus::protobuf::storage_t> storage_;
 

@@ -20,13 +20,10 @@ void regression_t::intraday_volume_md_logic()
 
     if (stat_.trading_status==regression_stat_t::STOPPED)
     {
-        logger_t::info("{} md_timestamp {} STOPPED",
-                       LOG_, nano_to_string(md_time));
-        if (position.current_position==0 &&
-            position.theo_position == 0)
+        logger_t::info("{} md_timestamp {} STOPPED", LOG_, nano_to_string(md_time));
+        if (position.current_position == 0 && position.theo_position == 0)
         {
-            logger_t::info("{} md_timestamp {} unsubscribed",
-                           LOG_, nano_to_string(md_time));
+            logger_t::info("{} md_timestamp {} unsubscribed", LOG_, nano_to_string(md_time));
             unsubscribe_all(shared_from_this());
         }
         return;
@@ -35,9 +32,7 @@ void regression_t::intraday_volume_md_logic()
     // stop condition
     // 1. close_time, eg. 10 seconds before close time
     // 2. after param.flat_time (15:00) AND before night time since we may receive previous night data
-    if ((stat_.time_status==regression_stat_t::TRADING_HOUR
-         && nano_in_day(md_time) >= nano_in_day(param.flat_time))
-        || stat_.time_status==regression_stat_t::CLOSE_TIME)
+    if ((stat_.time_status == regression_stat_t::TRADING_HOUR && nano_in_day(md_time) >= nano_in_day(param.flat_time)) || stat_.time_status==regression_stat_t::CLOSE_TIME)
     {
         losswin_handler_->terminate(param.terminate);
         logger_t::warn("{} STOPPED", LOG_);
@@ -46,24 +41,16 @@ void regression_t::intraday_volume_md_logic()
     }
 
     //conditions that we don't do any trades
-    if (stat_.time_status!=regression_stat_t::TRADING_HOUR ||
-        stat_.mkt_status!=regression_stat_t::NORMAL)
+    if (stat_.time_status != regression_stat_t::TRADING_HOUR || stat_.mkt_status != regression_stat_t::NORMAL)
     {
-        logger_t::verbose("{} contract {} timestamp {} "
-                          "skip trade logic trade {} mkt {} time {}",
-                          LOG_, md_->contract, nano_to_string(md_time),
-                          int(stat_.trading_status),
-                          int(stat_.mkt_status),
-                          int(stat_.time_status));
+        logger_t::verbose("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}", LOG_, md_->contract, nano_to_string(md_time), int(stat_.trading_status), int(stat_.mkt_status), int(stat_.time_status));
         return;
     }
 
-    if (nano_in_day(md_time) >= nano_in_day(param.open_volume_time)
-        && param.open_volume==0)
+    if (nano_in_day(md_time) >= nano_in_day(param.open_volume_time) && param.open_volume == 0)
     {
         param.open_volume = md_->volume;
-        logger_t::warn("{} contract {} timestamp {} initialize open_volume {}",
-                       LOG_, md_->contract, nano_to_string(md_time), param.open_volume);
+        logger_t::warn("{} contract {} timestamp {} initialize open_volume {}", LOG_, md_->contract, nano_to_string(md_time), param.open_volume);
         return;
     }
 
@@ -74,8 +61,7 @@ void regression_t::intraday_volume_md_logic()
     }
     else if (!param.base_volume_done)
     {
-        logger_t::warn("{} contract {} timestmap {} base_volume {}",
-                       LOG_, md_->contract, nano_to_string(md_time), param.base_volume);
+        logger_t::warn("{} contract {} timestmap {} base_volume {}", LOG_, md_->contract, nano_to_string(md_time), param.base_volume);
         param.base_volume_done = true;
         return;
     }
@@ -87,8 +73,7 @@ void regression_t::intraday_volume_md_logic()
     
     // finish initializing base_volume
     bool checkpoint = false;
-    if (nano_in_day(md_time) >= nano_in_day(param.check_points[param.stage])
-        && !param.done)
+    if (nano_in_day(md_time) >= nano_in_day(param.check_points[param.stage]) && !param.done)
     {
         param.stage += 1;
         checkpoint = true;
@@ -124,10 +109,7 @@ void regression_t::intraday_volume_md_logic()
                    param.base_volume,
                    param.volume_thresh[param.stage-1]);
 
-    if (param.stage > 1
-        && param.end_volume-param.start_volume > param.volume_thresh[param.stage-1]*param.base_volume
-        && param.oi_close > param.oi_open
-        && param.px_close != param.px_open)
+    if (param.stage > 1 && param.end_volume-param.start_volume > param.volume_thresh[param.stage-1]*param.base_volume && param.oi_close > param.oi_open && param.px_close != param.px_open)
     {
         double bid = md_->bid[0].price;
         double ask = md_->ask[0].price;
@@ -142,7 +124,7 @@ void regression_t::intraday_volume_md_logic()
                        param.volume_thresh[param.stage-1], param.base_volume,
                        param.px_open, param.px_close, param.oi_open, param.oi_close);
             
-        for (unsigned i=0; i<5; i++)
+        for (unsigned i = 0; i < 5; i++)
         {
             if (param.size[i]==0)
             {
@@ -150,12 +132,8 @@ void regression_t::intraday_volume_md_logic()
             }
             int64_t target_qty = (param.px_close > param.px_open ? param.size[i] : -param.size[i]);
             double target_px = (target_qty > 0 ? bid : ask);
-            double profit_px = (target_qty > 0 ?
-                                std::min(symbol_.max_price, target_px+symbol_.ticksize*param.take_profit[i]) :
-                                std::max(symbol_.min_price, target_px-symbol_.ticksize*param.take_profit[i]));
-            double loss_px = (target_qty > 0 ?
-                              std::max(symbol_.min_price, target_px-symbol_.ticksize*param.stop_loss[i]) :
-                              std::min(symbol_.max_price, target_px+symbol_.ticksize*param.stop_loss[i]));
+            double profit_px = (target_qty > 0 ? std::min(symbol_.max_price, target_px+symbol_.ticksize*param.take_profit[i]) : std::max(symbol_.min_price, target_px-symbol_.ticksize*param.take_profit[i]));
+            double loss_px = (target_qty > 0 ? std::max(symbol_.min_price, target_px-symbol_.ticksize*param.stop_loss[i]) : std::min(symbol_.max_price, target_px+symbol_.ticksize*param.stop_loss[i]));
 
             logger_t::warn("{} [INTRADAY_VOLUME] {} exch_time {} "
                            "bid {}@{} ask {}@{} {} SIGNAL "
@@ -165,8 +143,7 @@ void regression_t::intraday_volume_md_logic()
                            (target_qty==0? "NO" : (target_qty>0)?"LONG":"SHORT"),
                            target_qty, target_px, profit_px, loss_px);
                 
-            uint64_t order_id =
-                losswin_handler_->place_limit_order(md_time, target_qty, target_px, profit_px, loss_px);
+            uint64_t order_id = losswin_handler_->place_limit_order(md_time, target_qty, target_px, profit_px, loss_px);
             losswin_order_id_.push_back(order_id);
         }
         param.done = true;

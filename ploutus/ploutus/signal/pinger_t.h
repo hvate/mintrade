@@ -25,6 +25,7 @@ namespace ploutus
                 virtual void start() override;
                 virtual void stop() override;
                 void bingo(); 
+
             private:
                 std::shared_ptr<i::receptor_i> receptor_;
                 std::atomic<uint32_t> op_count_;

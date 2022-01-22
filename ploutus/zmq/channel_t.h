@@ -24,6 +24,7 @@ namespace zmq
                 PUBLISHER,
                 SUBSCRIBER
             };
+
         public:
             channel_t(const std::string & addr, mode_t mode, bool is_svr);
             channel_t(const channel_t &) = delete;
@@ -35,10 +36,12 @@ namespace zmq
             virtual void on_recv(const msg_t &msg, const void *buf, size_t len);
             void filter(const msg_t &msg, const void * buf = nullptr, size_t len = 0);
             void unfilter(const msg_t &msg, const void * buf = nullptr, size_t len = 0);
+
         private:
             channel_t(const std::string & addr, int type, bool is_svr);
             void do_thread();
             int do_recv();
+
         private:
             void * ctx_;
             void * sock_;

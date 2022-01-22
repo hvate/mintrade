@@ -8,7 +8,6 @@
 
 #include "datum_t.h"
 #include <functional>
-#include <deque>
 
 namespace ploutus
 {
@@ -16,19 +15,17 @@ namespace ploutus
     {
         namespace algorithm
         {
-            class bd_t final: public algorithm_i
+            class bd_t final : public algorithm_i
             {
                 public:
-                    bd_t(
-                        pwr_func_t pwr,
-                        post_func_t post,
-                        int64_t seconds);
+                    bd_t(pwr_func_t pwr, post_func_t post, int64_t seconds);
                     virtual void process(const protobuf::market_data_t &md) override;
                     virtual bool is_ready() override
                     {
                         return datum_.is_ready();
                     }
                     virtual double get_val() override;
+
                 private:
                     pwr_func_t pwr_;
                     post_func_t post_;

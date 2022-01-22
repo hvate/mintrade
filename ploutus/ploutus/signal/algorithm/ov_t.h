@@ -24,6 +24,7 @@ namespace ploutus
                         return datum2_.is_ready();
                     }
                     virtual double get_val() override;
+
                 private:
                     datum_t<> datum1_;
                     datum_t<> datum2_;

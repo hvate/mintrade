@@ -19,14 +19,11 @@ using namespace ploutus::protobuf;
 using namespace ploutus::time;
 using namespace std;
 
-shared_ptr<self_trader_t> self_trader_t::new_self_trader(
-        const string & contract,
-        shared_ptr<i::sender_i> ts,
-        shared_ptr<i::sender_i> ss)
+shared_ptr<self_trader_t> self_trader_t::new_self_trader(const std::string & contract, std::shared_ptr<i::sender_i> ts, std::shared_ptr<i::sender_i> ss)
 {
-    static mutex _m;
-    static map<string, shared_ptr<self_trader_t>> _contract2st;
-    unique_lock<mutex> lock(_m);
+    static std::mutex _m;
+    static std::map<string, shared_ptr<self_trader_t>> _contract2st;
+    std::unique_lock<std::mutex> lock(_m);
     if (_contract2st.find(contract) == _contract2st.end())
     {
         _contract2st[contract].reset(new self_trader_t{ts});
@@ -39,9 +36,9 @@ shared_ptr<self_trader_t> self_trader_t::new_self_trader(
     return _contract2st[contract];
 }
 
-self_trader_t::self_trader_t(std::shared_ptr<i::sender_i> ts):
-    ts_{ts},
-    sm_{strategy_manager_t::new_strategy_manager(shared_ptr<order_handler_i>{})}
+self_trader_t::self_trader_t(std::shared_ptr<i::sender_i> ts)
+    : ts_{ts},
+      sm_{strategy_manager_t::new_strategy_manager(std::shared_ptr<order_handler_i>{})}
 {
 }
 
@@ -49,23 +46,19 @@ self_trader_t::~self_trader_t()
 {
 }
 
-void self_trader_t::add_record(
-        uint64_t lid,
-        const protobuf::place_order_t & place_order,
-        const protobuf::order_result_t & order_result)
+void self_trader_t::add_record(uint64_t lid, const protobuf::place_order_t & place_order, const protobuf::order_result_t & order_result)
 {
-    unique_lock<mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
     lid2record_[lid].order = place_order;
     lid2record_[lid].result = order_result;
     waiting_lids_.push_back(lid);
 }
 
-void self_trader_t::send(
-        protobuf::msg_t & msg,
-        std::shared_ptr<i::receptor_i> receptor)
+void self_trader_t::send(protobuf::msg_t & msg, std::shared_ptr<i::receptor_i> receptor)
 {
     if (msg.type == protobuf::msg_t::ABT_ORD)
     {
+
     }
     else if (msg.type == protobuf::msg_t::PLC_ORD)
     {
@@ -124,12 +117,13 @@ void self_trader_t::handle_new(const order_result_t & result)
 
 void self_trader_t::relay_result(const order_result_t & result)
 {
-    unique_lock<mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
     auto rid = result.local_id();
     if (rid2lid_.find(rid) == rid2lid_.end())
     {
        return;
     }
+
     auto lid = rid2lid_[rid];
     auto & record = lid2record_[lid];
     if (record.result.target_vo() == record.order.volume())
@@ -144,8 +138,10 @@ void self_trader_t::relay_result(const order_result_t & result)
             case order_result_t::ACCEPT:
                 record.result.set_exchange_id(result.exchange_id());
                 return;
+
             case order_result_t::REJECT:
                 break;
+
             default:
                 update_result_no_lock(record, result.volume(), result.price());
                 break;
@@ -180,7 +176,7 @@ void self_trader_t::place_order_no_lock(record_t & record)
 
 void self_trader_t::place_orders_before(uint64_t now)
 {
-    unique_lock<mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
     for (auto it = waiting_lids_.begin(); it != waiting_lids_.end();)
     {
         lid_ = (*it);
@@ -205,9 +201,10 @@ void self_trader_t::place_orders_before(uint64_t now)
         ++it;
     }
 }
+
 void self_trader_t::find_bud_sell_lids(vector<uint64_t> & buy_lids, vector<uint64_t> & sell_lids)
 {
-    unique_lock<mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
     for (auto & lid : waiting_lids_)
     {
         if (lid2record_[lid].order.volume() > 0)
@@ -222,7 +219,7 @@ void self_trader_t::find_bud_sell_lids(vector<uint64_t> & buy_lids, vector<uint6
 }
 void self_trader_t::sort_buy_sell_lids(vector<uint64_t> & buy_lids, vector<uint64_t> & sell_lids)
 {
-    unique_lock<mutex> lock(mutex_);
+    std::unique_lock<std::mutex> lock(mutex_);
     auto price_less =
         [this](uint64_t lid1, uint64_t lid2)
         {
@@ -230,6 +227,7 @@ void self_trader_t::sort_buy_sell_lids(vector<uint64_t> & buy_lids, vector<uint6
             auto price2 = this->lid2record_[lid2].order.price();
             return price1 < price2;
         };
+
     auto price_more =
         [this](uint64_t lid1, uint64_t lid2)
         {
@@ -237,8 +235,8 @@ void self_trader_t::sort_buy_sell_lids(vector<uint64_t> & buy_lids, vector<uint6
             auto price2 = this->lid2record_[lid2].order.price();
             return price1 > price2;
         };
-    sort(buy_lids.begin(), buy_lids.end(), price_less);
-    sort(sell_lids.begin(), sell_lids.end(), price_more);
+    std::sort(buy_lids.begin(), buy_lids.end(), price_less);
+    std::sort(sell_lids.begin(), sell_lids.end(), price_more);
 }
 
 void self_trader_t::accept_result_no_lock(record_t & record)
@@ -271,10 +269,9 @@ void self_trader_t::trade_no_lock(record_t & record, int64_t volume, double pric
 
 void self_trader_t::match_trade(vector<uint64_t> & buy_lids, vector<uint64_t> & sell_lids)
 {
-    for (auto bit = buy_lids.rbegin(), sit = sell_lids.rbegin();
-            bit != buy_lids.rend() && sit != sell_lids.rend();)
+    for (auto bit = buy_lids.rbegin(), sit = sell_lids.rbegin(); bit != buy_lids.rend() && sit != sell_lids.rend();)
     {
-        unique_lock<mutex> lock(mutex_);
+        std::unique_lock<std::mutex> lock(mutex_);
         auto & buy_record = lid2record_[*bit];
         auto & sell_record = lid2record_[*sit];
         if (buy_record.order.price() < sell_record.order.price())
@@ -283,14 +280,14 @@ void self_trader_t::match_trade(vector<uint64_t> & buy_lids, vector<uint64_t> & 
         }
         const auto buy_volume = buy_record.order.volume();
         const auto sell_volume = sell_record.order.volume();
-        const auto mid_price  =
-            (buy_record.order.price() + sell_record.order.price()) / 2;
+        const auto mid_price  = (buy_record.order.price() + sell_record.order.price()) / 2;
         int64_t volume = 0;
         if (buy_record.order.volume() >= -sell_record.order.volume())
         {
             volume = -sell_volume;
             ++sit;
         }
+
         if (buy_record.order.volume() <= -sell_record.order.volume())
         {
             volume = buy_volume;
@@ -305,8 +302,8 @@ void self_trader_t::match_trade(vector<uint64_t> & buy_lids, vector<uint64_t> & 
 
 void self_trader_t::self_trade(void)
 {
-    vector<uint64_t> buy_lids;
-    vector<uint64_t> sell_lids;
+    std::vector<uint64_t> buy_lids;
+    std::vector<uint64_t> sell_lids;
     find_bud_sell_lids(buy_lids, sell_lids);
     sort_buy_sell_lids(buy_lids, sell_lids);
     match_trade(buy_lids, sell_lids);

@@ -11,28 +11,19 @@ using ploutus::i::deserializer_i;
 using ploutus::time::calendar_time_t;
 using ploutus::db::entry_i;
 
-bar_t::bar_t(
-    const calendar_time_t & time,
-    const double & price,
-    const uint64_t & volume)
-    : entry_i(time),
-    open_(price),
-    close_(price),
-    high_(price),
-    low_(price),
-    volume_(volume)
+bar_t::bar_t(const calendar_time_t & time, const double & price, const uint64_t & volume)
+    : entry_i(time), open_(price), close_(price), high_(price), low_(price), volume_(volume)
 {
 }
 
-void bar_t::update(
-    const double & price,
-    const uint64_t & new_volume)
+void bar_t::update(const double & price, const uint64_t & new_volume)
 {
     close_ = price;
     high_ = std::max(price, high_);
     low_ = std::min(price, low_);
     volume_ += new_volume;
 }
+
 void bar_t::do_emit(serializer_i & srlz) const
 {
     srlz.emit(open_)
@@ -41,6 +32,7 @@ void bar_t::do_emit(serializer_i & srlz) const
         .emit(low_)
         .emit(volume_);
 }
+
 void bar_t::do_absorb(deserializer_i & drlz)
 {
     drlz.absorb(open_)
@@ -50,21 +42,8 @@ void bar_t::do_absorb(deserializer_i & drlz)
         .absorb(volume_);
 }
 
-oibar_t::oibar_t(
-    const calendar_time_t & time,
-    const double & open,
-    const double & high,
-    const double & low,
-    const double & close,
-    const uint64_t & volume,
-    const uint64_t & oi)
-    : entry_i(time),
-    open_(open),
-    close_(close),
-    high_(high),
-    low_(low),
-    volume_(volume),
-    oi_(oi)
+oibar_t::oibar_t(const calendar_time_t & time, const double & open, const double & high, const double & low, const double & close, const uint64_t & volume, const uint64_t & oi)
+    : entry_i(time), open_(open), close_(close), high_(high), low_(low), volume_(volume), oi_(oi)
 {
 }
 
@@ -77,6 +56,7 @@ void oibar_t::do_emit(serializer_i & srlz) const
         .emit(volume_)
         .emit(oi_);
 }
+
 void oibar_t::do_absorb(deserializer_i & drlz)
 {
     drlz.absorb(open_)

@@ -27,19 +27,16 @@ namespace ploutus
         {
             public:
                 md_replayer_t(const std::vector<boost::filesystem::path> & files);
-
                 ~md_replayer_t();
-
-                virtual void send(
-                        protobuf::msg_t & msg,
-                        std::shared_ptr<i::receptor_i> recptor) override final;
-
+                virtual void send(protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> recptor) override final;
                 size_t run(size_t steps = 0);
+
             private:
                 std::shared_ptr<os::ifstream> cur_ifs();
                 void nxt_ifs();
                 void process_subs();
                 size_t process_marketdata(size_t steps);
+
             private:
                 std::queue<std::pair<protobuf::subscription_t, std::shared_ptr<i::receptor_i>>> subs_;
                 std::queue<std::shared_ptr<i::receptor_i>> unsubs_;

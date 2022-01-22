@@ -8,14 +8,16 @@
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/order_t.pb.h"
 #include "protobuf/query_t.pb.h"
+
+#include "../log/logger_t.h"
 #include "../time/calendar_time_t.h"
 #include "callback_pricer_t.h"
+
 #include <fstream>
-#include "../log/logger_t.h"
 
 using namespace ploutus::pricer;
-using ploutus::protobuf::msg_t;
 using ploutus::i::sender_i;
+using ploutus::protobuf::msg_t;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::unsubscription_t;
@@ -38,20 +40,12 @@ using ploutus::protobuf::place_order_t_operation_type_t;
 using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::money_transfer_t;
 using ploutus::time::calendar_time_t;
-using std::string;
-using std::shared_ptr;
-using std::shared_lock;
-using std::unique_lock;
-using std::shared_timed_mutex;
 using ploutus::log::logger_t;
 
-callback_pricer_t::callback_pricer_t(
-        shared_ptr<sender_i> market,
-        shared_ptr<sender_i> trader,
-        void (*callback)(uint32_t, const char*, size_t)):
-    market_(market),
-    trader_(trader),
-    callback_(callback)
+callback_pricer_t::callback_pricer_t(std::shared_ptr<sender_i> market, std::shared_ptr<sender_i> trader, void (*callback)(uint32_t, const char*, size_t))
+    : market_(market),
+      trader_(trader),
+      callback_(callback)
 {
 }
 
@@ -61,18 +55,18 @@ callback_pricer_t::~callback_pricer_t()
 
 void callback_pricer_t::kill()
 {
-    unique_lock<shared_timed_mutex> lock(mutex_);
+    std::unique_lock<std::shared_timed_mutex> lock(mutex_);
     callback_ = nullptr;
 }
 
 void callback_pricer_t::recv(const msg_t & msg)
 {
-    shared_lock<shared_timed_mutex> lock(mutex_);
+    std::shared_lock<std::shared_timed_mutex> lock(mutex_);
     if (!callback_)
     {
         return;
     }
-    string data;
+    std::string data;
     switch (msg.type)
     {
         case msg_t::ACK_MKT:
@@ -213,9 +207,7 @@ void callback_pricer_t::batch_place_order(
     trader_->send(msg, shared_from_this());
 }
 
-void callback_pricer_t::cancel_order(
-    uint64_t local_id,
-    const std::string & exchange_id)
+void callback_pricer_t::cancel_order(uint64_t local_id, const std::string & exchange_id)
 {
     cancel_order_t cancel;
     cancel.set_local_id(local_id);
@@ -224,9 +216,7 @@ void callback_pricer_t::cancel_order(
     trader_->send(msg, shared_from_this());
 }
 
-void callback_pricer_t::query_order(
-    const std::string & queryStr,
-    const int kind)
+void callback_pricer_t::query_order(const std::string & queryStr, const int kind)
 {
     query_order_t order;
     order.set_contract(queryStr);
@@ -235,11 +225,7 @@ void callback_pricer_t::query_order(
     trader_->send(msg, shared_from_this());
 }
 
-void callback_pricer_t::money_transfer(
-   const std::string & currency_kind,
-   const std::string & account,
-   const double amount,
-   const bool is_trans_in)
+void callback_pricer_t::money_transfer(const std::string & currency_kind, const std::string & account, const double amount, const bool is_trans_in)
 {
     money_transfer_t money_trans_order; 
     money_trans_order.set_currency(currency_kind);

@@ -17,42 +17,29 @@ namespace ploutus
 {
     namespace pricer
     {
-        class broker_t :
-            public i::receptor_i,
-            public std::enable_shared_from_this<broker_t>
+        class broker_t : public i::receptor_i, public std::enable_shared_from_this<broker_t>
         {
         public:
             class client_i
             {
             public:
-                virtual void notify_result(
-                    bool succeed,
-                    const int & position,
-                    const double & price,
-                    const time::calendar_time_t & time) = 0;
+                virtual void notify_result(bool succeed, const int & position, const double & price, const time::calendar_time_t & time) = 0;
             };
+
         public:
-            broker_t(
-                std::weak_ptr<ploutus::i::sender_i> trader,
-                const std::string & instrument);
+            broker_t(std::weak_ptr<ploutus::i::sender_i> trader, const std::string & instrument);
             void set_client(std::weak_ptr<client_i> client)
             {
                 client_ = client;
             }
+
             ~broker_t(void);
             broker_t(const broker_t &) = delete;
             broker_t & operator = (const broker_t &) = delete;
             virtual void recv(std::shared_ptr<fix::message_i> rsp) override final;
-            void open(
-                const double & price,
-                const uint64_t & volume,
-                const int & to_position,
-                const time::calendar_time_t & time);
-            void close(
-                const double & price,
-                const uint64_t & volume,
-                const int & from_position,
-                const time::calendar_time_t & time);
+            void open(const double & price, const uint64_t & volume, const int & to_position, const time::calendar_time_t & time);
+            void close(const double & price, const uint64_t & volume, const int & from_position, const time::calendar_time_t & time);
+
         private:
             std::weak_ptr<ploutus::i::sender_i> trader_;
             std::weak_ptr<client_i> client_;

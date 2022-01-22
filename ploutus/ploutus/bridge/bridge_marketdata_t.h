@@ -17,22 +17,20 @@ namespace ploutus
 {
     namespace bridge
     {
-        class bridge_marketdata_t :
-            public bridge_t
+        class bridge_marketdata_t : public bridge_t
         {
         public:
-            bridge_marketdata_t(
-                const std::string & inputfile,
-                const std::string & tradingday,
-                std::shared_ptr<ploutus::exchange::td_sim_i> td);
+            bridge_marketdata_t(const std::string & inputfile, const std::string & tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td);
             bridge_marketdata_t(const bridge_marketdata_t &) = delete;
             bridge_marketdata_t & operator = (const bridge_marketdata_t &) = delete;
             ~bridge_marketdata_t() = default;
 
             virtual void add_strategy(const std::string & strategy) override final;
             virtual uint64_t run() override final;
+
         private:
             class ss_t;
+
         private:
             std::shared_ptr<ss_t> ss_;
             std::string tradingday_;

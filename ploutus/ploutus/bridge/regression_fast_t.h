@@ -19,10 +19,7 @@ namespace ploutus
         class regression_fast_t
         {
         public:
-            regression_fast_t(
-                const std::string & update_file,
-                const std::string & tradingday,
-                std::shared_ptr<ploutus::exchange::td_sim_i> td);
+            regression_fast_t(const std::string & update_file, const std::string & tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td);
             regression_fast_t(const regression_fast_t &) = delete;
             regression_fast_t & operator = (const regression_fast_t &) = delete;
             ~regression_fast_t() = default;
@@ -38,10 +35,12 @@ namespace ploutus
             double get_slippage();
             double get_pos_signal();
             double get_neg_signal();
+
         private:
             void reset();
             class ss_t;
             using core_t=ploutus::pricer::strategy::regression_t;
+
         private:
             std::shared_ptr<ss_t> ss_;
             std::shared_ptr<ploutus::exchange::td_sim_i> td_;

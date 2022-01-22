@@ -26,9 +26,8 @@ using ploutus::pricer::strategy::daily_param_t;
 using ploutus::pricer::strategy::regression_stat_t;
 using ploutus::time::str2nano;
 
-using std::string;
 
-void regression_t::init_volume_reverse_param(const string & strategy, volume_reverse_param_t & param)
+void regression_t::init_volume_reverse_param(const std::string & strategy, volume_reverse_param_t & param)
 {
     assert(strategy_parser_t::has_param(strategy, "mean_take")
            && strategy_parser_t::has_param(strategy, "px_take")
@@ -61,16 +60,16 @@ void regression_t::init_volume_reverse_param(const string & strategy, volume_rev
     init_checkpoints(param.checkpoints, checkpoint_inputs);
 
     param.trade_logic = volume_reverse_param_t::None;
-    string trade_logic = strategy_parser_t::get_string_param(strategy, "trade_logic");
-    if (trade_logic.find("mean")!=std::string::npos)
+    std::string trade_logic = strategy_parser_t::get_string_param(strategy, "trade_logic");
+    if (trade_logic.find("mean") != std::string::npos)
     {
         param.trade_logic |= volume_reverse_param_t::Mean;
     }
-    if (trade_logic.find("px")!=std::string::npos)
+    if (trade_logic.find("px") != std::string::npos)
     {
         param.trade_logic |= volume_reverse_param_t::Px;
     }
-    if (trade_logic.find("std")!=std::string::npos)
+    if (trade_logic.find("std") != std::string::npos)
     {
         param.trade_logic |= volume_reverse_param_t::Std;
     }

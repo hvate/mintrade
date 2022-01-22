@@ -15,32 +15,23 @@
 #include "../../time/clock_range_t.h"
 #include <boost/filesystem/path.hpp>
 
+#include <map>
 #include <memory>
 #include <vector>
-#include <map>
+
 namespace ploutus
 {
     namespace pricer
     {
         namespace strategy
         {
-            class signal_dumper_t :
-                public ploutus::i::receptor_i,
-                public subscriber_t,
-                public std::enable_shared_from_this<signal_dumper_t>
+            class signal_dumper_t : public ploutus::i::receptor_i, public subscriber_t, public std::enable_shared_from_this<signal_dumper_t>
             {
             private:
-                signal_dumper_t(
-                    std::shared_ptr<ploutus::i::sender_i> signal_server,
-                    const std::string & stime,
-                    const std::string & etime,
-                    const std::string & output_filename);
+                signal_dumper_t(std::shared_ptr<ploutus::i::sender_i> signal_server, const std::string & stime, const std::string & etime, const std::string & output_filename);
+
             public:
-                static std::shared_ptr<signal_dumper_t> new_signal_dumper(
-                    std::shared_ptr<ploutus::i::sender_i> signal_server,
-                    const std::string & stime,
-                    const std::string & etime,
-                    const std::string & output_filename);
+                static std::shared_ptr<signal_dumper_t> new_signal_dumper(std::shared_ptr<ploutus::i::sender_i> signal_server, const std::string & stime, const std::string & etime, const std::string & output_filename);
                 
                 ~signal_dumper_t(void);
                 signal_dumper_t(const signal_dumper_t &) = delete;
@@ -49,6 +40,7 @@ namespace ploutus
                 void run();
                 void print_stat();
                 virtual void recv(const ploutus::protobuf::msg_t & msg) override final;
+
             private:
                 void update_signals();
                 void connect(const std::string & symbol, const std::string & signal);

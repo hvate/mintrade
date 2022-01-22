@@ -21,6 +21,7 @@ namespace ploutus
         {
             public:
                 using ptr_t = std::unique_ptr<T, std::function<void(T*)>>;
+
             public:
                 obj_pool()
                 {
@@ -34,6 +35,7 @@ namespace ploutus
                     {
                         reserve_more();
                     }
+
                     ptr_t t(
                             pool_.top().release(),
                             [this](T* ptr)

@@ -54,12 +54,9 @@ using ploutus::signal::signal_server_t;
 
 extern "C"
 {
-    C_MOD_API void * new_td_rander(
-            unsigned int seed,
-            double pass)
+    C_MOD_API void * new_td_rander(unsigned int seed, double pass)
     {
-        return new shared_ptr<ploutus::i::sender_i>(
-                new td_rander_t(seed, pass));
+        return new shared_ptr<ploutus::i::sender_i>(new td_rander_t(seed, pass));
     }
 
     C_MOD_API void * new_md(
@@ -215,55 +212,42 @@ extern "C"
             new zmq::md_server_t(svr_addr, pub_addr, market));
     }
 
-    C_MOD_API void * new_td(
-        const char * ip,
-        const char * broker,
-        const char * user,
-        const char * password,
-        const char * product,
-        const char * auth,
-        const char * location,
-        const char * investor,
-        const char * appid,
-        const char * authcode,
-        const uint8_t type)
+    C_MOD_API void * new_td(const char * ip, const char * broker, const char * user, const char * password, const char * product, const char * auth, const char * location, const char * investor, const char * appid, const char * authcode, const uint8_t type)
     {
         auto td = new shared_ptr<ploutus::i::sender_i>;
 
         switch (type)
         {
             case 6:
-                (*td).reset(new dfitc::x1td_exchange_t(
-                            ip, broker, user, password));
+                (*td).reset(new dfitc::x1td_exchange_t(ip, broker, user, password));
                 break;
+
             case 11:
-                (*td).reset(new wind::td_exchange_t(
-                            ip, broker,user, password,location,investor));
+                (*td).reset(new wind::td_exchange_t(ip, broker,user, password,location,investor));
                 break;
+
             case 10:
-                (*td).reset(new xtp::td_exchange_t(
-                            ip, broker, user, password, location));
+                (*td).reset(new xtp::td_exchange_t(ip, broker, user, password, location));
                 break;
+
             case 9:
-                (*td).reset(new rem::td_exchange_t(
-                            ip, broker, user, password, location, investor, appid, authcode));
+                (*td).reset(new rem::td_exchange_t(ip, broker, user, password, location, investor, appid, authcode));
                 break;
+
             case 3:
-                (*td).reset(new ustp::td_exchange_t(
-                            ip, broker, user, password, location, investor));
+                (*td).reset(new ustp::td_exchange_t(ip, broker, user, password, location, investor));
                 break;
+
             case 1:
 #ifndef __GNUC__
-                (*td).reset(new lts::td_exchange_t(
-                            ip, broker, user, password, product, auth, location));
+                (*td).reset(new lts::td_exchange_t(ip, broker, user, password, product, auth, location));
 #else
                 assert(false);
 #endif
                 break;
             case 0:
             default:
-                (*td).reset(new ctp::td_exchange_t(
-                            ip, broker, user, password, appid, authcode));
+                (*td).reset(new ctp::td_exchange_t(ip, broker, user, password, appid, authcode));
                 break;
         }
         return td;
@@ -277,22 +261,27 @@ extern "C"
         *ts = trade_server_t::new_trade_server(td_mkt, allow_close_today);
         return ts;
     }
+
     C_MOD_API void trade_server_init_query(void * ts)
     {
         (*static_cast<shared_ptr<trade_server_t> *>(ts))->init_query();
     }
+
     C_MOD_API void trade_server_reload_config(void * ts)
     {
         (*static_cast<shared_ptr<trade_server_t> *>(ts))->reload_config();
     }
+
     C_MOD_API void trade_server_reload_position(void * ts)
     {
         (*static_cast<shared_ptr<trade_server_t> *>(ts))->reload_position();
     }
+
     C_MOD_API void trade_server_log_position(void * ts, const char * contract)
     {
         (*static_cast<shared_ptr<trade_server_t> *>(ts))->print_positions(contract);
     }
+
     C_MOD_API void trade_server_reset_margin(void * ts, long diff)
     {
         (*static_cast<shared_ptr<trade_server_t> *>(ts))->reset_margin(diff);

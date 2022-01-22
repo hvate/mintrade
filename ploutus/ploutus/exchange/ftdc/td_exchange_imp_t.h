@@ -64,11 +64,7 @@ namespace ploutus
                 }
             };
 
-            template <typename td_input_order_field_t,
-                     typename td_rsp_field_t,
-                     typename td_trade_field_t,
-                     typename td_order_field_t,
-                     typename td_input_order_action_t>
+            template <typename td_input_order_field_t, typename td_rsp_field_t, typename td_trade_field_t, typename td_order_field_t, typename td_input_order_action_t>
             struct report_handle_t
             {
                 report_handle_t() = default;

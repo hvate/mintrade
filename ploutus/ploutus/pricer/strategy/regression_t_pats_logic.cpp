@@ -22,20 +22,11 @@ void regression_t::pats_md_logic()
     auto position = order_handler_->get_position();
     uint64_t md_time = md_->timestamps.exchange;
     uint64_t local_time = md_->timestamps.dataserver;
-    if (stat_.trading_status!=regression_stat_t::TRADING ||
-        stat_.time_status!=regression_stat_t::TRADING_HOUR ||
-        stat_.mkt_status!=regression_stat_t::NORMAL)
+    if (stat_.trading_status!=regression_stat_t::TRADING || stat_.time_status!=regression_stat_t::TRADING_HOUR || stat_.mkt_status!=regression_stat_t::NORMAL)
     {
-        logger_t::verbose("{} contract {} timestamp {} "
-                          "skip trade logic trade {} mkt {} time {}",
-                          LOG_, md_->contract, nano_to_string(md_time),
-                          int(stat_.trading_status),
-                          int(stat_.mkt_status),
-                          int(stat_.time_status));
+        logger_t::verbose("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}", LOG_, md_->contract, nano_to_string(md_time), int(stat_.trading_status), int(stat_.mkt_status), int(stat_.time_status));
 
-        if (stat_.trading_status==regression_stat_t::STOPPED &&
-            position.current_position == 0 &&
-            !order_handler_->has_order())
+        if (stat_.trading_status==regression_stat_t::STOPPED && position.current_position == 0 && !order_handler_->has_order())
         {
             logger_t::warn("{} unsubscribe all timestamp {}",
                            LOG_, nano_to_string(md_time));
@@ -57,6 +48,7 @@ void regression_t::pats_md_logic()
         }
         return;
     }
+
     if (exch_time_ <= order_handler_->get_last_order_time())
     {
         logger_t::erro("{} contract {} timestamp {} "
@@ -69,8 +61,7 @@ void regression_t::pats_md_logic()
     auto & last_signal = param_.signal_param.last_signal;
     auto & cmpl_signal = param_.signal_param.cmpl_signal;
     
-    logger_t::verbose("{} md_timestamp {} signal_timestamp {}",
-                      LOG_, nano_to_string(md_time), nano_to_string(last_signal.lastupdate));
+    logger_t::verbose("{} md_timestamp {} signal_timestamp {}", LOG_, nano_to_string(md_time), nano_to_string(last_signal.lastupdate));
 
     bool updated = update_cmpl_signal(md_time, local_time, last_signal, cmpl_signal, param_.signal_param.use_exch_time, LOG_);
     
@@ -110,6 +101,7 @@ void regression_t::pats_trading_logic()
     {
         ask_signal = true;
     }
+
     if (curr_bid+take<tgt_px && allow_bid>0)
     {
         bid_signal = true;
@@ -148,13 +140,12 @@ void regression_t::pats_trading_logic()
         order_handler_->cancel_orders(false, true,  best_ask+wide*symbol_.ticksize);
     }
 
-    if (!order_handler_->has_bid(curr_bid) &&
-        (bid_signal || is_short))
+    if (!order_handler_->has_bid(curr_bid) && (bid_signal || is_short))
     {
         order_handler_->gfd_limit_order(exch_time_, 1, curr_bid);
     }
-    if (!order_handler_->has_ask(curr_ask) &&
-        (ask_signal || is_long))
+
+    if (!order_handler_->has_ask(curr_ask) && (ask_signal || is_long))
     {
         order_handler_->gfd_limit_order(exch_time_, -1, curr_ask);
     }

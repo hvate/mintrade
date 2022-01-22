@@ -19,28 +19,13 @@ namespace ploutus
     {
         namespace strategy
         {
-            class delay_test_t:
-                public ploutus::i::receptor_i,
-                public std::enable_shared_from_this<delay_test_t>
+            class delay_test_t : public ploutus::i::receptor_i, public std::enable_shared_from_this<delay_test_t>
             {
             private:
-                delay_test_t(
-                    std::shared_ptr<i::sender_i> trade_server,
-                    std::shared_ptr<i::sender_i> signal_server,
-                    std::string symbol,
-                    int delay,
-                    int interval,
-                    int total_ticks,
-                    int up_down_tick);
+                delay_test_t(std::shared_ptr<i::sender_i> trade_server, std::shared_ptr<i::sender_i> signal_server, std::string symbol, int delay, int interval, int total_ticks, int up_down_tick);
+
             public:
-                static std::shared_ptr<delay_test_t> new_delay_tester(
-                    std::shared_ptr<ploutus::i::sender_i> trade_server,
-                    std::shared_ptr<ploutus::i::sender_i> signal_server,
-                    std::string symbol,
-                    int delay,
-                    int interval,
-                    int total_ticks,
-                    int up_down_tick);
+                static std::shared_ptr<delay_test_t> new_delay_tester(std::shared_ptr<ploutus::i::sender_i> trade_server, std::shared_ptr<ploutus::i::sender_i> signal_server, std::string symbol, int delay, int interval, int total_ticks, int up_down_tick);
 
                 ~delay_test_t(void);
                 delay_test_t(const delay_test_t &) = delete;
@@ -48,11 +33,13 @@ namespace ploutus
 
                 virtual void recv(const ploutus::protobuf::msg_t & msg) override final;
                 void subscribe_symbol(const std::string & symbol);
+
             private:
                 void unsubscribe_symbol();
                 void stop_test();
                 void place_order(double price);
                 void order_update(const ploutus::protobuf::order_result_t order_result);
+
             private:
                 std::shared_ptr<ploutus::i::sender_i> trade_server_;
                 std::weak_ptr<ploutus::i::sender_i> signal_server_;

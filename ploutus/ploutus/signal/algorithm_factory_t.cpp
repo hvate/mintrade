@@ -26,29 +26,18 @@
 using namespace ploutus::signal;
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
-using std::shared_ptr;
-using std::string;
-using std::function;
-using std::sqrt;
-using std::log;
-using std::abs;
-using std::pair;
-using std::make_pair;
 using ploutus::utils::signal_parser_t;
 using ploutus::utils::symbol_parser_t;
 
 namespace
 {
-    pair<double, double> _type(
-            double lastprice,
-            double avg_px,
-            double previous_mid_px,
-            double vol_diff)
+    std::pair<double, double> _type(double lastprice, double avg_px, double previous_mid_px, double vol_diff)
     {
         if (vol_diff == 0.0)
         {
-            return make_pair(0.0, 0.0);
+            return std::make_pair(0.0, 0.0);
         }
+
         double weight = 0.0;
         if (avg_px > previous_mid_px)
         {
@@ -58,20 +47,16 @@ namespace
         {
             weight = -vol_diff;
         }
-        return make_pair(weight, abs(weight));
+        return std::make_pair(weight, std::abs(weight));
     }
 
-    pair<double, double> _pxdiff(
-            double lastprice,
-            double avg_px,
-            double previous_mid_px,
-            double vol_diff)
+    std::pair<double, double> _pxdiff(double lastprice, double avg_px, double previous_mid_px, double vol_diff)
     {
         if (vol_diff == 0.0)
         {
-            return make_pair(0.0, 0.0);
+            return std::make_pair(0.0, 0.0);
         }
-        return make_pair(lastprice, avg_px);
+        return std::make_pair(lastprice, avg_px);
     }
 
     double _ratio(double v1, double v2, double tick)
@@ -91,7 +76,7 @@ namespace
 
     double _sqrt(double v)
     {
-        return v < 0 ? -sqrt(-v) : sqrt(v);
+        return v < 0 ? -std::sqrt(-v) : std::sqrt(v);
     }
 
     double _log(double v)
@@ -106,7 +91,7 @@ namespace
         }
         else
         {
-            return v < 0 ? -log(-v) : log(v);
+            return v < 0 ? -std::log(-v) : std::log(v);
         }
     }
 
@@ -126,7 +111,7 @@ namespace
         }
         else
         {
-            return v < 0 ? -log(sqrt(-v)) : log(sqrt(v));
+            return v < 0 ? -std::log(std::sqrt(-v)) : std::log(std::sqrt(v));
         }
     }
  
@@ -186,6 +171,7 @@ namespace
         {
             return _lastprice;
         }
+
         if (field == "mid")
         {
             return _mid;
@@ -201,6 +187,7 @@ namespace
         {
             return _ratio;
         }
+
         if (calc == "DIFF")
         {
             return _diff;
@@ -216,6 +203,7 @@ namespace
         {
             return _type;
         }
+
         if (calc == "PXDIFF")
         {
             return _pxdiff;
@@ -231,21 +219,24 @@ namespace
         {
             return _sqrt_tv_type;
         }
+
         if (calc == "PXDIFF")
         {
-	    auto pwr = signal_parser_t::get_pwr(signal);
+	        auto pwr = signal_parser_t::get_pwr(signal);
             if (pwr == "SQRT")
-	    {
-	        return _sqrt_tv_pxdiff;
-	    }
-	    if (pwr == "LOG")
-	    {
-	        return _log_sqrt_tv_pxdiff;
-	    }
-	    if (pwr == "LINEAR")
-	    {
-	        return _linear_tv_pxdiff;
-	    }
+	        {
+	            return _sqrt_tv_pxdiff;
+	        }
+
+	        if (pwr == "LOG")
+	        {
+	            return _log_sqrt_tv_pxdiff;
+	        }
+
+	        if (pwr == "LINEAR")
+	        {
+	            return _linear_tv_pxdiff;
+	        }
         }
         assert(false);
         return tv_pwr_func_t();
@@ -257,11 +248,13 @@ namespace
         {
             return _log;
         }
+
         auto pwr = signal_parser_t::get_pwr(signal);
         if (pwr == "SQRT")
         {
             return _sqrt;
         }
+
         if (pwr == "LOG")
         {
             if (signal_parser_t::get_var(signal) == "bv" ||
@@ -274,6 +267,7 @@ namespace
                 return _log;
             }
         }
+
         if (pwr == "LINEAR")
         {
             return _linear;
@@ -289,10 +283,12 @@ namespace
         {
             return _self;
         }
+
         if (mode == "SHIFT")
         {
             return _shift;
         }
+
         if (mode == "AVG")
         {
             return _avg;
@@ -307,12 +303,11 @@ namespace
     }
 }
 
-shared_ptr<algorithm_i> algorithm_factory_t::create(
-        const string & signal)
+std::shared_ptr<algorithm_i> algorithm_factory_t::create(const std::string & signal)
 {
     if (signal_parser_t::get_var(signal) == "bv")
     {
-        return shared_ptr<algorithm_i>(
+        return std::shared_ptr<algorithm_i>(
                 new bv_t(
                     _get_calc(signal),
                     _get_pwr(signal),
@@ -323,7 +318,7 @@ shared_ptr<algorithm_i> algorithm_factory_t::create(
     }
     else if (signal_parser_t::get_var(signal) == "rel")
     {
-        return shared_ptr<algorithm_i>(
+        return std::shared_ptr<algorithm_i>(
                 new rel_t(
                     symbol_parser_t::get_contract(signal_parser_t::get_port(signal)),
                     signal_parser_t::get_beta(signal),
@@ -334,14 +329,14 @@ shared_ptr<algorithm_i> algorithm_factory_t::create(
     }
     else if (signal_parser_t::get_var(signal) == "return")
     {
-         return shared_ptr<algorithm_i>(
+         return std::shared_ptr<algorithm_i>(
                 new ret_t(
                     _get_field(signal),
                     signal_parser_t::get_len(signal)));
     }
     else if (signal_parser_t::get_var(signal) == "tv")
     {
-        return shared_ptr<algorithm_i>(
+        return std::shared_ptr<algorithm_i>(
                 new tv_t(
                     _get_weight(signal),
                     _get_tv_pwr_from_calc(signal),
@@ -351,7 +346,7 @@ shared_ptr<algorithm_i> algorithm_factory_t::create(
     }
     else if (signal_parser_t::get_var(signal) == "vi")
     {
-        return shared_ptr<algorithm_i>(
+        return std::shared_ptr<algorithm_i>(
                 new vi_t(
                     _get_field(signal),
                     _get_post(signal),
@@ -361,7 +356,7 @@ shared_ptr<algorithm_i> algorithm_factory_t::create(
     }
     else if (signal_parser_t::get_var(signal) == "wd")
     {
-        return shared_ptr<algorithm_i>(
+        return std::shared_ptr<algorithm_i>(
                 new wd_t(
                     _get_field(signal),
                     _get_post(signal),
@@ -370,26 +365,26 @@ shared_ptr<algorithm_i> algorithm_factory_t::create(
     }
     else if (signal_parser_t::get_var(signal) == "dv")
     {
-        return shared_ptr<algorithm_i>(
+        return std::shared_ptr<algorithm_i>(
                 new dv_t(
                     signal_parser_t::get_len(signal)));
     }
     else if (signal_parser_t::get_var(signal) == "ov")
     {
-        return shared_ptr<algorithm_i>(
+        return std::shared_ptr<algorithm_i>(
                 new ov_t(
                     signal_parser_t::get_len(signal)));
     }
     else if (signal_parser_t::get_var(signal) == "do")
     {
-        return shared_ptr<algorithm_i>(
+        return std::shared_ptr<algorithm_i>(
                 new do_t(
                     _log_sqrt,
                     signal_parser_t::get_len(signal)));
     }
     else if (signal_parser_t::get_var(signal) == "ts")
     {
-        return shared_ptr<algorithm_i>(
+        return std::shared_ptr<algorithm_i>(
                 new ts_t(
                     _get_field(signal),
                     _get_pwr(signal),
@@ -401,7 +396,7 @@ shared_ptr<algorithm_i> algorithm_factory_t::create(
     else if (signal_parser_t::get_var(signal) == "bd")
     {
         //bd always has "shift" as post_func, so keep_extra is alawys 1
-        return shared_ptr<algorithm_i>(
+        return std::shared_ptr<algorithm_i>(
                 new bd_t(
                     _get_pwr(signal),
                     _shift,
@@ -409,7 +404,7 @@ shared_ptr<algorithm_i> algorithm_factory_t::create(
     }
     else if (signal_parser_t::get_var(signal) == "bo")
     {
-        return shared_ptr<algorithm_i>(
+        return std::shared_ptr<algorithm_i>(
                 new bo_t(
                     _get_post(signal),
                     _get_keep_extra(signal),
@@ -418,5 +413,5 @@ shared_ptr<algorithm_i> algorithm_factory_t::create(
     }
     logger_t::erro("unknown var type {}", signal_parser_t::get_var(signal));
     assert(false);
-    return shared_ptr<algorithm_i>();
+    return std::shared_ptr<algorithm_i>();
 }

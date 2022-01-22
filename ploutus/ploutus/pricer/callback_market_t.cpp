@@ -8,8 +8,9 @@
 #include "protobuf/market_data_t.pb.h"
 #include "../time/calendar_time_t.h"
 #include "callback_market_t.h"
-#include <fstream>
 #include "../log/logger_t.h"
+
+#include <fstream>
 
 using namespace ploutus::pricer;
 using ploutus::protobuf::msg_t;
@@ -20,18 +21,11 @@ using ploutus::protobuf::unsubscription_t;
 using ploutus::protobuf::unsubscription_result_t;
 using ploutus::protobuf::market_data_t;
 using ploutus::time::calendar_time_t;
-using std::string;
-using std::shared_ptr;
-using std::shared_lock;
-using std::unique_lock;
-using std::shared_timed_mutex;
 using ploutus::log::logger_t;
 
-callback_market_t::callback_market_t(
-        shared_ptr<sender_i> market,
-        void (*callback)(uint32_t, const char*, size_t)):
-    market_(market),
-    callback_(callback)
+callback_market_t::callback_market_t(std::shared_ptr<sender_i> market, void (*callback)(uint32_t, const char*, size_t))
+    : market_(market),
+      callback_(callback)
 {
 }
 
@@ -41,18 +35,19 @@ callback_market_t::~callback_market_t()
 
 void callback_market_t::kill()
 {
-    unique_lock<shared_timed_mutex> lock(mutex_);
+    std::unique_lock<std::shared_timed_mutex> lock(mutex_);
     callback_ = nullptr;
 }
 
 void callback_market_t::recv(const msg_t & msg)
 {
-    shared_lock<shared_timed_mutex> lock(mutex_);
+    std::shared_lock<std::shared_timed_mutex> lock(mutex_);
     if (!callback_)
     {
         return;
     }
-    string data;
+
+    std::string data;
     switch (msg.type)
     {
         case msg_t::ACK_MKT:

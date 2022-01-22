@@ -19,26 +19,21 @@ using ploutus::time::nano_in_day;
 using ploutus::protobuf::place_order_t;
 using std::max;
 
-static int64_t _get_target_qty(
-    double px_enter,
-    double capital,
-    double multiplier,
-    int64_t fund_bias,
-    bool is_long)
+static int64_t _get_target_qty(double px_enter, double capital, double multiplier, int64_t fund_bias, bool is_long)
 {
-    double size = std::floor((capital*0.01) / (px_enter*0.01*multiplier));
-    if (size*px_enter*multiplier < 0.65*capital)
+    double size = std::floor((capital * 0.01) / (px_enter * 0.01 * multiplier));
+    if (size * px_enter * multiplier < 0.65 * capital)
     {
-        size = std::floor(capital*0.015/(px_enter*0.01*multiplier));
+        size = std::floor(capital * 0.015 / (px_enter * 0.01 * multiplier));
     }
 
-    if ((fund_bias>0 && is_long) || (fund_bias<0 && !is_long))
+    if ((fund_bias > 0 && is_long) || (fund_bias < 0 && !is_long))
     {
-        size = std::abs(fund_bias)==1? size*1.2 : size*1.5;
+        size = std::abs(fund_bias) == 1 ? size * 1.2 : size * 1.5;
     }
-    else if ((fund_bias<0 && !is_long)|| (fund_bias>0 && is_long))
+    else if ((fund_bias < 0 && !is_long)|| (fund_bias > 0 && is_long))
     {
-        size = std::abs(fund_bias)==1? size*0.8 : size*0.5;
+        size = std::abs(fund_bias) == 1 ? size * 0.8 : size * 0.5;
     }
 
     if (size <= 0.3)
@@ -82,8 +77,7 @@ void regression_t::daily_plain_md_logic()
     
     // stop loss short
     // if pos<0 and row['high']>=px_enter*(1+float(stop_loss)/100):
-    if (param.pos<0 && px_high>=param.stop_loss
-        && px_high<=md_->max_price && px_high>=md_->min_price)
+    if (param.pos < 0 && px_high >= param.stop_loss && px_high <= md_->max_price && px_high >= md_->min_price)
     {
         logger_t::warn("{} [DAILY_PLAIN] stop_loss_short "
                        "px_pos {} px_enter {} px_high {} stop_loss {} ask {}",
@@ -96,8 +90,7 @@ void regression_t::daily_plain_md_logic()
     }
     // stop loss long
     // if pos>0 and row['low']<=px_enter*(1-float(stop_loss)/100):
-    else if (param.pos>0 && px_low<=param.stop_loss
-             && px_low<=md_->max_price && px_low>=md_->min_price)
+    else if (param.pos > 0 && px_low <= param.stop_loss && px_low <= md_->max_price && px_low >= md_->min_price)
     {
         logger_t::warn("{} [DAILY_PLAIN] stop_loss_long "
                        "px_pos {} px_enter {} px_low {} stop_loss {} bid {}",
@@ -109,8 +102,7 @@ void regression_t::daily_plain_md_logic()
         print_param(param);
     }
 
-    if (nano_in_day(exch_time_)>=nano_in_day(param.exec_time)
-        && trading_hours_.is_day_session(exch_time_))
+    if (nano_in_day(exch_time_) >= nano_in_day(param.exec_time) && trading_hours_.is_day_session(exch_time_))
     {
         logger_t::warn("{} [DAILY_PLAIN] md_time {} {} {}",
                        LOG_, nano_to_string(exch_time_),
@@ -126,9 +118,7 @@ void regression_t::daily_plain_md_logic()
 void regression_t::daily_plain_trading_logic()
 {
     daily_param_t & param = param_.data.daily;
-    logger_t::warn("{} [DAILY_PLAIN] before_calc_score "
-                   "pos {} score {}",
-                   LOG_, param.pos, param.score);
+    logger_t::warn("{} [DAILY_PLAIN] before_calc_score pos {} score {}", LOG_, param.pos, param.score);
     daily_plain_calc_score();
 
     double bid = md_->bid[0].price;
@@ -147,8 +137,7 @@ void regression_t::daily_plain_trading_logic()
         trade_qty = target_qty < 0 ? target_qty-param.pos : 0;
     }
     // flatten
-    else if ((param.score<-param.low_take && param.pos>0)
-             || (param.score>param.low_take && param.pos<0))
+    else if ((param.score < -param.low_take && param.pos > 0) || (param.score > param.low_take && param.pos < 0))
     {
         trade_qty = -param.pos;
     }
@@ -247,9 +236,7 @@ void regression_t::daily_plain_result_logic(int64_t filled_volume, double filled
 {
     daily_param_t & param = param_.data.daily;
     auto position = order_handler_->get_position();
-    logger_t::warn("{} [DAILY_PLAIN] pos {} target_qty {} filled_qty {} "
-                   "filled_px {}",
-                   LOG_, param.pos, position.theo_position, filled_volume, filled_price);
+    logger_t::warn("{} [DAILY_PLAIN] pos {} target_qty {} filled_qty {} filled_px {}", LOG_, param.pos, position.theo_position, filled_volume, filled_price);
 
     param.pos += filled_volume;
     if (param.pos==0)

@@ -15,8 +15,7 @@ namespace ploutus
         class algorithm_factory_t
         {
             public:
-                static std::shared_ptr<algorithm::algorithm_i> create(
-                        const std::string & signal);
+                static std::shared_ptr<algorithm::algorithm_i> create(const std::string & signal);
         };
     }
 }

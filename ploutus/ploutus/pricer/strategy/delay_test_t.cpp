@@ -43,23 +43,16 @@ using ploutus::utils::strategy_parser_t;
 
 static const char * const _LOG = "[delay_test_t]";
 
-delay_test_t::delay_test_t(
-    shared_ptr<sender_i> trade_server,
-    shared_ptr<sender_i> signal_server,
-    string symbol,
-    int delay,
-    int interval,
-    int total_ticks,
-    int up_down_tick):
-    trade_server_(trade_server),
-    signal_server_(signal_server),
-    delay_(delay),
-    interval_(interval),
-    total_ticks_(total_ticks),
-    up_down_tick_(up_down_tick),
-    contract_(symbol_parser_t::get_contract(symbol)),
-    ticksize_(symbol_parser_t::get_ticksize(symbol)),
-    count_(0)
+delay_test_t::delay_test_t(std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server, string symbol, int delay, int interval, int total_ticks, int up_down_tick)
+    : trade_server_(trade_server),
+      signal_server_(signal_server),
+      delay_(delay),
+      interval_(interval),
+      total_ticks_(total_ticks),
+      up_down_tick_(up_down_tick),
+      contract_(symbol_parser_t::get_contract(symbol)),
+      ticksize_(symbol_parser_t::get_ticksize(symbol)),
+      count_(0)
 {
     if (abs(up_down_tick_) < 10)
     {
@@ -74,23 +67,9 @@ delay_test_t::delay_test_t(
                    interval_, total_ticks_, up_down_tick_, count_);
 }
 
-shared_ptr<delay_test_t> delay_test_t::new_delay_tester(
-    shared_ptr<sender_i> trade_server,
-    shared_ptr<sender_i> signal_server,
-    string symbol,
-    int delay,
-    int interval,
-    int total_ticks,
-    int up_down_tick)
+shared_ptr<delay_test_t> delay_test_t::new_delay_tester(shared_ptr<sender_i> trade_server, shared_ptr<sender_i> signal_server, std::string symbol, int delay, int interval, int total_ticks, int up_down_tick)
 {
-    auto tester = shared_ptr<delay_test_t> (
-        new delay_test_t(trade_server,
-                         signal_server,
-                         symbol,
-                         delay,
-                         interval,
-                         total_ticks,
-                         up_down_tick));
+    auto tester = shared_ptr<delay_test_t> (new delay_test_t(trade_server, signal_server, symbol, delay, interval, total_ticks, up_down_tick));
     return tester;
 }
 
@@ -99,12 +78,10 @@ delay_test_t::~delay_test_t()
 }
 
 
-void delay_test_t::subscribe_symbol(
-    const string & symbol)
+void delay_test_t::subscribe_symbol(const std::string & symbol)
 {
     subscription_t sub_mkt;
-    logger_t::console("{} subscribe symbol {}",
-                      _LOG, symbol);
+    logger_t::console("{} subscribe symbol {}", _LOG, symbol);
     sub_mkt.set_name(symbol);
     msg_t mkt_msg = {msg_t::SUB_SYM, &sub_mkt};
     signal_server_.lock()->send(mkt_msg, shared_from_this());
@@ -137,24 +114,18 @@ void delay_test_t::stop_test()
     double max_delay = 0;
     double min_delay = 999999999;
     double current_delay;
-    for (int i=0; i< num_orders; i++)
+    for (int i = 0; i < num_orders; i++)
     {
         current_delay = double(order_response_times_[i] - place_order_times_[i]);
         max_delay = double(max_delay>current_delay ? max_delay:current_delay);
         min_delay = double(min_delay<current_delay ? min_delay:current_delay);
         total += current_delay;
         total_sq += current_delay*current_delay;
-        logger_t::verbose("i {} 1 {} 2 {} cur {} max {} min {} total {}",
-                          i, order_response_times_[i], place_order_times_[i],
-                          current_delay, max_delay, min_delay, total);
+        logger_t::verbose("i {} 1 {} 2 {} cur {} max {} min {} total {}", i, order_response_times_[i], place_order_times_[i], current_delay, max_delay, min_delay, total);
     }
-    double std = sqrt(total_sq/(num_orders-1));
+    double std = sqrt(total_sq / (num_orders-1));
     logger_t::console("{} order has been placed", place_order_times_.size());
-    logger_t::console("avg {}us std {}us max {}us min {}us",
-                      total/(1000*place_order_times_.size()),
-                      std/1000,
-                      max_delay/1000,
-                      min_delay/1000);
+    logger_t::console("avg {}us std {}us max {}us min {}us", total / (1000 * place_order_times_.size()), std / 1000, max_delay / 1000, min_delay / 1000);
     return;
 }
 
@@ -162,17 +133,14 @@ void delay_test_t::recv(const msg_t & msg)
 {
     if (msg.type==msg_t::ACK_MKT)
     {
-        const subscription_result_t ack_mkt
-            = *static_cast<const subscription_result_t *>(msg.buf);
+        const subscription_result_t ack_mkt = *static_cast<const subscription_result_t *>(msg.buf);
         if (ack_mkt.is_accept())
         {
-            logger_t::info("{} subscribe market data {} successfully",
-                           _LOG, ack_mkt.name());
+            logger_t::info("{} subscribe market data {} successfully", _LOG, ack_mkt.name());
         }
         else
         {
-            logger_t::erro("{} cannot subscribe market data {}",
-                           _LOG, ack_mkt.name());
+            logger_t::erro("{} cannot subscribe market data {}", _LOG, ack_mkt.name());
         }
         return;
     }
@@ -180,7 +148,6 @@ void delay_test_t::recv(const msg_t & msg)
     {
         const market_data_t md = *static_cast<const market_data_t *>(msg.buf);
         auto time_exchange = calendar_time_t::from_nano_since_epoch(md.timestamps().exchange());
-
         double target_price = md.lastprice() + up_down_tick_*ticksize_;
         logger_t::verbose(
                 "{} "
@@ -274,14 +241,12 @@ void delay_test_t::place_order(double price)
 
 void delay_test_t::order_update(const order_result_t order_result)
 {
-    if (order_result.status()==order_result_t::ACCEPT ||
-        order_result.status()==order_result_t::REJECT)
+    if (order_result.status()==order_result_t::ACCEPT || order_result.status()==order_result_t::REJECT)
     {
         uint64_t now = calendar_time_t::local_time().nano_since_epoch();
         order_response_times_.push_back(now);
         logger_t::verbose("{} update order_response_times {}", _LOG, now);
-        logger_t::console("{} delay {}us",
-                          _LOG, double(order_response_times_.back()-place_order_times_.back())/1000);
+        logger_t::console("{} delay {}us", _LOG, double(order_response_times_.back()-place_order_times_.back())/1000);
     }
     
     string type = "type:";
@@ -309,22 +274,24 @@ void delay_test_t::order_update(const order_result_t order_result)
             case order_result_t::CANCEL:
                 type += "CANCEL";
                 break;
+
             case order_result_t::REJECT:
                 type += "REJECT";
                 break;
+
             case order_result_t::ACCEPT:
                 type += "ACCEPT";
                 break;
+
             case order_result_t::NEW:
                 type += "NEW";
                 break;
+
             default:
                 logger_t::warn("{} UNKNOWN order status {}", _LOG, int(order_result.status()));	  
                 return;
         }
-        logger_t::verbose("{} [receive order response] {} {} {} {}",
-                _LOG,
-                type, symbol, side, filledprice);
+        logger_t::verbose("{} [receive order response] {} {} {} {}", _LOG, type, symbol, side, filledprice);
         return;
     }
     if (order_result.status() == order_result_t::FILLED)
@@ -336,11 +303,7 @@ void delay_test_t::order_update(const order_result_t order_result)
         type += "PARTIAL";
     }
 
-    string targetQty = "targetQty:" + lexical_cast<string>(order_result.volume() + order_result.remain_volume());
-    string filledQty = "filledQty:" + lexical_cast<string>(order_result.volume())
-        + "@" + lexical_cast<string>(order_result.price());
-    logger_t::verbose(
-            "{} [receive order reponse]: {} {} {} {} {} {}",
-            _LOG, 
-            type, symbol, side, filledprice, targetQty, filledQty);
+    std::string targetQty = "targetQty:" + lexical_cast<string>(order_result.volume() + order_result.remain_volume());
+    std::string filledQty = "filledQty:" + lexical_cast<string>(order_result.volume()) + "@" + lexical_cast<string>(order_result.price());
+    logger_t::verbose("{} [receive order reponse]: {} {} {} {} {} {}", _LOG, type, symbol, side, filledprice, targetQty, filledQty);
 }

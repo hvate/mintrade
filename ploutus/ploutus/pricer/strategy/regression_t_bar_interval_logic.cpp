@@ -28,13 +28,10 @@ void regression_t::bar_interval_md_logic()
 
     if (stat_.trading_status==regression_stat_t::STOPPED)
     {
-        logger_t::info("{} md_timestamp {} STOPPED",
-                       LOG_, nano_to_string(md_time));
-        if (position.current_position==0 &&
-            position.theo_position == 0)
+        logger_t::info("{} md_timestamp {} STOPPED", LOG_, nano_to_string(md_time));
+        if (position.current_position==0 && position.theo_position == 0)
         {
-            logger_t::info("{} md_timestamp {} unsubscribed",
-                           LOG_, nano_to_string(md_time));
+            logger_t::info("{} md_timestamp {} unsubscribed", LOG_, nano_to_string(md_time));
             unsubscribe_all(shared_from_this());
         }
         return;
@@ -43,15 +40,11 @@ void regression_t::bar_interval_md_logic()
     // stop condition
     // 1. close_time, eg. 10 seconds before close time
     // 2. after param.flat_time (15:00) AND before night time since we may receive previous night data
-    if ((stat_.time_status==regression_stat_t::TRADING_HOUR  && nano_in_day(md_time) >= nano_in_day(param.flat_time))
-        || stat_.time_status==regression_stat_t::CLOSE_TIME)
+    if ((stat_.time_status==regression_stat_t::TRADING_HOUR  && nano_in_day(md_time) >= nano_in_day(param.flat_time)) || stat_.time_status==regression_stat_t::CLOSE_TIME)
     {
         if (position.current_position!=0 || position.theo_position!=0)
         {
-            logger_t::warn("{} timestamps {} force to close pos {} theo {}",
-                           LOG_, nano_to_string(md_time),
-                           position.current_position,
-                           position.theo_position);
+            logger_t::warn("{} timestamps {} force to close pos {} theo {}", LOG_, nano_to_string(md_time), position.current_position, position.theo_position);
             for (auto id : losswin_order_id_)
             {
                 losswin_handler_->stop_order(id);
@@ -63,50 +56,34 @@ void regression_t::bar_interval_md_logic()
     }
     
     //conditions that we don't do any trades
-    if (stat_.time_status!=regression_stat_t::TRADING_HOUR ||
-        stat_.mkt_status!=regression_stat_t::NORMAL)
+    if (stat_.time_status!=regression_stat_t::TRADING_HOUR || stat_.mkt_status!=regression_stat_t::NORMAL)
     {
-        logger_t::verbose("{} contract {} timestamp {} "
-                          "skip trade logic trade {} mkt {} time {}",
-                          LOG_, md_->contract, nano_to_string(md_time),
-                          int(stat_.trading_status),
-                          int(stat_.mkt_status),
-                          int(stat_.time_status));
+        logger_t::verbose("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}", LOG_, md_->contract, nano_to_string(md_time), int(stat_.trading_status), int(stat_.mkt_status), int(stat_.time_status));
         return;
     }
 
-    if (stat_.time_status==regression_stat_t::TRADING_HOUR
-        && std::isnan(param.market_px))
+    if (stat_.time_status==regression_stat_t::TRADING_HOUR && std::isnan(param.market_px))
     {
         param.market_px = (md_->bid[0].price + md_->ask[0].price)/2;
-        logger_t::warn("{} contract {} timestmap {} initialize market_px {}",
-                       LOG_, md_->contract, nano_to_string(md_time), param.market_px);
+        logger_t::warn("{} contract {} timestmap {} initialize market_px {}", LOG_, md_->contract, nano_to_string(md_time), param.market_px);
     }
     
     auto & last_signal = param_.signal_param.last_signal;
     auto & cmpl_signal = param_.signal_param.cmpl_signal;
-    logger_t::verbose("{} md_timestamp {} signal_timestamp {}",
-                      LOG_, nano_to_string(md_time),
-                      nano_to_string(last_signal.lastupdate));
+    logger_t::verbose("{} md_timestamp {} signal_timestamp {}", LOG_, nano_to_string(md_time), nano_to_string(last_signal.lastupdate));
     update_cmpl_signal(md_time, local_time, last_signal, cmpl_signal, param_.signal_param.use_exch_time, LOG_);
     
-    if (stat_.time_status==regression_stat_t::TRADING_HOUR)
+    if (stat_.time_status == regression_stat_t::TRADING_HOUR)
     {
         if (!std::isnan(cmpl_signal.signal_value))
         {
-            logger_t::verbose("{} [debug_signal] signal_time {} md_time {}"
-                              "signal_val {} raw_val {} mid_px {} ",
-                              LOG_, nano_to_string(cmpl_signal.lastupdate),
-                              nano_to_string(cmpl_signal.md_time),
-                              cmpl_signal.signal_value, cmpl_signal.raw_value, cmpl_signal.mid_px);
+            logger_t::verbose("{} [debug_signal] signal_time {} md_time {} signal_val {} raw_val {} mid_px {} ", LOG_, nano_to_string(cmpl_signal.lastupdate), nano_to_string(cmpl_signal.md_time), cmpl_signal.signal_value, cmpl_signal.raw_value, cmpl_signal.mid_px);
             sample_signals_.push_back(cmpl_signal.signal_value);
         }
     }
 
     //checkpoint logic
-    if (stat_.time_status==regression_stat_t::TRADING_HOUR
-        && param.checkpoints[0] > 0L
-        && nano_in_day(md_time) >= nano_in_day(param.checkpoints[0]))
+    if (stat_.time_status==regression_stat_t::TRADING_HOUR && param.checkpoints[0] > 0L && nano_in_day(md_time) >= nano_in_day(param.checkpoints[0]))
     {
         bar_interval_checkpoint_logic();
         for (uint64_t i=0; i<9; i++)
@@ -138,14 +115,15 @@ void regression_t::bar_interval_checkpoint_logic()
         get_top_sample_std(sample_signals_, param.top_size, top_pos, top_neg, LOG_);
         if (top_pos==0 || top_neg ==0)
         {
-            logger_t::erro("{} [bar_interval_checkpoint] ERROR: top_pos {} top_neg {}",
-                           LOG_, top_pos, top_neg);
+            logger_t::erro("{} [bar_interval_checkpoint] ERROR: top_pos {} top_neg {}", LOG_, top_pos, top_neg);
             return;
         }
+
         if (std::abs(top_pos)>std::abs(top_neg) && std::abs(top_pos) > 2)
         {
             signal_value = std::abs(top_pos)/std::abs(top_neg)-1;
         }
+
         if (std::abs(top_neg)>std::abs(top_pos) && std::abs(top_neg) > 2)
         {
             signal_value = -std::abs(top_neg)/std::abs(top_pos)+1;
@@ -156,8 +134,7 @@ void regression_t::bar_interval_checkpoint_logic()
         get_top_sample(sample_signals_, param.top_size, top_pos, top_neg, LOG_);
         if (top_pos==0 || top_neg ==0)
         {
-            logger_t::erro("{} [bar_interval_checkpoint] ERROR: top_pos {} top_neg {}",
-                           LOG_, top_pos, top_neg);
+            logger_t::erro("{} [bar_interval_checkpoint] ERROR: top_pos {} top_neg {}", LOG_, top_pos, top_neg);
             return;
         }
         
@@ -165,19 +142,18 @@ void regression_t::bar_interval_checkpoint_logic()
         {
             signal_value = std::abs(top_pos)/std::abs(top_neg)-1;
         }
+
         if (std::abs(top_neg)>std::abs(top_pos))
         {
             signal_value = -std::abs(top_neg)/std::abs(top_pos)+1;
         }
-        
     }
 
     int64_t open_qty = 0;
     int64_t close_qty = 0;
     std::string signal_type = "NO";
     std::string action_type = "NOTHING";
-    if (current_px>param.market_px+symbol_.ticksize
-        && signal_value > -param.take)
+    if (current_px>param.market_px+symbol_.ticksize && signal_value > -param.take)
     {
         open_qty = (param.position>0 ? 0: stat_.size);
         close_qty = (param.position<0 ? -param.position : 0);
@@ -191,26 +167,21 @@ void regression_t::bar_interval_checkpoint_logic()
             action_type = "REVERSE_LONG";
         }
     }
-    else if (current_px>param.market_px+symbol_.ticksize
-             && signal_value <= -param.take
-             && param.position > 0)
+    else if (current_px>param.market_px+symbol_.ticksize && signal_value <= -param.take && param.position > 0)
     {
         open_qty = 0;
         close_qty = -param.position;
         signal_type = "FLAT";
         action_type = "FLAT_LONG";
     }
-    else if (current_px<param.market_px-symbol_.ticksize
-             && signal_value >= param.take
-             && param.position > 0)
+    else if (current_px<param.market_px-symbol_.ticksize && signal_value >= param.take && param.position > 0)
     {
         open_qty = 0;
         close_qty = -param.position;
         signal_type = "FLAT";
         action_type = "FLAT_LONG";
     }
-    else if (current_px<param.market_px-symbol_.ticksize
-             && signal_value < param.take)
+    else if (current_px<param.market_px-symbol_.ticksize && signal_value < param.take)
     {
         open_qty = (param.position<0 ? 0 : -stat_.size);
         close_qty = (param.position>0 ? -param.position : 0);
@@ -224,18 +195,14 @@ void regression_t::bar_interval_checkpoint_logic()
             action_type = "REVERSE_SHORT";
         }
     }
-    else if (current_px<param.market_px-symbol_.ticksize
-             && signal_value > param.take
-             && param.position < 0)
+    else if (current_px<param.market_px-symbol_.ticksize && signal_value > param.take && param.position < 0)
     {
         open_qty = 0;
         close_qty = -param.position;
         signal_type = "FLAT";
         action_type = "FLAT_SHORT";
     }
-    else if (current_px>param.market_px+symbol_.ticksize
-             && signal_value <= -param.take
-             && param.position < 0)
+    else if (current_px>param.market_px+symbol_.ticksize && signal_value <= -param.take && param.position < 0)
     {
         open_qty = 0;
         close_qty = -param.position;
@@ -255,13 +222,8 @@ void regression_t::bar_interval_checkpoint_logic()
 
     if (close_qty != 0)
     {
-        logger_t::info("{} [bar_interval_logic] exch_time {} "
-                       "FLATTEN prev POSITION {} ",
-                       LOG_, nano_to_string(exch_time_),
-                       (param.position==0? "NO" : (param.position>0?"LONG":"SHORT")));
-        for (std::vector<uint64_t>::iterator it=losswin_order_id_.begin();
-             it!=losswin_order_id_.end();
-             )
+        logger_t::info("{} [bar_interval_logic] exch_time {} FLATTEN prev POSITION {} ", LOG_, nano_to_string(exch_time_), (param.position==0? "NO" : (param.position>0?"LONG":"SHORT")));
+        for (std::vector<uint64_t>::iterator it = losswin_order_id_.begin(); it != losswin_order_id_.end(); )
         {
             losswin_handler_->stop_order(*it);
             it = losswin_order_id_.erase(it);
@@ -282,20 +244,14 @@ void regression_t::bar_interval_checkpoint_logic()
             double target_px;
             if (adjust >=0)
             {
-                target_px = (open_qty>0 ?
-                             ask - adjust*symbol_.ticksize :
-                             bid + adjust*symbol_.ticksize);
+                target_px = (open_qty > 0 ? ask - adjust*symbol_.ticksize : bid + adjust*symbol_.ticksize);
             }
             else
             {
-                target_px = (open_qty>0 ? ask : bid);
+                target_px = (open_qty > 0 ? ask : bid);
             }
-            double profit_px = (open_qty>0 ?
-                                target_px + symbol_.ticksize*param.take_profit :
-                                target_px - symbol_.ticksize*param.take_profit);
-            double loss_px = (open_qty>0 ?
-                              target_px - symbol_.ticksize*param.stop_loss :
-                              target_px + symbol_.ticksize*param.stop_loss);
+            double profit_px = (open_qty > 0 ? target_px + symbol_.ticksize*param.take_profit : target_px - symbol_.ticksize*param.take_profit);
+            double loss_px = (open_qty > 0 ? target_px - symbol_.ticksize*param.stop_loss : target_px + symbol_.ticksize*param.stop_loss);
 
             uint64_t id;
             if (adjust >=0)

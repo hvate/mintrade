@@ -34,6 +34,9 @@
 
 #include "../log/logger_t.h"
 
+using boost::filesystem::path;
+using boost::endian::little_to_native_inplace;
+
 using namespace ploutus::bridge;
 using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::unsubscription_result_t;
@@ -50,13 +53,7 @@ using ploutus::signal::signal_t;
 using ploutus::signal::market_data_t;
 using ploutus::exchange::td_sim_i;
 using ploutus::trade::trade_server_t;
-using boost::filesystem::path;
-using boost::endian::little_to_native_inplace;
 using ploutus::os::ifstream;
-using std::vector;
-using std::unordered_map;
-using std::string;
-using std::shared_ptr;
 using ploutus::log::logger_t;
 using ploutus::exchange::md_monitor_t;
 
@@ -65,23 +62,17 @@ static const uint64_t day_close = str2nano("15:00:00");
 static const uint64_t night_open = str2nano("21:00:00");
 static const uint64_t night_close = nano_in_day(str2nano("02:30:00"));
 
-class bridge_marketdata_t::ss_t:
-    public ploutus::i::sender_i,
-    public md_monitor_t
+class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor_t
 {
     public:
-        ss_t(
-            const std::string inputfile,
-            std::shared_ptr<ploutus::exchange::td_sim_i> td)
+        ss_t(const std::string inputfile, std::shared_ptr<ploutus::exchange::td_sim_i> td)
+            : td_(td)
         {
-            td_  = td;
             path filepath(inputfile);
-            ifs_.reset(new ifstream(filepath.string(),
-                                    ifstream::binary));
+            ifs_.reset(new ifstream(filepath.string(), ifstream::binary));
         }
-        virtual void send(
-                msg_t & msg,
-                std::shared_ptr<ploutus::i::receptor_i> receptor) final
+
+        virtual void send(msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final
         {
             if (msg.type == msg_t::SUB_SYM)
             {
@@ -89,8 +80,7 @@ class bridge_marketdata_t::ss_t:
                 assert(sub_mkt.is_local());
                 logger_t::verbose("sub sym {}", sub_mkt.name());
                 assert(symbol_parser_t::has_contract(sub_mkt.name()));
-                auto contract 
-                    = symbol_parser_t::get_contract(sub_mkt.name());
+                auto contract = symbol_parser_t::get_contract(sub_mkt.name());
 
                 add_md(contract);
                 msg_t ack = {msg_t::ACK_MKT, &contract2md_[contract]};
@@ -128,14 +118,14 @@ class bridge_marketdata_t::ss_t:
                 std::vector<std::shared_ptr<ploutus::i::receptor_i>> receptors = find_receptors(it.first);
                 logger_t::verbose("[bridge_marketdata_t] contract {} strat {}",
                                   it.first, receptors.size());
-                
             }
         }
+
         bool run_md(std::string & contract)
         {
             uint32_t size = 0;
             ploutus::protobuf::market_data_t md;
-            string data;
+            std::string data;
             if (ifs_->read((char*)&size, sizeof(size)))
             {
                 little_to_native_inplace(size);
@@ -148,11 +138,13 @@ class bridge_marketdata_t::ss_t:
             }
             return false;
         }
-    void update_md(const ploutus::protobuf::market_data_t & md)
+
+        void update_md(const ploutus::protobuf::market_data_t & md)
         {
             std::string contract = md.contract();
             uint64_t md_time = md.timestamps().exchange();
             uint64_t local_time = md.timestamps().dataserver();
+
             if (contract2md_.find(contract)!=contract2md_.end())
             {
                 contract2md_[contract].timestamps.exchange = md.timestamps().exchange();
@@ -187,26 +179,25 @@ class bridge_marketdata_t::ss_t:
                 }
             }
         }
+
     private:
-        void add_md(const string & contract)
+        void add_md(const std::string & contract)
         {
             contract2md_[contract].contract = contract;
             contract2md_[contract].timestamps.exchange = 0L;
             contract2md_[contract].is_accept = true;
         }
+
     private:
-        unordered_map<string, market_data_t> contract2md_;
-        shared_ptr<ifstream> ifs_;
+        std::unordered_map<std::string, market_data_t> contract2md_;
+        std::shared_ptr<ifstream> ifs_;
         std::shared_ptr<ploutus::exchange::td_sim_i> td_;
 };
 
-bridge_marketdata_t::bridge_marketdata_t(
-    const std::string & inputfile,
-    const std::string & tradingday,
-    std::shared_ptr<ploutus::exchange::td_sim_i> td):
-    bridge_t(td),
-    ss_(new ss_t(inputfile, td)),
-    tradingday_(tradingday)
+bridge_marketdata_t::bridge_marketdata_t(const std::string & inputfile, const std::string & tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td)
+    : bridge_t(td),
+      ss_(new ss_t(inputfile, td)),
+      tradingday_(tradingday)
 {
     logger_t::verbose(
         "bridge regreession_multi load update_file {}", inputfile);
@@ -214,10 +205,7 @@ bridge_marketdata_t::bridge_marketdata_t(
 
 void bridge_marketdata_t::add_strategy(const std::string & strategy)
 {
-    std::shared_ptr<bridge_t::strat_t> strat = bridge_t::strat_t::new_strategy(
-        strategy,
-        tradingday_,
-        trade_server_t::new_trade_server(td_, true), ss_);
+    std::shared_ptr<bridge_t::strat_t> strat = bridge_t::strat_t::new_strategy(strategy, tradingday_, trade_server_t::new_trade_server(td_, true), ss_);
     strat->start();
     strat->show_pnl();
     strats_.push_back(strat);
@@ -228,6 +216,7 @@ uint64_t bridge_marketdata_t::run()
     uint64_t count = 0;
     std::string contract;
     std::vector<std::shared_ptr<ploutus::i::receptor_i>> receptors;
+
     while(ss_->run_md(contract))
     {
         if (ss_->empty())
@@ -251,6 +240,7 @@ uint64_t bridge_marketdata_t::run()
         contract = "";
         receptors.clear();
     }
+
     for (auto s : strats_)
     {
         s->show_pnl();

@@ -54,10 +54,6 @@ using ploutus::trade::trade_server_t;
 using boost::filesystem::path;
 using boost::endian::little_to_native_inplace;
 using ploutus::os::ifstream;
-using std::vector;
-using std::unordered_map;
-using std::string;
-using std::shared_ptr;
 using ploutus::log::logger_t;
 
 static const uint64_t day_open = str2nano("09:00:00");
@@ -68,9 +64,7 @@ static const uint64_t night_close = nano_in_day(str2nano("02:30:00"));
 class regression_fast_t::ss_t: public i::sender_i
 {
     public:
-        virtual void send(
-                msg_t & msg,
-                std::shared_ptr<ploutus::i::receptor_i> receptor) final
+        virtual void send(msg_t & msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final
         {
             if (msg.type == msg_t::SUB_SYM)
             {
@@ -78,8 +72,7 @@ class regression_fast_t::ss_t: public i::sender_i
                 assert(sub_mkt.is_local());
                 logger_t::verbose("sub sym {}", sub_mkt.name());
                 assert(symbol_parser_t::has_contract(sub_mkt.name()));
-                auto contract 
-                    = symbol_parser_t::get_contract(sub_mkt.name());
+                auto contract = symbol_parser_t::get_contract(sub_mkt.name());
 
                 add_md(contract);
                 msg_t ack = {msg_t::ACK_MKT, &name2md_[contract]};
@@ -111,7 +104,8 @@ class regression_fast_t::ss_t: public i::sender_i
                 assert(false);
             }
         }
-        void load(const string & filename)
+
+        void load(const std::string & filename)
         {
             path filepath(filename);
             ifs_.reset(new ifstream(filepath.string(),
@@ -119,10 +113,12 @@ class regression_fast_t::ss_t: public i::sender_i
             unsub_symbol = false;
             unsub_signal = false;
         }
+
         void set_td(std::shared_ptr<ploutus::exchange::td_sim_i> td)
         {
             td_ = td;
         }
+
         void check_stat()
         {
             logger_t::verbose("related map size {}", related_.size());
@@ -148,11 +144,12 @@ class regression_fast_t::ss_t: public i::sender_i
                 unsub_signal = false;
             }
         }
+
         bool run(bool & sig_update, bool & mkt_update)
         {
             uint32_t size = 0;
             ploutus::protobuf::market_update_t market_update;
-            string data;
+            std::string data;
             if (ifs_->read((char*)&size, sizeof(size)))
             {
                 little_to_native_inplace(size);
@@ -164,11 +161,10 @@ class regression_fast_t::ss_t: public i::sender_i
             }
             return false;
         }
-        void update(const market_update_t & update,
-                    bool & sig_update,
-                    bool & mkt_update)
+
+        void update(const market_update_t & update, bool & sig_update, bool & mkt_update)
         {
-            string contract = update.market_data().contract();
+            std::string contract = update.market_data().contract();
             if (related_.find(contract)==related_.end())
             {
                 sig_update = false;
@@ -244,12 +240,13 @@ class regression_fast_t::ss_t: public i::sender_i
             buf_.push_back(market_update);
             return;
         }
+
         void read_market_update(int idx, bool & mkt_update, bool & sig_update)
         {
             mkt_update = false;
             sig_update = false;
             market_update_t update = buf_.at(idx);
-            string contract = update.market_data().contract();
+            std::string contract = update.market_data().contract();
 
             uint64_t md_time = update.market_data().timestamps().exchange();
             uint64_t local_time = update.market_data().timestamps().dataserver();
@@ -295,6 +292,7 @@ class regression_fast_t::ss_t: public i::sender_i
             }
             //logger_t::verbose("[debug_market_update] {}", debug_string);
         }
+
         void reset()
         {
             for (auto &it : name2signal_)
@@ -312,8 +310,9 @@ class regression_fast_t::ss_t: public i::sender_i
             sub_symbol_.clear();
             sub_signal_.clear();
         }
+
     private:
-        void add_signal(const string &name)
+        void add_signal(const std::string &name)
         {
             name2signal_[name].name = name;
             name2signal_[name].is_accept = true;
@@ -326,7 +325,8 @@ class regression_fast_t::ss_t: public i::sender_i
             }
             sub_signal_[name] = 1;
         }
-        void add_md(const string & contract)
+
+        void add_md(const std::string & contract)
         {
             name2md_[contract].contract = contract;
             name2md_[contract].timestamps.exchange = 0L;
@@ -335,36 +335,35 @@ class regression_fast_t::ss_t: public i::sender_i
             add_related(contract);
             sub_symbol_[contract] = 1;
         }
-        void add_related(const string & contract)
+
+        void add_related(const std::string & contract)
         {
             related_[contract] = 1;
         }
+
     public:
-        vector<market_update_t> buf_;
+        std::vector<market_update_t> buf_;
         bool unsub_symbol;
         bool unsub_signal;
+
     private:
-        unordered_map<string, signal_t> name2signal_;
-        unordered_map<string, market_data_t> name2md_;
-        unordered_map<string, int> related_;
-        unordered_map<string, int> sub_symbol_;
-        unordered_map<string, int> sub_signal_;
-        shared_ptr<ifstream> ifs_;
+        std::unordered_map<std::string, signal_t> name2signal_;
+        std::unordered_map<std::string, market_data_t> name2md_;
+        std::unordered_map<std::string, int> related_;
+        std::unordered_map<std::string, int> sub_symbol_;
+        std::unordered_map<std::string, int> sub_signal_;
+        std::shared_ptr<std::ifstream> ifs_;
         std::shared_ptr<ploutus::exchange::td_sim_i> td_;
 };
 
-regression_fast_t::regression_fast_t(
-    const std::string & update_file,
-    const std::string & tradingday,
-    std::shared_ptr<ploutus::exchange::td_sim_i> td):
-    ss_(new ss_t),
-    td_(td),
-    tradingday_(tradingday)
+regression_fast_t::regression_fast_t(const std::string & update_file, const std::string & tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td)
+    : ss_(new ss_t),
+      td_(td),
+      tradingday_(tradingday)
 {
     ss_->load(update_file);
     ss_->set_td(td_);
-    logger_t::verbose("bridge regreession_fast load update_file {}",
-                      update_file);
+    logger_t::verbose("bridge regreession_fast load update_file {}", update_file);
 }
 
 uint64_t regression_fast_t::run(const std::string & strategy_name, bool force_break)
@@ -372,10 +371,7 @@ uint64_t regression_fast_t::run(const std::string & strategy_name, bool force_br
     int count = 0;
     if (ss_->buf_.empty())
     {
-        core_ = core_t::new_strategy(
-                    strategy_name,
-                    tradingday_,
-                    trade_server_t::new_trade_server(td_, true), ss_);
+        core_ = core_t::new_strategy(strategy_name, tradingday_, trade_server_t::new_trade_server(td_, true), ss_);
         core_->start();
 
         logger_t::warn("before run: bridge regression_fast loading a new file");
@@ -414,10 +410,7 @@ uint64_t regression_fast_t::run(const std::string & strategy_name, bool force_br
         ss_->reset();
         td_->reset();
         core_.reset();
-        core_ = core_t::new_strategy(
-                strategy_name,
-                tradingday_,
-                trade_server_t::new_trade_server(td_, true), ss_);
+        core_ = core_t::new_strategy(strategy_name, tradingday_, trade_server_t::new_trade_server(td_, true), ss_);
         core_->start();
 
         logger_t::warn("before run: bridge regression_fast reset size {}", ss_->buf_.size());
@@ -436,6 +429,7 @@ uint64_t regression_fast_t::run(const std::string & strategy_name, bool force_br
                 td_->recv(msg_t{msg_t::PUB_MKT, nullptr});
                 core_->recv(msg_t{msg_t::PUB_MKT, nullptr});
             }
+
             if (sig_update && !ss_->unsub_signal)
             {
                 core_->recv(msg_t{msg_t::PUB_SIG, nullptr});

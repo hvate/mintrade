@@ -17,17 +17,13 @@ using ploutus::pricer::strategy::get_mid_px;
 using ploutus::pricer::strategy::get_weighted_px;
 using ploutus::time::nano_to_string;
 using ploutus::protobuf::place_order_t;
-using std::isnan;
-using std::thread;
 
 void regression_t::fast_md_logic()
 {
     auto position = order_handler_->get_position();
     uint64_t md_time = md_->timestamps.exchange;
     //conditions that we don't do any trades
-    if (stat_.trading_status!=regression_stat_t::TRADING ||
-        stat_.time_status!=regression_stat_t::TRADING_HOUR ||
-        stat_.mkt_status!=regression_stat_t::NORMAL)
+    if (stat_.trading_status!=regression_stat_t::TRADING || stat_.time_status!=regression_stat_t::TRADING_HOUR || stat_.mkt_status!=regression_stat_t::NORMAL)
     {
         logger_t::verbose("{} contract {} timestamp {} "
                           "skip trade logic trade {} mkt {} time {}",
@@ -36,70 +32,39 @@ void regression_t::fast_md_logic()
                           int(stat_.mkt_status),
                           int(stat_.time_status));
 
-        if (stat_.trading_status==regression_stat_t::STOPPED &&
-            position.current_position == 0 &&
-            position.theo_position == 0)
+        if (stat_.trading_status == regression_stat_t::STOPPED && position.current_position == 0 && position.theo_position == 0)
         {
-            logger_t::warn("{} unsubscribe all timestamp {}",
-                           LOG_, nano_to_string(md_time));
+            logger_t::warn("{} unsubscribe all timestamp {}", LOG_, nano_to_string(md_time));
             unsubscribe_all(shared_from_this());
         }
 
-        if (position.current_position != 0 &&
-            position.theo_position == 0)
+        if (position.current_position != 0 && position.theo_position == 0)
         {
-            logger_t::verbose("{} contract {} timestamp {} "
-                              "close all position curr {} theo {}",
-                              LOG_, md_->contract, nano_to_string(md_time),
-                              position.current_position, position.theo_position);
+            logger_t::verbose("{} contract {} timestamp {} close all position curr {} theo {}", LOG_, md_->contract, nano_to_string(md_time), position.current_position, position.theo_position);
             close_all_position();
         }
         return;
     }
     if (position.theo_position!=0)
     {
-        logger_t::erro("{} contract {} timestamp {} "
-                       "skip trade logic due to theo pos {} last_order_time {}",
-                       LOG_, md_->contract, nano_to_string(md_time),
-                       position.theo_position,
-                       nano_to_string(order_handler_->get_last_order_time()));
+        logger_t::erro("{} contract {} timestamp {} skip trade logic due to theo pos {} last_order_time {}", LOG_, md_->contract, nano_to_string(md_time), position.theo_position, nano_to_string(order_handler_->get_last_order_time()));
         return;
     }
     if (exch_time_ <= order_handler_->get_last_order_time())
     {
-        logger_t::erro("{} contract {} timestamp {} "
-                       "skip trade logic due to last_order_time {} ",
-                       LOG_, md_->contract, nano_to_string(md_time),
-                       nano_to_string(order_handler_->get_last_order_time()));
+        logger_t::erro("{} contract {} timestamp {} skip trade logic due to last_order_time {} ", LOG_, md_->contract, nano_to_string(md_time), nano_to_string(order_handler_->get_last_order_time()));
         return;
     }
 
-    std::thread (fast_trading_logic,
-                 LOG_,
-                 stat_,
-                 symbol_,
-                 param_.data.take,
-                 &param_.signal_param.last_signal,
-                 &param_.bigsig_param.bigsig,
-                 md_,
-                 shared_from_this()).detach();
+    std::thread (fast_trading_logic, LOG_, stat_, symbol_, param_.data.take, &param_.signal_param.last_signal, &param_.bigsig_param.bigsig, md_, shared_from_this()).detach();
     return;
 }
 
-void regression_t::fast_trading_logic(
-    std::string LOG_,
-    regression_stat_t stat_,
-    symbol_info_t symbol_,
-    take_param_t param,
-    signal_stat_t * signal,
-    bigsig_stat_t * bigsig,
-    ploutus::signal::market_data_t * md_,
-    std::shared_ptr<regression_t> strategy)
+void regression_t::fast_trading_logic(std::string LOG_, regression_stat_t stat_, symbol_info_t symbol_, take_param_t param, signal_stat_t * signal, bigsig_stat_t * bigsig, ploutus::signal::market_data_t * md_, std::shared_ptr<regression_t> strategy)
 {
     uint64_t md_time = uint64_t(md_->timestamps.exchange);
-    logger_t::info("{} before sleep md_timestamp {} signal_lastupdate {} signal_value {}",
-                   LOG_, nano_to_string(md_time), nano_to_string(signal->lastupdate),
-                   signal->signal_value);
+    logger_t::info("{} before sleep md_timestamp {} signal_lastupdate {} signal_value {}", LOG_, nano_to_string(md_time), nano_to_string(signal->lastupdate), signal->signal_value);
+
     struct timespec tim, tim2;
     tim.tv_sec = 0;
     tim.tv_nsec = param.late_exec;
@@ -108,11 +73,9 @@ void regression_t::fast_trading_logic(
         logger_t::erro("{} nano sleep system call failed \n");
         return;
     }
-    logger_t::info("{} after sleep md_timestamps{} signal_timestamps {} sig_val {}",
-                   LOG_, nano_to_string(md_time), nano_to_string(signal->lastupdate),
-                   signal->signal_value);
+    logger_t::info("{} after sleep md_timestamps{} signal_timestamps {} sig_val {}", LOG_, nano_to_string(md_time), nano_to_string(signal->lastupdate), signal->signal_value);
 
-    if (isnan(signal->signal_value))
+    if (std::isnan(signal->signal_value))
     {
         return;
     }

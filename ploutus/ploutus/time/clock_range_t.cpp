@@ -16,8 +16,7 @@ using ploutus::time::nano_to_string;
 
 bool clock_range_t::is_within(uint64_t nanos)
 {
-    return (nano_in_day(nanos) >= nano_in_day(start_)
-            && nano_in_day(nanos) <= nano_in_day(end_));
+    return (nano_in_day(nanos) >= nano_in_day(start_) && nano_in_day(nanos) <= nano_in_day(end_));
 }
 
 bool clock_range_t::is_after(uint64_t nanos)
@@ -36,16 +35,16 @@ void clock_range_t::set_range(const string &start, const string &end)
     end_ = str2nano(end);
 }
 
-clock_range_t::clock_range_t(const string &start, const string &end):
-    start_(str2nano(start)),
-    end_(str2nano(end))
+clock_range_t::clock_range_t(const string &start, const string &end)
+    : start_(str2nano(start)),
+      end_(str2nano(end))
 {
     assert(nano_in_day(start_) <= nano_in_day(end_));
 }
 
-clock_range_t::clock_range_t(const string &start_end):
-    start_(str2nano(start_end.substr(0, start_end.find("-")))),
-    end_(str2nano(start_end.substr(start_end.find("-")+1)))
+clock_range_t::clock_range_t(const string &start_end)
+    : start_(str2nano(start_end.substr(0, start_end.find("-")))),
+      end_(str2nano(start_end.substr(start_end.find("-")+1)))
 {
     assert(nano_in_day(start_) <= nano_in_day(end_));
 }

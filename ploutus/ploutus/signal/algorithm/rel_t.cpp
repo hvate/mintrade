@@ -6,7 +6,6 @@
 
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
-using std::string;
 
 void rel_t::process(const market_data_t &md)
 {
@@ -43,25 +42,18 @@ double rel_t::get_val()
     }
     else
     {
-        return pwr_((src_datum_.back().val - src_datum_.front().val)
-                    - beta_ * (dep_datum_.back().val - dep_datum_.front().val));
+        return pwr_((src_datum_.back().val - src_datum_.front().val) - beta_ * (dep_datum_.back().val - dep_datum_.front().val));
     }
 }
 
-rel_t::rel_t(
-        string src_contract,
-        double beta,
-        uint64_t seconds,
-        pwr_func_t pwr,
-        double src_ticksize,
-        double dep_ticksize):
-    src_contract_(src_contract),
-    beta_(beta),
-    src_datum_(seconds, 1),
-    dep_datum_(seconds, 1),
-    pwr_(pwr),
-    src_ticksize_(src_ticksize),
-    dep_ticksize_(dep_ticksize)
+rel_t::rel_t(std::string src_contract, double beta, uint64_t seconds, pwr_func_t pwr, double src_ticksize, double dep_ticksize)
+    : src_contract_(src_contract),
+      beta_(beta),
+      src_datum_(seconds, 1),
+      dep_datum_(seconds, 1),
+      pwr_(pwr),
+      src_ticksize_(src_ticksize),
+      dep_ticksize_(dep_ticksize)
 {
 }
 

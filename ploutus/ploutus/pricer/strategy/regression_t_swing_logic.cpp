@@ -22,57 +22,39 @@ void regression_t::swing_md_logic()
     uint64_t md_time = md_->timestamps.exchange;
     uint64_t local_time = md_->timestamps.dataserver;
     //conditions that we don't do any trades
-    if (stat_.trading_status!=regression_stat_t::TRADING ||
-        stat_.time_status!=regression_stat_t::TRADING_HOUR ||
-        stat_.mkt_status!=regression_stat_t::NORMAL)
+    if (stat_.trading_status!=regression_stat_t::TRADING || stat_.time_status!=regression_stat_t::TRADING_HOUR || stat_.mkt_status!=regression_stat_t::NORMAL)
     {
-        logger_t::verbose("{} contract {} timestamp {} "
-                          "skip trade logic trade {} mkt {} time {}",
-                          LOG_, md_->contract, nano_to_string(md_time),
-                          int(stat_.trading_status),
-                          int(stat_.mkt_status),
-                          int(stat_.time_status));
+        logger_t::verbose("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}", LOG_, md_->contract, nano_to_string(md_time), int(stat_.trading_status), int(stat_.mkt_status), int(stat_.time_status));
 
-        if (stat_.trading_status==regression_stat_t::STOPPED &&
-            position.current_position == 0 &&
-            position.theo_position == 0)
+        if (stat_.trading_status==regression_stat_t::STOPPED && position.current_position == 0 && position.theo_position == 0)
         {
-            logger_t::warn("{} unsubscribe all timestamp {}",
-                           LOG_, nano_to_string(md_time));
+            logger_t::warn("{} unsubscribe all timestamp {}", LOG_, nano_to_string(md_time));
             unsubscribe_all(shared_from_this());
         }
 
-        if (position.current_position !=0 &&
-            position.theo_position ==0)
+        if (position.current_position !=0 && position.theo_position == 0)
         {
-            logger_t::verbose("{} contract {} timestamp {} "
-                              "close all position curr {} theo {}",
-                              LOG_, md_->contract, nano_to_string(md_time),
-                              position.current_position, position.theo_position);
+            logger_t::verbose("{} contract {} timestamp {} close all position curr {} theo {}", LOG_, md_->contract, nano_to_string(md_time), position.current_position, position.theo_position);
             close_all_position();
         }
         return;
     }
+
     if (position.theo_position != 0)
     {
-        logger_t::erro("{} contract {} timestamp {} "
-                       "skip trade logic due to theo pos {} last_order_time {}",
-                       LOG_, md_->contract, nano_to_string(md_time),
-                       position.theo_position, nano_to_string(order_handler_->get_last_order_time()));
+        logger_t::erro("{} contract {} timestamp {} skip trade logic due to theo pos {} last_order_time {}", LOG_, md_->contract, nano_to_string(md_time), position.theo_position, nano_to_string(order_handler_->get_last_order_time()));
         return;
     }
+
     if (exch_time_ <= order_handler_->get_last_order_time())
     {
-        logger_t::erro("{} contract {} timestamp {} "
-                       "skip trade logic due to last_order_time {} ",
-                       LOG_, md_->contract, nano_to_string(md_time),
-                       nano_to_string(order_handler_->get_last_order_time()));
+        logger_t::erro("{} contract {} timestamp {} skip trade logic due to last_order_time {} ", LOG_, md_->contract, nano_to_string(md_time), nano_to_string(order_handler_->get_last_order_time()));
         return;
     }
     auto & last_signal = param_.signal_param.last_signal;
     auto & cmpl_signal = param_.signal_param.cmpl_signal;
-    logger_t::verbose("{} md_timestamp {} signal_timestamp {}",
-                      LOG_, nano_to_string(md_time), nano_to_string(last_signal.lastupdate));
+    logger_t::verbose("{} md_timestamp {} signal_timestamp {}", LOG_, nano_to_string(md_time), nano_to_string(last_signal.lastupdate));
+
     bool updated = update_cmpl_signal(md_time, local_time, last_signal, cmpl_signal, param_.signal_param.use_exch_time, LOG_);
     if (updated)
     {
@@ -118,30 +100,20 @@ void regression_t::swing_trading_logic()
     int sell_limit =-max_size - curr_pos;
     double theo_u_pnl = position.theo_u_pnl;
 
-    bool allow_buy   = (buy_limit>0
-                        && bigsig.bigsig_value>0 && bigsig.valid
-                        && ask <= bigsig.bigsig_px - param.take*symbol_.ticksize
-                        && order_handler_->get_last_order_time() < bigsig.bigsig_time);
-    bool allow_short = (sell_limit<0
-                        && bigsig.bigsig_value<0 && bigsig.valid
-                        && bid >= bigsig.bigsig_px + param.take*symbol_.ticksize
-                        && order_handler_->get_last_order_time() < bigsig.bigsig_time);
-    bool allow_cover = (curr_pos < 0
-                        && (trailing_stop || theo_u_pnl >= take_profit));
-    bool allow_sell  = (curr_pos > 0
-                        && (trailing_stop || theo_u_pnl >= take_profit));
+    bool allow_buy   = (buy_limit > 0 && bigsig.bigsig_value>0 && bigsig.valid && ask <= bigsig.bigsig_px - param.take*symbol_.ticksize && order_handler_->get_last_order_time() < bigsig.bigsig_time);
+    bool allow_short = (sell_limit < 0 && bigsig.bigsig_value<0 && bigsig.valid && bid >= bigsig.bigsig_px + param.take*symbol_.ticksize && order_handler_->get_last_order_time() < bigsig.bigsig_time);
+    bool allow_cover = (curr_pos < 0 && (trailing_stop || theo_u_pnl >= take_profit));
+    bool allow_sell  = (curr_pos > 0 && (trailing_stop || theo_u_pnl >= take_profit));
 
     if (allow_buy || allow_sell)
     {
         if (trailing_stop)
         {
-            logger_t::verbose("{} trailing_stop trailing_px {} current_px {}",
-                              LOG_, param.trailing_px, (bid+ask)/2);
+            logger_t::verbose("{} trailing_stop trailing_px {} current_px {}", LOG_, param.trailing_px, (bid+ask)/2);
         }
         else
         {
-            logger_t::verbose("{} take_profit current_px {} filled_px {}",
-                              LOG_, (bid+ask)/2, order_handler_->get_position().avg_target_price);
+            logger_t::verbose("{} take_profit current_px {} filled_px {}", LOG_, (bid+ask)/2, order_handler_->get_position().avg_target_price);
         }
     }
     

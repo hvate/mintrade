@@ -14,18 +14,17 @@ namespace ploutus
     {
         namespace algorithm
         {
-            class do_t final: public algorithm_i
+            class do_t final : public algorithm_i
             {
                 public:
-                    do_t(
-                        pwr_func_t pwr,
-                        int64_t seconds);
+                    do_t(pwr_func_t pwr, int64_t seconds);
                     virtual void process(const protobuf::market_data_t &md) override;
                     virtual bool is_ready() override
                     {
                         return datum2_.is_ready();
                     }
                     virtual double get_val() override;
+
                 private:
                     pwr_func_t pwr_;
                     datum_t<> datum1_;

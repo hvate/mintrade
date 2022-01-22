@@ -6,9 +6,8 @@
 
 using namespace ploutus::trade;
 
-order_handler_i::order_handler_i(
-        const std::shared_ptr<order_handler_i> & decoratee):
-    decoratee_(decoratee)
+order_handler_i::order_handler_i(const std::shared_ptr<order_handler_i> & decoratee)
+    : decoratee_(decoratee)
 {
 }
 
@@ -16,23 +15,16 @@ order_handler_i::~order_handler_i()
 {
 }
 
-bool order_handler_i::place_order(
-        protobuf::place_order_t & order,
-        protobuf::order_result_t & result)
+bool order_handler_i::place_order(protobuf::place_order_t & order, protobuf::order_result_t & result)
 {
     if (!pre_place_order(order, result))
     {
         return false;
     }
-
-    return post_place_order(
-            order,
-            result,
-            decoratee_ ? decoratee_->place_order(order, result) : true);
+    return post_place_order(order, result, decoratee_ ? decoratee_->place_order(order, result) : true);
 }
 
-void order_handler_i::on_result(
-        protobuf::order_result_t & result)
+void order_handler_i::on_result(protobuf::order_result_t & result)
 {
     pre_on_result(result);
     if (decoratee_)
@@ -42,8 +34,7 @@ void order_handler_i::on_result(
     post_on_result(result);
 }
 
-void order_handler_i::on_position(
-        const protobuf::query_position_t & pos)
+void order_handler_i::on_position(const protobuf::query_position_t & pos)
 {
     if (decoratee_)
     {
@@ -51,8 +42,7 @@ void order_handler_i::on_position(
     }
 }
 
-void order_handler_i::on_capital(
-        const protobuf::query_customercapital_t & cap)
+void order_handler_i::on_capital(const protobuf::query_customercapital_t & cap)
 {
     if (decoratee_)
     {

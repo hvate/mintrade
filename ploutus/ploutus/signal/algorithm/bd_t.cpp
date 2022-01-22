@@ -33,22 +33,15 @@ double bd_t::get_val()
     }
     else
     {
-        return pwr_(post_(
-                        datum_.back().val,
-                        datum_.front().val,
-                        datum_.get_sum(),
-                        datum_.get_size()));
+        return pwr_(post_(datum_.back().val, datum_.front().val, datum_.get_sum(), datum_.get_size()));
     }
 }
 
 
 //bd always has "shift" as post_func, so keep_extra is alawys 1
-bd_t::bd_t(
-        pwr_func_t pwr,
-        post_func_t post,
-        int64_t seconds):
-    pwr_(pwr),
-    post_(post),
-    datum_(seconds, 1)
+bd_t::bd_t(pwr_func_t pwr, post_func_t post, int64_t seconds)
+    : pwr_(pwr),
+      post_(post),
+      datum_(seconds, 1)
 {
 }

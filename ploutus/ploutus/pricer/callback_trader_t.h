@@ -21,14 +21,10 @@ namespace ploutus
 {
     namespace pricer
     {
-        class callback_trader_t:
-            public i::receptor_i,
-            public std::enable_shared_from_this<callback_trader_t>
+        class callback_trader_t : public i::receptor_i, public std::enable_shared_from_this<callback_trader_t>
         {
         public:
-            callback_trader_t(
-                std::shared_ptr<ploutus::i::sender_i> trader,
-                void (*callback)(uint32_t, const char *, size_t));
+            callback_trader_t(std::shared_ptr<ploutus::i::sender_i> trader, void (*callback)(uint32_t, const char *, size_t));
             ~callback_trader_t(void);
             callback_trader_t(const callback_trader_t &) = delete;
             callback_trader_t & operator = (const callback_trader_t &) = delete;
@@ -52,11 +48,11 @@ namespace ploutus
                 int32_t* logical_id_list);
             void cancel_order(uint64_t local_id);
             void cancel_order(const std::string & exch_id);
-            void query_order(
-               const std::string & queryStr,
-               const int kind);
+            void query_order(const std::string & queryStr, const int kind);
+
         private:
             virtual void recv(const protobuf::msg_t & msg) override final;
+
         private:
             std::shared_ptr<ploutus::i::sender_i> trader_;
             void (*callback_)(uint32_t, const char*, size_t);

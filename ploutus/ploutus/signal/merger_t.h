@@ -15,9 +15,7 @@ namespace ploutus
 {
     namespace signal
     {
-        class merger_t final:
-            public i::receptor_i,
-            public batcher_i
+        class merger_t final : public i::receptor_i, public batcher_i
         {
             public:
                 merger_t(const std::shared_ptr<i::receptor_i> & receptor);
@@ -28,6 +26,7 @@ namespace ploutus
                 virtual void start() override;
                 virtual void stop() override;
                 virtual void recv(const protobuf::msg_t & msg) override;
+
             private:
                 std::shared_ptr<i::receptor_i> receptor_;
                 protobuf::signal_t signal_;

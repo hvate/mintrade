@@ -20,9 +20,11 @@ namespace ploutus
         public:
             typedef std::shared_ptr<const etype_i> type_ptr_t;
             typedef std::shared_ptr<journal_i> journal_ptr_t;
+
         public:
             journal_ptr_t get_journal(const type_ptr_t & type);
             virtual ~storage_i() { }
+
         private:
             virtual journal_ptr_t do_new_journal(const type_ptr_t & t) = 0;
             struct type_comp_t
@@ -32,6 +34,7 @@ namespace ploutus
                     return t1->tag() < t2->tag();
                 }
             };
+
             std::map<type_ptr_t, journal_ptr_t, type_comp_t> journals_;
             std::mutex mutex_;
         };

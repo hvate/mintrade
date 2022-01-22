@@ -20,23 +20,15 @@ namespace ploutus
             class subscriber_t
             {
             public:
-                subscriber_t(
-                    std::shared_ptr<ploutus::i::sender_i> signal_server);
+                subscriber_t(std::shared_ptr<ploutus::i::sender_i> signal_server);
                 ~subscriber_t(void);
                 subscriber_t(const subscriber_t &) = delete;
 
-                void subscribe_symbol(
-                    const std::string & symbol,
-                    std::shared_ptr<ploutus::i::receptor_i> receptor);
-                void subscribe_signal(
-                    const std::string & symbol,
-                    std::shared_ptr<ploutus::i::receptor_i> receptor);
-                void unsubscribe_symbol(
-                    std::shared_ptr<ploutus::i::receptor_i> receptor);
-                void unsubscribe_signal(
-                    std::shared_ptr<ploutus::i::receptor_i> receptor);
-                void unsubscribe_all(
-                    std::shared_ptr<ploutus::i::receptor_i> receptor);
+                void subscribe_symbol(const std::string & symbol, std::shared_ptr<ploutus::i::receptor_i> receptor);
+                void subscribe_signal(const std::string & symbol, std::shared_ptr<ploutus::i::receptor_i> receptor);
+                void unsubscribe_symbol(std::shared_ptr<ploutus::i::receptor_i> receptor);
+                void unsubscribe_signal(std::shared_ptr<ploutus::i::receptor_i> receptor);
+                void unsubscribe_all(std::shared_ptr<ploutus::i::receptor_i> receptor);
 
             private:
                 std::weak_ptr<ploutus::i::sender_i> signal_server_;

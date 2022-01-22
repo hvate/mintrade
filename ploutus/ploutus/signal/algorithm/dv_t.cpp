@@ -34,8 +34,7 @@ double dv_t::get_val()
     }
     else if (datum2_.back().val > datum2_.front().val)
     {
-        return (datum1_.back().val-datum1_.front().val)
-            / (datum2_.back().val-datum2_.front().val);
+        return (datum1_.back().val-datum1_.front().val) / (datum2_.back().val-datum2_.front().val);
     }
     else
     {
@@ -44,8 +43,8 @@ double dv_t::get_val()
 }
 
 //dv is a SHIFT signal, keep_extra is always 1
-dv_t::dv_t(int64_t seconds):
-    datum1_(seconds, 1),
-    datum2_(seconds*3, 1)
+dv_t::dv_t(int64_t seconds)
+    : datum1_(seconds, 1),
+      datum2_(seconds*3, 1)
 {
 }

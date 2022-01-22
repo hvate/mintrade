@@ -18,14 +18,17 @@ namespace ploutus
             time::calendar_time_t get_time() const;
             entry_i(const entry_i &) = default;
             entry_i & operator = (const entry_i &) = default;
+
             friend bool operator == (const entry_i & e1, const entry_i & e2)
             {
                 return e1.time_ == e2.time_;
             }
             virtual ~entry_i() { }
+
         private:
             virtual void do_serialize(i::serializer_i & s) const final;
             virtual void do_deserialize(i::deserializer_i & d) final;
+
         private:
             time::calendar_time_t time_;
         };

@@ -26,13 +26,9 @@ using ploutus::pricer::strategy::daily_param_t;
 using ploutus::pricer::strategy::regression_stat_t;
 using ploutus::time::str2nano;
 
-using std::string;
-
-void regression_t::init_trade_symbol(
-    const string & strategy,
-    symbol_info_t & symbol)
+void regression_t::init_trade_symbol(const std::string & strategy, symbol_info_t & symbol)
 {
-    string s = strategy_parser_t::get_string_param(strategy, "trade_symbol");
+    std::string s = strategy_parser_t::get_string_param(strategy, "trade_symbol");
     symbol.symbol = s;
     symbol.contract = symbol_parser_t::get_contract(s);
     symbol.ticksize = symbol_parser_t::get_ticksize(s);
@@ -45,27 +41,16 @@ void regression_t::init_trade_symbol(
     subscribe_symbol(symbol_.symbol, shared_from_this());
 }
 
-void regression_t::init_risk(
-    const string & strategy,
-    risk_param_t & param,
-    const symbol_info_t & symbol,
-    const uint64_t size)
+void regression_t::init_risk(const std::string & strategy, risk_param_t & param, const symbol_info_t & symbol, const uint64_t size)
 {
-    assert(strategy_parser_t::has_param(strategy, "max_loss") &&
-           strategy_parser_t::has_param(strategy, "unrealized_max_loss"));
-    
-    param.max_loss = strategy_parser_t::get_double_param(strategy, "max_loss")
-        * symbol.ticksize * symbol.multiplier * size;
-    param.unrealized_max_loss = strategy_parser_t::get_double_param(stat_.strategy_name, "unrealized_max_loss")
-        * symbol.ticksize * symbol.multiplier * size;
-    
+    assert(strategy_parser_t::has_param(strategy, "max_loss") && strategy_parser_t::has_param(strategy, "unrealized_max_loss"));
+    param.max_loss = strategy_parser_t::get_double_param(strategy, "max_loss") * symbol.ticksize * symbol.multiplier * size;
+    param.unrealized_max_loss = strategy_parser_t::get_double_param(stat_.strategy_name, "unrealized_max_loss") * symbol.ticksize * symbol.multiplier * size;
 }
 
-void regression_t::init_bigsig_param(const string & strategy, bigsig_param_t & param)
+void regression_t::init_bigsig_param(const std::string & strategy, bigsig_param_t & param)
 {
-    assert(strategy_parser_t::has_param(strategy, "big_sig_pos") &&
-           strategy_parser_t::has_param(strategy, "big_sig_neg") &&
-           strategy_parser_t::has_param(strategy, "big_sig_type"));
+    assert(strategy_parser_t::has_param(strategy, "big_sig_pos") && strategy_parser_t::has_param(strategy, "big_sig_neg") && strategy_parser_t::has_param(strategy, "big_sig_type"));
 
     if (strategy_parser_t::get_string_param(strategy, "big_sig_type")=="fixed")
     {
@@ -106,23 +91,16 @@ void regression_t::init_bigsig_param(const string & strategy, bigsig_param_t & p
     param.bigsig = {0L, 0L, NAN, NAN, false};
 }
 
-void regression_t::init_swing_param(
-    const string & strategy,
-    swing_param_t & param)
+void regression_t::init_swing_param(const std::string & strategy, swing_param_t & param)
 {
-    assert(strategy_parser_t::has_param(strategy, "take")
-           && strategy_parser_t::has_param(strategy, "stop_loss")
-           && strategy_parser_t::has_param(strategy, "take_profit"));
-        
+    assert(strategy_parser_t::has_param(strategy, "take") && strategy_parser_t::has_param(strategy, "stop_loss") && strategy_parser_t::has_param(strategy, "take_profit"));
     param.take = strategy_parser_t::get_double_param(strategy, "take");
     param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");
     param.take_profit = strategy_parser_t::get_double_param(strategy, "take_profit");
     param.trailing_px = NAN;
 }
 
-void regression_t::init_signal_param(
-    const string & strategy,
-    signal_param_t & param)
+void regression_t::init_signal_param(const std::string & strategy, signal_param_t & param)
 {
     assert(strategy_parser_t::has_param(strategy, "model_type"));
     std::string model_type = strategy_parser_t::get_string_param(strategy, "model_type");
@@ -138,13 +116,13 @@ void regression_t::init_signal_param(
     param.cmpl_signal = {0L, 0L, 0L, NAN, NAN, NAN};
 }
 
-void regression_t::init_signal(const string & strategy)
+void regression_t::init_signal(const std::string & strategy)
 {
     assert(strategy_parser_t::has_param(strategy, "signals"));
     sig2coeff_ = strategy_parser_t::get_map_param(strategy, "signals");
 
     stat_.signal_ready = sig2coeff_.size();
-    std::vector<string> related;
+    std::vector<std::string> related;
     for (auto it : sig2coeff_)
     {
         subscribe_signal(it.first, shared_from_this());
@@ -163,21 +141,15 @@ void regression_t::init_signal(const string & strategy)
             }
         }
     }
-    logger_t::info("{} {} signals has been be subscribed related size {}",
-                   LOG_, sig2coeff_.size(), related.size());
+    logger_t::info("{} {} signals has been be subscribed related size {}", LOG_, sig2coeff_.size(), related.size());
 }
 
-static inline void init_trading_hours(
-    const string & strategy,
-    trading_hours_t & trading_hours)
+static inline void init_trading_hours(const std::string & strategy, trading_hours_t & trading_hours)
 {
-    assert(strategy_parser_t::has_param(strategy, "stime")
-           && strategy_parser_t::has_param(strategy, "etime")
-           && strategy_parser_t::has_param(strategy, "trading_hours"));
-
-    string stime = strategy_parser_t::get_string_param(strategy, "stime");
-    string etime = strategy_parser_t::get_string_param(strategy, "etime");
-    std::vector<string> hours = strategy_parser_t::get_str_vec_param(strategy, "trading_hours");
+    assert(strategy_parser_t::has_param(strategy, "stime") && strategy_parser_t::has_param(strategy, "etime") && strategy_parser_t::has_param(strategy, "trading_hours"));
+    std::string stime = strategy_parser_t::get_string_param(strategy, "stime");
+    std::string etime = strategy_parser_t::get_string_param(strategy, "etime");
+    std::vector<std::string> hours = strategy_parser_t::get_str_vec_param(strategy, "trading_hours");
     if (!strategy_parser_t::has_param(strategy, "force_flat_seconds"))
     {
         //no force flat
@@ -193,12 +165,12 @@ static inline void init_trading_hours(
     }
     else
     {
-        std::vector<string> force_flat_times = strategy_parser_t::get_str_vec_param(strategy, "force_flat_times");
+        std::vector<std::string> force_flat_times = strategy_parser_t::get_str_vec_param(strategy, "force_flat_times");
         trading_hours.set_trading_hours(hours, stime, etime, force_flat_times, force_flat_seconds);
     }
 }
 
-void regression_t::init(const string & strategy_name, const string & tradingday)
+void regression_t::init(const std::string & strategy_name, const std::string & tradingday)
 {
     logger_t::info("[Strategy]: Initializing strategy {}", strategy_name);
     stat_.strategy_name = strategy_name;
@@ -209,8 +181,7 @@ void regression_t::init(const string & strategy_name, const string & tradingday)
     // must be set before init_trade_symbol
     // init_trade_symbol may change status
     stat_.trading_status = regression_stat_t::INIT;
-    stat_.mkt_status = strategy_parser_t::has_param(strategy_name, "has_max_min") ?
-        regression_stat_t::NORMAL : regression_stat_t::NO_MAX_MIN;
+    stat_.mkt_status = strategy_parser_t::has_param(strategy_name, "has_max_min") ? regression_stat_t::NORMAL : regression_stat_t::NO_MAX_MIN;
     stat_.time_status = regression_stat_t::BEFORE_OPEN;
     stat_.market_ready = false;
 
@@ -227,7 +198,7 @@ void regression_t::init(const string & strategy_name, const string & tradingday)
     */
 
     assert(strategy_parser_t::has_param(strategy_name, "pricer_type"));
-    string pricer_type = strategy_parser_t::get_string_param(strategy_name, "pricer_type");
+    std::string pricer_type = strategy_parser_t::get_string_param(strategy_name, "pricer_type");
 
     stat_.use_losswin = false;
     if (pricer_type == "SAME_TICK_PATS")
@@ -365,7 +336,7 @@ void regression_t::init(const string & strategy_name, const string & tradingday)
     exch_time_ = 0L;
 
     assert(strategy_parser_t::has_param(strategy_name, "exec_mode"));
-    string exec_mode = strategy_parser_t::get_string_param(strategy_name, "exec_mode");
+    std::string exec_mode = strategy_parser_t::get_string_param(strategy_name, "exec_mode");
     if (exec_mode=="LIMIT")
     {
         stat_.exec_mode = regression_stat_t::LIMIT;

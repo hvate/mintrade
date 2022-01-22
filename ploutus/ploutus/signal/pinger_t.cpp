@@ -6,18 +6,17 @@
 #include "../../log/logger_t.h"
 
 using namespace ploutus::signal;
-using ploutus::protobuf::msg_t;
 using ploutus::i::receptor_i;
 using ploutus::log::logger_t;
+using ploutus::protobuf::msg_t;
 
-using std::shared_ptr;
 
 static const char * const _LOG = "[SignalPinger]";
 
-pinger_t::pinger_t(const shared_ptr<receptor_i> & receptor):
-    receptor_(receptor),
-    op_count_(0),
-    need_ping_(false)
+pinger_t::pinger_t(const std::shared_ptr<receptor_i> & receptor)
+    : receptor_(receptor),
+      op_count_(0),
+      need_ping_(false)
 {
 }
 

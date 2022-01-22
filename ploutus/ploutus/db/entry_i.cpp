@@ -27,6 +27,7 @@ void entry_i::do_serialize(serializer_i & srlz) const
         .emit(*this)
         .commit();
 }
+
 void entry_i::do_deserialize(deserializer_i & drlz)
 {
     std::string datestr, timestr;

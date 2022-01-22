@@ -32,22 +32,13 @@ namespace ploutus
     {
         namespace strategy
         {
-            class regression_t :
-                public ploutus::i::receptor_i,
-                public subscriber_t,
-                public std::enable_shared_from_this<regression_t>
+            class regression_t : public ploutus::i::receptor_i, public subscriber_t, public std::enable_shared_from_this<regression_t>
             {
                 private:
-                    regression_t(
-                            const std::string & strategy_name,
-                            std::shared_ptr<i::sender_i> trade_server,
-                            std::shared_ptr<i::sender_i> signal_server);
+                    regression_t(const std::string & strategy_name, std::shared_ptr<i::sender_i> trade_server, std::shared_ptr<i::sender_i> signal_server);
+
                 public:
-                    static std::shared_ptr<regression_t> new_strategy(
-                            const std::string & strategy_name,
-                            const std::string & tradingday,
-                            std::shared_ptr<ploutus::i::sender_i> trade_server,
-                            std::shared_ptr<ploutus::i::sender_i> signal_server);
+                    static std::shared_ptr<regression_t> new_strategy(const std::string & strategy_name, const std::string & tradingday, std::shared_ptr<ploutus::i::sender_i> trade_server, std::shared_ptr<ploutus::i::sender_i> signal_server);
 
                     ~regression_t(void);
                     regression_t(const regression_t &) = delete;
@@ -74,17 +65,12 @@ namespace ploutus
                     uint64_t get_count();
                     double get_pos_signal();
                     double get_neg_signal();
+
                 private:
                     //INITIALIZATION
                     void init(const std::string & strategy, const std::string & tradingday);
-                    void init_trade_symbol(
-                        const std::string & strategy,
-                        symbol_info_t & symbol);
-                    void init_risk(
-                        const std::string & strategy,
-                        risk_param_t & param,
-                        const symbol_info_t & symbol,
-                        const uint64_t size);
+                    void init_trade_symbol(const std::string & strategy, symbol_info_t & symbol);
+                    void init_risk(const std::string & strategy, risk_param_t & param, const symbol_info_t & symbol, const uint64_t size);
                     void init_signal(const std::string & strategy);
                     void init_signal_param(const std::string & strategy, signal_param_t & param);
                     void init_bigsig_param(const std::string & strategy, bigsig_param_t & param);
@@ -108,15 +94,7 @@ namespace ploutus
                     void take_result_logic(int64_t volume, double price);
                     //FAST regression_t_fast_logic
                     void fast_md_logic();
-                    static void fast_trading_logic(
-                        std::string LOG,
-                        regression_stat_t stat,
-                        symbol_info_t symbol,
-                        take_param_t param,
-                        signal_stat_t * signal,
-                        bigsig_stat_t * bigsig,
-                        ploutus::signal::market_data_t * md,
-                        std::shared_ptr<regression_t> strategy);
+                    static void fast_trading_logic(std::string LOG, regression_stat_t stat, symbol_info_t symbol, take_param_t param, signal_stat_t * signal, bigsig_stat_t * bigsig, ploutus::signal::market_data_t * md, std::shared_ptr<regression_t> strategy);
                     void fast_result_logic(int64_t volume, double price);
                     void fast_signal_logic();
                     //PATS regression_t_pats_logic
@@ -181,6 +159,7 @@ namespace ploutus
                     void print_md();
                     void print_signal(const signal_param_t & param);
                     void print_bigsig(const bigsig_stat_t & bigsig);
+
                 private:
                     std::shared_ptr<order_handler_t> order_handler_;
                     std::shared_ptr<losswin_handler_t> losswin_handler_;

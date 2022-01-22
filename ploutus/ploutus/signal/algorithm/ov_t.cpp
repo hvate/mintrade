@@ -50,8 +50,8 @@ double ov_t::get_val()
 }
 
 //ov is a SHIFT signal, keep_extra is always 1
-ov_t::ov_t(int64_t seconds):
-    datum1_(seconds, 1),
-    datum2_(seconds, 1)
+ov_t::ov_t(int64_t seconds)
+    : datum1_(seconds, 1),
+      datum2_(seconds, 1)
 {
 }

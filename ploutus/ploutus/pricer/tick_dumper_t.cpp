@@ -10,11 +10,9 @@
 #include <cassert>
 
 using namespace ploutus::pricer;
-using ploutus::time::calendar_time_t;
-using ploutus::log::logger_t;
 using ploutus::i::sender_i;
-using std::shared_ptr;
-using std::string;
+using ploutus::log::logger_t;
+using ploutus::time::calendar_time_t;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::subscription_t;
@@ -23,19 +21,14 @@ tick_dumper_t::tick_dumper_t(db_ptr_t db) : db_(db)
 {
 }
 
-shared_ptr<tick_dumper_t> tick_dumper_t::new_tick_dumper(
-    shared_ptr<sender_i> sender,
-    db_ptr_t db,
-    const std::string & instr,
-    int level)
+std::shared_ptr<tick_dumper_t> tick_dumper_t::new_tick_dumper(std::shared_ptr<sender_i> sender, db_ptr_t db, const std::string & instr, int level)
 {
     subscription_t subscription; 
     subscription.set_name(instr);
     subscription.set_data_type(level);
     subscription.set_is_local(false);
     msg_t msg = { msg_t::SUB_MKT, &subscription };
-    auto dumper = shared_ptr<tick_dumper_t>(
-        new tick_dumper_t(db));
+    auto dumper = std::shared_ptr<tick_dumper_t>(new tick_dumper_t(db));
     sender->send(msg, dumper);
     return dumper;
 }

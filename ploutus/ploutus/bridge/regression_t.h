@@ -26,6 +26,7 @@ namespace ploutus
                 void feed(int type, const std::string & buffer);
                 double get_pnl();
                 bool is_stop();
+
             private:
                 template <typename P>
                 void core_feed(int type, const std::string & buffer)
@@ -35,10 +36,12 @@ namespace ploutus
                     protobuf::msg_t pub = {decltype(protobuf::msg_t::type)(type), &p};
                     core_->recv(pub);
                 }
+
             private:
                 class td_t;
                 class ss_t;
                 using core_t=pricer::strategy::regression_t;
+
             private:
                 std::shared_ptr<td_t> td_;
                 std::shared_ptr<ss_t> ss_;

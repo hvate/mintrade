@@ -45,10 +45,10 @@ static const char * const _LOG = "[SignalCalc]: ";
 class calc_t::imp_t
 {
     public:
-        imp_t(const string & signal_name):
-            state_(kNotReady),
-            signal_(new signal_t),
-            algorithm_(algorithm_factory_t::create(signal_name))
+        imp_t(const string & signal_name)
+            : state_(kNotReady),
+              signal_(new signal_t),
+              algorithm_(algorithm_factory_t::create(signal_name))
         {
             signal_->set_name(signal_name);
             signal_->set_time(0L);
@@ -66,20 +66,24 @@ class calc_t::imp_t
             switch (msg.type)
             {
                 case msg_t::ACK_MKT:
-                    handle_result(
-                            *reinterpret_cast<const subscription_result_t*>(msg.buf));
-                    return;
+                {
+                    handle_result(*reinterpret_cast<const subscription_result_t*>(msg.buf));
+                }
+                return;
+
                 case msg_t::PUB_MKT:
-                    handle_data(
-                            *reinterpret_cast<const market_data_t*>(msg.buf));
-                    return;
+                {
+                    handle_data(*reinterpret_cast<const market_data_t*>(msg.buf));
+                }
+                return;
+
                 default:
                     logger_t::warn("recv unexpected type msg {}", _LOG);
                     return;
             }
         }
 
-        void add(const shared_ptr<receptor_i> & receptor)
+        void add(const std::shared_ptr<receptor_i> & receptor)
         {
             subscription_result_t result;
             result.set_name(signal_->name());
@@ -99,20 +103,18 @@ class calc_t::imp_t
             receptors_.push_back(receptor);
         }
 
-        void del(const set<shared_ptr<receptor_i>> & receptors)
+        void del(const std::set<std::shared_ptr<receptor_i>> & receptors)
         {
-            unique_lock<mutex> lock(mutex);
+            std::unique_lock<std::mutex> lock(mutex);
             for (auto &receptor : receptors)
             {
-                receptors_.erase(
-                        remove(receptors_.begin(), receptors_.end(), receptor),
-                        receptors_.end());
+                receptors_.erase(remove(receptors_.begin(), receptors_.end(), receptor), receptors_.end());
             }
         }
 
         bool empty()
         {
-            unique_lock<mutex> lock(mutex);
+            std::unique_lock<std::mutex> lock(mutex);
             return receptors_.empty();
         }
 
@@ -128,6 +130,7 @@ class calc_t::imp_t
                 receptor->recv(ack);
             }
         }
+
         void pub_sig()
         {
             msg_t pub = {msg_t::PUB_SIG, signal_.get()};
@@ -146,20 +149,21 @@ class calc_t::imp_t
             {
                 return;
             }
-            unique_lock<mutex> lock(mutex);
+
+            std::unique_lock<std::mutex> lock(mutex);
             if (state_ == kAllReady)
             {
                 return;
             }
+
             if (!result.is_accept())
             {
                 state_ |= kError;
                 ack_sig(false);
                 return;
             }
-            bool is_src = (
-                symbol_parser_t::get_contract(signal_parser_t::get_port(signal_->name()))
-                == result.name());
+
+            bool is_src = (symbol_parser_t::get_contract(signal_parser_t::get_port(signal_->name())) == result.name());
             state_ |= is_src ? kSrcReady : kDepReady;
             if (state_ == kAllReady)
             {
@@ -184,7 +188,7 @@ class calc_t::imp_t
                                md.ask(0).volume(), md.ask(0).price());
             }
 
-            unique_lock<mutex> lock(mutex_);
+            std::unique_lock<std::mutex> lock(mutex_);
             algorithm_->process(md);
             // state_ != kAllReady means strategy didn't receive ACK_SIG
             // pub_sig() in this case may cause unexpected result!
@@ -197,6 +201,7 @@ class calc_t::imp_t
                 pub_sig();
             }
         }
+
     private:
         enum 
         {
@@ -208,16 +213,15 @@ class calc_t::imp_t
         };
         int state_;
 
-        list<shared_ptr<receptor_i>> receptors_;
-        shared_ptr<signal_t> signal_;
-        shared_ptr<algorithm_i> algorithm_;
-        mutex mutex_; 
+        std::list<std::shared_ptr<receptor_i>> receptors_;
+        std::shared_ptr<signal_t> signal_;
+        std::shared_ptr<algorithm_i> algorithm_;
+        std::mutex mutex_; 
 };
 
 
-
-calc_t::calc_t(const string & signal_name):
-    imp_(new imp_t(signal_name))
+calc_t::calc_t(const string & signal_name)
+    : imp_(new imp_t(signal_name))
 {
 }
 
@@ -230,12 +234,12 @@ void calc_t::recv(const protobuf::msg_t & msg)
     imp_->recv(msg);
 }
 
-void calc_t::add(const shared_ptr<receptor_i> & receptor)
+void calc_t::add(const std::shared_ptr<receptor_i> & receptor)
 {
     imp_->add(receptor);
 }
 
-void calc_t::del(const set<shared_ptr<receptor_i>> & receptors)
+void calc_t::del(const std::set<std::shared_ptr<receptor_i>> & receptors)
 {
     imp_->del(receptors);
 }
@@ -244,3 +248,5 @@ bool calc_t::empty()
 {
     return imp_->empty();
 }
+
+

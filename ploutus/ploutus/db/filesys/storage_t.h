@@ -19,8 +19,10 @@ namespace ploutus
             {
             public:
                 storage_t(const boost::filesystem::path & dir);
+
             private:
                 virtual std::shared_ptr<journal_i> do_new_journal(const type_ptr_t & t) final;
+
             private:
                 boost::filesystem::path dir_;
             };

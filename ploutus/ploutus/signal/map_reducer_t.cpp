@@ -11,7 +11,6 @@
 #include <set>
 #include <vector>
 #include <string>
-#include <mutex>
 #include <future>
 #include <tuple>
 
@@ -25,9 +24,7 @@ using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::msg_t;
 
 using std::unique_lock;
-using std::mutex;
 using std::recursive_mutex;
-using std::set;
 using std::shared_ptr;
 using std::promise;
 
@@ -35,20 +32,15 @@ static const char * const _LOG = "[SignalMapReducer]";
 
 namespace
 {
-    typedef 
-        std::tuple<
-                  const market_data_t *,
-                  shared_ptr<receptor_i>,
-                  shared_ptr<promise<void>>> _context_t;
+    typedef std::tuple<const market_data_t *, std::shared_ptr<receptor_i>, std::shared_ptr<promise<void>>> _context_t;
     typedef ploutus::utils::lf_thread_pool<_context_t> _thread_pool_t;
 }
 
 class map_reducer_t::impl_t
 {
     public:
-        impl_t(const std::string & contract):
-            state_(kNoAck),
-            contract_(contract)
+        impl_t(const std::string & contract)
+            : state_(kNoAck), contract_(contract)
         {
         }
 
@@ -62,24 +54,27 @@ class map_reducer_t::impl_t
             switch (msg.type)
             {
                 case msg_t::ACK_MKT:
-                    handle_result(
-                            *reinterpret_cast<const subscription_result_t*>(msg.buf));
-                    return;
+                {
+                    handle_result(*reinterpret_cast<const subscription_result_t*>(msg.buf));
+                }
+                return;
+
                 case msg_t::PUB_MKT:
-                    handle_data(
-                            *reinterpret_cast<const market_data_t*>(msg.buf));
-                    return;
+                {
+                    handle_data(*reinterpret_cast<const market_data_t*>(msg.buf));
+                }
+                return;
+
                 case msg_t::AKU_MKT:
                     return;
+
                 default:
                     logger_t::warn("recv unexpected type msg {}", _LOG);
                     return;
             }
         }
 
-        void add(
-                const shared_ptr<receptor_i> & rcv,
-                const shared_ptr<batcher_i> & batcher)
+        void add(const std::shared_ptr<receptor_i> & rcv, const std::shared_ptr<batcher_i> & batcher)
         {
             unique_lock<recursive_mutex> lock(mutex_);
             if (state_ != kNoAck)
@@ -104,12 +99,13 @@ class map_reducer_t::impl_t
             rcv2batcher_.insert(make_pair(rcv, batcher));
         }
 
-        void del(const set<shared_ptr<receptor_i>> & rcvs)
+        void del(const std::set<std::shared_ptr<receptor_i>> & rcvs)
         {
             unique_lock<recursive_mutex> lock(mutex_);
             auto original_size = rcvs_.size();
             rcvs_.clear();
             batchers_.clear();
+
             for (auto it = rcv2batcher_.begin(); it != rcv2batcher_.end();)
             {
                 if (rcvs.find(it->first) != rcvs.end())
@@ -121,6 +117,7 @@ class map_reducer_t::impl_t
                 batchers_.insert(it->second);
                 ++it;
             }
+
             for (size_t i =0; i < (original_size - rcvs_.size()); ++i)
             {
                 less_rcv();
@@ -131,6 +128,7 @@ class map_reducer_t::impl_t
         {
             return (state_ != kNoAck) && rcvs_.empty();
         }
+
     private:
         virtual void more_rcv()
         {
@@ -173,14 +171,9 @@ class map_reducer_t::impl_t
             }
         }
 
-        virtual void each_map(
-                const market_data_t & market_data,
-                const shared_ptr<receptor_i> & rcv,
-                size_t index)
+        virtual void each_map(const market_data_t & market_data, const std::shared_ptr<receptor_i> & rcv, size_t index)
         {
-            msg_t pub = {
-                msg_t::PUB_MKT,
-                const_cast<market_data_t*>(&market_data)};
+            msg_t pub = {msg_t::PUB_MKT, const_cast<market_data_t*>(&market_data)};
             rcv->recv(pub);
         }
 
@@ -228,14 +221,12 @@ class map_reducer_t::impl_t
         std::set<std::shared_ptr<batcher_i>> batchers_;
 };
 
-class map_reducer_t::mimpl_t final:
-    public map_reducer_t::impl_t,
-    private _thread_pool_t
+class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thread_pool_t
 {
     public:
-        mimpl_t(const std::string & contract):
-            impl_t(contract),
-            max_threads_(std::thread::hardware_concurrency())
+        mimpl_t(const std::string & contract)
+            : impl_t(contract),
+              max_threads_(std::thread::hardware_concurrency())
         {
         }
 
@@ -243,6 +234,7 @@ class map_reducer_t::mimpl_t final:
         {
             _thread_pool_t::kill_all();
         }
+
     private:
         virtual void more_rcv()
         {
@@ -262,10 +254,7 @@ class map_reducer_t::mimpl_t final:
             }
         }
 
-        virtual void each_map(
-                const market_data_t & market_data,
-                const shared_ptr<receptor_i> & rcv,
-                size_t index) override
+        virtual void each_map(const market_data_t & market_data, const std::shared_ptr<receptor_i> & rcv, size_t index) override
         {
             *promises_[index] = promise<void>();
             _context_t context{&market_data, rcv, promises_[index++]};
@@ -277,9 +266,8 @@ class map_reducer_t::mimpl_t final:
             auto market_data = std::get<0>(context);
             auto rcv = std::get<1>(context);
             auto p = std::get<2>(context);
-            msg_t pub = {
-                msg_t::PUB_MKT,
-                const_cast<market_data_t*>(market_data)};
+
+            msg_t pub = {msg_t::PUB_MKT, const_cast<market_data_t*>(market_data)};
             rcv->recv(pub);
             p->set_value();
         }
@@ -295,25 +283,21 @@ class map_reducer_t::mimpl_t final:
         const size_t max_threads_;
 };
 
-map_reducer_t::map_reducer_t(
-        const std::string & contract,
-        bool multithread):
-    impl_(multithread ? new mimpl_t(contract) : new impl_t(contract))
+map_reducer_t::map_reducer_t(const std::string & contract, bool multithread)
+    : impl_(multithread ? new mimpl_t(contract) : new impl_t(contract))
 {
 }
+
 map_reducer_t::~map_reducer_t(void)
 {
 }
 
-void map_reducer_t::add(
-        const shared_ptr<receptor_i> & rcv,
-        const shared_ptr<batcher_i> & batcher)
+void map_reducer_t::add(const std::shared_ptr<receptor_i> & rcv, const std::shared_ptr<batcher_i> & batcher)
 {
     impl_->add(rcv, batcher);
 }
 
-void map_reducer_t::del(
-        const set<shared_ptr<receptor_i>> & rcvs)
+void map_reducer_t::del(const std::set<std::shared_ptr<receptor_i>> & rcvs)
 {
     impl_->del(rcvs);
 }
@@ -328,14 +312,9 @@ void map_reducer_t::recv(const protobuf::msg_t & msg)
     impl_->recv(msg);
 }
 
-shared_ptr<map_reducer_t> map_reducer_t::new_map_reducer(
-        const std::string & contract,
-        const shared_ptr<sender_i> & md,
-        bool multithread)
+std::shared_ptr<map_reducer_t> map_reducer_t::new_map_reducer(const std::string & contract, const std::shared_ptr<sender_i> & md, bool multithread)
 {
-    auto map_reducer
-        = shared_ptr<map_reducer_t>(
-                new map_reducer_t(contract, multithread));
+    auto map_reducer = std::shared_ptr<map_reducer_t>(new map_reducer_t(contract, multithread));
     subscription_t sub_mkt;
     sub_mkt.set_name(contract);
     msg_t msg = {protobuf::msg_t::SUB_MKT, &sub_mkt};

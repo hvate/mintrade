@@ -22,6 +22,7 @@ namespace ploutus
                 int bidvolume1;
                 int askvolume1;
             };
+
             struct bar_t
             {
                 uint64_t stime;
@@ -33,6 +34,7 @@ namespace ploutus
                 uint64_t svolume;
                 uint64_t evolume;
             };
+
             struct signal_stat_t
             {
                 uint64_t lastupdate;
@@ -42,6 +44,7 @@ namespace ploutus
                 double raw_value;
                 double mid_px;
             };
+
             struct bigsig_stat_t
             {
                 uint64_t md_time;

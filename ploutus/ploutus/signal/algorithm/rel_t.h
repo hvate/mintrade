@@ -18,19 +18,14 @@ namespace ploutus
             class rel_t final : public algorithm_i
             {
                 public:
-                    rel_t(
-                            std::string src_contract,
-                            double beta,
-                            uint64_t seconds,
-                            pwr_func_t pwr,
-                            double src_ticksize,
-                            double dep_ticksize);
+                    rel_t(std::string src_contract, double beta, uint64_t seconds, pwr_func_t pwr, double src_ticksize, double dep_ticksize);
                     virtual void process(const protobuf::market_data_t &md) override;
                     virtual bool is_ready() override
                     {
                         return src_datum_.is_ready() && dep_datum_.is_ready();
                     }
                     virtual double get_val() override;
+
                 private:
                     std::string src_contract_;
                     double beta_;

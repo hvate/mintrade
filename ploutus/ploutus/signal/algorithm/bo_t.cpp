@@ -33,21 +33,13 @@ double bo_t::get_val()
     }
     else
     {
-        return post_(
-            datum_.back().val,
-            datum_.front().val,
-            datum_.get_sum(),
-            datum_.get_size());
+        return post_(datum_.back().val, datum_.front().val, datum_.get_sum(), datum_.get_size());
     }
 }
 
-bo_t::bo_t(
-        post_func_t post,
-        size_t keep_extra,
-        int64_t seconds,
-        double ticksize):
-    post_(post),
-    datum_(seconds, keep_extra),
-    ticksize_(ticksize)
+bo_t::bo_t(post_func_t post, size_t keep_extra, int64_t seconds, double ticksize)
+    : post_(post),
+      datum_(seconds, keep_extra),
+      ticksize_(ticksize)
 {
 }

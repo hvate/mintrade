@@ -12,8 +12,6 @@ using namespace ploutus::pricer;
 using ploutus::time::calendar_time_t;
 using ploutus::log::logger_t;
 using ploutus::i::sender_i;
-using std::shared_ptr;
-using std::string;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::query_depth_result;
 using ploutus::protobuf::query_instrument_result;
@@ -29,13 +27,9 @@ query_dumper_t::query_dumper_t(std::shared_ptr<i::sender_i> sender, db_ptr_t db,
     storage_ = db_->get_storage(filename);
 }
 
-shared_ptr<query_dumper_t> query_dumper_t::new_query_dumper(
-    shared_ptr<sender_i> sender,
-    db_ptr_t db,
-    const std::string & filename)
+std::shared_ptr<query_dumper_t> query_dumper_t::new_query_dumper(std::shared_ptr<sender_i> sender, db_ptr_t db, const std::string & filename)
 {
-    auto dumper = shared_ptr<query_dumper_t>(
-        new query_dumper_t(sender, db, filename));
+    auto dumper = std::shared_ptr<query_dumper_t>(new query_dumper_t(sender, db, filename));
     return dumper;
 }
 
@@ -78,6 +72,5 @@ void query_dumper_t::recv(const protobuf::msg_t & msg)
     {
         return;
     }
-	
 }
 

@@ -26,18 +26,10 @@ using ploutus::pricer::strategy::daily_param_t;
 using ploutus::pricer::strategy::regression_stat_t;
 using ploutus::time::str2nano;
 
-using std::string;
 
-void regression_t::init_top_param(const string & strategy, top_param_t & param)
+void regression_t::init_top_param(const std::string & strategy, top_param_t & param)
 {
-    assert(strategy_parser_t::has_param(strategy, "take")
-           && strategy_parser_t::has_param(strategy, "adjust")
-           && strategy_parser_t::has_param(strategy, "stop_loss")
-           && strategy_parser_t::has_param(strategy, "take_profit")
-           && strategy_parser_t::has_param(strategy, "top_size")
-           && strategy_parser_t::has_param(strategy, "sample_stime")
-           && strategy_parser_t::has_param(strategy, "sample_etime")
-           && strategy_parser_t::has_param(strategy, "flat_time"));
+    assert(strategy_parser_t::has_param(strategy, "take") && strategy_parser_t::has_param(strategy, "adjust") && strategy_parser_t::has_param(strategy, "stop_loss") && strategy_parser_t::has_param(strategy, "take_profit") && strategy_parser_t::has_param(strategy, "top_size") && strategy_parser_t::has_param(strategy, "sample_stime") && strategy_parser_t::has_param(strategy, "sample_etime") && strategy_parser_t::has_param(strategy, "flat_time"));
 
     param.take = strategy_parser_t::get_double_param(strategy, "take");
 
@@ -47,7 +39,7 @@ void regression_t::init_top_param(const string & strategy, top_param_t & param)
     param.trade_logic = top_param_t::None;
     if (strategy_parser_t::has_param(strategy, "trade_logic"))
     {
-        string trade_logic = strategy_parser_t::get_string_param(strategy, "trade_logic");
+        std::string trade_logic = strategy_parser_t::get_string_param(strategy, "trade_logic");
         if (trade_logic.find("top")!=std::string::npos)
         {
             param.trade_logic |= top_param_t::Top;
