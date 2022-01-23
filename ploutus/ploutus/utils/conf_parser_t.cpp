@@ -9,34 +9,21 @@
 #include "../conf/conf_t.h"
 #include <cassert>
 #include <vector>
-#include <mutex>
 
 using namespace ploutus::utils;
 using ploutus::conf::conf_t;
-using std::string;
-using std::map;
-using std::pair;
-using std::vector;
 
-static const conf_t::json_t & _get_conf_json(
-    const std::string & conf,
-    const std::string & key)
+static const conf_t::json_t & _get_conf_json(const std::string& conf, const std::string& key)
 {
     return conf_t::get(conf)[key];
 }
 
-bool conf_parser_t::has_param(
-    const std::string & conf,
-    const std::string & key,
-    const std::string & param)
+bool conf_parser_t::has_param(const std::string& conf, const std::string& key, const std::string& param)
 {
     return _get_conf_json(conf, key).isMember(param);
 }
 
-double conf_parser_t::get_double_param(
-    const std::string & conf,
-    const std::string & key,
-    const std::string & param)
+double conf_parser_t::get_double_param(const std::string& conf, const std::string& key, const std::string& param)
 {
     if (has_param(conf, key, param))
     {
@@ -45,10 +32,7 @@ double conf_parser_t::get_double_param(
     return 0.0;
 }
 
-int conf_parser_t::get_int_param(
-    const std::string & conf,
-    const std::string & key,
-    const std::string & param)
+int conf_parser_t::get_int_param(const std::string& conf, const std::string& key, const std::string& param)
 {
     if (has_param(conf, key, param))
     {
@@ -57,10 +41,7 @@ int conf_parser_t::get_int_param(
     return 0;
 }
 
-uint64_t conf_parser_t::get_uint64_param(
-    const std::string & conf,
-    const std::string & key,
-    const std::string & param)
+uint64_t conf_parser_t::get_uint64_param(const std::string& conf, const std::string& key, const std::string& param)
 {
     if (has_param(conf, key, param))
     {
@@ -69,10 +50,7 @@ uint64_t conf_parser_t::get_uint64_param(
     return 0L;
 }
 
-std::string conf_parser_t::get_string_param(
-    const std::string & conf,
-    const std::string & key,
-    const std::string & param)
+std::string conf_parser_t::get_string_param(const std::string& conf, const std::string& key, const std::string& param)
 {
     if (has_param(conf, key, param))
     {
@@ -82,10 +60,7 @@ std::string conf_parser_t::get_string_param(
 }
 
 
-std::vector<std::string> conf_parser_t::get_vec_param(
-    const std::string & conf,
-    const std::string & key,
-    const std::string & param)
+std::vector<std::string> conf_parser_t::get_vec_param(const std::string& conf, const std::string& key, const std::string& param)
 {
     std::vector<std::string> result;
     if (has_param(conf, key, param))
@@ -100,13 +75,9 @@ std::vector<std::string> conf_parser_t::get_vec_param(
     return result;
 }
 
-std::map<std::string, double> conf_parser_t::get_map_param(
-    const std::string & conf,
-    const std::string & key,
-    const std::string & param)
+std::map<std::string, double> conf_parser_t::get_map_param(const std::string& conf, const std::string& key, const std::string& param)
 {
     std::map<std::string, double> result;
-
     if (has_param(conf, key, param))
     {
         auto & json = _get_conf_json(conf, key)[param];

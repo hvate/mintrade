@@ -18,6 +18,7 @@ namespace ploutus
             line_serializer_t(const boost::filesystem::path & f);
             virtual ~line_serializer_t();
             virtual void lazy_open() override;
+
         private:
             os::ofstream ofs_;
             const boost::filesystem::path file_;
@@ -27,6 +28,7 @@ namespace ploutus
         {
         public:
             line_deserializer_t(const boost::filesystem::path & f);
+
         private:
             os::ifstream ifs_;
         };

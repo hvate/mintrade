@@ -7,16 +7,9 @@
 
 #include "risk_parser_t.h"
 #include "../conf/conf_t.h"
-#include <cassert>
-#include <vector>
-#include <mutex>
 
 using namespace ploutus::utils;
 using ploutus::conf::conf_t;
-using std::string;
-using std::map;
-using std::pair;
-using std::vector;
 
 static const conf_t::json_t & _get_risk_json(const std::string & param)
 {

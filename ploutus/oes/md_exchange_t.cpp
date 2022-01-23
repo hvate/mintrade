@@ -12,29 +12,23 @@
 #include <mds_api/parser/json_parser/mds_json_parser.h>
 
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
-#include <ploutus/log/logger_t.h>
 
 #include <jsoncpp/json/json.h>
 #include <jsoncpp/json/reader.h>
 
+#include <boost/filesystem.hpp>
 #include <boost/property_tree/ptree.hpp>
 #include <boost/property_tree/ini_parser.hpp>
-#include <boost/filesystem.hpp>
 
-#include <thread>
-#include <chrono>
-#include <string>
-#include <iostream>
 #include <map>
 #include <mutex>
 #include <thread>
-#include <condition_variable>
 #include <atomic>
+#include <condition_variable>
 
 using namespace oes;
 using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::msg_t;
-using namespace std;
 
 namespace mds
 {
@@ -131,19 +125,11 @@ namespace ploutus
             template<>
             struct to_core_market_data_t<mds_data_t>
             {
-                void operator() (
-                        market_data_t &to,
-                        const mds_data_t & from,
-                        uint64_t nano_since_epoch)
+                void operator()(market_data_t &to, const mds_data_t & from, uint64_t nano_since_epoch)
                 {
                     to.set_contract(from.InstrumentID);
-                    to.mutable_timestamps()->set_exchange(
-                            calendar_time_t(
-                                md_traits<mds_data_t>::to_date(from),
-                                md_traits<mds_data_t>::to_time(from))
-                            .nano_since_epoch());
-                    to.mutable_timestamps()->set_dataserver(
-                            nano_since_epoch);
+                    to.mutable_timestamps()->set_exchange(calendar_time_t(md_traits<mds_data_t>::to_date(from), md_traits<mds_data_t>::to_time(from)).nano_since_epoch());
+                    to.mutable_timestamps()->set_dataserver(nano_since_epoch);
                     to.set_tradingday(md_day_traits<mds_data_t>::to_trade_day(from));
                 }
             };
@@ -152,10 +138,7 @@ namespace ploutus
             struct to_market_data_t<mds_data_t> : public to_core_market_data_t<mds_data_t>
             {
                 
-                void operator() (
-                        market_data_t &to,
-                        const mds_data_t & from,
-                        uint64_t nano_since_epoch)
+                void operator()(market_data_t &to, const mds_data_t & from, uint64_t nano_since_epoch)
                 {
                     to.Clear();
                     to_core_market_data_t<mds_data_t>::operator()(to, from, nano_since_epoch);
@@ -251,8 +234,8 @@ namespace ploutus
                         to.set_volume(-1);
                         to.mutable_l2_order()->set_price(from.L2Order.Price);
                         to.mutable_l2_order()->set_order_qty(from.L2Order.OrderQty);
-                        to.mutable_l2_order()->set_side(string(from.L2Order.Side));
-                        to.mutable_l2_order()->set_order_type(string(from.L2Order.OrderType));
+                        to.mutable_l2_order()->set_side(std::string(from.L2Order.Side));
+                        to.mutable_l2_order()->set_order_type(std::string(from.L2Order.OrderType));
                         to.mutable_l2_order()->set_seq_num(from.L2Order.SeqNum);
                     }
                     else if (type == MDS_L2_TRADE)
@@ -262,7 +245,7 @@ namespace ploutus
                         to.mutable_l2_trade()->set_trade_price(from.L2Trade.TradePrice);
                         to.mutable_l2_trade()->set_trade_qty(from.L2Trade.TradeQty);
                         to.mutable_l2_trade()->set_trade_money(from.L2Trade.TradeMoney);
-                        to.mutable_l2_trade()->set_exec_type(string(from.L2Trade.ExecType));
+                        to.mutable_l2_trade()->set_exec_type(std::string(from.L2Trade.ExecType));
                         to.mutable_l2_trade()->set_seq_num(from.L2Trade.SeqNum);
                         to.mutable_l2_trade()->set_bid_seq_num(from.L2Trade.BidSeqNum);
                         to.mutable_l2_trade()->set_offer_seq_num(from.L2Trade.OfferSeqNum);
@@ -312,26 +295,16 @@ namespace
     class _spi_i
     {
         public:
-            _spi_i():
-                market_data_thread_running_{false},
-                subscribe_rsp_thread_running_{true},
-                subscribe_rsp_thread_(
-                        &_spi_i::subscribe_rsp_worker,
-                        this)
+            _spi_i()
+                : market_data_thread_running_{false}, subscribe_rsp_thread_running_{true}, subscribe_rsp_thread_(&_spi_i::subscribe_rsp_worker, this)
             {
             }
+
             virtual void OnFrontConnected() = 0;
-            virtual void OnRspUserLogin(
-                    loginrsp_field_t *pRspUserLogin,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
-            virtual void OnRspSubMarketData(
-                    instr_field_t *pSpecificInstrument,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
             virtual void OnRtnDepthMarketData(mds_data_t *pDepthMarketData) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspSubMarketData(instr_field_t *pSpecificInstrument, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+
             virtual ~_spi_i()
             {
                 if (subscribe_rsp_thread_running_)
@@ -340,6 +313,7 @@ namespace
                     cv_.notify_all();
                     subscribe_rsp_thread_.join();
                 }
+
                 if (market_data_thread_running_)
                 {
                     market_data_thread_running_ = false;
@@ -347,29 +321,29 @@ namespace
                 }
             }
             
-            void enqueue_subscribe_rsp(
-                    instr_field_t instr, rsp_info_t rsp)
+            void enqueue_subscribe_rsp(instr_field_t instr, rsp_info_t rsp)
             {
                 {
-                    unique_lock<mutex> lock(mutex_);
-                    if (instr2total_volume_.find(string(instr.InstrumentID)+".10") != instr2total_volume_.end()
-                        || instr2total_value_.find(string(instr.InstrumentID)+".10") != instr2total_value_.end()
-                        || instr2total_volume_.find(string(instr.InstrumentID)+".20") != instr2total_volume_.end()
-                        || instr2total_value_.find(string(instr.InstrumentID)+".20") != instr2total_value_.end())
+                    std::unique_lock<std::mutex> lock(mutex_);
+                    if (instr2total_volume_.find(std::string(instr.InstrumentID)+".10") != instr2total_volume_.end()
+                        || instr2total_value_.find(std::string(instr.InstrumentID)+".10") != instr2total_value_.end()
+                        || instr2total_volume_.find(std::string(instr.InstrumentID)+".20") != instr2total_volume_.end()
+                        || instr2total_value_.find(std::string(instr.InstrumentID)+".20") != instr2total_value_.end())
                     {
                         return;
                     }
-                    subscribe_rsps_.push_back(make_pair(instr, rsp));
-                    instr2total_volume_[string(instr.InstrumentID)+".10"] = 0;
-                    instr2total_value_[string(instr.InstrumentID)+".10"] = 0;
-                    instr2total_volume_[string(instr.InstrumentID)+".20"] = 0;
-                    instr2total_value_[string(instr.InstrumentID)+".20"] = 0;
+                    subscribe_rsps_.push_back(std::make_pair(instr, rsp));
+                    instr2total_volume_[std::string(instr.InstrumentID)+".10"] = 0;
+                    instr2total_value_[std::string(instr.InstrumentID)+".10"] = 0;
+                    instr2total_volume_[std::string(instr.InstrumentID)+".20"] = 0;
+                    instr2total_value_[std::string(instr.InstrumentID)+".20"] = 0;
                 }
                 cv_.notify_one();
             }
-            bool volume_process(const string & instr, int64_t total_volume, int64_t & volume)
+
+            bool volume_process(const std::string & instr, int64_t total_volume, int64_t & volume)
             {
-                unique_lock<mutex> lock(mutex_);
+                std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_volume_.find(instr) != instr2total_volume_.end())
                 {
                     logger_t::verbose("found {}, total_volume {}", instr, total_volume);
@@ -385,9 +359,10 @@ namespace
                 }
                 return false;
             }
-            bool value_process(const string & instr, int64_t total_value, int64_t & value)
+
+            bool value_process(const std::string & instr, int64_t total_value, int64_t & value)
             {
-                unique_lock<mutex> lock(mutex_);
+                std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_value_.find(instr) != instr2total_value_.end())
                 {
                     logger_t::verbose("found {}, total_value {}", instr, total_value);
@@ -403,23 +378,24 @@ namespace
                 }
                 return false;
             }
-            void remove_subscribe_instr(
-                    const std::string & instr)
+
+            void remove_subscribe_instr(const std::string& instr)
             {
-                unique_lock<mutex> lock(mutex_);
+                std::unique_lock<std::mutex> lock(mutex_);
                 instr2total_volume_.erase(instr+".10");
                 instr2total_value_.erase(instr+".10");
                 instr2total_volume_.erase(instr+".20");
                 instr2total_value_.erase(instr+".20");
             }
+
         private:
             void subscribe_rsp_worker()
             {
-                vector<pair<instr_field_t, rsp_info_t>> rsps;
+                std::vector<std::pair<instr_field_t, rsp_info_t>> rsps;
                 while (true)
                 {
                     {
-                        unique_lock<mutex> lock(mutex_);
+                        std::unique_lock<std::mutex> lock(mutex_);
                         cv_.wait(lock, [this] { return !subscribe_rsp_thread_running_ || !subscribe_rsps_.empty(); });
                         if (!subscribe_rsp_thread_running_)
                         {
@@ -502,7 +478,7 @@ namespace
                 {
                     tcp_channel_ = pTcpChannel;
                     market_data_thread_running_ = true;
-                    market_data_thread_ = thread(
+                    market_data_thread_ = std::thread(
                         &_spi_i::market_data_worker,
                         this);
                 }
@@ -515,7 +491,7 @@ namespace
                 {
                     udp_channel_ = pUdpChannel;
                     market_data_thread_running_ = true;
-                    market_data_thread_ = thread(
+                    market_data_thread_ = std::thread(
                         &_spi_i::market_data_worker,
                         this);
                 }
@@ -523,7 +499,7 @@ namespace
            
             int32 ProcessL1MarketData(const Json::Value &root)
             {
-                string instr = root["head"]["mdProductType"].asInt() != 1 ? "i" : "";
+                std::string instr = root["head"]["mdProductType"].asInt() != 1 ? "i" : "";
                 instr += root["body"]["SecurityID"].asString();
                 instr += root["head"]["exchId"].asInt() == 1 ? ".SH" : ".SZ";
                 int64_t total_volume = root["body"]["TotalVolumeTraded"].asInt();
@@ -540,7 +516,7 @@ namespace
                 md.SnapShot.PrevClosePx = root["body"]["PrevClosePx"].asInt64() / RATIO;
                 md.SnapShot.TotalVolume = total_volume;
                 md.SnapShot.TotalTurnover = total_value / RATIO;
-                string sub_instr = instr + ".10";
+                std::string sub_instr = instr + ".10";
                 if (volume_process(sub_instr, total_volume, volume)) md.SnapShot.Volume = volume;
                 if (value_process(sub_instr, total_value, turnover)) md.SnapShot.Turnover = turnover / RATIO;
 
@@ -589,7 +565,7 @@ namespace
             
             int32 ProcessIndexData(const Json::Value &root)
             {
-                string instr = root["head"]["mdProductType"].asInt() != 1 ? "i" : "";
+                std::string instr = root["head"]["mdProductType"].asInt() != 1 ? "i" : "";
                 instr += root["body"]["SecurityID"].asString();
                 instr += root["head"]["exchId"].asInt() == 1 ? ".SH" : ".SZ";
                 int64_t total_volume = root["body"]["TotalVolumeTraded"].asInt64();
@@ -633,7 +609,7 @@ namespace
             
             int32 ProcessL2MarketData(const Json::Value &root)
             {
-                string instr = root["body"]["SecurityID"].asString();
+                std::string instr = root["body"]["SecurityID"].asString();
                 instr += root["head"]["exchId"].asInt() == 1 ? ".SH" : ".SZ";
                 int64_t total_volume = root["body"]["TotalVolumeTraded"].asInt();
                 int64_t volume = 0;
@@ -648,7 +624,7 @@ namespace
                 md.SnapShot.PrevClosePx = root["body"]["PrevClosePx"].asInt64() / RATIO;
                 md.SnapShot.TotalVolume = total_volume;
                 md.SnapShot.TotalTurnover = total_value / RATIO;
-                string sub_instr = instr + ".20";
+                std::string sub_instr = instr + ".20";
                 if (volume_process(sub_instr, total_volume, volume)) md.SnapShot.Volume = volume;
                 if (value_process(sub_instr, total_value, turnover)) md.SnapShot.Turnover = turnover / RATIO;
                 
@@ -704,7 +680,7 @@ namespace
             
             int32 ProcessL2BestOrderMarketData(const Json::Value &root)
             {
-                string instr = root["body"]["SecurityID"].asString();
+                std::string instr = root["body"]["SecurityID"].asString();
                 instr += root["head"]["exchId"].asInt() == 1 ? ".SH" : ".SZ";
                 double RATIO = 10000.0;
                 mds_data_t md;
@@ -748,18 +724,18 @@ namespace
 
             int32 ProcessL2OrderMarketData(const Json::Value &root)
             {
-                string instr = root["SecurityID"].asString();
+                std::string instr = root["SecurityID"].asString();
                 instr += root["exchId"].asInt() == 1 ? ".SH" : ".SZ";
                 mds_data_t md;
                 md.DataType = MDS_L2_ORDER;
                 strcpy(md.InstrumentID, instr.c_str());
                 assert(instr.size() < sizeof(md.InstrumentID));
                 
-                string side = root["Side"].asString();
+                std::string side = root["Side"].asString();
                 strcpy(md.L2Order.Side, side.c_str());
                 assert(side.size() < sizeof(md.L2Order.Side));
                 
-                string orderType = root["OrderType"].asString();
+                std::string orderType = root["OrderType"].asString();
                 strcpy(md.L2Order.OrderType, orderType.c_str());
                 assert(orderType.size() < sizeof(md.L2Order.OrderType));
                 md.L2Order.SeqNum = root["ApplSeqNum"].asInt64();
@@ -794,14 +770,14 @@ namespace
 
             int32 ProcessL2TradeMarketData(const Json::Value &root)
             {
-                string instr = root["SecurityID"].asString();
+                std::string instr = root["SecurityID"].asString();
                 instr += root["exchId"].asInt() == 1 ? ".SH" : ".SZ";
                 mds_data_t md;
                 md.DataType = MDS_L2_TRADE;
                 strcpy(md.InstrumentID, instr.c_str());
                 assert(instr.size() < sizeof(md.InstrumentID));
                 
-                string execType = root["ExecType"].asString();
+                std::string execType = root["ExecType"].asString();
                 strcpy(md.L2Trade.ExecType, execType.c_str());
                 assert(execType.size() < sizeof(md.L2Trade.ExecType));
                 
@@ -866,7 +842,7 @@ namespace
                                 pMsgHead->msgFlag, pMsgHead->msgId, pMsgHead->msgSize);
                         return EBADMSG;
                     }
-                    string jsonStr(pStrMsg);
+                    std::string jsonStr(pStrMsg);
                     logger_t::verbose("stock msg: {}", jsonStr);
                     Json::Value root;
                     Json::Reader reader;
@@ -923,40 +899,35 @@ namespace
                 }
                 return 0;
             }
+
         private:
-            atomic<bool> market_data_thread_running_;
+            std::atomic<bool> market_data_thread_running_;
             MdsApiSessionInfoT *tcp_channel_ = nullptr;
             MdsApiChannelGroupT *udp_channel_ = nullptr;
-            thread market_data_thread_;
-            vector<pair<instr_field_t, rsp_info_t>> subscribe_rsps_;
-            mutex mutex_;
-            condition_variable cv_;
-            atomic<bool> subscribe_rsp_thread_running_;
-            map<string, int64_t> instr2total_volume_;
-            map<string, int64_t> instr2total_value_;
-            thread subscribe_rsp_thread_;
-            /*
-        private:
-            */
+            std::thread market_data_thread_;
+            std::vector<std::pair<instr_field_t, rsp_info_t>> subscribe_rsps_;
+            std::mutex mutex_;
+            std::condition_variable cv_;
+            std::atomic<bool> subscribe_rsp_thread_running_;
+            std::map<std::string, int64_t> instr2total_volume_;
+            std::map<std::string, int64_t> instr2total_value_;
+            std::thread subscribe_rsp_thread_;
     };
 
     class _api_t
     {
         public:
-            _api_t():
-                spi_(nullptr),
-                m_tmp_ini(
-                        (boost::filesystem::temp_directory_path() /
-                        boost::filesystem::unique_path()).native() + ".ini")
+            _api_t()
+                : spi_(nullptr), m_tmp_ini((boost::filesystem::temp_directory_path() / boost::filesystem::unique_path()).native() + ".ini")
             {
                 auto tmp = boost::filesystem::temp_directory_path();
                 {
-                    ofstream ofs(m_tmp_ini, ofstream::trunc);
+                    std::ofstream ofs(m_tmp_ini, std::ofstream::trunc);
                     ofs.write(MDS_INI_TEMPLATE, strlen(MDS_INI_TEMPLATE));
                 }
                 pt::read_ini(m_tmp_ini, m_tree);
-                cout << "mds_ini: " << m_tmp_ini << endl;
             }
+
             ~_api_t()
             {
                 try
@@ -968,29 +939,30 @@ namespace
                     // swallow on purpose
                 }
             }
+
             void Init()
             {
                 spi_->OnFrontConnected();
             }
+
             void RegisterSpi(_spi_i *pspi)
             {
                 spi_ = pspi;
             }
+
             void RegisterFront(char *pszFrontAddress)
             {
-                m_tree.put(
-                        pt::ptree::path_type{"mds_client/tcpServer", '/'},
-                        pszFrontAddress);
+                m_tree.put(pt::ptree::path_type{"mds_client/tcpServer", '/'}, pszFrontAddress);
             }
 
             int SubscribeMarketData(char **ppInstrumentID, int nCount)
             {
-                string stock_string;
-                string index_string;
+                std::string stock_string;
+                std::string index_string;
                 for (int i = 0; i < nCount; ++i)
                 {
                     size_t start = 0;
-                    string * list = &stock_string;
+                    std::string * list = &stock_string;
                     if (ppInstrumentID[i][0] == 'i')
                     {
                         start = 1;
@@ -1054,12 +1026,12 @@ namespace
 
             int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
             {
-                string stock_string;
-                string index_string;
+                std::string stock_string;
+                std::string index_string;
                 for (int i = 0; i < nCount; ++i)
                 {
                     size_t start = 0;
-                    string * list = &stock_string;
+                    std::string * list = &stock_string;
                     if (ppInstrumentID[i][0] == 'i')
                     {
                         start = 1;
@@ -1149,7 +1121,7 @@ namespace
             _spi_i * spi_;
             MdsApiClientEnvT cli_ = {NULLOBJ_MDSAPI_CLIENT_ENV};
             pt::ptree m_tree;
-            string m_tmp_ini;
+            std::string m_tmp_ini;
     };
 
     typedef md_exchange_imp_t<
@@ -1166,27 +1138,15 @@ namespace
 class md_exchange_t::exchange_imp_t: private _imp_t
 {
     public:
-        exchange_imp_t(
-                const string & ip,
-                const string & user,
-                const string & password,
-                const size_t &thread) :
-            _imp_t(ip, "", user, password, thread, vector<uint32_t> { },
-            vector<uint32_t> { }, []()
-            {
-                return new _api_t();
-            })
+        exchange_imp_t(const std::string& ip, const std::string& user, const std::string& password, const size_t& thread) 
+            : _imp_t(ip, "", user, password, thread, std::vector<uint32_t> { }, std::vector<uint32_t> { }, []() {return new _api_t(); })
         {
         }
         using _imp_t::send;
 };
 
-md_exchange_t::md_exchange_t(
-        const string & ip,
-        const string & user,
-        const string & password,
-        const size_t &thread) :
-    impl_(new exchange_imp_t(ip, user, password, thread))
+md_exchange_t::md_exchange_t(const std::string& ip, const std::string& user, const std::string& password, const size_t &thread) 
+    : impl_(new exchange_imp_t(ip, user, password, thread))
 {
 }
 
@@ -1194,7 +1154,7 @@ md_exchange_t::~md_exchange_t()
 {
 }
 
-void md_exchange_t::send(msg_t & req, shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }

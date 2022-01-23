@@ -12,19 +12,21 @@
 using namespace ploutus::pricer;
 using ploutus::fix::single_general_order_handling::new_order_single_t;
 using ploutus::fix::single_general_order_handling::execution_report_t;
-using ploutus::fix::types::msg_type_t;
-using ploutus::fix::types::string_t;
-using ploutus::fix::types::ord_type_t;
-using ploutus::fix::types::ord_status_t;
-using ploutus::fix::types::exec_type_t;
-using ploutus::fix::types::side_t;
-using ploutus::fix::types::qty_t;
-using ploutus::fix::types::price_t;
-using ploutus::fix::types::position_effect_t;
-using ploutus::fix::types::utc_timestamp_t;
-using ploutus::time::calendar_time_t;
+
 using ploutus::i::sender_i;
 using ploutus::i::receptor_i;
+using ploutus::time::calendar_time_t;
+
+using ploutus::fix::types::qty_t;
+using ploutus::fix::types::side_t;
+using ploutus::fix::types::price_t;
+using ploutus::fix::types::string_t;
+using ploutus::fix::types::msg_type_t;
+using ploutus::fix::types::ord_type_t;
+using ploutus::fix::types::exec_type_t;
+using ploutus::fix::types::ord_status_t;
+using ploutus::fix::types::utc_timestamp_t;
+using ploutus::fix::types::position_effect_t;
 
 
 broker_t::broker_t(std::weak_ptr<ploutus::i::sender_i> trader, const std::string & instrument)

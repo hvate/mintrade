@@ -3,9 +3,9 @@
 All rights reserved.
 '''
 
+import platform
 from ploutus import ver
 from distutils.core import setup
-import platform
 
 _ext = '*.so' if platform.system() == "Linux" else '*.dll'
 

@@ -18,9 +18,9 @@ apt-get install libffi-dev -y
 
 apt-get install libtool pkg-config build-essential autoconf automake -y
 apt-get install uuid-dev -y
-apt-get install catch -y
+#apt-get install catch -y
 apt-get install libspdlog-dev -y
-apt-get install libtinyxml-dev -y
+#apt-get install libtinyxml-dev -y
 
 wget https://github.com/zeromq/zeromq4-1/releases/download/v4.1.6/zeromq-4.1.6.tar.gz
 tar -xvf zeromq-4.1.6.tar.gz

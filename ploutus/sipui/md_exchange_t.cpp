@@ -14,20 +14,14 @@
 #include <boost/property_tree/ini_parser.hpp>
 #include <boost/filesystem.hpp>
 
-#include <thread>
-#include <chrono>
-#include <string>
-#include <iostream>
 #include <map>
-#include <vector>
 #include <mutex>
-#include <condition_variable>
-#include <atomic>
-#include <fstream>
-#include <algorithm>
-#include <sstream>
+#include <vector>
 #include <time.h>
 #include <assert.h>
+#include <iostream>
+#include <algorithm>
+#include <condition_variable>
 
 #include <sipui2wap.h>
 
@@ -1932,8 +1926,6 @@ namespace
                     }
                     auto code_exch = sepstr(&ppInstrumentID[i][start], ".");
                     assert(code_exch.size() == 2);
-                    //string code = vec[0]
-                    //string exch = vec[1]
                     std::string tag = code_exch[1] + "." + code_exch[0] + ".";
 
                     if (start == 0) 
@@ -1984,10 +1976,12 @@ namespace
                     //string code = vec[0]
                     //string exch = vec[1]
                     std::string tag = code_exch[1] + "." + code_exch[0] + ".";
-                    if (start == 0) {
+                    if (start == 0) 
+                    {
                         tag += "L1";
                     }
-                    else {
+                    else 
+                    {
                         assert(start == 1);
                         tag += "ZK";
                     }
@@ -2047,7 +2041,7 @@ namespace
     }; // end class _api_t
 
     typedef md_exchange_imp_t<_api_t, _spi_i, login_field_t, loginrsp_field_t, instr_field_t, md_data_t, rsp_info_t, to_market_data_t<md_data_t>> _imp_t;
-} // end namespace
+}
 
 class md_exchange_t::exchange_imp_t: private _imp_t
 {

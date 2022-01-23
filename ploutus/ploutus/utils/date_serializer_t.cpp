@@ -13,12 +13,10 @@ static inline std::string _calc_postfix(const std::string & tag)
     return (tag == "tick") ? ".txt" : "." + tag + ".txt";
 }
 
-date_serializer_t::date_serializer_t(
-    const path & dir,
-    const std::string & tag)
+date_serializer_t::date_serializer_t(const path & dir, const std::string & tag)
     : dir_(dir),
-    post_fix_(_calc_postfix(tag)),
-    next_str_is_date_(false)
+      post_fix_(_calc_postfix(tag)),
+      next_str_is_date_(false)
 {
 }
 
@@ -49,8 +47,7 @@ void date_serializer_t::do_emit(const std::string & v)
         if (cur_date_ != v)
         {
             cur_date_ = v;
-            writer_.reset(
-                new line_serializer_t(dir_ / (cur_date_ + post_fix_)));
+            writer_.reset(new line_serializer_t(dir_ / (cur_date_ + post_fix_)));
         }
         writer_->prepare();
         next_str_is_date_ = false;
@@ -63,13 +60,10 @@ void date_serializer_t::do_commit()
     writer_->commit();
 }
 
-date_deserializer_t::date_deserializer_t(
-    const path & dir,
-    const std::string & date,
-    const std::string & tag)
+date_deserializer_t::date_deserializer_t(const path& dir, const std::string& date, const std::string& tag)
     : reader_(dir / (date + _calc_postfix(tag))),
-    date_(date),
-    next_str_is_date_(false)
+      date_(date),
+      next_str_is_date_(false)
 {
 }
 

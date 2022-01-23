@@ -3,7 +3,7 @@
  */
 
 #include <ploutus/conf/conf_t.h>
-#include <cassert>
+#include <assert.h>
 #include "export.h"
 
 using namespace ploutus::conf;

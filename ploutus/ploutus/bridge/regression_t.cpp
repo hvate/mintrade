@@ -20,17 +20,17 @@
 #include "../log/logger_t.h"
 
 using namespace ploutus::bridge;
-using ploutus::protobuf::subscription_signal_t;
-using ploutus::protobuf::subscription_result_t;
-using ploutus::protobuf::subscription_t;
-using ploutus::protobuf::market_data_t;
-using ploutus::protobuf::place_order_t;
-using ploutus::protobuf::order_result_t;
+using ploutus::log::logger_t;
 using ploutus::protobuf::msg_t;
+using ploutus::signal::signal_t;
 using ploutus::time::calendar_time_t;
 using ploutus::utils::symbol_parser_t;
-using ploutus::signal::signal_t;
-using ploutus::log::logger_t;
+using ploutus::protobuf::market_data_t;
+using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::subscription_t;
+using ploutus::protobuf::order_result_t;
+using ploutus::protobuf::subscription_signal_t;
+using ploutus::protobuf::subscription_result_t;
 
 
 class regression_t::ss_t: public i::sender_i

@@ -4,23 +4,22 @@
  * @author Ping Xu
  */
 
+#include <ploutus/bridge/bridge_t.h>
 #include <ploutus/bridge/regressionv3_t.h>
 #include <ploutus/bridge/regression_fast_t.h>
-#include <ploutus/bridge/bridge_t.h>
 #include <ploutus/bridge/bridge_marketdata_t.h>
+
 #include <ploutus/i/sender_i.h>
-#include <ploutus/exchange/md_replayer_t.h>
 #include <ploutus/utils/data_analyzer_t.h>
+#include <ploutus/exchange/md_replayer_t.h>
+
 #include <memory>
-#include <string>
-#include <algorithm>
 #include "export.h"
 
-using namespace ploutus::bridge;
-using namespace std;
 using namespace ploutus::i;
-using namespace ploutus::exchange;
 using namespace ploutus::utils;
+using namespace ploutus::bridge;
+using namespace ploutus::exchange;
 
 extern "C"
 {
@@ -29,17 +28,12 @@ extern "C"
         delete static_cast<data_analyzer_t*>(analyzer);
     }
 
-    C_MOD_API void * new_data_analyzer(const char * filename,
-                                       const char * stime,
-                                       const char * etime)
+    C_MOD_API void * new_data_analyzer(const char * filename, const char * stime, const char * etime)
     {
         return new data_analyzer_t(filename, stime, etime);
     }
 
-    C_MOD_API bool reset_data_analyzer(void * analyzer,
-                                       const char * filename,
-                                       const char * stime,
-                                       const char * etime)
+    C_MOD_API bool reset_data_analyzer(void * analyzer, const char * filename, const char * stime, const char * etime)
     {
         return static_cast<data_analyzer_t*>(analyzer)->reset(filename, stime, etime);
     }
@@ -78,26 +72,32 @@ extern "C"
     {
         delete static_cast<bridge_t*>(bridge);
     }
+
     C_MOD_API double bridge_get_pnl(void * bridge)
     {
         return static_cast<bridge_t*>(bridge)->get_total_pnl();
     }
+
     C_MOD_API uint64_t bridge_get_lastupdate(void * bridge)
     {
         return static_cast<bridge_t*>(bridge)->get_lastupdate();
     }
+
     C_MOD_API int bridge_get_rejected_order(void * bridge)
     {
         return static_cast<bridge_t*>(bridge)->get_rejected_order();
     }
+
     C_MOD_API int bridge_get_filled_order(void * bridge)
     {
         return static_cast<bridge_t*>(bridge)->get_filled_order();
     }
+
     C_MOD_API int bridge_get_filled_qty(void * bridge)
     {
         return static_cast<bridge_t*>(bridge)->get_filled_qty();
     }
+
     C_MOD_API int bridge_get_cancel_qty(void * bridge)
     {
         return static_cast<bridge_t*>(bridge)->get_cancel_qty();
@@ -107,19 +107,19 @@ extern "C"
     C_MOD_API void * new_bridge_marketdata(const char * inputfile, const char * tradingday, void * td)
     {
         assert(td);
-        auto td_ = *(static_cast<shared_ptr<td_sim_i> *>(td));
+        auto td_ = *(static_cast<std::shared_ptr<td_sim_i> *>(td));
         return new bridge_marketdata_t(inputfile, tradingday, td_);
     }
+
     C_MOD_API void bridge_marketdata_add_strategy(void * bridge, const char * strategy)
     {
         static_cast<bridge_marketdata_t*>(bridge)->add_strategy(strategy);
     }
+
     C_MOD_API int bridge_marketdata_run(void * bridge)
     {
         return static_cast<bridge_marketdata_t*>(bridge)->run();
     }
-    
-    
     
     C_MOD_API void del_regression_fast(void * strategy)
     {
@@ -129,7 +129,7 @@ extern "C"
     C_MOD_API void * new_regression_fast(const char * update_file, const char * tradingday, void * td)
     {
         assert(td);
-        auto td_ = *(static_cast<shared_ptr<td_sim_i> *>(td));
+        auto td_ = *(static_cast<std::shared_ptr<td_sim_i> *>(td));
         return new regression_fast_t(update_file, tradingday, td_);
     }
 
@@ -191,8 +191,8 @@ extern "C"
     C_MOD_API void * new_regression(const char * name, const char * tradingday, void * td, void * ss)
     {
         assert(td && ss);
-        auto td_ = *(static_cast<shared_ptr<td_sim_i> *>(td));
-        auto ss_ = *(static_cast<shared_ptr<sender_i> *>(ss));
+        auto td_ = *(static_cast<std::shared_ptr<td_sim_i> *>(td));
+        auto ss_ = *(static_cast<std::shared_ptr<sender_i> *>(ss));
         return new regressionv3_t(name, tradingday, td_, ss_);
     }
 

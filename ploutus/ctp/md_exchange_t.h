@@ -15,18 +15,12 @@ namespace ctp
     class md_exchange_t final : public ploutus::i::sender_i
     {
     public:
-        md_exchange_t(
-            const std::string & ip,
-            const std::string & broker,
-            const std::string & user,
-            const std::string & password,
-            const size_t & threads = 0);
+        md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t & threads = 0);
         md_exchange_t(const md_exchange_t &) = delete;
         md_exchange_t & operator = (const md_exchange_t &) = delete;
         ~md_exchange_t();
-        virtual void send(
-            ploutus::protobuf::msg_t & msg,
-            std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
+        virtual void send(ploutus::protobuf::msg_t & msg, std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
+
     private:
         class exchange_imp_t;
         std::unique_ptr<exchange_imp_t> impl_;

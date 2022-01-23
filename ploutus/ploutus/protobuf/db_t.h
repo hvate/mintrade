@@ -7,9 +7,9 @@
 #include "storage_t.h"
 #include <boost/filesystem/path.hpp>
 #include <map>
+#include <mutex>
 #include <memory>
 #include <string>
-#include <mutex>
 
 namespace ploutus
 {
@@ -21,6 +21,7 @@ namespace ploutus
             db_t(const boost::filesystem::path & root);
             ~db_t() { }
             std::shared_ptr<storage_t> get_storage(const std::string & date);
+
         private:
             std::map<std::string, std::weak_ptr<storage_t>> stos_;
             std::mutex mutex_;

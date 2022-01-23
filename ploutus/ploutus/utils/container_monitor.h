@@ -19,6 +19,7 @@ namespace ploutus
             typedef typename container_T::value_type value_type;
             typedef typename container_T::size_type size_type;
             typedef const value_type & param_value_type;
+
         public:
             template <typename ...arg_Ts>
             container_monitor(arg_Ts... paras) : container_(paras...)
@@ -37,6 +38,7 @@ namespace ploutus
                 }
                 notempty_c_.notify_one();
             }
+
             value_type pop_front(void)
             {
                 value_type v{};
@@ -52,6 +54,7 @@ namespace ploutus
                 notfull_c_.notify_one();
                 return v;
             }
+
         private:
             std::mutex m_;
             boost::condition_variable_any notfull_c_;

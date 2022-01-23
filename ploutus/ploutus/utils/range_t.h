@@ -24,25 +24,31 @@ namespace ploutus
                 INTER_AFTER,
                 AFTER
             };
+
         public:
             template <typename I>
             range_t(const I & beg, const I & end) : beg_(beg), end_(end)
             {
                 assert(beg_ < end_);
             }
+
             range_t(const range_t &) = default;
             range_t & operator = (const range_t &) = default;
+
             virtual ~range_t()
             {
             }
+
             T beg() const
             {
                 return beg_;
             }
+
             T end() const
             {
                 return end_;
             }
+
             relation_t relate(const range_t & r) const
             {
                 if (beg_ < r.beg_)
@@ -103,6 +109,7 @@ namespace ploutus
                     return true;
                 }
             }
+
             template <typename R>
             static R intersect(const R & r1, const R & r2)
             {
@@ -121,10 +128,12 @@ namespace ploutus
                     return r1;
                 }
             }
+
             friend bool operator == (const range_t & r1, const range_t & r2)
             {
                 return r1.relate(r2) == range_t::SAME;
             }
+
         private:
             T beg_;
             T end_;
@@ -135,6 +144,7 @@ namespace ploutus
         {
         private:
             typedef std::vector<R> base_t;
+
         public:
             template <typename ...arg_Ts>
             sequenced_ranges_t(arg_Ts... paras) : base_t(paras...)
@@ -149,6 +159,7 @@ namespace ploutus
                     }
                 }
             }
+
             using base_t::begin;
             using base_t::end;
             using base_t::rbegin;
@@ -159,6 +170,7 @@ namespace ploutus
             using base_t::operator [];
             using base_t::size;
             using base_t::insert;
+
             void push_back(const R & r)
             {
                 if (!empty())

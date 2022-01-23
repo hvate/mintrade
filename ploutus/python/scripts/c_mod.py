@@ -3,11 +3,11 @@
 All rights reserved.
 '''
 
-import platform
-import ctypes
 import os
-from contextlib import contextmanager
+import ctypes
+import platform
 from . import ver
+from contextlib import contextmanager
 
 _dirname = os.path.dirname(os.path.abspath(__file__))
 (_path, _ext) = os.path.splitext(__file__)
@@ -21,12 +21,12 @@ if platform.system() != "Linux":
     ctypes.CDLL(os.path.join(_dirname, "libeay32" + _ext))
     ctypes.CDLL(os.path.join(_dirname, "ssleay32" + _ext))
     ctypes.CDLL(os.path.join(_dirname, "rabbitmq.1" + _ext))
-    ctypes.CDLL(os.path.join(_dirname, "securitymduserapi" + _ext))
-    ctypes.CDLL(os.path.join(_dirname, "securityqueryapi" + _ext))
-    ctypes.CDLL(os.path.join(_dirname, "securitytraderapi" + _ext))
     ctypes.CDLL(os.path.join(_dirname, "L2mduserapi"+ _ext))
     ctypes.CDLL(os.path.join(_dirname, "thostmduserapi" + _ext))
     ctypes.CDLL(os.path.join(_dirname, "thosttraderapi" + _ext))
+    ctypes.CDLL(os.path.join(_dirname, "securityqueryapi" + _ext))
+    ctypes.CDLL(os.path.join(_dirname, "securitymduserapi" + _ext))
+    ctypes.CDLL(os.path.join(_dirname, "securitytraderapi" + _ext))
 
 @contextmanager
 def pushd(newdir):

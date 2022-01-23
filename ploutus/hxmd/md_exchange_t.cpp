@@ -10,15 +10,12 @@
 #include <MdApi.h>
 #include "quote_msg.h"
 
-#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 #include <ploutus/log/logger_t.h>
+#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 
-#include <string>
-#include <iostream>
-#include <sstream>
 #include <map>
 #include <mutex>
-#include <cassert>
+#include <assert.h>
 
 using namespace hxmd;
 using namespace ploutus::exchange::ftdc;
@@ -540,45 +537,6 @@ namespace
 
             int SubscribeMarketData(char **ppInstrumentID, int nCount)
             {
-                /*
-                string stock_string;
-                string index_string;
-                for (int i = 0; i < nCount; ++i)
-                {
-                    size_t start = 0;
-                    string * list = &stock_string;
-                    if (ppInstrumentID[i][0] == 'i')
-                    {
-                        start = 1;
-                        list = &index_string;
-                    }
-                    if (list->empty())
-                    {
-                        *list = &ppInstrumentID[i][start];
-                        continue;
-                    }
-                    *list += ";";
-                    *list += &ppInstrumentID[i][start];
-                }
-                logger_t::info("stock_string: {}", stock_string);
-                logger_t::info("index_string: {}", index_string);
-                if (!stock_string.empty()) 
-                {
-                    vector<string> stocks;
-                    istringstream is(stock_string);
-                    string stock;
-                    while (getline(is, stock, ';')) stocks.push_back(stock);
-                    AddSubscription(stocks);
-                }
-                if (!index_string.empty())
-                {
-                    vector<string> indexs;
-                    istringstream is(index_string);
-                    string index;
-                    while (getline(is, index, ';')) indexs.push_back(index);
-                    AddSubscription(indexs);
-                }
-                */
                 for (int i = 0; i < nCount; ++i)
                 {
                     instr_field_t instr;
@@ -593,43 +551,6 @@ namespace
 
             int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
             {
-                /*
-                string stock_string;
-                string index_string;
-                for (int i = 0; i < nCount; ++i)
-                {
-                    size_t start = 0;
-                    string * list = &stock_string;
-                    if (ppInstrumentID[i][0] == 'i')
-                    {
-                        start = 1;
-                        list = &index_string;
-                    }
-                    if (list->empty())
-                    {
-                        *list = &ppInstrumentID[i][start];
-                        continue;
-                    }
-                    *list += "; ";
-                    *list += &ppInstrumentID[i][start];
-                }
-                if (!stock_string.empty()) 
-                {
-                    vector<string> stocks;
-                    istringstream is(stock_string);
-                    string stock;
-                    while (getline(is, stock, ';')) stocks.push_back(stock);
-                    DelSubscription(stocks);
-                }
-                if (!index_string.empty())
-                {
-                    vector<string> indexs;
-                    istringstream is(index_string);
-                    string index;
-                    while (getline(is, index, ';')) indexs.push_back(index);
-                    DelSubscription(indexs);
-                }
-                */
                 for (int i = 0; i < nCount; ++i)
                 {
                     spi_->remove_subscribe(ppInstrumentID[i]);
@@ -677,8 +598,7 @@ class md_exchange_t::exchange_imp_t: private _imp_t
 {
     public:
         exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
-            : _imp_t(ip, broker, user, password, thread, std::vector<uint32_t> { },
-              std::vector<uint32_t> {}, [exchange]() { return new _api_t(exchange); })
+            : _imp_t(ip, broker, user, password, thread, std::vector<uint32_t> { }, std::vector<uint32_t> {}, [exchange]() { return new _api_t(exchange); })
         {
         }
         using _imp_t::send;

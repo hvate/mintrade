@@ -4,9 +4,8 @@
  */
 #include "md_exchange_t.h"
 #include "USTPFtdcMduserApi.h"
-#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 #include <ploutus/log/logger_t.h>
-#include <string>
+#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 
 using namespace ustp;
 using namespace ploutus::exchange::ftdc;
@@ -87,12 +86,7 @@ namespace
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
 public:
-	exchange_imp_t(
-		const std::string & ip,
-		const std::string & broker,
-		const std::string & user,
-		const std::string & password,
-        const size_t & threads)
+	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t & threads)
         : _imp_t(ip, broker, user, password, threads)
 	{
 	}

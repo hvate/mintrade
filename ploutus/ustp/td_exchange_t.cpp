@@ -5,12 +5,11 @@
 #include "td_exchange_t.h"
 #include "USTPFtdcTraderApi.h"
 #include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
-#include <sstream>
-#include <string>
-#include <cmath>
 
-using namespace ploutus::exchange::ftdc;
+#include <math.h>
+
 using namespace ustp;
+using namespace ploutus::exchange::ftdc;
 
 static const char * const _ustpTDLOG = "[ustpTD]: ";
 

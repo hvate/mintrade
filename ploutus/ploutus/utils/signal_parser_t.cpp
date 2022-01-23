@@ -1,12 +1,13 @@
 /* 2017 Ping Xu
  * All rights reserved.
  */
+#include "../conf/conf_t.h"
+#include "../log/logger_t.h"
 #include "signal_parser_t.h"
 #include "symbol_parser_t.h"
-#include "../conf/conf_t.h"
-#include <cassert>
+
 #include <cmath>
-#include "../log/logger_t.h"
+#include <cassert>
 
 using namespace ploutus::utils;
 using ploutus::conf::conf_t;
@@ -23,9 +24,9 @@ static const char * const _PORT = "port";
 static const char * const _DEP = "dep";
 static const char * const _LEN = "len";
 
-std::vector<string> signal_parser_t::get_all_signals()
+std::vector<std::string> signal_parser_t::get_all_signals()
 {
-    std::vector<string> result;
+    std::vector<std::string> result;
     auto root = conf_t::json_t(conf_t::get("signal"));
     
     auto members = root.getMemberNames();
@@ -43,12 +44,14 @@ bool signal_parser_t::is_valid(const std::string & signal)
         logger_t::erro("signal {} has NO PORT");
         return false;
     }
+
     if (!symbol_parser_t::has_contract(get_port(signal)))
     {
         logger_t::erro("CANNOT find contract for PORT symbol {} in signal {}",
                        get_port(signal), signal);
         return false;
     }
+
     if (has_dep(signal))
     {
         if (!symbol_parser_t::has_contract(get_dep(signal)))
@@ -58,22 +61,12 @@ bool signal_parser_t::is_valid(const std::string & signal)
             return false;
         }
     }
-    string var = get_var(signal);
-    if (var!="bv" &&
-        var!="rel" &&
-        var!="return" &&
-        var!="tv" &&
-        var!="vi" &&
-        var!="wd" &&
-        var!="dv" &&
-        var!="ov" &&
-        var!="do" &&
-        var!="ts" &&
-        var!="bd" &&
-        var!="bo")
+
+    std::string var = get_var(signal);
+    if (var != "bv" && var != "rel" && var != "return" && var != "tv" && var != "vi" && var != "wd" &&
+        var != "dv" && var != "ov" && var != "do" && var != "ts" && var != "bd" && var != "bo")
     {
-        logger_t::erro("CANNOT find signal type {} signal {}",
-                       var, signal);
+        logger_t::erro("CANNOT find signal type {} signal {}", var, signal);
         return false;
     }
 
@@ -81,8 +74,7 @@ bool signal_parser_t::is_valid(const std::string & signal)
     {
         if (get_len(signal) < 0)
         {
-            logger_t::erro("INVALOD len {} signal {}",
-                           get_len(signal), signal);
+            logger_t::erro("INVALOD len {} signal {}", get_len(signal), signal);
             return false;
         }
     }

@@ -8,8 +8,9 @@
 
 #include "../protobuf/msg_t.h"
 #include <memory>
-#include <cassert>
 #include <mutex>
+#include <cassert>
+
 namespace ploutus
 {
 	namespace i

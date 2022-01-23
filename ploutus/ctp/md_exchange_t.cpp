@@ -18,13 +18,9 @@ namespace ploutus
         namespace ftdc
         {
             template<>
-            struct to_l5_market_data_t<CThostFtdcDepthMarketDataField> 
-                    : public to_ex_market_data_t<CThostFtdcDepthMarketDataField>
+            struct to_l5_market_data_t<CThostFtdcDepthMarketDataField> : public to_ex_market_data_t<CThostFtdcDepthMarketDataField>
             {
-                void operator() (
-                        market_data_t &to,
-                        const CThostFtdcDepthMarketDataField &from,
-                        uint64_t nano_since_epoch)
+                void operator()(market_data_t &to, const CThostFtdcDepthMarketDataField &from, uint64_t nano_since_epoch)
                 {
                     to_ex_market_data_t<CThostFtdcDepthMarketDataField>::operator()(to, from, nano_since_epoch);
                     auto bid2 = to.bid_size() >1 ? to.mutable_bid(1) : to.add_bid();

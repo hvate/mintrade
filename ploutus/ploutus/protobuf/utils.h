@@ -16,8 +16,7 @@ namespace ploutus
     {
         static inline bool is_valid(const market_data_t & md)
         {
-            return (md.bid(0).price() > 0 && md.ask(0).price() > 0
-                    && md.bid(0).volume() > 0 && md.ask(0).volume() > 0);
+            return (md.bid(0).price() > 0 && md.ask(0).price() > 0 && md.bid(0).volume() > 0 && md.ask(0).volume() > 0);
         }
 
         static inline double get_mid_px(const market_data_t & md)

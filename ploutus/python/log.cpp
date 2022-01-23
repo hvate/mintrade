@@ -5,13 +5,13 @@
 #include <ploutus/log/logger_t.h>
 #include <ploutus/utils/line_serializer_t.h>
 #include <ploutus/utils/stream_serializer_t.h>
+
 #include <memory>
-#include <cassert>
+#include <assert.h>
 #include "export.h"
 
 using namespace ploutus::log;
 using namespace ploutus::utils;
-using namespace std;
 
 extern "C"
 {
@@ -25,8 +25,9 @@ extern "C"
             logger_t::level_t::INFO,
             logger_t::level_t::VERB
         };
+
         const size_t max_level_index = sizeof(levels) / sizeof(logger_t::level_t);
-        level_index = min(max_level_index - 1, static_cast<size_t>(level_index));
+        level_index = std::min(max_level_index - 1, static_cast<size_t>(level_index));
         if (!file || strlen(file) == 0)
         {
             file = "";

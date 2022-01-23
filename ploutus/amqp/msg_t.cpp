@@ -11,10 +11,12 @@ msg_t::prop_t::prop_t()
 {
     amqp_prop_._flags = 0;
 }
+
 msg_t::prop_t::prop_t(const amqp_basic_properties_t & prop)
     : amqp_prop_(prop)
 {
 }
+
 msg_t::prop_t::prop_t(const prop_t * const prop)
 {
     if (!prop)
@@ -24,6 +26,7 @@ msg_t::prop_t::prop_t(const prop_t * const prop)
     }
     amqp_prop_ = prop->amqp_prop_;
 }
+
 const amqp_basic_properties_t * msg_t::prop_t::to_amqp() const
 {
     if (is_null())
@@ -62,9 +65,10 @@ msg_t::body_t::body_t(const void * const content, const size_t & len)
 
 msg_t::body_t::body_t(const amqp_bytes_t & body)
     : content_(body.bytes),
-    len_(body.len)
+      len_(body.len)
 {
 }
+
 amqp_bytes_t msg_t::body_t::to_amqp() const
 {
     amqp_bytes_t bytes = { len_, const_cast<void *>(content_) };
@@ -85,13 +89,13 @@ void msg_t::body_t::get(const void * &content, size_t & len) const
 
 msg_t::msg_t(const body_t & body, const prop_t * const prop)
     : body_(body),
-    prop_(prop)
+      prop_(prop)
 {
 }
 
 msg_t::msg_t(const amqp_message_t & msg)
     : body_(msg.body),
-    prop_(msg.properties)
+      prop_(msg.properties)
 {
 }
 

@@ -1,3 +1,4 @@
+
 SRCS := db.cpp log.cpp mkt.cpp prc.cpp conf.cpp backtest.cpp simulator.cpp callback.cpp order_handler.cpp
 
 DEPS := ../ploutus ../dfitc ../rem ../xtp ../ctp ../ustp ../htjs ../gva ../ma ../amqp ../zmq ../wind ../wind_high ../oes ../sipui ../remd ../hxmd ../gxmd ../gxl2p ../ustpl2 ../dcel2 ../oescap

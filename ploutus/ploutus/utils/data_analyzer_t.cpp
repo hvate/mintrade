@@ -18,29 +18,22 @@
 #include <cmath>
 
 using namespace ploutus::utils;
-using ploutus::log::logger_t;
-using ploutus::time::calendar_time_t;
-using ploutus::time::clock_range_t;
 using ploutus::os::ifstream;
+using ploutus::log::logger_t;
+using ploutus::log::logger_t;
+using ploutus::time::clock_range_t;
+using ploutus::time::calendar_time_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::protobuf::market_data_t;
-using ploutus::log::logger_t;
 using ploutus::signal::algorithm::datum_t;
 
 using boost::filesystem::path;
 using boost::endian::little_to_native_inplace;
-using std::shared_ptr;
-using std::string;
-using std::max;
-using std::vector;
 
 static const char * const _LOG = "[data_analyzer_t]: ";
 
-data_analyzer_t::data_analyzer_t(
-    const string & filename,
-    const string & stime,
-    const string & etime):
-    clock_range_(clock_range_t(stime, etime))
+data_analyzer_t::data_analyzer_t(const std::string& filename, const std::string& stime, const std::string& etime)
+    : clock_range_(clock_range_t(stime, etime))
 {
     reset(filename, stime, etime);
 }
@@ -50,20 +43,15 @@ data_analyzer_t::~data_analyzer_t()
 }
 
 
-bool data_analyzer_t::reset(
-    const string & filename,
-    const string & stime,
-    const string & etime)
+bool data_analyzer_t::reset(const std::string& filename, const std::string& stime, const std::string& etime)
 {
     logger_t::verbose("{} is loading {}", _LOG, filename);
 
     clock_range_.set_range(stime, etime);
     current_input_ = filename;
-    
     path filepath(filename);
 
-    ifs_.reset(new ifstream(filepath.string(),
-                            ifstream::binary));
+    ifs_.reset(new ifstream(filepath.string(), ifstream::binary));
 
     good_contract_.clear();
     bad_contract_.clear();
@@ -72,7 +60,7 @@ bool data_analyzer_t::reset(
     
     uint32_t size = 0;
     market_data_t md;
-    string data;
+    std::string data;
 
     while(ifs_->read((char*)&size, sizeof(size)))
     {
@@ -81,7 +69,7 @@ bool data_analyzer_t::reset(
         ifs_->read(&data[0], size);
         md.ParseFromString(data);
 
-        string contract = md.contract();
+        std::string contract = md.contract();
         uint64_t timestamp = md.timestamps().exchange();
         
         if (!clock_range_.is_within(timestamp))
@@ -93,6 +81,7 @@ bool data_analyzer_t::reset(
         {
             continue;
         }
+
         datum_t<>::data_t data = {timestamp, md.lastprice()};
         raw10_[contract]->add(data);
         raw60_[contract]->add(data);
@@ -131,8 +120,7 @@ bool data_analyzer_t::reset(
         prev_mkt_data_[md.contract()] = md;
     }
     
-    logger_t::verbose("{} good_contract {} bad_contract {}",
-                      _LOG, good_contract_.size(), bad_contract_.size());
+    logger_t::verbose("{} good_contract {} bad_contract {}", _LOG, good_contract_.size(), bad_contract_.size());
     for (auto it : stat_)
     {
         double ticksize = good_contract_[it.first].ticksize;
@@ -166,22 +154,20 @@ bool data_analyzer_t::reset(
     return true;
 }
 
-bool data_analyzer_t::check_contract(
-    const string & contract,
-    const market_data_t & md)
+bool data_analyzer_t::check_contract(const std::string & contract, const market_data_t & md)
 {
-    if (bad_contract_.find(contract)!=bad_contract_.end())
+    if (bad_contract_.find(contract) != bad_contract_.end())
     {
         return true;
     }
 
-    if (good_contract_.find(contract)!=good_contract_.end())
+    if (good_contract_.find(contract) != good_contract_.end())
     {
         return false;
     }
 
     
-    if (symbol_parser_t::get_symbol(contract)=="")
+    if (symbol_parser_t::get_symbol(contract) == "")
     {
         logger_t::verbose("contract {} cannot find ticksize", contract);
         bad_contract_.insert(contract);
@@ -202,10 +188,7 @@ bool data_analyzer_t::check_contract(
 }
 
 
-void data_analyzer_t::update_stat(
-    const string & contract,
-    const market_data_t & prev,
-    const market_data_t & curr)
+void data_analyzer_t::update_stat(const std::string& contract, const market_data_t& prev, const market_data_t& curr)
 {
     double bp1 = prev.bid(0).price();
     double ap1 = prev.ask(0).price();
@@ -237,12 +220,12 @@ void data_analyzer_t::update_stat(
     }
 
     double ticksize = good_contract_[contract].ticksize;
-    double b_slippage = max(ap2-ap1, 0.0)/ticksize;
-    double s_slippage = max(bp1-bp2, 0.0)/ticksize;
+    double b_slippage = std::max(ap2-ap1, 0.0)/ticksize;
+    double s_slippage = std::max(bp1-bp2, 0.0)/ticksize;
 
     stat_[contract].total_b_slippage += b_slippage;
     stat_[contract].total_s_slippage += s_slippage;
-    stat_[contract].total_m_slippage += max(b_slippage, s_slippage);
+    stat_[contract].total_m_slippage += std::max(b_slippage, s_slippage);
 
     stat_[contract].count_slippage += 1;
 }
@@ -251,14 +234,13 @@ void data_analyzer_t::print_md_stat()
 {
     for (auto & it : stat_)
     {
-        logger_t::info("contract {} valid_md {} invalid_md {}",
-                       it.first, it.second.count_valid_md, it.second.count_invalid_md);
+        logger_t::info("contract {} valid_md {} invalid_md {}", it.first, it.second.count_valid_md, it.second.count_invalid_md);
     }
 }
 
-double data_analyzer_t::get_delta_mean(const string & symbol, int len)
+double data_analyzer_t::get_delta_mean(const std::string& symbol, int len)
 {
-    string contract;
+    std::string contract;
     double ticksize;
     if (symbol_parser_t::has_contract(symbol))
     {
@@ -269,6 +251,7 @@ double data_analyzer_t::get_delta_mean(const string & symbol, int len)
     {
         return NAN;
     }
+
     if (len==10)
     {
         return delta10_[contract]->get_mean()/ticksize;
@@ -288,9 +271,9 @@ double data_analyzer_t::get_delta_mean(const string & symbol, int len)
 }
 
 
-double data_analyzer_t::get_delta_std(const string & symbol, int len)
+double data_analyzer_t::get_delta_std(const std::string& symbol, int len)
 {
-    string contract;
+    std::string contract;
     double ticksize;
     if (symbol_parser_t::has_contract(symbol))
     {
@@ -301,6 +284,7 @@ double data_analyzer_t::get_delta_std(const string & symbol, int len)
     {
         return NAN;
     }
+
     if (len==10)
     {
         return delta10_[contract]->get_sample_standard_deviation()/ticksize;
@@ -319,9 +303,9 @@ double data_analyzer_t::get_delta_std(const string & symbol, int len)
     }
 }
 
-double data_analyzer_t::get_slippage(const string & symbol)
+double data_analyzer_t::get_slippage(const std::string & symbol)
 {
-    string contract;
+    std::string contract;
     if (symbol_parser_t::has_contract(symbol))
     {
         contract = symbol_parser_t::get_contract(symbol);
@@ -334,13 +318,12 @@ double data_analyzer_t::get_slippage(const string & symbol)
     {
         return NAN;
     }
-    
     return stat_[contract].total_m_slippage/stat_[contract].count_slippage;
 }
 
-double data_analyzer_t::get_buy_slippage(const string & symbol)
+double data_analyzer_t::get_buy_slippage(const std::string & symbol)
 {
-    string contract;
+    std::string contract;
     if (symbol_parser_t::has_contract(symbol))
     {
         contract = symbol_parser_t::get_contract(symbol);
@@ -353,13 +336,12 @@ double data_analyzer_t::get_buy_slippage(const string & symbol)
     {
         return NAN;
     }
-
     return stat_[contract].total_b_slippage/stat_[contract].count_slippage;
 }
 
-double data_analyzer_t::get_sell_slippage(const string & symbol)
+double data_analyzer_t::get_sell_slippage(const std::string & symbol)
 {
-    string contract;
+    std::string contract;
     if (symbol_parser_t::has_contract(symbol))
     {
         contract = symbol_parser_t::get_contract(symbol);
@@ -372,6 +354,5 @@ double data_analyzer_t::get_sell_slippage(const string & symbol)
     {
         return NAN;
     }
-
     return stat_[contract].total_s_slippage/stat_[contract].count_slippage;
 }

@@ -20,11 +20,7 @@ namespace ploutus
         class regressionv3_t
         {
         public:
-            regressionv3_t(
-                const std::string & strategy_name,
-                const std::string & tradingday,
-                std::shared_ptr<ploutus::exchange::td_sim_i> td,
-                std::shared_ptr<ploutus::i::sender_i> ss);
+            regressionv3_t(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td, std::shared_ptr<ploutus::i::sender_i> ss);
             regressionv3_t(const regressionv3_t &) = delete;
             regressionv3_t & operator = (const regressionv3_t &) = delete;
             ~regressionv3_t() = default;
@@ -36,8 +32,10 @@ namespace ploutus
             int get_cancel_qty();
             int get_filled_qty();
             double get_slippage();
+
         private:
-            using core_t=pricer::strategy::regression_t;
+            using core_t = pricer::strategy::regression_t;
+
         private:
             std::shared_ptr<ploutus::exchange::td_sim_i> td_;
             std::shared_ptr<core_t> core_;

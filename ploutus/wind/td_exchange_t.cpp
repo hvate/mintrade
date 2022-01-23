@@ -6,23 +6,19 @@
  */
 #include "td_exchange_t.h"
 #include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
-#include <sstream>
 #include <string>
 #include <cmath>
 #include "fiddef.h"
 #include "FixApi_mdb.h"
 #include <iconv.h>
 #include <stdlib.h>
-#include <stdio.h>
 #include <iostream>
 
-using namespace ploutus::exchange::ftdc;
 using namespace wind;
-using namespace std;
+using namespace ploutus::exchange::ftdc;
 
 namespace
 {
-//cancel struct
     struct wind_cancel_t
     {
         int commissonId;
@@ -60,9 +56,7 @@ namespace ploutus
             struct order_traits<wind_order_ex_t>
             {
                 template <typename login_t>
-                static void from_login(
-                    wind_order_ex_t & order,
-                    const login_t &login)
+                static void from_login(wind_order_ex_t & order, const login_t &login)
                 {
                     strcpy(order.userId,login.UserID);
                     strcpy(order.tradePassWd,login.Password);
@@ -73,9 +67,7 @@ namespace ploutus
             struct order_traits<wind_cancel_t>
             {
                 template <typename login_t>
-                static void from_login(
-                    wind_cancel_t & order,
-                    const login_t &login)
+                static void from_login(wind_cancel_t & order, const login_t &login)
                 {
                     strcpy(order.userId,login.UserID);
                     strcpy(order.tradePassWd,login.Password);
@@ -90,7 +82,7 @@ namespace
 {
     struct login_field_t
     {
-        string addr;
+        std::string addr;
         char BrokerID[64];
         char UserID[64];
         char Password[64];
@@ -114,7 +106,7 @@ namespace
         long totalCancelVolume;
         int commissionId;
         long commissionNum;
-        string localId;
+        std::string localId;
     };
 
     struct windOrderCxled
@@ -123,7 +115,7 @@ namespace
         long totalVolume;
         long totalCancelVolume;
         long commissionNum;
-        string localId;
+        std::string localId;
     };
 
     struct trade_t
@@ -147,7 +139,7 @@ namespace
             td_api_t(const std::string & exchange)
             {
                 Fix_Initialize();
-                loginfo = make_shared<login_field_t>();
+                loginfo = std::make_shared<login_field_t>();
                 exchange_ = exchange;
                 conn = 0;
             }
@@ -181,14 +173,14 @@ namespace
             void RegisterSpi(td_spi_t *pSpi);
             void RegisterFront(char *pszFrontAddress)
             {
-                string ip = pszFrontAddress;
-                string port = "";
+                std::string port = "";
+                std::string ip = pszFrontAddress;
                 if (ip.substr(0, 6) == "tcp://")
                 {
                     ip = ip.substr(6);
                 }
                 auto pos = ip.find(':');
-                if (pos != string::npos)
+                if (pos != std::string::npos)
                 {
                     port = ip.substr(pos + 1);
                 }
@@ -197,9 +189,9 @@ namespace
             }
 
             int ReqUserLogin(login_field_t *pReqUserLoginField, int);
-            string get_uid(int cid)
+            std::string get_uid(int cid)
             {
-                unique_lock<mutex> lock(mutex_);
+                std::unique_lock<std::mutex> lock(mutex_);
                 auto it = cid2uid_.find(cid);
                 if (it != cid2uid_.end())
                 {
@@ -208,9 +200,9 @@ namespace
                 return "";
             }
 
-            void set_uid(int cid, string uid)
+            void set_uid(int cid, std::string uid)
             {
-                unique_lock<mutex> lock(mutex_);
+                std::unique_lock<std::mutex> lock(mutex_);
                 cid2uid_[cid] = uid;
             }
 
@@ -219,12 +211,12 @@ namespace
                 return conn;
             }
 
-            string get_exchange()
+            std::string get_exchange()
             {
                 return exchange_;
             }
 
-            shared_ptr<login_field_t> get_loginfo()
+            std::shared_ptr<login_field_t> get_loginfo()
             {
                 return loginfo;
             }
@@ -236,11 +228,11 @@ namespace
  
         private:
             td_spi_t * spi_;
-            shared_ptr<login_field_t> loginfo;
+            std::shared_ptr<login_field_t> loginfo;
             HANDLE_CONN conn;
-            string exchange_;
-            mutex mutex_;
-            map<int,string> cid2uid_;
+            std::string exchange_;
+            std::mutex mutex_;
+            std::map<int,std::string> cid2uid_;
 
             static bool connEvent(HANDLE_CONN conn, long nEvent, void *pRecv)
             {
@@ -255,29 +247,18 @@ namespace
             virtual ~td_spi_t()
             {
             }
-            virtual void OnRspOrderAction(
-                    wind_cancel_t *pInputAction,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
-            virtual void OnRspOrderInsert(
-                    wind_order_ex_t *pInputAction,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
+
+            virtual void OnFrontConnected() = 0;
             virtual void OnRtnTrade(trade_t *pTrade) = 0;
             virtual void OnRtnOrder(order_reject_t *pOrder) = 0;
-            virtual void OnFrontConnected() = 0;
-            virtual void OnRspUserLogin(
-                    loginrsp_field_t *pRspUserLogin,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
+            virtual void OnRspOrderAction(wind_cancel_t *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspOrderInsert(wind_order_ex_t *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
 
             bool OnRtnCommission(HANDLE_CONN conn, HANDLE_SESSION sess, long nSubs)
             {
                 long wth=Fix_GetLong(sess,FID_WTH);
-                string localId = api_->get_uid(wth);
+                std::string localId = api_->get_uid(wth);
                 if (localId == "")
                 {
                     logger_t::verbose("This commission {} is not below this td",wth);
@@ -315,7 +296,7 @@ namespace
             bool OnRtnCommissionDeclare(HANDLE_CONN conn, HANDLE_SESSION sess, long nSubs)
             {
                 long wth=Fix_GetLong(sess,FID_WTH);
-                string localId = api_->get_uid(wth);
+                std::string localId = api_->get_uid(wth);
                 if (localId == "")
                 {
                     logger_t::verbose("This commission {} is not below this td",wth);
@@ -343,7 +324,7 @@ namespace
             bool OnRtnCommissionCancel(HANDLE_CONN conn, HANDLE_SESSION sess, long nSubs)
             {
                 long wth=Fix_GetLong(sess,FID_WTH);
-                string localId = api_->get_uid(wth);
+                std::string localId = api_->get_uid(wth);
                 if (localId == "")
                 {
                     logger_t::verbose("This commission {} is not below this td",wth);
@@ -381,7 +362,7 @@ namespace
 
     };
 
-    string code_convert(char *inbuf)
+    std::string code_convert(char *inbuf)
     {
         iconv_t cd=iconv_open("utf-8","gb2312");
         size_t srcLen=strlen(inbuf);
@@ -392,7 +373,7 @@ namespace
         char* tempOutBuffer = utf_info;
         iconv(cd,&srcStart, (size_t *)&srcLen, &tempOutBuffer, (size_t *)&outLen);
         iconv_close(cd);
-        return string(utf_info);
+        return std::string(utf_info);
     }
 
     void td_api_t::Init()
@@ -423,70 +404,7 @@ namespace
         Fix_SetNode( sess, "172.30.3.92,0c:c4:7a:96:40:80");
         Fix_SetWTFS(sess,"32");
         logger_t::info("[WIND_debug] orderDetail 0");
-        /*
-        Fix_CreateReq( sess, 620002);//620001 represent contract buy or sell
-        Fix_SetString( sess, FID_JYMM, szPwd );
-        Fix_SetString( sess, FID_KHH, pInsertOrderData->userId );//userId==consumerId
-        logger_t::info("[WIND_debug] orderDetail 0.1");
-        int orderCount = 1;
-        Fix_SetLong( sess, FID_COUNT, orderCount);
-        logger_t::info("[WIND_debug] orderDetail 1");
-        char orderDetail[30];
-        char* pt = orderDetail;
-        memset(orderDetail, 0, sizeof(orderDetail));
-        strcpy(pt, exchange_.c_str());
-        logger_t::info("[WIND_debug] orderDetail 2");
-        pt += 2;
-        strcpy(pt, pInsertOrderData->contractId);
-        logger_t::info("[WIND_debug] orderDetail 3 {}.", std::string(orderDetail));
-        // good
-        pt += 6;
-        logger_t::info("[WIND_debug] orderDetail 3.1 ***{}***.", std::string(orderDetail));
-        // good
-        logger_t::info("[WIND_debug] orderDetail 3.2 ***{}***.", std::string(orderDetail));
-        // good
-        logger_t::info("[WIND_debug] orderDetail 3.25 ***{}***.", std::string(to_string(pInsertOrderData->commissionType)));
-        // good
-        std::stringstream wtlb_ss;
-        std::string wtlb_str;
-        wtlb_ss << pInsertOrderData->commissionType;
-        logger_t::info("[WIND_debug] orderDetail 3.3 ***{}***.", std::string(orderDetail));
-        // good
-        //strcpy(wtlb, wtlb_ss.str().c_str());
-        strcpy(pt, wtlb_ss.str().c_str());
-        logger_t::info("[WIND_debug] orderDetail 3.4 ***{}***.", std::string(orderDetail));
-        // good
-        // strcpy(pt, wtlb);
-        logger_t::info("[WIND_debug] orderDetail 4 .");
-        logger_t::info("[WIND_debug] orderDetail 4 {}.", std::string(orderDetail));
-        pt += 1;
-        //char wtjg[9];
-        //sprintf(wtjg, "%f", pInsertOrderData->price);
-        //strcpy(pt, wtjg);
-        std::stringstream wtjg_ss;
-        wtjg_ss << printf("%9.3f", pInsertOrderData->price);
-        strcpy(pt, wtjg_ss.str().c_str());
-        logger_t::info("[WIND_debug] orderDetail 5 {}.", std::string(orderDetail));
-        pt += 9;
-        std::stringstream wtsl_ss;
-        wtsl_ss << printf("%9.3f", pInsertOrderData->volume);
-        strcpy(pt, wtsl_ss.str().c_str());
-        // char wtsl[9];
-        // sprintf(wtsl, "%ld", pInsertOrderData->volume);
-        // strcpy(pt, wtsl);
-        logger_t::info("[WIND_debug] orderDetail 6 {}.", std::string(orderDetail));
-        pt += 9;
-        std::stringstream ddlx_ss;
-        ddlx_ss << pInsertOrderData->orderKind;
-        strcpy(pt, ddlx_ss.str().c_str());
-        //char ddlx[3];
-        //sprintf(ddlx, "%d", pInsertOrderData->orderKind);
-        //strcpy(pt, ddlx);
-        logger_t::info("[WIND_debug] orderDetail 7");
-        Fix_SetString( sess, FID_FJXX, orderDetail);
-        logger_t::info("[WIND_debug] orderDetail 8");
-        logger_t::info("[WIND_debug] orderDetail {}.", std::string(orderDetail));
-        */
+
         // MARK0
         Fix_CreateReq( sess, 620001);//620001 represent contract buy or sell
         Fix_SetString( sess, FID_KHH, pInsertOrderData->userId );//userId==consumerId
@@ -517,7 +435,8 @@ namespace
             Fix_GetErrMsg( sess, out, sizeof(out) );
             long nRetCode=Fix_GetCode(sess);
             long code=Fix_GetLong(sess,FID_CODE);
-            if (commissionId!=0 && nRetCode>0 && code>0)
+
+            if (commissionId != 0 && nRetCode > 0 && code > 0)
             {
                 logger_t::info("[WIND]ReqOrderInsert Succeed: commissionId {} nRetCode{} uId{}",commissionId,nRetCode,pInsertOrderData->uId);
                 pInsertOrderData->commissonId=commissionId;
@@ -528,7 +447,7 @@ namespace
             else
             {
                 pInsertOrderData->commissonId=0;
-                string ret=code_convert(out);
+                std::string ret=code_convert(out);
                 logger_t::info("[WIND]ReqOrderInsert failed {} nRetCode{}, uId {}",ret,nRetCode,pInsertOrderData->uId);
                 rsp_info_t rsp{-1, ""};
                 spi_->OnRspOrderInsert(pInsertOrderData, &rsp, 0, true);
@@ -539,7 +458,7 @@ namespace
             long nRetCode=Fix_GetCode(sess);
             pInsertOrderData->commissonId=0;
             Fix_GetErrMsg( sess, out, sizeof(out) );
-            string ret=code_convert(out);
+            std::string ret=code_convert(out);
             logger_t::info("[WIND] ReqOrderInsert run failed: {} nRetCode {} uId {}",ret,nRetCode,pInsertOrderData->uId);
             rsp_info_t rsp{-1, ""};
             spi_->OnRspOrderInsert(pInsertOrderData, &rsp, 0, true);
@@ -564,18 +483,19 @@ namespace
         Fix_SetLong( sess, FID_WTH, pCancelOrderData->commissonId);
         logger_t::verbose("[WIND]Start to cancel order: commissonId {}",pCancelOrderData->commissonId);
         char message[256];
+
         if(Fix_Run(sess))
         {
-            long cancelCommissionId=Fix_GetLong(sess,FID_WTH);
-            long code=Fix_GetLong(sess,FID_CODE);
-            if (cancelCommissionId!=0 && code>0)
+            long cancelCommissionId = Fix_GetLong(sess,FID_WTH);
+            long code = Fix_GetLong(sess,FID_CODE);
+            if (cancelCommissionId != 0 && code > 0)
             {
                 logger_t::info("[WIND]ReqOrderAction Succeed: cancelCommissionId {}",cancelCommissionId);
             }
             else
             {
                 Fix_GetItem(sess,FID_MESSAGE,message,256);
-                string ret=code_convert(message);
+                std::string ret = code_convert(message);
                 logger_t::info("[WIND]ReqOrderAction failed {}",ret);
                 rsp_info_t rsp{-1, ""};
                 spi_->OnRspOrderAction(nullptr, &rsp, 0, true);
@@ -584,7 +504,7 @@ namespace
         else
         {
             Fix_GetErrMsg( sess, message, 256 );
-            string ret=code_convert(message);
+            std::string ret = code_convert(message);
             logger_t::info("[WIND] ReqOrderAction failed: {} ",ret);
             rsp_info_t rsp{-1, ""};
             spi_->OnRspOrderAction(nullptr, &rsp, 0, true);
@@ -642,13 +562,14 @@ namespace
             {
                 return static_cast<td_spi_t*>(pData)->OnRtnCommissionCancel(conn,sess,nSubs);
             };
-            lSubscibe = Fix_MDBSubscibeByCustomer(
-                    conn, 100066, (void *)cancel_func, (void *)spi_, loginfo->UserID, loginfo->Password);
-            if(lSubscibe<=0)
+
+            lSubscibe = Fix_MDBSubscibeByCustomer(conn, 100066, (void *)cancel_func, (void *)spi_, loginfo->UserID, loginfo->Password);
+            if(lSubscibe <= 0)
             {
                 logger_t::erro("[WIND] Commison cancel message callback register failed");
             }
-            else {
+            else 
+            {
                 logger_t::info("[WIND] Commison cancel message callback register succeed");
             }
         }
@@ -656,6 +577,7 @@ namespace
         {
             logger_t::info("[WIND] TD login failed");
         }
+
         rsp_info_t rsp { conn > 0 ? 0 : -1, "" };
         loginrsp_field_t loginrsp{};
         logger_t::verbose("[WIND] TD login action done");
@@ -663,49 +585,21 @@ namespace
         return 0;
     }
 
-    typedef td_exchange_imp_t<
-        td_api_t,
-        td_spi_t,
-        login_field_t,
-        loginrsp_field_t,
-        wind_order_ex_t,
-        wind_cancel_t,
-        order_reject_t,
-        trade_t,
-        rsp_info_t> _imp_t;
+    typedef td_exchange_imp_t<td_api_t, td_spi_t, login_field_t, loginrsp_field_t, wind_order_ex_t, wind_cancel_t, order_reject_t, trade_t, rsp_info_t> _imp_t;
     }
 
     class td_exchange_t::exchange_imp_t : private _imp_t
     {
         public:
-            exchange_imp_t(
-                const string & ip,
-                const string & broker,
-                const string & user,
-                const string & password,
-                const string & exchange,
-                const string & stockAccount)
-                :_imp_t(
-                    ip,
-                    broker,
-                    user,
-                    password,
-                    int(0),
-                    [exchange]()
-                    {
-                        return new td_api_t(exchange);
-                    },
-                    false),
-                    stockAccount_(stockAccount)
+            exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& stockAccount)
+                : _imp_t(ip, broker, user, password, int(0), [exchange](){return new td_api_t(exchange); }, false), stockAccount_(stockAccount)
             {
             }
             using _imp_t::send;
             using _imp_t::run;
 
         private:
-            virtual string do_query_action(
-                    query_order_t & query,
-                    td_api_t *api) override final
+            virtual std::string do_query_action(query_order_t & query, td_api_t *api) override final
             {
                 if(query.kind() == query_order_t::POSITION)
                 {
@@ -725,8 +619,8 @@ namespace
                     Fix_CreateReq(sess, 630004);//630004 investor position query
                     Fix_SetString(sess, FID_KHH, api->get_loginfo()->UserID);
                     Fix_SetString(sess, FID_JYMM, szPwd);
-                    logger_t::info("[WIND_debug] KHH {} JYMM {} ",
-                           api->get_loginfo()->UserID, api->get_loginfo()->Password);
+                    logger_t::info("[WIND_debug] KHH {} JYMM {} ", api->get_loginfo()->UserID, api->get_loginfo()->Password);
+
                     if(Fix_Run(sess))
                     {
                         logger_t::info("[WIND_debug] position query started");
@@ -735,7 +629,7 @@ namespace
                             auto bid = position_data->add_info();
                             char char_buf[512];
                             Fix_GetItem(sess, FID_ZQDM, char_buf, sizeof(char_buf), i);
-                            string contractID(char_buf);
+                            std::string contractID(char_buf);
                             bid->set_contract(contractID);
                             long ydposition = Fix_GetLong(sess, FID_KMCSL, i); // 可卖出数量
                             bid->set_ydposition(ydposition);
@@ -745,15 +639,11 @@ namespace
                             bid->set_opencost(opencost);
                             long todayposition = Fix_GetLong(sess, FID_JCCL, i);
                             bid->set_todayposition(todayposition);
-
-                            logger_t::info("[WIND_debug] contract {} ydposition {} "
-                                    "positioncost {} opencost {} todayposition {}",
-                                    contractID, ydposition, positioncost, opencost, todayposition);
-
+                            logger_t::info("[WIND_debug] contract {} ydposition {} positioncost {} opencost {} todayposition {}", contractID, ydposition, positioncost, opencost, todayposition);
                         }
                         logger_t::info("[WIND_debug] position query finished");
                     }
-                    shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+                    std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
                     q->type = query_result_impt_t::POSITION;
                     q->position = position_data;
                     q->id = "WINDPOSITION";
@@ -779,8 +669,8 @@ namespace
                     Fix_CreateReq(sess, 630005);
                     Fix_SetString(sess, FID_KHH, api->get_loginfo()->UserID);
                     Fix_SetString(sess, FID_JYMM, szPwd);
-                    logger_t::info("[WIND_debug] KHH {} JYMM {} ",
-                           api->get_loginfo()->UserID, api->get_loginfo()->Password);
+                    logger_t::info("[WIND_debug] KHH {} JYMM {} ", api->get_loginfo()->UserID, api->get_loginfo()->Password);
+
                     if(Fix_Run(sess))
                     {
                         int result_count = Fix_GetCount(sess);
@@ -790,7 +680,7 @@ namespace
                             auto result = placeorder_data->add_info();
                             char char_buf[512];
                             Fix_GetItem(sess, FID_ZQDM, char_buf, sizeof(char_buf), i);
-                            string contractID(char_buf);
+                            std::string contractID(char_buf);
                             result->set_contract(contractID);
                             long orderNum = Fix_GetLong(sess, FID_WTSL, i); // 委托数量
                             //result->set_ordernum(orderNum);
@@ -801,9 +691,7 @@ namespace
                             double dealCost = Fix_GetDouble(sess, FID_CJJG, i); // 成交价格
                             //result->set_dealcost(dealCost);
 
-                            logger_t::info("[WIND_debug] contract {} orderNum {} "
-                                    "orderCost {} dealNum {} dealCost {}",
-                                    contractID, orderNum, orderCost, dealNum, dealCost);
+                            logger_t::info("[WIND_debug] contract {} orderNum {} orderCost {} dealNum {} dealCost {}", contractID, orderNum, orderCost, dealNum, dealCost);
                         }
                         logger_t::info("[WIND_debug] order placement query finished");
                     }
@@ -828,8 +716,8 @@ namespace
                     Fix_CreateReq(sess, 630002);
                     Fix_SetString(sess, FID_KHH, api->get_loginfo()->UserID);
                     Fix_SetString(sess, FID_JYMM, szPwd);
-                    logger_t::info("[WIND_debug] KHH {} JYMM {} ",
-                           api->get_loginfo()->UserID, api->get_loginfo()->Password);
+                    logger_t::info("[WIND_debug] KHH {} JYMM {} ", api->get_loginfo()->UserID, api->get_loginfo()->Password);
+
                     if(Fix_Run(sess))
                     {
                         int result_count = Fix_GetCount(sess);
@@ -843,10 +731,7 @@ namespace
                             bid->set_frozoncapital(frozonCap);
                             double mktval = Fix_GetDouble(sess, FID_ZQSZ, i); // 证券市值
                             bid->set_marketvalue(mktval);
-                            logger_t::info("[WIND_debug] "
-                                    "availableCapital {} frozonCapital {} marketValue {}",
-                                    availCap, frozonCap, mktval);
-
+                            logger_t::info("[WIND_debug] availableCapital {} frozonCapital {} marketValue {}", availCap, frozonCap, mktval);
                         }
                         logger_t::info("[WIND_debug] customer capital query finished");
                     }
@@ -858,10 +743,7 @@ namespace
                 }
             } 
 
-            virtual void do_query_action_with_id(
-                    query_order_t & query,
-                    td_api_t *api, 
-                    int query_id) override final
+            virtual void do_query_action_with_id(query_order_t & query, td_api_t *api, int query_id) override final
             {
                 logger_t::verbose("[WIND_debug] query_id = {} ", query_id);
                 if(query.kind() == query_order_t::POSITION)
@@ -882,8 +764,8 @@ namespace
                     Fix_CreateReq(sess, 630004);//630004 investor position query
                     Fix_SetString(sess, FID_KHH, api->get_loginfo()->UserID);
                     Fix_SetString(sess, FID_JYMM, szPwd);
-                    logger_t::info("[WIND_debug] KHH {} JYMM {} ",
-                           api->get_loginfo()->UserID, api->get_loginfo()->Password);
+                    logger_t::info("[WIND_debug] KHH {} JYMM {} ", api->get_loginfo()->UserID, api->get_loginfo()->Password);
+
                     if(Fix_Run(sess))
                     {
                         logger_t::verbose("[WIND_debug] position query started");
@@ -892,7 +774,7 @@ namespace
                             auto bid = position_data->add_info();
                             char char_buf[512];
                             Fix_GetItem(sess, FID_ZQDM, char_buf, sizeof(char_buf), i);
-                            string contractID(char_buf);
+                            std::string contractID(char_buf);
                             bid->set_contract(contractID);
                             long ydposition = Fix_GetLong(sess, FID_KMCSL, i); // 可卖出数量
                             bid->set_ydposition(ydposition);
@@ -902,18 +784,15 @@ namespace
                             bid->set_opencost(opencost);
                             long todayposition = Fix_GetLong(sess, FID_JCCL, i);
                             bid->set_todayposition(todayposition);
-
-                            logger_t::info("[WIND_debug] contract {} ydposition {} "
-                                    "positioncost {} opencost {} todayposition {}",
-                                    contractID, ydposition, positioncost, opencost, todayposition);
+                            logger_t::info("[WIND_debug] contract {} ydposition {} positioncost {} opencost {} todayposition {}", contractID, ydposition, positioncost, opencost, todayposition);
 
                         }
                         logger_t::verbose("[WIND_debug] position query finished");
                     }
-                    shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+                    std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
                     q->type = query_result_impt_t::POSITION;
                     q->position = position_data;
-                    q->id = to_string(query_id);
+                    q->id = std::to_string(query_id);
                     OnRtnQueryResult(q);
                 }
                 else if(query.kind() == query_order_t::PLACEORDER)
@@ -946,10 +825,10 @@ namespace
                             auto result = placeorder_data->add_info();
                             char char_buf[512];
                             Fix_GetItem(sess, FID_ZQDM, char_buf, sizeof(char_buf), i);
-                            string contractID(char_buf);
+                            std::string contractID(char_buf);
                             result->set_contract(contractID);
                             long exchange_id = Fix_GetLong(sess,FID_WTH, i);
-                            result->set_exchange_id(to_string(exchange_id));
+                            result->set_exchange_id(std::to_string(exchange_id));
                             long orderNum = Fix_GetLong(sess, FID_WTSL, i); // 委托数量
                             result->set_target_vo(orderNum);
                             double orderCost = Fix_GetDouble(sess, FID_WTJG, i); // 委托价格
@@ -963,23 +842,23 @@ namespace
                             double dealCost = Fix_GetDouble(sess, FID_CJJG, i); // 成交价格
                             result->set_avg_filled_px(dealCost);
                             auto orderStatus = Fix_GetLong(sess, FID_SBJG, i);
-                            if (orderStatus != 6 && orderStatus != 7 && orderStatus != 8) {
+                            if (orderStatus != 6 && orderStatus != 7 && orderStatus != 8) 
+                            {
                                 result->set_done(false);
                             }
-                            else {
+                            else 
+                            {
                                 result->set_done(true);
                             }
-                            logger_t::info("[WIND_debug] contract {} orderNum {} "
-                                    "orderCost {} dealNum {} dealCost {}",
-                                    contractID, orderNum, orderCost, dealNum, dealCost);
+                            logger_t::info("[WIND_debug] contract {} orderNum {} orderCost {} dealNum {} dealCost {}", contractID, orderNum, orderCost, dealNum, dealCost);
 
                         }
                         logger_t::verbose("[WIND_debug] order placement query finished");
                     }
-                    shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+                    std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
                     q->type = query_result_impt_t::PLACEORDER;
                     q->placeorder = placeorder_data;
-                    q->id = to_string(query_id);
+                    q->id = std::to_string(query_id);
                     OnRtnQueryResult(q);
                 }
                 else if(query.kind() == query_order_t::CUSTOMERCAPITAL)
@@ -1016,19 +895,17 @@ namespace
                             bid->set_frozoncapital(frozonCap);
                             double mktval = Fix_GetDouble(sess, FID_ZQSZ, i); // 证券市值
                             bid->set_marketvalue(mktval);
-                            logger_t::info("[WIND_debug] "
-                                    "availableCapital {} frozonCapital {} marketValue {}",
-                                    availCap, frozonCap, mktval);
+                            logger_t::info("[WIND_debug] availableCapital {} frozonCapital {} marketValue {}", availCap, frozonCap, mktval);
                             char account[512];
                             Fix_GetItem(sess, FID_ZJZH, account, sizeof(account), i);
-                            logger_t::info("[WIND_debug] account {}", string(account));
+                            logger_t::info("[WIND_debug] account {}", std::string(account));
                         }
                         logger_t::verbose("[WIND_debug] customer capital query finished");
                     }
-                    shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+                    std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
                     q->type = query_result_impt_t::CUSTOMERCAPITAL;
                     q->customercapital = customercapital_data;
-                    q->id = to_string(query_id);
+                    q->id = std::to_string(query_id);
                     OnRtnQueryResult(q);
                 }
                 else
@@ -1037,19 +914,20 @@ namespace
                 }
             } 
 
-            virtual void do_money_trans_action(
-                        money_transfer_t & money_trans_order,
-                        td_api_t *api) override final
+            virtual void do_money_trans_action(money_transfer_t & money_trans_order, td_api_t *api) override final
             {
                 logger_t::info("[WIND_debug] currency_kind = {} ", money_trans_order.currency());
                 logger_t::info("[WIND_debug] account = {} ", money_trans_order.account());
                 logger_t::info("[WIND_debug] amount = {} ", money_trans_order.amount());
-                if (money_trans_order.is_trans_in()) {
+                if (money_trans_order.is_trans_in()) 
+                {
                     logger_t::info("[WIND_debug] transfer IN");
                 }
-                else {
+                else 
+                {
                     logger_t::info("[WIND_debug] transfer OUT");
                 }
+
                 if (api->get_conn() == 0)
                 {
                     return;
@@ -1062,10 +940,12 @@ namespace
                 sess = Fix_AllocateSession(api->get_conn());
                 Fix_SetNode(sess, "172.30.3.92,0c:c4:7a:96:40:80");
                 Fix_SetWTFS(sess,"32");
-                if (money_trans_order.is_trans_in()) {
+                if (money_trans_order.is_trans_in()) 
+                {
                     Fix_CreateReq(sess, 610403);//610403 money IN
                 }
-                else {
+                else 
+                {
                     Fix_CreateReq(sess, 610404);//610404 money OUT
                 }
                 Fix_SetString(sess, FID_KHH, api->get_loginfo()->UserID);
@@ -1073,30 +953,25 @@ namespace
                 Fix_SetString(sess, FID_BZ, money_trans_order.currency().c_str());
                 Fix_SetString(sess, FID_ZJZH, money_trans_order.account().c_str());
                 Fix_SetDouble(sess, FID_FSJE, money_trans_order.amount());
-                logger_t::info("[WIND_debug] KHH {} JYMM {} ",
-                       api->get_loginfo()->UserID, api->get_loginfo()->Password);
+                logger_t::info("[WIND_debug] KHH {} JYMM {} ", api->get_loginfo()->UserID, api->get_loginfo()->Password);
                 logger_t::info("[WIND_debug] money transfer started");
+
                 if(Fix_Run(sess))
                 {
                     int rslt_code = Fix_GetLong(sess, FID_CODE);
                     char message_buf[512];
                     Fix_GetItem(sess, FID_MESSAGE, message_buf, sizeof(message_buf));
-                    logger_t::info("[WIND_debug] code {} message {}", rslt_code, string(message_buf));
-
+                    logger_t::info("[WIND_debug] code {} message {}", rslt_code, std::string(message_buf));
                     int serial_num = Fix_GetLong(sess, FID_LSH);
                     double accountCapital = Fix_GetDouble(sess, FID_ZHYE); // 账户余额
                     double availableCapital= Fix_GetDouble(sess, FID_KYZJ); // 可用资金
                     double tPlus2Capital= Fix_GetDouble(sess, FID_T2KYZJ); // T+2可用资金
-                    logger_t::info("[WIND_debug] serial_num {} accountCapital {} "
-                                    "availableCapital {} tPlus2Capital {}",
-                                    serial_num, accountCapital, availableCapital, tPlus2Capital);
+                    logger_t::info("[WIND_debug] serial_num {} accountCapital {} availableCapital {} tPlus2Capital {}", serial_num, accountCapital, availableCapital, tPlus2Capital);
                 }
                 logger_t::info("[WIND_debug] money transfer finished");
             }
 
-            virtual void do_batch_place_order_action(
-                        std::vector<shared_ptr<wind_order_ex_t>> order_list,
-                        td_api_t *api) override final
+            virtual void do_batch_place_order_action(std::vector<std::shared_ptr<wind_order_ex_t>> order_list, td_api_t *api) override final
             {
                 if (order_list.empty()) 
                 {
@@ -1181,9 +1056,7 @@ namespace
                     pt += 3;
                     logger_t::info("[WIND_debug] orderDetail 7 {}.", std::string(orderDetail));
 
-                    logger_t::verbose("[WIND]Start to order: contractId, commission price, commission volume, "
-                        ": {} {} {}",order->contractId,order->price,
-                        order->volume);
+                    logger_t::verbose("[WIND]Start to order: contractId, commission price, commission volume, : {} {} {}",order->contractId,order->price, order->volume);
                 } // for (int i = 0; ...
 
                 Fix_SetString( sess, FID_FJXX, orderDetail);
@@ -1196,8 +1069,8 @@ namespace
                     long nRetCode=Fix_GetCode(sess);
                     char message_buf[255];
                     Fix_GetItem(sess, FID_MESSAGE, message_buf, sizeof(message_buf));
-                    logger_t::info("[WIND_debug] code {} message {}", rslt_code, string(message_buf));
-                    std::cout << "[WIND_debug] " << rslt_code << " " << string(message_buf) << std::endl;
+                    logger_t::info("[WIND_debug] code {} message {}", rslt_code, std::string(message_buf));
+                    std::cout << "[WIND_debug] " << rslt_code << " " << std::string(message_buf) << std::endl;
                     char commissionId_char[1000];
                     Fix_GetItem(sess, FID_EN_WTH, commissionId_char, sizeof(commissionId_char));
                     std::cout << "[WIND_DEGUG] commissionID_char = " << commissionId_char << std::endl;
@@ -1208,9 +1081,7 @@ namespace
                     int commissionCount = Fix_GetLong(sess, FID_MEMCOUNT); // 总笔数
                     int succComissionCount= Fix_GetDouble(sess, FID_COUNT); // 成功笔数
                     int failCommissionCount = Fix_GetDouble(sess, FID_ROWCOUNT); // 失败笔数
-                    logger_t::info("[WIND_debug] commissionID {} total commisison count {} success {} "
-                                    "fail {}",
-                                    commissionId_char, commissionCount, succComissionCount, failCommissionCount);
+                    logger_t::info("[WIND_debug] commissionID {} total commisison count {} success {} fail {}", commissionId_char, commissionCount, succComissionCount, failCommissionCount);
                     std::stringstream ss(commissionId_char);
                     std::string item;
                     std::vector<std::string> tokens;
@@ -1263,7 +1134,7 @@ namespace
                         else
                         {
                             order->commissonId=0;
-                            string ret=code_convert(out);
+                            std::string ret=code_convert(out);
                             logger_t::info("[WIND]ReqOrderInsert failed {} nRetCode{}, uId {}",ret,nRetCode,order->uId);
                             rsp_info_t rsp{-1, ""};
                             api->get_spi()->OnRspOrderInsert(order.get(), &rsp, 0, true);
@@ -1278,17 +1149,12 @@ namespace
                 Fix_ReleaseSession(sess);
             }
 
-            virtual void do_proto2td_action(
-                const loginrsp_field_t & login,
-                const cancel_order_t & from,
-                wind_cancel_t &to) override final
+            virtual void do_proto2td_action(const loginrsp_field_t & login, const cancel_order_t & from, wind_cancel_t &to) override final
             {
                 to.commissonId = stoi(from.exchange_id());
             }
 
-            virtual string do_proto2td_order(
-                const place_order_t & from,
-                wind_order_ex_t & to) override final
+            virtual std::string do_proto2td_order(const place_order_t & from, wind_order_ex_t & to) override final
             {
                 const int BUY = 1;
                 const int SELL = 2;
@@ -1313,44 +1179,35 @@ namespace
                 {
                     to.logicalId = -1;
                 }
-                ostringstream oss;
+                std::ostringstream oss;
                 oss << std::hex << calendar_time_t::local_time().nano_since_epoch();
                 strcpy(to.uId, oss.str().c_str());
                 return oss.str();
             }
 
-            virtual string do_get_exch_order_id(
-                const order_reject_t & order) override final
+            virtual std::string do_get_exch_order_id(const order_reject_t & order) override final
             {
                 return "";
             }
         
-            virtual string do_get_td_place_id(
-                const wind_order_ex_t & order) override final
+            virtual std::string do_get_td_place_id(const wind_order_ex_t & order) override final
             {
-                return string(order.uId);
+                return std::string(order.uId);
             }
 
-            virtual string do_get_td_trade_id(
-                const trade_t & trade) override final
+            virtual std::string do_get_td_trade_id(const trade_t & trade) override final
             {
-                return trade.type == trade_t::EXE
-                    ? trade.exe->localId
-                    : trade.cxl->localId;
+                return trade.type == trade_t::EXE ? trade.exe->localId : trade.cxl->localId;
             }
 
-            virtual string do_get_td_order_id(
-                const order_reject_t & order) override final
+            virtual std::string do_get_td_order_id(const order_reject_t & order) override final
             {
                 return "";
             }
 
-            virtual bool do_td2proto_result(
-                const wind_order_ex_t & order,
-                const rsp_info_t & resp,
-                order_result_t & result) override final
+            virtual bool do_td2proto_result(const wind_order_ex_t & order, const rsp_info_t & resp, order_result_t & result) override final
             {
-                result.set_exchange_id(to_string(order.commissonId));
+                result.set_exchange_id(std::to_string(order.commissonId));
                 /*
                 if (resp.ErrorID!=0)
                 {
@@ -1361,9 +1218,7 @@ namespace
                 return true;
             }
 
-            virtual bool do_td2proto_result(
-                const trade_t & trade,
-                order_result_t & result) override final
+            virtual bool do_td2proto_result(const trade_t & trade, order_result_t & result) override final
             {
                 if(result.done())
                 {
@@ -1422,34 +1277,27 @@ namespace
                 return true;
             }
 
-            virtual bool do_td2proto_result(
-                const order_reject_t & order,
-                order_result_t & result) override final
+            virtual bool do_td2proto_result(const order_reject_t & order, order_result_t & result) override final
             {
                 result.set_status(order_result_t::REJECT);
                 result.set_done(true);
                 return true;
             }
+
     private:
-        string stockAccount_;
-        shared_ptr<query_position_t> position_data;  
-        shared_ptr<query_placeorder_t> placeorder_data;  
-        shared_ptr<query_customercapital_t> customercapital_data;  
+        std::string stockAccount_;
+        std::shared_ptr<query_position_t> position_data;  
+        std::shared_ptr<query_placeorder_t> placeorder_data;  
+        std::shared_ptr<query_customercapital_t> customercapital_data;  
     };
 
-void td_exchange_t::send(msg_t & req, shared_ptr<receptor_i> receptor)
+void td_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> receptor)
 {
     return impl_->send(req, receptor);
 }
 
-td_exchange_t::td_exchange_t(
-    const string & ip,
-    const string & broker,
-    const string & user,
-    const string & password,
-    const string & exchange,
-    const string & stockAccount):
-    impl_(new exchange_imp_t(ip, broker, user, password, exchange,stockAccount))
+td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& stockAccount)
+    : impl_(new exchange_imp_t(ip, broker, user, password, exchange,stockAccount))
 {
     impl_->run();
 }

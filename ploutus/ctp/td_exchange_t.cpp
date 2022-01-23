@@ -17,8 +17,8 @@
 #include <cstring>
 
 
-using namespace ploutus::exchange::ftdc;
 using namespace ctp;
+using namespace ploutus::exchange::ftdc;
 
 
 namespace
@@ -86,9 +86,7 @@ public:
 
     virtual void OnFrontConnected() override final
     {
-        logger_t::info(
-            "{} penetrate testing CTP Server is connected - login (broker & user): {} & {}",
-            _TDLOG, login_.BrokerID, login_.UserID);
+        logger_t::info("{} penetrate testing CTP Server is connected - login (broker & user): {} & {}", _TDLOG, login_.BrokerID, login_.UserID);
         static const char *version = phost_->GetApiVersion();
         std::cout << "------当前版本号 ：" << version << " ------" << std::endl;
         ReqAuthenticate();
@@ -96,8 +94,7 @@ public:
 
     virtual void OnFrontDisconnected(int nReason) override final
     {
-        logger_t::warn("{} CTP Server disconnected - login (broker & user): {} & {} - reason: {}",
-            _TDLOG, login_.BrokerID, login_.UserID, nReason);
+        logger_t::warn("{} CTP Server disconnected - login (broker & user): {} & {} - reason: {}", _TDLOG, login_.BrokerID, login_.UserID, nReason);
         std::cout << "ctp server disconnected, reason: " << nReason << std::endl;
     }
 
@@ -131,9 +128,7 @@ public:
         std::cout << "OnRspAuthenticate" << std::endl;
         if (pRspInfo != NULL && pRspInfo->ErrorID == 0)
         {
-            printf("Authenticaion succeed, ErrorID=0x%04x, ErrMsg=%s\n\n",
-                    pRspInfo->ErrorID,
-                    pRspInfo->ErrorMsg);
+            printf("Authenticaion succeed, ErrorID=0x%04x, ErrMsg=%s\n\n", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
             set_loginreq_field(login_);
             phost_->ReqUserLogin(&login_, request_id_++);
         }

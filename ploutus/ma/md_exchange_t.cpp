@@ -7,20 +7,15 @@
 #include "md_exchange_t.h"
 #include "maCliMktData.h"
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
-#include <string>
-#include <cstring>
-#include <atomic>
-#include <mutex>
+
 #include <map>
+#include <mutex>
+#include <atomic>
+#include <string.h>
 
 using namespace ma;
 using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::msg_t;
-using std::string;
-using std::map;
-using std::mutex;
-using std::unique_lock;
-using std::to_string;
 
 USE_NAMESPACE_MACLI
 
@@ -66,17 +61,17 @@ namespace
     class md_api_t
     {
        public:
-          md_api_t(const string & location)
-             : phost_(new CCliMktDataApi()),
-             location_{location},
-             req_id_(0)
+          md_api_t(const std::string & location)
+             : phost_(new CCliMktDataApi()), location_{location}, req_id_(0)
           {
           }
+
           ~md_api_t()
           {
              phost_->Exit();
              delete phost_;
           }
+
           int SubscribeMarketData(char *ppInstrumentID[], int nCount)
           {
               for (int i = 0; i < nCount; ++i)
@@ -97,15 +92,17 @@ namespace
           {
               delete this;
           }
+
           void Init()
           {
               phost_->Init();
           }
+
           void RegisterFront(char *pszFrontAddress)
           {
-              string address(pszFrontAddress);
+              std::string address(pszFrontAddress);
               auto pos = address.find(':');
-              assert(pos != string::npos);
+              assert(pos != std::string::npos);
               auto port_str = address.substr(pos + 1);
               address = address.substr(0, pos);
               auto port = atoi(port_str.c_str());
@@ -113,25 +110,26 @@ namespace
           }
           void RegisterSpi(md_spi_t *pSpi);
           int ReqUserLogin(login_field_t *, int);
+
     private:
         CCliMktDataApi * phost_ = nullptr;
         md_spi_t * spi_ = nullptr;
-        string location_;
+        std::string location_;
         std::atomic<long> req_id_;
     };
 
     class md_spi_t : public CCliMktDataSpi
     {
     public:
-        void del_sn(const string & contract)
+        void del_sn(const std::string & contract)
         {
-            unique_lock<mutex> lock{mutex_};
+            std::unique_lock<std::mutex> lock{mutex_};
             contract2sn_.erase(contract);
         }
 
-        int64_t get_sn(const string & contract) const
+        int64_t get_sn(const std::string & contract) const
         {
-            unique_lock<mutex> lock{mutex_};
+            std::unique_lock<std::mutex> lock{mutex_};
             auto it = contract2sn_.find(contract);
             if (it != contract2sn_.end())
             {
@@ -214,8 +212,8 @@ namespace
         }
 
     private:
-        map<string, int64_t> contract2sn_;
-        mutable mutex mutex_;
+        std::map<std::string, int64_t> contract2sn_;
+        mutable std::mutex mutex_;
     };
 
     void md_api_t::RegisterSpi(md_spi_t *pSpi)

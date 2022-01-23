@@ -6,23 +6,20 @@
  */
 #include "md_exchange_t.h"
 #include "guava_quote.h"
-#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
-#include "ploutus/time/calendar_time_t.h"
-#include <string>
-#include <thread>
-#include <atomic>
-#include <cassert>
-#include <map>
 
-#include "../ploutus/log/logger_t.h"
+#include <ploutus/log/logger_t.h>
+#include "ploutus/time/calendar_time_t.h"
+#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
+
+#include <map>
+#include <assert.h>
+
 
 using namespace gva;
 using namespace ploutus::exchange::ftdc;
 using ploutus::time::calendar_time_t;
-
-using ploutus::protobuf::msg_t;
-
 using ploutus::log::logger_t;
+using ploutus::protobuf::msg_t;
 
 namespace ploutus
 {
@@ -92,27 +89,6 @@ namespace
 
             virtual void on_receive_nomal(guava_udp_normal * data) final
             {
-                /*
-                logger_t::verbose("m_seq {} exchange_id {} channel_id {} symbol {} "
-                                  "update_time {} millisecond {} quote_flag {} "
-                                  "last_px {} total_value {} dd_pos {} "
-                                  "bp {} bv {} ap {} av {} ",
-                                  data->m_sequence,
-                                  (int)(data->m_exchange_id),
-                                  (int)(data->m_channel_id),
-                                  string(data->InstrumentID, data->InstrumentID+8),
-                                  string(data->UpdateTime, data->UpdateTime+9),
-                                  data->UpdateMillisec,
-                                  (int)(data->m_quote_flag),
-                                  data->LastPrice,
-                                  data->Volume,
-                                  data->Turnover,
-                                  data->OpenInterest,
-                                  data->BidPrice1,
-                                  data->BidVolume1,
-                                  data->AskPrice1,
-                                  data->AskVolume1);
-                */
                 OnRtnDepthMarketData(data);
             }
     };
@@ -143,7 +119,7 @@ namespace
                 spi_ = spi;
             }
 
-            static void _str2ipport(char * ipstr, std::string & ip, uint16_t & port, const std::string & default_ip, const uint16_t & default_port)
+            static void _str2ipport(char * ipstr, std::string& ip, uint16_t& port, const std::string& default_ip, const uint16_t& default_port)
             {
                 ip = ipstr;
                 if (ip.substr(0, 6) == "udp://")
@@ -154,6 +130,7 @@ namespace
                 {
                     ip = default_ip;
                 }
+
                 port = default_port;
                 auto pos = ip.find(':');
                 if (pos != std::string::npos)
@@ -315,7 +292,7 @@ namespace
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
 public:
-	exchange_imp_t(const std::string & ip, const std::string & user, const size_t & threads)
+	exchange_imp_t(const std::string& ip, const std::string& user, const size_t& threads)
         : _imp_t(ip, user, threads)
 	{
 	}
@@ -328,7 +305,7 @@ void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
     return impl_->send(req, recptor);
 }
 
-md_exchange_t::md_exchange_t(const std::string & ip, const std::string & user, const size_t & threads)
+md_exchange_t::md_exchange_t(const std::string& ip, const std::string& user, const size_t& threads)
     : impl_(new exchange_imp_t(ip, user, threads))
 {
 }

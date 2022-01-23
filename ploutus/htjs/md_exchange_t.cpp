@@ -5,10 +5,10 @@
 #include "md_exchange_t.h"
 #include "UDP_RECV_SH.h"
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
-#include <string>
+
 #include <thread>
 #include <atomic>
-#include <cassert>
+#include <assert.h>
 
 using namespace htjs;
 using namespace ploutus::exchange::ftdc;

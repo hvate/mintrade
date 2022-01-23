@@ -30,14 +30,17 @@ namespace ploutus
                 uint64_t as_uint(size_t col) const;
                 std::string as_string(size_t col) const;
                 operator bool() const;
+
             private:
                 std::vector<std::string> columns_;
                 bool valid_;
             };
+
         public:
             csv_t(const boost::filesystem::path & dir);
             csv_t(const std::string & str);
             row_t next_row();
+
         private:
             std::shared_ptr<std::istream> ifs_;
         };

@@ -13,25 +13,15 @@
 #include "../log/logger_t.h"
 
 using namespace ploutus::bridge;
-using ploutus::time::calendar_time_t;
-using ploutus::exchange::td_sim_i;
 using ploutus::i::sender_i;
-using ploutus::trade::trade_server_t;
-using std::string;
-
 using ploutus::log::logger_t;
+using ploutus::exchange::td_sim_i;
+using ploutus::time::calendar_time_t;
+using ploutus::trade::trade_server_t;
 
-regressionv3_t::regressionv3_t(
-    const std::string & strategy_name,
-    const std::string & tradingday,
-    std::shared_ptr<ploutus::exchange::td_sim_i> td,
-    std::shared_ptr<ploutus::i::sender_i> ss):
-    td_(td),
-    core_(core_t::new_strategy(
-                strategy_name,
-                tradingday, 
-                trade_server_t::new_trade_server(td, true),
-                ss))
+regressionv3_t::regressionv3_t(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td, std::shared_ptr<ploutus::i::sender_i> ss)
+    : td_(td),
+      core_(core_t::new_strategy(strategy_name, tradingday, trade_server_t::new_trade_server(td, true), ss))
 {
     logger_t::verbose("bridge regression_v3 load strategy {} ", strategy_name);
     core_->start();
