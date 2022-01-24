@@ -19,15 +19,10 @@ namespace ploutus
         class td_rander_t : public i::sender_i
         {
             public:
-                td_rander_t(
-                        unsigned int seed = 0,
-                        double pass = 1);
-
+                td_rander_t(unsigned int seed = 0, double pass = 1);
                 ~td_rander_t();
+                virtual void send(protobuf::msg_t & req, std::shared_ptr<i::receptor_i> receptor) override final;
 
-                virtual void send(
-                        protobuf::msg_t & req,
-                        std::shared_ptr<i::receptor_i> receptor) override final;
             private:
                 std::default_random_engine engine_;
                 std::uniform_real_distribution<> dist_;

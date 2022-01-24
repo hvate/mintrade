@@ -4,19 +4,23 @@
  */
 
 #include "td_market_t.h"
-#include "../time/calendar_time_t.h"
 #include "../log/logger_t.h"
+#include "../time/calendar_time_t.h"
+#include "../utils/symbol_parser_t.h"
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
-#include "../utils/symbol_parser_t.h"
 
-#include <iostream>
+#include <math.h>
+#include <memory>
 #include <algorithm>
-#include <cmath>
 
 using namespace ploutus::exchange;
 using ploutus::log::logger_t;
+using ploutus::os::ifstream;
+using ploutus::i::receptor_i;
 using ploutus::time::calendar_time_t;
+using ploutus::utils::symbol_parser_t;
+
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::subscription_t;
@@ -25,22 +29,11 @@ using ploutus::protobuf::unsubscription_t;
 using ploutus::protobuf::unsubscription_result_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::place_order_t;
-using ploutus::i::receptor_i;
-using ploutus::os::ifstream;
-using ploutus::utils::symbol_parser_t;
-
-using std::shared_ptr;
-using std::make_shared;
-using std::string;
-using std::queue;
 
 static const char * const _LOG = "[td_market_t]: ";
 
-td_market_t::td_market_t(
-    std::shared_ptr<ploutus::i::sender_i> md_server,
-    double slippage_in_tick):
-    td_sim_i(md_server),
-    slippage_in_tick_(slippage_in_tick)
+td_market_t::td_market_t(std::shared_ptr<ploutus::i::sender_i> md_server, double slippage_in_tick)
+    : td_sim_i(md_server), slippage_in_tick_(slippage_in_tick)
 {
 }
 
@@ -64,21 +57,18 @@ bool td_market_t::reset()
 {
     for (const auto &it : filled_order_)
     {
-        logger_t::verbose("{} reset stat for contract {}",
-                          _LOG, it.first);
+        logger_t::verbose("{} reset stat for contract {}",_LOG, it.first);
         reset_stat(it.first);
     }
     return false;
 }
 
-void td_market_t::send(msg_t & req, shared_ptr<receptor_i> receptor)
+void td_market_t::send(msg_t & req, std::shared_ptr<receptor_i> receptor)
 {
     assert(req.type==msg_t::PLC_ORD);
-    const place_order_t & proto_order
-        = *static_cast<const place_order_t *>(req.buf);
-
-    string contract = proto_order.contract();
     double ticksize;
+    const place_order_t & proto_order = *static_cast<const place_order_t *>(req.buf);
+    std::string contract = proto_order.contract();
     if (slippage_in_tick_ == 0)
     {
         // symbol map is not a must if slippage is 0
@@ -99,12 +89,7 @@ void td_market_t::send(msg_t & req, shared_ptr<receptor_i> receptor)
     
     order_result_t result;
     response_ack(proto_order, receptor, result);
-    orders_.push(shared_ptr<order_t>(new order_t
-                {ticksize,
-                proto_order.price(),
-                proto_order.volume(),
-                result,
-                receptor}));
+    orders_.push(std::shared_ptr<order_t>(new order_t {ticksize, proto_order.price(), proto_order.volume(), result, receptor}));
 }
 
 void td_market_t::process_orders()
@@ -121,13 +106,11 @@ void td_market_t::process_orders()
         auto & receptor = order->receptor;
         auto contract = result.contract();
 
-
         msg_t rsp = {msg_t::ORD_STS, &result};
         result.set_status(order_result_t::ACCEPT);
         receptor->recv(rsp);
 
-        double filled_price = price +
-            (volume > 0 ? slippage_in_tick_*ticksize : - slippage_in_tick_*ticksize);
+        double filled_price = price + (volume > 0 ? slippage_in_tick_*ticksize : - slippage_in_tick_*ticksize);
         result.set_status(order_result_t::FILLED);
         result.set_volume(volume);
         result.set_cancel(0);
@@ -143,20 +126,14 @@ void td_market_t::process_orders()
         }
         filled_order_[contract] += 1;
         filled_qty_[contract] += abs(result.filled_volume());
-        logger_t::verbose("{} order FILLED {} CANCEL {} REMAIN {} "
-                "target_price {} filled_price {} ",
-                _LOG, result.filled_volume(), result.cancel_volume(), result.remain_volume(),
-                price, result.price());
+        logger_t::verbose("{} order FILLED {} CANCEL {} REMAIN {} target_price {} filled_price {} ", _LOG, result.filled_volume(), result.cancel_volume(), result.remain_volume(), price, result.price());
 
         result.set_done(true);
         receptor->recv(rsp);
     }
 }
 
-void td_market_t::response_ack(
-    const place_order_t & proto_order,
-    shared_ptr<receptor_i> receptor,
-    order_result_t & result)
+void td_market_t::response_ack(const place_order_t & proto_order, std::shared_ptr<receptor_i> receptor, order_result_t & result)
 {
     result.set_status(order_result_t::NEW);
     result.set_time_condition(proto_order.time_condition());

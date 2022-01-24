@@ -3,23 +3,22 @@
  * All rights reserved.
  */
 
-#include "../time/calendar_time_t.h"
+#include "td_rander_t.h"
 #include "../../log/logger_t.h"
 #include "protobuf/order_t.pb.h"
-#include "td_rander_t.h"
+#include "../time/calendar_time_t.h"
 
+#include <math.h>
 #include <string>
-#include <cmath>
 
 using namespace ploutus::exchange;
 
 using ploutus::log::logger_t;
 using ploutus::time::calendar_time_t;
 using ploutus::protobuf::msg_t;
-using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::order_result_t;
 using ploutus::i::receptor_i;
-using std::shared_ptr;
 
 namespace
 {
@@ -29,6 +28,7 @@ namespace
         {
             return seed;
         }
+
         std::random_device rd;
         do
         {
@@ -39,12 +39,8 @@ namespace
     }
 }
 
-td_rander_t::td_rander_t(
-        unsigned int seed,
-        double pass):
-    engine_(_gen_non_zero_seed(seed)),
-    dist_(0, 1),
-    pass_(pass)
+td_rander_t::td_rander_t(unsigned int seed, double pass)
+    : engine_(_gen_non_zero_seed(seed)), dist_(0, 1), pass_(pass)
 {
 }
 
@@ -52,12 +48,15 @@ td_rander_t::~td_rander_t()
 {
 }
 
-void td_rander_t::send(msg_t & req, shared_ptr<receptor_i> receptor)
+void td_rander_t::send(msg_t & req, std::shared_ptr<receptor_i> receptor)
 {
-    if (req.type == msg_t::ABT_ORD || req.type == msg_t::QUE_ORD ) return;
+    if (req.type == msg_t::ABT_ORD || req.type == msg_t::QUE_ORD ) 
+    {
+        return;
+    }
+
     assert(req.type == msg_t::PLC_ORD);
-    const place_order_t & proto_order
-        = *static_cast<const place_order_t *>(req.buf);
+    const place_order_t & proto_order = *static_cast<const place_order_t *>(req.buf);
     order_result_t result;
     result.set_status(order_result_t::NEW);
     result.set_contract(proto_order.contract());
@@ -85,6 +84,7 @@ void td_rander_t::send(msg_t & req, shared_ptr<receptor_i> receptor)
     {
         to_cancel = true;
     }
+
     if (!to_reject)
     {
         result.set_exchange_id(std::to_string(result.local_id()));
@@ -96,6 +96,7 @@ void td_rander_t::send(msg_t & req, shared_ptr<receptor_i> receptor)
         result.set_done(true);
     }
     receptor->recv(rsp);
+
     if (result.done())
     {
         return;

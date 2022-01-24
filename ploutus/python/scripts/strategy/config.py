@@ -1,11 +1,12 @@
 '''
-2018 Ping Xu
+Ping Xu
+Copyright 2018 YanYun Tech Co., Ltd. 
 '''
 
 import sys
 import json
-from symbol import *
 from env import *
+from symbol import *
 from ploutus import *
 from trading_hours import *
 

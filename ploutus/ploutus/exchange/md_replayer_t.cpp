@@ -8,7 +8,7 @@
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
 #include <boost/endian/conversion.hpp>
-#include <iostream>
+
 
 using namespace ploutus::exchange;
 using ploutus::protobuf::msg_t;
@@ -17,22 +17,14 @@ using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::unsubscription_t;
 using ploutus::protobuf::unsubscription_result_t;
-using ploutus::i::receptor_i;
 using ploutus::os::ifstream;
+using ploutus::i::receptor_i;
 
 using boost::filesystem::path;
 using boost::endian::little_to_native_inplace;
-using std::shared_ptr;
-using std::string;
-using std::vector;
-using std::cout;
-using std::endl;
-using std::set;
-using std::make_pair;
 
-md_replayer_t::md_replayer_t(const vector<path> & files):
-    files_(files),
-    file_index_(0)
+md_replayer_t::md_replayer_t(const std::vector<path>& files)
+    : files_(files), file_index_(0)
 {
 }
 
@@ -40,14 +32,14 @@ md_replayer_t::~md_replayer_t()
 {
 }
 
-void md_replayer_t::send(msg_t & msg, shared_ptr<receptor_i> receptor)
+void md_replayer_t::send(msg_t & msg, std::shared_ptr<receptor_i> receptor)
 {
     assert(msg.type == msg_t::SUB_MKT || msg.type == msg_t::UNS_MKT);
 
     if (msg.type == msg_t::SUB_MKT)
     {
         const subscription_t & subscription = *static_cast<const subscription_t*>(msg.buf);
-        subs_.push(make_pair(subscription, receptor));
+        subs_.push(std::make_pair(subscription, receptor));
     }
     else if (msg.type == msg_t::UNS_MKT)
     {
@@ -74,7 +66,7 @@ void md_replayer_t::process_subs()
     while(unsubs_.size())
     {
         auto & receptor = unsubs_.front();
-        set<string> unused_contracts;
+        std::set<std::string> unused_contracts;
         unregister_receptor(receptor, unused_contracts);
         unsubscription_result_t result;
         result.set_is_complete(true);
@@ -84,7 +76,7 @@ void md_replayer_t::process_subs()
     }
 }
 
-shared_ptr<ifstream> md_replayer_t::cur_ifs()
+std::shared_ptr<std::ifstream> md_replayer_t::cur_ifs()
 {
     if(!ifs_)
     {
@@ -107,7 +99,7 @@ size_t md_replayer_t::process_marketdata(size_t steps)
 {
     uint32_t size = 0;
     market_data_t md;
-    string data;
+    std::string data;
     size_t done = 0;
     while (auto ifs = cur_ifs())
     {

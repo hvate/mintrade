@@ -7,8 +7,9 @@
 #define __PLOUTUS_BRIDGE_REGRESSION_T__
 
 #include "../pricer/strategy/regression_t.h"
-#include <string>
+
 #include <memory>
+#include <string>
 
 namespace ploutus
 {
@@ -17,19 +18,19 @@ namespace ploutus
         class regression_t
         {
             public:
-                regression_t(const std::string & input_param);
-                regression_t(const regression_t &) = delete;
-                regression_t & operator = (const regression_t &) = delete;
+                regression_t(const std::string& input_param);
+                regression_t(const regression_t&) = delete;
+                regression_t& operator = (const regression_t&) = delete;
                 ~regression_t() = default;
 
                 std::string spit();
-                void feed(int type, const std::string & buffer);
+                void feed(int type, const std::string& buffer);
                 double get_pnl();
                 bool is_stop();
 
             private:
                 template <typename P>
-                void core_feed(int type, const std::string & buffer)
+                void core_feed(int type, const std::string& buffer)
                 {
                     P p;
                     p.ParseFromString(buffer);
@@ -40,7 +41,7 @@ namespace ploutus
             private:
                 class td_t;
                 class ss_t;
-                using core_t=pricer::strategy::regression_t;
+                using core_t = pricer::strategy::regression_t;
 
             private:
                 std::shared_ptr<td_t> td_;

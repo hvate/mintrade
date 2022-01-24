@@ -6,8 +6,8 @@ from ploutus import *
 from config import *
 from listener import *
 from trading_hours import *
-from enum import Enum
 import numpy as np
+from enum import Enum
 
 class TradingStat(Enum):
     INIT = 1

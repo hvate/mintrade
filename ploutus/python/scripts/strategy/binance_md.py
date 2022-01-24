@@ -1,11 +1,12 @@
+
 import time
 import threading
 from datetime import datetime
+from functools import partial
 import binance.client as bcli
+from twisted.internet import reactor
 from binance.websockets import BinanceSocketManager
 from ploutus.protobuf.market_data_t_pb2 import market_data_t
-from twisted.internet import reactor
-from functools import partial
 
 class BinanceMd(object):
     def _process_trade(self, msg):

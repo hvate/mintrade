@@ -1,12 +1,13 @@
-import pandas as pd
-import numpy as np
-import argparse
-import time
+
 import os
 import re
-import tool
 import db
 import prc
+import time
+import tool
+import argparse
+import numpy as np
+import pandas as pd
 
 from .protobuf.query_t_pb2 import *
 from struct import *

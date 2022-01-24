@@ -9,8 +9,9 @@
 #include "../pricer/strategy/regression_t.h"
 #include "../exchange/td_sim_i.h"
 #include "../protobuf/storage_t.h"
-#include <string>
+
 #include <memory>
+#include <string>
 
 namespace ploutus
 {

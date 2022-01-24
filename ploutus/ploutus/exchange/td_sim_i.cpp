@@ -5,20 +5,19 @@
 #include "td_sim_i.h"
 #include "../i/sender_i.h"
 #include "../i/receptor_i.h"
-#include "protobuf/subscription_t.pb.h"
 #include "../protobuf/msg_t.h"
+#include "protobuf/subscription_t.pb.h"
 
 using namespace ploutus::exchange;
-using std::string;
 using ploutus::i::sender_i;
-using ploutus::protobuf::subscription_t;
-using ploutus::protobuf::subscription_signal_t;
-using ploutus::protobuf::unsubscription_t;
 using ploutus::protobuf::msg_t;
+using ploutus::protobuf::subscription_t;
+using ploutus::protobuf::unsubscription_t;
+using ploutus::protobuf::subscription_signal_t;
 
 
-td_sim_i::td_sim_i(std::shared_ptr<sender_i> md_server):
-    md_server_(md_server)
+td_sim_i::td_sim_i(std::shared_ptr<sender_i> md_server)
+    : md_server_(md_server)
 {
 }
 

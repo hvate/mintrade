@@ -7,11 +7,14 @@
 #define __PLOUTUS_BRIDGE_BRIDGE_MARKETDATA_T__
 
 #include "bridge_t.h"
-#include "../pricer/strategy/regression_t.h"
 #include "../exchange/td_sim_i.h"
 #include "../protobuf/storage_t.h"
+#include "../pricer/strategy/regression_t.h"
+
 #include <string>
 #include <memory>
+
+using ploutus::exchange::td_sim_i;
 
 namespace ploutus
 {

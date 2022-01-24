@@ -4,13 +4,13 @@
 from websocket import create_connection, WebSocketException, WebSocketConnectionClosedException, WebSocketTimeoutException
 from gzip import GzipFile
 from StringIO import StringIO
-import threading
+import sys
 import json
 import time
-import sys
+import logging
+import threading
 from datetime import datetime
 from ploutus.protobuf.market_data_t_pb2 import market_data_t
-import logging
 
 class HuobiMd(object):
     def _create_ws(self):

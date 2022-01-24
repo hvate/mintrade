@@ -8,7 +8,8 @@
 #include "../i/sender_i.h"
 #include "../time/calendar_time_t.h"
 #include "../trade/trade_server_t.h"
-#include <cmath>
+
+#include <math.h>
 
 #include "../log/logger_t.h"
 

@@ -7,7 +7,6 @@ SIPUIVER := sipui_20190118
 
 DEPS := ../ploutus
 INCS := $(SIPUIVER)/include ..
-#LIBS := boost_system boost_filesystem
 
 include ../rules.mak
 

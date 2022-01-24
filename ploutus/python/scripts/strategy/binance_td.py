@@ -3,10 +3,10 @@
 __author__ = "Ping Xu"
 __copyright__ = "Copyright 2018 YanYun Tech Co., Ltd."
 
-import binance.client as bcli
 import threading
-from ploutus.protobuf.order_t_pb2 import place_order_t, order_result_t
 from time import sleep
+import binance.client as bcli
+from ploutus.protobuf.order_t_pb2 import place_order_t, order_result_t
 
 class BinanceTd(object):
     POLLING_INTERVAL = 0.2

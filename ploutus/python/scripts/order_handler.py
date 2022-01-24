@@ -3,9 +3,8 @@
 All rights reserved.
 '''
 
-import sys
 import os
-
+import sys
 from .c_mod import c_mod
 from ctypes import *
 from . import log

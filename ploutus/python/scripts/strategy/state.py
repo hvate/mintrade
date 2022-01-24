@@ -16,7 +16,6 @@ class Factory(object):
         s = Strategy(md, td, config)
         if (config.pricer_type == "INTRADAY_VOLUME"):
             log.warn("INTRADAY_VOLUME")
-            #s.reset(Intraday_Volume())
         else:
             log.erro("Unknonw pricer type "+config.pricer_type)
 

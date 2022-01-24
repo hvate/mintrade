@@ -6,16 +6,17 @@
 
 #include "regression_t.h"
 #include "../i/sender_i.h"
-#include "../utils/symbol_parser_t.h"
 #include "../signal/signal_t.h"
 #include "../time/calendar_time_t.h"
-#include "protobuf/subscription_t.pb.h"
+#include "../utils/symbol_parser_t.h"
+
+#include "protobuf/order_t.pb.h"
 #include "protobuf/signal_t.pb.h"
 #include "protobuf/market_data_t.pb.h"
-#include "protobuf/order_t.pb.h"
+#include "protobuf/subscription_t.pb.h"
 
 #include <map>
-#include <cassert>
+#include <assert.h>
 
 #include "../log/logger_t.h"
 

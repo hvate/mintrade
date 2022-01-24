@@ -3,15 +3,15 @@
 __author__ = "Zyan Wu"
 __copyright__ = "Copyright 2018 YanYun Tech Co., Ltd."
 
-import base64
+import json
 import hmac
+import base64
+import urllib
+import logging
 import hashlib
 import datetime
 import requests
 import urlparse
-import urllib
-import logging
-import json
 import threading
 from time import sleep
 from ploutus.protobuf.order_t_pb2 import place_order_t, order_result_t

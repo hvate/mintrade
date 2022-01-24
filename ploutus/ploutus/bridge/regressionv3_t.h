@@ -6,11 +6,12 @@
 #ifndef __PLOUTUS_BRIDGE_REGRESSIONV3_T__
 #define __PLOUTUS_BRIDGE_REGRESSIONV3_T__
 
-#include "../pricer/strategy/regression_t.h"
 #include "../i/sender_i.h"
 #include "../exchange/td_sim_i.h"
-#include <string>
+#include "../pricer/strategy/regression_t.h"
+
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace ploutus

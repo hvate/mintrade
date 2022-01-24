@@ -8,11 +8,11 @@
 
 #include "td_sim_i.h"
 #include "../i/sender_i.h"
-#include "../protobuf/msg_t.h"
 #include "../os/fstream.h"
+#include "../protobuf/msg_t.h"
+#include "../signal/market_data_t.h"
 #include "protobuf/order_t.pb.h"
 #include "protobuf/market_data_t.pb.h"
-#include "../signal/market_data_t.h"
 
 #include <boost/filesystem/path.hpp>
 #include <vector>
@@ -30,29 +30,23 @@ namespace ploutus
             td_pats_t(std::shared_ptr<ploutus::i::sender_i> md_server);
             ~td_pats_t();
 
-            virtual void send(
-                protobuf::msg_t & req,
-                std::shared_ptr<i::receptor_i> receptor) override final;
+            virtual void send(protobuf::msg_t & req, std::shared_ptr<i::receptor_i> receptor) override final;
             virtual void recv(const ploutus::protobuf::msg_t & msg) override final;
             virtual bool reset() override final;
             virtual void process_orders() override final;
+
         private:
-            void response_ack(
-                const ploutus::protobuf::place_order_t & order,
-                std::shared_ptr<i::receptor_i> receptor,
-                ploutus::protobuf::order_result_t & result);
-            void response_cancel(
-                const ploutus::protobuf::cancel_order_t & cancel,
-                std::shared_ptr<i::receptor_i> receptor);
-            void response_filled(
-                std::shared_ptr<i::receptor_i> receptor,
-                ploutus::protobuf::order_result_t & result);
+            void response_ack(const ploutus::protobuf::place_order_t & order, std::shared_ptr<i::receptor_i> receptor, ploutus::protobuf::order_result_t & result);
+            void response_cancel(const ploutus::protobuf::cancel_order_t & cancel, std::shared_ptr<i::receptor_i> receptor);
+            void response_filled(std::shared_ptr<i::receptor_i> receptor, ploutus::protobuf::order_result_t & result);
+
         private:
             struct order_t
             {
                 protobuf::order_result_t result;
                 std::shared_ptr<i::receptor_i> receptor;
             };
+
             std::map<std::string, ploutus::signal::market_data_t *> market_data_;
             std::map<int64_t, ploutus::protobuf::order_result_t> results_;
             std::map<int64_t, std::shared_ptr<i::receptor_i>> receptors_;

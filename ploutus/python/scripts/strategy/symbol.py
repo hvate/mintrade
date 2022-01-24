@@ -1,4 +1,8 @@
-'''                                                                                                                                                                                                               2018 Ping Xu                                                                                                                                                                                                      All rights reserved.                                                                                                                                                                                              '''
+'''
+2018 
+Ping Xu 
+All rights reserved.
+'''
 import sys
 import json
 from ploutus import *

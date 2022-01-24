@@ -3,9 +3,9 @@
 All rights reserved.
 '''
 
-from ploutus import *
 import datetime
 import pandas as pd
+from ploutus import *
 
 sec_to_nano = 1000000000
 
@@ -85,7 +85,6 @@ class Tradinghours(object):
                 return True
         return False
 
-
     def in_force_close(self, t):
         if self.flat_times is not None:
             for f in self.flat_times:
@@ -109,7 +108,6 @@ class Tradinghours(object):
                 flat = flat + " " + nano2str(f)
         else:
             flat = ""
-                
                 
         return "[trading_hours] stime " + nano2str(self.stime) + \
             " etime " + nano2str(self.etime) + \

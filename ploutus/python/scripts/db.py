@@ -3,9 +3,9 @@
 All rights reserved.
 '''
 
+import os
 from .c_mod import c_mod
 from ctypes import *
-import os
 
 class FileSysDb(object):
     def __init__(self, dir):
