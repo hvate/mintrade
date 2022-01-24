@@ -99,7 +99,7 @@ namespace
 
     struct instr_field_t
     {
-        char IstrumentID[32];
+        char InstrumentID[32];
     };
 
     struct login_field_t

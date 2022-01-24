@@ -26,7 +26,7 @@ _INCOPTS := $(addprefix -I,$(INCS) $(BUILD) $(addsuffix /$(BUILD),$(DEPS)))
 
 _CCOPTS := -pthread $(if $(DEBUG),-g --coverage,-O3) \
 	$(if $(_PROGRAM),,-fPIC) -pedantic -Wall -Wno-unused-local-typedefs -Wno-long-long -Wno-unused-variable \
-	-std=c++17 $(_INCOPTS) $(_DEFOPTS)
+	-std=c++14 $(_INCOPTS) $(_DEFOPTS)
 
 _LIBOPTS := \
 	-pthread \
