@@ -7,15 +7,15 @@
 #include "x1td_exchange_t.h"
 #include "X1FtdcTraderApi.h"
 #include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
-#include <sstream>
-#include <string>
-#include <cmath>
+
+#include <math.h>
 #include <atomic>
+#include <sstream>
 #include <unordered_map>
 
-using namespace ploutus::exchange::ftdc;
-using namespace x1ftdcapi;
 using namespace dfitc;
+using namespace x1ftdcapi;
+using namespace ploutus::exchange::ftdc;
 
 namespace
 {

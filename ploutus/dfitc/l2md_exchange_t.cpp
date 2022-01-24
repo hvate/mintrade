@@ -8,14 +8,13 @@
 #include "DFITCL2Api.h"
 #include <protobuf/market_data_t.pb.h>
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
-#include <string>
+
 #include <atomic>
-#include <thread>
 #include <chrono>
 
 using namespace dfitc;
-using namespace ploutus::exchange::ftdc;
 using namespace DFITC_L2;
+using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::market_data_t;
 
@@ -39,10 +38,7 @@ namespace
             return std::string(data.GenTime);
         }
 
-        void operator() (
-            market_data_t & to,
-            const L2DFITC_MARKET_DATA & from,
-            uint64_t nano_since_epoch)
+        void operator()(market_data_t& to, const L2DFITC_MARKET_DATA& from, uint64_t nano_since_epoch)
         {
             to.set_contract(from.InstrumentID);
             to.mutable_timestamps()->set_exchange(calendar_time_t(to_date(from.data), to_time(from.data)).nano_since_epoch());
@@ -171,21 +167,11 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
-            virtual void OnRspSubMarketData(
-                    instrument_t *pSpecificInstrument,
-                    ErrorRtnField *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
-            virtual void OnRtnDepthMarketData(
-                    L2DFITC_MARKET_DATA * pDepthMarketData) = 0;
-            virtual void OnRspUserLogin(
-                    login_rsp_t *pRspUserLogin,
-                    ErrorRtnField *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
+            virtual void OnRtnDepthMarketData(L2DFITC_MARKET_DATA * pDepthMarketData) = 0;
+            virtual void OnRspUserLogin(login_rsp_t *pRspUserLogin, ErrorRtnField *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspSubMarketData(instrument_t *pSpecificInstrument, ErrorRtnField *pRspInfo, int nRequestID, bool bIsLast) = 0;
 
-            virtual void OnRspSubscribeMarketData(
-                    struct ErrorRtnField * pRspInfo) final
+            virtual void OnRspSubscribeMarketData(struct ErrorRtnField * pRspInfo) final
             {
                 static ErrorRtnField noError{};
                 if (!pRspInfo)
@@ -211,6 +197,7 @@ namespace
                     }
                     std::this_thread::sleep_for(std::chrono::milliseconds(200));
                 }
+
                 error = error_;
                 if (!rsp_)
                 {
@@ -223,8 +210,7 @@ namespace
                 OnFrontConnected();
             }
 
-            virtual void OnBestAndDeep(
-                    struct MDBestAndDeep * const pMarketDataField) final
+            virtual void OnBestAndDeep(struct MDBestAndDeep * const pMarketDataField) final
             {
                 L2DFITC_MARKET_DATA l2Data = {};
                 l2Data.data = *pMarketDataField;
@@ -232,8 +218,7 @@ namespace
                 OnRtnDepthMarketData(&l2Data);
             }
 
-            virtual void OnRspUserLogin(
-                    struct ErrorRtnField * pRspInfo) final
+            virtual void OnRspUserLogin(struct ErrorRtnField * pRspInfo) final
             {
                 static login_rsp_t rsp{};
                 static ErrorRtnField noError{};
@@ -243,6 +228,7 @@ namespace
                 }
                 OnRspUserLogin(&rsp, pRspInfo, 0, true);
             }
+
         private:
             std::atomic<bool> rsp_;
             ErrorRtnField error_;
@@ -266,27 +252,13 @@ namespace
         return result;
     }
 
-    typedef md_exchange_imp_t<
-        md_api_t,
-        md_spi_t,
-        login_field_t,
-        login_rsp_t,
-        instrument_t,
-        L2DFITC_MARKET_DATA,
-        struct ErrorRtnField,
-        converL2DFITC> _imp_t;
-
+    typedef md_exchange_imp_t<md_api_t, md_spi_t, login_field_t, login_rsp_t, instrument_t, L2DFITC_MARKET_DATA, struct ErrorRtnField, converL2DFITC> _imp_t;
 }
 
 class l2md_exchange_t::exchange_imp_t : private _imp_t
 {
 public:
-	exchange_imp_t(
-		const std::string & ip,
-		const std::string & broker,
-		const std::string & user,
-		const std::string & password,
-        const size_t & threads)
+	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
         : _imp_t(ip, broker, user, password, threads)
 	{
 	}
@@ -299,13 +271,8 @@ void l2md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
     return impl_->send(req, recptor);
 }
 
-l2md_exchange_t::l2md_exchange_t(
-	const std::string & ip,
-	const std::string & broker,
-	const std::string & user,
-	const std::string & password,
-    const size_t & threads):
-	impl_(new exchange_imp_t(ip, broker, user, password, threads))
+l2md_exchange_t::l2md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
+    : impl_(new exchange_imp_t(ip, broker, user, password, threads))
 {
 }
 

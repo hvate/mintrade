@@ -8,15 +8,14 @@
 #include "td_exchange_t.h"
 #include "EesTraderApi.h"
 #include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
-#include <sstream>
-#include <string>
-#include <cmath>
+
 #include <mutex>
+#include <math.h>
+#include <sstream>
 #include <utility>
 
-using namespace ploutus::exchange::ftdc;
 using namespace rem;
-using namespace std;
+using namespace ploutus::exchange::ftdc;
 
 namespace ploutus
 {
@@ -33,19 +32,16 @@ namespace ploutus
             struct order_traits<order_ex_t>
             {
                 template <typename login_t>
-                static void from_login(
-                        order_ex_t & order,
-                        const login_t &login)
+                static void from_login(order_ex_t & order, const login_t &login)
                 {
                 }
             };
+
             template<>
             struct order_traits<EES_CancelOrder>
             {
                 template <typename login_t>
-                static void from_login(
-                        EES_CancelOrder & order,
-                        const login_t &login)
+                static void from_login(EES_CancelOrder & order, const login_t &login)
                 {
                 }
             };
@@ -170,17 +166,18 @@ namespace
             }
 
             int ReqUserLogin(login_field_t *pReqUserLoginField, int);
+
         private:
             EES_ExchangeID market_;
             EESTraderApi * phost_;
             EESTraderEvent * spi_;
-            string ip_;
+            std::string ip_;
             char appid_[64];
             char authcode_[64];
             int port_;
-            string qIp_;
+            std::string qIp_;
             int qPort_;
-            void getIpAndPortFromAddr(const char *pszFrontAddress, string &ip, int* port)
+            void getIpAndPortFromAddr(const char *pszFrontAddress, std::string &ip, int* port)
             {
                 ip = pszFrontAddress;
                 if (ip.substr(0, 6) == "tcp://")
@@ -189,7 +186,7 @@ namespace
                 }
                 *port = 6001;
                 auto pos = ip.find(':');
-                if (pos != string::npos)
+                if (pos != std::string::npos)
                 {
                     *port = stoi(ip.substr(pos + 1));
                 }
@@ -447,7 +444,7 @@ namespace
             }
 
         private:
-            map<EES_MarketToken, EES_ClientToken> market2client_;
+            std::map<EES_MarketToken, EES_ClientToken> market2client_;
             int login_id;
             std::unordered_map<EES_MarketToken,int> token_id;
             std::mutex mutex_;
@@ -480,40 +477,15 @@ namespace
 class td_exchange_t::exchange_imp_t : private _imp_t
 {
    public:
-      exchange_imp_t(
-            const string & ip,
-            const string & broker,
-            const string & user,
-            const string & password,
-            const string & exchange,
-            const string & investor,
-            const string & appid,
-            const string & authcode)
-         : _imp_t(
-               ip,
-               broker,
-               user,
-               password,
-               int(0),
-               [exchange, broker, appid, authcode, this]()
-               {
-                    auto api = new td_api_t(exchange,broker, appid, authcode);
-                    this->api_ = api;
-                    return api;
-               },
-               false),
-           id_(0), account_(investor) {}
+      exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor, const std::string& appid, const std::string& authcode)
+         : _imp_t(ip, broker, user, password, int(0), [exchange, broker, appid, authcode, this]() { auto api = new td_api_t(exchange,broker, appid, authcode); this->api_ = api; return api; }, false), id_(0), account_(investor) {}
       using _imp_t::send;
       using _imp_t::run;
+
    private:
-      virtual void OnQueryAccountPosition(
-              const char* pAccount, 
-              EES_AccountPosition* 
-              pInv, 
-              int nReqId, 
-              bool bFinish)
+      virtual void OnQueryAccountPosition(const char* pAccount, EES_AccountPosition* pInv, int nReqId, bool bFinish)
       {
-          if(pInv && string(pInv->m_Symbol) != "")
+          if(pInv && std::string(pInv->m_Symbol) != "")
           {
               int flag = 1;
               if(pInv->m_PosiDirection == 5)
@@ -527,19 +499,18 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               bid->set_positioncost(pInv->m_PositionCost);
               bid->set_opencost(pInv->m_PositionCost);
           } 
+
           if(bFinish)
           {
-              shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+              std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
               q->type = query_result_impt_t::POSITION;
               q->position = position_data;
-              q->id = to_string(nReqId);
+              q->id = std::to_string(nReqId);
               OnRtnQueryResult(q);
           }
       }  
-      virtual void OnQueryAccountTradeFee(
-              const char* pAccount,
-              EES_AccountFee* pInv,
-              bool bFinish) override final
+
+      virtual void OnQueryAccountTradeFee(const char* pAccount, EES_AccountFee* pInv, bool bFinish) override final
       {
         if(pInv)
         {
@@ -551,7 +522,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                     pInv->m_OpenRatioByMoney, pInv->m_OpenRatioByVolume, pInv->m_CloseYesterdayRatioByMoney,
                     pInv->m_CloseYesterdayRatioByVolume, pInv->m_CloseTodayRatioByMoney,
                     pInv->m_CloseTodayRatioByVolume, pInv->m_PositionDir);
-            if (!bFinish && string(pInv->m_symbol) == commiss_data.first)
+            if (!bFinish && std::string(pInv->m_symbol) == commiss_data.first)
             {
                 commiss_data.second->set_contract(pInv->m_symbol);
                 commiss_data.second->set_openratiobymoney(pInv->m_OpenRatioByMoney);
@@ -563,19 +534,18 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 commiss_data.second->set_succeed(false);
             }
         }
+
         if (bFinish)
         {
-            shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+            std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
             q->type = query_result_impt_t::COMMISS;
             q->commission = commiss_data.second;
             q->id = "REMPOSITION";
             OnRtnQueryResult(q);
         }
       }
-      virtual void OnQueryAccountBP(
-              const char* pAccount,
-              EES_AccountBP* pInv,
-              int nReqId) override final
+
+      virtual void OnQueryAccountBP(const char* pAccount, EES_AccountBP* pInv, int nReqId) override final
       {
             if (pInv)
             {
@@ -584,15 +554,14 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 data->set_frozoncapital(0);
                 data->set_marketvalue(0);
             }
-            shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+            std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
             q->type = query_result_impt_t::CUSTOMERCAPITAL;
             q->customercapital = customercapital_data;
-            q->id = to_string(nReqId);
+            q->id = std::to_string(nReqId);
             OnRtnQueryResult(q);
       }
-      virtual string do_query_action(
-            query_order_t & query,
-            td_api_t *api) override final
+
+      virtual std::string do_query_action(query_order_t & query, td_api_t *api) override final
       {
           if(query.kind() == query_order_t::POSITION){
               position_data.reset(new query_position_t);
@@ -605,10 +574,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               return "";
           }
       }
-      virtual void do_query_action_with_id(
-            query_order_t & query,
-            td_api_t *api,
-            int id) override final
+
+      virtual void do_query_action_with_id(query_order_t & query, td_api_t *api, int id) override final
       {
           if(query.kind() == query_order_t::POSITION)
           {
@@ -631,25 +598,21 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               assert(false);
           }
       }
-      virtual void do_proto2td_action(
-              const loginrsp_field_t &,
-              const cancel_order_t & from,
-              EES_CancelOrder &to) override final
+
+      virtual void do_proto2td_action(const loginrsp_field_t &, const cancel_order_t & from, EES_CancelOrder &to) override final
       {
           {
-              ostringstream oss;
+              std::ostringstream oss;
               oss << std::hex << from.local_id();
-              auto id = stoi(oss.str(),nullptr,10);
-              unique_lock<mutex> lock(mutex_);
+              auto id = std::stoi(oss.str(),nullptr,10);
+              std::unique_lock<std::mutex> lock(mutex_);
               to.m_MarketOrderToken = client2market_[id];
           }
           to.m_Quantity = 0;
           strcpy(to.m_Account, account_.c_str());
       }
 
-      virtual string do_proto2td_order(
-              const place_order_t & from,
-              order_ex_t & to) override final
+      virtual std::string do_proto2td_order(const place_order_t & from, order_ex_t & to) override final
       {
           strcpy(to.m_Account, account_.c_str());
           auto side = do_proto2td_direction(from, 1, 2);
@@ -673,46 +636,39 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           to.m_Price = from.price();
           to.m_Qty = std::abs(from.volume());
           to.m_OptExecFlag = EES_ForceCloseType_not_force_close;
-          to.m_Tif = do_proto2td_timecond(
-              from, EES_OrderTif_IOC, EES_OrderTif_Day);
+          to.m_Tif = do_proto2td_timecond(from, EES_OrderTif_IOC, EES_OrderTif_Day);
           //to.m_Tif = EES_OrderTif_IOC;
           to.m_MinQty = 0;
           to.m_MarketSessionId = 0;
           to.m_HedgeFlag = EES_HedgeFlag_Speculation;
-          return to_string(to.m_ClientOrderToken);
+          return std::to_string(to.m_ClientOrderToken);
       }
-      virtual string do_get_exch_order_id(
-          const EES_OrderMarketRejectField & order) override final
+
+      virtual std::string do_get_exch_order_id(const EES_OrderMarketRejectField & order) override final
       {
-          return to_string(order.m_MarketOrderToken);
+          return std::to_string(order.m_MarketOrderToken);
       }
     
-      virtual string do_get_td_place_id(
-              const order_ex_t & order) override final
+      virtual std::string do_get_td_place_id(const order_ex_t & order) override final
       {
           {
-              unique_lock<mutex> lock(mutex_);
+              std::unique_lock<std::mutex> lock(mutex_);
               client2market_[order.m_ClientOrderToken] = order.m_CustomField;
           }
-          return to_string(order.m_ClientOrderToken);
+          return std::to_string(order.m_ClientOrderToken);
       }
-      virtual string do_get_td_trade_id(
-              const trade_t & trade) override final
+
+      virtual std::string do_get_td_trade_id(const trade_t & trade) override final
       {
-          return to_string(
-                  trade.type == trade_t::EXE
-                  ? trade.exe->m_ClientOrderToken
-                  : trade.cxl->m_ClientOrderToken);
+          return std::to_string(trade.type == trade_t::EXE ? trade.exe->m_ClientOrderToken : trade.cxl->m_ClientOrderToken);
       }
-      virtual string do_get_td_order_id(
-              const EES_OrderMarketRejectField & order) override final
+
+      virtual std::string do_get_td_order_id(const EES_OrderMarketRejectField & order) override final
       {
-          return to_string(order.m_MarketOrderToken);
+          return std::to_string(order.m_MarketOrderToken);
       }
-      virtual bool do_td2proto_result(
-              const order_ex_t & order,
-              const rsp_info_t & resp,
-              order_result_t & result) override final
+
+      virtual bool do_td2proto_result(const order_ex_t & order, const rsp_info_t & resp, order_result_t & result) override final
       {
           result.set_exchange_id(order.m_MarketOrderId);
           /*
@@ -724,20 +680,19 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           */
           return true;
       }
-      virtual bool do_td2proto_result(
-              const trade_t & trade,
-              order_result_t & result) override final
+
+      virtual bool do_td2proto_result(const trade_t & trade, order_result_t & result) override final
       {
           if (result.done())
           {
               return false;
           }
+
           int64_t current = 0;
           if (trade.type == trade_t::EXE)
           {
               result.set_status(order_result_t::PARTIAL);
-              current =
-                  result.remain_volume() > 0 ? (int64_t)trade.exe->m_Quantity : -1 * (int64_t)trade.exe->m_Quantity;
+              current = result.remain_volume() > 0 ? (int64_t)trade.exe->m_Quantity : -1 * (int64_t)trade.exe->m_Quantity;
               result.set_price(trade.exe->m_Price);
               result.set_filled_volume(current + result.filled_volume());
               result.set_volume(current);
@@ -745,20 +700,19 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           }
           else
           {
-              current =
-                  result.remain_volume() > 0 ? (int64_t)trade.cxl->m_Decrement : -1 * (int64_t)trade.cxl->m_Decrement;
+              current = result.remain_volume() > 0 ? (int64_t)trade.cxl->m_Decrement : -1 * (int64_t)trade.cxl->m_Decrement;
               result.set_cancel_volume(current + result.cancel_volume());
               result.set_volume(0);
               result.set_cancel(current);
           }
           result.set_remain_volume(result.remain_volume() - current);
           
-          logger_t::verbose("[REM]: current {} remain {} filled {} cancel {}",
-                            current, result.remain_volume(), result.filled_volume(), result.cancel_volume());
+          logger_t::verbose("[REM]: current {} remain {} filled {} cancel {}", current, result.remain_volume(), result.filled_volume(), result.cancel_volume());
           if (result.remain_volume() != 0)
           {
               return true;
           }
+
           result.set_done(true);
           if (result.filled_volume() == 0)
           {
@@ -775,40 +729,31 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return true;
       }
 
-      virtual bool do_td2proto_result(
-              const EES_OrderMarketRejectField & order,
-              order_result_t & result) override final
+      virtual bool do_td2proto_result(const EES_OrderMarketRejectField & order, order_result_t & result) override final
       {
           result.set_status(order_result_t::REJECT);
           result.set_done(true);
           return true;
       }
+
    private:
       EES_ClientToken id_;
       std::string account_;
       td_api_t * api_;
-      mutex mutex_;
-      map<EES_ClientToken, EES_MarketToken> client2market_;
-      shared_ptr<query_position_t> position_data;
-      pair<string, shared_ptr<query_commission_result>> commiss_data;
-      shared_ptr<query_customercapital_t> customercapital_data;
+      std::mutex mutex_;
+      std::map<EES_ClientToken, EES_MarketToken> client2market_;
+      std::shared_ptr<query_position_t> position_data;
+      std::pair<std::string, std::shared_ptr<query_commission_result>> commiss_data;
+      std::shared_ptr<query_customercapital_t> customercapital_data;
 };
 
-void td_exchange_t::send(msg_t & req, shared_ptr<receptor_i> recptor)
+void td_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
 {
    return impl_->send(req, recptor);
 }
 
-td_exchange_t::td_exchange_t(
-      const string & ip,
-      const string & broker,
-      const string & user,
-      const string & password,
-      const string & exchange,
-      const string & investor,
-      const string & appid,
-      const string & authcode):
-   impl_(new exchange_imp_t(ip, broker, user, password, exchange, investor, appid, authcode))
+td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor, const std::string& appid, const std::string& authcode)
+    : impl_(new exchange_imp_t(ip, broker, user, password, exchange, investor, appid, authcode))
 {
    impl_->run();
 }

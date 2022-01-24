@@ -11,19 +11,14 @@
 #include "DFITCL2ApiDataType.h"
 
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
-#include <ploutus/log/logger_t.h>
 
-#include <string>
-#include <iostream>
 #include <sstream>
-#include <map>
 
 using namespace dcel2;
 using namespace DFITC_L2;
 using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::market_data_t;
-using namespace std;
 
 namespace
 {
@@ -45,22 +40,20 @@ namespace
 
     struct converL2DFITC
     {
-        static string to_date(const MDBestAndDeep & data)
+        static std::string to_date(const MDBestAndDeep & data)
         {
-            return string(data.TradeDate);
+            return std::string(data.TradeDate);
         }
-        static string to_time(const MDBestAndDeep & data)
+
+        static std::string to_time(const MDBestAndDeep & data)
         {
-            return string(data.GenTime);
+            return std::string(data.GenTime);
         }
-        void operator() (
-            market_data_t & to,
-            const L2DFITC_MARKET_DATA & from,
-            uint64_t nano_since_epoch)
+
+        void operator()(market_data_t & to, const L2DFITC_MARKET_DATA & from, uint64_t nano_since_epoch)
         {
             to.set_contract(from.InstrumentID);
-            to.mutable_timestamps()->set_exchange(
-                calendar_time_t(to_date(from.data), to_time(from.data)).nano_since_epoch());
+            to.mutable_timestamps()->set_exchange(calendar_time_t(to_date(from.data), to_time(from.data)).nano_since_epoch());
             to.mutable_timestamps()->set_dataserver(nano_since_epoch);
             to.set_lastprice(from.data.LastPrice);
             to.set_volume(from.data.MatchTotQty);
@@ -106,7 +99,7 @@ namespace
 
     struct instr_field_t
     {
-        char InstrumentID[32];
+        char IstrumentID[32];
     };
 
     struct login_field_t
@@ -132,19 +125,11 @@ namespace
     {
         public:
             _spi_i() {}
-            virtual void OnFrontConnected() = 0;
-            virtual void OnRspUserLogin(
-                    loginrsp_field_t *pRspUserLogin,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
-            virtual void OnRspSubMarketData(
-                    instr_field_t *pSpecificInstrument,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
-            virtual void OnRtnDepthMarketData(L2DFITC_MARKET_DATA *pDepthMarketData) = 0;
             virtual ~_spi_i() {}
+            virtual void OnFrontConnected() = 0;
+            virtual void OnRtnDepthMarketData(L2DFITC_MARKET_DATA *pDepthMarketData) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspSubMarketData(instr_field_t *pSpecificInstrument, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
     };
 
     class _api_t
@@ -162,32 +147,37 @@ namespace
                     spi_->OnRtnDepthMarketData(&l2Data);
                 }
             }
+
         public:
-            _api_t(const string & exchange):
-                exchange_(exchange)
+            _api_t(const std::string& exchange)
+                : exchange_(exchange)
             {
             }
+
             ~_api_t()
             {
             }
+
             void Init()
             {
                 spi_->OnFrontConnected();
             }
+
             void RegisterSpi(_spi_i *pspi)
             {
                 spi_ = pspi;
             }
+
             void RegisterFront(char *pszFrontAddress)
             {
-                string ip = pszFrontAddress;
-                string port = "";
+                std::string port = "";
+                std::string ip = pszFrontAddress;
                 if (ip.substr(0, 6) == "udp://")
                 {
                     ip = ip.substr(6);
                 }
                 auto pos = ip.find(':');
-                if (pos != string::npos)
+                if (pos != std::string::npos)
                 {
                     port = ip.substr(pos + 1);
                 }
@@ -221,20 +211,21 @@ namespace
 
             int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
             {
-                string interface = string(pReqUserLoginField->BrokerID);
-                auto OnDataCb = bind(&_api_t::OnMarketData, this, placeholders::_1);
+                std::string interface = std::string(pReqUserLoginField->BrokerID);
+                auto OnDataCb = bind(&_api_t::OnMarketData, this, std::placeholders::_1);
                 api_f_ = RegisterServer(udp_addr_, udp_port_, interface, OnDataCb);
                 rsp_info_t rsp_info{0, "success"};
                 loginrsp_field_t login_rsp;
                 spi_->OnRspUserLogin(&login_rsp, &rsp_info, 0, true);
                 return 0;
             }
+
         private:
             _spi_i * spi_;
-            string exchange_;
-            string udp_addr_;
+            std::string exchange_;
+            std::string udp_addr_;
             int udp_port_;
-            future<void> api_f_;
+            std::future<void> api_f_;
     };
 
     typedef md_exchange_imp_t<
@@ -251,31 +242,15 @@ namespace
 class md_exchange_t::exchange_imp_t: private _imp_t
 {
     public:
-        exchange_imp_t(
-                const string & ip,
-                const string & broker,
-                const string & user,
-                const string & password,
-                const string & exchange,
-                const size_t &thread) :
-            _imp_t(ip, broker, user, password, thread, vector<uint32_t> { },
-            vector<uint32_t> { }, [exchange]()
-            {
-                return new _api_t(exchange);
-            })
+        exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
+            : _imp_t(ip, broker, user, password, thread, std::vector<uint32_t> { }, std::vector<uint32_t> { }, [exchange]() { return new _api_t(exchange); })
         {
         }
         using _imp_t::send;
 };
 
-md_exchange_t::md_exchange_t(
-        const string & ip,
-        const string & broker,
-        const string & user,
-        const string & password,
-        const string & exchange,
-        const size_t &thread) :
-    impl_(new exchange_imp_t(ip, broker, user, password, exchange, thread))
+md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 
+    : impl_(new exchange_imp_t(ip, broker, user, password, exchange, thread))
 {
 }
 
@@ -283,7 +258,7 @@ md_exchange_t::~md_exchange_t()
 {
 }
 
-void md_exchange_t::send(msg_t & req, shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }

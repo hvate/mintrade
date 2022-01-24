@@ -4,21 +4,21 @@
  */
 #include "md_server_t.h"
 #include "channel_t.h"
+#include <ploutus/i/receptor_i.h>
+#include <ploutus/log/logger_t.h>
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
-#include <ploutus/i/receptor_i.h>
-#include <mutex>
-#include <string>
-#include <vector>
+
 #include <set>
-#include <cassert>
+#include <mutex>
+#include <vector>
 
 using namespace zmq;
 using namespace ploutus::i;
+using ploutus::log::logger_t;
 using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::subscription_result_t;
-using ploutus::log::logger_t;
 
 using proto_msg_t = ploutus::protobuf::msg_t;
 

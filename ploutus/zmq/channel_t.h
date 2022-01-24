@@ -10,8 +10,6 @@
 #include <thread>
 #include <string>
 
-#include <ploutus/log/logger_t.h>
-
 namespace zmq
 {
     class channel_t

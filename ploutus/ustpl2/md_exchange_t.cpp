@@ -34,7 +34,7 @@ namespace ploutus
                 }
                 static std::string to_time(const CUstpFtdcDepthMarketData & data)
                 {
-                    sdt::ostringstream oss;
+                    std::ostringstream oss;
                     std::string time = sizeof(data.UpdateTime) == 8
                         ? std::string(data.UpdateTime, data.UpdateTime + 8)
                         : std::string(data.UpdateTime);
@@ -212,10 +212,9 @@ namespace
 
             int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
             {
-                std::string interface = sdt::string(pReqUserLoginField->BrokerID);
-                auto OnDataCb = bind(&_api_t::OnMarketData, this, placeholders::_1);
+                std::string interface = std::string(pReqUserLoginField->BrokerID);
+                auto OnDataCb = bind(&_api_t::OnMarketData, this, std::placeholders::_1);
                 api_f_ = RegisterServer(udp_addr_, udp_port_, interface, OnDataCb);
-                //api_f_ = RegisterServer(interface, OnDataCb);
                 rsp_info_t rsp_info{0, "success"};
                 loginrsp_field_t login_rsp;
                 spi_->OnRspUserLogin(&login_rsp, &rsp_info, 0, true);
@@ -245,7 +244,7 @@ class md_exchange_t::exchange_imp_t: private _imp_t
 {
     public:
         exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 
-            : _imp_t(ip, broker, user, password, thread, vector<uint32_t> { }, std::vector<uint32_t> { }, [exchange]() {return new _api_t(exchange); })
+            : _imp_t(ip, broker, user, password, thread, std::vector<uint32_t> { }, std::vector<uint32_t> { }, [exchange]() {return new _api_t(exchange); })
         {
         }
         using _imp_t::send;
@@ -260,7 +259,7 @@ md_exchange_t::~md_exchange_t()
 {
 }
 
-void md_exchange_t::send(msg_t & req, sdt::shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }

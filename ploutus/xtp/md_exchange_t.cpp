@@ -7,15 +7,14 @@
 
 #include "md_exchange_t.h"
 #include "xtp_quote_api.h"
-#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
-#include <ploutus/log/logger_t.h>
-#include <string>
 
-using namespace XTP::API;
+#include <ploutus/log/logger_t.h>
+#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
+
 using namespace xtp;
+using namespace XTP::API;
 using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::msg_t;
-using namespace std;
 
 namespace ploutus
 {
@@ -33,7 +32,7 @@ namespace ploutus
 
                 static std::string to_time(const XTPMD & data)
                 {
-                    auto time = to_string(data.data_time).substr(8);
+                    auto time = std::to_string(data.data_time).substr(8);
                     time.insert(6, ".");
                     time.insert(4, ":");
                     time.insert(2, ":");
@@ -138,7 +137,7 @@ namespace
               }
               port_ = 6001;
               auto pos = ip_.find(':');
-              if (pos != string::npos)
+              if (pos != std::string::npos)
               {
                   port_ = stoi(ip_.substr(pos + 1));
               }
@@ -208,7 +207,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
 {
 public:
 	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& threads)
-        : _imp_t(ip, broker, user, password, threads, std::vector<uint32_t>{}, vector<uint32_t>{}, [broker, exchange]() { return new md_api_t(exchange, stoi(broker)); })
+        : _imp_t(ip, broker, user, password, threads, std::vector<uint32_t>{}, std::vector<uint32_t>{}, [broker, exchange]() { return new md_api_t(exchange, stoi(broker)); })
 	{
 	}
 

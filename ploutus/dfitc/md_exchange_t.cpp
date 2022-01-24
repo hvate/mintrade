@@ -6,13 +6,14 @@
  */
 #include "md_exchange_t.h"
 #include "DFITCMdApi.h"
+#include <ploutus/log/logger_t.h>
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
-#include <string>
+
 #include <atomic>
 
 using namespace dfitc;
-using namespace ploutus::exchange::ftdc;
 using namespace DFITCXSPEEDMDAPI;
+using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::msg_t;
 
 namespace
@@ -56,10 +57,7 @@ namespace
             return oss.str();
         }
 
-        void operator() (
-            market_data_t & to,
-            const XSPEED_MARKET_DATA & from,
-            uint64_t nano_since_epoch)
+        void operator()(market_data_t & to, const XSPEED_MARKET_DATA & from, uint64_t nano_since_epoch)
         {
             to.set_contract(from.InstrumentID);
             to.mutable_timestamps()->set_exchange(calendar_time_t(to_date(from.data), to_time(from.data)).nano_since_epoch());
@@ -166,22 +164,11 @@ namespace
 
     class md_spi_t: public DFITCMdSpi
     {
-        virtual void OnRspSubMarketData(
-                DFITCSpecificInstrumentField *pSpecificInstrument,
-                rsp_info_t *pRspInfo,
-                int nRequestID,
-                bool bIsLast) = 0;
-        virtual void OnRtnDepthMarketData(
-                XSPEED_MARKET_DATA * pDepthMarketData) = 0;
-        virtual void OnRspUserLogin(
-                    DFITCUserLoginInfoRtnField *pRspUserLogin,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
+        virtual void OnRtnDepthMarketData(XSPEED_MARKET_DATA * pDepthMarketData) = 0;
+        virtual void OnRspUserLogin(DFITCUserLoginInfoRtnField *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+        virtual void OnRspSubMarketData(DFITCSpecificInstrumentField *pSpecificInstrument, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
 
-        virtual void OnRspSubMarketData(
-                struct DFITCSpecificInstrumentField * pSpecificInstrument,
-                struct DFITCErrorRtnField * pRspInfo) final
+        virtual void OnRspSubMarketData(struct DFITCSpecificInstrumentField * pSpecificInstrument, struct DFITCErrorRtnField * pRspInfo) final
         {
             rsp_info_t rsp{};
             if (pRspInfo)
@@ -192,8 +179,7 @@ namespace
             OnRspSubMarketData(pSpecificInstrument, &rsp, 0, true);
         }
 
-        virtual void OnMarketData(
-                struct DFITCDepthMarketDataField * pMarketDataField) final
+        virtual void OnMarketData(struct DFITCDepthMarketDataField * pMarketDataField) final
         {
             XSPEED_MARKET_DATA xspeed_data;
             xspeed_data.data = *pMarketDataField;
@@ -201,9 +187,7 @@ namespace
             OnRtnDepthMarketData(&xspeed_data);
         }
 
-        virtual void OnRspUserLogin(
-                struct DFITCUserLoginInfoRtnField * pRspUserLogin,
-                struct DFITCErrorRtnField * pRspInfo) final
+        virtual void OnRspUserLogin(struct DFITCUserLoginInfoRtnField * pRspUserLogin, struct DFITCErrorRtnField * pRspInfo) final
         {
             rsp_info_t rsp{};
             if (pRspInfo)
@@ -230,12 +214,7 @@ namespace
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
 public:
-	exchange_imp_t(
-		const std::string & ip,
-		const std::string & broker,
-		const std::string & user,
-		const std::string & password,
-        const size_t & threads)
+	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
         : _imp_t(ip, broker, user, password, threads)
 	{
 	}
@@ -248,13 +227,8 @@ void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
     return impl_->send(req, recptor);
 }
 
-md_exchange_t::md_exchange_t(
-	const std::string & ip,
-	const std::string & broker,
-	const std::string & user,
-	const std::string & password,
-    const size_t & threads):
-	impl_(new exchange_imp_t(ip, broker, user, password, threads))
+md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
+    : impl_(new exchange_imp_t(ip, broker, user, password, threads))
 {
 }
 

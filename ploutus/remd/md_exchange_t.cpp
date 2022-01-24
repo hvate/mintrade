@@ -15,9 +15,7 @@
 
 #include <map>
 #include <mutex>
-#include <string>
 #include <assert.h>
-#include <iostream>
 
 using namespace remd;
 using namespace ploutus::exchange::ftdc;
@@ -388,8 +386,8 @@ namespace
             friend class _api_t;
             void ProcessIndexData(void *data)
             {
-                REMD_IndexSnapShot *index = static_cast<decltype(index)>(data);
                 mds_data_t md;
+                REMD_IndexSnapShot *index = static_cast<decltype(index)>(data);
                 std::string exchange = index->nMarket == '1' ? ".SH" : ".SZ";
                 std::string instr = "i"+std::string(index->szCode)+exchange;
                 strcpy(md.InstrumentID, instr.c_str());
@@ -411,19 +409,7 @@ namespace
                 sprintf(md.UpdateTime, "%02d:%02d:%02d", hour, min, sec);
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
-                logger_t::verbose(
-                        "inst: {},\n"
-                        "price: {},\n"
-                        "volume: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
-                        md.InstrumentID,
-                        md.SnapShot.LastPrice,
-                        md.SnapShot.TotalVolume,
-                        md.TradingDay,
-                        md.UpdateTime,
-                        md.UpdateMillisec);
+                logger_t::verbose("inst: {},\nprice: {},\nvolume: {},\nday: {},\ntime: {},\nmili: {}\n", md.InstrumentID, md.SnapShot.LastPrice, md.SnapShot.TotalVolume, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
             }
 
             void ProcessL2SnapData(void *data)
@@ -458,7 +444,7 @@ namespace
                 md.L2SnapShot.BidPriceLevel = 0;
                 md.L2SnapShot.OfferPriceLevel = 0;
 
-                for (int i=0; i<10; ++i)
+                for (int i = 0; i < 10; ++i)
                 {
                     md.SnapShot.BidPrice[i] = ss->nBidPrice[i] / RATIO;
                     md.SnapShot.BidNumberOfOrders[i] = 0;
@@ -525,15 +511,7 @@ namespace
                 sprintf(md.UpdateTime, "%02d:%02d:%02d", hour, min, sec);
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
-                logger_t::verbose(
-                        "inst: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
-                        md.InstrumentID,
-                        md.TradingDay,
-                        md.UpdateTime,
-                        md.UpdateMillisec);
+                logger_t::verbose("inst: {},\nday: {},\ntime: {},\nmili: {}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
             }
 
             void ProcessTradeDetail(void *data)
@@ -563,15 +541,7 @@ namespace
                 sprintf(md.UpdateTime, "%02d:%02d:%02d", hour, min, sec);
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
-                logger_t::verbose(
-                        "inst: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
-                        md.InstrumentID,
-                        md.TradingDay,
-                        md.UpdateTime,
-                        md.UpdateMillisec);
+                logger_t::verbose("inst: {},\nday: {},\ntime: {},\nmili: {}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
             }
 
             void ProcessOrderQueue(void *data)
@@ -657,14 +627,14 @@ namespace
 
             static void SystemHandle(REMDHandle h, const REMD_MSG* msg)
             {
+                REMD_LoginResult *pLogin = nullptr;
                 REMD_ConnectResult *pConnect = nullptr;
                 REMD_Disconnect *pDisconnect = nullptr;
-                REMD_LoginResult *pLogin = nullptr;
-                //REMD_CodeTableResult *pCode = nullptr;
                 REMD_RebuildResult *pRebuild = nullptr;
                 rsp_info_t rsp_info;
                 loginrsp_field_t login_rsp;
                 assert(h && msg && msg->pData);
+
                 switch (msg->nDataType) 
                 {
                     case REMD_SYS_UDP_REALTIME_TIMEOUT:
@@ -730,13 +700,15 @@ namespace
 
             void RegisterFront(char *pszFrontAddress)
             {
-                std::string ip = pszFrontAddress;
                 std::string port = "";
+                std::string ip = pszFrontAddress;
+
                 if (ip.substr(0, 6) == "tcp://")
                 {
                     ip = ip.substr(6);
                 }
                 auto pos = ip.find(':');
+
                 if (pos != std::string::npos)
                 {
                     port = ip.substr(pos + 1);
@@ -853,6 +825,7 @@ namespace
                 {
                     ip = ip.substr(6);
                 }
+
                 auto pos = ip.find(':');
                 if (pos != std::string::npos)
                 {
@@ -873,6 +846,7 @@ namespace
                     open_setting.SubscribedMarkets = "SZ";
                     open_setting.SubscribedDataType = REMD_DATA_TYPE_SNAPSHOT;
                 }
+
                 strcpy(open_setting.MulitcastInterface, pReqUserLoginField->UserID);
                 strcpy(open_setting.MulitcastIP, ip.c_str());
                 open_setting.MulitcastPort = port;
@@ -886,10 +860,9 @@ namespace
                 REMD_ERROR err;
                 handle_ = REMD_Open(&open_setting, &err);
                 assert(handle_);
-                // 调用后台线程的join
-                // REMD_Wait(handle_);
                 return 0;
             }
+
         private:
             static _spi_i * spi_;
             std::string exchange_;

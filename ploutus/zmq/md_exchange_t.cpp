@@ -10,9 +10,8 @@
 #include <ploutus/exchange/md_monitor_t.h>
 
 #include <memory>
-#include <string>
-#include <cassert>
 #include <utility>
+#include <assert.h>
 
 using namespace zmq;
 using namespace ploutus::i;
@@ -22,7 +21,6 @@ using namespace ploutus::exchange;
 using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::subscription_t;
 using proto_msg_t = ploutus::protobuf::msg_t;
-using ploutus::log::logger_t;
 
 namespace
 {

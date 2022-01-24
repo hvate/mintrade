@@ -11,6 +11,8 @@
 
 #pragma  once 
 
+#include <string.h>
+
 /// \brief EES行情服务器EQS标识长度
 #define EES_EQS_ID_LEN         15
 
