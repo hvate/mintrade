@@ -4,22 +4,21 @@
  */
 #include "td_exchange_t.h"
 #include "ThostFtdcTraderApi.h"
-#include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
 #include <ploutus/time/calendar_time_t.h>
-#include <sstream>
+#include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
+
+#include <mutex>
+#include <math.h>
 #include <string>
 #include <atomic>
-#include <cmath>
-#include <unordered_map>
-#include <mutex>
+#include <sstream>
 #include <dlfcn.h>
 #include <stdio.h>
-#include <cstring>
-
+#include <string.h>
+#include <unordered_map>
 
 using namespace ctp;
 using namespace ploutus::exchange::ftdc;
-
 
 namespace
 {
@@ -249,7 +248,6 @@ public:
 
     virtual void OnRspQryInvestorPosition(CThostFtdcInvestorPositionField *pInv, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast) 
     {
-        //logger_t::verbose("OnRspQryInvestorPosition back {} {}",nRequestID, bIsLast);
         if(pInv)
         {
             int flag = 1;
@@ -261,6 +259,7 @@ public:
             {
                 assert(false);
             }
+
             auto p = position_data->add_info();
             p->set_contract(pInv->InstrumentID);
             p->set_ydposition(flag * pInv->YdPosition);
@@ -311,6 +310,7 @@ public:
             data->set_frozoncommission(pTradingAccount->FrozenCommission);
             data->set_marketvalue(pTradingAccount->CurrMargin); // market value为保证金总额
         }
+
         if(bIsLast)
         {
             std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
@@ -454,10 +454,7 @@ private:
         strcpy_s(login.UserProductInfo, "YYKJTRADER");        
     }
 
-    virtual void do_proto2td_action(
-            const CThostFtdcRspUserLoginField & rsp,
-            const cancel_order_t & from,
-            CThostFtdcInputOrderActionField  &to) override final
+    virtual void do_proto2td_action(const CThostFtdcRspUserLoginField & rsp, const cancel_order_t & from, CThostFtdcInputOrderActionField  &to) override final
     {
         std::unique_lock<std::mutex> lock(mutex_);
         auto id = id_jys.find(from.local_id());
@@ -479,8 +476,7 @@ private:
                     return;
                 }
             }
-            logger_t::warn("No such id {}/{} in this loggin",
-                           from.local_id(), from.exchange_id());
+            logger_t::warn("No such id {}/{} in this loggin", from.local_id(), from.exchange_id());
         }
     }
 
@@ -672,8 +668,7 @@ private:
         {
             result.set_done(true);
         }
-        logger_t::verbose("[ctp_td2proto_result] rebuild order_result {}/{}",
-                          result.local_id(), result.exchange_id());
+        logger_t::verbose("[ctp_td2proto_result] rebuild order_result {}/{}", result.local_id(), result.exchange_id());
     }
 
     virtual bool do_td2proto_result(const CThostFtdcOrderField & order, order_result_t & result) override final
@@ -753,9 +748,9 @@ private:
                 result.set_remain_volume(0);
                 result.set_done(true);
                 return true;
-
             }
         }
+
         if (result.exchange_id().length() == 0)
         {
             if(strlen(order.OrderSysID) != 0)

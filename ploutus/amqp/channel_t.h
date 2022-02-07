@@ -5,14 +5,14 @@
 #define __AMQP_CHANNEL_T__
 
 #include "msg_t.h"
+#include <map>
+#include <mutex>
 #include <amqp.h>
 #include <memory>
-#include <mutex>
 #include <thread>
 #include <string>
-#include <utility>
 #include <atomic>
-#include <map>
+#include <utility>
 
 namespace amqp
 {

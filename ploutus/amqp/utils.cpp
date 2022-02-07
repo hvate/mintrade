@@ -45,7 +45,6 @@
 
 namespace amqp
 {
-
     void die(const char *fmt, ...)
     {
         va_list ap;
@@ -108,8 +107,7 @@ namespace amqp
                         break;
                   }
                   break;
-            }
-
+        }
         exit(1);
     }
 
@@ -154,7 +152,7 @@ namespace amqp
 
     static int rows_eq(int *a, int *b)
     {
-        for (int i = 0; i<16; i++)
+        for (int i = 0; i < 16; i++)
         {
             if (a[i] != b[i]) 
             {

@@ -2,17 +2,18 @@
  * Copyrights (c) 2014 Zhenyu Wu
  * All rights reserved.
  */
-#include "md_exchange_t.h"
 #include "channel_t.h"
+#include "md_exchange_t.h"
 #include <protobuf/market_data_t.pb.h>
 #include <protobuf/subscription_t.pb.h>
 #include <ploutus/utils/lf_thread_pool.h>
 #include <ploutus/exchange/md_monitor_t.h>
-#include <memory>
+
 #include <set>
+#include <memory>
 #include <string>
-#include <cassert>
 #include <utility>
+#include <assert.h>
 
 using namespace amqp;
 using namespace ploutus::i;
@@ -76,9 +77,7 @@ private:
 
 public:
     exchange_imp_t(const std::string& host, const int& port, const std::string& user, const std::string& password, const size_t& threads)
-        : up_channel_(host, port, user, password),
-          down_channel_(host, port, user, password),
-          listener_(new md_listener_t(threads))
+        : up_channel_(host, port, user, password), down_channel_(host, port, user, password), listener_(new md_listener_t(threads))
     {
     }
 

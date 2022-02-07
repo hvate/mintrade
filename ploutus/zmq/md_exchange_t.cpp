@@ -36,7 +36,7 @@ private:
         using md_monitor_t::find_receptors;
 
     public:
-        md_subscriber_t(const std::string & sub_addr, const size_t & threads)
+        md_subscriber_t(const std::string& sub_addr, const size_t& threads)
             : channel_t(sub_addr, channel_t::SUBSCRIBER, false)
         {
             filter(msg_t::MARKET_DATA);
@@ -52,10 +52,10 @@ private:
             kill_all();
         }
 
-        virtual void on_recv(const msg_t &msg, const void *buf, size_t len) final
+        virtual void on_recv(const msg_t& msg, const void *buf, size_t len) final
         {
-            assert(msg == msg_t::MARKET_DATA);
             assert(buf);
+            assert(msg == msg_t::MARKET_DATA);
             std::shared_ptr<market_data_t> market_data(new market_data_t);
             std::string str(static_cast<const char *>(buf), len);
             market_data->ParseFromString(str);
@@ -98,7 +98,7 @@ private:
     };
 
 public:
-    exchange_imp_t(const std::string& sub_addr, const std::string& svr_addr, const size_t & threads)
+    exchange_imp_t(const std::string& sub_addr, const std::string& svr_addr, const size_t& threads)
         : subscriber_(new md_subscriber_t(sub_addr, threads)),
           pusher_(new channel_t(svr_addr, channel_t::PUSHER, false))
 
@@ -132,7 +132,7 @@ public:
     }
 
 private:
-    void encode_instrs(const subscription_t &sub, std::vector<std::string>& instrs)
+    void encode_instrs(const subscription_t& sub, std::vector<std::string>& instrs)
     {
         auto type = sub.data_type();
         std::string name = sub.name();

@@ -4,6 +4,7 @@
  *
  * @author Zyan Wu
  */
+
 #include "logger_t.h"
 #include <boost/filesystem/path.hpp>
 

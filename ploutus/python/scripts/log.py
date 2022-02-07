@@ -3,9 +3,9 @@
 All rights reserved.
 '''
 
-from .c_mod import c_mod
-from ctypes import *
 import os
+from ctypes import *
+from .c_mod import c_mod
 
 NONE = 0
 ERRO = 1
@@ -16,12 +16,13 @@ VERBOSE = 4
 logger_print = c_mod.logger_print
 logger_print.restype = None
 logger_print.argtypes = [c_char_p, c_uint8]
+
 def reset(file_, level):
     logger_reset = c_mod.logger_reset
     logger_reset.restype = None
     logger_reset.argtypes = [c_wchar_p, c_uint8]
-    logger_reset(
-            os.path.abspath(file_) if file_ else file_, level)
+    logger_reset(os.path.abspath(file_) if file_ else file_, level)
+
 def verbose(str):
     logger_print(str, 0)
 

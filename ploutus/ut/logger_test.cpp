@@ -1,11 +1,14 @@
 #include "stdafx.h"
 #include "CppUnitTest.h"
-#include <ploutus/i/serializer_i.h>
-#include <ploutus/log/logger_t.h>
-#include <boost/filesystem.hpp>
+
 #include <boost/tokenizer.hpp>
-#include <fstream>
+#include <boost/filesystem.hpp>
+
+#include <ploutus/log/logger_t.h>
+#include <ploutus/i/serializer_i.h>
+
 #include <vector>
+#include <fstream>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using namespace ploutus::log;

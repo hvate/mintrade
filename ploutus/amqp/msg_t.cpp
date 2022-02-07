@@ -2,8 +2,9 @@
  * Copyrights (c) 2014 Zhenyu Wu
  * All rights reserved.
  */
+
 #include "msg_t.h"
-#include <cassert>
+#include <assert.h>
 
 using namespace amqp;
 
@@ -64,8 +65,7 @@ msg_t::body_t::body_t(const void * const content, const size_t & len)
 }
 
 msg_t::body_t::body_t(const amqp_bytes_t & body)
-    : content_(body.bytes),
-      len_(body.len)
+    : content_(body.bytes), len_(body.len)
 {
 }
 
@@ -88,14 +88,12 @@ void msg_t::body_t::get(const void * &content, size_t & len) const
 }
 
 msg_t::msg_t(const body_t & body, const prop_t * const prop)
-    : body_(body),
-      prop_(prop)
+    : body_(body), prop_(prop)
 {
 }
 
 msg_t::msg_t(const amqp_message_t & msg)
-    : body_(msg.body),
-      prop_(msg.properties)
+    : body_(msg.body), prop_(msg.properties)
 {
 }
 

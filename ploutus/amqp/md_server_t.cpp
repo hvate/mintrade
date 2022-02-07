@@ -2,16 +2,16 @@
  * Copyrights (c) 2014 Zhenyu Wu
  * All rights reserved.
  */
-#include "md_server_t.h"
 #include "channel_t.h"
+#include "md_server_t.h"
+#include <ploutus/i/receptor_i.h>
 #include <protobuf/market_data_t.pb.h>
 #include <protobuf/subscription_t.pb.h>
-#include <ploutus/i/receptor_i.h>
 
 #include <set>
 #include <mutex>
 #include <string>
-#include <cassert>
+#include <assert.h>
 
 using namespace amqp;
 using namespace ploutus::i;
@@ -47,7 +47,8 @@ private:
     class subscriber_t final: public channel_t::consumer_i
     {
     public:
-        subscriber_t(std::shared_ptr<sender_i> exchange, std::shared_ptr<fanout_t> fanout) :exchange_(exchange), fanout_(fanout)
+        subscriber_t(std::shared_ptr<sender_i> exchange, std::shared_ptr<fanout_t> fanout) 
+            : exchange_(exchange), fanout_(fanout)
         {
             assert(fanout);
         }
@@ -57,8 +58,6 @@ private:
             const void * content = nullptr;
             size_t length = 0;
             msg.get_body().get(content, length);
-            assert(content);
-            assert(length);
 
             auto instr = std::string(static_cast<const char*>(content), length);
             if (fanout_instrs_.find(instr) != fanout_instrs_.end())
@@ -81,8 +80,7 @@ private:
 
 public:
 	server_imp_t(const std::string& host, const int& port, const std::string& user, const std::string& password, std::shared_ptr<sender_i> exchange)
-        : channel_(host, port, user, password),
-          exchange_(exchange)
+        : channel_(host, port, user, password), exchange_(exchange)
 	{
         std::shared_ptr<fanout_t> fanout(new fanout_t(host, port, user, password));
         std::shared_ptr<subscriber_t> subscriber(new subscriber_t(exchange, fanout));

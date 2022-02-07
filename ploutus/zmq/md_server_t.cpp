@@ -79,9 +79,6 @@ private:
         virtual void on_recv(const msg_t& msg, const void * buf, size_t len) final
         {
             assert(msg == msg_t::SUBSCRIBE_REQ);
-            assert(buf);
-            assert(len);
-
             auto instr = std::string(static_cast<const char*>(buf), len);
             if (fanout_instrs_.find(instr) != fanout_instrs_.end())
             {

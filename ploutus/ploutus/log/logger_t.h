@@ -4,11 +4,12 @@
  *
  * @author Zyan Wu
  */
+
 #ifndef __PLOUTUS_LOG_LOGGER_T__
 #define __PLOUTUS_LOG_LOGGER_T__
 
-#include <spdlog/spdlog.h>
 #include <memory>
+#include <spdlog/spdlog.h>
 
 namespace ploutus
 {

@@ -2,11 +2,11 @@
  * Copyrights (c) 2014 Zhenyu Wu
  * All rights reserved.
  */
-#include "channel_t.h"
 #include "utils.h"
+#include "channel_t.h"
 #include <amqp_tcp_socket.h>
 #include <chrono>
-#include <cstring>
+#include <string.h>
 #ifdef __GNUC__
 #else
 #include <winsock.h>
