@@ -12,7 +12,6 @@
 
 using namespace htjs;
 using namespace ploutus::exchange::ftdc;
-
 using ploutus::protobuf::msg_t;
 
 namespace ploutus
@@ -56,22 +55,10 @@ namespace
     class _spi_i
     {
         public:
-            virtual void OnRspSubMarketData(
-                    _instr_field_t *pSpecificInstrument,
-                    _rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
-
-            virtual void OnRtnDepthMarketData(
-                    SHFEQuotDataT *pDepthMarketData) = 0;
-
             virtual void OnFrontConnected() = 0;
-
-            virtual void OnRspUserLogin(
-                    _login_t *pRspUserLogin,
-                    _rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
+            virtual void OnRtnDepthMarketData(SHFEQuotDataT *pDepthMarketData) = 0;
+            virtual void OnRspUserLogin(_login_t *pRspUserLogin, _rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspSubMarketData(_instr_field_t *pSpecificInstrument, _rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
     };
 
     class _api_t
@@ -167,20 +154,13 @@ namespace
     _spi_i * _api_t::_spi = nullptr;
     std::atomic<bool> _api_t::_dead{false};
 
-    typedef md_exchange_imp_t<
-        _api_t,
-        _spi_i,
-        _login_t,
-        _login_t,
-        _instr_field_t,
-        SHFEQuotDataT,
-        _rsp_info_t> _imp_t;
+    typedef md_exchange_imp_t<_api_t, _spi_i, _login_t, _login_t, _instr_field_t, SHFEQuotDataT, _rsp_info_t> _imp_t;
 }
 
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
 public:
-	exchange_imp_t(const std::string & ip, const size_t & threads)
+	exchange_imp_t(const std::string& ip, const size_t& threads)
         : _imp_t(ip, "", "", "", threads)
 	{
 	}
@@ -188,12 +168,12 @@ public:
     using _imp_t::send;
 };
 
-void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }
 
-md_exchange_t::md_exchange_t(const std::string & ip, const size_t & threads)
+md_exchange_t::md_exchange_t(const std::string& ip, const size_t& threads)
     : impl_(new exchange_imp_t(ip, threads))
 {
 }

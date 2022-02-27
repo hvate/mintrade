@@ -514,7 +514,7 @@ private:
         return oss.str();
     }
 
-    virtual std::string do_format_exch_id(const std::string & exch_id)
+    virtual std::string do_format_exch_id(const std::string& exch_id)
     {
         std::ostringstream oss;
         oss << std::setfill(' ')
@@ -545,14 +545,6 @@ private:
 
     virtual bool do_td2proto_result(const CThostFtdcInputOrderField & order, const CThostFtdcRspInfoField & resp, order_result_t & result) override final
     {
-        /*
-        if(resp.ErrorID != 0)
-        {
-            result.set_cancel(result.remain_volume());
-            result.set_cancel_volume(result.remain_volume());
-            result.set_remain_volume(0);
-        }
-        */
         logger_t::verbose(
                 "Receive place_order response:"
                 "CThostFtdcRspInfoField("

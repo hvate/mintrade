@@ -8,7 +8,7 @@
 
 ## 安装 pip
 
-如果需要安装 pip2，找到一台已经安装 pip2 的机器（如 192.168.1.31），将以下文件或文件夹拷贝到新机器上（路径一致）：
+如果需要安装 pip2，找到一台已经安装 pip2 的机器，将以下文件或文件夹拷贝到新机器上（路径一致）：
 * /usr/local/lib/python2.7/dist-packages/pip
 * /usr/local/bin/pip
 * /usr/local/bin/pip2

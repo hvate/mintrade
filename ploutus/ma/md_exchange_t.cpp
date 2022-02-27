@@ -196,10 +196,7 @@ namespace
             assert(mili_num < 100);
             sprintf(general.TradingDay, "%08d", static_cast<int>(date_num));
             sprintf(general.ActionDay, "%08d", static_cast<int>(date_num));
-            sprintf(general.UpdateTime, "%02d:%02d:%02d",
-                    static_cast<int>(hour_num),
-                    static_cast<int>(min_num),
-                    static_cast<int>(sec_num));
+            sprintf(general.UpdateTime, "%02d:%02d:%02d", static_cast<int>(hour_num), static_cast<int>(min_num), static_cast<int>(sec_num));
             general.UpdateMillisec = mili_num;
         }
 
@@ -248,15 +245,7 @@ namespace
         return 0;
     }
 
-    typedef md_exchange_imp_t<
-        md_api_t,
-        md_spi_t,
-        login_field_t,
-        login_rsp_t,
-        instrument_t,
-        market_data_t,
-        rsp_info_t,
-        to_core_market_data_t<market_data_t>> _imp_t;
+    typedef md_exchange_imp_t<md_api_t, md_spi_t, login_field_t, login_rsp_t, instrument_t, market_data_t, rsp_info_t, to_core_market_data_t<market_data_t>> _imp_t;
 }
 
 class md_exchange_t::exchange_imp_t : private _imp_t

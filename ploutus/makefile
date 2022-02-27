@@ -12,16 +12,12 @@ CMODLIB := $(TARGET_PATH)/libc_mod.so
 MALIBS := $(addprefix $(TARGET_PATH)/,libmaCliApi.so libmaMktData.so libxsdk.so libObjects.so libencrypt.so)
 CTPLIBS := $(addprefix $(TARGET_PATH)/,thostmduserapi_se.so thosttraderapi_se.so LinuxDataCollect.so libLinuxDataCollect.so libthosttraderapi20190715.so)
 XTPLIBS := $(addprefix $(TARGET_PATH)/,libxtpquoteapiD.so libxtptraderapiD.so)
-WINDLIBS := $(addprefix $(TARGET_PATH)/,libfixapi_x64.so)
-WIND_HIGHLIBS :=$(addprefix $(TARGET_PATH)/,libTDFAPI_v2.7.so)
 OESLIBS :=$(addprefix $(TARGET_PATH)/,liboes_api.so)
 SIPUILIBS :=$(addprefix $(TARGET_PATH)/,libsipui2x64.so)
 REMDLIBS :=$(addprefix $(TARGET_PATH)/,libremd_api.so)
 HXMDLIBS :=$(addprefix $(TARGET_PATH)/,libhxmd_api.so)
 GXMDLIBS :=$(addprefix $(TARGET_PATH)/,libgxmd_api.so)
 GXL2PLIBS :=$(addprefix $(TARGET_PATH)/,libcffexl2_api.so)
-USTPL2PLIBS :=$(addprefix $(TARGET_PATH)/,libustpl2_api.so)
-DCEL2LIBS :=$(addprefix $(TARGET_PATH)/,libdcel2_api.so)
 OESCAPLIBS :=$(addprefix $(TARGET_PATH)/,liboescap_api.so)
 DFITCLIBS := $(addprefix $(TARGET_PATH)/,libDFITCMdApi_EN.so libDFITCTraderApi_EN.so libx1_dfitc_api.so liblevel2Api.so)
 REMLIBS := $(addprefix $(TARGET_PATH)/,libEESQuoteApi.so libEESTraderApi.so)
@@ -38,16 +34,12 @@ $(BUILD)/$(TARGET): $(DFITCLIBS) $(HTJSLIBS) $(USTPLIBS) $(REMLIBS) $(OESLIBS) $
 
 htjs/$(BUILD)/%.so:| htjs;
 ustp/$(BUILD)/%.so:| ustp;
-wind/$(BUILD)/%.so:| wind;
-wind_high/$(BUILD)/%.so:| wind_high;
 oes/$(BUILD)/%.so:| oes;
 sipui/$(BUILD)/%.so:| sipui;
 remd/$(BUILD)/%.so:| remd;
 hxmd/$(BUILD)/%.so:| hxmd;
 gxmd/$(BUILD)/%.so:| gxmd;
 gxl2p/$(BUILD)/%.so:| gxl2p;
-ustpl2p/$(BUILD)/%.so:| gxl2p;
-dcel2/$(BUILD)/%.so:| dcel2;
 oescap/$(BUILD)/%.so:| oescap;
 rem/$(BUILD)/%.so:| rem;
 xtp/$(BUILD)/%.so:| xtp;
@@ -67,9 +59,6 @@ $(USTPLIBS): $(TARGET_PATH)/%.so : ustp/$(BUILD)/%.so | $(TARGET_PATH)
 $(DFITCLIBS): $(TARGET_PATH)/%.so : dfitc/$(BUILD)/%.so | $(TARGET_PATH)
 	@echo copying $@
 	@cp $< $@
-$(WINDLIBS): $(TARGET_PATH)/%.so : wind/$(BUILD)/%.so | $(TARGET_PATH)
-	@echo copying $@
-	@cp $< $@
 $(OESLIBS): $(TARGET_PATH)/%.so : oes/$(BUILD)/%.so | $(TARGET_PATH)
 	@echo copying $@
 	@cp $< $@
@@ -85,19 +74,10 @@ $(HXMDLIBS): $(TARGET_PATH)/%.so : hxmd/$(BUILD)/%.so | $(TARGET_PATH)
 $(GXMDLIBS): $(TARGET_PATH)/%.so : gxmd/$(BUILD)/%.so | $(TARGET_PATH)
 	@echo copying $@
 	@cp $< $@
-$(DCEL2LIBS): $(TARGET_PATH)/%.so : dcel2/$(BUILD)/%.so | $(TARGET_PATH)
-	@echo copying $@
-	@cp $< $@
 $(GXL2PLIBS): $(TARGET_PATH)/%.so : gxl2p/$(BUILD)/%.so | $(TARGET_PATH)
 	@echo copying $@
 	@cp $< $@
-$(USTPL2PLIBS): $(TARGET_PATH)/%.so : ustpl2p/$(BUILD)/%.so | $(TARGET_PATH)
-	@echo copying $@
-	@cp $< $@
 $(OESCAPLIBS): $(TARGET_PATH)/%.so : oescap/$(BUILD)/%.so | $(TARGET_PATH)
-	@echo copying $@
-	@cp $< $@
-$(WIND_HIGHLIBS): $(TARGET_PATH)/%.so : wind_high/$(BUILD)/%.so | $(TARGET_PATH)
 	@echo copying $@
 	@cp $< $@
 $(REMLIBS): $(TARGET_PATH)/%.so : rem/$(BUILD)/%.so | $(TARGET_PATH)
@@ -154,19 +134,15 @@ cleanall: clean
 	@make -C amqp clean
 	@make -C htjs clean
 	@make -C gva clean
-	@make -C wind clean
-	@make -C wind_high clean
 	@make -C oes clean
 	@make -C sipui clean
 	@make -C remd clean
 	@make -C hxmd clean
 	@make -C gxmd clean
 	@make -C gxl2p clean
-	@make -C ustpl2p clean
-	@make -C dcel2 clean
 	@make -C oescap clean
 
-cmod: gva htjs ustp dfitc rem wind oes sipui remd hxmd gxmd gxl2p ustpl2 dcel2 oescap wind_high xtp ma ctp zmq amqp ploutus
+cmod: gva htjs ustp dfitc rem oes sipui remd hxmd gxmd gxl2p dcel2 oescap xtp ma ctp zmq amqp ploutus
 	@make -C python DEBUG=$(DEBUG)
 
 rem: ploutus
@@ -187,12 +163,6 @@ ustp: ploutus
 htjs: ploutus
 	@make -C $@ DEBUG=$(DEBUG)
 
-wind: ploutus
-	@make -C $@ DEBUG=$(DEBUG)
-
-wind_high: ploutus
-	@make -C $@ DEBUG=$(DEBUG)
-
 oes: ploutus
 	@make -C $@ DEBUG=$(DEBUG)
 
@@ -209,12 +179,6 @@ gxmd: ploutus
 	@make -C $@ DEBUG=$(DEBUG)
 
 gxl2p: ploutus
-	@make -C $@ DEBUG=$(DEBUG)
-
-ustpl2p: ploutus
-	@make -C $@ DEBUG=$(DEBUG)
-
-dce12: ploutus
 	@make -C $@ DEBUG=$(DEBUG)
 
 oescap: ploutus
@@ -236,5 +200,5 @@ dfitc: ploutus
 ploutus:
 	@make -C $@ DEBUG=$(DEBUG)
 
-.PHONY: cleanall cmod dfitc wind oes wind_high rem xtp ma remd hxmd gxmd gxl2p ustpl2 dcel2 oescap ctp ustp ploutus zmq amqp gva htjs $(TARGET_PATH)/ver.py
+.PHONY: cleanall cmod dfitc oes rem xtp ma remd hxmd gxmd gxl2p dcel2 oescap ctp ustp ploutus zmq amqp gva htjs $(TARGET_PATH)/ver.py
 

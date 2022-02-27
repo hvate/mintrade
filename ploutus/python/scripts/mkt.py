@@ -102,9 +102,7 @@ class Td(Market):
             type)
 
 class Md(Market):
-    USTPL2 = 30
     OESCAP = 29
-    DCEL2 = 28
     GXL2P = 27
     GXL2 = 26
     HXMD = 25
@@ -113,7 +111,6 @@ class Md(Market):
     OES = 22
     GVA = 20
     MA = 13
-    WIND_HIGH=12
     XTP = 10
     REM = 9
     XSPEED_L2 = 6

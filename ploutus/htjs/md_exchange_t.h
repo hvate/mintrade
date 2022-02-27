@@ -4,11 +4,10 @@
 #ifndef __HTJS_MD_EXCHANGE_T__
 #define __HTJS_MD_EXCHANGE_T__
 
-
-#include <ploutus/i/sender_i.h>
-
 #include <memory>
 #include <string>
+
+#include <ploutus/i/sender_i.h>
 
 namespace htjs
 {

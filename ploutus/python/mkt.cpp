@@ -26,16 +26,12 @@
 #include <htjs/md_exchange_t.h>
 #include <gva/md_exchange_t.h>
 #include <ma/md_exchange_t.h>
-#include <wind/td_exchange_t.h>
-#include <wind_high/md_exchange_t.h>
 #include <oes/md_exchange_t.h>
 #include <sipui/md_exchange_t.h>
 #include <remd/md_exchange_t.h>
 #include <hxmd/md_exchange_t.h>
 #include <gxmd/md_exchange_t.h>
 #include <gxl2p/md_exchange_t.h>
-#include <ustpl2/md_exchange_t.h>
-#include <dcel2/md_exchange_t.h>
 #include <oescap/md_exchange_t.h>
 #include <ploutus/exchange/td_rander_t.h>
 
@@ -64,16 +60,8 @@ extern "C"
         auto md = new std::shared_ptr<ploutus::i::sender_i>;
         switch (type)
         {
-            case 30:
-                (*md).reset(new ustpl2::md_exchange_t(ip, broker, user, password, location));
-                break;
-
             case 29:
                 (*md).reset(new oescap::md_exchange_t(ip, broker, user, password, location));
-                break;
-
-            case 28:
-                (*md).reset(new dcel2::md_exchange_t(ip, broker, user, password, location));
                 break;
 
             case 27:
@@ -106,10 +94,6 @@ extern "C"
 
             case 13:
                 (*md).reset(new ma::md_exchange_t(ip, broker, user, password, location));
-                break;
-
-            case 12:
-                (*md).reset(new wind_high::md_exchange_t(ip, user, password, location));
                 break;
 
             case 10:
@@ -152,8 +136,7 @@ extern "C"
                 break;
             case 0:
             default:
-                (*md).reset(new ctp::md_exchange_t(
-                            ip, broker, user, password));
+                (*md).reset(new ctp::md_exchange_t(ip, broker, user, password));
                 break;
         }
         return md;
@@ -199,10 +182,6 @@ extern "C"
         {
             case 6:
                 (*td).reset(new dfitc::x1td_exchange_t(ip, broker, user, password));
-                break;
-
-            case 11:
-                (*td).reset(new wind::td_exchange_t(ip, broker,user, password,location,investor));
                 break;
 
             case 10:

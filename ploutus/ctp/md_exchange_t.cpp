@@ -21,7 +21,7 @@ namespace ploutus
             template<>
             struct to_l5_market_data_t<CThostFtdcDepthMarketDataField> : public to_ex_market_data_t<CThostFtdcDepthMarketDataField>
             {
-                void operator()(market_data_t &to, const CThostFtdcDepthMarketDataField &from, uint64_t nano_since_epoch)
+                void operator()(market_data_t& to, const CThostFtdcDepthMarketDataField& from, uint64_t nano_since_epoch)
                 {
                     to_ex_market_data_t<CThostFtdcDepthMarketDataField>::operator()(to, from, nano_since_epoch);
                     auto bid2 = to.bid_size() > 1 ? to.mutable_bid(1) : to.add_bid();
@@ -73,7 +73,7 @@ namespace
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
 public:
-	exchange_imp_t(const std::string & ip, const std::string & broker, const std::string & user, const std::string & password, const size_t & threads)
+	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
         : _imp_t(ip, broker, user, password, threads)
 	{
 	}
@@ -86,7 +86,7 @@ void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
     return impl_->send(req, recptor);
 }
 
-md_exchange_t::md_exchange_t(const std::string & ip, const std::string & broker, const std::string & user, const std::string & password, const size_t & threads)
+md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
     : impl_(new exchange_imp_t(ip, broker, user, password, threads))
 {
 }

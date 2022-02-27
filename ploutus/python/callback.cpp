@@ -16,8 +16,8 @@
 
 
 using namespace ploutus::i;
-using namespace ploutus::protobuf;
 using namespace ploutus::pricer;
+using namespace ploutus::protobuf;
 
 using ploutus::log::logger_t;
 using ploutus::pricer::callback_trader_t;
