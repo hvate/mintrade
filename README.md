@@ -8,20 +8,20 @@
 
 ## 安装 pip
 
-如果需要安装 pip2，找到一台已经安装 pip2 的机器（如 192.168.1.31），将以下文件或文件夹拷贝到新机器上（路径一致）：
+如果需要安装 pip2，找到一台已经安装 pip2 的机器，将以下文件或文件夹拷贝到新机器上（路径一致）：
 * /usr/local/lib/python2.7/dist-packages/pip
 * /usr/local/bin/pip
 * /usr/local/bin/pip2
 * /usr/local/bin/pip2.7
 
-## 编译安装 ploutus
+## 编译安装 mintrade
 
 用 root 权限执行以下命令：
 1. apt-get install rpm
 2. apt-get install python-pip
-3. 进入 ploutus/ploutus 目录，执行 sh bootstrap.sh
-4. 进入 ploutus/ploutus 目录，执行 make clean && make installers
-   > 在此过程中如果报错找不到某 so 文件或 lib，就去 ploutus/ploutus 目录下对应名称的目录中执行 make
+3. 进入 mintrade/ploutus 目录，执行 sh bootstrap.sh
+4. 进入 mintrade/ploutus 目录，执行 make clean && make installers
+   > 在此过程中如果报错找不到某 so 文件或 lib，就去 mintrade/ploutus 目录下对应名称的目录中执行 make
 5. 进入 build/release 目录, 执行 python setup.py install --force
 6. pip install --upgrade pip
 7. apt-get install python-protobuf
