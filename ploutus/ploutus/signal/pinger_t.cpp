@@ -2,7 +2,6 @@
  * All rights reserved.
  */
 #include "pinger_t.h"
-
 #include "../../log/logger_t.h"
 
 using namespace ploutus::signal;

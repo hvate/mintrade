@@ -2,14 +2,14 @@
  * All rights reserved.
  */
 #include "tv_t.h"
-#include "protobuf/market_data_t.pb.h"
 #include "../../log/logger_t.h"
 #include "../../protobuf/utils.h"
+#include "protobuf/market_data_t.pb.h"
 #include <cmath>
 
 using namespace ploutus::signal::algorithm;
-using ploutus::protobuf::market_data_t;
 using ploutus::log::logger_t;
+using ploutus::protobuf::market_data_t;
 
 void tv_t::process(const market_data_t &md)
 {
@@ -52,10 +52,8 @@ void tv_t::process(const market_data_t &md)
 	        avg_px = previous_mid_px;
 	    }
     }
-    /*
-    logger_t::verbose("[tv_t] last {} mid_px {} previous_mid_px {} avg_px {}",
-                      md.lastprice(), mid_px, previous_mid_px, avg_px);
-    */
+    //logger_t::verbose("[tv_t] last {} mid_px {} previous_mid_px {} avg_px {}", md.lastprice(), mid_px, previous_mid_px, avg_px)
+    //
     auto weight = weight_func_(md.lastprice(), avg_px, previous_mid_px, vol_diff); 
     data.cum_val1 += weight.first;
     data.cum_val2 += weight.second;
@@ -89,17 +87,12 @@ double tv_t::get_val()
     return tv_pwr_(v1, v2, ticksize_);
 }
 
-tv_t::tv_t(
-        weight_func_t weight_func,
-        tv_pwr_func_t tv_pwr,
-        uint64_t seconds,
-        double multiplier,
-        double ticksize):
-weight_func_(weight_func),
-tv_pwr_(tv_pwr),
-multiplier_(multiplier),
-ticksize_(ticksize),
-datum_(seconds, 0, datum_t<data_t>::zero_valfunc)
+tv_t::tv_t(weight_func_t weight_func, tv_pwr_func_t tv_pwr, uint64_t seconds, double multiplier, double ticksize)
+    : weight_func_(weight_func),
+      tv_pwr_(tv_pwr),
+      multiplier_(multiplier),
+      ticksize_(ticksize),
+      datum_(seconds, 0, datum_t<data_t>::zero_valfunc)
 {
 }
 

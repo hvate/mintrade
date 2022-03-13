@@ -4,8 +4,8 @@
 #ifndef __PLOUTUS_SIGNAL_VI_T__
 #define __PLOUTUS_SIGNAL_VI_T__
 
-#include "algorithm_i.h"
 #include "datum_t.h"
+#include "algorithm_i.h"
 
 namespace ploutus
 {
@@ -31,10 +31,11 @@ namespace ploutus
                         double val;
                         double px;
                     };
-                    field_func_t field_func_;
-                    post_func_t post_;
-                    datum_t<data_t> raw_datum_;
+
                     datum_t<> datum_;
+                    post_func_t post_;
+                    field_func_t field_func_;
+                    datum_t<data_t> raw_datum_;
             };
         }
     }

@@ -3,7 +3,6 @@
  * All right reserved
  */
 
-#include <wind_high/md_exchange_t.h>
 #include <ploutus/exchange/td_sim_i.h>
 #include <ploutus/exchange/td_pats_t.h>
 #include <ploutus/exchange/td_market_t.h>

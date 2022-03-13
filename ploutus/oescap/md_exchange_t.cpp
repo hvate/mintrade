@@ -118,7 +118,7 @@ namespace ploutus
             template<>
             struct to_core_market_data_t<mds_data_t>
             {
-                void operator()(market_data_t &to, const mds_data_t & from, uint64_t nano_since_epoch)
+                void operator()(market_data_t& to, const mds_data_t& from, uint64_t nano_since_epoch)
                 {
                     to.set_contract(from.InstrumentID);
                     to.mutable_timestamps()->set_exchange(calendar_time_t(md_traits<mds_data_t>::to_date(from), md_traits<mds_data_t>::to_time(from)).nano_since_epoch());
@@ -131,10 +131,7 @@ namespace ploutus
             struct to_market_data_t<mds_data_t> : public to_core_market_data_t<mds_data_t>
             {
                 
-                void operator() (
-                        market_data_t &to,
-                        const mds_data_t & from,
-                        uint64_t nano_since_epoch)
+                void operator()(market_data_t& to, const mds_data_t& from, uint64_t nano_since_epoch)
                 {
                     to.Clear();
                     to_core_market_data_t<mds_data_t>::operator()(to, from, nano_since_epoch);
@@ -535,7 +532,7 @@ namespace
                         "inst: {},\n"
                         "day: {},\n"
                         "time: {},\n"
-                        "mili: {}\n",
+                       "mili: {}\n",
                         md.InstrumentID,
                         md.TradingDay,
                         md.UpdateTime,
@@ -672,8 +669,6 @@ namespace
         public:
             void OnMarketData(void *pdata)
             {
-                //CUstpFtdcDepthMarketDataField *msg = static_cast<CUstpFtdcDepthMarketDataField*>(data);
-                //spi_->OnRtnDepthMarketData(msg);
                 SBaseData pBaseData;
                 u_char *ptrOffset = static_cast<u_char *>(pdata);
                 memset(&pBaseData, 0, sizeof(pdata));
@@ -681,16 +676,19 @@ namespace
                 ptrOffset += sizeof(SMsgHeadT);
                 pBaseData.pRspBody = ptrOffset;
                 SBaseData* pData = &pBaseData;
-                if(!pData || !pData->pMsgHead || !pData->pRspBody) {
+                if(!pData || !pData->pMsgHead || !pData->pRspBody) 
+                {
                     logger_t::erro("empty data");
                     return;
                 }
+
                 MdsMktRspMsgBodyT* pRspMsg = static_cast<MdsMktRspMsgBodyT *>(pData->pRspBody);
-                //MdsMktDataSnapshotHeadT *pHeader = nullptr;
-                if(pData->pMsgHead->msgFlag != 0x50) {
+                if(pData->pMsgHead->msgFlag != 0x50) 
+                {
                     logger_t::erro("empty data");
                     return;
                 }
+
                 switch (pData->pMsgHead->msgId)
                 {
                     case MDS_MSGTYPE_MARKET_DATA_SNAPSHOT_FULL_REFRESH:
@@ -716,22 +714,27 @@ namespace
                         return;
                 }
             }
+
         public:
-            _api_t(const std::string & exchange):
-                exchange_(exchange)
+            _api_t(const std::string& exchange)
+                : exchange_(exchange)
             {
             }
+
             ~_api_t()
             {
             }
+
             void Init()
             {
                 spi_->OnFrontConnected();
             }
+
             void RegisterSpi(_spi_i *pspi)
             {
                 spi_ = pspi;
             }
+
             void RegisterFront(char *pszFrontAddress)
             {
                 std::string ip = pszFrontAddress;
@@ -792,15 +795,7 @@ namespace
             std::future<void> api_f_;
     };
 
-    typedef md_exchange_imp_t<
-        _api_t,
-        _spi_i,
-        login_field_t,
-        loginrsp_field_t,
-        instr_field_t,
-        mds_data_t,
-        rsp_info_t,
-        to_market_data_t<mds_data_t>> _imp_t;
+    typedef md_exchange_imp_t<_api_t, _spi_i, login_field_t, loginrsp_field_t, instr_field_t, mds_data_t, rsp_info_t, to_market_data_t<mds_data_t>> _imp_t;
 }
 
 class md_exchange_t::exchange_imp_t: private _imp_t

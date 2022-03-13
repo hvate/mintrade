@@ -3,10 +3,10 @@
  * All rights reserved.
  */
 #include "timer_i.h"
-#include <boost/intrusive/set.hpp>
 #include <new>
 #include <thread>
 #include <atomic>
+#include <boost/intrusive/set.hpp>
 
 using namespace ploutus::os;
 using boost::intrusive::set;
@@ -29,7 +29,7 @@ class timer_i::timer_sys_t
 private:
     struct _abs_comparer_t
     {
-        bool operator()(const timer_i & t1, const timer_i & t2) const
+        bool operator()(const timer_i& t1, const timer_i& t2) const
         {
             return t1.abs_ < t2.abs_;
         }
@@ -37,20 +37,18 @@ private:
 
     struct _timer_comparer_t
     {
-        bool operator()(const timer_i & t1, const timer_i & t2) const
+        bool operator()(const timer_i& t1, const timer_i& t2) const
         {
             return &t1 < &t2;
         }
     };
 
 public:
-    timer_sys_t()
-        : dead_(false),
-          thread_(&timer_sys_t::do_thread, this)
+    timer_sys_t() : dead_(false), thread_(&timer_sys_t::do_thread, this)
     {
     }
 
-    bool start(const milliseconds & interval, timer_i & t)
+    bool start(const milliseconds& interval, timer_i& t)
     {
         std::unique_lock<std::mutex> lock(mutex_);
         if (!t.try_waiting())
@@ -64,7 +62,7 @@ public:
         return true;
     }
 
-    void stop(timer_i & t)
+    void stop(timer_i& t)
     {
         std::unique_lock<std::mutex> lock(mutex_);
         auto it = timers_.find(t);
@@ -158,7 +156,7 @@ timer_i::timer_i()
 {
 }
 
-bool timer_i::start(const timer_i::millis_t & interval)
+bool timer_i::start(const timer_i::millis_t& interval)
 {
     return _sys->start(interval, *this);
 }

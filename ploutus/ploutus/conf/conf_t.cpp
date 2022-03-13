@@ -11,11 +11,11 @@
 
 using namespace ploutus::conf;
 using ploutus::log::logger_t;
-using boost::filesystem::exists;
 using boost::filesystem::path;
+using boost::filesystem::exists;
 
-std::map<std::string, std::shared_ptr<conf_t>> conf_t::_name2conf;
 std::mutex conf_t::_mutex;
+std::map<std::string, std::shared_ptr<conf_t>> conf_t::_name2conf;
 
 bool conf_t::reset(const std::string & name, const std::wstring & file)
 {

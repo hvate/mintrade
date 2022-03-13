@@ -3,13 +3,13 @@
  */
 
 #include "wd_t.h"
-#include "protobuf/market_data_t.pb.h"
 #include "../../log/logger_t.h"
 #include "../../protobuf/utils.h"
+#include "protobuf/market_data_t.pb.h"
 
 using namespace ploutus::signal::algorithm;
-using ploutus::protobuf::market_data_t;
 using ploutus::log::logger_t;
+using ploutus::protobuf::market_data_t;
 
 
 void wd_t::process(const market_data_t &md)

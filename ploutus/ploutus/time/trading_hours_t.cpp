@@ -5,22 +5,22 @@
  * @author Ping Xu
  */
 
-#include "trading_hours_t.h"
-#include "clock_range_t.h"
 #include "utils.h"
+#include "clock_range_t.h"
+#include "trading_hours_t.h"
 #include "../log/logger_t.h"
 
 using namespace ploutus::time;
 
 using ploutus::log::logger_t;
-using ploutus::time::clock_range_t;
-using ploutus::time::nano_in_day;
 using ploutus::time::str2nano;
+using ploutus::time::nano_in_day;
+using ploutus::time::clock_range_t;
 using ploutus::time::nano_to_string;
 
 static const char * const _LOG = "[TRADING_HOURS]: ";
 
-static inline bool is_day(const std::string & start_end)
+static inline bool is_day(const std::string& start_end)
 {
     auto start_hour = std::stoull(start_end.substr(0, start_end.find(":")));
     return (start_hour>=9 && start_hour<15);
@@ -30,7 +30,7 @@ trading_hours_t::trading_hours_t()
 {
 }
 
-void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string & stime, const std::string & etime, std::vector<std::string> force_flat_time, uint64_t force_flat_seconds)
+void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string& stime, const std::string& etime, std::vector<std::string> force_flat_time, uint64_t force_flat_seconds)
 {
     trading_hours_.set_range(stime, etime);
     force_flat_nanos_ = force_flat_seconds * 1000000000;
@@ -54,7 +54,7 @@ void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, 
     log();
 }
 
-void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string & stime, const std::string & etime, uint64_t force_flat_seconds)
+void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string& stime, const std::string& etime, uint64_t force_flat_seconds)
 {
     trading_hours_.set_range(stime, etime);
     force_flat_nanos_ = force_flat_seconds * 1000000000;
@@ -76,7 +76,7 @@ void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, 
     log();
 }
 
-void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string & stime, const std::string & etime)
+void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string& stime, const std::string& etime)
 {
     trading_hours_.set_range(stime, etime);
     force_flat_nanos_ = 0L;

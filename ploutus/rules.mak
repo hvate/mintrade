@@ -2,6 +2,7 @@ _CPUS := $(shell cat /proc/cpuinfo | grep processor | wc -l)
 _FREEMEM := $(shell free -m | awk 'NR == 2 {printf "%s", $$4*1000 }')
 _GCCS := $(shell echo $$(( $(_FREEMEM) / 300000 ))) # 300M memory for one gcc compiler process
 JOBS := $(shell if [ $(_CPUS) -lt $(_GCCS) ]; then echo $(_CPUS); else echo $(_GCCS); fi)
+
 ifeq ($(JOBS),0)
 	JOBS := 1
 endif
@@ -72,6 +73,7 @@ $(BUILD)/%.d: %.cpp | codegen
 
 $(BUILD)/$(TARGET): $(_OBJS) $(_DEP_BUILDS)
 	@echo linking $@
+
 ifdef _STATICLIB
 	@ar rcs $@ $(_OBJS)
 else ifdef _DYNAMICLIB

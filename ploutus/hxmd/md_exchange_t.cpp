@@ -582,16 +582,7 @@ namespace
     };
 
     _spi_i * _api_t::spi_ = nullptr;
-
-    typedef md_exchange_imp_t<
-        _api_t,
-        _spi_i,
-        login_field_t,
-        loginrsp_field_t,
-        instr_field_t,
-        mds_data_t,
-        rsp_info_t,
-        to_market_data_t<mds_data_t>> _imp_t;
+    typedef md_exchange_imp_t<_api_t, _spi_i, login_field_t, loginrsp_field_t, instr_field_t, mds_data_t, rsp_info_t, to_market_data_t<mds_data_t>> _imp_t;
 }
 
 class md_exchange_t::exchange_imp_t: private _imp_t

@@ -16,20 +16,26 @@ debug:
 	@make -j $(JOBS) target DEBUG:=1 NODEPS:=false
 
 installers: release_dist debug_dist
+	$(warning 'target of installers 2')
 
 dist: $(BUILD)/$(DIST)
+	$(warning 'target of dist 4')
 
 $(BUILD)/$(DIST): $(BUILD)/$(TARGET)
+	$(warning 'target of $(BUILD)/$(DIST)')
 
 release_dist:
+	$(warning 'target of release_dist 3')
 	@echo building release installer of $(TARGET)
 	@make -j $(JOBS) dist
 
 debug_dist:
+	$(warning 'target of debug_dist 3')
 	@echo building debug installer of $(TARGET)
 	@make -j $(JOBS) dist DEBUG=1
 	
 clean:
+	$(warning 'target of clean 1')
 	@echo cleaning build of $(TARGET)
 	@rm -rf build
 

@@ -5,26 +5,25 @@
 #ifndef __PLOUTUS_EXCHANGE_FTDC_TD_EXCHANGE_IMP_T__
 #define __PLOUTUS_EXCHANGE_FTDC_TD_EXCHANGE_IMP_T__
 
-#include "../../time/calendar_time_t.h"
-#include "../../i/receptor_i.h"
-#include "../../protobuf/msg_t.h"
-#include "../../log/logger_t.h"
 #include "../../os/string_s.h"
+#include "../../i/receptor_i.h"
+#include "../../log/logger_t.h"
 #include "protobuf/order_t.pb.h"
 #include "protobuf/query_t.pb.h"
+#include "../../protobuf/msg_t.h"
+#include "../../time/calendar_time_t.h"
 
-#include <condition_variable>
+#include <map>
 #include <mutex>
-#include <cassert>
 #include <atomic>
 #include <sstream>
 #include <iomanip>
-#include <map>
 #include <iostream>
-#include <functional>
 #include <assert.h>
-#include <boost/function_types/parameter_types.hpp>
+#include <functional>
 #include <boost/mpl/at.hpp>
+#include <condition_variable>
+#include <boost/function_types/parameter_types.hpp>
 
 static const char * const _TDLOG = "[TD]: ";
 

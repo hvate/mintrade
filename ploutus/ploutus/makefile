@@ -118,6 +118,7 @@ TARGET := libploutus.a
 include ../rules.mak
 
 target: $(addsuffix _pb2.py,$(addprefix $(BUILD)/scripts/protobuf/,$(basename $(notdir $(wildcard protobuf/*.proto)))))
+$(warning 'target: $(target)')
 
 $(BUILD)/scripts/protobuf/%_pb2.py: protobuf/%.proto
 	@echo generating $@

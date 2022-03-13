@@ -4,8 +4,8 @@
  *
  * @author Zyan Wu
  */
-#include "md_exchange_t.h"
 #include "guava_quote.h"
+#include "md_exchange_t.h"
 
 #include <ploutus/log/logger_t.h>
 #include "ploutus/time/calendar_time_t.h"
@@ -17,9 +17,9 @@
 
 using namespace gva;
 using namespace ploutus::exchange::ftdc;
-using ploutus::time::calendar_time_t;
 using ploutus::log::logger_t;
 using ploutus::protobuf::msg_t;
+using ploutus::time::calendar_time_t;
 
 namespace ploutus
 {
@@ -30,11 +30,12 @@ namespace ploutus
             template<>
             struct md_traits<guava_udp_normal>
             {
-                static string to_date(const guava_udp_normal & data)
+                static string to_date(const guava_udp_normal& data)
                 {
                     return calendar_time_t::local_time().date_str();
                 }
-                static string to_time(const guava_udp_normal & data)
+
+                static string to_time(const guava_udp_normal& data)
                 {
                     std::ostringstream oss;
                     std::string time = sizeof(data.UpdateTime) == 8
@@ -51,7 +52,7 @@ namespace ploutus
             template<>
             struct md_day_traits<guava_udp_normal>
             {
-                static std::string to_trade_day(const guava_udp_normal & data)
+                static std::string to_trade_day(const guava_udp_normal& data)
                 {
                     return calendar_time_t::local_time().date_str();
                 }
@@ -59,6 +60,7 @@ namespace ploutus
         }
     }
 }
+
 namespace
 {
     struct _login_t
@@ -82,10 +84,10 @@ namespace
     class _spi_i: public guava_quote_event
     {
         public:
-            virtual void OnRspSubMarketData(_instr_field_t *pSpecificInstrument, _rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRtnDepthMarketData(guava_udp_normal *pDepthMarketData) = 0;
             virtual void OnFrontConnected() = 0;
+            virtual void OnRtnDepthMarketData(guava_udp_normal *pDepthMarketData) = 0;
             virtual void OnRspUserLogin(_login_t *pRspUserLogin, _rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspSubMarketData(_instr_field_t *pSpecificInstrument, _rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
 
             virtual void on_receive_nomal(guava_udp_normal * data) final
             {
@@ -182,6 +184,7 @@ namespace
                     spi_->OnRspSubMarketData(&instr, &rsp, 0, true);
                 }
             }
+
             void UnSubscribeMarketData(char **, size_t)
             {
             }
@@ -192,15 +195,7 @@ namespace
             multicast_info cffex_;
             bool need_close_;
     };
-
-    typedef md_exchange_imp_t<
-                  _api_t,
-                  _spi_i,
-                  _login_t,
-                  _login_t,
-                  _instr_field_t,
-                  guava_udp_normal,
-                  _rsp_info_t> _core_t;
+    typedef md_exchange_imp_t<_api_t, _spi_i, _login_t, _login_t, _instr_field_t, guava_udp_normal, _rsp_info_t> _core_t;
 
     class _imp_t: public _core_t
     {
@@ -213,7 +208,7 @@ namespace
 
                 public:
                     instr_t() = default;
-                    instr_t(const name_t & name)
+                    instr_t(const name_t& name)
                     {
                         memcpy(name_, name, sizeof(name));
                     }
@@ -225,20 +220,20 @@ namespace
 
             struct instr_comp
             {
-                bool operator()(const instr_t &a, const instr_t &b)
+                bool operator()(const instr_t& a, const instr_t& b)
                 {
                     return strcmp(a.name_, b.name_) < 0;
                 }
             };
 
         public:
-            _imp_t(const std::string & ip, const std::string & user, const size_t & threads)
+            _imp_t(const std::string& ip, const std::string& user, const size_t& threads)
                 : _core_t(ip, "", user, "", threads)
             {
             }
 
         private:
-            static void _copy_time_sale(guava_udp_normal & dst, guava_udp_normal & src)
+            static void _copy_time_sale(guava_udp_normal& dst, guava_udp_normal& src)
             {
                 dst.LastPrice = src.LastPrice;
                 dst.Volume = src.Volume;
@@ -246,7 +241,7 @@ namespace
                 dst.OpenInterest = src.OpenInterest;
             }
 
-            static void _copy_lev1(guava_udp_normal & dst, guava_udp_normal & src)
+            static void _copy_lev1(guava_udp_normal& dst, guava_udp_normal& src)
             {
                 dst.BidPrice1 = src.BidPrice1;
                 dst.BidVolume1 = src.BidVolume1;
@@ -254,7 +249,7 @@ namespace
                 dst.AskVolume1 = src.AskVolume1;
             }
 
-            virtual void raw_data_process(guava_udp_normal & raw) override
+            virtual void raw_data_process(guava_udp_normal& raw) override
             {
                 instr_t instr(raw.InstrumentID);
                 auto it = cache_.find(instr);
@@ -263,6 +258,7 @@ namespace
                     cache_[instr] = raw;
                     return;
                 }
+
                 auto & cached = cache_[instr];
                 if (raw.m_quote_flag == 0)
                 {
@@ -300,7 +296,7 @@ public:
     using _imp_t::send;
 };
 
-void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }

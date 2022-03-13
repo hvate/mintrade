@@ -5,9 +5,8 @@
  * @author Zyan Wu
  */
 
-#include "md_exchange_t.h"
 #include "mds_ini.h"
-
+#include "md_exchange_t.h"
 #include <mds_api/mds_api.h>
 #include <mds_api/parser/json_parser/mds_json_parser.h>
 
@@ -125,7 +124,7 @@ namespace ploutus
             template<>
             struct to_core_market_data_t<mds_data_t>
             {
-                void operator()(market_data_t &to, const mds_data_t & from, uint64_t nano_since_epoch)
+                void operator()(market_data_t& to, const mds_data_t& from, uint64_t nano_since_epoch)
                 {
                     to.set_contract(from.InstrumentID);
                     to.mutable_timestamps()->set_exchange(calendar_time_t(md_traits<mds_data_t>::to_date(from), md_traits<mds_data_t>::to_time(from)).nano_since_epoch());
@@ -138,7 +137,7 @@ namespace ploutus
             struct to_market_data_t<mds_data_t> : public to_core_market_data_t<mds_data_t>
             {
                 
-                void operator()(market_data_t &to, const mds_data_t & from, uint64_t nano_since_epoch)
+                void operator()(market_data_t& to, const mds_data_t& from, uint64_t nano_since_epoch)
                 {
                     to.Clear();
                     to_core_market_data_t<mds_data_t>::operator()(to, from, nano_since_epoch);
@@ -382,10 +381,10 @@ namespace
             void remove_subscribe_instr(const std::string& instr)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
-                instr2total_volume_.erase(instr+".10");
-                instr2total_value_.erase(instr+".10");
-                instr2total_volume_.erase(instr+".20");
-                instr2total_value_.erase(instr+".20");
+                instr2total_volume_.erase(instr + ".10");
+                instr2total_value_.erase(instr + ".10");
+                instr2total_volume_.erase(instr + ".20");
+                instr2total_value_.erase(instr + ".20");
             }
 
         private:
@@ -404,18 +403,16 @@ namespace
                         rsps.clear();
                         rsps.swap(subscribe_rsps_);
                     }
-                    for (auto & rsp : rsps)
+
+                    for (auto& rsp : rsps)
                     {
                         auto instr = rsp.first;
                         auto rsp_info = rsp.second;
-                        OnRspSubMarketData(
-                                &instr,
-                                &rsp_info,
-                                0,
-                                true);
+                        OnRspSubMarketData(&instr, &rsp_info, 0, true);
                     }
                 }
             }
+
             void market_data_worker()
             {
                 const int32_t TIMEOUT_MS = 5000;
@@ -430,11 +427,7 @@ namespace
                             ret = MdsApi_WaitOnMsg(
                                     tcp_channel_,
                                     TIMEOUT_MS,
-                                    [](
-                                        MdsApiSessionInfoT *pSessionInfo,
-                                        SMsgHeadT *pMsgHead,
-                                        void *pMsgBody,
-                                        void *pCallback)
+                                    [](MdsApiSessionInfoT *pSessionInfo, SMsgHeadT *pMsgHead, void *pMsgBody, void *pCallback)
                                     {
                                         auto spi = static_cast<_spi_i*>(pCallback);
                                         return spi->market_data_callback(pSessionInfo, pMsgHead, pMsgBody);
@@ -459,6 +452,7 @@ namespace
                                     this,
                                     nullptr);
                         }
+
                         if (ret < 0)
                         {
                             logger_t::warn("unexpected error code {}", ret);
@@ -470,9 +464,9 @@ namespace
                     }
                 }
             }
+
             friend class _api_t;
-            void start_listen_tcp(
-                    MdsApiSessionInfoT *pTcpChannel)
+            void start_listen_tcp(MdsApiSessionInfoT *pTcpChannel)
             {
                 if (market_data_thread_running_ == false)
                 {
@@ -998,6 +992,7 @@ namespace
                         : true;
                     logger_t::verbose("subscribe stock by string result: {}", result);
                 }
+
                 if (!index_string.empty())
                 {
                     result =
@@ -1013,6 +1008,7 @@ namespace
                         : result;
                     logger_t::verbose("subscribe index by string result: {}", result);
                 }
+
                 for (int i = 0; i < nCount; ++i)
                 {
                     instr_field_t instr;
@@ -1045,6 +1041,7 @@ namespace
                     *list += ", ";
                     *list += &ppInstrumentID[i][start];
                 }
+
                 bool result = true;
                 if (!stock_string.empty())
                 {
@@ -1061,6 +1058,7 @@ namespace
                             | MDS_SUB_DATA_TYPE_L2_BEST_ORDERS)
                     : true;
                 }
+
                 if (!index_string.empty())
                 {
                     result = MdsApi_IsValidTcpChannel(&cli_.tcpChannel)
@@ -1075,6 +1073,7 @@ namespace
                             | MDS_SUB_DATA_TYPE_L2_SNAPSHOT)
                     : result;
                 }
+
                 if (result)
                 {
                     for (int i = 0; i < nCount; ++i)
@@ -1084,6 +1083,7 @@ namespace
                 }
                 return 0;
             }
+
             void Release()
             {
                 delete this;
@@ -1091,12 +1091,8 @@ namespace
 
             int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
             {
-                m_tree.put(
-                        pt::ptree::path_type{"mds_client/username", '/'},
-                        pReqUserLoginField->UserID);
-                m_tree.put(
-                        pt::ptree::path_type{"mds_client/password", '/'},
-                        pReqUserLoginField->Password);
+                m_tree.put(pt::ptree::path_type{"mds_client/username", '/'}, pReqUserLoginField->UserID);
+                m_tree.put(pt::ptree::path_type{"mds_client/password", '/'}, pReqUserLoginField->Password);
                 pt::write_ini(m_tmp_ini, m_tree);
 
                 auto result = MdsApi_InitAllByConvention(&cli_, m_tmp_ini.c_str());
@@ -1124,15 +1120,7 @@ namespace
             std::string m_tmp_ini;
     };
 
-    typedef md_exchange_imp_t<
-        _api_t,
-        _spi_i,
-        login_field_t,
-        loginrsp_field_t,
-        instr_field_t,
-        mds_data_t,
-        rsp_info_t,
-        to_market_data_t<mds_data_t>> _imp_t;
+    typedef md_exchange_imp_t<_api_t, _spi_i, login_field_t, loginrsp_field_t, instr_field_t, mds_data_t, rsp_info_t, to_market_data_t<mds_data_t>> _imp_t;
 }
 
 class md_exchange_t::exchange_imp_t: private _imp_t

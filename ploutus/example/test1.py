@@ -40,8 +40,8 @@ if __name__ == "__main__":
 
     test = Rem(md, td)
     #test.place_order("IF1912", 3905, 1, True, False, False)
-    test.subscribe("ag2202")
-    test.subscribe("au2202")
+    test.subscribe("ag2205")
+    test.subscribe("au2205")
     #local_id = test.get_id()
     #time.sleep(2)
     #test.cancel_order(local_id)

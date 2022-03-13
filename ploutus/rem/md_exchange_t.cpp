@@ -5,9 +5,8 @@
  * @author Zyan Wu
  */
 
-#include "md_exchange_t.h"
 #include "EESQuoteApi.h"
-
+#include "md_exchange_t.h"
 #include <ploutus/log/logger_t.h>
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 
@@ -28,12 +27,11 @@ namespace ploutus
                 {
                     return std::string(data.TradingDay);
                 }
+
                 static std::string to_time(const EESMarketDepthQuoteData & data)
                 {
                     std::ostringstream oss;
-                    std::string time = sizeof(data.UpdateTime) == 8
-                        ? std::string(data.UpdateTime, data.UpdateTime + 8)
-                        : std::string(data.UpdateTime);
+                    std::string time = sizeof(data.UpdateTime) == 8 ? std::string(data.UpdateTime, data.UpdateTime + 8) : std::string(data.UpdateTime);
                     oss << time
                         << '.'
                         << std::setfill('0') << std::setw(3)
@@ -202,15 +200,7 @@ namespace
         return 0;
     }
 
-    typedef md_exchange_imp_t<
-        md_api_t,
-        md_spi_t,
-        login_field_t,
-        loginrsp_field_t,
-        instr_field_t,
-        EESMarketDepthQuoteData,
-        rsp_info_t,
-        to_ex_market_data_t<EESMarketDepthQuoteData>> _imp_t;
+    typedef md_exchange_imp_t<md_api_t, md_spi_t, login_field_t, loginrsp_field_t, instr_field_t, EESMarketDepthQuoteData, rsp_info_t, to_ex_market_data_t<EESMarketDepthQuoteData>> _imp_t;
 }
 
 class md_exchange_t::exchange_imp_t : private _imp_t
@@ -224,7 +214,7 @@ public:
     using _imp_t::send;
 };
 
-void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }

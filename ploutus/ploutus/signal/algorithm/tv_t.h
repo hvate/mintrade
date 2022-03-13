@@ -4,8 +4,8 @@
 #ifndef __PLOUTUS_SIGNAL_TV_T__
 #define __PLOUTUS_SIGNAL_TV_T__
 
-#include "algorithm_i.h"
 #include "datum_t.h"
+#include "algorithm_i.h"
 
 namespace ploutus
 {
@@ -13,21 +13,17 @@ namespace ploutus
     {
         namespace algorithm
         {
-            class tv_t final: public algorithm_i
+            class tv_t final : public algorithm_i
             {
                 public:
-                    tv_t(
-                            weight_func_t weight_func,
-                            tv_pwr_func_t tv_pwr,
-                            uint64_t seconds,
-                            double multiplier,
-			                double ticksize);
+                    tv_t(weight_func_t weight_func, tv_pwr_func_t tv_pwr, uint64_t seconds, double multiplier, double ticksize);
                     virtual void process(const protobuf::market_data_t &md) override;
                     virtual bool is_ready() override
                     {
                         return datum_.is_ready();
                     }
                     virtual double get_val() override;
+
                 private:
                     struct data_t
                     {
@@ -40,11 +36,11 @@ namespace ploutus
                         double turnover;
                         double volume;
                     };
-                    weight_func_t weight_func_;
-                    tv_pwr_func_t tv_pwr_;
-                    double multiplier_;
 		            double ticksize_;
+                    double multiplier_;
+                    tv_pwr_func_t tv_pwr_;
                     datum_t<data_t> datum_;
+                    weight_func_t weight_func_;
             };
         }
     }

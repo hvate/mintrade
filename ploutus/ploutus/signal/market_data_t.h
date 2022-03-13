@@ -9,7 +9,7 @@
 
 #include <atomic>
 #include <string>
-#include <cmath>
+#include <math.h>
 
 namespace ploutus
 {

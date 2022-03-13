@@ -3,8 +3,8 @@
  * All rights reserved.
  */
 #include "fstream.h"
-#include <cstdio>
-#include <cassert>
+#include <stdio.h>
+#include <assert.h>
 
 #ifndef __GNUC__
 using namespace ploutus::os;
@@ -25,7 +25,7 @@ std::ofstream::streamoff ofstream::tellp() const
     return pos_;
 }
 
-void ofstream::open(const std::wstring & path, openmode m)
+void ofstream::open(const std::wstring& path, openmode m)
 {
     assert(m == app);
     f_ = CreateFile(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -42,7 +42,7 @@ void ofstream::close()
     f_ = INVALID_HANDLE_VALUE;
 }
 
-std::ofstream & ofstream::operator << (char v)
+std::ofstream& ofstream::operator << (char v)
 {
     DWORD written = 0;
     if (WriteFile(f_, &v, 1, &written, NULL))
@@ -52,7 +52,7 @@ std::ofstream & ofstream::operator << (char v)
     return *this;
 }
 
-std::ofstream & ofstream::operator << (const char * v)
+std::ofstream& ofstream::operator << (const char* v)
 {
     DWORD written = 0;
     if (WriteFile(f_, v, strlen(v), &written, NULL))
@@ -62,7 +62,7 @@ std::ofstream & ofstream::operator << (const char * v)
     return *this;
 }
 
-std::ofstream & ofstream::operator << (const double & v)
+std::ofstream& ofstream::operator << (const double& v)
 {
     char buf[65] = { 0 };
     sprintf(buf, "%.4lf", v);
@@ -78,13 +78,14 @@ std::ofstream & ofstream::operator << (const double & v)
     return *this << buf;
 }
 
-std::ofstream & ofstream::operator << (const uint64_t & v)
+std::ofstream& ofstream::operator << (const uint64_t& v)
 {
     return *this << (std::to_string(v));
 }
 
-ofstream & ofstream::operator << (const int64_t & v)
+ofstream& ofstream::operator << (const int64_t& v)
 {
     return *this << (std::to_string(v));
 }
+
 #endif

@@ -30,11 +30,12 @@ namespace ploutus
             template<>
             struct md_traits<CUstpFtdcDepthMarketDataField>
             {
-                static std::string to_date(const CUstpFtdcDepthMarketDataField & data)
+                static std::string to_date(const CUstpFtdcDepthMarketDataField& data)
                 {
                     return calendar_time_t::local_time().date_str();
                 }
-                static std::string to_time(const CUstpFtdcDepthMarketDataField & data)
+
+                static std::string to_time(const CUstpFtdcDepthMarketDataField& data)
                 {
                     std::ostringstream oss;
                     std::string time = sizeof(data.UpdateTime) == 8
@@ -47,18 +48,20 @@ namespace ploutus
                     return oss.str();
                 }
             };
+
             template<>
             struct md_day_traits<CUstpFtdcDepthMarketDataField>
             {
-                static std::string to_trade_day(const CUstpFtdcDepthMarketDataField & data)
+                static std::string to_trade_day(const CUstpFtdcDepthMarketDataField& data)
                 {
                     return md_traits<CUstpFtdcDepthMarketDataField>::to_date(data);
                 }
             };
+
             template<>
             struct to_l5_market_data_t<CUstpFtdcDepthMarketDataField> : public to_ex_market_data_t<CUstpFtdcDepthMarketDataField>
             {
-                void operator()(market_data_t &to, const CUstpFtdcDepthMarketDataField & from, uint64_t nano_since_epoch) 
+                void operator()(market_data_t &to, const CUstpFtdcDepthMarketDataField& from, uint64_t nano_since_epoch) 
                 {
                     to_ex_market_data_t<CUstpFtdcDepthMarketDataField>::operator()(to, from, nano_since_epoch);
                     auto bid2 = to.bid_size() >1 ? to.mutable_bid(1) : to.add_bid();
@@ -220,15 +223,7 @@ namespace
             std::future<void> api_f_;
     };
 
-    typedef md_exchange_imp_t<
-        _api_t,
-        _spi_i,
-        login_field_t,
-        loginrsp_field_t,
-        instr_field_t,
-        CUstpFtdcDepthMarketDataField,
-        rsp_info_t,
-        to_l5_market_data_t<CUstpFtdcDepthMarketDataField>> _imp_t;
+    typedef md_exchange_imp_t<_api_t, _spi_i, login_field_t, loginrsp_field_t, instr_field_t, CUstpFtdcDepthMarketDataField, rsp_info_t, to_l5_market_data_t<CUstpFtdcDepthMarketDataField>> _imp_t;
 }
 
 class md_exchange_t::exchange_imp_t: private _imp_t

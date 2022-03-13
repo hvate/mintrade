@@ -196,8 +196,8 @@ amqp: ploutus
 dfitc: ploutus
 	@make -C $@ DEBUG=$(DEBUG)
 
-
 ploutus:
+	$(warning 'from $@')
 	@make -C $@ DEBUG=$(DEBUG)
 
 .PHONY: cleanall cmod dfitc oes rem xtp ma remd hxmd gxmd gxl2p dcel2 oescap ctp ustp ploutus zmq amqp gva htjs $(TARGET_PATH)/ver.py

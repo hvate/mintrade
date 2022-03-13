@@ -5,8 +5,8 @@
  * @author Zyan Wu
  */
 
-#include "td_exchange_t.h"
 #include "EesTraderApi.h"
+#include "td_exchange_t.h"
 #include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
 
 #include <mutex>
@@ -32,7 +32,7 @@ namespace ploutus
             struct order_traits<order_ex_t>
             {
                 template <typename login_t>
-                static void from_login(order_ex_t & order, const login_t &login)
+                static void from_login(order_ex_t& order, const login_t& login)
                 {
                 }
             };
@@ -41,7 +41,7 @@ namespace ploutus
             struct order_traits<EES_CancelOrder>
             {
                 template <typename login_t>
-                static void from_login(EES_CancelOrder & order, const login_t &login)
+                static void from_login(EES_CancelOrder& order, const login_t& login)
                 {
                 }
             };
@@ -60,7 +60,7 @@ namespace
     class td_api_t
     {
         public:
-            td_api_t(const std::string & exchange, const std::string &broker, const std::string &appid, const std::string &authcode)
+            td_api_t(const std::string& exchange, const std::string& broker, const std::string& appid, const std::string& authcode)
                 : phost_(CreateEESTraderApi())
             {
                 strcpy(appid_, appid.c_str());
@@ -221,24 +221,12 @@ namespace
     class td_spi_t: public EESTraderEvent
     {
         public:
-            virtual void OnRspOrderAction(
-                    EES_CancelOrder *pInputAction,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
-            virtual void OnRspOrderInsert(
-                    order_ex_t *pInputAction,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
+            virtual void OnFrontConnected() = 0;
             virtual void OnRtnTrade(trade_t *pTrade) = 0;
             virtual void OnRtnOrder(EES_OrderMarketRejectField *pOrder) = 0;
-            virtual void OnFrontConnected() = 0;
-            virtual void OnRspUserLogin(
-                    loginrsp_field_t *pRspUserLogin,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
+            virtual void OnRspOrderInsert(order_ex_t *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspOrderAction(EES_CancelOrder *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
 
             virtual void OnOrderAccept(EES_OrderAcceptField* pAccept)
             {
@@ -462,16 +450,7 @@ namespace
         return phost_->UserLogon(pReqUserLoginField->UserID, pReqUserLoginField->Password, appid_, authcode_);
     }
 
-    typedef td_exchange_imp_t<
-        td_api_t,
-        td_spi_t,
-        login_field_t,
-        loginrsp_field_t,
-        order_ex_t,
-        EES_CancelOrder,
-        EES_OrderMarketRejectField,
-        trade_t,
-        rsp_info_t> _imp_t;
+    typedef td_exchange_imp_t<td_api_t, td_spi_t, login_field_t, loginrsp_field_t, order_ex_t, EES_CancelOrder, EES_OrderMarketRejectField, trade_t, rsp_info_t> _imp_t;
 }
 
 class td_exchange_t::exchange_imp_t : private _imp_t
@@ -563,7 +542,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
       virtual std::string do_query_action(query_order_t & query, td_api_t *api) override final
       {
-          if(query.kind() == query_order_t::POSITION){
+          if(query.kind() == query_order_t::POSITION)
+          {
               position_data.reset(new query_position_t);
               api->QueryAccountPosition(account_.c_str() ,0);
               return "REMPOSITION";
@@ -729,7 +709,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return true;
       }
 
-      virtual bool do_td2proto_result(const EES_OrderMarketRejectField & order, order_result_t & result) override final
+      virtual bool do_td2proto_result(const EES_OrderMarketRejectField& order, order_result_t& result) override final
       {
           result.set_status(order_result_t::REJECT);
           result.set_done(true);
@@ -737,17 +717,17 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       }
 
    private:
-      EES_ClientToken id_;
-      std::string account_;
       td_api_t * api_;
       std::mutex mutex_;
-      std::map<EES_ClientToken, EES_MarketToken> client2market_;
+      EES_ClientToken id_;
+      std::string account_;
       std::shared_ptr<query_position_t> position_data;
-      std::pair<std::string, std::shared_ptr<query_commission_result>> commiss_data;
+      std::map<EES_ClientToken, EES_MarketToken> client2market_;
       std::shared_ptr<query_customercapital_t> customercapital_data;
+      std::pair<std::string, std::shared_ptr<query_commission_result>> commiss_data;
 };
 
-void td_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
+void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
    return impl_->send(req, recptor);
 }

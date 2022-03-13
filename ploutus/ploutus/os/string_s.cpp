@@ -1,4 +1,4 @@
 #include "string_s.h"
-#include <cstring>
+#include <string.h>
 
 char *(*strcpy_s)(char *, const char*) = &strcpy;

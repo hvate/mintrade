@@ -3,18 +3,19 @@
  */
 #ifndef __PLOUTUS_OS_TIMER_T__
 #define __PLOUTUS_OS_TIMER_T__
-#include <boost/intrusive/set.hpp>
+
+#include <mutex>
 #include <chrono>
 #include <memory>
-#include <mutex>
 #include <condition_variable>
+#include <boost/intrusive/set.hpp>
 
 namespace ploutus
 {
     namespace os
     {
-        struct timer_abs_tag;
         struct timer_tag;
+        struct timer_abs_tag;
         class timer_i : public boost::intrusive::set_base_hook<boost::intrusive::tag<timer_abs_tag>>, public boost::intrusive::set_base_hook<boost::intrusive::tag<timer_tag>>
         {
         public:
@@ -25,7 +26,7 @@ namespace ploutus
             static void fini(void);
 
             timer_i();
-            bool start(const millis_t & interval);
+            bool start(const millis_t& interval);
             void stop();
             virtual ~timer_i();
 

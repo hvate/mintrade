@@ -4,12 +4,12 @@
 #ifndef __PLOUTUS_SIGNAL_DATUM_T__
 #define __PLOUTUS_SIGNAL_DATUM_T__
 
-#include "../../time/calendar_time_t.h"
 #include "../../log/logger_t.h"
+#include "../../time/calendar_time_t.h"
 
-#include <functional>
 #include <cmath>
 #include <deque>
+#include <functional>
 
 using ploutus::log::logger_t;
 
@@ -154,11 +154,11 @@ namespace ploutus
                     }
 
                 private:
-                    uint64_t nanos_;
-                    std::deque<data_t> datum_;
                     bool ready_;
                     double sum_;
+                    uint64_t nanos_;
                     const size_t keep_extra_;
+                    std::deque<data_t> datum_;
                     const val_func_t val_func_;
             };
         }

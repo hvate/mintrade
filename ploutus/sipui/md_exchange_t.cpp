@@ -6,13 +6,12 @@
  */
 
 #include "md_exchange_t.h"
-
-#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 #include <ploutus/log/logger_t.h>
+#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 
+#include <boost/filesystem.hpp>
 #include <boost/property_tree/ptree.hpp>
 #include <boost/property_tree/ini_parser.hpp>
-#include <boost/filesystem.hpp>
 
 #include <map>
 #include <mutex>
@@ -24,21 +23,20 @@
 #include <condition_variable>
 
 #include <sipui2wap.h>
-
+#include "tnqmarket.h"
+#include "thkmarket.h"  
 #include "tshmarket.h"
 #include "tszmarket.h"
-#include "tshfemarket.h"
-#include "tshopmarket.h"
-#include "tszopmarket.h"
 #include "tinemarket.h"
 #include "tdcemarket.h"
-#include "tcffexmarket.h"
-#include "tczcemarket.h"
-#include "thkmarket.h"  
 #include "tshhkmarket.h"
 #include "tszhkmarket.h"
 #include "tzzzsmarket.h"
-#include "tnqmarket.h"
+#include "tshfemarket.h"
+#include "tshopmarket.h"
+#include "tszopmarket.h"
+#include "tczcemarket.h"
+#include "tcffexmarket.h"
 
 
 using namespace sipui;
@@ -139,7 +137,7 @@ namespace ploutus
             template<>
             struct to_core_market_data_t<md_data_t>
             {
-                void operator() (market_data_t &to, const md_data_t & from, uint64_t nano_since_epoch)
+                void operator() (market_data_t& to, const md_data_t& from, uint64_t nano_since_epoch)
                 {
                     to.set_contract(from.InstrumentID);
                     to.mutable_timestamps()->set_exchange(calendar_time_t(md_traits<md_data_t>::to_date(from), md_traits<md_data_t>::to_time(from)).nano_since_epoch());
@@ -151,7 +149,7 @@ namespace ploutus
             template<>
             struct to_market_data_t<md_data_t> : public to_core_market_data_t<md_data_t>
             {
-                void operator() (market_data_t &to, const md_data_t & from, uint64_t nano_since_epoch)
+                void operator() (market_data_t& to, const md_data_t& from, uint64_t nano_since_epoch)
                 {
                     to.Clear();
                     to_core_market_data_t<md_data_t>::operator()(to, from, nano_since_epoch);
@@ -445,7 +443,6 @@ namespace
            // { SIPE_USEREXDATE ,"SIPE_USEREXDATE"},
      
             { SIPE_SVREXIST, "SIPE_SVREXIST" },
-     
             { SIPE_TDAUSERERR, "SIPE_TDAUSERERR" },
             { SIPE_TAGNOTSUBSCRIPT, "SIPE_TAGNOTSUBSCRIPT" },
             { SIPE_TDAUSERFULL, "SIPE_TDAUSERFULL" },
@@ -483,22 +480,22 @@ namespace
             {
                 {
                     std::unique_lock<std::mutex> lock(mutex_);
-                    if (instr2total_volume_.find(std::string(instr.InstrumentID)+".10") != instr2total_volume_.end()
-                        || instr2total_value_.find(std::string(instr.InstrumentID)+".10") != instr2total_value_.end()
-                        || instr2total_volume_.find(std::string(instr.InstrumentID)+".20") != instr2total_volume_.end()
-                        || instr2total_value_.find(std::string(instr.InstrumentID)+".20") != instr2total_value_.end())
+                    if (instr2total_volume_.find(std::string(instr.InstrumentID) + ".10") != instr2total_volume_.end()
+                        || instr2total_value_.find(std::string(instr.InstrumentID) + ".10") != instr2total_value_.end()
+                        || instr2total_volume_.find(std::string(instr.InstrumentID) + ".20") != instr2total_volume_.end()
+                        || instr2total_value_.find(std::string(instr.InstrumentID) + ".20") != instr2total_value_.end())
                     {
                         return;
                     }
-                    instr2total_volume_[std::string(instr.InstrumentID)+".10"] = 0;
-                    instr2total_value_[std::string(instr.InstrumentID)+".10"] = 0;
-                    instr2total_volume_[std::string(instr.InstrumentID)+".20"] = 0;
-                    instr2total_value_[std::string(instr.InstrumentID)+".20"] = 0;
+                    instr2total_volume_[std::string(instr.InstrumentID) + ".10"] = 0;
+                    instr2total_value_[std::string(instr.InstrumentID) + ".10"] = 0;
+                    instr2total_volume_[std::string(instr.InstrumentID) + ".20"] = 0;
+                    instr2total_value_[std::string(instr.InstrumentID) + ".20"] = 0;
                 }
                 cv_.notify_one();
             }
 
-            bool volume_process(const std::string & instr, int64_t total_volume, int64_t & volume)
+            bool volume_process(const std::string& instr, int64_t total_volume, int64_t& volume)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_volume_.find(instr) != instr2total_volume_.end())
@@ -517,7 +514,7 @@ namespace
                 return false;
             }
 
-            bool value_process(const std::string & instr, int64_t total_value, int64_t & value)
+            bool value_process(const std::string& instr, int64_t total_value, int64_t& value)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_value_.find(instr) != instr2total_value_.end())
@@ -536,7 +533,7 @@ namespace
                 return false;
             }
 
-            void remove_subscribe_instr(const std::string & instr)
+            void remove_subscribe_instr(const std::string& instr)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 instr2total_volume_.erase(instr+".10");
@@ -594,10 +591,7 @@ namespace
             std::condition_variable cv_;
             std::map<std::string, int64_t> instr2total_volume_;
             std::map<std::string, int64_t> instr2total_value_;
-            /*
-        private:
-            */
-    }; // end class _spi_i
+    };
 
     int32 _spi_i::ProcessL1SHMarketData(const T_SIPTAGMSG* ptag)
     {
@@ -1989,6 +1983,7 @@ namespace
                     logger_t::verbose("[SIPUI] unsubscribe code: {}", sCode);
                     memcpy(subTags[i].sTag, sCode.c_str(), sCode.length());
                 }
+
                 SIPRET result = UI_UnSubscribeTags(*handle_, &subTags[0], nCount);
                 if (result == SIPE_OK)
                 {

@@ -39,17 +39,18 @@ namespace ploutus
             }
 
             streamoff tellp() const;
-            void open(const std::wstring & path, openmode m);
+            void open(const std::wstring& path, openmode m);
             void close();
-            ofstream & operator << (char v);
-            ofstream & operator << (const char * v);
-            ofstream & operator << (const std::string & v)
+            ofstream& operator << (char v);
+            ofstream& operator << (const char* v);
+            ofstream& operator << (const std::string& v)
             {
                 return *this << (v.c_str());
             }
-            ofstream & operator << (const double & v);
-            ofstream & operator << (const uint64_t & v);
-            ofstream & operator << (const int64_t & v);
+
+            ofstream& operator << (const double& v);
+            ofstream& operator << (const uint64_t& v);
+            ofstream& operator << (const int64_t& v);
 
         private:
             HANDLE f_;
