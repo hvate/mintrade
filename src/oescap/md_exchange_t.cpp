@@ -12,7 +12,7 @@
 #include "mds_api/parser/json_parser/mds_json_parser.h"
 
 #include <MdApi.h>
-#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
+#include "src/ploutus/exchange/ftdc/md_exchange_imp_t.h"
 
 #include <map>
 #include <mutex>
@@ -46,7 +46,7 @@ namespace mds
         double BidPrice[10] = {0};
         int32_t BidNumberOfOrders[10] = {0};
         int64_t BidOrderQty[10] = {0};
-        double OfferPrice[10] = {0};
+        double  OfferPrice[10] = {0};
         int32_t OfferNumberOfOrders[10] = {0};
         int64_t OfferOrderQty[10] = {0};
     };

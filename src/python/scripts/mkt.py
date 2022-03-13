@@ -133,7 +133,7 @@ class Md(Market):
             type)
 
 class TdRander(Market):
-    def __init__(self, seed=0, pass_rate=1):
+    def __init__(self, seed = 0, pass_rate = 1):
         new_td_rander = c_mod.new_td_rander
         new_td_rander.restype = c_void_p
         new_td_rander.argtypes = [c_uint, c_double]

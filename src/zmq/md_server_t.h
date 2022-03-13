@@ -5,7 +5,7 @@
 #ifndef __ZMP_MD_AMQP_T__
 #define __ZMP_MD_AMQP_T__
 
-#include <ploutus/i/sender_i.h>
+#include "src/ploutus/i/sender_i.h"
 
 #include <memory>
 #include <string>

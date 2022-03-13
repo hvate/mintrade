@@ -2,41 +2,34 @@
  * All rights reserved.
  */
 
-#ifndef __GNUC__
-#include <lts_l2/md_exchange_t.h>
-#include <lts/qd_exchange_t.h>
-#include <lts/td_exchange_t.h>
-#include <lts/md_exchange_t.h>
-#endif
-#include <amqp/md_exchange_t.h>
-#include <amqp/md_server_t.h>
-#include <zmq/md_exchange_t.h>
-#include <zmq/md_server_t.h>
-#include <xtp/td_exchange_t.h>
-#include <xtp/md_exchange_t.h>
-#include <rem/md_exchange_t.h>
-#include <rem/td_exchange_t.h>
-#include <ctp/md_exchange_t.h>
-#include <ctp/td_exchange_t.h>
-#include <dfitc/md_exchange_t.h>
-#include <dfitc/l2md_exchange_t.h>
-#include <dfitc/x1td_exchange_t.h>
-#include <ustp/md_exchange_t.h>
-#include <ustp/td_exchange_t.h>
-#include <htjs/md_exchange_t.h>
-#include <gva/md_exchange_t.h>
-#include <ma/md_exchange_t.h>
-#include <oes/md_exchange_t.h>
-#include <sipui/md_exchange_t.h>
-#include <remd/md_exchange_t.h>
-#include <hxmd/md_exchange_t.h>
-#include <gxmd/md_exchange_t.h>
-#include <gxl2p/md_exchange_t.h>
-#include <oescap/md_exchange_t.h>
-#include <ploutus/exchange/td_rander_t.h>
-
-#include <ploutus/trade/trade_server_t.h>
-#include <ploutus/signal/signal_server_t.h>
+#include "src/amqp/md_exchange_t.h"
+#include "src/amqp/md_server_t.h"
+#include "src/zmq/md_exchange_t.h"
+#include "src/zmq/md_server_t.h"
+#include "src/xtp/td_exchange_t.h"
+#include "src/xtp/md_exchange_t.h"
+#include "src/rem/md_exchange_t.h"
+#include "src/rem/td_exchange_t.h"
+#include "src/ctp/md_exchange_t.h"
+#include "src/ctp/td_exchange_t.h"
+#include "src/dfitc/md_exchange_t.h"
+#include "src/dfitc/l2md_exchange_t.h"
+#include "src/dfitc/x1td_exchange_t.h"
+#include "src/ustp/md_exchange_t.h"
+#include "src/ustp/td_exchange_t.h"
+#include "src/htjs/md_exchange_t.h"
+#include "src/gva/md_exchange_t.h"
+#include "src/ma/md_exchange_t.h"
+#include "src/oes/md_exchange_t.h"
+#include "src/sipui/md_exchange_t.h"
+#include "src/remd/md_exchange_t.h"
+#include "src/hxmd/md_exchange_t.h"
+#include "src/gxmd/md_exchange_t.h"
+#include "src/gxl2p/md_exchange_t.h"
+#include "src/oescap/md_exchange_t.h"
+#include "src/ploutus/exchange/td_rander_t.h"
+#include "src/ploutus/trade/trade_server_t.h"
+#include "src/ploutus/signal/signal_server_t.h"
 
 #include <memory>
 #include <assert.h>
@@ -121,19 +114,9 @@ extern "C"
                 break;
 
             case 2:
-#ifndef __GNUC__
-                (*md).reset(new lts_l2::md_exchange_t(ip, broker, user, password, location));
-#else
-                assert(false);
-#endif
-                break;
             case 1:
-#ifndef __GNUC__
-                (*md).reset(new lts::md_exchange_t(ip, broker, user, password, location));
-#else
-                assert(false);
-#endif
                 break;
+
             case 0:
             default:
                 (*md).reset(new ctp::md_exchange_t(ip, broker, user, password));
@@ -141,15 +124,6 @@ extern "C"
         }
         return md;
     }
-
-#ifndef __GNUC__
-    C_MOD_API void * new_lts_qd(const char * ip, const char * broker, const char * user, const char * password, const char * product, const char * auth)
-    {
-        auto qd = new std::shared_ptr<lts::qd_exchange_t>;
-        (*qd).reset(new lts::qd_exchange_t(ip, broker, user, password, product, auth));
-        return qd;
-    }
-#endif
 
     C_MOD_API void * new_amq_md(const char * host, const int port, const char * user, const char * password)
     {
@@ -197,11 +171,6 @@ extern "C"
                 break;
 
             case 1:
-#ifndef __GNUC__
-                (*td).reset(new lts::td_exchange_t(ip, broker, user, password, product, auth, location));
-#else
-                assert(false);
-#endif
                 break;
 
             case 0:

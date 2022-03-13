@@ -9,8 +9,8 @@
 
 #include <memory>
 #include <string>
-#include <ploutus/i/sender_i.h>
-#include <ploutus/protobuf/msg_t.h>
+#include "src/ploutus/i/sender_i.h"
+#include "src/ploutus/protobuf/msg_t.h"
 
 namespace rem
 {

@@ -1,9 +1,8 @@
 
-#include <stdlib.h>
-#include <cstdio>
-#include <cerrno>
-
 #include "die.h"
+#include <stdio.h>
+#include <errno.h>
+#include <stdlib.h>
 
 namespace zmq
 {

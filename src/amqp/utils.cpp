@@ -34,11 +34,11 @@
  * ***** END LICENSE BLOCK *****
  */
 
+#include <ctype.h>
+#include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
-#include <stdio.h>
 #include <string.h>
-#include <ctype.h>
 #include <stdint.h>
 
 #include "utils.h"

@@ -2,8 +2,8 @@
  * Copyrights (c) 2016 Zhenyu Wu
  * All rights reserved.
  */
-#include "channel_t.h"
 #include "die.h"
+#include "channel_t.h"
 #include <zmq.h>
 #include <vector>
 #include <boost/endian/conversion.hpp>
