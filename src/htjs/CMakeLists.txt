@@ -1,6 +1,6 @@
 
 set(HTJS_VERSION v2.0)
-set(PROJECT_NAME ${PROJECT_SOURCE_DIR}/${HTJS_VERSION})
+set(PROJECT_NAME ${CMAKE_CURRENT_SOURCE_DIR}/${HTJS_VERSION})
 set(HTJS_INCLUDE ${PROJECT_NAME}/include)
 set(HTJS_LIBRARY ${PROJECT_NAME}/lib)
 
@@ -13,3 +13,5 @@ set(htjs_srcs
 
 add_library(htjs ${htjs_srcs})
 target_link_libraries(htjs HTmduserSHFE)
+
+file(COPY ${HTJS_LIBRARY}/libHTmduserSHFE.so DESTINATION ${PROJECT_BINARY_DIR}/publish/ploutus)

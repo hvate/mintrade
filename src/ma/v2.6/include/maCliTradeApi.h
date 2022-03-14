@@ -38,6 +38,7 @@
 #define MATRADEAPI
 #endif
 
+#define MATRADEAPI
 #define BGN_NAMESPACE_MACLI   namespace macli {
 #define END_NAMESPACE_MACLI   }
 #define USE_NAMESPACE_MACLI   using namespace macli;  
@@ -45,7 +46,7 @@
 BGN_NAMESPACE_MACLI
 
 // ����̶�����
-struct MATRADEAPI CReqFixField
+struct CReqFixField
 {
 	LONGLONG      llOpUser;                   // �����û�����
 	char          chOpRole;                   // �����û���ɫ
@@ -58,7 +59,7 @@ struct MATRADEAPI CReqFixField
 };
 
 // ��1���������
-struct MATRADEAPI CFirstSetField
+struct CFirstSetField
 {
 	int           iMsgCode;                   // ��Ϣ����
 	char          chMsgLevel;                 // ��Ϣ����
@@ -67,14 +68,14 @@ struct MATRADEAPI CFirstSetField
 };
 
 //-------------------------------00102012:��������------------------------------------
-struct MATRADEAPI CReqSubTopicField
+struct CReqSubTopicField
 {
 	char          szTopic[12 + 1];            // ����
 	char          szFilter[512 + 1];          // ��������
 	char          chDataSet;                  // �ɽ����ݼ� '0':���������ӷ���ί�еĳɽ���Ϣ '1':���������ӷ���ί�еĳɽ���Ϣ
 };
 
-struct MATRADEAPI CRspSubTopicField
+struct CRspSubTopicField
 {
 	char          szTopic[12 + 1];            // ����
 	char          szFilter[512 + 1];          // ��������
@@ -84,24 +85,24 @@ struct MATRADEAPI CRspSubTopicField
 };
 
 //-------------------------------00102013:�˶�����------------------------------------
-struct MATRADEAPI CReqUnsubTopicField
+struct CReqUnsubTopicField
 {
 	char          szTopic[12 + 1];            // ����
 	LONGLONG      llAcceptSn;                 // ���������
 };
 
-struct MATRADEAPI CRspUnsubTopicField
+struct CRspUnsubTopicField
 {
 	char          szTopic[12 + 1];            // ����
 	LONGLONG      llAcceptSn;                 // ���������
 };
 
 //-------------------------------00103003:�������------------------------------------
-struct MATRADEAPI CReqHeartBeatField
+struct CReqHeartBeatField
 {
 };
 
-struct MATRADEAPI CRspHeartBeatField
+struct CRspHeartBeatField
 {
 	char          szServerLocalNodeId[32 + 1];  // ���ڵ���
 	char          szServerNodeId[32 + 1];       // �ڵ���
@@ -115,7 +116,7 @@ struct MATRADEAPI CRspHeartBeatField
 };
 
 //-------------------------------00102020:�����Ϣ��������------------------------------------
-struct MATRADEAPI CRtnTradeRiskInfoField
+struct CRtnTradeRiskInfoField
 {
 	char          chRiskCls;                    // �������
 	char          szRiskId[2 + 1];              // ���ձ�ʶ
@@ -127,7 +128,7 @@ struct MATRADEAPI CRtnTradeRiskInfoField
 	char          szContent[2048 + 1];          // ֪ͨ����
 };
 
-class MATRADEAPI CCliTradeSpi
+class CCliTradeSpi
 {
 public:
   // �ͻ�����������ɹ�����ͨ�����Ӻ󣬸÷���������
@@ -147,7 +148,7 @@ public:
 
 };
 
-class MATRADEAPI CCliTradeApi
+class CCliTradeApi
 {
 public:
   // Ĭ�Ϲ��캯��

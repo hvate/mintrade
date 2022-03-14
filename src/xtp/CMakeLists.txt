@@ -16,3 +16,7 @@ add_library(xtp ${xtp_srcs})
 target_link_libraries(xtp ploutus)
 target_link_libraries(xtp xtpquoteapiD)
 target_link_libraries(xtp xtptraderapiD)
+
+
+file(COPY ${XTP_LIBRARY}/libxtpquoteapiD.so  DESTINATION ${PROJECT_BINARY_DIR}/publish/ploutus)
+file(COPY ${XTP_LIBRARY}/libxtptraderapiD.so DESTINATION ${PROJECT_BINARY_DIR}/publish/ploutus)

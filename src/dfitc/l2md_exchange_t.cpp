@@ -13,8 +13,8 @@
 #include <chrono>
 
 using namespace dfitc;
-using namespace DFITC_L2;
 using namespace ploutus::exchange::ftdc;
+using namespace DFITC_L2;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::market_data_t;
 

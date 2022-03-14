@@ -1,6 +1,6 @@
 
 set(REMD_VERSION v1.0)
-set(PROJECT_NAME ${PROJECT_SOURCE_DIR}/${REMD_VERSION})
+set(PROJECT_NAME ${CMAKE_CURRENT_SOURCE_DIR}/${REMD_VERSION})
 set(REMD_INCLUDE ${PROJECT_NAME}/include)
 set(REMD_LIBRARY ${PROJECT_NAME}/lib)
 
@@ -13,3 +13,5 @@ set(remd_srcs
 
 add_library(remd ${remd_srcs})
 target_link_libraries(remd bremd_api)
+
+file(COPY ${REMD_LIBRARY}/libremd_api.so  DESTINATION ${PROJECT_BINARY_DIR}/publish/ploutus)

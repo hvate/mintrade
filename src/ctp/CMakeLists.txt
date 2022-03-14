@@ -1,11 +1,11 @@
 
 set(CTP_VERSION v6.3.15)
 set(PROJECT_NAME ${CMAKE_CURRENT_SOURCE_DIR}/${CTP_VERSION})
-set(CTP_INCLUDE ${PROJECT_NAME}/include)
-set(CTP_LIBRARY ${PROJECT_NAME}/lib)
+set(CTP_INCLUDE  ${PROJECT_NAME}/include)
+set(CTP_LIBRARY  ${PROJECT_NAME}/lib)
 
 include_directories(${CTP_INCLUDE} /usr/local/include /usr/include)
-link_directories(${CTP_LIBRARY} /usr/local/lib usr/lib)
+link_directories(${CTP_LIBRARY} /usr/local/lib /usr/lib)
 
 set(ctp_srcs	
 	md_exchange_t.cpp 

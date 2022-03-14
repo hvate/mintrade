@@ -1,6 +1,6 @@
 
 set(SIPUI_VERSION sipui_20190118)
-set(PROJECT_NAME ${PROJECT_SOURCE_DIR}/${SIPUI_VERSION})
+set(PROJECT_NAME  ${CMAKE_CURRENT_SOURCE_DIR}/${SIPUI_VERSION})
 set(SIPUI_INCLUDE ${PROJECT_NAME}/include)
 set(SIPUI_LIBRARY ${PROJECT_NAME}/lib)
 
@@ -13,3 +13,5 @@ set(sipui_srcs
 
 add_library(sipui ${sipui_srcs})
 target_link_libraries(sipui sipui2x64)
+
+file(COPY ${SIPUI_LIBRARY}/libsipui2x64.so  DESTINATION ${PROJECT_BINARY_DIR}/publish/ploutus)
