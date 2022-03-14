@@ -14,4 +14,4 @@ set(dcel2_srcs
 add_library(dcel2 ${dcel2_srcs})
 target_link_libraries(dcel2 dcel2_api)
 
-file(COPY ${DCEL2_LIBRARY}/libdcel2_api.so  DESTINATION ${PROJECT_BINARY_DIR}/publish)
+file(COPY ${DCEL2_LIBRARY}/libdcel2_api.so  DESTINATION ${PROJECT_BINARY_DIR}/publish/ploutus)

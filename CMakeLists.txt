@@ -49,6 +49,16 @@ file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/publish/ploutus)
 file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/publish/ploutus/protobuf)
 file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/publish/ploutus/strategy)
 
+execute_process(COMMAND git show-ref --head --hash=7 | head -n 
+    OUTPUT_VARIABLE GIT_VERSION 
+    OUTPUT_STRIP_TRAILING_WHITESPACE 
+    ERROR_QUIET
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+)
+set(GIT_VERSION "VERSION = '3.7.0a0.fc3756c'")
+message(STATUS "GIT_VERSION: ${GIT_VERSION}")
+file(WRITE ${PROJECT_BINARY_DIR}/publish/ploutus/ver.py ${GIT_VERSION})
+
 include_directories(${PROJECT_SOURCE_DIR})
 include_directories(${PROJECT_SOURCE_DIR}/include /usr/local/include /usr/include)
 link_directories(${PROJECT_SOURCE_DIR}/lib /usr/local/lib usr/lib)

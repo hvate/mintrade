@@ -13,7 +13,6 @@ class BinanceTd(object):
 
     def __init__(self, api_key, api_secret):
         self._client = bcli.Client(api_key, api_secret)
-        
         self._id2result = {}
         self._stop = False
         self._thread = threading.Thread(target=self._work)
@@ -23,14 +22,10 @@ class BinanceTd(object):
     def stop(self):
         self._stop = True
 
-
     def _info_to_result(self, order_info, result):
         changed = False
         order_status = order_info['status']
-        if order_status == bcli.ORDER_STATUS_CANCELED \
-           or order_status == bcli.ORDER_STATUS_EXPIRED \
-           or order_status == bcli.ORDER_STATUS_FILLED \
-           or order_status == bcli.ORDER_STATUS_REJECTED:
+        if order_status == bcli.ORDER_STATUS_CANCELED or order_status == bcli.ORDER_STATUS_EXPIRED or order_status == bcli.ORDER_STATUS_FILLED or order_status == bcli.ORDER_STATUS_REJECTED:
             changed = True
             result.done = True
         filled_amount = float(order_info['executedQty'])
@@ -153,9 +148,7 @@ class BinanceTd(object):
         self.recv(result)
 
     def _get_order_info(self, order_id):
-        return self._client.get_order(
-            symbol = self._id2result[order_id].contract,
-            orderId = order_id)
+        return self._client.get_order(symbol = self._id2result[order_id].contract, orderId = order_id)
 
     def recv(self, data):
         logging.debug("recv order_result:\n%s", data)

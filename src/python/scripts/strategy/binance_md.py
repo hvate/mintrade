@@ -25,8 +25,8 @@ class BinanceMd(object):
             data.timestamps.exchange = trade['T'] * 1000000
             data.timestamps.dataserver = int((datetime.utcnow() - datetime.utcfromtimestamp(0)).total_seconds() * 1000000000)
             data.lastprice = float(trade['p'])
-            data.volume = int(float(trade['q']) * VOL_MULTI)
             data.turnover = float(kline['k']['q'])
+            data.volume = int(float(trade['q']) * VOL_MULTI)
             data.tradingday = datetime.fromtimestamp(data.timestamps.exchange / 1000000000).strftime("%Y%m%d")
 
             MAX_STEP = 5

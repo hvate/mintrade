@@ -3,14 +3,15 @@
 All rights reserved.
 '''
 
-import sys
 import os
+import sys
 
 sys.path.append(os.path.split(os.path.realpath(__file__))[0])
-from .protobuf.subscription_t_pb2 import *
-from .protobuf.market_data_t_pb2 import *
+
 from .protobuf.order_t_pb2 import *
 from .protobuf.query_t_pb2 import *
+from .protobuf.market_data_t_pb2 import *
+from .protobuf.subscription_t_pb2 import *
 
 from .c_mod import c_mod
 from ctypes import *
