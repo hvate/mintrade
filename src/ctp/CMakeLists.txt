@@ -18,5 +18,5 @@ target_link_libraries(ctp thostmduserapi_se.so)
 target_link_libraries(ctp thosttraderapi_se.so)
 
 file(COPY ${CTP_LIBRARY}/LinuxDataCollect.so  DESTINATION ${PROJECT_BINARY_DIR}/publish/ploutus)
-file(COPY ${CTP_LIBRARY}/thostmduserapi_se.so DESTINATION ${PROJECT_BINARY_DIR}/publish/ploutus)
 file(COPY ${CTP_LIBRARY}/thosttraderapi_se.so DESTINATION ${PROJECT_BINARY_DIR}/publish/ploutus)
+file(COPY ${CTP_LIBRARY}/thostmduserapi_se.so DESTINATION ${PROJECT_BINARY_DIR}/publish/ploutus)
