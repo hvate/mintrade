@@ -1,17 +1,13 @@
 /*
- * Copyright 2017 YanYun Tech Co., Ltd.
+ * 2026 Hvate
  * All rights reserved.
- * @author Ping Xu
  */
-#include "src/ploutus/i/sender_i.h"
-#include "src/ploutus/bridge/bridge_t.h"
-#include "src/ploutus/bridge/regressionv3_t.h"
-#include "src/ploutus/utils/data_analyzer_t.h"
-#include "src/ploutus/exchange/md_replayer_t.h"
-#include "src/ploutus/bridge/regression_fast_t.h"
-#include "src/ploutus/bridge/bridge_marketdata_t.h"
 
-#include <memory>
+#include <ploutus/utils/data_analyzer_t.h>
+#include <ploutus/bridge/regressionv3_t.h>
+#include <ploutus/bridge/regression_fast_t.h>
+#include <ploutus/bridge/bridge_marketdata_t.h>
+
 #include "export.h"
 
 using namespace ploutus::i;

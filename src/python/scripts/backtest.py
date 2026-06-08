@@ -3,15 +3,11 @@ Copyright 2017 YanYun Tech Co., Ltd.
 All rights reserved.
 2017 Ping Xu
 '''
-import os
-import sys
-
-sys.path.append(os.path.split(os.path.realpath(__file__))[0])
 from ctypes import *
 from .c_mod import c_mod
 
 class DataAnalyzer(object):
-    def __def__(self):
+    def __del__(self):
         del_data_analyzer = c_mod.del_data_analyzer
         del_data_analyzer.restype = None
         del_data_analyzer.argtypes = [c_void_p]
@@ -29,14 +25,19 @@ class DataAnalyzer(object):
     def reset(self, inputfile, stime, etime):
         reset_data_analyzer = c_mod.reset_data_analyzer
         reset_data_analyzer.restype = c_bool
-        reset_data_analyzer.argtypes = [c_void_p, c_char_p]
-        return reset_data_analyzer(self._as_parameter_, str.encode(inputfile.strip()), str.encode(stime.strip()), str.encode(etime.strip()))
+        reset_data_analyzer.argtypes = [c_void_p, c_char_p, c_char_p, c_char_p]
+        return reset_data_analyzer(
+            self._as_parameter_,
+            str.encode(inputfile.strip()),
+            str.encode(stime.strip()),
+            str.encode(etime.strip()))
 
     def print_stat(self):
         print_stat = c_mod.print_stat
         print_stat.restype = None
         print_stat.argtypes = [c_void_p]
-        return print_stat(self._as_parameter_)
+        return print_stat(
+            self._as_parameter_)
     
     def get_slippage(self, symbol):
         get_slippage = c_mod.get_slippage
@@ -112,13 +113,18 @@ class BridgeMarketdata(Bridge):
         new_bridge_marketdata = c_mod.new_bridge_marketdata
         new_bridge_marketdata.restype = c_void_p
         new_bridge_marketdata.argtypes = [c_char_p, c_char_p, c_void_p]
-        self._as_parameter_ = new_bridge_marketdata(str.encode(inputfile.strip()), str.encode(tradingday.strip()), td)
+        self._as_parameter_ = new_bridge_marketdata( 
+            str.encode(inputfile.strip()), 
+            str.encode(tradingday.strip()), 
+            td)
 
     def add_strategy(self, strategy):
         bridge_marketdata_add_strategy = c_mod.bridge_marketdata_add_strategy
         bridge_marketdata_add_strategy.restype = None
         bridge_marketdata_add_strategy.argtypes = [c_void_p, c_char_p]
-        bridge_marketdata_add_strategy(self._as_parameter_, str.encode(strategy.strip()));
+        bridge_marketdata_add_strategy( 
+            self._as_parameter_, 
+            str.encode(strategy.strip()));
 
     def run(self):
         bridge_marketdata_run = c_mod.bridge_marketdata_run
@@ -137,13 +143,19 @@ class RegressionFast(object):
         new_regression_fast = c_mod.new_regression_fast
         new_regression_fast.restype = c_void_p
         new_regression_fast.argtypes = [c_char_p, c_char_p, c_void_p]
-        self._as_parameter_ = new_regression_fast(str.encode(inputfile.strip()), str.encode(tradingday.strip()), td)
+        self._as_parameter_ = new_regression_fast(
+            str.encode(inputfile.strip()),
+            str.encode(tradingday.strip()),
+            td)
         
     def run(self, strategy, force_break = False):
         regression_fast_run = c_mod.regression_fast_run
         regression_fast_run.restype = c_ulong
         regression_fast_run.argtypes = [c_void_p, c_char_p, c_bool]
-        return regression_fast_run(self._as_parameter_, str.encode(strategy.strip()), force_break)
+        return regression_fast_run(
+            self._as_parameter_,
+            str.encode(strategy.strip()),
+            force_break)
 
     def get_signal(self):
         regression_fast_get_pos_signal = c_mod.regression_fast_get_pos_signal
@@ -154,7 +166,8 @@ class RegressionFast(object):
         regression_fast_get_neg_signal.restype = c_double
         regression_fast_get_neg_signal.argtypes = [c_void_p]
         
-        return regression_fast_get_pos_signal(self._as_parameter_), regression_fast_get_neg_signal(self._as_parameter_)
+        return regression_fast_get_pos_signal(self._as_parameter_), \
+            regression_fast_get_neg_signal(self._as_parameter_)
         
         
     def get_stat(self):
@@ -205,7 +218,9 @@ class Regression(object):
         new_regression = c_mod.new_regression
         new_regression.restype = c_void_p
         new_regression.argtypes = [c_char_p, c_char_p, c_void_p, c_void_p]
-        self._as_parameter_ = new_regression(str.encode(name.strip()), str.encode(tradingday.strip()), td, ss)
+        self._as_parameter_ = new_regression(
+            str.encode(name.strip()),
+            str.encode(tradingday.strip()), td, ss)
 
     def get_stat(self):
         regression_get_pnl = c_mod.regression_get_pnl

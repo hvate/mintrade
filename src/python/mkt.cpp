@@ -1,38 +1,66 @@
-/* 2014 Zhenyu Wu
+/*
+ * 2026 Hvate
  * All rights reserved.
  */
 
-#include "src/amqp/md_exchange_t.h"
-#include "src/amqp/md_server_t.h"
-#include "src/zmq/md_exchange_t.h"
-#include "src/zmq/md_server_t.h"
-#include "src/xtp/td_exchange_t.h"
-#include "src/xtp/md_exchange_t.h"
-#include "src/rem/md_exchange_t.h"
-#include "src/rem/td_exchange_t.h"
-#include "src/ctp/md_exchange_t.h"
-#include "src/ctp/td_exchange_t.h"
-#include "src/dfitc/md_exchange_t.h"
-#include "src/dfitc/l2md_exchange_t.h"
-#include "src/dfitc/x1td_exchange_t.h"
-#include "src/ustp/md_exchange_t.h"
-#include "src/ustp/td_exchange_t.h"
-#include "src/htjs/md_exchange_t.h"
-#include "src/gva/md_exchange_t.h"
-#include "src/ma/md_exchange_t.h"
-#include "src/oes/md_exchange_t.h"
-#include "src/sipui/md_exchange_t.h"
-#include "src/remd/md_exchange_t.h"
-#include "src/hxmd/md_exchange_t.h"
-#include "src/gxmd/md_exchange_t.h"
-#include "src/gxl2p/md_exchange_t.h"
-#include "src/oescap/md_exchange_t.h"
-#include "src/ploutus/exchange/td_rander_t.h"
-#include "src/ploutus/trade/trade_server_t.h"
-#include "src/ploutus/signal/signal_server_t.h"
+#ifdef PLOUTUS_BUILD_AMQP
+#include <amqp/md_exchange_t.h>
+#include <amqp/md_server_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_ZMQ
+#include <zmq/md_exchange_t.h>
+#include <zmq/md_server_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_XTP
+#include <xtp/md_exchange_t.h>
+#include <xtp/td_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_REM
+#include <rem/md_exchange_t.h>
+#include <rem/td_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_CTP
+#include <ctp/md_exchange_t.h>
+#include <ctp/td_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_DFITC
+#include <dfitc/md_exchange_t.h>
+#include <dfitc/l2md_exchange_t.h>
+#include <dfitc/x1td_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_USTP
+#include <ustp/md_exchange_t.h>
+#include <ustp/td_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_OES
+#include <oes/md_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_SIPUI
+#include <sipui/md_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_REMD
+#include <remd/md_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_GXMD
+#include <gxmd/md_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_GXL2P
+#include <gxl2p/md_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_USTPL2
+#include <ustpl2/md_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_DCEL2
+#include <dcel2/md_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_OESCAP
+#include <oescap/md_exchange_t.h>
+#endif
+#include <ploutus/exchange/td_rander_t.h>
 
-#include <memory>
-#include <assert.h>
+#include <ploutus/trade/trade_server_t.h>
+#include <ploutus/signal/signal_server_t.h>
+
 #include "export.h"
 
 using namespace ploutus::i;
@@ -41,62 +69,105 @@ using namespace ploutus::exchange;
 using ploutus::trade::trade_server_t;
 using ploutus::signal::signal_server_t;
 
+namespace {
+
+void * fail_md(std::shared_ptr<ploutus::i::sender_i> * md, const char * msg, unsigned type)
+{
+    PLOUTUS_LOGE("{} (type={})", msg, type);
+    delete md;
+    return nullptr;
+}
+
+void * fail_td(std::shared_ptr<ploutus::i::sender_i> * td, const char * msg, unsigned type)
+{
+    PLOUTUS_LOGE("{} (type={})", msg, type);
+    delete td;
+    return nullptr;
+}
+
+}  // namespace
+
 extern "C"
 {
-    C_MOD_API void * new_td_rander(unsigned int seed, double pass)
+    C_MOD_API void* new_td_rander(unsigned int seed, double pass)
     {
         return new std::shared_ptr<ploutus::i::sender_i>(new td_rander_t(seed, pass));
     }
 
-    C_MOD_API void * new_md(const char * ip, const char * broker, const char * user, const char * password, const char * location, const uint8_t type)
+    C_MOD_API void* new_md(const char* ip, const char* broker, const char* user, const char* password, const char* location, const uint8_t type)
     {
         auto md = new std::shared_ptr<ploutus::i::sender_i>;
         switch (type)
         {
+#ifdef PLOUTUS_BUILD_USTPL2
+            case 30:
+                (*md).reset(new ustpl2::md_exchange_t(ip, broker, user, password, location));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_OESCAP
             case 29:
                 (*md).reset(new oescap::md_exchange_t(ip, broker, user, password, location));
                 break;
+#endif
 
+#ifdef PLOUTUS_BUILD_DCEL2
+            case 28:
+                (*md).reset(new dcel2::md_exchange_t(ip, broker, user, password, location));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_GXL2P
             case 27:
                 (*md).reset(new gxl2p::md_exchange_t(ip, broker, user, password, location));
                 break;
+#endif
 
+#ifdef PLOUTUS_BUILD_GXMD
             case 26:
                 (*md).reset(new gxl2::md_exchange_t(ip, broker, user, password, location));
                 break;
+#endif
 
             case 25:
-                (*md).reset(new hxmd::md_exchange_t(ip, broker, user, password, location));
-                break;
+            case 20:
+            case 4:
+                return fail_md(md, "HTJS/GVA/HXMD adapters removed", type);
 
+#ifdef PLOUTUS_BUILD_REMD
             case 24:
                 (*md).reset(new remd::md_exchange_t(ip, broker, user, password, location));
                 break;
+#endif
 
+#ifdef PLOUTUS_BUILD_SIPUI
             case 23:
                 (*md).reset(new sipui::md_exchange_t(ip, user, password));
                 break;
+#endif
 
+#ifdef PLOUTUS_BUILD_OES
             case 22:
                 (*md).reset(new oes::md_exchange_t(ip, user, password));
                 break;
-
-            case 20:
-                (*md).reset(new gva::md_exchange_t(ip, user));
-                break;
+#endif
 
             case 13:
-                (*md).reset(new ma::md_exchange_t(ip, broker, user, password, location));
-                break;
+                return fail_md(md, "MA adapter removed", type);
 
+#ifdef PLOUTUS_BUILD_XTP
             case 10:
                 (*md).reset(new xtp::md_exchange_t(ip, broker, user, password, location));
                 break;
+#endif
 
+#ifdef PLOUTUS_BUILD_REM
             case 9:
                 (*md).reset(new rem::md_exchange_t(ip, broker, user, password, location));
                 break;
+#endif
 
+#ifdef PLOUTUS_BUILD_DFITC
             case 6:
                 (*md).reset(new dfitc::l2md_exchange_t(ip, broker, user, password));
                 break;
@@ -104,27 +175,31 @@ extern "C"
             case 5:
                 (*md).reset(new dfitc::md_exchange_t(ip, broker, user, password));
                 break;
+#endif
 
-            case 4:
-                (*md).reset(new htjs::md_exchange_t(ip));
-                break;
-
+#ifdef PLOUTUS_BUILD_USTP
             case 3:
                 (*md).reset(new ustp::md_exchange_t(ip, broker, user, password));
                 break;
+#endif
 
             case 2:
             case 1:
-                break;
+                return fail_md(md, "LTS/LTS_L2 adapters removed", type);
 
+#ifdef PLOUTUS_BUILD_CTP
             case 0:
-            default:
                 (*md).reset(new ctp::md_exchange_t(ip, broker, user, password));
                 break;
+#endif
+
+            default:
+                return fail_md(md, "MD adapter not built or unknown type", type);
         }
         return md;
     }
 
+#ifdef PLOUTUS_BUILD_AMQP
     C_MOD_API void * new_amq_md(const char * host, const int port, const char * user, const char * password)
     {
         return new std::shared_ptr<ploutus::i::sender_i>(new amqp::md_exchange_t(host, port, user, password));
@@ -132,11 +207,17 @@ extern "C"
 
     C_MOD_API void * new_amq_svr(void * md, const char * host, const int port, const char * user, const char * password)
     {
-        assert(md);
+        if (!md)
+        {
+            PLOUTUS_LOGE("new_amq_svr: market handle is null");
+            return nullptr;
+        }
         auto market = *(static_cast<std::shared_ptr<sender_i> *>(md));
         return new std::shared_ptr<ploutus::i::sender_i>(new amqp::md_server_t(host, port, user, password, market));
     }
+#endif
 
+#ifdef PLOUTUS_BUILD_ZMQ
     C_MOD_API void * new_zmq_md(const char * pub_addr, const char * svr_addr)
     {
         return new std::shared_ptr<ploutus::i::sender_i>(new zmq::md_exchange_t(pub_addr, svr_addr));
@@ -144,39 +225,56 @@ extern "C"
 
     C_MOD_API void * new_zmq_svr(void * md, const char * svr_addr, const char * pub_addr)
     {
-        assert(md);
+        if (!md)
+        {
+            PLOUTUS_LOGE("new_zmq_svr: market handle is null");
+            return nullptr;
+        }
         auto market = *(static_cast<std::shared_ptr<sender_i> *>(md));
         return new std::shared_ptr<ploutus::i::sender_i>(new zmq::md_server_t(svr_addr, pub_addr, market));
     }
+#endif
 
     C_MOD_API void * new_td(const char * ip, const char * broker, const char * user, const char * password, const char * product, const char * auth, const char * location, const char * investor, const char * appid, const char * authcode, const uint8_t type)
     {
         auto td = new std::shared_ptr<ploutus::i::sender_i>;
         switch (type)
         {
+#ifdef PLOUTUS_BUILD_DFITC
             case 6:
                 (*td).reset(new dfitc::x1td_exchange_t(ip, broker, user, password));
                 break;
+#endif
 
+#ifdef PLOUTUS_BUILD_XTP
             case 10:
                 (*td).reset(new xtp::td_exchange_t(ip, broker, user, password, location));
                 break;
+#endif
 
+#ifdef PLOUTUS_BUILD_REM
             case 9:
                 (*td).reset(new rem::td_exchange_t(ip, broker, user, password, location, investor, appid, authcode));
                 break;
+#endif
 
+#ifdef PLOUTUS_BUILD_USTP
             case 3:
                 (*td).reset(new ustp::td_exchange_t(ip, broker, user, password, location, investor));
                 break;
+#endif
 
             case 1:
-                break;
+                return fail_td(td, "LTS adapter removed", type);
 
+#ifdef PLOUTUS_BUILD_CTP
             case 0:
-            default:
                 (*td).reset(new ctp::td_exchange_t(ip, broker, user, password, appid, authcode));
                 break;
+#endif
+
+            default:
+                return fail_td(td, "TD adapter not built or unknown type", type);
         }
         return td;
     }

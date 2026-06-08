@@ -1,0 +1,54 @@
+---
+description: C/C++ 注释风格 — 以 datum_t.h 为范本（业务语义 + 链路 + 示例）
+globs: "**/*.{h,hpp,cpp,c}"
+alwaysApply: false
+---
+
+# C/C++ 注释规范（mintrade / ploutus）
+
+参考范本：`src/core/signal/algorithm/datum_t.h`
+
+## 语言与粒度
+
+- 注释用**中文**，与模块 README 术语一致。
+- 只注释**非显而易见**的业务语义； trivial getter/setter 不写。
+- **不改逻辑**，只加注释。
+
+## 文件头（多行 `/* */`）
+
+说明四件事：
+
+1. **职责**：这个文件/类解决什么问题。
+2. **链路位置**：在整条 pipeline 中的上下游（谁调用、谁消费）。
+3. **配置/外部依赖**：关联的 conf 字段、CMake 选项、相关文档路径。
+4. **延伸阅读**：同目录 README、factory、关键调用方。
+
+## 类型 / 类（`/** */` 或块注释）
+
+- **何时使用**、模板参数含义。
+- **生命周期**：按 tick/按请求逐步写清（add → ready → evict → publish）。
+- **1 个具体例子**：带时间戳或数值的小场景（如 len=1s 的三步 tick）。
+
+## 函数 / 关键方法
+
+- 副作用顺序（push → 更新聚合 → 检查就绪 → 清理）。
+- 就绪/边界条件（单位写清：纳秒、秒、tick 数）。
+- 与非显然分支（`keep_extra`、`nanos_==0`）的 plain-language 解释。
+
+## 成员字段
+
+- 每个非显然字段一行：含义 + 谁读/谁写 + 与 mode/配置的对应。
+
+## 示例对照
+
+| 好 | 差 |
+|----|-----|
+| `// SHIFT：多留 1 个最旧样本，供 ret_t 做 log(back/front) 差分` | `// keep extra` |
+| `// len==0：无时间窗口，只保留最新一条` | `// special case` |
+| 引用 `algorithm_factory_t::_get_keep_extra` | 只写变量名 |
+
+## 禁止
+
+- 不写「TODO 待补充」式空注释。
+- 不用英文重复代码字面意思（`// push back`）。
+- 不为一次性脚本/demo 写长篇头注释（除非用户要求）。

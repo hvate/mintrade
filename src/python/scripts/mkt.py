@@ -1,19 +1,33 @@
+# -*- coding: utf-8 -*-
 '''
-2014 Zhenyu Wu
+2026 Hvate
 All rights reserved.
+
+mkt — 行情与交易接入：Md/Td（柜台或回放）、Ss（信号服务）、Ts（交易服务）及 AMQP/ZMQ 行情。
 '''
 
 from .c_mod import c_mod
 from ctypes import *
 from . import log
-from simulator import *
+from .simulator import SimMd, SimTd, TdPats, TdMarket, MdReplayer
+
+
+def _require_handle(handle, what):
+    if not handle:
+        raise RuntimeError(
+            '%s: native handle is NULL (adapter missing from libc_mod build, '
+            'e.g. CTP vendor SDK not under src/adapters/ctp). '
+            'See log lines above; use bash scripts/run-ploutus.sh from repo root.' % what)
 
 class Market(object):
     def __del__(self):
+        handle = getattr(self, '_as_parameter_', None)
+        if not handle:
+            return
         del_market = c_mod.del_market
         del_market.restype = None
         del_market.argtypes = [c_void_p]
-        del_market(self._as_parameter_)
+        del_market(handle)
 
 class Ss(Market):
     def __init__(self, md, multithread=True):
@@ -35,7 +49,7 @@ class Ts(Market):
         if not isinstance(td, TdRander):
             trade_server_init_query = c_mod.trade_server_init_query
             trade_server_init_query.restype = None
-            trade_server_init_query.argtype = [c_void_p]
+            trade_server_init_query.argtypes = [c_void_p]
             trade_server_init_query(self._as_parameter_)
 
     def reload_config(self):
@@ -59,30 +73,14 @@ class Ts(Market):
     def reset_margin(self, diff=0):
         trade_server_reset_margin = c_mod.trade_server_reset_margin
         trade_server_reset_margin.restype = None
-        trade_server_reset_margin.argtypes = [c_long]
+        trade_server_reset_margin.argtypes = [c_void_p, c_long]
         trade_server_reset_margin(self._as_parameter_, diff)
 
-class Qd(Market):
-    def __init__(self, ip, broker, user, password, product='', auth=''):
-        new_lts_qd = c_mod.new_lts_qd
-        new_lts_qd.restype = c_void_p
-        new_lts_qd.argtypes = [c_char_p, c_char_p, c_char_p, c_char_p, c_char_p, c_char_p]
-        self._as_parameter_ = new_lts_qd(
-            str.encode(ip.strip()),
-            str.encode(broker.strip()),
-            str.encode(user.strip()),
-            str.encode(password.strip()),
-            str.encode(product.strip()),
-            str.encode(auth.strip()))
-
 class Td(Market):
-    WIND= 11
     XTP = 10
     REM = 9
     X1TD = 6
-    XSPEED = 5
     USTP = 3
-    LTS = 1
     CTP = 0
     def __init__(self, ip, broker, user, password, product='', auth='', location='', investor='', appid='', authcode='', type=CTP):
         new_td = c_mod.new_td
@@ -102,23 +100,19 @@ class Td(Market):
             type)
 
 class Md(Market):
+    USTPL2 = 30
     OESCAP = 29
+    DCEL2 = 28
     GXL2P = 27
     GXL2 = 26
-    HXMD = 25
     REMD = 24
     SIPUI = 23
     OES = 22
-    GVA = 20
-    MA = 13
     XTP = 10
     REM = 9
     XSPEED_L2 = 6
     XSPEED = 5
-    HTJS = 4
     USTP = 3
-    LTS_L2 = 2
-    LTS = 1
     CTP = 0
     def __init__(self, ip, broker='', user='', password='', location='', type=CTP):
         new_md = c_mod.new_md
@@ -131,9 +125,10 @@ class Md(Market):
             str.encode(password.strip()),
             str.encode(location.strip()),
             type)
+        _require_handle(self._as_parameter_, 'Md(type=%s)' % type)
 
 class TdRander(Market):
-    def __init__(self, seed = 0, pass_rate = 1):
+    def __init__(self, seed=0, pass_rate=1):
         new_td_rander = c_mod.new_td_rander
         new_td_rander.restype = c_void_p
         new_td_rander.argtypes = [c_uint, c_double]
@@ -152,20 +147,23 @@ class AmqMd(Market):
             port,
             str.encode(user.strip()),
             str.encode(password.strip()))
+        _require_handle(self._as_parameter_, 'AmqMd')
 
 class AmqSvr(Market):
     def __init__(self, market, host, port, user, password):
         if not isinstance(market, Market):
-            raise ArgumentError
+            raise ArgumentError()
+        _require_handle(market._as_parameter_, 'AmqSvr market')
         new_amq_svr = c_mod.new_amq_svr
         new_amq_svr.restype = c_void_p
         new_amq_svr.argtypes = [c_void_p, c_char_p, c_int, c_char_p, c_char_p]
         self._as_parameter_ = new_amq_svr(
-            market,
+            market._as_parameter_,
             str.encode(host.strip()),
             port,
             str.encode(user.strip()),
             str.encode(password.strip()))
+        _require_handle(self._as_parameter_, 'AmqSvr')
 
 class ZmqMd(Market):
     def __init__(self, pub_addr, svr_addr):
@@ -179,12 +177,14 @@ class ZmqMd(Market):
 class ZmqSvr(Market):
     def __init__(self, market, svr_addr, pub_addr):
         if not isinstance(market, Market):
-            raise ArgumentError
+            raise ArgumentError()
+        _require_handle(market._as_parameter_, 'ZmqSvr market')
         new_zmq_svr = c_mod.new_zmq_svr
         new_zmq_svr.restype = c_void_p
         new_zmq_svr.argtypes = [c_void_p, c_char_p, c_char_p]
         self._as_parameter_ = new_zmq_svr(
-            market,
+            market._as_parameter_,
             str.encode(svr_addr.strip()),
             str.encode(pub_addr.strip()))
+        _require_handle(self._as_parameter_, 'ZmqSvr')
 

@@ -1,18 +1,14 @@
-'''
-2014 Zhenyu Wu
-All rights reserved.
-'''
-
 # -*- coding: utf-8 -*-
-import os
-import sys
+'''
+2026 Hvate
+All rights reserved.
 
-sys.path.append(os.path.split(os.path.realpath(__file__))[0])
-
+prc — 策略与 Research 层（对应 src/core/pricer/）：Strategy、PricerX、TickDumper、QueryDumper 等。
+'''
+from .protobuf.subscription_t_pb2 import *
+from .protobuf.market_data_t_pb2 import *
 from .protobuf.order_t_pb2 import *
 from .protobuf.query_t_pb2 import *
-from .protobuf.market_data_t_pb2 import *
-from .protobuf.subscription_t_pb2 import *
 
 from ctypes import *
 from .c_mod import c_mod
@@ -68,7 +64,7 @@ cb_query_order.argtypes = [c_void_p, c_void_p, c_int32]
 
 new_tick_dumper = c_mod.new_tick_dumper
 new_tick_dumper.restype = c_void_p
-new_tick_dumper.argtypes = [c_void_p, c_void_p, c_char_p]
+new_tick_dumper.argtypes = [c_void_p, c_void_p, c_char_p, c_int]
 
 new_cond_trader = c_mod.new_cond_trader
 new_cond_trader.restype = c_void_p
@@ -152,30 +148,51 @@ query_dumper_query.argtypes = [c_void_p, c_int, c_char_p]
 
 class Pricer(object):
     def __del__(self):
-        del_pricer(self._as_parameter_)
+        p = getattr(self, '_as_parameter_', None)
+        if p is not None:
+            del_pricer(p)
 
 class ModelDumper(Pricer):
     def __init__(self, ss, filename):
-        self._as_parameter_ = new_model_dumper(ss, str.encode(filename.strip()))
+        
+        self._as_parameter_ = new_model_dumper(
+            ss,
+            str.encode(filename.strip()))
 
 class SignalDumper(Pricer):
     def __init__(self, ss, filename, stime="09:00:00", etime="15:00:00"):
-        self._as_parameter_ = new_signal_dumper(ss, stime, etime, str.encode(filename.strip()))
+        self._as_parameter_ = new_signal_dumper(
+            ss,
+            stime,
+            etime,
+            str.encode(filename.strip()))
 
     def print_stat(self):
         print_dumper_stat(self._as_parameter_);
 
 class DelayTester(Pricer):
     def __init__(self, ts, ss, symbol, delay, interval, total, per):
-        self._as_parameter_ = new_delay_tester(ts, ss, str.encode(symbol.strip()), int(delay), int(interval), int(total), int(per))
+        self._as_parameter_ = new_delay_tester(
+            ts,
+            ss,
+            str.encode(symbol.strip()),
+            int(delay),
+            int(interval),
+            int(total),
+            int(per))
         
 class PlaceOrderTester(Pricer):
     def __init__(self, ts, ss, strategy_name):
-        self._as_parameter_ = new_test_place_order(ts, ss, str.encode(strategy_name.strip()))
+        self._as_parameter_ = new_test_place_order(ts,
+                                                   ss,
+                                                   str.encode(strategy_name.strip()))
         
 class Strategy(Pricer):
     def __init__(self, strategy_name, tradingday, ts, ss):
-        self._as_parameter_ = new_strategy(strategy_name, tradingday, ts, ss)
+        self._as_parameter_ = new_strategy(
+                strategy_name,
+                tradingday,
+                ts, ss)
         
     def start(self):
         start_strategy(self._as_parameter_)
@@ -202,10 +219,12 @@ class Strategy(Pricer):
         show_strategy_param(self._as_parameter_)
 
     def set_max_loss(self, max_loss):
-        set_strategy_max_loss(self._as_parameter_, float(max_loss))
+        set_strategy_max_loss(self._as_parameter_,
+                              float(max_loss))
 
     def set_trade_size(self, trade_size):
-        set_strategy_trade_size(self._as_parameter_, int(trade_size))
+        set_strategy_trade_size(self._as_parameter_,
+                                int(trade_size))
         
 class Tcon(Pricer):
     IOC = 0
@@ -233,49 +252,109 @@ class Tcon(Pricer):
     NORMAL = 0
     ETF = 1
     def place_order(self, instr, price, volume, time_condition, direction, oper = NORMAL):
-        td_console_place_order(self._as_parameter_, str.encode(instr.strip()), float(price), int(volume), int(time_condition), int(direction), int(oper))
-
+        td_console_place_order(
+                self._as_parameter_,
+                str.encode(instr.strip()),
+                float(price),
+                int(volume),
+                int(time_condition),
+                int(direction),
+                int(oper))
     def test_place_order(self, instr, price, volume, threadNum = 20, oper = NORMAL):
         td_test_place_order = c_mod.td_test_place_order
         td_test_place_order.restype = None
         td_test_place_order.argtypes = [c_void_p, c_char_p, c_double, c_uint64, c_int32, c_int32, c_int, c_int]
-        td_test_place_order(self._as_parameter_, str.encode(instr.strip()), float(price), int(volume), Tcon.GFD, Tcon.OPEN, int(threadNum), int(oper))
-
+        td_test_place_order(
+            self._as_parameter_,
+            str.encode(instr.strip()),
+            float(price),
+            int(volume),
+            Tcon.GFD,
+            Tcon.OPEN,
+            int(threadNum),
+            int(oper)
+            )
     def place_losswin_limit_order(self,instr, volume, target_price, profit_px, loss_px):
-        td_console_place_losswin_order(self._as_parameter_, str.encode(instr), int(volume), float(target_price), float(profit_px), float(loss_px), 0, 1)
-
+        td_console_place_losswin_order(
+            self._as_parameter_,
+            str.encode(instr),
+            int(volume),
+            float(target_price), 
+            float(profit_px),
+            float(loss_px),
+            0,
+            1)
     def place_losswin_market_order(self,instr, volume, profit_px, loss_px):
-        td_console_place_losswin_order(self._as_parameter_, str.encode(instr), int(volume), 0, float(profit_px), float(loss_px), 0, 2)
-
+        td_console_place_losswin_order(
+            self._as_parameter_,
+            str.encode(instr),
+            int(volume),
+            0, 
+            float(profit_px),
+            float(loss_px),
+            0,
+            2)
     def place_losswin_win_order(self,instr, volume, filledPrice, profit_px, loss_px):
-        td_console_place_losswin_order(self._as_parameter_, str.encode(instr), int(volume), 0, float(profit_px), float(loss_px), float(filledPrice), 3)
-
+        td_console_place_losswin_order(
+            self._as_parameter_,
+            str.encode(instr),
+            int(volume),
+            0,
+            float(profit_px),
+            float(loss_px),
+            float(filledPrice),
+            3)
     def place_losswin_loss_order(self,instr, volume, filledPrice, loss_px):
-        td_console_place_losswin_order(self._as_parameter_, str.encode(instr), int(volume), 0, 0, float(loss_px), float(filledPrice), 4)
-
+        td_console_place_losswin_order(
+            self._as_parameter_,
+            str.encode(instr),
+            int(volume),
+            0, 
+            0,
+            float(loss_px),
+            float(filledPrice),
+            4)
     def cancel_order(self, id=0, sysid=''):
-        td_console_cancel_order(self._as_parameter_, int(id), str.encode(sysid))
-
+        td_console_cancel_order(
+                self._as_parameter_,
+                int(id),
+                str.encode(sysid))
     def flat_order(self):
         td_console_flat_order(self._as_parameter_)
-
     def change_position(self, contract1, volume1, contract2, volume2):
-        td_console_change_position(self._as_parameter_, str.encode(contract1), int(volume1), str.encode(contract2), int(volume2))
-
+        td_console_change_position(
+            self._as_parameter_,
+            str.encode(contract1),
+            int(volume1),
+            str.encode(contract2),
+            int(volume2))
     LOSSWIN = 0
     ORDERHANDLE = 1
     def addContract(self, contract, tag, kind = LOSSWIN):
-        td_console_add_contract(self._as_parameter_, contract, tag, int(kind))
+        td_console_add_contract(
+            self._as_parameter_,
+            contract,
+            tag,
+            int(kind))
+
+    def add_contract(self, contract, tag, kind=LOSSWIN):
+        """snake_case alias for addContract."""
+        return self.addContract(contract, tag, kind)
 
     def query_comission(self, instr):
-        td_console_query_order(self._as_parameter_, str.encode(instr), self.QUERY_ORDER_COMMISS)
+        td_console_query_order(self._as_parameter_,
+            str.encode(instr), self.QUERY_ORDER_COMMISS)
+
+    def query_commission(self, instr):
+        """snake_case alias for query_comission (typo preserved for compatibility)."""
+        return self.query_comission(instr)
 
     def query_depth(self):
-        td_console_query_order(self._as_parameter_, "", self.QUERY_ORDER_DEPTH)
-
+        td_console_query_order(self._as_parameter_,
+            "", self.QUERY_ORDER_DEPTH)
     def query_instrument(self):
-        td_console_query_order(self._as_parameter_, "", self.QUERY_ORDER_INSTR)
-
+        td_console_query_order(self._as_parameter_,
+            "", self.QUERY_ORDER_INSTR)
     def query_position(self):
         td_console_query_order(self._as_parameter_,"", self.QUERY_ORDER_POSITION)
 
@@ -295,7 +374,6 @@ class PricerX(Pricer):
         new_cb_pricer.argtypes = [c_void_p, c_void_p, CBTYPE]
         self.cb = CBTYPE(self._recv)
         self._as_parameter_ = new_cb_pricer(md, td, self.cb)
-
     def __del__(self):
         del_cb_pricer = c_mod.del_cb_pricer
         del_cb_pricer.restype = None
@@ -306,37 +384,66 @@ class PricerX(Pricer):
         cb_place_order = c_mod.cb_place_order
         cb_place_order.restype = None
         cb_place_order.argtypes = [c_void_p, c_char_p, c_double, c_int64, c_bool, c_bool, c_bool, c_int64]
-        cb_place_order(self._as_parameter_, str.encode(contract.strip()), float(price), int(volume), bool(is_open), bool(is_ioc), bool(is_etf), int(logical_id), int(direction))
+        cb_place_order(
+            self._as_parameter_,
+            str.encode(contract.strip()),
+            float(price),
+            int(volume),
+            bool(is_open),
+            bool(is_ioc),
+            bool(is_etf),
+            int(logical_id),
+            int(direction))
 
     def batch_place_order(self, n, contract_list, price_list, volume_list, is_open_list, is_ioc_list, is_etf_list, logical_id_list=[]):
         cb_batch_place_order = c_mod.cb_batch_place_order
         cb_batch_place_order.restype = None
         cb_batch_place_order.argtypes = [c_void_p, c_int, POINTER(c_char_p), POINTER(c_double), POINTER(c_int64), POINTER(c_bool), POINTER(c_bool), POINTER(c_bool), POINTER(c_int32)]
-        cb_batch_place_order(self._as_parameter_, n, (c_char_p*n)(*contract_list), (c_double*n)(*price_list), (c_int64*n)(*volume_list), (c_bool*n)(*is_open_list), (c_bool*n)(*is_ioc_list), (c_bool*n)(*is_etf_list), (c_int32*n)(*logical_id_list))
+        cb_batch_place_order(
+            self._as_parameter_,
+            n,
+            (c_char_p*n)(*contract_list),
+            (c_double*n)(*price_list),
+            (c_int64*n)(*volume_list),
+            (c_bool*n)(*is_open_list),
+            (c_bool*n)(*is_ioc_list),
+            (c_bool*n)(*is_etf_list),
+            (c_int32*n)(*logical_id_list))
 
     def cancel_order(self, local_id, exchange_id=''):
         cb_cancel_order = c_mod.cb_cancel_order
         cb_cancel_order.restype = None
         cb_cancel_order.argtypes = [c_void_p, c_uint64, c_char_p]
-        cb_cancel_order(self._as_parameter_, local_id, str.encode(exchange_id.strip()))
+        cb_cancel_order(
+            self._as_parameter_,
+            local_id,
+            str.encode(exchange_id.strip()))
 
     def query_commission(self, instr):
-        cb_query_order(self._as_parameter_, str.encode(instr), self.QUERY_ORDER_COMMISS)
+        cb_query_order(
+            self._as_parameter_,
+            str.encode(instr),
+            self.QUERY_ORDER_COMMISS)
 
     def query_depth(self):
-        cb_query_order(self._as_parameter_, "", self.QUERY_ORDER_DEPTH)
-
+        cb_query_order(
+            self._as_parameter_,
+            "",
+            self.QUERY_ORDER_DEPTH)
     def query_instrument(self):
-        cb_query_order(self._as_parameter_, "", self.QUERY_ORDER_INSTR)
-
+        cb_query_order(
+            self._as_parameter_,
+            "",
+            self.QUERY_ORDER_INSTR)
     def query_position(self):
-        cb_query_order(self._as_parameter_,"", self.QUERY_ORDER_POSITION)
-
+        cb_query_order(
+            self._as_parameter_,"", self.QUERY_ORDER_POSITION)
     def query_placeorder(self):
-        cb_query_order(self._as_parameter_,"", self.QUERY_ORDER_PLACEORDER)
-
+        cb_query_order(
+            self._as_parameter_,"", self.QUERY_ORDER_PLACEORDER)
     def query_customercapital(self):
-        cb_query_order(self._as_parameter_,"", self.QUERY_ORDER_CUSTOMERCAPITAL)
+        cb_query_order(
+            self._as_parameter_,"", self.QUERY_ORDER_CUSTOMERCAPITAL)
 
     def subscribe(self, contract, data_type = 1):
         cb_subscribe = c_mod.cb_subscribe
@@ -382,7 +489,6 @@ class PricerX(Pricer):
         else:
             return
 
-        pbuf = ''.join((c_char * size).from_address(buf))
         response.ParseFromString(pbuf)
         self.recv(response)
 
@@ -392,11 +498,13 @@ class PricerX(Pricer):
 
 class TickDumper(Pricer):
     def __init__(self, md, db, instr, level):
-        if not isinstance(md, Market) or type(db) is not FileSysDb:
-            print isinstance(md, Market)
-            print (type(db) is FileSysDb)
+        if not (isinstance(md, Market) or isinstance(md, SimMd)) or not isinstance(db, FileSysDb):
             raise ArgumentError()
-        self._as_parameter_ = new_tick_dumper(md, db, str.encode(instr.strip()), level)
+        self._as_parameter_ = new_tick_dumper(
+                md,
+                db,
+                str.encode(instr.strip()),
+                level)
 
 class QueryDumper(Pricer):
     QUERY_ORDER_DEPTH =  0
@@ -406,17 +514,21 @@ class QueryDumper(Pricer):
     def __init__(self, td, db, filename):
         if not isinstance(td,Market) or type(db) is not FileSysDb:
             raise ArgumentError()
-        self._as_parameter_ = new_query_dumper(td, db, filename)
-
+        self._as_parameter_ = new_query_dumper(
+            td,
+            db,
+            filename)
     def query_comission(self, instr):
         query_dumper_query(self._as_parameter_, self.QUERY_ORDER_COMMISS, str.encode(instr))
 
+    def query_commission(self, instr):
+        """snake_case alias for query_comission."""
+        return self.query_comission(instr)
+
     def query_depth(self):
         query_dumper_query(self._as_parameter_, self.QUERY_ORDER_DEPTH, "")
-
     def query_instrument(self):
         query_dumper_query(self._as_parameter_, self.QUERY_ORDER_INSTR, "")
-
     def query_position(self):
         query_dumper_query(self._as_parameter_, self.QUERY_ORDER_POSITION, "")
 
@@ -424,4 +536,11 @@ class CondTrader(Pricer):
     def __init__(self, md, td, instr, price_cond, volume, trade_price='', mode=''):
         if not isinstance(md, Market) or not isinstance(td, Market):
             raise ArgumentError()
-        self._as_parameter_ = new_cond_trader(md, td, str.encode(instr.strip()), str.encode(price_cond.strip()), int(volume), str.encode(trade_price.strip()), str.encode(mode.strip()));
+        self._as_parameter_ = new_cond_trader(
+            md,
+            td,
+            str.encode(instr.strip()),
+            str.encode(price_cond.strip()),
+            int(volume),
+            str.encode(trade_price.strip()),
+            str.encode(mode.strip()));

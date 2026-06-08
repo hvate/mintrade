@@ -1,0 +1,104 @@
+# Build ploutus on CentOS 7 (matches scripts/bootstrap-centos7.sh + build-centos7.sh).
+# Full build: scripts/build-centos7.sh (ZMQ/AMQP ON, gxmd/gxl2p/ustpl2/dcel2/oescap OFF on EL7).
+# Fast CTP-only: scripts/build-minimal.sh. Replay (no middleware): scripts/build-replay.sh.
+# Vendor SDKs under src/adapters/*/lib/ are optional: CMake skips adapters when .so are missing.
+# Note: broker_t.cpp / signal_tester_t.cpp under src/core/ are not in ploutus_core (see src/core/README.md).
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build-centos7:
+    runs-on: ubuntu-latest
+    container:
+      image: centos:7
+    timeout-minutes: 45
+    steps:
+      - name: Prepare yum (CentOS 7 EOL) and git for checkout
+        run: |
+          for f in /etc/yum.repos.d/CentOS-*.repo; do
+            sed -i 's/^mirrorlist=/#mirrorlist=/g' "$f"
+            sed -i 's|^#baseurl=http://mirror.centos.org|baseurl=http://vault.centos.org|g' "$f"
+          done
+          yum install -y git
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: bash scripts/bootstrap-centos7.sh
+
+      - name: Check libpcap (optional)
+        run: bash scripts/check-libpcap.sh --warn-only
+
+      - name: Configure and build ploutus
+        run: |
+          source /opt/rh/devtoolset-10/enable
+          export PLOUTUS_TOOLSET_ROOT=/opt/rh/devtoolset-10
+          rm -rf build
+          bash scripts/build-centos7.sh
+
+      - name: Verify runtime bundle
+        run: |
+          test -f build/ploutus/libc_mod.so
+          ls -la build/ploutus/libc_mod.so
+
+      - name: Python smoke (libc_mod load)
+        run: |
+          source /opt/rh/devtoolset-10/enable
+          export PLOUTUS_TOOLSET_ROOT=/opt/rh/devtoolset-10
+          bash scripts/run-ploutus.sh python2 -c "import sys; sys.path.insert(0,'src/examples/python'); import ploutus_env; ploutus_env.setup(); import ctypes, os; ctypes.CDLL(os.path.join(ploutus_env.ploutus_home(), 'libc_mod.so')); print('OK: libc_mod loaded')"
+
+      - name: Replay smoke (generate + verify + MdReplayer)
+        run: |
+          source /opt/rh/devtoolset-10/enable
+          export PLOUTUS_TOOLSET_ROOT=/opt/rh/devtoolset-10
+          bash scripts/run-ploutus.sh python2 -c "
+          import sys
+          sys.path.insert(0, 'src/examples/python')
+          import ploutus_env
+          ploutus_env.setup()
+          import generate_replay_sample as g
+          g.CONTRACT = 'rb1705'
+          g.TRADINGDAY = '20161111'
+          g.write_replay(ploutus_env.replay_file(), 40, 3200.0)
+          print('OK: wrote', ploutus_env.replay_file())
+          "
+          bash scripts/run-ploutus.sh python2 src/examples/python/verify_replay_sample.py
+          bash scripts/run-ploutus.sh python2 -c "
+          import sys
+          sys.path.insert(0, 'src/examples/python')
+          import ploutus_env
+          ploutus_env.setup()
+          from ploutus import mkt
+          md = mkt.MdReplayer([ploutus_env.replay_file()])
+          md.run()
+          print('OK: MdReplayer finished')
+          "
+
+      - name: Build and run unit tests
+        run: |
+          source /opt/rh/devtoolset-10/enable
+          export PLOUTUS_TOOLSET_ROOT=/opt/rh/devtoolset-10
+          bash thirdparty/fetch-vendor.sh --catch-only
+          rm -rf build-ut
+          mkdir -p build-ut && cd build-ut
+          cmake .. \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchains/centos7-devtoolset-10.cmake \
+            -DPLOUTUS_USE_SYSTEM_LIBS=ON \
+            -DPLOUTUS_USE_THIRDPARTY=OFF \
+            -DPLOUTUS_BUILD_ZMQ=ON \
+            -DPLOUTUS_BUILD_AMQP=ON \
+            -DPLOUTUS_BUILD_GXMD=OFF \
+            -DPLOUTUS_BUILD_GXL2P=OFF \
+            -DPLOUTUS_BUILD_USTPL2=OFF \
+            -DPLOUTUS_BUILD_DCEL2=OFF \
+            -DPLOUTUS_BUILD_OESCAP=OFF \
+            -DPLOUTUS_BUILD_TESTS=ON
+          cmake --build . --target ut -j"$(nproc)"
+          ctest --output-on-failure -R ploutus_ut

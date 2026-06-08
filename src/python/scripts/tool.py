@@ -1,6 +1,6 @@
 
 import os
-import mkt
+from . import mkt
 
 def get_td(name):
     if name == "MARKET":
@@ -303,15 +303,6 @@ def get_md(name):
             user="01298302106203",
             password="123456",
             type=mkt.Md.USTP);
-    elif name == "HTJS":
-        return mkt.Md(
-            ip="10.10.21.73",
-            type=mkt.Md.HTJS);
-    elif name == "GVA":
-        return mkt.Md(
-            ip="udp://233.54.1.100:30100",
-            user="udp://172.222.5.27:23501",
-            type=mkt.Md.GVA);
     elif name == "REM_11":
         return mkt.Md(
             ip="tcp://172.222.5.109:20006",

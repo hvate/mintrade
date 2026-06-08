@@ -1,21 +1,16 @@
-/* 2014 Zhenyu Wu
+/*
+ * 2026 Hvate
  * All rights reserved.
  */
 
 #include "export.h"
-#include "src/ploutus/log/logger_t.h"
-#include "src/ploutus/utils/line_serializer_t.h"
-#include "src/ploutus/utils/stream_serializer_t.h"
-
-#include <memory>
-#include <assert.h>
+#include "ploutus/log/logger_t.h"
 
 using namespace ploutus::log;
-using namespace ploutus::utils;
 
 extern "C"
 {
-    C_MOD_API void logger_reset(const char* file, uint8_t level_index)
+    C_MOD_API void logger_reset(const char * file, uint8_t level_index)
     {
         static const logger_t::level_t levels[] =
         {
@@ -35,7 +30,7 @@ extern "C"
         logger_t::reset(file, levels[level_index]);
     }
 
-    C_MOD_API void logger_print(const char* str, uint8_t level_index)
+    C_MOD_API void logger_print(const char * str, uint8_t level_index)
     {
         logger_t::print(str, static_cast<logger_t::level_t>(level_index));
     }

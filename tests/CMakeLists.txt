@@ -1,0 +1,104 @@
+set(_ut_srcs
+    main.cpp
+    time/time_test.cpp
+    time/clock_range_test.cpp
+    core/lf_test.cpp
+    core/closure_test.cpp
+    core/self_check_test.cpp
+    core/logger_test.cpp
+    trade/td_fake.cpp
+    md/md_fake.cpp
+    trade/td_test.cpp
+    md/md_test.cpp
+    trade/position_manager_test.cpp
+    trade/self_trader_test.cpp
+    trade/trade_server_test.cpp
+    signal/ss_test.cpp
+    utils/strategy_parser_test.cpp
+    utils/symbol_parser_test.cpp
+    utils/signal_parser_test.cpp
+    utils/risk_parser_test.cpp
+    signal/bv_test.cpp
+    strategy/position_monitor_test.cpp
+    strategy/order_handler_test.cpp
+    strategy/losswin_handler_test.cpp
+    strategy/regression_smoke_test.cpp
+    strategy/td_fake.cpp
+    bridge/bridge_regression_smoke_test.cpp
+    fix/market_data_request_test.cpp
+)
+
+if(TARGET amqp_svr)
+    list(APPEND _ut_srcs
+        middleware/amqp/msg_t_test.cpp
+        middleware/amqp/md_dispatch_test.cpp
+    )
+endif()
+if(TARGET zmq_svr)
+    list(APPEND _ut_srcs
+        middleware/zmq/msg_t_test.cpp
+        middleware/zmq/md_routing_test.cpp
+    )
+endif()
+if(TARGET ctp)
+    list(APPEND _ut_srcs adapters/ctp_md_mapping_test.cpp)
+endif()
+if(TARGET rem)
+    list(APPEND _ut_srcs adapters/rem_md_mapping_test.cpp)
+endif()
+
+add_executable(ut ${_ut_srcs})
+ploutus_apply_common_compile_options(ut)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(ut PRIVATE -Wno-deprecated-declarations)
+endif()
+
+ploutus_find_catch_v1_dir(_catch_dir)
+if(NOT _catch_dir)
+    message(FATAL_ERROR
+        "Catch2 v1.x single header missing under ${PLOUTUS_THIRDPARTY_DIR}/catch-1.12.2/ — "
+        "run: bash thirdparty/fetch-vendor.sh --catch-only")
+endif()
+get_filename_component(_catch_ver "${_catch_dir}" NAME)
+message(STATUS "Catch2 v1.x (tests): ${_catch_ver}")
+
+target_include_directories(ut PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/strategy
+    ${PLOUTUS_REPO_ROOT}/src/middleware
+    ${PLOUTUS_PUBLIC_INCLUDE_DIR}
+    ${CMAKE_BINARY_DIR}/ploutus_core
+    ${_catch_dir}
+)
+
+target_link_libraries(ut PRIVATE
+    ploutus_core
+    protobuf::libprotobuf
+)
+
+if(TARGET amqp_svr)
+    target_link_libraries(ut PRIVATE amqp_svr)
+endif()
+if(TARGET zmq_svr)
+    target_link_libraries(ut PRIVATE zmq_svr)
+endif()
+if(TARGET ctp)
+    target_include_directories(ut PRIVATE
+        ${PLOUTUS_ADAPTERS_DIR}/ctp
+        ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/include
+    )
+endif()
+if(TARGET rem)
+    target_include_directories(ut PRIVATE
+        ${PLOUTUS_ADAPTERS_DIR}/rem
+        ${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/include
+    )
+endif()
+
+ploutus_link_jsoncpp(ut)
+if(FFI_LIBRARY)
+    target_link_libraries(ut PRIVATE ${FFI_LIBRARY})
+endif()
+
+add_test(NAME ploutus_ut COMMAND ut WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(ploutus_ut PROPERTIES LABELS "unit")

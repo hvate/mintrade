@@ -1,0 +1,174 @@
+{
+    "name": "hahaha",
+    "exchanges": {
+        "md_ctp": {
+            "type": "ctp",
+            "password": "110701",
+            "broker": "9080",
+            "user": "11090075",
+            "ip": "tcp://180.166.25.18:41213"
+        },
+        "td_ctp1": {
+            "type": "ctp",
+            "password": "110701",
+            "broker": "66666",
+            "user": "661586",
+            "ip": "tcp://180.169.101.177:41205"
+        },
+        "sim1": {
+            "type": "sim",
+            "periods": [
+                {
+                    "start": "20120530T09:00:00.000",
+                    "stop": "20120530T10:00:00.000"
+                }
+            ],
+            "perday": [
+                {
+                    "open": "09:00:00.000",
+                    "close": "11:00:00.000"
+                },
+                {
+                    "open": "13:00:00.000",
+                    "close": "15:00:00.000"
+                }
+            ],
+            "pertick": 500
+        },
+        "sim2": {
+            "type": "sim",
+            "periods": [
+                {
+                    "start": "20120530T10:00:00.000",
+                    "stop": "20120531T17:00:00.000"
+                }
+            ],
+            "perday": [
+                {
+                    "open": "09:00:00.000",
+                    "close": "11:00:00.000"
+                },
+                {
+                    "open": "13:00:00.000",
+                    "close": "15:00:00.000"
+                }
+            ],
+            "pertick": 1000
+        },
+        "sim3": {
+            "type": "sim",
+            "periods": [
+                {
+                    "start": "20120529T08:00:00.000",
+                    "stop": "20120531T14:00:00.000"
+                }
+            ],
+            "perday": [
+                {
+                    "open": "09:00:00.000",
+                    "close": "11:00:00.000"
+                },
+                {
+                    "open": "13:00:00.000",
+                    "close": "15:00:00.000"
+                }
+            ],
+            "pertick": 5000
+        },
+        "sim_sht_mmt": {
+            "type": "sim",
+            "periods": [
+                {
+                    "start": "20120524T08:30:00.000",
+                    "stop": "20120529T15:00:00.000"
+                }
+            ],
+            "perday": [
+                {
+                    "open": "09:30:00.000",
+                    "close": "11:15:00.000"
+                },
+                {
+                    "open": "13:15:00.000",
+                    "close": "15:00:00.000"
+                }
+            ],
+            "pertick": 1000
+        }
+    },
+    "pricers": {
+        "sht_mmt": {
+            "type": "short_momentum",
+            "default": false,
+            "lose_stop_pct": 0.007,
+            "win_stop_pct": 0.1,
+            "cover_posnum": 4,
+            "bar_count": 10,
+            "opens_perday": [
+                {
+                    "open": "09:30:00.000",
+                    "close": "11:15:00.000"
+                },
+                {
+                    "open": "13:15:00.000",
+                    "close": "15:00:00.000"
+                }
+            ],
+            "interval_minutes": 30,
+            "fudge_seconds": 20
+        },
+        "lb": {
+            "type": "low_buyer",
+            "default": false,
+            "tobuy_file": "to_buy.txt"
+
+        },
+        "tck_dmp": {
+            "type": "tick_dumper",
+            "default": false
+        },
+        "oitck_dmp": {
+            "type": "oitick_dumper",
+            "default": true
+        },
+        "daybar_dmp": {
+            "type": "day_bar_dumper",
+            "default": false,
+            "end": "15:00:00"
+        }
+    },
+    "dbs": {
+        "filesys": {
+            "type": "filesys",
+            "path": "./storage"
+        }
+    },
+    "run": {
+        "instruments": [
+            "000001"
+        ],
+        "instruments_file": "test.txt",
+        "md_exchange": "md_ctp",
+        "db": "filesys"
+    },
+    "run5": {
+        "exchange": "ctp",
+        "db": "filesys",
+        "instruments": [
+            "cu1406",
+            "ru1409"
+        ]
+    },
+    "run8": {
+        "md_exchange": "md_ctp",
+        "td_exchange": "td_ctp",
+        "db": "filesys",
+        "instruments": [
+            "cu1406",
+            "ru1409"
+        ],
+        "map": {
+            "cu1406": [ "sht_mmt" ]
+        }
+    }
+}

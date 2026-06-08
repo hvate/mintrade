@@ -1,0 +1,58 @@
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ */
+
+#include "regressionv3_t.h"
+#include "ploutus/log/logger_t.h"
+#include "ploutus/time/calendar_time_t.h"
+#include "ploutus/trade/trade_server_t.h"
+
+
+using namespace ploutus::bridge;
+using ploutus::i::sender_i;
+using ploutus::exchange::td_sim_i;
+using ploutus::trade::trade_server_t;
+
+regressionv3_t::regressionv3_t(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td, std::shared_ptr<ploutus::i::sender_i> ss)
+    : core_(core_t::new_strategy(strategy_name, tradingday, trade_server_t::new_trade_server(td, true), ss)),
+      td_(td)
+{
+    PLOUTUS_LOGD("bridge regression_v3 load strategy {} ", strategy_name);
+    core_->start();
+}
+
+double regressionv3_t::get_total_pnl()
+{
+    return core_->get_pnl();
+}
+
+uint64_t regressionv3_t::get_lastupdate()
+{
+    return core_->get_lastupdate();
+}
+
+int regressionv3_t::get_rejected_order()
+{
+    return td_->get_rejected_order();
+}
+
+int regressionv3_t::get_filled_order()
+{
+    return td_->get_filled_order();
+}
+
+int regressionv3_t::get_cancel_qty()
+{
+    return td_->get_cancel_qty();
+}
+
+int regressionv3_t::get_filled_qty()
+{
+    return td_->get_filled_qty();
+}
+
+double regressionv3_t::get_slippage()
+{
+    return core_->get_slippage();
+}

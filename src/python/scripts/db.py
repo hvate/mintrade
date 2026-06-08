@@ -1,6 +1,9 @@
+# -*- coding: utf-8 -*-
 '''
-2014 Zhenyu Wu
+2026 Hvate
 All rights reserved.
+
+db — 文件系统 journal 落盘（对应 src/core/db/filesys/），如 FileSysDb。
 '''
 
 import os

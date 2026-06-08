@@ -1,9 +1,10 @@
-/* 2014 Zhenyu Wu
+/*
+ * 2026 Hvate
  * All rights reserved.
  */
 
 #include "export.h"
-#include "src/ploutus/protobuf/db_t.h"
+#include <ploutus/protobuf/db_t.h>
 
 #include <memory>
 
@@ -13,7 +14,7 @@ extern "C"
 {
     C_MOD_API void * new_file_db(const wchar_t * dir)
     {
-        auto db = new std::shared_ptr<db_t> ;
+        auto db = new std::shared_ptr<db_t>;
         db->reset(new db_t(dir));
         return db;
     }

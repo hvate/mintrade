@@ -1,0 +1,50 @@
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ */
+#include "md_exchange_t.h"
+#include "md_mapping_t.h"
+#include "ThostFtdcMdApi.h"
+#include "ploutus/exchange/ftdc/md_exchange_imp_t.h"
+
+using namespace ctp;
+using ploutus::protobuf::msg_t;
+using namespace ploutus::exchange::ftdc;
+
+namespace
+{
+    typedef md_exchange_imp_t<
+        CThostFtdcMdApi,
+        CThostFtdcMdSpi,
+        CThostFtdcReqUserLoginField,
+        CThostFtdcRspUserLoginField,
+        CThostFtdcSpecificInstrumentField,
+        CThostFtdcDepthMarketDataField,
+        CThostFtdcRspInfoField,
+        to_l5_market_data_t<CThostFtdcDepthMarketDataField>> _imp_t;
+}
+
+class md_exchange_t::exchange_imp_t : private _imp_t
+{
+public:
+	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
+        : _imp_t(ip, broker, user, password, threads)
+	{
+	}
+
+    using _imp_t::send;
+};
+
+void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
+{
+    return impl_->send(req, recptor);
+}
+
+md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
+    : impl_(new exchange_imp_t(ip, broker, user, password, threads))
+{
+}
+
+md_exchange_t::~md_exchange_t()
+{
+}

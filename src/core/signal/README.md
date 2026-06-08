@@ -1,0 +1,591 @@
+# Signal Server（`src/core/signal/`）
+
+**Signal Server（信号服务，`signal_server_t`）** 将行情 `market_data_t` 按 `signals.conf` 中的定义计算为因子，经 `PUB_SIG` 推送给策略或落盘组件。Python 入口为 `mkt.Ss(md, multithread=True)`，对应 C++ `signal_server_t::new_signal_server`。
+
+| 使用场景 | 典型入口 | `SUB_SIG` 模式 |
+|----------|----------|----------------|
+| Python 策略 / 回调 | `prc.Strategy(..., ss)`、`SignalDumper` | 本地 `is_local=true`（读 cacher） |
+| 因子调试 / 网络式回调 | `demo_signal_factor_print`、Python 订阅 | 远程（protobuf `signal_t`，可含 `more` 链） |
+| 路径 B 落盘 | `dump_market_update.py` / `demo_dump_market_update` | 远程 Signal Server 算因子 → `SignalDumper` |
+| 路径 B 回测 | `RegressionFast` | bridge 内 `ss_t` 读预录 `signals[]`（非本目录） |
+
+完整回测流程（录播、`market_update`、bridge PnL）见 [BACKTEST.md](../../../docs/BACKTEST.md)；策略 `recv` 与本地订阅读缓存见 [pricer/strategy/README.md](../pricer/strategy/README.md)。本页描述 **因子计算全链路**：配置（`signals.conf` / `symbol_list.conf` / `strategy_info.conf`）→ Signal Server（`calc_t` + [`algorithm/*`](algorithm/README.md)）→ `PUB_SIG` → 策略线性组合。
+
+核心设计：**配置驱动**（JSON → `signal_parser_t` → `algorithm_factory_t`）、**按信号名单例 `calc_t`**（多订阅者共享）、**按合约 fan-out**（`map_reducer_t`）。
+
+命名空间：`ploutus::signal`。头文件通过 [`include/ploutus/signal/`](../../../include/ploutus/signal/) symlink 发布（`bash scripts/create-include-symlinks.sh`）。
+
+---
+
+## 1. 在整体架构中的位置
+
+Ploutus 因子由 **Signal Server（`signal_server_t`）** 负责：启动时加载 `signals.conf` 与 `symbol_list.conf`；策略通过 `SUB_SIG` 订阅因子名；Signal Server 按合约向行情源（`MdReplayer` 或实盘 `md_exchange`）发 `SUB_MKT`，每收到 tick（`PUB_MKT`）驱动对应 `calc_t` 更新；算法就绪后 `PUB_SIG`；策略（如 `regression_t`）按 `strategy_info.conf` 系数做线性组合。
+
+```
+Md（md_exchange / MdReplayer）
+    ↓ SUB_MKT / PUB_MKT
+signal_server_t（Signal Server）
+    ├─ map_reducer_t（按合约 fan-out）
+    ├─ calc_t + algorithm/*（按 signals.conf 算因子）
+    └─ merger_t（remote）或 cacher_t + pinger_t（local）
+    ↓ PUB_SIG / ACK_SIG
+Strategy / SignalDumper / bridge::ss_t / Python 回调
+```
+
+```mermaid
+flowchart TB
+    subgraph Config["配置"]
+        SC[signals.conf]
+        SL[symbol_list.conf]
+        ST[strategy_info.conf 系数]
+    end
+
+    subgraph MD["行情"]
+        Live[md_exchange / ZMQ]
+        Replay[MdReplayer 录播]
+    end
+
+    subgraph SS["Signal Server"]
+        Srv[signal_server_t]
+        MR[map_reducer_t 按合约]
+        Calc[calc_t 按信号名]
+        Algo[algorithm/* bv_t tv_t ...]
+        Batch{is_local?}
+        Merger[merger_t 远程]
+        Cacher[cacher_t + pinger_t 本地]
+    end
+
+    subgraph Strategy["策略"]
+        Reg[regression_t]
+        Combine[update_signal 加权求和]
+    end
+
+    SC --> Srv
+    SL --> Srv
+    Live -->|PUB_MKT| MR
+    Replay -->|PUB_MKT| MR
+    Srv --> MR
+    MR --> Calc
+    Calc --> Algo
+    Algo --> Calc
+    Calc --> Batch
+    Batch -->|remote| Merger
+    Batch -->|local| Cacher
+    Merger -->|PUB_SIG protobuf| Reg
+    Cacher -->|PUB_SIG 空脉冲| Reg
+    ST --> Combine
+    Reg --> Combine
+```
+
+| 对比 | Signal Server | bridge `ss_t` |
+|------|-----|----------------|
+| 因子来源 | 实时 `calc_t` + 算法 | 录播文件内嵌或手工 `feed` |
+| 行情 | 向 Md 发 `SUB_MKT` | 读 tick / `market_update` 字段 |
+| 本地订阅 | `cacher_t` + 空脉冲 | 同名 map，策略读快照 |
+
+Python 组装（与 [pricer/README.md](../pricer/README.md) 一致）：
+
+```python
+ss = mkt.Ss(md, multithread=False)   # 回放建议 False
+strat = prc.Strategy(name, day, ts, ss)
+```
+
+---
+
+## 2. 目录与文件
+
+```
+src/core/signal/
+├── signal_server_t.*     # Signal Server 入口：SUB_SIG / SUB_SYM、订阅表、组装下游组件
+├── map_reducer_t.*       # 按合约订阅行情，向多个 calc 分发 PUB_MKT（可多线程 map）
+├── calc_t.*              # 单因子实例：ACK/PUB 状态机 + algorithm 驱动
+├── merger_t.*            # 远程订阅：同一 tick 内合并多条 PUB_SIG（protobuf linked list）
+├── pinger_t.*            # 本地订阅：batch 结束时用空 PUB_SIG 通知「本 tick 因子已齐」
+├── cacher_t.*            # 本地 ACK/PUB 的轻量结构体缓存（signal_t / market_data_t）
+├── batcher_i.h           # map_reducer 每 tick 的 start/stop 钩子
+├── algorithm_factory_t.* # 按 var 类型构造 algorithm/*
+├── market_data_t.h       # 本地行情快照（非 protobuf）
+├── signal_t.h            # 本地 ACK 用 signal 结构（非 protobuf）
+└── algorithm/
+    ├── algorithm_i.h     # process / is_ready / get_val
+    ├── datum_t.h         # 按时间窗口滚动样本
+    └── bv_t, rel_t, ret_t, tv_t, vi_t, wd_t, dv_t, ov_t, do_t, ts_t, bd_t, bo_t
+```
+
+配置解析在 [`src/core/utils/signal_parser_t.*`](../utils/signal_parser_t.h)（读 `conf_t` 的 `"signal"` 段，非本目录实现）。
+
+---
+
+## 3. 核心类型
+
+| 类 | 继承 / 形态 | 职责 |
+|----|-------------|------|
+| `signal_server_t` | `public sender_i` | 处理 `SUB_SIG` / `UNS_SIG` / `SUB_SYM` / `UNS_SYM`；维护 `signal2calc_`、`contract2mapreducer_`、per-receptor 的 merger/pinger/wrapper |
+| `map_reducer_t` | `receptor_i` | 对某一 **合约** 向 Md 发 `SUB_MKT`，收到 `PUB_MKT` 后 **map** 到各 `calc_t`；batch 前后调用 `batcher_i` |
+| `calc_t` | `receptor_i` | 每个 **信号名** 唯一实例，多订阅者共享；`algorithm_factory_t::create` 建算法；就绪后 `PUB_SIG` |
+| `merger_t` | `batcher_i` + `receptor_i` | `is_local=false`：同 map 周期内多条因子链成 `signal_t.more`，`stop()` 一次性下发 |
+| `pinger_t` | `batcher_i` | `is_local=true`：周期内有因子更新则 `bingo()`，`stop()` 发 **buf=null** 的 `PUB_SIG` 脉冲 |
+| `cacher_t` / `md_cacher_t` | `receptor_i` | 将 protobuf ACK/PUB 转为本地 struct，供 bridge / 策略同步读 |
+| `algorithm_factory_t` | 静态工厂 | 解析 `signal_parser_t` + `symbol_parser_t`，组装 `calc`/`pwr`/`post`/`field` 等函数对象 |
+| `signal_parser_t` | 静态解析器 | 读 `conf_t["signal"]`，提供 `get_var/calc/pwr/mode/len/port/dep` 等（[`signal_parser_t.*`](../utils/signal_parser_t.h)） |
+| `algorithm_i` / `datum_t` | 算法接口 / 窗口 | `process` / `is_ready` / `get_val`；按交易所时间戳滚动 `len` 秒窗口 |
+| `subscriber_t` | 基类 | 策略侧 `subscribe_signal`（固定 `is_local=true`）（[`subscriber_t.cpp`](../pricer/strategy/subscriber_t.cpp)） |
+| `regression_t` | 策略 | 订阅因子、收 `PUB_SIG`、`update_signal` 线性组合、下单（[`regression_t*.cpp`](../pricer/strategy/regression_t.cpp)） |
+| `md_replayer_t` | 行情 | 录播：读二进制 protobuf tick，发 `PUB_MKT`（[`md_replayer_t.*`](../exchange/md_replayer_t.h)） |
+| `regression_fast_t::ss_t` | bridge 因子源 | 路径 B：从 `market_update` 读预录 `signals[]`，**不**调用 algorithm（[`regression_fast_t.cpp`](../bridge/regression_fast_t.cpp)） |
+
+`SUB_SIG` 处理概要（`signal_server_t::send`）：校验 conf → `get_calc` → `get_wrapper(local?)` → `map_reducer::add(calc, batcher)`；若信号含 `dep` 再挂第二条 map_reducer。
+
+```82:104:src/core/signal/signal_server_t.cpp
+    else if (msg.type == protobuf::msg_t::SUB_SIG)
+    {
+        auto& sub_sig = *static_cast<subscription_signal_t *>(msg.buf);
+        // ...
+        auto calc = get_calc(sub_sig);
+        calc->add(get_wrapper(sub_sig.is_local(), receptor));
+        auto contract = symbol_parser_t::get_contract(signal_parser_t::get_port(signal_name));
+        get_map_reducer(contract)->add(calc, batcher);
+        if (signal_parser_t::has_dep(signal_name))
+        {
+            contract = symbol_parser_t::get_contract(signal_parser_t::get_dep(signal_name));
+            get_map_reducer(contract)->add(calc, batcher);
+        }
+    }
+```
+
+---
+
+## 4. 消息与事件流
+
+架构总览见 §1；本地/远程 `SUB_SIG` 语义见 [SENDER_RECEPTOR.md](../../../docs/SENDER_RECEPTOR.md)。
+
+### 4.0 订阅阶段
+
+1. 策略 `subscribe_signal(name, receptor)` → `SUB_SIG`（本地默认 `is_local=true`）
+2. `signal_server_t::send`：校验 conf → `get_calc(name)` 创建/复用 `calc_t` → `get_map_reducer(contract)` 向 Md 订 `SUB_MKT`
+3. 若因子含 `dep`，再挂第二条 `map_reducer` 订阅对冲合约
+4. `calc_t` 收到 `port` 与 `dep` 的 `ACK_MKT` 均成功后，向订阅者发 `ACK_SIG`
+
+### 4.1 单 tick 计算阶段
+
+```
+Md PUB_MKT
+  → map_reducer_t::handle_data
+      → beg_batch (merger/pinger start)
+      → 对每个 calc_t: recv(PUB_MKT)
+          → algorithm_->process(md)
+          → 若 is_ready() && 已 ACK_SIG: set_value + PUB_SIG
+      → end_batch (merger 合并 / pinger 空脉冲)
+  → 策略 recv(PUB_SIG) → update_signal 加权
+```
+
+`calc_t` 核心逻辑：
+
+```176:188:src/core/signal/calc_t.cpp
+            algorithm_->process(md);
+            if (algorithm_->is_ready() && state_ == kAllReady)
+            {
+                signal_->set_value(algorithm_->get_val());
+                signal_->set_time(md.timestamps().exchange());
+                signal_->set_local_time(md.timestamps().dataserver());
+                signal_->set_contract(md.contract());
+                pub_sig();
+            }
+```
+
+### 4.2 单 tick（远程 `is_local=false`）
+
+1. `map_reducer_t` 收到 `PUB_MKT` → 对所有挂载的 `calc_t` 调用 `recv(PUB_MKT)`（多线程模式下在线程池中并行）。
+2. `beg_batch()`：`merger_t::start()`，`merging_count_++`。
+3. 各 `calc_t` 若算法就绪且已 `ACK_SIG`，发出 `PUB_SIG`；`merger_t` 将多条写入 `signal_t.more` 链表。
+4. `end_batch()`：`merger_t::stop()` 向策略 **一次性** `recv(PUB_SIG)`（根 `signal_t` 带 `more` 链）。
+
+### 4.3 单 tick（本地 `is_local=true`）
+
+1. 同上 map 到 `calc_t`，但 wrapper 为 `cacher_t`，只更新本地 `signal_t` 字段并 `pinger_->bingo()`。
+2. `pinger_t::stop()` 若本周期有更新，向策略发 **`PUB_SIG` 且 `msg.buf == nullptr`**，表示「本 tick 缓存已刷新，请读 cacher」。
+
+`calc_t` 在 `port` 与可选 `dep` 两条合约的 `ACK_MKT` 均成功后才向订阅者发 `ACK_SIG` 并开始 `PUB_SIG`（`kSrcReady | kDepReady`）。
+
+`SUB_SYM` + `is_local`：本地行情订阅时 Md 侧 receptor 换为 `md_cacher_t`，同样用 pinger 在 batch 结束发 **空 `PUB_MKT`** 脉冲（见 `signal_server_t::send`）。
+
+---
+
+## 5. `SUB_SIG`：本地（local）与远程（remote）
+
+`subscription_signal_t` 关键字段：`subscription.name`（`signals.conf` 键名）、`is_local`（策略侧默认 `true`，见 [`subscriber_t.cpp`](../pricer/strategy/subscriber_t.cpp)）。**remote**：`merger_t` 组 protobuf `PUB_SIG`（`SignalDumper`、跨进程调试）；**local**：`cacher_t` + `pinger_t` 空脉冲，策略读缓存指针。
+
+对比表与常见误解见 **[SENDER_RECEPTOR.md §本地 vs 远程](../../../docs/SENDER_RECEPTOR.md#本地-vs-远程订阅)**。
+
+---
+
+## 6. `signals.conf` 字段
+
+文件为 JSON 对象：**键 = 信号名**，值 = 参数对象。加载示例：
+
+```python
+conf.add("signal", ploutus_env.config_path("signals.conf"))
+```
+
+参考实现：[`signal_parser_t`](../utils/signal_parser_t.cpp)；示例：[`src/examples/python/signals.conf`](../../examples/python/signals.conf)。字段详解见 [CONFIG.md](../../../docs/CONFIG.md)。
+
+### 6.1 解析器使用的字段
+
+| 字段 | 必填 | 说明 |
+|------|------|------|
+| `port` | 是 | 品种端口名，须在 `symbol_list.conf` 中存在（如 `rb` → `rb1705`） |
+| `var` | 是 | 算法类型，见 §7 |
+| `len` | 视类型 | 窗口长度，单位为 **秒**（`datum_t` 按交易所时间戳滚动） |
+| `calc` | 视类型 | `bv`：`RATIO` / `DIFF`；`tv`：`TYPE` / `PXDIFF` |
+| `pwr` | 视类型 | `LINEAR` / `SQRT` / `LOG`；`rel` 固定走 log；`tv`+`PXDIFF` 时指定变换 |
+| `mode` | 视类型 | `SELF` / `SHIFT` / `AVG`（窗口后处理） |
+| `field` | 视类型 | `lastprice` / `mid`（`return`、`vi`、`wd`、`ts`） |
+| `dep` | 否 | 第二合约端口（`rel` 等）；会再挂一条 `map_reducer` |
+| `beta` | `rel` | 对冲系数 |
+| `std` | `vi` | 波动率估计窗口（秒） |
+
+校验：`signal_parser_t::is_valid` 检查 `port`/`dep` 能否解析到合约，以及 `var` 是否在支持列表内。
+
+### 6.2 示例条目
+
+```json
+{
+    "rb_bv_DIFF_LINEAR_SHIFT_1s": {
+        "name": "rb_bv_DIFF_LINEAR_SHIFT_1s",
+        "port": "rb",
+        "var": "bv",
+        "calc": "DIFF",
+        "pwr": "LINEAR",
+        "mode": "SHIFT",
+        "len": 1,
+        "type": "src"
+    },
+    "rb_tv_TYPE_5s": {
+        "name": "rb_tv_TYPE_5s",
+        "port": "rb",
+        "var": "tv",
+        "calc": "TYPE",
+        "len": 5,
+        "type": "src"
+    }
+}
+```
+
+`name` 与顶层键保持一致即可；**`type`（如 `src`）仅作文档习惯，当前 `signal_parser_t` 不读取**。信号名命名惯例：`{port}_{var}_{calc}_{pwr}_{mode}_{len}s`（可选段按算法省略）；**参数以 JSON 字段为准，不是从名字解析**。
+
+### 6.3 `symbol_list.conf`（合约映射）
+
+`port` 须在 `symbol_list.conf` 中存在；解析器通过 `symbol_parser_t` 映射到实际合约与 tick 参数。示例：[`src/examples/python/symbol_list.conf`](../../examples/python/symbol_list.conf)
+
+```json
+{
+    "rb": {
+        "symbol": "rb",
+        "contract": "rb1705",
+        "ticksize": 1,
+        "multiplier": 10,
+        "commission": 0.0001,
+        "mode": "percentage"
+    }
+}
+```
+
+| 字段 | 用途 |
+|------|------|
+| `contract` | `port: "rb"` → 实际订阅 `rb1705` |
+| `ticksize` | 算法归一化（如 `bv` 量差除以 spread tick） |
+| `multiplier` | `tv` 等成交量加权因子 |
+
+字段详解见 [CONFIG.md](../../../docs/CONFIG.md) § symbol_list。
+
+### 6.4 `strategy_info.conf`（策略侧引用）
+
+因子 **计算** 与 **使用** 分离：`signals.conf` 定义如何算，`strategy_info.conf` 的 `signals` 段定义 `{因子名: 系数}`。示例 smoke 策略：[`strategy_info.conf`](../../examples/python/strategy_info.conf)
+
+```json
+"signals": {
+    "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5,
+    "rb_tv_TYPE_5s": 0.3
+}
+```
+
+策略初始化时 `regression_t::init_signal` 读取该 map 并对每个键 `subscribe_signal`；系数在 `update_signal` 中加权求和。`model_type: delta` 时组合值直接当 `signal_value`；非 delta 时按 `exp(raw/1000)` 转为 tick 单位预期收益（见 §9）。
+
+---
+
+## 7. 算法类型（`var`）
+
+由 `algorithm_factory_t::create` 分派；时间窗口均为 **`len` 秒**。12 种 `var` 公式、`calc`/`pwr`/`mode` 变换与配置组合见 **[algorithm/README.md](algorithm/README.md)**（权威）；零基础逐步演算见 [SIGNAL_LEARNING.md](../../../docs/SIGNAL_LEARNING.md)。
+
+**注意**：`DIFF_LINEAR` = `calc=DIFF` + `pwr=LINEAR`（命名惯例，非单独枚举）。**`BAR` 不是** `signals.conf` 的 `mode`——`BAR_INTERVAL`、`VOLUME_BAR` 等是 **`pricer_type` 下单逻辑**（[E2E_PIPELINE §阶段 2](../../../docs/E2E_PIPELINE.md#阶段-2k-线策略侧非-signal-server)），与 Signal Server 因子并行、无 bar-close 触发。配置校验用 [`list_signals_conf.py`](../../examples/python/list_signals_conf.py)。
+
+---
+
+## 8. 触发时机
+
+| 事件 | 是否重算 / 发布因子 |
+|------|---------------------|
+| **每条有效 tick（`PUB_MKT`）** | 是，主路径 |
+| **窗口未填满（`datum_t::is_ready()==false`）** | `process` 运行但不 `PUB_SIG` |
+| **`port`/`dep` 未全部 ACK** | 不算、不发布 |
+| **无效行情**（`protobuf::is_valid` 失败） | 跳过 |
+| **K 线收盘 / bar close** | Signal Server **不**按 bar 触发；bar 在 pricer 层 |
+| **bridge 预录路径** | 不重算，直接读 `market_update` 内 `signals[]` |
+
+时间窗口由 **`len` 秒 + 交易所时间戳** 决定（`datum_t`）：
+
+```143:154:src/core/signal/algorithm/datum_t.h
+                    void check_ready()
+                    {
+                        if ((back().time - front().time) >= nanos_)
+                        {
+                            ready_ = true;
+                        }
+                    }
+```
+
+`len=1` 表示首尾 tick 交易所时间差 ≥ 1 秒后算法才 `is_ready`。
+
+---
+
+## 9. 策略如何消费因子
+
+`regression_t::init_signal` 从 `strategy_info.conf` 的 `signals` map 对每个因子 `subscribe_signal`（`is_local=true`）；`PUB_SIG` 触发 `update_signal` 加权求和（`model_type: delta` 与非 delta 变换见源码 [`regression_t.cpp`](../pricer/strategy/regression_t.cpp)）。
+
+**因子 → 下单决策**（阈值、`tgt_px`、`exec_mode`、手数、smoke 数字例）见 **[SIGNAL_TO_ORDER.md](../../../docs/SIGNAL_TO_ORDER.md)**；`pricer_type` 列表见 [pricer/strategy/README.md](../pricer/strategy/README.md)。
+
+---
+
+## 10. Python 与 C++ 两条路径
+
+| 维度 | 路径 A：实时算因子 | 路径 B：预录因子 + bridge |
+|------|-------------------|---------------------------|
+| **入口** | [`run_factor_replay.py`](../../examples/python/run_factor_replay.py) | [`dump_market_update.py`](../../examples/python/dump_market_update.py) → `run_factor_backtest.py` |
+| **行情** | `MdReplayer` 读 `.new` tick 文件 | `RegressionFast` 读 `*.market_update` |
+| **因子来源** | `mkt.Ss(md)` → 完整 `signal_server_t` + `calc_t` | `bridge::regression_fast_t::ss_t` 读文件内 `signals[]` |
+| **是否调用 algorithm** | 是 | 否（仅更新 `name2signal_` map） |
+| **multithread** | 回放建议 `False` | N/A |
+| **典型用途** | 单次回放验证、路径 A 回测 | 批量回测、因子与 tick 对齐落盘 |
+
+路径 A 组装（与 C++ 等价）：
+
+```57:61:src/examples/python/run_factor_replay.py
+    td = mkt.TdRander(pass_rate=PASS_RATE)
+    md = mkt.MdReplayer([TICK_FILE])
+    ss = mkt.Ss(md, multithread=False)
+    ts = mkt.Ts(td)
+    strat = prc.Strategy(STRATEGY_NAME, TRADING_DAY, ts, ss)
+```
+
+Bridge `ss_t` 在读到 `market_update` 时直接赋值预录因子：
+
+```260:270:src/core/bridge/regression_fast_t.cpp
+            for (int i = 0; i < update.signals_size(); i++)
+            {
+                if (sub_signal_.find(update.signals(i).name())!=sub_signal_.end())
+                {
+                    name2signal_[update.signals(i).name()].value = update.signals(i).value();
+                    name2signal_[update.signals(i).name()].time = md_time;
+                    // ...
+                }
+            }
+```
+
+**实盘**：`md_exchange`（ZMQ 等）替代 `MdReplayer`，Signal Server 接口不变。完整对比见 [BACKTEST.md](../../../docs/BACKTEST.md)、[bridge/README.md](../bridge/README.md)。
+
+---
+
+## 11. 示例：`rb_bv_DIFF_LINEAR_SHIFT_1s` 从配置到数值
+
+`bv` + `DIFF` + `LINEAR` + `SHIFT` + `len=1` 的逐步演算（含 tick 中间量与单测数据）见 **[SIGNAL_LEARNING.md](../../../docs/SIGNAL_LEARNING.md)**；工厂分派与 `bv_t` 源码见 [algorithm/README.md §bv](algorithm/README.md)。smoke 策略如何消费该因子见 [SIGNAL_TO_ORDER.md](../../../docs/SIGNAL_TO_ORDER.md)。
+
+---
+
+## 12. 局限与注意点
+
+1. **配置与命名**：`type`、`name` 字段不参与校验；改 JSON 字段才生效，勿只改名字字符串。
+2. **非法组合**：`calc`/`pwr`/`mode` 不匹配会在工厂里 `assert(false)`，运行期崩溃；用 `list_signals_conf.py` 先验 port/var。
+3. **时间语义**：窗口按 **交易所时间戳** 秒计，与本地 `dataserver` 时间无关（除非策略设 `signal_time` 非 exchange）。
+4. **本地 `PUB_SIG`**：`msg.buf == nullptr` 只是同步脉冲，数值在 `cacher_t` 的 struct 里；勿在 remote 路径假设同样行为。
+5. **多线程回放**：`multithread=True` 可能与单线程 `MdReplayer` 竞态；回放/落盘应 `False`。
+6. **依赖双合约**：`rel` 等需 `port` 与 `dep` 都 ACK 后才开始发布。
+7. **BAR 与因子分离**：K 线、volume bar 属于 pricer；Signal Server 无 bar-close 触发。
+8. **路径 B 一致性**：bridge 回测的因子必须与 dump 时 Signal Server 版本/配置一致，否则系数失效。
+9. **spread tick 估计**：`bv_t` 用 `sqrt(ask-bid)` 而非固定 `ticksize`，极端窄 spread 时行为需自行评估。
+
+---
+
+## 13. `PUB_SIG` 与 protobuf `signal_t`
+
+消息类型码（[`msg_t.h`](../protobuf/msg_t.h)）：`SUB_SIG=0x2000`，`ACK_SIG=0x2001`，`PUB_SIG=0x2002`。协议总览见 [PROTOBUF.md](../../../docs/PROTOBUF.md)。
+
+远程路径 payload：[`signal_t.proto`](../protobuf/signal_t.proto)
+
+| 字段 | 说明 |
+|------|------|
+| `name` | 信号名 |
+| `value` | 因子值（未就绪时不发布） |
+| `is_ready` | 预留，计算路径主要用 ACK 门控 |
+| `time` | 交易所时间戳（纳秒） |
+| `local_time` | 数据服务时间戳 |
+| `contract` | 触发计算的合约 |
+| `more` | 同 tick 下一因子（`merger_t` 链表） |
+
+本地 ACK 路径使用 [`signal_t.h`](signal_t.h) 中的 **非 protobuf** `ploutus::signal::signal_t`（含 `is_accept`），与 `subscription_result_t` 区分。
+
+落盘：[`signal_dumper_t`](../pricer/strategy/signal_dumper_t.h) 将 tick 与因子写入 `market_update_t`（见 [BACKTEST.md](../../../docs/BACKTEST.md) 路径 B）。
+
+---
+
+## 14. 多线程选项（`multithread`）
+
+`signal_server_t::new_signal_server(md, multithread)` 将标志传入 `map_reducer_t::new_map_reducer`：
+
+| `multithread` | `map_reducer_t` 实现 | 行为 |
+|---------------|----------------------|------|
+| `true`（默认） | `mimpl_t` + `lf_thread_pool` | 每个 calc 的 `recv(PUB_MKT)` 可并行；batch 内 `future::wait` 收束 |
+| `false` | `impl_t` | 单线程顺序 map |
+
+Python：`mkt.Ss(md, multithread=True)`（[`mkt.py`](../../python/scripts/mkt.py)）。
+
+**回放 / 回测建议 `multithread=False`**，避免与 `MdReplayer` 单线程推进竞态，例如：
+
+- `src/examples/python/run_factor_replay.py`
+- `src/examples/python/dump_market_update.py`
+- `src/examples/cpp/demo_live_trading_system.cpp`
+- 本目录 §16 全部 `demo_signal_*`
+
+实盘高并发、多因子同合约时可保持默认 `True`。
+
+---
+
+## 15. 构建
+
+本目录全部 `.cpp` 编入 **`ploutus_core`** 静态库（[`src/core/CMakeLists.txt`](../CMakeLists.txt)）：
+
+```
+signal/signal_server_t.cpp
+signal/map_reducer_t.cpp
+signal/calc_t.cpp
+signal/merger_t.cpp
+signal/pinger_t.cpp
+signal/cacher_t.cpp
+signal/algorithm_factory_t.cpp
+signal/algorithm/*.cpp
+```
+
+| 产物 | 说明 |
+|------|------|
+| `libc_mod.so` | `src/python/mkt.cpp` 导出 `new_signal_server` → `mkt.Ss` |
+| `cpp_demos`（**31** 个 `demo_*`） | 含 `demo_signal_*` 三例、`demo_list_signals_conf`、`demo_dump_market_update`、`demo_bar_factor`；见 [src/examples/cpp/README.md](../../../src/examples/cpp/README.md) |
+
+```bash
+bash scripts/build-replay.sh          # 核心 + CTP，默认 OFF ZMQ/AMQP；开启 C++ 示例
+cmake --build build --target cpp_demos -j   # 或单个 demo_* 目标
+```
+
+依赖与仓库默认一致：**vendored thirdparty**（protobuf 2.6.1、jsoncpp 1.9.5 等；`build-centos7.sh` 自动 `fetch-vendor` 缺失树，见根 [README.md](../../../README.md) § 依赖说明）。C++ demo 链接 `ploutus_core` + `protobuf::libprotobuf`。
+
+单测库：`bash scripts/build-ut.sh` → `build-ut/ploutus/ut`（见 [tests/README.md](../../tests/README.md)）。
+
+---
+
+## 16. 使用示例（Signal 七步）
+
+与 Trade Server / Strategy 绑定的端到端示例见 [BACKTEST.md](../../../docs/BACKTEST.md)；下表突出 **Signal Server / signals.conf** 本身。推荐顺序与 [LEARNING.md — Phase 3 §9](../../../docs/LEARNING.md#phase-3跑通一个-example推荐路径) 一致（概念阅读见 [Phase 2 §4](../../../docs/LEARNING.md#phase-2核心概念消息服务适配器)）。
+
+| 步骤 | 脚本 / 可执行文件 | 说明 |
+|------|-------------------|------|
+| 1 | [`list_signals_conf.py`](../../examples/python/list_signals_conf.py) / [`demo_list_signals_conf`](../../examples/cpp/demo_list_signals_conf.cpp) | 校验 `signals.conf` 与 `symbol_list.conf`，不启动 Signal Server |
+| 2 | [`generate_replay_sample.py`](../../examples/python/generate_replay_sample.py) | 生成 `replayed_futures/rb20161111.new`（与 `signals.conf` 的 `port: rb` 对齐） |
+| 3 | [`demo_signal_single_factor`](../../examples/cpp/demo_signal_single_factor.cpp) | C++：单因子远程 `SUB_SIG`，最小 stdout（`PLOUTUS_SIGNAL_NAME`） |
+| 4 | [`demo_signal_factor_print`](../../examples/cpp/demo_signal_factor_print.cpp) | C++：回放 tick，远程 `SUB_SIG`，stdout 打印 `PUB_SIG`（`merger_t` 链） |
+| 5 | [`demo_signal_local_sub`](../../examples/cpp/demo_signal_local_sub.cpp) | C++：本地 `SUB_SIG` + `pinger_t` 空脉冲，对比 remote 路径 |
+| 6 | [`dump_market_update.py`](../../examples/python/dump_market_update.py) / [`demo_dump_market_update`](../../examples/cpp/demo_dump_market_update.cpp) | tick → Signal Server → `SignalDumper` → `*.market_update` |
+| 7 | [`print_market_update_factors.py`](../../examples/python/print_market_update_factors.py) / [`demo_print_market_update_factors`](../../examples/cpp/demo_print_market_update_factors.cpp) | 只读查看录播文件中的因子字段 |
+
+**延伸（Phase 4 pricer）**：[`demo_bar_factor`](../../examples/cpp/demo_bar_factor.cpp) — 同一 tick 流上并行 `update_bar_data` 时间 K 线与 Signal Server 因子（`rb_tv` / `rb_bv`）；见 [examples/cpp/README.md § demo_bar_factor](../../../src/examples/cpp/README.md#demo--k-线--因子demo_bar_factor)。
+
+```bash
+export PLOUTUS_CONFIG_DIR=src/examples/python
+
+# 1 — 配置检查（exit 0 = 全部 signal 条目合法）
+bash scripts/run-ploutus.sh python2 src/examples/python/list_signals_conf.py
+
+# 2 — 录播小样（缺文件时 dump / C++ demo 也会尝试生成）
+bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+
+# 构建 signal 相关 C++ demo
+bash scripts/build-replay.sh
+cmake --build build --target demo_list_signals_conf demo_signal_single_factor \
+  demo_signal_factor_print demo_signal_local_sub demo_dump_market_update \
+  demo_print_market_update_factors demo_bar_factor -j
+
+# 3 — 单因子（multithread=false）
+./build/ploutus/demo_signal_single_factor
+
+# 4 — 全量远程因子链
+./build/ploutus/demo_signal_factor_print
+
+# 5 — 本地 SUB_SIG + pinger 脉冲
+./build/ploutus/demo_signal_local_sub
+
+# 6 — Python 或 C++ 落盘
+bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py
+./build/ploutus/demo_dump_market_update
+
+# 7 — 只读查看因子
+bash scripts/run-ploutus.sh python2 src/examples/python/print_market_update_factors.py
+# 可选：PLOUTUS_PRINT_MAX_ROWS=50 bash scripts/run-ploutus.sh python2 src/examples/python/print_market_update_factors.py
+./build/ploutus/demo_print_market_update_factors
+
+# 延伸 — K 线 + 因子（可选 PLOUTUS_BAR_SIZE_SEC / PLOUTUS_BAR_SESSION_START）
+./build/ploutus/demo_bar_factor
+```
+
+环境变量索引（`PLOUTUS_SIGNAL_NAME`、`PLOUTUS_PRINT_MAX_ROWS` 等）：[examples/cpp/README.md § 环境变量](../../../src/examples/cpp/README.md)。
+
+---
+
+## 17. 测试与相关文档
+
+| 资源 | 说明 |
+|------|------|
+| [`tests/signal/ss_test.cpp`](../../tests/signal/ss_test.cpp) | 本地 `SUB_SIG` / `SUB_SYM`、pinger 脉冲；`fake_receiver_t` **拷贝** cacher 内 `signal_t` 到自有 storage（避免悬空指针） |
+| [`tests/signal/bv_test.cpp`](../../tests/signal/bv_test.cpp) | BV 因子算法单元测试 |
+| [`tests/utils/signal_parser_test.cpp`](../../tests/utils/signal_parser_test.cpp) | `signals.conf` JSON 解析 |
+| [`tests/README.md`](../../tests/README.md) | `./ut "[ss]"`；全量约 **50** 例 `ploutus_ut` |
+| [algorithm/README.md](algorithm/README.md) | **12 种因子算法**（`bv`/`tv`/`rel` 等）公式、配置字段与示例 |
+| [BACKTEST.md](../../../docs/BACKTEST.md) | 路径 A/B、录播格式、`SignalDumper` 工作流（权威，勿复制全文） |
+| [CONFIG.md](../../../docs/CONFIG.md) | 四类 JSON 配置 |
+| [MODULES.md](../../../docs/MODULES.md) | Ss 术语与缩写 |
+| [LEARNING.md — Phase 2 §4](../../../docs/LEARNING.md#phase-2核心概念消息服务适配器) | Signal Server 在 tick 路径中的位置 |
+| [LEARNING.md — Phase 3 §9](../../../docs/LEARNING.md#phase-3跑通一个-example推荐路径) | Signal 七步动手顺序 |
+| [LEARNING.md — Phase 4](../../../docs/LEARNING.md#phase-4策略层-pricer--regression) | pricer 层、`demo_bar_factor` |
+| [src/examples/README.md](../../../src/examples/README.md) | Python/C++ 示例总索引 |
+| [src/examples/cpp/README.md](../../../src/examples/cpp/README.md) | **31** 个 `demo_*` 对照表 |
+| [bridge/README.md](../bridge/README.md) | bridge `ss_t` 与本地订阅语义 |
+| [pricer/strategy/README.md](../pricer/strategy/README.md) | `regression_t`、`subscriber_t` 本地订阅 |
+| [pricer/README.md](../pricer/README.md) | tick/bar、`SignalDumper`、与 Signal Server 连接 |
+| [src/core/README.md](../README.md) | ploutus 核心总览（`signal/` 节） |
+| [CONTRIBUTING.md](../../../docs/CONTRIBUTING.md) | Minimal / Replay 构建选项 |
+
+```bash
+cd build-ut/ploutus && ./ut "[ss]"
+# 解析器：
+./ut "[signal_parser]"
+```
+
+---
+
+## 18. 选型建议
+
+与 §12 局限互补；场景速查：
+
+| 场景 | 建议 |
+|------|------|
+| 策略 / bridge 同进程读因子 | `SUB_SIG` **`is_local=true`** + 读 cacher；勿依赖空脉冲里的 buf |
+| Python 调试、打印因子链 | 远程 `SUB_SIG`，监听 protobuf `PUB_SIG`（含 `more`） |
+| 录播 + 批量回测 | 路径 B：`dump_market_update` → `RegressionFast`（因子预录在文件内） |
+| 单次回放实时算因子 | 路径 A：`run_factor_replay` + `multithread=False` |
+| tick 上同时看 bar 与因子 | `demo_bar_factor`（pricer bar + Signal Server 并行） |

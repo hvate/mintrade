@@ -1,6 +1,6 @@
 '''
-2018 Ping Xu
-All rights reserved
+2026 Hvate
+All rights reserved.
 '''
 from ploutus import *
 from ploutus.protobuf.subscription_t_pb2 import *

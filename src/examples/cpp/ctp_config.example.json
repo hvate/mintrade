@@ -1,0 +1,25 @@
+{
+    "name": "CTP full pipeline demo — copy and fill with SimNow / broker credentials",
+    "exchanges": {
+        "md_ctp": {
+            "type": "ctp",
+            "ip": "tcp://182.254.243.31:30011",
+            "broker": "9999",
+            "user": "YOUR_MD_USER",
+            "password": "YOUR_MD_PASSWORD"
+        },
+        "td_ctp": {
+            "type": "ctp",
+            "ip": "tcp://182.254.243.31:30001",
+            "broker": "9999",
+            "user": "YOUR_TD_USER",
+            "password": "YOUR_TD_PASSWORD",
+            "appid": "simnow_client_test",
+            "authcode": "0000000000000000"
+        }
+    },
+    "run": {
+        "md_exchange": "md_ctp",
+        "td_exchange": "td_ctp"
+    }
+}

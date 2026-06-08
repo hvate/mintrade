@@ -1,20 +1,14 @@
-/* 2018 Ping Xu
+/*
+ * 2026 Hvate
  * All rights reserved.
  */
 
 #include "export.h"
-#include "src/ploutus/i/sender_i.h"
-#include "src/ploutus/i/receptor_i.h"
-#include "src/ploutus/pricer/strategy/order_handler_t.h"
-#include "src/ploutus/pricer/strategy/losswin_handler_t.h"
-
-#include <memory>
-#include <assert.h>
+#include "ploutus/pricer/strategy/losswin_handler_t.h"
 
 using namespace ploutus::i;
 using namespace ploutus::protobuf;
 using namespace ploutus::pricer::strategy;
-
 using ploutus::pricer::strategy::order_handler_t;
 using ploutus::pricer::strategy::losswin_handler_t;
 

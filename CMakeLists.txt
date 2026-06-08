@@ -1,94 +1,230 @@
+cmake_minimum_required(VERSION 3.22)
 
-cmake_minimum_required(VERSION 3.10)
+# mintrade / ploutus — single configure entry (CentOS 7: scripts/bootstrap-centos7.sh)
+project(ploutus VERSION 3.7.0 LANGUAGES CXX C)
 
-set(PLOUTUS_VERSION 0.1)
-project(ploutus VERSION ${PLOUTUS_VERSION} LANGUAGES CXX)
+set(PLOUTUS_REPO_ROOT "${CMAKE_SOURCE_DIR}" CACHE PATH "mintrade repository root")
+file(MAKE_DIRECTORY "${PLOUTUS_REPO_ROOT}/include")
+file(MAKE_DIRECTORY "${PLOUTUS_REPO_ROOT}/libs")
 
-message(STATUS "ploutus version:${PLOUTUS_VERSION}")
+# Must be after project(): project() resets CMAKE_MODULE_PATH (CMake policy CMP0017).
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 
-# ----------------------------------------------------------------------------------------
-# Set default build to release
-# ----------------------------------------------------------------------------------------
-if(NOT CMAKE_BUILD_TYPE)
-	set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose Release or Debug" FORCE)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release RelWithDebInfo)
 endif()
 
-
-# ----------------------------------------------------------------------------------------
-# Compiler config
-# ----------------------------------------------------------------------------------------
-if(NOT CMAKE_CXX_STANDARD)
-	set(CMAKE_CXX_STANDARD 17)
-	set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# CentOS 7 devtoolset (optional toolchain file: cmake/toolchains/centos7-devtoolset.cmake)
+if(DEFINED ENV{PLOUTUS_TOOLSET_ROOT})
+    set(_ts "$ENV{PLOUTUS_TOOLSET_ROOT}")
+    set(CMAKE_C_COMPILER "${_ts}/root/usr/bin/gcc" CACHE FILEPATH "C compiler" FORCE)
+    set(CMAKE_CXX_COMPILER "${_ts}/root/usr/bin/g++" CACHE FILEPATH "CXX compiler" FORCE)
 endif()
 
-set(CMAKE_CXX_EXENSIONS ON)
+# Project-wide language cap: C++17 maximum (CentOS 7 / devtoolset-10).
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+message(STATUS "C++ standard: C++17 (project maximum)")
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+include(PloutusCommon)
+ploutus_ensure_public_include_symlinks()
+include(PloutusThirdparty)
+include(PloutusRpm)
 
-# ----------------------------------------------------------------------------------------
-# Set PLOUTUS_MASTER_PROJECT to ON if we are building ploutus
-# ----------------------------------------------------------------------------------------
-# Check id ploutus is being used directly or via add_subdirectory, but allow overriding
-if(NOT DEFINED PLOUTUS_MASTER_PROJECT)
-	if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
-		set(PLOUTUS_MASTER_PROJECT ON)
-	else()
-		set(PLOUTUS_MASTER_PROJECT OFF)
-	endif()
+# --- Adapter build options (PLOUTUS_BUILD_*) ---
+option(PLOUTUS_BUILD_TESTS "Build unit tests (ut)" OFF)
+option(PLOUTUS_BUILD_CPP_EXAMPLES "Build C++ backtest demos under src/examples/cpp" OFF)
+option(PLOUTUS_BUILD_ZMQ "Build ZeroMQ market-data server" ON)
+option(PLOUTUS_BUILD_AMQP "Build RabbitMQ market-data server" ON)
+option(PLOUTUS_BUILD_CTP "Build CTP adapter" ON)
+option(PLOUTUS_BUILD_USTP "Build USTP adapter" ON)
+option(PLOUTUS_BUILD_DFITC "Build DFITC adapter" ON)
+option(PLOUTUS_BUILD_REM "Build REM adapter" ON)
+option(PLOUTUS_BUILD_XTP "Build XTP adapter" ON)
+option(PLOUTUS_BUILD_OES "Build OES adapter" ON)
+option(PLOUTUS_BUILD_OESCAP "Build OES CAP adapter" ON)
+option(PLOUTUS_BUILD_SIPUI "Build SIPUI adapter" ON)
+option(PLOUTUS_BUILD_REMD "Build REMD adapter" ON)
+option(PLOUTUS_BUILD_GXMD "Build GXMD adapter" ON)
+option(PLOUTUS_BUILD_GXL2P "Build CFFEX L2 adapter" ON)
+option(PLOUTUS_BUILD_USTPL2 "Build USTP L2 adapter" ON)
+option(PLOUTUS_BUILD_DCEL2 "Build DCE L2 adapter" ON)
+option(PLOUTUS_BUILD_PYTHON "Build Python extension libc_mod.so" ON)
+option(PLOUTUS_COPY_PYTHON_SCRIPTS "Copy src/python/scripts into runtime tree" ON)
+option(PLOUTUS_BUILD_RPM "Build Python bdist_rpm after compile" OFF)
+
+# --- Dependencies ---
+set(THREADS_PREFER_PTHREAD_FLAG ON)
+# EL7 devtoolset: FindThreads try_compile can fail to inherit CXX in sub-builds.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(CMAKE_THREAD_LIBS_INIT "-lpthread")
+endif()
+find_package(Threads REQUIRED)
+
+ploutus_add_bundled_spdlog()
+
+if(PLOUTUS_USE_THIRDPARTY AND NOT PLOUTUS_USE_SYSTEM_LIBS)
+    if(NOT EXISTS "${PLOUTUS_THIRDPARTY_DIR}/CMakeLists.txt")
+        message(FATAL_ERROR
+            "${PLOUTUS_THIRDPARTY_DIR}/CMakeLists.txt missing. "
+            "Run: bash thirdparty/fetch-vendor.sh")
+    endif()
+    add_subdirectory(${PLOUTUS_THIRDPARTY_DIR} thirdparty)
+endif()
+ploutus_resolve_thirdparty_deps()
+
+if(NOT TARGET protobuf::libprotobuf)
+    message(FATAL_ERROR
+        "protobuf::libprotobuf not found. "
+        "Install protobuf-devel (default) or run thirdparty/fetch-vendor.sh "
+        "with -DPLOUTUS_USE_THIRDPARTY=ON -DPLOUTUS_USE_SYSTEM_LIBS=OFF")
 endif()
 
-# build shared option
-option(PLOUTUS_BUILD_SHARED "Build shared library" OFF)
+find_library(UUID_LIBRARY NAMES uuid)
+find_library(FFI_LIBRARY NAMES ffi)
+find_library(DL_LIBRARY NAMES dl)
 
-message(STATUS "CMAKE_SYSTEM_NAME:${CMAKE_SYSTEM_NAME}")
-message(STATUS "PROJECT_SOURCE_DIR:${PROJECT_SOURCE_DIR}")
+include(PloutusProtobuf)
 
-set(LIBRARY_OUTPUT_PATH ${PROJECT_BINARY_DIR}/lib)
-set(EXECUTABLE_OUTPUT_PATH ${PROJECT_BINARY_DIR}/bin)
-file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/publish/ploutus)
-file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/publish/ploutus/protobuf)
-file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/publish/ploutus/strategy)
+add_subdirectory(src/core ploutus_core)
 
-execute_process(COMMAND git show-ref --head --hash=7 | head -n 
-    OUTPUT_VARIABLE GIT_VERSION 
-    OUTPUT_STRIP_TRAILING_WHITESPACE 
-    ERROR_QUIET
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+if(PLOUTUS_BUILD_ZMQ)
+    if(ZMQ_FOUND)
+        add_subdirectory(src/middleware/zmq middleware/zmq)
+    else()
+        message(WARNING "ZeroMQ not found — disabling PLOUTUS_BUILD_ZMQ")
+    endif()
+endif()
+
+if(PLOUTUS_BUILD_AMQP)
+    if(RABBITMQ_FOUND)
+        add_subdirectory(src/middleware/amqp middleware/amqp)
+    else()
+        message(WARNING "librabbitmq not found — disabling PLOUTUS_BUILD_AMQP")
+    endif()
+endif()
+
+if(PLOUTUS_BUILD_CTP)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/ctp ctp)
+endif()
+if(PLOUTUS_BUILD_USTP)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/ustp ustp)
+endif()
+if(PLOUTUS_BUILD_DFITC)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/dfitc dfitc)
+endif()
+if(PLOUTUS_BUILD_REM)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/rem rem)
+endif()
+if(PLOUTUS_BUILD_XTP)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/xtp xtp)
+endif()
+if(PLOUTUS_BUILD_OES)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/oes oes)
+endif()
+if(PLOUTUS_BUILD_OESCAP)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/oescap oescap)
+endif()
+if(PLOUTUS_BUILD_SIPUI)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/sipui sipui)
+endif()
+if(PLOUTUS_BUILD_REMD)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/remd remd)
+endif()
+if(PLOUTUS_BUILD_GXMD)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/gxmd gxmd)
+endif()
+if(PLOUTUS_BUILD_GXL2P)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/gxl2p gxl2p)
+endif()
+if(PLOUTUS_BUILD_USTPL2)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/ustpl2 ustpl2)
+endif()
+if(PLOUTUS_BUILD_DCEL2)
+    add_subdirectory(${PLOUTUS_ADAPTERS_DIR}/dcel2 dcel2)
+endif()
+
+set(_ploutus_cmod_deps ploutus_core)
+foreach(_t IN ITEMS zmq_svr amqp_svr ctp ustp dfitc rem xtp oes oescap sipui remd gxmd gxl2p ustpl2 dcel2)
+    if(TARGET ${_t})
+        list(APPEND _ploutus_cmod_deps ${_t})
+    endif()
+endforeach()
+
+if(PLOUTUS_BUILD_PYTHON)
+    add_subdirectory(${PLOUTUS_PYTHON_DIR} python)
+endif()
+
+ploutus_add_vendor_copy_target()
+
+if(PLOUTUS_COPY_PYTHON_SCRIPTS)
+    add_custom_target(ploutus_py_scripts
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${PLOUTUS_RUNTIME_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${PLOUTUS_PYTHON_DIR}/scripts"
+            "${PLOUTUS_RUNTIME_DIR}"
+        COMMENT "Copying Python scripts to ${PLOUTUS_RUNTIME_DIR}"
+    )
+endif()
+
+find_package(Git QUIET)
+set(_git_hash "1")
+if(GIT_FOUND AND EXISTS "${PLOUTUS_REPO_ROOT}/.git")
+    execute_process(
+        COMMAND ${GIT_EXECUTABLE} rev-parse --short=7 HEAD
+        WORKING_DIRECTORY ${PLOUTUS_REPO_ROOT}
+        OUTPUT_VARIABLE _git_hash
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        ERROR_QUIET
+    )
+endif()
+set(_ver_py "${PLOUTUS_RUNTIME_DIR}/ver.py")
+add_custom_command(
+    OUTPUT "${_ver_py}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${PLOUTUS_RUNTIME_DIR}"
+    COMMAND ${CMAKE_COMMAND} -DVER_PY="${_ver_py}" -DVER_STR="${PROJECT_VERSION}.${_git_hash}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/WriteVerPy.cmake"
+    COMMENT "Generating ver.py"
 )
-set(GIT_VERSION "VERSION = '3.7.0a0.fc3756c'")
-message(STATUS "GIT_VERSION: ${GIT_VERSION}")
-file(WRITE ${PROJECT_BINARY_DIR}/publish/ploutus/ver.py ${GIT_VERSION})
+add_custom_target(ploutus_ver_py DEPENDS "${_ver_py}")
 
-include_directories(${PROJECT_SOURCE_DIR})
-include_directories(${PROJECT_SOURCE_DIR}/include /usr/local/include /usr/include)
-link_directories(${PROJECT_SOURCE_DIR}/lib /usr/local/lib usr/lib)
-include_directories(${PROJECT_SOURCE_DIR}/include/gtest)
-link_directories(${PROJECT_SOURCE_DIR}/lib/gtest)
+configure_file(
+    "${PLOUTUS_PYTHON_DIR}/setup.py"
+    "${CMAKE_BINARY_DIR}/setup.py"
+    COPYONLY
+)
 
+add_custom_target(ploutus ALL
+    COMMENT "Ploutus runtime bundle in ${PLOUTUS_RUNTIME_DIR}"
+)
 
-add_subdirectory(src/amqp)
-add_subdirectory(src/ctp)
-add_subdirectory(src/dcel2)
-add_subdirectory(src/dfitc)
-add_subdirectory(src/gva)
-add_subdirectory(src/gxmd)
-add_subdirectory(src/htjs)
-add_subdirectory(src/hxmd)
-#add_subdirectory(src/lts)
-#add_subdirectory(src/lts_l2)
-add_subdirectory(src/ma)
-add_subdirectory(src/oes)
-add_subdirectory(src/oescap)
-add_subdirectory(src/ploutus)
-add_subdirectory(src/python)
-add_subdirectory(src/rem)
-add_subdirectory(src/remd)
-add_subdirectory(src/sipui)
-#add_subdirectory(src/ut)
-add_subdirectory(src/ustp)
-#add_subdirectory(src/ustpl2)
-#add_subdirectory(src/wind)
-#add_subdirectory(src/wind_high)
-add_subdirectory(src/xtp)
-add_subdirectory(src/zmq)
-#add_subdirectory(src/example)
+if(TARGET c_mod)
+    add_dependencies(ploutus c_mod)
+endif()
+if(TARGET ploutus_vendor_libs)
+    add_dependencies(ploutus ploutus_vendor_libs)
+endif()
+if(TARGET ploutus_py_scripts)
+    add_dependencies(ploutus ploutus_py_scripts)
+endif()
+add_dependencies(ploutus ploutus_ver_py ploutus_py_protobuf)
+
+ploutus_add_rpm_target()
+
+if(PLOUTUS_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(${PLOUTUS_TESTS_DIR} tests)
+endif()
+
+if(PLOUTUS_BUILD_CPP_EXAMPLES)
+    add_subdirectory(${PLOUTUS_REPO_ROOT}/src/examples/cpp examples/cpp)
+    if(TARGET cpp_demos)
+        add_dependencies(ploutus cpp_demos)
+    endif()
+endif()
+
+message(STATUS "Ploutus runtime directory: ${PLOUTUS_RUNTIME_DIR}")
+message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")

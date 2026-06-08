@@ -1,0 +1,223 @@
+# 常见问题与排错（TROUBLESHOOTING）
+
+> **本文件是构建/运行排错的权威说明**（含流程图、CXXABI、libpcap、拒单、回测 PnL=0）。根 [README.md](../README.md) §常见问题仅保留高频摘要。
+
+CentOS 7 / CMake / Python 2.7 环境下 ploutus 的**高频问题**速查。脚本说明见 [scripts/README.md](../scripts/README.md)；SDK 见 [VENDOR_SDK.md](VENDOR_SDK.md)。
+
+---
+
+## 快速诊断流程
+
+```mermaid
+flowchart TD
+    A[出问题] --> B{编译还是运行?}
+    B -->|编译| C[cmake 日志有 Skipping adapter?]
+    B -->|运行| D[用 run-ploutus.sh 了吗?]
+    C -->|是| E[VENDOR_SDK: 补 SDK 或 -DPLOUTUS_BUILD_*=OFF]
+    C -->|否| F[查链接错误 / devtoolset-10]
+    D -->|否| G[bash scripts/run-ploutus.sh ...]
+    D -->|是| H{CXXABI / libpcap / nullptr?}
+    H --> I[见下文对应小节]
+```
+
+---
+
+## 构建阶段
+
+### `Skipping <name> adapter: vendor SDK missing`
+
+| 原因 | 处理 |
+|------|------|
+| `src/adapters/<name>/<版本>/lib/` 缺 `.so` 或路径与 CMake `VENDOR_LIBS` 不一致 | 按 [VENDOR_SDK.md](VENDOR_SDK.md) 放置 SDK；核对 `*VER` |
+| 故意不需要该柜台 | `-DPLOUTUS_BUILD_<NAME>=OFF` 或 `build-minimal.sh` / `build-replay.sh` |
+| CI 无 SDK | **预期行为**；本地有 SDK 才会链接 |
+
+配置阶段 skip **不是**编译失败；但若 Python 仍用该 `mkt.Td.XXX` type，运行时会得 **`nullptr`**（见下文）。
+
+### `ERROR: BUILD_DIR resolves to nested build/build/`
+
+在 `build/` 子目录里设置了 `BUILD_DIR=build`。应在**仓库根**执行：
+
+```bash
+cd /path/to/mintrade
+bash scripts/build-centos7.sh
+# 或 BUILD_DIR=/path/to/mintrade/build bash scripts/build-centos7.sh
+```
+
+### C++17 / 编译器过旧
+
+需 **devtoolset-10**（GCC 10）。安装：`sudo bash scripts/bootstrap-centos7.sh`，然后：
+
+```bash
+scl enable devtoolset-10 bash
+bash scripts/build-centos7.sh
+```
+
+若仅有 devtoolset-7，脚本会警告且可能 C++17 编译失败。
+
+### CTP 链接找不到 `thostmduserapi_se` / `-lthost*`
+
+1. 确认 `src/adapters/ctp/v6.3.15/lib/` 下三个 `.so` 齐全。  
+2. CMake 会在同目录生成 `libthost*.so` symlink；仍失败则 `rm -rf build` 重配。  
+3. 见 [ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md) 自检清单。
+
+### 启用 gxl2p / oescap 后链接或运行报 libpcap
+
+见 [§ libpcap.so.0.8](#libpcapso08-gxl2p--oescap)。
+
+---
+
+## 运行阶段（Python / libc_mod.so）
+
+### `libc_mod.so: cannot open shared object` / 找不到 `build/ploutus`
+
+未构建或 `PLOUTUS_HOME` 指错：
+
+```bash
+bash scripts/build-centos7.sh
+bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
+```
+
+### `CXXABI_1.3.11` / `GLIBCXX_3.4.21` / libstdc++ 版本不对
+
+`libc_mod.so` 由 devtoolset-10 链接，**必须用** `run-ploutus.sh`（会把 toolset 的 `libstdc++.so.6` 加入 `LD_LIBRARY_PATH`）：
+
+```bash
+bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+```
+
+勿仅用 `export PYTHONPATH=build/ploutus` 而忽略动态库路径。
+
+### Segfault / 无 Python 异常但进程崩溃
+
+| 常见原因 | 处理 |
+|----------|------|
+| `mkt.Td` / `mkt.Md` 为 **NULL**（适配器未编入） | 看构建日志 `Skipping`；CTP 用 `build-minimal.sh` + SDK；**Md** 会 `_require_handle` 抛错，**Td 不会** |
+| 混用系统旧版 `site-packages/ploutus` | 只用 `build/ploutus` + `run-ploutus.sh` |
+| CTP 厂商 `.so` 未在 `LD_LIBRARY_PATH` | `run-ploutus.sh` 或 `ploutus_env.setup()` |
+
+日志关键词：`MD adapter not built`、`TD adapter not built`、`fail_td`。
+
+### `ImportError: No module named ploutus`
+
+```bash
+export PYTHONPATH="$(pwd)/build/ploutus:${PYTHONPATH}"
+# 或 cd build && python2 setup.py install --force
+```
+
+仍须配合 `run-ploutus.sh` 解决 `.so` 依赖。
+
+---
+
+## 适配器与 QUERY
+
+### 查询无响应 / REM 上 abort
+
+各 TD 对 `query_order_t.kind` 支持不同；**CTP 最全**，XTP/X1 未实现 query。见 [VENDOR_SDK.md § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
+
+### Ts 启动后持仓仍为 0
+
+- 真实 Td 会 `init_query`（POSITION + 资金）；**TdRander** 跳过。  
+- 仅应用**首次** `POS_STS` / `CUSCAP_STS`。  
+- 手动：`QueryDumper.query_position()`。
+
+---
+
+## 策略 / 回测
+
+### 回放无 tick / 文件找不到
+
+完整步骤见 [CI_REPLAY.md](CI_REPLAY.md)。快速：
+
+```bash
+bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+# 或设置 PLOUTUS_REPLAY_DIR / PLOUTUS_REPLAY_FILE
+```
+
+录播 `contract` 须与 [CONFIG.md](CONFIG.md) 中 `symbol_list.conf` 一致（示例为 `rb1705`）。
+
+### 回测 PnL=0 / 全部拒单
+
+常见原因：[CONFIG.md](CONFIG.md) / [BACKTEST.md](BACKTEST.md) — `risk.conf` 缺 `default_max_size` / `max_net_size`（默认 **0** → `EXCEED_MAX_POS`）；`strategy_info.signals` 键与 `signals.conf` 不一致；tick 不在 `trading_hours` 内。
+
+### `Strategy` / conf 加载失败
+
+确认四 conf 已通过 `conf.add("signal"|"symbol"|"strategy"|"risk", ...)` 注册；路径用 `ploutus_env.config_path(...)`。
+
+---
+
+## 中间件
+
+### ZMQ / AMQP demo 编不过
+
+`build-replay.sh` 默认 **关闭** ZMQ/AMQP。需要时：
+
+```bash
+bash scripts/build-centos7.sh -DPLOUTUS_BUILD_ZMQ=ON -DPLOUTUS_BUILD_AMQP=ON
+```
+
+见 [ZMQ.md](ZMQ.md)、[AMQP.md](AMQP.md)。
+
+### RabbitMQ 连接失败
+
+本机需运行 RabbitMQ 服务；`amqsvr.py` / `amqmd.py` 地址与凭证需与部署一致。
+
+---
+
+## libpcap.so.0.8（gxl2p / oescap）
+
+部分厂商库硬编码 **`libpcap.so.0.8`** soname。
+
+```bash
+bash scripts/check-libpcap.sh
+sudo bash scripts/fix-libpcap-soname.sh
+# 或
+bash scripts/check-libpcap.sh --fix
+```
+
+**不要**在 git 仓库内提交 libpcap symlink。bootstrap 已尝试修复系统 `/lib64`。
+
+---
+
+## 单测
+
+### `ut` 目标不存在 / Catch2 找不到
+
+```bash
+bash thirdparty/fetch-vendor.sh --catch-only
+rm -rf build-ut && mkdir -p build-ut && cd build-ut
+cmake .. -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchains/centos7-devtoolset-10.cmake \
+  -DPLOUTUS_USE_SYSTEM_LIBS=ON -DPLOUTUS_BUILD_TESTS=ON
+cmake --build . --target ut
+ctest --output-on-failure -R ploutus_ut
+```
+
+默认约 **50** 个用例（不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（8）、`./ut "[bridge]"`（4）、`./ut "[trade_server]"`（5）。
+
+完整说明（`regression_fixture.h`、`config_fake::init_conf_zero_risk`、目录布局）：[tests/README.md](../tests/README.md)。
+
+---
+
+## 仍无法解决时
+
+收集以下信息便于排查：
+
+1. `bash scripts/build-centos7.sh` 或所用构建脚本的 **cmake 配置段**（是否 Skipping）  
+2. `file build/ploutus/libc_mod.so` 与 `ldd build/ploutus/libc_mod.so`（可选）  
+3. **`bash scripts/run-ploutus.sh`** 复现命令与完整 stderr  
+4. 是否使用实盘账号 / 哪一家 `mkt.Md.*` / `mkt.Td.*` type  
+
+---
+
+## 相关文档
+
+| 主题 | 文档 |
+|------|------|
+| **文档总索引** | [docs/README.md](README.md) |
+| **构建脚本** | [scripts/README.md](../scripts/README.md) |
+| **SDK / nullptr** | [VENDOR_SDK.md](VENDOR_SDK.md)、[ADAPTERS.md](ADAPTERS.md) |
+| **拒单 / risk.conf** | [CONFIG.md](CONFIG.md)、[TRADE_SERVER.md](TRADE_SERVER.md) |
+| **回测 PnL=0** | [BACKTEST.md](BACKTEST.md) |
+| **录播冒烟** | [CI_REPLAY.md](CI_REPLAY.md) |
+| **学习路径** | [LEARNING.md](LEARNING.md) |
+| **SDK 升级** | [ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md) |

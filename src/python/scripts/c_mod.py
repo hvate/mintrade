@@ -1,5 +1,5 @@
 '''
-2014 Zhenyu Wu
+2026 Hvate
 All rights reserved.
 '''
 
@@ -7,34 +7,41 @@ import os
 import ctypes
 import platform
 from . import ver
-from contextlib import contextmanager
 
 _dirname = os.path.dirname(os.path.abspath(__file__))
-(_path, _ext) = os.path.splitext(__file__)
-_lib  = os.path.basename(_path)
+(_path, _) = os.path.splitext(__file__)
+_lib = os.path.basename(_path)
 
-_pre = "lib"
-_ext = ".so"
-if platform.system() != "Linux":
-    _pre = ""
-    _ext = ".dll"
-    ctypes.CDLL(os.path.join(_dirname, "libeay32" + _ext))
-    ctypes.CDLL(os.path.join(_dirname, "ssleay32" + _ext))
-    ctypes.CDLL(os.path.join(_dirname, "rabbitmq.1" + _ext))
-    ctypes.CDLL(os.path.join(_dirname, "L2mduserapi"+ _ext))
-    ctypes.CDLL(os.path.join(_dirname, "thostmduserapi" + _ext))
-    ctypes.CDLL(os.path.join(_dirname, "thosttraderapi" + _ext))
-    ctypes.CDLL(os.path.join(_dirname, "securityqueryapi" + _ext))
-    ctypes.CDLL(os.path.join(_dirname, "securitymduserapi" + _ext))
-    ctypes.CDLL(os.path.join(_dirname, "securitytraderapi" + _ext))
 
-@contextmanager
-def pushd(newdir):
-    olddir = os.getcwd()
-    os.chdir(newdir)
-    yield
-    os.chdir(olddir)
+def _load_windows_dlls():
+    """Preload legacy vendor DLLs before c_mod (Windows only)."""
+    for name in (
+        "libeay32", "ssleay32", "rabbitmq.1", "L2mduserapi",
+        "thostmduserapi", "thosttraderapi", "securityqueryapi",
+        "securitymduserapi", "securitytraderapi",
+    ):
+        ctypes.CDLL(os.path.join(_dirname, name + ".dll"))
 
-with pushd(_dirname):
-    c_mod = ctypes.CDLL(os.path.join(_dirname, _pre + _lib + _ext))
-    print("Ploutus - " + ver.VERSION)
+
+def _library_path():
+    if platform.system() == "Linux":
+        name = "lib" + _lib + ".so"
+        local = os.path.join(_dirname, name)
+        if os.path.isfile(local):
+            return local
+        home = os.environ.get("PLOUTUS_HOME")
+        if home:
+            candidate = os.path.join(os.path.abspath(home), name)
+            if os.path.isfile(candidate):
+                return candidate
+        return local
+    _load_windows_dlls()
+    return os.path.join(_dirname, _lib + ".dll")
+
+
+c_mod = ctypes.CDLL(_library_path())
+
+_logger_print = c_mod.logger_print
+_logger_print.restype = None
+_logger_print.argtypes = [ctypes.c_char_p, ctypes.c_uint8]
+_logger_print("Ploutus - " + ver.VERSION, 1)

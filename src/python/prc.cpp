@@ -1,27 +1,19 @@
-/* 2014 Zhenyu Wu
+/*
+ * 2026 Hvate
  * All rights reserved.
  */
 
 #include "export.h"
-#include "src/ploutus/i/sender_i.h"
-#include "src/ploutus/i/receptor_i.h"
-#include "src/ploutus/protobuf/db_t.h"
-#include "src/ploutus/protobuf/query_t.pb.h"
-#include "src/ploutus/pricer/tick_dumper_t.h"
-#include "src/ploutus/pricer/cond_trader_t.h"
-#include "src/ploutus/exchange/td_console_t.h"
-#include "src/ploutus/pricer/query_dumper_t.h"
-#include "src/ploutus/signal/signal_server_t.h"
-#include "src/ploutus/pricer/callback_pricer_t.h"
-#include "src/ploutus/pricer/strategy/regression_t.h"
-#include "src/ploutus/pricer/strategy/delay_test_t.h"
-#include "src/ploutus/pricer/strategy/model_dumper_t.h"
-#include "src/ploutus/pricer/strategy/signal_dumper_t.h"
-#include "src/ploutus/pricer/strategy/test_place_order_t.h"
-
-#include <memory>
-#include <assert.h>
-
+#include <ploutus/pricer/tick_dumper_t.h>
+#include <ploutus/pricer/cond_trader_t.h>
+#include <ploutus/exchange/td_console_t.h>
+#include <ploutus/pricer/query_dumper_t.h>
+#include <ploutus/pricer/callback_pricer_t.h>
+#include <ploutus/pricer/strategy/regression_t.h>
+#include <ploutus/pricer/strategy/delay_test_t.h>
+#include <ploutus/pricer/strategy/model_dumper_t.h>
+#include <ploutus/pricer/strategy/signal_dumper_t.h>
+#include <ploutus/pricer/strategy/test_place_order_t.h>
 
 using namespace ploutus::i;
 using namespace ploutus::pricer;
@@ -75,17 +67,17 @@ extern "C"
 
     C_MOD_API void cb_batch_place_order(void * cb, int n, const char * contract_list[], double* price_list, int64_t* volume_list, bool* is_open_list, bool* is_ioc_list, bool* is_etf_list, int32_t* logical_id_list)
     {
-        place_order_t_direction_t direction_list[n];
-        place_order_t_time_condition_t time_condition_list[n];
-        place_order_t_operation_type_t type_list[n];
+        std::vector<place_order_t_direction_t> direction_list(static_cast<size_t>(n));
+        std::vector<place_order_t_time_condition_t> time_condition_list(static_cast<size_t>(n));
+        std::vector<place_order_t_operation_type_t> type_list(static_cast<size_t>(n));
 
         for (int i = 0; i < n; ++i) 
         {
-            *(direction_list + i) = *(is_open_list + i) ? place_order_t::OPEN : place_order_t::CLOSE_TODAY;
-            *(time_condition_list + i) = *(is_ioc_list + i) ? place_order_t::IOC : place_order_t::GFD;
-            *(type_list + i) = *(is_etf_list + i) ? place_order_t::ETF : place_order_t::NORMAL;
+            direction_list[static_cast<size_t>(i)] = is_open_list[i] ? place_order_t::OPEN : place_order_t::CLOSE_TODAY;
+            time_condition_list[static_cast<size_t>(i)] = is_ioc_list[i] ? place_order_t::IOC : place_order_t::GFD;
+            type_list[static_cast<size_t>(i)] = is_etf_list[i] ? place_order_t::ETF : place_order_t::NORMAL;
         }
-        (*static_cast<std::shared_ptr<callback_pricer_t> *>(cb))-> batch_place_order(n, contract_list, price_list, volume_list, direction_list, time_condition_list, type_list, logical_id_list);
+        (*static_cast<std::shared_ptr<callback_pricer_t> *>(cb))-> batch_place_order(n, contract_list, price_list, volume_list, direction_list.data(), time_condition_list.data(), type_list.data(), logical_id_list);
     }
 
     C_MOD_API void cb_cancel_order(void * cb, uint64_t local_id, const char * exchange_id)

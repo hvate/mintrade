@@ -1,0 +1,72 @@
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ */
+
+#ifndef __PLOUTUS_I_SERIALIZER_I__
+#define __PLOUTUS_I_SERIALIZER_I__
+
+#include "ploutus/time/calendar_time_t.h"
+
+#include <cstdint>
+#include <type_traits>
+
+namespace ploutus
+{
+	namespace i
+	{
+        class serializable_i;
+		class serializer_i
+		{
+        public:
+            serializer_i & prepare();
+            template <typename V>
+            serializer_i & emit(const V & v)
+            {
+                do_emit(v);
+                return *this;
+            }
+            serializer_i & commit();
+            virtual ~serializer_i();
+
+		private:
+            virtual void do_prepare();
+            virtual void do_emit(const int64_t &) = 0;
+            virtual void do_emit(const double &) = 0;
+            virtual void do_emit(const std::string &) = 0;
+            virtual void do_emit(const uint64_t &) = 0;
+            void do_emit(const serializable_i &);
+            virtual void do_commit();
+        };
+
+        class deserializer_i
+        {
+        public:
+            deserializer_i & refresh();
+            template <typename V>
+            deserializer_i & absorb(V & v)
+            {
+                if (!is_end())
+                {
+                    do_absorb(v);
+                }
+                return *this;
+            }
+
+            deserializer_i & finish();
+            virtual bool is_end();
+            virtual ~deserializer_i();
+
+        private:
+            virtual void do_finish();
+            virtual void do_refresh();
+            virtual void do_absorb(int64_t &) = 0;
+            virtual void do_absorb(double &) = 0;
+            virtual void do_absorb(std::string &) = 0;
+            virtual void do_absorb(uint64_t &) = 0;
+            void do_absorb(serializable_i & v);
+        };
+	}
+}
+
+#endif

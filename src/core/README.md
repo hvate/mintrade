@@ -1,0 +1,346 @@
+# src/core — ploutus 业务核心
+
+`src/core/` 是 **ploutus**（CMake 工程名 / Python 包名）的 C++ 业务核心：行情与交易抽象、Signal Server、Trade Server、策略（pricer）、回测 bridge、文件 journal、Protobuf 消息与 `sender_i` / `receptor_i` 通信模型均在此实现。仓库 Git 名称为 **mintrade**，与 ploutus 为同一代码库（见根目录 [README.md](../../README.md)）。
+
+柜台 SDK 对接在 [`src/adapters/`](../adapters/)；Python 策略与运维脚本在 [`src/python/scripts/`](../python/scripts/)，经 **`libc_mod.so`**（ctypes）调用本目录编译出的对象。对外稳定 C++ 头文件通过 [`include/ploutus/`](../../include/ploutus/) 发布（symlink 指向本目录各模块）。
+
+---
+
+## 在整体架构中的位置
+
+```
+柜台 SDK
+    ↓
+src/adapters/*          （CTP / XTP / REM / USTP … 具体实现）
+    ↓
+src/core/exchange       （Md / Td 抽象、回放、仿真）
+    ↓
+src/core/signal          Signal Server    因子计算、PUB_SIG
+src/core/trade           Trade Server     下单、撤单、查询、策略挂载
+    ↓
+src/core/pricer         （TickDumper、CondTrader、regression_t 策略族）
+src/core/bridge         （录播 + 仿真 TD 驱动的回测）
+src/core/db             （文件 journal 落盘）
+
+Python 2.7:  mkt.py / prc.py / db.py  →  ctypes  →  libc_mod.so  →  上述 C++ 类型
+```
+
+核心设计：**一切请求/回调走 `protobuf::msg_t` + `i::sender_i::send` + `i::receptor_i::recv`**，payload 为对应 `.proto` 序列化后的缓冲区（`msg_t.buf`）。概念导读见 [docs/SENDER_RECEPTOR.md](../../docs/SENDER_RECEPTOR.md)。
+
+---
+
+## 目录结构
+
+```
+src/core/
+├── CMakeLists.txt          # ploutus_core 静态库、proto 生成、Python pb2 目标
+├── interface/              # sender_i、receptor_i、serializer 抽象
+├── protobuf/               # msg_t、.proto、db 序列化辅助
+├── exchange/               # 行情/交易交换层、回放、仿真、FTDC 实现骨架
+│   └── ftdc/               # md/td exchange 通用实现（适配器可复用）
+├── signal/                 # Signal Server、因子算法
+│   └── algorithm/          # bv_t、rel_t、ret_t … 各因子实现
+├── trade/                  # Trade Server、订单/持仓/自成交检查
+├── pricer/                 # 行情消费、条件单、策略与 dump 工具
+│   └── strategy/           # regression_t 及子逻辑、order_handler_t 等（见 strategy/README.md）
+├── fix/                    # FIX 消息类型（头文件；broker_t 等 WIP，未编入 ploutus_core）
+│   ├── types/              # fix_types、optional_field、utc_timestamp
+│   ├── component/          # instrument、order_qty_data
+│   └── single_general_order_handling/  # new_order_single_t、execution_report_t
+├── bridge/                 # 回测 bridge（regression / fast / v3）
+├── db/                     # journal 抽象与 filesys 实现
+├── time/                   # 日历、交易时段、时钟、duration_t
+├── conf/                   # 配置加载
+├── log/                    # 日志（spdlog + bundled fmt）
+├── utils/                  # 各类 conf/策略/风控解析器、序列化、线程池、endian_t.h
+├── os/                     # 定时器、字符串、文件流封装（内部）
+```
+
+> **compat/ploutus 已移除：** 原 `src/core/compat/ploutus/` 整目录已删除；能力分散到 Boost（Filesystem、`noncopyable`、`circular_buffer`）、`utils/endian_t.h`、`time/duration_t.h`、`log/logger_t.h`（spdlog/fmt）、`adapters/oes/ini_file.hpp` 及若干调用点内联实现。详见 [include/ploutus/README.md](../../include/ploutus/README.md)。
+
+构建产物关系：
+
+| 产物 | 说明 |
+|------|------|
+| **`ploutus_core`** | CMake 目标；`OUTPUT_NAME` 为 **`ploutus`**，归档为 **`libs/libploutus.a`** |
+| **`libc_mod.so`** | 在 `src/python/` 中由 `c_mod` 目标链接 `libploutus.a`、适配器 `.a`、中间件等，输出到 **`build/ploutus/libc_mod.so`** |
+| **生成头 / pb2** | Protobuf C++ 头在 build 树；Python `*_pb2.py` 在 `build/ploutus/protobuf/` |
+
+---
+
+## 模块说明
+
+### `interface/`
+
+全链路 IO 抽象：
+
+| 类型 | 作用 |
+|------|------|
+| `i::sender_i` | `send(msg_t & req, shared_ptr<receptor_i> receptor)` — 发请求并在回调中收响应 |
+| `i::receptor_i` | `recv(const msg_t & resp)` — 处理下行消息 |
+| `receptor_chain_i` / `receptor_wchain_i` | 可链式转发的 receptor 包装 |
+| `serializable_i` / `serializer_i` | 序列化接口，供 db、录播等使用 |
+
+几乎所有服务（Md、Td、Signal Server、Trade Server、Replayer、Bridge）均实现或组合 `sender_i` / `receptor_i`。
+
+### `protobuf/`
+
+| 内容 | 说明 |
+|------|------|
+| `msg_t` | 消息信封：`type`（类型码）+ `buf`（payload 指针） |
+| `*.proto` | `market_data_t`、`order_t`、`signal_t`、`query_t`、`subscription_t` 等 |
+| `db_t` / `storage_t` | 与 journal 落盘相关的序列化 |
+| `order_result_op_t` | 订单结果操作辅助 |
+
+**类型码分区**（见 `protobuf/msg_t.h`）：
+
+| 区间 | 用途 | 示例 |
+|------|------|------|
+| `0x000x` | 行情 MD | `SUB_MKT`、`PUB_MKT`、`UNS_MKT` |
+| `0x100x` | 交易 TD | `PLC_ORD`、`ABT_ORD`、`ORD_STS`、`QUE_ORD` … |
+| `0x200x` | 信号 SS | `SUB_SIG`、`PUB_SIG`、`SUB_SYM` … |
+| `0x300x` | 策略 TS | 部分 TODO（`SUB_STR` 等未完全启用） |
+
+### `exchange/`
+
+行情与交易**交换层**（与具体柜台解耦的 core 逻辑）：
+
+| 组件 | 说明 |
+|------|------|
+| `md_replayer_t` | 从录播文件按时间推送 `PUB_MKT`；实现 `sender_i` |
+| `md_monitor_t` | 行情监控辅助 |
+| `td_rander_t` | 按配置选择真实 TD 或仿真 TD |
+| `td_market_t` / `td_console_t` / `td_pats_t` | 各类交易通道封装 |
+| `td_sim_i` | 仿真交易接口；bridge 回测依赖 |
+| `exchange/ftdc/` | `md_exchange_imp_t` / `td_exchange_imp_t` — 接近 CTP FTDC 语义的通用实现，**具体连柜台**在 `src/adapters/<vendor>/` |
+
+适配器中的 `md_exchange_t` / `td_exchange_t` 继承或包装上述模式，把厂商回调转成 `msg_t` 推入 receptor 链。
+
+### `signal/`
+
+**Signal Server（信号服务，`signal_server_t`）**：订阅行情、计算因子、推送 `signal_t`。
+
+| 组件 | 说明 |
+|------|------|
+| `signal_server_t` | 实现 `sender_i`；处理 `SUB_SIG` / `PUB_SIG` 等 |
+| `calc_t` / `map_reducer_t` / `merger_t` | 计算与合并、多订阅去重 |
+| `cacher_t` / `pinger_t` | 缓存与心跳 |
+| `algorithm_factory_t` | 按配置实例化算法 |
+| `algorithm/*_t` | 具体因子（如 `bv_t`、`rel_t`、`ret_t`、`vi_t` …） |
+
+Python 侧：`mkt.Ss(md)` 封装对应 C++ 对象。
+
+架构、数据流、`signals.conf` 与 `SUB_SIG` 本地/远程语义见 **[signal/README.md](signal/README.md)**；12 种 `var` 算法详见 **[algorithm/README.md](signal/algorithm/README.md)**。
+
+### `trade/`
+
+**Trade Server（交易服务，`trade_server_t`）**：接 TD、统一下单/撤单/查询、策略注册与风控协作。
+
+| 组件 | 说明 |
+|------|------|
+| `trade_server_t` | 同时实现 `sender_i` 与 `receptor_i`；单测 [`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp) |
+| `strategy_manager_t` | 策略与订单管理链 |
+| `order_manage_t` / `position_manage_t` | 订单表、持仓 |
+| `self_trade_checker_t` | 自成交检查 |
+| `self_trader_t` / `order_handler_i` | 自成交与订单处理扩展点 |
+
+Python 侧：`mkt.Ts(td)`；策略通过 `register_strategy` 挂载 `receptor_i`。
+
+### `pricer/`
+
+消费行情/信号并驱动策略或工具类（名称来自历史「定价/策略」层，不仅限于报价）。**层总览**见 **[pricer/README.md](pricer/README.md)**；Strategy 执行细节见 **[pricer/strategy/README.md](pricer/strategy/README.md)**。
+
+| 组件 | 说明 |
+|------|------|
+| `tick_t` / `bar_t` | Tick / Bar 结构 |
+| `tick_dumper_t` / `query_dumper_t` | Tick、查询结果落盘 |
+| `cond_trader_t` | 条件单 |
+| `callback_pricer_t` / `callback_market_t` / `callback_trader_t` | 回调式 Pricer 基类（Python `PricerX` 可继承） |
+| `broker_t` | 经纪通道辅助（FIX `NewOrderSingle` / `ExecutionReport`；**源码在树内，未编入 `ploutus_core`**） |
+| `pricer/strategy/regression_t` | 团队主策略：多子逻辑文件（`*_logic.cpp`、`*_init.cpp`）；架构见 **[strategy/README.md](pricer/strategy/README.md)** |
+| `order_handler_t` / `position_monitor_t` / `losswin_handler_t` | 下单、持仓监控、止盈止损链 |
+| `signal_dumper_t` / `model_dumper_t` | 信号与模型 dump |
+
+Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
+
+### `bridge/`
+
+在**仿真 TD + 录播行情**上驱动 `regression_t`，用于回测统计（PnL、成交笔数等），区别于仅用 `MdReplayer` 存 tick。
+
+| 类型 | 说明 |
+|------|------|
+| `bridge_t` | 抽象：添加策略、`run()`、查询 PnL/成交统计 |
+| `bridge_marketdata_t` | 行情注入 |
+| `regression_t` / `regression_fast_t` / `regressionv3_t` | 不同回测实现变体 |
+
+架构与消息流见 **[bridge/README.md](bridge/README.md)**。Python：[`src/python/scripts/backtest.py`](../python/scripts/backtest.py)。
+
+### `db/`
+
+持久化抽象：
+
+| 类型 | 说明 |
+|------|------|
+| `db_i` | 按合约名管理 `storage_i` |
+| `storage_i` / `journal_i` / `entry_i` | 存储与日志条目接口 |
+| `db/filesys/*` | `FileSysDb`、文件 journal 实现（示例 `replay.py` 常用） |
+
+未 symlink 到 `include/ploutus/`，但 Python `db.FileSysDb` 通过 `libc_mod` 暴露。
+
+### `time/`
+
+交易日历、交易时段、时钟与区间：`clock_time_t`、`calendar_time_t`、`trading_hours_t`、`duration_t` 等。回测、策略初始化与「是否交易时段」判断依赖此模块。
+
+### `conf/`
+
+`conf_t`：加载与访问运行配置（与 `utils/conf_parser_t` 等配合）。示例配置见 `src/examples/python/*.conf`、`ploutus.json`。
+
+### `log/`
+
+`logger_t`：对 **spdlog 1.15** 的封装（异步线程池 + `spdlog/fmt` 格式化，含枚举 formatter）。Python `ploutus.log` 对应 C++ 侧绑定。
+
+### `utils/`
+
+横切工具与解析器：
+
+| 类别 | 代表类型 |
+|------|----------|
+| 配置解析 | `conf_parser_t`、`strategy_parser_t`、`signal_parser_t`、`risk_parser_t`、`symbol_parser_t` |
+| 序列化 | `line_serializer_t`、`date_serializer_t`、`stream_serializer_t` |
+| 数据分析 | `data_analyzer_t`（bridge / 回测统计） |
+| 并发 | `lf_thread_pool.h`（`boost::circular_buffer`）、`dist_thread_pool.h` |
+| 字节序 | `endian_t.h`（项目内实现，替代原 compat endian） |
+| 其他 | `csv_t`（内联 tokenizer）、`closure_t`、`obj_pool.h`、`container_monitor.h` |
+
+### `os/`
+
+内部 OS 封装：`timer_i`、`string_s`、`fstream.h`。供 exchange、db 等使用，**非**公共稳定 API。
+
+### `fix/`
+
+轻量 **FIX 4.x 风格消息类型**（仅头文件，命名空间 `ploutus::fix`）：
+
+| 路径 | 说明 |
+|------|------|
+| `message_i.h` | 消息基类：`msg_type()` |
+| `types/fix_types.h` 等 | `side_t`、`ord_type_t`、`exec_type_t` 等枚举与标量包装 |
+| `component/instrument_t.h`、`order_qty_data_t.h` | 合约与数量组件 |
+| `single_general_order_handling/new_order_single_t.h` | MsgType=D，供 `broker_t::open` / `close` |
+| `single_general_order_handling/execution_report_t.h` | MsgType=8，供 `broker_t::recv` |
+| `market_data/market_data_request_t.h` | MsgType=V；[`tests/fix/market_data_request_test.cpp`](../../tests/fix/market_data_request_test.cpp)（`[fix][market_data]`） |
+| `market_data/market_data_snapshot_full_refresh_t.h` | MsgType=W，FIX 全量行情快照 |
+| `component/md_req_grp_t.h`、`instrmt_md_req_grp_t.h` | MarketDataRequest 重复组组件 |
+
+**未 symlink 到 `include/ploutus/`**；core 内部以 `#include "fix/..."` 引用。当前 **`broker_t.cpp` 不在 `CMakeLists.txt`**，默认构建不会链接 FIX 路径；主生产链路仍使用 Protobuf `msg_t` + Trade Server。
+
+### 未编入 `ploutus_core` 的源码
+
+以下 `.cpp` 存在于 `src/core/` 但 **不在** [`CMakeLists.txt`](CMakeLists.txt) 的 `ploutus_core` 源列表中，默认全量构建**不会**编译进 `libploutus.a`：
+
+| 文件 | 说明 |
+|------|------|
+| `pricer/broker_t.cpp` | FIX 下单辅助（`NewOrderSingle` / `ExecutionReport`）；依赖 `fix/single_general_order_handling/*`；**刻意不编入**默认构建，主链路仍走 Protobuf `msg_t` + Trade Server |
+
+`logger_t` 文件落盘行为见 [`tests/core/logger_test.cpp`](../../tests/core/logger_test.cpp)（`ploutus_ut`，标签 `[logger]`）。
+
+---
+
+## 消息流：`msg_t` 与 sender / receptor
+
+典型路径：**策略或上层服务** 构造 `msg_t`（设置 `type` 与序列化后的 `buf`），调用下层 `sender_i::send`；下层异步或同步处理后，对传入的 `receptor_i` 调用 `recv` 回传响应（如 `ACK_MKT`、`PUB_MKT`、`ORD_STS`）。本地订阅、`pinger_t` 脉冲、tick 到策略的逐步说明见 [docs/SENDER_RECEPTOR.md](../../docs/SENDER_RECEPTOR.md)。
+
+```mermaid
+sequenceDiagram
+    participant Strat as Strategy / Pricer
+    participant Ts as Trade Server（trade_server_t）
+    participant Td as td_exchange (adapter)
+    participant Ss as Signal Server（signal_server_t）
+    participant Md as md_exchange / MdReplayer
+
+    Strat->>Ts: send(PLC_ORD, receptor)
+    Ts->>Ts: order_manage / risk
+    Ts->>Td: send(PLC_ORD, Ts as receptor)
+    Td-->>Ts: recv(ORD_STS)
+    Ts-->>Strat: recv(ORD_STS)
+
+    Strat->>Ss: send(SUB_SIG, receptor)
+    Ss->>Md: send(SUB_MKT, Ss internal receptor)
+    Md-->>Ss: recv(PUB_MKT)
+    Ss->>Ss: calc / merge algorithms
+    Ss-->>Strat: recv(PUB_SIG)
+```
+
+行情-only 回放（无 Trade Server）时，链路简化为：`MdReplayer.send(SUB_MKT)` → `PUB_MKT` → `TickDumper` 的 receptor。
+
+---
+
+## 与 `src/adapters/`、`src/python/` 的关系
+
+| 目录 | 关系 |
+|------|------|
+| **`src/adapters/<vendor>/`** | 实现连接具体柜台的 `md_exchange_t` / `td_exchange_t`（或包装 `exchange/ftdc`）。编译为 `libctp.a` 等，**链接进 `libc_mod.so`**。core **不**包含厂商 SDK 头文件路径。 |
+| **`src/middleware/`** | ZMQ / AMQP 行情服务，转发 `msg_t` 形态行情；可选链接。 |
+| **`src/python/scripts/`** | `mkt.py`（Md/Td/Ss/Ts）、`prc.py`（Strategy/PricerX）、`db.py`、`c_mod.py`（加载 `libc_mod.so`）。构建时复制到 `build/ploutus/`。 |
+| **`include/ploutus/`** | 稳定头的 symlink 源；改 core 公共 API 后需 `scripts/create-include-symlinks.sh`。 |
+
+原则：**改柜台行为 → adapters**；**改业务语义、消息、Signal Server/Trade Server、策略 → core**；**改启动脚本、运维 → src/python/scripts 或 examples**。
+
+---
+
+## 构建说明
+
+`src/core/CMakeLists.txt` 定义 `ploutus_core` 静态库（`libs/libploutus.a`）、Protobuf 生成与 Python `*_pb2.py` 目标。**编译命令与脚本**见 **[scripts/README.md](../../scripts/README.md)**（权威）；验证产物：
+
+```bash
+ls -la libs/libploutus.a build/ploutus/libc_mod.so
+bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
+```
+
+`ploutus_core` 依赖：Threads、protobuf、spdlog、Boost.Filesystem、可选 jsoncpp。
+
+---
+
+## 推荐学习路径
+
+按由浅入深阅读（详见 [`docs/LEARNING.md`](../../docs/LEARNING.md)）：
+
+| 阶段 | 建议 |
+|------|------|
+| 概念 | [SENDER_RECEPTOR.md](../../docs/SENDER_RECEPTOR.md) → `protobuf/msg_t.h` → `interface/sender_i.h` / `receptor_i.h` → `exchange/md_replayer_t.h` |
+| 服务 | `signal/signal_server_t.h` → `trade/trade_server_t.h` |
+| 策略 | [pricer/strategy/README.md](pricer/strategy/README.md) → `regression_t.h` + `utils/*_parser_t.h` |
+| 回测 | `bridge/bridge_t.h` + Python `backtest.py` |
+| 动手 | [`src/examples/README.md`](../examples/README.md)：`replay.py` → `trade_server.py` → `test_pricerx.py` |
+
+命名约定：[`docs/NAMING.md`](../../docs/NAMING.md)（`*_t` 类型、`*_i` 接口、`#include <ploutus/...>`）。
+
+---
+
+## 相关文档
+
+| 文档 | 内容 |
+|------|------|
+| [pricer/README.md](pricer/README.md) | Pricer 层：目录、Signal Server/Trade Server 连接、工具类与 demo 索引 |
+| [pricer/strategy/README.md](pricer/strategy/README.md) | Strategy 执行层：`regression_t`、`pricer_type`、配置与测试 |
+| [signal/README.md](signal/README.md) | Signal Server 架构、`signals.conf`、`SUB_SIG` |
+| [signal/algorithm/README.md](signal/algorithm/README.md) | 12 种因子 `var` 算法（`bv`/`tv`/`rel` 等） |
+| [CONFIG.md](../../docs/CONFIG.md) | 四类 JSON 配置（signals / symbol / strategy / risk） |
+| [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) | Trade Server：下单、id 映射、init_query |
+| [SENDER_RECEPTOR.md](../../docs/SENDER_RECEPTOR.md) | sender/receptor 模型、本地订阅、tick 全链路 |
+| [PROTOBUF.md](../../docs/PROTOBUF.md) | `msg_t` 类型码与 protobuf payload |
+| [LEARNING.md](../../docs/LEARNING.md) | 分阶段学习指南（环境、架构、示例、单测） |
+| [examples/README.md](../examples/README.md) | Python 示例索引与覆盖度 |
+| [include/ploutus/README.md](../../include/ploutus/README.md) | 公共头 symlink 与 API 策略 |
+| [NAMING.md](../../docs/NAMING.md) | 命名与 include 规范 |
+| [CONTRIBUTING.md](../../docs/CONTRIBUTING.md) | 构建选项、单测、`build-ut` |
+| [tests/README.md](../tests/README.md) | **单测说明（入口）**：`build-ut`、约 50 例、`[regression]`/`[bridge]`/`[trade_server]` 标签 |
+| [VENDOR_SDK.md](../../docs/VENDOR_SDK.md) | 柜台 SDK 路径与 CMake 跳过行为 |
+| [ADAPTERS_UPGRADE.md](../../docs/ADAPTERS_UPGRADE.md) | 适配器升级流程 |
+| [AMQP.md](../../docs/AMQP.md) | AMQP 行情分发 |
+| [ZMQ.md](../../docs/ZMQ.md) | ZeroMQ 行情分发 |
+| [TROUBLESHOOTING.md](../../docs/TROUBLESHOOTING.md) | 常见错误与排错 |
+| [scripts/README.md](../../scripts/README.md) | 构建/运行脚本 |
+| [PYTHON_MIGRATION.md](../../docs/PYTHON_MIGRATION.md) | Python 3 迁移（规划） |
+| 根目录 [README.md](../../README.md) | 项目总览、目录表、CI |
+
+单测：详见 **[tests/README.md](../tests/README.md)**（`build-ut`、`ploutus_ut`、Catch2 标签）；学习路径见 [LEARNING.md](../../docs/LEARNING.md) Phase 8。

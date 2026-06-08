@@ -1,0 +1,58 @@
+# --- Repo-root static libs (ploutus CMAKE_ARCHIVE_OUTPUT_DIRECTORY) ---
+/libs/*.a
+/libs/**
+!/libs/README.md
+
+# --- CMake / build (out-of-tree) ---
+/build/
+/build-*/
+/build-thirdparty-vendor/
+/build-thirdparty-verify/
+/build-adapters-verify/
+**/CMakeFiles/
+**/CMakeCache.txt
+**/cmake_install.cmake
+**/Makefile
+**/compile_commands.json
+**/*.stamp
+**/install_manifest.txt
+**/Testing/
+
+# --- Fetched third-party sources (see thirdparty/fetch-vendor.sh) ---
+/thirdparty/.fetch/
+/thirdparty/jsoncpp-*/
+/thirdparty/zeromq-*/
+/thirdparty/protobuf-*/
+/thirdparty/rabbitmq-c-*/
+/thirdparty/spdlog-*/
+/thirdparty/catch-*/
+
+# --- Ad-hoc thirdparty CMake build dirs ---
+/thirdparty/jsoncpp-*/build/
+/thirdparty/spdlog-*/build/
+/thirdparty/zeromq-*/build/
+/thirdparty/rabbitmq-c-*/build/
+/thirdparty/protobuf-*/build/
+
+# --- Editor / OS ---
+*.swp
+*~
+.DS_Store
+.idea/
+.vscode/
+
+# --- Python ---
+*.pyc
+__pycache__/
+*.egg-info/
+dist/
+*.egg
+
+# --- Example replay artifacts (not in repo) ---
+/src/examples/python/result*.txt
+/src/examples/python/replayed_futures/*
+!/src/examples/python/replayed_futures/.gitkeep
+
+# --- Logs / temp ---
+*.log
+/tmp/
