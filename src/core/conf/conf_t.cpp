@@ -18,8 +18,9 @@ std::map<std::string, std::shared_ptr<conf_t>> conf_t::_name2conf;
 bool conf_t::reset(const std::string& name, const std::wstring& file)
 {
     std::unique_lock<std::mutex> lock(_mutex);
-    std::shared_ptr<conf_t> conf(new conf_t(file));
     bool overwritten = false;
+    std::shared_ptr<conf_t> conf(new conf_t(file));
+
     if (_name2conf.find(name) != _name2conf.end())
     {
         PLOUTUS_LOGW("Configuration of {} is overwritten", name);
@@ -33,6 +34,7 @@ bool conf_t::merge(const std::string& name, const std::wstring& file)
 {
     std::unique_lock<std::mutex> lock(_mutex);
     std::shared_ptr<conf_t> conf(new conf_t(file));
+
     if (_name2conf.find(name) != _name2conf.end())
     {
         _name2conf[name] = conf;

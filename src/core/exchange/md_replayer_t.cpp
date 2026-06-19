@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_replayer_t 实现 — 从 journal 文件顺序回放 PUB_MKT，供离线回测/回归。
+ *
+ * 链路：Ss SUB_MKT → send 入队 subs_ → process_subs ACK_MKT
+ *   → register_receptor → replay 循环读二进制 market_data_t 推送 PUB_MKT。
  */
 
 #include "md_replayer_t.h"
@@ -28,6 +33,7 @@ md_replayer_t::~md_replayer_t()
 {
 }
 
+/** SUB_MKT/UNS_MKT：订阅/退订入队，由 process_subs 批量 ACK 并注册 receptor。 */
 void md_replayer_t::send(msg_t& msg, std::shared_ptr<receptor_i> receptor)
 {
     assert(msg.type == msg_t::SUB_MKT || msg.type == msg_t::UNS_MKT);

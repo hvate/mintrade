@@ -3,17 +3,21 @@
 
 package ploutus.protobuf;
 
-message place_order_t {
+message place_order_t 
+{
   required fixed64 timestamp = 1;
   required string contract = 2;
   required double price = 3;
   required sfixed64 volume = 4;
-  enum time_condition_t {
+
+  enum time_condition_t 
+  {
     IOC = 0;
     GFD = 1;
   }
   optional time_condition_t time_condition = 5;
-  enum direction_t {
+  enum direction_t 
+  {
     OPEN = 0;
     CLOSE = 1;
     CLOSE_TODAY = 2;
@@ -22,25 +26,29 @@ message place_order_t {
   }
   optional direction_t direction = 6 [default = OPEN];
   optional bool market_order = 7 [default = false];
-  enum operation_type_t {
+  enum operation_type_t 
+  {
     NORMAL=0;
     ETF = 1;
   }
-  optional operation_type_t operation_type=8[default=NORMAL];
-  optional int32 logical_id=9 [default = -1]; // id assigned by strategy
+  optional operation_type_t operation_type = 8 [default=NORMAL];
+  optional int32 logical_id = 9 [default = -1]; // id assigned by strategy
 }
 
-message batch_place_order_t {
+message batch_place_order_t 
+{
     required fixed64 order_count = 1;
     repeated place_order_t order_list = 2;
 }
 
-message cancel_order_t {
+message cancel_order_t 
+{
   required fixed64 local_id = 1;
   optional string exchange_id = 2 [default = ''];
 }
 
-message order_result_t {
+message order_result_t 
+{
   required fixed64 local_id = 1;
   optional fixed64 timestamp = 2;
   required string contract = 3;
@@ -78,7 +86,8 @@ message order_result_t {
   optional int32 logical_id = 19;
 }
 
-message money_transfer_t {
+message money_transfer_t 
+{
   required string currency = 1;
   required string account = 2;
   required double amount = 3;

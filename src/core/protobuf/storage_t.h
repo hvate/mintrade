@@ -32,6 +32,7 @@ namespace ploutus
             }
 
             ~storage_t() { }
+
             template<typename T>
             void append(const T& update)
             {

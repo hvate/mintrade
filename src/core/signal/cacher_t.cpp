@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * cacher_t 实现 — ACK_SIG/ACK_MKT 将 protobuf 转为原生结构体，PUB_* 刷新 value/time 后转发。
  */
 
 #include "cacher_t.h"

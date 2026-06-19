@@ -1,6 +1,10 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t INTRADAY_VOLUME 参数 — init_intraday_volume_param。
+ *
+ * volume_thresholds 与 checkpoints 一一对应（各 5 项）、stops_sizes 止盈止损档位、terminate。
  */
 
 #include "regression_t.h"

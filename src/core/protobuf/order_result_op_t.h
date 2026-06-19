@@ -12,7 +12,7 @@ namespace ploutus
 {
     namespace protobuf
     {
-        class order_result_op_t: public order_result_t
+        class order_result_op_t : public order_result_t
         {
             public:
                 order_result_op_t() = default;
@@ -21,9 +21,9 @@ namespace ploutus
                 ~order_result_op_t() = default;
 
                 void init(const place_order_t& order, uint64_t local_id = 0, uint64_t timestamp = 0, const std::string& exchange_id = "");
-                void update(double price, int64_t volume);
-                void cancel(int64_t volume);
                 void force_done();
+                void cancel(int64_t volume);
+                void update(double price, int64_t volume);
 
             private:
                 void update_trade_status(void);

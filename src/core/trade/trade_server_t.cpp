@@ -1,6 +1,12 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * trade_server_t（Ts）实现 — 策略下单/撤单与 Td 之间的 local_id 映射与风控链。
+ *
+ * 链路：策略 PLC_ORD → register_strategy 对应 receptor
+ *   → strategy_manager → self_trade_checker → order_manage → position_manage → Td
+ *   → ORD_STS 沿原路返回（策略 local_id ↔ Ts/Td id，见 TRADE_SERVER.md）。
  */
 
 #include "order_manage_t.h"
@@ -18,6 +24,7 @@ using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using ploutus::time::calendar_time_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::query_order_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::query_position_t;
@@ -106,16 +113,21 @@ void trade_server_t::init_query()
     PLOUTUS_LOGI("{} init_query send msg=QUE_ORD kind=POSITION", _LOG);
     auto query = protobuf::query_order_t();
     query.set_contract("");
-    query.set_kind(protobuf::query_order_t::POSITION);
+    query.set_kind(query_order_t::POSITION);
     msg_t msg = {msg_t::QUE_ORD, &query};
     td_->send(msg, shared_from_this());
+
     sleep_for(seconds(1));
     PLOUTUS_LOGI("{} init_query send msg=QUE_ORD kind=CUSTOMERCAPITAL", _LOG);
-    query.set_kind(protobuf::query_order_t::CUSTOMERCAPITAL);
+    query.set_kind(query_order_t::CUSTOMERCAPITAL);
     msg = {msg_t::QUE_ORD, &query};
     td_->send(msg, shared_from_this());
 }
 
+/**
+ * 策略侧消息入口：PLC_ORD 分配纳秒 local_id 并过 sm_ 风控链；
+ * ABT_ORD 映射 strategy_local_id → td_local_id；ORD_STS 从 Td 回传后路由至策略 receptor。
+ */
 void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> receptor)
 {
     if (msg.type == protobuf::msg_t::ABT_ORD)
@@ -124,7 +136,7 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
         const auto strat_local_id = cancel.local_id();
         cancel.set_local_id(rget_id(cancel.local_id()));
         PLOUTUS_LOGI("{} send msg=ABT_ORD strategy_local_id={} td_local_id={} exchange_id={}",
-                       _LOG, strat_local_id, cancel.local_id(), cancel.exchange_id());
+            _LOG, strat_local_id, cancel.local_id(), cancel.exchange_id());
         msg_t msg = {msg_t::ABT_ORD, &cancel};
         td_->send(msg, shared_from_this());
     }
@@ -136,19 +148,18 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
     else if (msg.type == protobuf::msg_t::PLC_ORD)
     {
         auto now = _id = calendar_time_t::local_time().nano_since_epoch();
-        auto & order_result = static_cast<order_result_op_t&>(get_result(_id));
-        auto & place_order = *static_cast<place_order_t*>(msg.buf);
+        auto& order_result = static_cast<order_result_op_t&>(get_result(_id));
+        auto& place_order = *static_cast<place_order_t*>(msg.buf);
         order_result.init(place_order, _id, now);
         sm_->add(_id, receptor);
         PLOUTUS_LOGI("{} send msg=PLC_ORD local_id={} contract={} volume={} price={} direction={} time_condition={}",
-                       _LOG, _id, place_order.contract(), place_order.volume(), place_order.price(),
-                       place_order.direction(), place_order.time_condition());
+            _LOG, _id, place_order.contract(), place_order.volume(), place_order.price(), place_order.direction(), place_order.time_condition());
+
         if (!sm_->place_order(place_order, order_result))
         {
             assert(order_result.done());
             assert(order_result.reason() != order_result_t::NO_ERROR);
-            PLOUTUS_LOGW("{} place rejected local_id={} contract={} reason={}",
-                           _LOG, _id, place_order.contract(), order_result.reason());
+            PLOUTUS_LOGW("{} place rejected local_id={} contract={} reason={}", _LOG, _id, place_order.contract(), order_result.reason());
             receptor->recv(msg_t{msg_t::ORD_STS, &order_result});
             del_result(_id);
             return;
@@ -162,6 +173,7 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
         auto now = calendar_time_t::local_time().nano_since_epoch();
         auto& batch = *static_cast<batch_place_order_t*>(msg.buf);
         _pending_new_ids.clear();
+
         int accepted = 0;
         for (int i = 0; i < batch.order_list_size(); ++i)
         {
@@ -210,15 +222,13 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
 
 void trade_server_t::recv(const protobuf::msg_t& msg)
 {
-    //assert(msg.type == protobuf::msg_t::ORD_STS);
     if (msg.type == protobuf::msg_t::ORD_STS)
     {
-        auto & from_result = *static_cast<const order_result_t*>(msg.buf);
-
+        auto& from_result = *static_cast<const order_result_t*>(msg.buf);
         auto from_id = from_result.local_id();
         PLOUTUS_LOGI("{} recv msg=ORD_STS td_local_id={} status={} contract={} done={}",
-                       _LOG, from_id, order_status_name(from_result.status()),
-                       from_result.contract(), from_result.done());
+            _LOG, from_id, order_status_name(from_result.status()), from_result.contract(), from_result.done());
+
         if (from_result.status() == order_result_t::NEW)
         {
             uint64_t to_id = _id;
@@ -231,15 +241,16 @@ void trade_server_t::recv(const protobuf::msg_t& msg)
             PLOUTUS_LOGI("{} map_id td_local_id={} strategy_local_id={}", _LOG, from_id, to_id);
             return;
         }
+
         if (!know_id(from_id))
         {
             PLOUTUS_LOGW("{} recv msg=ORD_STS unknown td_local_id={} status={} contract={}",
-                           _LOG, from_id, order_status_name(from_result.status()), from_result.contract());
+                _LOG, from_id, order_status_name(from_result.status()), from_result.contract());
             return;
         }
         auto id = get_id(from_id);
         PLOUTUS_LOGD("{} ord_id_map td_local_id={} strategy_local_id={}", _LOG, from_id, id);
-        auto & order_result = get_result(id);
+        auto& order_result = get_result(id);
         double avg_filled_px = order_result.avg_filled_px();
         order_result = from_result;
         order_result.set_local_id(id);
@@ -248,6 +259,7 @@ void trade_server_t::recv(const protobuf::msg_t& msg)
         // we need to load old value
         order_result.set_avg_filled_px(avg_filled_px);
         sm_->on_result(order_result);
+
         if (order_result.done())
         {
             PLOUTUS_LOGI("{} order done strategy_local_id={} status={} contract={}",
@@ -265,6 +277,11 @@ void trade_server_t::recv(const protobuf::msg_t& msg)
             return;
         }
         auto& position = *static_cast<const query_position_t*>(msg.buf);
+        if (position.has_succeed() && !position.succeed())
+        {
+            PLOUTUS_LOGE("{} recv msg=POS_STS query failed", _LOG);
+            return;
+        }
         PLOUTUS_LOGI("{} recv msg=POS_STS entries={}", _LOG, position.info_size());
         sm_->on_position(position);
     }
@@ -277,6 +294,11 @@ void trade_server_t::recv(const protobuf::msg_t& msg)
             return;
         }
         auto& capital = *static_cast<const query_customercapital_t*>(msg.buf);
+        if (capital.has_succeed() && !capital.succeed())
+        {
+            PLOUTUS_LOGE("{} recv msg=CUSCAP_STS query failed", _LOG);
+            return;
+        }
         PLOUTUS_LOGI("{} recv msg=CUSCAP_STS", _LOG);
         sm_->on_capital(capital);
     }
@@ -352,5 +374,4 @@ void trade_server_t::reset_margin(long diff)
 {
     pm_->reset_margin(diff);
 }
-
 

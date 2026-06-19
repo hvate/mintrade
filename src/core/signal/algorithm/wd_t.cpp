@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * wd_t 实现 — 价格与量加权盘口均价的偏离经 mode 聚合。
  */
 
 #include "wd_t.h"
@@ -9,6 +11,7 @@
 using ploutus::protobuf::market_data_t;
 using namespace ploutus::signal::algorithm;
 
+/** 每 tick：加权 depth（wd）中间量入 datum_。 */
 void wd_t::process(const market_data_t& md)
 {
     if (!protobuf::is_valid(md))
@@ -23,6 +26,7 @@ void wd_t::process(const market_data_t& md)
     datum_.add(data);
 }
 
+/** 加权 depth 窗口 post 输出。 */
 double wd_t::get_val()
 {
     if (datum_.empty())

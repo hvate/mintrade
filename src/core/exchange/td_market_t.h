@@ -1,6 +1,10 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_market_t — 盘口撮合仿真：PUB_MKT 到达时 process_orders 按 bid/ask 与 slippage 撮合挂单队列。
+ *
+ * 回测默认 Td；IOC/GFD 在 process_orders 中与最新行情价量匹配，回报 NEW/ACCEPT/FILLED/CANCEL。
  */
 
 #ifndef __PLOUTUS_EXCHANGE_TD_MARKET_T__
@@ -38,16 +42,16 @@ namespace ploutus
         private:
             struct order_t
             {
-                double ticksize;
-                double price;
-                int64_t volume;
-                protobuf::order_result_t result;
-                std::shared_ptr<i::receptor_i> receptor;
+                double ticksize;                              // 合约 tick；撮合价位对齐
+                double price;                                 // 委托限价
+                int64_t volume;                               // 剩余量（手）
+                protobuf::order_result_t result;              // 回报模板；local_id 由 Ts 侧填写
+                std::shared_ptr<i::receptor_i> receptor;      // ORD_STS 回调目标（trade_server_t）
             };
 
-            double slippage_in_tick_;
-            std::map<std::string, double> ticksize_map_;
-            std::queue<std::shared_ptr<order_t>> orders_;
+            double slippage_in_tick_;                         // 撮合滑点（tick 数）；买加卖减
+            std::map<std::string, double> ticksize_map_;      // 合约 → tick；首次下单时缓存
+            std::queue<std::shared_ptr<order_t>> orders_;     // 在途挂单 FIFO；process_orders 逐 tick 撮合
         };
     }
 }

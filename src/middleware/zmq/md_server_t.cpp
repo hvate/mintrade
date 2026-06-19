@@ -1,10 +1,14 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_server_t 实现 — PULL 订阅转发 + PUB 行情扇出。
  */
 #include "md_server_t.h"
 #include "channel_t.h"
 #include <ploutus/log/logger_t.h>
+
+#include <exception>
 #include <protobuf/market_data_t.pb.h>
 #include <protobuf/subscription_t.pb.h>
 
@@ -22,6 +26,10 @@ using proto_msg_t = ploutus::protobuf::msg_t;
 class md_server_t::server_imp_t
 {
 private:
+    /**
+     * 实现 receptor_i：接收本地 exchange 的 ACK_MKT/PUB_MKT，转成 ZMQ 帧广播。
+     * mutex_ 保护 publisher_ 发送（exchange 回调可能与 PULL 线程并发）。
+     */
     class fanout_t final : public receptor_i
     {
     public:
@@ -58,6 +66,10 @@ private:
         channel_t publisher_;
     };
 
+    /**
+     * PULL 服务端：收 SUBSCRIBE_REQ，首次见到的合约向 exchange 注册 fanout_。
+     * fanout_instrs_ 去重，避免重复 SUB_MKT。
+     */
     class puller_t final : public channel_t
     {
     public:
@@ -90,9 +102,9 @@ private:
         }
 
     private:
-        std::set<std::string> fanout_instrs_;
-        std::shared_ptr<fanout_t> fanout_;
-        std::shared_ptr<sender_i> exchange_;
+        std::set<std::string> fanout_instrs_;       // 已向 exchange 订阅的合约名，puller 写、on_recv 读
+        std::shared_ptr<fanout_t> fanout_;          // exchange 回调目标，同时充当 ZMQ 发布桥
+        std::shared_ptr<sender_i> exchange_;        // 本地行情源（replayer/CTP 等）
     };
 
 public:
@@ -104,6 +116,14 @@ public:
 private:
     puller_t puller_;
 };
+
+void md_server_t::send(proto_msg_t& req, std::shared_ptr<receptor_i> receptor)
+{
+    (void)req;
+    (void)receptor;
+    PLOUTUS_LOGE("zmq::md_server_t::send: must not call; subscriptions are driven by ZMQ PULL");
+    std::terminate();
+}
 
 md_server_t::md_server_t(const std::string& svr_addr, const std::string& pub_addr, std::shared_ptr<sender_i> exchange)
     : impl_(new server_imp_t(svr_addr, pub_addr, exchange))

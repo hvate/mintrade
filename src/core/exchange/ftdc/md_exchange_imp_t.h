@@ -1,6 +1,10 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_imp_t — CTP/FTDC 行情 SPI 模板：深度快照 → protobuf market_data_t → md_monitor 分发。
+ *
+ * md_traits 将 CTP 字段映射为 contract/bid/ask/成交量等；线程池异步 push 至各 SUB_SYM receptor。
  */
 #ifndef __PLOUTUS_EXCHANGE_FTDC_MD_EXCHANGE_IMP_T__
 #define __PLOUTUS_EXCHANGE_FTDC_MD_EXCHANGE_IMP_T__
@@ -19,11 +23,13 @@
 #include <set>
 #include <mutex>
 #include <atomic>
+#include <chrono>
 #include <vector>
 #include <thread>
 #include <cassert>
 #include <sstream>
 #include <iomanip>
+#include <stdexcept>
 #include <functional>
 #include <condition_variable>
 
@@ -148,29 +154,29 @@ namespace ploutus
                     void operator() (market_data_t& to, const md_data_field_t& from, uint64_t nano_since_epoch)
                     {
                         to_core_market_data_t<md_data_field_t>::operator()(to, from, nano_since_epoch);
-                        auto bid1 = to.bid_size() >1 ? to.mutable_bid(1) : to.add_bid();
-                        auto ask1 = to.ask_size() >1 ? to.mutable_ask(1) : to.add_ask();
+                        auto bid1 = to.bid_size() > 1 ? to.mutable_bid(1) : to.add_bid();
+                        auto ask1 = to.ask_size() > 1 ? to.mutable_ask(1) : to.add_ask();
                         bid1->set_price(from.BidPrice[1]);
                         bid1->set_volume(from.BidVolume[1]);
                         ask1->set_price(from.AskPrice[1]);
                         ask1->set_volume(from.AskVolume[1]);
 
-                        auto bid2 = to.bid_size() >2 ? to.mutable_bid(2) : to.add_bid();
-                        auto ask2 = to.ask_size() >2 ? to.mutable_ask(2) : to.add_ask();
+                        auto bid2 = to.bid_size() > 2 ? to.mutable_bid(2) : to.add_bid();
+                        auto ask2 = to.ask_size() > 2 ? to.mutable_ask(2) : to.add_ask();
                         bid2->set_price(from.BidPrice[2]);
                         bid2->set_volume(from.BidVolume[2]);
                         ask2->set_price(from.AskPrice[2]);
                         ask2->set_volume(from.AskVolume[2]);
 
-                        auto bid3 = to.bid_size() >3 ? to.mutable_bid(3) : to.add_bid();
-                        auto ask3 = to.ask_size() >3 ? to.mutable_ask(3) : to.add_ask();
+                        auto bid3 = to.bid_size() > 3 ? to.mutable_bid(3) : to.add_bid();
+                        auto ask3 = to.ask_size() > 3 ? to.mutable_ask(3) : to.add_ask();
                         bid3->set_price(from.BidPrice[3]);
                         bid3->set_volume(from.BidVolume[3]);
                         ask3->set_price(from.AskPrice[3]);
                         ask3->set_volume(from.AskVolume[3]);
 
-                        auto bid4 = to.bid_size() >4 ? to.mutable_bid(4) : to.add_bid();
-                        auto ask4 = to.ask_size() >4 ? to.mutable_ask(4) : to.add_ask();
+                        auto bid4 = to.bid_size() > 4 ? to.mutable_bid(4) : to.add_bid();
+                        auto ask4 = to.ask_size() > 4 ? to.mutable_ask(4) : to.add_ask();
                         bid4->set_price(from.BidPrice[4]);
                         bid4->set_volume(from.BidVolume[4]);
                         ask4->set_price(from.AskPrice[4]);
@@ -232,14 +238,39 @@ namespace ploutus
             public:
                 virtual void OnRspSubMarketData(md_instr_field_t* pSpecificInstrument, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
                 {
-                    PLOUTUS_LOGI("On submarketdate isLast {}", bIsLast);
+                    PLOUTUS_LOGI("On submarketdate isLast {} requestID {}", bIsLast, nRequestID);
+                    std::unique_lock<std::recursive_mutex> lock(mutex_);
+                    if (!pSpecificInstrument)
+                    {
+                        if (pRspInfo && pRspInfo->ErrorID != 0)
+                        {
+                            subscription_result_t sub_result;
+                            sub_result.set_is_accept(false);
+                            msg_t msg = { msg_t::ACK_MKT, &sub_result };
+
+                            for (auto it = subscribing_.begin(); it != subscribing_.end(); )
+                            {
+                                sub_result.set_name(it->first);
+                                it->second->recv(msg);
+                                it = subscribing_.erase(it);
+                            }
+                            PLOUTUS_LOGE("OnRspSubMarketData: null instrument, fail all pending (ErrorID={} {})",
+                                pRspInfo ? pRspInfo->ErrorID : -1,
+                                pRspInfo ? pRspInfo->ErrorMsg : "");
+                        }
+                        else
+                        {
+                            PLOUTUS_LOGW("OnRspSubMarketData: null instrument, requestID={}", nRequestID);
+                        }
+                        return;
+                    }
+                    
                     subscription_result_t sub_result;
                     sub_result.set_name(pSpecificInstrument->InstrumentID);
                     sub_result.set_is_accept(true);
                     msg_t msg = { msg_t::ACK_MKT, &sub_result };
-                    std::unique_lock<std::recursive_mutex> lock(mutex_);
-
                     auto range = subscribing_.equal_range(pSpecificInstrument->InstrumentID);
+
                     if (pRspInfo && pRspInfo->ErrorID != 0)
                     {
                         PLOUTUS_LOGE("Subscription of {} failed: Error Code - {} Error Message - {}",
@@ -263,6 +294,7 @@ namespace ploutus
                         {
                             PLOUTUS_LOGW("Subscription of {} duplicated and discarded", pSpecificInstrument->InstrumentID);
                         }
+
                         for (auto it = range.first; it != range.second; ++it)
                         {
                             it->second->recv(msg);
@@ -274,24 +306,31 @@ namespace ploutus
 
                 virtual void OnRtnDepthMarketData(md_data_field_t* pDepthMarketData) override final
                 {
+                    if (!pDepthMarketData)
+                    {
+                        PLOUTUS_LOGW("OnRtnDepthMarketData: null pDepthMarketData");
+                        return;
+                    }
+
                     auto now = calendar_time_t::local_time().nano_since_epoch();
+                    raw_data_process(*pDepthMarketData);
                     for (auto receptor: find_receptors(pDepthMarketData->InstrumentID))
                     {
-                        raw_data_process(*pDepthMarketData);
                         thread_pool_t::notify_task(std::make_pair(std::make_pair(*pDepthMarketData, now), receptor));
                     }
                 }
-
+                
                 virtual void handle_task(std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>> context) override final
                 {
-                    static md_data_converter_t converter;
+                    auto& receptor = context.second;
                     auto& raw = context.first.first;
                     auto& now = context.first.second;
 
+                    static md_data_converter_t converter;
                     static thread_local market_data_t market_data;
+
                     converter(market_data, raw, now);
 
-                    auto& receptor = context.second;
                     msg_t msg = { msg_t::PUB_MKT, &market_data };
                     receptor->recv(msg);
                 }
@@ -302,19 +341,20 @@ namespace ploutus
                     PLOUTUS_LOGI("Server is connected - login (broker & user): {} & {}", login_.BrokerID, login_.UserID);
                     phost_->ReqUserLogin(&login_, 0);
                 }
-
+                
                 virtual void OnRspUserLogin(md_loginrsp_field_t* pRspUserLogin, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
                 {
                     std::unique_lock<std::recursive_mutex> lock(mutex_);
-                    if (pRspInfo->ErrorID == 0)
+                    const bool ok = (pRspInfo) && (pRspInfo->ErrorID == 0);
+                    cmd_success_.store(ok);
+                    login_finished_.store(true);
+
+                    if (!ok)
                     {
-                        PLOUTUS_LOGI("Loggin succeeds");
+                        PLOUTUS_LOGE("Loggin Failed: Error Code - {} Error Message - {}", 
+                            pRspInfo ? pRspInfo->ErrorID : -1, 
+                            pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
                     }
-                    else
-                    {
-                        PLOUTUS_LOGE("Loggin Failed: Error Code - {} Error Message - {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
-                    }
-                    cmd_success_ = (pRspInfo->ErrorID == 0);
                     cmd_cv_.notify_all();
                 }
 
@@ -327,9 +367,10 @@ namespace ploutus
                     std::vector<uint32_t> host_affinity = {},
                     std::vector<uint32_t> worker_affinity = {},
                     create_phost_func_t create_phost_func = &_create_phost)
-                    : cmd_success_(false),
-                      subscribe_thread_(&md_exchange_imp_t::do_subscribe_thread, this),
-                      subscribe_thread_running_(true)
+                    : ip_(ip),
+                      cmd_success_(false),
+                      login_finished_(false),
+                      subscribe_thread_running_(false)
                 {
                     host_cpus_ = do_get_host_cpu_set(host_affinity);
                     auto worker_cpus = do_get_worker_cpu_set(worker_affinity);
@@ -340,18 +381,36 @@ namespace ploutus
 
                     phost_ = create_phost_func();
                     phost_->RegisterSpi(this);
-                    PLOUTUS_LOGI("Connect to MD server: {}", ip.c_str());
-                    phost_->RegisterFront(const_cast<char *>(&ip[0]));
+                    PLOUTUS_LOGI("Connect to MD server: {}", ip_.c_str());
+                    phost_->RegisterFront(const_cast<char *>(ip_.c_str()));
                     cmd_success_ = false;
                     phost_->Init();
-                    std::unique_lock<std::recursive_mutex> lock(mutex_);
 
-                    if (!cmd_success_)
+                    std::unique_lock<std::recursive_mutex> lock(mutex_);
+                    if (!cmd_cv_.wait_for(lock, std::chrono::seconds(30), [this] { return login_finished_.load(); }))
                     {
-                        cmd_cv_.wait(lock);
+                        if (phost_) 
+                        {
+                            phost_->Release();
+                            phost_ = nullptr;
+                        }
+                        throw std::runtime_error("md_exchange_imp_t: login timeout");
                     }
 
-                    assert(cmd_success_);
+                    if (!cmd_success_.load())
+                    {
+                        PLOUTUS_LOGE("MD login failed");
+                        if (phost_) {
+                            phost_->Release();
+                            phost_ = nullptr;
+                        }
+                        throw std::runtime_error("md_exchange_imp_t: login failed");
+                    }
+                    
+                    // login success 
+                    subscribe_thread_running_ = true;
+                    subscribe_thread_= std::thread(&md_exchange_imp_t::do_subscribe_thread, this);
+
                     for (size_t i = 0; i < (threads ? threads : std::thread::hardware_concurrency()); ++i)
                     {
                         thread_pool_t::spawn(&worker_cpus);
@@ -361,8 +420,11 @@ namespace ploutus
                 ~md_exchange_imp_t()
                 {
                     subscribe_thread_running_ = false;
+                    cmd_cv_.notify_all();
                     subscribe_thread_.join();
-                    phost_->Release();
+                    if (phost_) {
+                        phost_->Release();
+                    }
                     thread_pool_t::kill_all();
                 }
 
@@ -378,7 +440,7 @@ namespace ploutus
                     }
                     else
                     {
-                        assert(false);
+                        PLOUTUS_LOGE("Unknow type: {}", msg.type);
                     }
                 }
 
@@ -392,6 +454,7 @@ namespace ploutus
                 {
                     const std::string& instrmt = subscription.name();
                     PLOUTUS_LOGD("[md_exchange_imp] subscribe contract {}", instrmt);
+
                     std::unique_lock<std::recursive_mutex> lock(mutex_);
                     if (subscribed_.find(instrmt) != subscribed_.end())
                     {
@@ -410,6 +473,7 @@ namespace ploutus
                         return;
                     }
                     to_subscribe_.insert(std::make_pair(instrmt, recptor));
+
                     if (to_subscribe_.size() >= 30)
                     {
                         cmd_cv_.notify_one();
@@ -457,7 +521,7 @@ namespace ploutus
 
                     unsubscription_result_t result;
                     result.set_is_complete(complete);
-                    msg_t msg = { msg_t::AKU_MKT, &result };
+                    msg_t msg = {msg_t::AKU_MKT, &result};
                     recptor->recv(msg);
                 }
 
@@ -541,18 +605,20 @@ namespace ploutus
                 }
 
             private:
-                md_api_t *phost_;
-                md_loginreq_field_t login_;
+                md_api_t* phost_;                          // CTP Md API 实例
+                std::string ip_;                           // 前置地址（RegisterFront 生命周期）
+                md_loginreq_field_t login_;                // 登录请求字段缓存
                 std::recursive_mutex mutex_;
-                std::atomic<bool> cmd_success_;
-                std::condition_variable_any cmd_cv_;
+                std::atomic<bool> cmd_success_;            // 同步 API 调用是否成功
+                std::atomic<bool> login_finished_;
+                std::condition_variable_any cmd_cv_;       // 等待 OnRsp* 回调唤醒
 
-                cpu_set_t host_cpus_;
-                std::thread subscribe_thread_;
-                obj_pool<market_data_t> md_pool_;
-                std::set<std::string> subscribed_;
+                cpu_set_t host_cpus_;                      // subscribe 线程 CPU 亲和
+                std::thread subscribe_thread_;             // 批量 SubscribeMarketData 后台线程
+                obj_pool<market_data_t> md_pool_;          // 行情对象池；OnRtnDepthMarketData 复用
+                std::set<std::string> subscribed_;         // 已成功订阅的合约集合
                 std::atomic<bool> subscribe_thread_running_;
-                std::multimap<std::string, std::shared_ptr<receptor_i>> to_subscribe_, subscribing_;
+                std::multimap<std::string, std::shared_ptr<receptor_i>> to_subscribe_, subscribing_;  // 待订阅/订阅中 → receptor
             };
         }
     }

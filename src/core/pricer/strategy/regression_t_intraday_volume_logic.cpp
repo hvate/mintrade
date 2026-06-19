@@ -1,6 +1,12 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t INTRADAY_VOLUME 模式 — 多 stage checkpoint 量价+持仓量触发 bracket。
+ *
+ * 链路：PUB_MKT → open/base_volume 校准 → check_points[stage] 到期
+ *   → 量>OI 增+价变方向 → losswin place_limit_order（stops_sizes 多档）。
+ * 不依赖 PUB_SIG；flat_time 后 terminate 并 STOPPED。
  */
 
 #include "regression_t.h"
@@ -11,6 +17,10 @@ using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
 using namespace ploutus::pricer::strategy;
 
+/**
+ * PUB_MKT：stage 状态机（0~5）；checkpoint 时比较 period 成交量、OI、价格方向，
+ * 满足 volume_thresh 则按 stops_sizes 多档挂 limit bracket。
+ */
 void regression_t::intraday_volume_md_logic()
 {
     auto position = order_handler_->get_position();

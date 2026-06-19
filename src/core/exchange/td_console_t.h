@@ -33,7 +33,7 @@ namespace ploutus
                 static std::shared_ptr<td_console_t> new_console(std::shared_ptr<i::sender_i> trader);//只提供td的普通下单
                 static std::shared_ptr<td_console_t> new_console(std::shared_ptr<ploutus::signal::signal_server_t> ss, std::shared_ptr<i::sender_i> trader);//提供ss和ts的下单
                 virtual void recv(const protobuf::msg_t& msg) override final;
-                void multithread_place_order(const std::string& contract, double price, int64_t volume, int time_condition, int direction, int threadNum, int oper);//多线程下单
+                void multithread_place_order(const std::string& contract, double price, int64_t volume, int time_condition, int direction, int thread_num, int oper);//多线程下单
                 void place_order(const std::string& contract, double price, int64_t volume, int time_condition, int direction, int oper = 0);//针对只提供td的情况下,进行限价单下单
                 void cancel_order(uint64_t local_id, const std::string & exchange_id = "");//针对只提供td的情况下, 进行撤单, 需要提供本地id
                 void gfd_limit_order(std::string contract, int64_t volume, double price);//针对提供ts和ss的情况下,利用order_handler_t进行下单
@@ -49,48 +49,49 @@ namespace ploutus
                 void place_losswin_market_order(std::string contract, int64_t volume, double profit_px, double loss_px);//针对提供ts和ss的情况下, 利用losswin_handle_t下市价单
                 void place_losswin_win_order(std::string contract, int64_t volume, double filled_price, double profit_px, double loss_px);//针对提供ts和ss的情况下, 利用losswin_handle_t有仓位情况下,下止盈止损单
                 void place_losswin_loss_order(std::string contract, int64_t volume, double filled_price, double loss_px);//针对提供ts和ss的情况下, 利用losswin_handle_t有仓位情况下,下止损单
-                void query_order(const std::string& queryStr, const int& kind);//查询订单
+                void query_order(const std::string& query_str, const int& kind);//查询订单
                 void change_position(const std::string& str1, int64_t volume1, const std::string& str2, int64_t volume2);//换仓
-                void placeFlatOrder();//平仓
+                void place_flat_order();//平仓
+                [[deprecated("use place_flat_order")]] void placeFlatOrder() { place_flat_order(); }
 
-                struct flatData//合约待平仓数据
+                struct flat_data_t
                 {
-                    int position;//仓位
-                    double price;//价格
-                    bool done;// 该合约是否进入losswin的止损单流程
+                    int position;   // 待平仓位（手）
+                    double price;   // 参考价；flat 下单用
+                    bool done;      // 是否已进入 losswin 止损单流程
                 };
 
-                enum CHANGEDIRECT//标志换仓的合约所在的顺序,如changeorder(A, 1, B,1),则A的dir为LEFT, B的为RIGHT
+                enum change_direct_t//标志换仓的合约所在的顺序,如changeorder(A, 1, B,1),则A的dir为LEFT, B的为RIGHT
                 {
                     LEFT,
                     RIGHT
                 };
 
-                struct ChangeOrder
+                struct change_order_t
                 {
-                    int64_t volume;
-                    CHANGEDIRECT dir;
-                    bool done;// 该合约是否进入losswin的止损单流程
+                    int64_t volume;     // 换仓目标量（手）
+                    change_direct_t dir;   // LEFT/RIGHT；双合约换仓顺序标记
+                    bool done;          // 是否已进入 losswin 止损流程
                 };
 
-                enum HANDLETYPE
+                enum handle_type_t
                 {
                     LOSSWIN,
                     ORDERHAND
                 };
 
             private:
-                void flatContract(std::string contract,  double volume);//
-                bool flat;//收到行情时,据此判断,是否进入平仓过程, 平仓前设置为true, 所有合约下过止损单后,设置为false
-                bool change;//收到行情时, 据此判断,是否进行换仓过程,换仓前设置为true, 所有合约下过止损单后,设置为false
-                std::map<std::string, ChangeOrder> changeOrders;//保存待换仓的合约, 主要是先进入行情订阅阶段,收到行情后,才进行换仓过程, 用此结构保存待换仓的信息
+                void flat_contract(std::string contract,  double volume);
+                bool flat_;                    // true 时 recv 驱动平仓流程；全部下止损单后 false
+                bool change_;                  // true 时 recv 驱动换仓流程
+                std::map<std::string, change_order_t> change_orders_;  // 待换仓合约；订阅行情后执行
                 void send_contract(std::string contract, std::shared_ptr<i::receptor_i> recv);
-                std::map<std::string, flatData> flatCode;
-                std::shared_ptr<i::sender_i> td_;
-                std::shared_ptr<ploutus::signal::signal_server_t> ss_;
-                std::shared_ptr<ploutus::pricer::strategy::order_handler_t> order_handler;
-                std::map<std::string, ploutus::signal::market_data_t *> market_data_t;
-                std::map<std::string, std::shared_ptr<ploutus::pricer::strategy::losswin_handler_t>> losswins;
+                std::map<std::string, flat_data_t> flat_code_;  // 待平仓合约 → 仓位/价格
+                std::shared_ptr<i::sender_i> td_;            // 直连 Td sender（仅 td 模式）
+                std::shared_ptr<ploutus::signal::signal_server_t> ss_;  // 带 Ss 模式；订阅行情
+                std::shared_ptr<ploutus::pricer::strategy::order_handler_t> order_handler_;  // 按合约发单
+                std::map<std::string, ploutus::signal::market_data_t *> market_data_by_contract_;  // 合约 → ACK 行情
+                std::map<std::string, std::shared_ptr<ploutus::pricer::strategy::losswin_handler_t>> losswins_;  // 合约 → bracket 处理器
         };
     }
 }

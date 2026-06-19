@@ -34,6 +34,13 @@
  * ***** END LICENSE BLOCK *****
  */
 
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * utils 实现 — rabbitmq-c 致命错误处理与调试 dump（源自 librabbitmq 示例，接入 PLOUTUS_LOGE）。
+ */
+
 #include <stdarg.h>
 
 #include <ploutus/log/logger_t.h>

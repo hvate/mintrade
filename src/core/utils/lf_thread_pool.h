@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_UTILS_LF_THREAD_POOL_T__
 #define __PLOUTUS_UTILS_LF_THREAD_POOL_T__
 
@@ -13,14 +14,27 @@
 #include <vector>
 #include <sched.h>
 #include <algorithm>
+#include <cassert>
 #include <boost/circular_buffer.hpp>
 
 namespace ploutus
 {
     namespace utils
     {
-        // 工作线程池。名称中的 lf 为历史遗留，任务队列实际为 mutex + container_monitor（非 lock-free）。
-        // task_：有界 circular_buffer(128)，LIFO 取任务；killed_：线程退出时回传 thread::id 供 join。
+        // 单池工作线程：mutex + container_monitor 有界阻塞队列（非 lock-free；类名 lf 为历史遗留）。
+        //
+        // 任务队列 task_：boost::circular_buffer 容量 128，push_front/pop_front 同端 → LIFO（栈语义）。
+        // 满时 notify_task 阻塞，空时 worker wait() 阻塞（见 container_monitor.h）。
+        //
+        // 单线程执行：join()/promote() + has_lead_ 保证同一时刻仅一个 worker 在 handle_task；
+        // 取任务前 join 等待 lead，处理完 promote 释放 lead 唤醒下一个 worker。
+        //
+        // kill()：向 task_ 投递 THREAD_KILL，阻塞至目标线程在 killed_（容量 1）回传 id 后 join 并移除。
+        // kill_all()：循环 kill 直至 threads_ 为空；若 kill 无进展则 break（防御性退出）。
+        // 析构函数不自动 kill_all；派生类须在 ~Derived 中显式 kill_all()（见 tests/core/lf_test.cpp）。
+        //
+        // 选用：单池、LIFO、同池内串行 handle_task → lf_thread_pool。
+        // 多池 round-robin 分发、每池仍 LIFO → dist_thread_pool（如 FTDC md_exchange_imp_t）。
         template <typename task_T>
         class lf_thread_pool
         {
@@ -51,11 +65,21 @@ namespace ploutus
 
             void kill()
             {
+                if (threads_.empty())
+                {
+                    return;
+                }
+
                 task_.push_front(task_t{ THREAD_KILL, task_T() });
                 std::thread::id id = killed_.pop_front();
                 auto it = std::find_if(threads_.begin(), threads_.end(), [&id](std::shared_ptr<std::thread> t) { return id == t->get_id(); });
-                (*it)->join();
-                threads_.erase(it);
+                if (it != threads_.end())
+                {
+                    (*it)->join();
+                    threads_.erase(it);
+                }
+                else
+                    return;
             }
 
             void start_all(size_t n)
@@ -77,9 +101,14 @@ namespace ploutus
 
             void kill_all()
             {
-                while (threads_.size())
+                while (!threads_.empty())
                 {
+                    const size_t before = threads_.size();
                     kill();
+                    if (threads_.size() == before)
+                    {
+                        break;
+                    }
                 }
             }
             virtual ~lf_thread_pool() { }

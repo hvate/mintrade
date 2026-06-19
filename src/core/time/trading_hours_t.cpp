@@ -8,10 +8,9 @@
 #include <ploutus/log/logger_t.h>
 
 using namespace ploutus::time;
-
 using ploutus::time::str2nano;
-using ploutus::time::clock_range_t;
 using ploutus::time::nano_in_day;
+using ploutus::time::clock_range_t;
 using ploutus::time::nano_to_string;
 
 static const char * const _LOG = "[TRADING_HOURS]: ";

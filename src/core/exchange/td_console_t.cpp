@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_console_t 实现 — 交互式/脚本化模拟柜台：stdin 驱动下单与 ORD_STS 回报。
+ *
+ * 链路：Ts PLC_ORD/ABT_ORD → 本 Td recv → 维护挂单簿 → 与 md 快照撮合 → ORD_STS 回 Ts。
+ * 用于开发调试与无真实柜台时的 integration test。
  */
 
 #include "td_console_t.h"
@@ -69,24 +74,24 @@ void td_console_t::recv(const msg_t& msg)
     else if (msg.type == msg_t::ACK_MKT)
     {
         auto *s = static_cast<ploutus::signal::market_data_t*>(msg.buf);
-        if(market_data_t.find(s->contract) == market_data_t.end())
+        if(market_data_by_contract_.find(s->contract) == market_data_by_contract_.end())
         {
-            market_data_t.insert({s->contract,s});
+            market_data_by_contract_.insert({s->contract,s});
         }
         return;
     }
     else if (msg.type == msg_t::PUB_MKT)
     {
-        if(flat)
+        if(flat_)
         {   
             bool tmp = true;
-            for(auto it = flatCode.begin(); it != flatCode.end(); it++)
+            for(auto it = flat_code_.begin(); it != flat_code_.end(); it++)
             {
                 if(!it->second.done)
                 {
                     tmp = false;
-                    auto s = market_data_t.find(it->first);
-                    if(s == market_data_t.end())
+                    auto s = market_data_by_contract_.find(it->first);
+                    if(s == market_data_by_contract_.end())
                     {
                         PLOUTUS_LOGE("[td_console] market data not found for {}", it->first);
                         assert(false);
@@ -111,20 +116,20 @@ void td_console_t::recv(const msg_t& msg)
             }
             if(tmp)
             {
-                flat = false;
+                flat_ = false;
             }
         }
 
-        if(change)
+        if(change_)
         {
             bool tmp = true;
-            for(auto it = changeOrders.begin(); it != changeOrders.end(); it++)
+            for(auto it = change_orders_.begin(); it != change_orders_.end(); it++)
             {
                 if(!it->second.done)
                 {
                     tmp = false;
-                    auto s = market_data_t.find(it->first);
-                    if(s == market_data_t.end())
+                    auto s = market_data_by_contract_.find(it->first);
+                    if(s == market_data_by_contract_.end())
                     {
                         PLOUTUS_LOGE("[td_console] market data not found for {}", it->first);
                         assert(false);
@@ -165,7 +170,7 @@ void td_console_t::recv(const msg_t& msg)
             }
             if(tmp)
             {
-                change = false;
+                change_ = false;
             }
         }
         return;
@@ -227,11 +232,11 @@ void td_console_t::recv(const msg_t& msg)
                 result.info(i).ydposition() + result.info(i).todayposition(),
                 result.info(i).opencost());
 
-            if(flat)
+            if(flat_)
             {
                 if(result.info(i).todayposition() != 0)
                 {
-                    flatContract(result.info(i).contract(),result.info(i).todayposition());
+                    flat_contract(result.info(i).contract(),result.info(i).todayposition());
                 }
             }
         }
@@ -313,10 +318,10 @@ void td_console_t::place_order(const std::string& contract, double price, int64_
     td_->send(msg, shared_from_this());
 }
 
-void td_console_t::multithread_place_order(const std::string& contract, double price, int64_t volume, int time_condition, int direction, int threadNum, int oper)
+void td_console_t::multithread_place_order(const std::string& contract, double price, int64_t volume, int time_condition, int direction, int thread_num, int oper)
 {
     std::vector<std::thread> multithread;
-    for(int i = 0; i < threadNum; i++)
+    for(int i = 0; i < thread_num; i++)
     {
         multithread.push_back(std::thread(&td_console_t::place_order,this, contract, price, volume, time_condition, direction, oper));
     }
@@ -332,10 +337,10 @@ void td_console_t::cancel_order(uint64_t local_id, const std::string& exchange_i
     td_->send(msg, shared_from_this());
 }
 
-void td_console_t::query_order(const std::string& queryStr, const int& kind)
+void td_console_t::query_order(const std::string& query_str, const int& kind)
 {
     query_order_t query;
-    query.set_contract(queryStr);
+    query.set_contract(query_str);
     query.set_kind(query_order_t::type_t(kind));
     msg_t msg = { msg_t::QUE_ORD, &query};
     td_->send(msg, shared_from_this());
@@ -350,34 +355,34 @@ void td_console_t::send_contract(std::string contract, std::shared_ptr<i::recept
     ss_->send(msg, recv);
 }
 
-void td_console_t::flatContract(std::string contract, double volume)
+void td_console_t::flat_contract(std::string contract, double volume)
 {
-    flatData s;
+    flat_data_t s;
     s.position = volume;
     s.done = false;
-    flatCode.insert({contract,s});
+    flat_code_.insert({contract,s});
     add_contract(contract,"Flat", int(LOSSWIN));
 }
 
 void td_console_t::change_position(const std::string& str1, int64_t volume1, const std::string& str2, int64_t volume2)
 {
-    ChangeOrder left,right;
+    change_order_t left,right;
     left.volume = volume1;
     left.dir = LEFT;
     left.done = false;
     right.volume = volume2;
     right.dir = RIGHT;
     right.done = false;
-    changeOrders.insert({str1, left});
-    changeOrders.insert({str2, right});
-    change = true;
+    change_orders_.insert({str1, left});
+    change_orders_.insert({str2, right});
+    change_ = true;
     add_contract(str2,"SWITCH", int(LOSSWIN));
     add_contract(str2,"SWITCH", int(LOSSWIN));
 }
 
-void td_console_t::placeFlatOrder()
+void td_console_t::place_flat_order()
 {
-    flat = true;
+    flat_ = true;
     query_order("",3);
 }
 
@@ -389,7 +394,7 @@ void td_console_t::add_contract(std::string contract, std::string tag, int type)
         PLOUTUS_LOGW("[td_console] no such contract");
     }
 
-    if(losswins.find(contract)!=losswins.end())
+    if(losswins_.find(contract)!=losswins_.end())
     {
         return;
     }
@@ -397,56 +402,56 @@ void td_console_t::add_contract(std::string contract, std::string tag, int type)
     double ticksize = symbol_parser_t::get_ticksize(contract);
     if(type == ORDERHAND)
     {
-        order_handler.reset(new order_handler_t(contract, tag, ticksize, std::shared_ptr<position_monitor_t>(new position_monitor_t(contract)), td_, nullptr));
-        send_contract(symb, order_handler);
+        order_handler_.reset(new order_handler_t(contract, tag, ticksize, std::shared_ptr<position_monitor_t>(new position_monitor_t(contract)), td_, nullptr));
+        send_contract(symb, order_handler_);
         return;
     }
     std::shared_ptr<ploutus::pricer::strategy::losswin_handler_t> losswin_handler;
-    std::shared_ptr<ploutus::pricer::strategy::order_handler_t> orderH;
-    orderH.reset(new order_handler_t(contract, tag, ticksize, std::shared_ptr<position_monitor_t>(new position_monitor_t(contract)), td_, nullptr));
-    losswin_handler.reset(new losswin_handler_t(orderH));
-    orderH->set_chain(losswin_handler, false);
+    std::shared_ptr<ploutus::pricer::strategy::order_handler_t> order_h;
+    order_h.reset(new order_handler_t(contract, tag, ticksize, std::shared_ptr<position_monitor_t>(new position_monitor_t(contract)), td_, nullptr));
+    losswin_handler.reset(new losswin_handler_t(order_h));
+    order_h->set_chain(losswin_handler, false);
     losswin_handler->set_chain(shared_from_this());
-    losswins.insert({contract, losswin_handler});
+    losswins_.insert({contract, losswin_handler});
     send_contract(symb, losswin_handler);
 }
     
 void td_console_t::gfd_limit_order(std::string contract, int64_t volume, double price)
 {
-    assert(ss_ && order_handler);
-    order_handler->gfd_limit_order(calendar_time_t::local_time().nano_since_epoch(), volume, price);
+    assert(ss_ && order_handler_);
+    order_handler_->gfd_limit_order(calendar_time_t::local_time().nano_since_epoch(), volume, price);
 }
 
 void td_console_t::smart_market_order(std::string contract, int64_t volume)
 {
-    assert(ss_ && order_handler);
-    order_handler->smart_market_order(calendar_time_t::local_time().nano_since_epoch(), volume);
+    assert(ss_ && order_handler_);
+    order_handler_->smart_market_order(calendar_time_t::local_time().nano_since_epoch(), volume);
 }
 
 void td_console_t::smart_limit_order(std::string contract, int64_t volume)
 {
-    assert(ss_ && order_handler);
-    order_handler->smart_limit_order(calendar_time_t::local_time().nano_since_epoch(), volume);
+    assert(ss_ && order_handler_);
+    order_handler_->smart_limit_order(calendar_time_t::local_time().nano_since_epoch(), volume);
 }
 
 void td_console_t::aggressive_limit_order(std::string contract, int64_t volume)
 {
-    assert(ss_ && order_handler);
-    order_handler->aggressive_limit_order(calendar_time_t::local_time().nano_since_epoch(), volume);
+    assert(ss_ && order_handler_);
+    order_handler_->aggressive_limit_order(calendar_time_t::local_time().nano_since_epoch(), volume);
 }
 
 void td_console_t::place_limit_order(std::string contract, int64_t volume, double price, int32_t time_cond)
 {
-    assert(ss_ && order_handler);
-    order_handler->place_limit_order(calendar_time_t::local_time().nano_since_epoch(), volume, price, static_cast<place_order_t::time_condition_t>(time_cond));
+    assert(ss_ && order_handler_);
+    order_handler_->place_limit_order(calendar_time_t::local_time().nano_since_epoch(), volume, price, static_cast<place_order_t::time_condition_t>(time_cond));
 }
 
 void td_console_t::place_losswin_limit_order(std::string contract, int64_t volume, double target_price, double profit_px, double loss_px)
 {
     assert(ss_);
     PLOUTUS_LOGI("[td_console] profit_px={} loss_px={} target_price={}", profit_px, loss_px, target_price);
-    auto it = losswins.find(contract);
-    if(it == losswins.end())
+    auto it = losswins_.find(contract);
+    if(it == losswins_.end())
     {
         return;
     } 
@@ -457,8 +462,8 @@ void td_console_t::place_losswin_market_order(std::string contract, int64_t volu
 {
     assert(ss_);
     PLOUTUS_LOGI("[td_console] profit_px={} loss_px={}", profit_px, loss_px);
-    auto it = losswins.find(contract);
-    if(it == losswins.end())
+    auto it = losswins_.find(contract);
+    if(it == losswins_.end())
     {
         return;
     } 
@@ -469,8 +474,8 @@ void td_console_t::place_losswin_win_order(std::string contract, int64_t volume,
 {
     assert(ss_);
     PLOUTUS_LOGI("[td_console] profit_px={} loss_px={} filled_price={}", profit_px, loss_px, filled_price);
-    auto it = losswins.find(contract);
-    if(it == losswins.end())
+    auto it = losswins_.find(contract);
+    if(it == losswins_.end())
     {
         return;
     } 
@@ -481,8 +486,8 @@ void td_console_t::place_losswin_loss_order(std::string contract, int64_t volume
 {
     assert(ss_);
     PLOUTUS_LOGI("[td_console] volume={} loss_px={} filled_price={}", volume, loss_px, filled_price);
-    auto it = losswins.find(contract);
-    if(it == losswins.end())
+    auto it = losswins_.find(contract);
+    if(it == losswins_.end())
     {
         return;
     } 

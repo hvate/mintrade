@@ -17,11 +17,8 @@ md = mkt.MdReplayer(files);
 
 class P(prc.PricerX):
     def recv(self, response):
-        # you can check response by 
-        # isinstance(   market_data_t,
-        #               subscription_result_t,
-        #               unsubscription_result_t,
-        #               order_result_t)
+        # you can check response by isinstance(..., query_position_t, query_customercapital_t, ...)
+        # before using info fields, call prc.query_result_failed(response) (succeed=false on TD ErrorID)
         print response
 
 p = P(md, td)

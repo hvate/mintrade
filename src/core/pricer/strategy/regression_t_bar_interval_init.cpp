@@ -1,6 +1,10 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t BAR_INTERVAL 参数 — init_bar_interval_param。
+ *
+ * checkpoints 时间列表、standardized、adjust/stop_loss/take_profit、top_size、flat_time。
  */
 
 #include "utils.h"

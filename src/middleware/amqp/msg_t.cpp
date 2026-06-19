@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * msg_t 实现 — body_t / prop_t 与 amqp_message_t 互转。
  */
 
 #include "msg_t.h"

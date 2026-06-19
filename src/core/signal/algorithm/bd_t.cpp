@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * bd_t 实现 — 买一/卖一量比经 pwr 后窗口聚合。
  */
 #include "bd_t.h"
 #include <ploutus/protobuf/utils.h>
@@ -8,6 +10,7 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 
+/** 每 tick：bid/ask 量经 calc/pwr 后 add 至 datum_。 */
 void bd_t::process(const market_data_t &md)
 {
     if (!protobuf::is_valid(md))
@@ -23,6 +26,7 @@ void bd_t::process(const market_data_t &md)
     datum_.add(data);
 }
 
+/** post_func 聚合 bid/ask 量窗口。 */
 double bd_t::get_val()
 {
     assert(is_ready());

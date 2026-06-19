@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t DAILY 参数初始化 — init_daily_param。
+ *
+ * 日频专用：ma5、volume_prev1/2、capital、fund_bias、take/low_take、stop_loss、pos、px_enter 等；
+ * exec_time 固定 14:59:55；pos=0 时 stop_loss 置 NAN。
  */
 
 #include "regression_t.h"

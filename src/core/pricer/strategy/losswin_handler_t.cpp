@@ -1,6 +1,13 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * losswin_handler_t 实现 — bracket 止盈止损单编排与 ORD_STS 状态机。
+ *
+ * 链路（use_losswin=true）：
+ *   order_handler → losswin_handler → regression_t
+ *   place_adjust_orders / place_limit_order 挂 entry+profit+loss；
+ *   recv(ORD_STS) 跟踪 bracket，触价或 stop_order 时补平仓单。
  */
 
 #include "losswin_handler_t.h"
@@ -63,6 +70,7 @@ void losswin_handler_t::unsubscribe()
     order_handler_->unsubscribe_from_losswin(shared_from_this());
 }
 
+/** TOP/BAR_INTERVAL 等模式：按 adjust[0..4] 分批挂 limit/market bracket，id 写入 order_id。 */
 void losswin_handler_t::place_adjust_orders(uint64_t timestamp, int64_t volume, double target_px, double take_profit, double stop_loss, double ticksize, double (&adjust)[5], std::vector<uint64_t>& order_id, std::string& tag)
 {
     PLOUTUS_LOGD("{} [debug_adjust_orders] exch_time {} volume {} target_px {} take_profit {} stop_loss {} ticksize {} adjust[0] {}", tag, nano_to_string(timestamp), volume, target_px, take_profit, stop_loss, ticksize, adjust[0]);

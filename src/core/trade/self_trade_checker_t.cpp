@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * self_trade_checker_t 实现 — singler_checker_t 按价位维护买卖量，check/add/remove 防自成交。
  */
 
 #include "self_trade_checker_t.h"

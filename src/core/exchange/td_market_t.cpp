@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_market_t 实现 — recv 缓存最新 md，process_orders 遍历挂单队列与盘口撮合。
  */
 
 #include "td_market_t.h"
@@ -90,8 +92,8 @@ void td_market_t::process_orders()
         auto ticksize = order->ticksize;
         auto price = order->price;
         auto volume = order->volume;
-        auto & result = order->result;
-        auto & receptor = order->receptor;
+        auto& result = order->result;
+        auto& receptor = order->receptor;
         auto contract = result.contract();
 
         msg_t rsp = {msg_t::ORD_STS, &result};

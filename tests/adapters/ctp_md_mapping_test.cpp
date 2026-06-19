@@ -5,6 +5,7 @@
 
 #include <catch.hpp>
 
+#include <cstdio>
 #include <cstring>
 
 #include "adapter_mapping_fixture.h"
@@ -24,9 +25,9 @@ void fill_ctp_depth(CThostFtdcDepthMarketDataField& from)
 {
     adapter_test::zero_struct(from);
     std::strncpy(from.InstrumentID, "rb1705", sizeof(from.InstrumentID) - 1);
-    std::strncpy(from.TradingDay, "20161111", sizeof(from.TradingDay) - 1);
-    std::strncpy(from.ActionDay, "20161111", sizeof(from.ActionDay) - 1);
-    std::strncpy(from.UpdateTime, "09:30:00", sizeof(from.UpdateTime) - 1);
+    std::snprintf(from.TradingDay, sizeof(from.TradingDay), "%s", "20161111");
+    std::snprintf(from.ActionDay, sizeof(from.ActionDay), "%s", "20161111");
+    std::snprintf(from.UpdateTime, sizeof(from.UpdateTime), "%s", "09:30:00");
     from.UpdateMillisec = 500;
     from.LastPrice = 3200.5;
     from.Volume = 12345;

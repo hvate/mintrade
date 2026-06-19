@@ -26,16 +26,16 @@ namespace ploutus
             static void fini(void);
 
             timer_i();
+            virtual ~timer_i();
             bool start(const millis_t& interval);
             void stop();
-            virtual ~timer_i();
 
         private:
-            virtual void ontime() = 0;
-            bool try_waiting();
             void done();
-            void wait_done();
             void cancel();
+            void wait_done();
+            bool try_waiting();
+            virtual void ontime() = 0;
 
         private:
             class timer_sys_t;

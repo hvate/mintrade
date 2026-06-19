@@ -2,10 +2,12 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #include "td_exchange_t.h"
 #include "ThostFtdcTraderApi.h"
-#include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
+#include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
+#include <map>
 
 using namespace ctp;
 using namespace ploutus::exchange::ftdc;
@@ -35,30 +37,61 @@ private:
 public:
     exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password)
         : exchange_imp_t(ip, broker, user, password, CThostFtdcTraderApi::CreateFtdcTraderApi())
-        {
-        }
+    {
+    }
 
     exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& appid, const std::string& authcode)
         : exchange_imp_t(ip, broker, user, password, createTraderApi())
-        {
+    {
             appid_ = appid;
             authcode_ = authcode;
-        }
+    }
 
-    using _imp_t::send;
     using _imp_t::run;
+    using _imp_t::send;
 
-    virtual void OnFrontConnected() override final
+    virtual bool needs_authenticate() const override { return !appid_.empty(); }
+
+    virtual int do_authenticate() override
     {
-        PLOUTUS_LOGI("{} penetrate testing CTP Server is connected - login (broker & user): {} & {}", _TDLOG, login_.BrokerID, login_.UserID);
+        PLOUTUS_LOGI("{} Authentication starting", _TDLOG);
         static const char *version = phost_->GetApiVersion();
         PLOUTUS_LOGI("{} CTP API version: {}", _TDLOG, version);
-        ReqAuthenticate();
+
+        CThostFtdcReqAuthenticateField field;
+        memset(&field, 0, sizeof(field));
+        strcpy_s(field.BrokerID, login_.BrokerID);
+        strcpy_s(field.UserID, login_.UserID);
+        strcpy_s(field.UserProductInfo, "YYKJTRADER");
+        strcpy_s(field.AppID, appid_.c_str());
+        strcpy_s(field.AuthCode, authcode_.c_str());
+        PLOUTUS_LOGI("{} Authentication started", _TDLOG);
+        return phost_->ReqAuthenticate(&field, 10000);
+    }
+
+    void OnRspAuthenticate(CThostFtdcRspAuthenticateField* pRspAuthenticateField, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
+    {
+        PLOUTUS_LOGI("{} OnRspAuthenticate", _TDLOG);
+        if (pRspInfo != NULL && pRspInfo->ErrorID == 0)
+        {
+            PLOUTUS_LOGI("{} Authentication succeed", _TDLOG);
+            set_loginreq_field(login_);
+            phost_->ReqUserLogin(&login_, next_request_id());
+        }
+        else
+        {
+            PLOUTUS_LOGE("{} Authentication failed, ErrorID={}, ErrMsg={}",
+                _TDLOG,
+                pRspInfo ? pRspInfo->ErrorID : -1,
+                pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
+            complete_login_attempt(false);
+        }
     }
 
     virtual void OnFrontDisconnected(int nReason) override final
     {
-        PLOUTUS_LOGW("{} CTP Server disconnected - login (broker & user): {} & {} - reason: {}", _TDLOG, login_.BrokerID, login_.UserID, nReason);
+        PLOUTUS_LOGW("{} CTP Server disconnected - login (broker & user): {} & {} - reason: {}",
+            _TDLOG, login_.BrokerID, login_.UserID, nReason);
     }
 
     virtual void OnHeartBeatWarning(int nTimeLapse) override final
@@ -67,61 +100,36 @@ public:
             _TDLOG, login_.BrokerID, login_.UserID, nTimeLapse);
     }
 
-    int ReqAuthenticate()
+    virtual void OnRspError(CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast) override final
     {
-        PLOUTUS_LOGI("{} Authentication starting", _TDLOG);
-        CThostFtdcReqAuthenticateField field;
-        memset(&field, 0, sizeof(field));
-        strcpy(field.BrokerID, login_.BrokerID);
-        strcpy(field.UserID, login_.UserID);
-        strcpy(field.UserProductInfo, "YYKJTRADER");
-        // huatai
-        //strcpy(field.AppID, "client_yykjht_1.3");
-        //strcpy(field.AuthCode, "4VOKFOTL2FH9TSD5");
-        // tianhong
-        strcpy(field.AppID, appid_.c_str());
-        strcpy(field.AuthCode, authcode_.c_str());
-        PLOUTUS_LOGI("{} Authentication started", _TDLOG);
-        return phost_->ReqAuthenticate(&field, 10000);
-    }
-
-    void OnRspAuthenticate(CThostFtdcRspAuthenticateField *pRspAuthenticateField, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast)
-    {
-        PLOUTUS_LOGI("{} OnRspAuthenticate", _TDLOG);
-        if (pRspInfo != NULL && pRspInfo->ErrorID == 0)
+        if (pRspInfo && pRspInfo->ErrorID != 0)
         {
-            PLOUTUS_LOGI("{} Authentication succeed, ErrorID={:#04x}, ErrMsg={}", _TDLOG, pRspInfo->ErrorID, pRspInfo->ErrorMsg);
-            set_loginreq_field(login_);
-            phost_->ReqUserLogin(&login_, request_id_++);
+            PLOUTUS_LOGW("[CTP ERROR] code: {}, message: {}, error order id: {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg, nRequestID);
         }
-        else
+        if (bIsLast)
         {
-            PLOUTUS_LOGE("{} Authentication failed, ErrorID={}, ErrMsg={}", _TDLOG, pRspInfo->ErrorID, pRspInfo->ErrorMsg);
-        }
-    }
- 
-    virtual void OnRspError(CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast) override final
-    {
-        if (pRspInfo) 
-        {
-            PLOUTUS_LOGW("[CTP ERROR] code: {}", pRspInfo->ErrorID);
-            PLOUTUS_LOGW("[CTP ERROR] message: {}", pRspInfo->ErrorMsg);
-            PLOUTUS_LOGW("[CTP ERROR] error order id : {}", nRequestID);
+            fail_query_rsp(nRequestID, pRspInfo ? pRspInfo->ErrorID : -1);
         }
     }
 
-    virtual void OnRspQryDepthMarketData(CThostFtdcDepthMarketDataField *pDepthMarketData, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast) override final
+    virtual void OnRspQryDepthMarketData(CThostFtdcDepthMarketDataField* pDepthMarketData, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast) override final
     {
         PLOUTUS_LOGD("[CTP]OnRspQryDepthMarketData back");
+        auto depth_data = find_pending_depth(nRequestID);
+        if (!depth_data)
+        {
+            PLOUTUS_LOGW("[CTP] QryDepthMarketData unknown request_id={}", nRequestID);
+            if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
+                fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+            return;
+        }
         if(pDepthMarketData)
         {
-            PLOUTUS_LOGD("[CTP]OnRspQryDepthMarketData " 
-                "back {} {} {} {} {} {} {} {} {} {} {}",bIsLast,
+            PLOUTUS_LOGD("[CTP]OnRspQryDepthMarketData back {} {} {} {} {} {} {} {} {} {} {}", bIsLast,
                 pDepthMarketData->LastPrice, pDepthMarketData->PreClosePrice,
-                pDepthMarketData->OpenPrice, pDepthMarketData->TradingDay,
-                pDepthMarketData->InstrumentID,pDepthMarketData->HighestPrice,
-                pDepthMarketData->LowestPrice, pDepthMarketData->UpperLimitPrice,
-                pDepthMarketData->LowerLimitPrice, pDepthMarketData->Volume);
+                pDepthMarketData->OpenPrice, pDepthMarketData->TradingDay, pDepthMarketData->InstrumentID,pDepthMarketData->HighestPrice,
+                pDepthMarketData->LowestPrice, pDepthMarketData->UpperLimitPrice, pDepthMarketData->LowerLimitPrice, pDepthMarketData->Volume);
+
             auto data = depth_data->add_data();
             data->set_lastprice(pDepthMarketData->LastPrice);
             data->set_precloseprice(pDepthMarketData->PreClosePrice);
@@ -138,56 +146,73 @@ public:
 
         if(bIsLast)
         {
+            depth_data = take_pending_depth(nRequestID);
+            if (pRspInfo && pRspInfo->ErrorID != 0)
+            {
+                PLOUTUS_LOGW("[CTP] QryDepthMarketData ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+                return;
+            }
             std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-            q->type = query_result_impt_t::DEPTH;
             q->depth = depth_data;
             q->id = std::to_string(nRequestID);
+            q->type = query_result_impt_t::DEPTH;
             OnRtnQueryResult(q);
         }
     }
 
-    virtual void OnRspQryInstrumentCommissionRate(CThostFtdcInstrumentCommissionRateField *pInstrumentCommissionRate, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast)
+    virtual void OnRspQryInstrumentCommissionRate(CThostFtdcInstrumentCommissionRateField* pInstrumentCommissionRate, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
     {
         PLOUTUS_LOGD("[CTP]OnRspQryInstrumentCommissionRate back");
+        auto commiss_data = find_pending_commiss(nRequestID);
+        if (!commiss_data)
+        {
+            PLOUTUS_LOGW("[CTP] QryInstrumentCommissionRate unknown request_id={}", nRequestID);
+            if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
+                fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+            return;
+        }
         if(pInstrumentCommissionRate)
         {
-            PLOUTUS_LOGD("[CTP]OnRspQryInstrumentCommissionRate " 
-                "back {} {} {} {} {} {} {} {}",bIsLast,
-                pInstrumentCommissionRate->InstrumentID, pInstrumentCommissionRate->OpenRatioByMoney,
-                pInstrumentCommissionRate->OpenRatioByVolume, pInstrumentCommissionRate->CloseRatioByMoney,
-                pInstrumentCommissionRate->CloseRatioByVolume,pInstrumentCommissionRate->CloseTodayRatioByMoney,
-                pInstrumentCommissionRate->CloseTodayRatioByVolume);
+            commiss_data->set_succeed(true);
             commiss_data->set_openratiobymoney(pInstrumentCommissionRate->OpenRatioByMoney);
             commiss_data->set_openratiobyvolume(pInstrumentCommissionRate->OpenRatioByVolume);
             commiss_data->set_closeratiobymoney(pInstrumentCommissionRate->CloseRatioByMoney);
             commiss_data->set_closeratiobyvolume(pInstrumentCommissionRate->CloseRatioByVolume);
             commiss_data->set_closetodayratiobymoney(pInstrumentCommissionRate->CloseTodayRatioByMoney);
             commiss_data->set_closetodayratiobyvolume(pInstrumentCommissionRate->CloseTodayRatioByVolume);
-            commiss_data->set_succeed(true);
         }
-        else
+
+        if (!bIsLast)
+            return;
+
+        commiss_data = take_pending_commiss(nRequestID);
+        if (pRspInfo && pRspInfo->ErrorID != 0)
         {
             commiss_data->set_succeed(false);
+            PLOUTUS_LOGW("[CTP] QryInstrumentCommissionRate ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
         }
 
         std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-        q->type = query_result_impt_t::COMMISS;
         q->commission = commiss_data;
         q->id = std::to_string(nRequestID);
+        q->type = query_result_impt_t::COMMISS;
         OnRtnQueryResult(q);
     }
 
-    virtual void OnRspQryInstrument(CThostFtdcInstrumentField *pInstrument, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast) override final
+    virtual void OnRspQryInstrument(CThostFtdcInstrumentField* pInstrument, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast) override final
     {
         PLOUTUS_LOGD("[CTP]OnRspQryInstrument back");
+        auto instr_data = find_pending_instr(nRequestID);
+        if (!instr_data)
+        {
+            PLOUTUS_LOGW("[CTP] QryInstrument unknown request_id={}", nRequestID);
+            if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
+                fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+            return;
+        }
         if(pInstrument)
         {
-            PLOUTUS_LOGD("[CTP]OnRspQryInstrument " 
-                "back {} {} {} {} {} {} {} {}",bIsLast,
-                pInstrument->InstrumentID, pInstrument->OpenDate,
-                pInstrument->ExpireDate, pInstrument->StartDelivDate,
-                pInstrument->LongMarginRatio,pInstrument->ShortMarginRatio,
-                pInstrument->VolumeMultiple, pInstrument->PriceTick);
             auto data = instr_data->add_data();
             data->set_contract(pInstrument->InstrumentID);
             data->set_opendate(pInstrument->OpenDate);
@@ -201,26 +226,45 @@ public:
 
         if(bIsLast)
         {
+            instr_data = take_pending_instr(nRequestID);
+            if (pRspInfo && pRspInfo->ErrorID != 0)
+            {
+                PLOUTUS_LOGW("[CTP] QryInstrument ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+                return;
+            }
             std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-            q->type = query_result_impt_t::INSTRU;
             q->instru = instr_data;
             q->id = std::to_string(nRequestID);
+            q->type = query_result_impt_t::INSTRU;
             OnRtnQueryResult(q);
         }
     }
 
-    virtual void OnRspQryInvestorPosition(CThostFtdcInvestorPositionField *pInv, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast) 
+    virtual void OnRspQryInvestorPosition(CThostFtdcInvestorPositionField* pInv, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast) 
     {
-        if(pInv)
+        auto position_data = find_pending_position(nRequestID);
+        if (!position_data)
+        {
+            PLOUTUS_LOGW("[CTP] QryInvestorPosition unknown request_id={}", nRequestID);
+            if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
+                fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+            return;
+        }
+        if(pInv && !(pInv->YdPosition == 0 && pInv->TodayPosition == 0 && pInv->Position == 0))
         {
             int flag = 1;
-            if(pInv->PosiDirection == '3')
+            if (pInv->PosiDirection == THOST_FTDC_PD_Short)
             {
                 flag = -1;
             }
-            else  if(pInv->PosiDirection == '1')
+            else if ((pInv->PosiDirection == THOST_FTDC_PD_Long) || (pInv->PosiDirection == THOST_FTDC_PD_Net))
             {
-                assert(false);
+                flag = 1;
+            }
+            else
+            {
+                PLOUTUS_LOGW("[CTP] unknown PosiDirection={} contract={}", pInv->PosiDirection, pInv->InstrumentID);
             }
 
             auto p = position_data->add_info();
@@ -246,24 +290,37 @@ public:
             p->set_frozoncommission(pInv->FrozenCommission);
             p->set_settlementprice(pInv->SettlementPrice);
         }
-        else 
+
+        if (!bIsLast)
+            return;
+
+        position_data = take_pending_position(nRequestID);
+        if (pRspInfo && pRspInfo->ErrorID != 0)
         {
-            PLOUTUS_LOGI("OnRspQryInvestorPosition returns EMPTY result");
+            PLOUTUS_LOGW("[CTP] QryInvestorPosition ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+            fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+            return;
         }
 
-        if(bIsLast)
-        {
-            std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-            q->type = query_result_impt_t::POSITION;
-            q->position = position_data;
-            q->id = std::to_string(nRequestID);
-            OnRtnQueryResult(q);
-        }        
+        position_data->set_succeed(true);
+        std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+        q->type = query_result_impt_t::POSITION;
+        q->position = position_data;
+        q->id = std::to_string(nRequestID);
+        OnRtnQueryResult(q);
     }
 
-    virtual void OnRspQryTradingAccount(CThostFtdcTradingAccountField *pTradingAccount, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast)
+    virtual void OnRspQryTradingAccount(CThostFtdcTradingAccountField* pTradingAccount, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
     {
         PLOUTUS_LOGD("OnRspQryTradingAccount back {} {}", nRequestID, bIsLast);
+        auto customercapital_data = find_pending_customercapital(nRequestID);
+        if (!customercapital_data)
+        {
+            PLOUTUS_LOGW("[CTP] QryTradingAccount unknown request_id={}", nRequestID);
+            if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
+                fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+            return;
+        }
         if(pTradingAccount)
         {
             auto data = customercapital_data->add_info();
@@ -276,6 +333,14 @@ public:
 
         if(bIsLast)
         {
+            customercapital_data = take_pending_customercapital(nRequestID);
+            if (pRspInfo && pRspInfo->ErrorID != 0)
+            {
+                PLOUTUS_LOGW("[CTP] QryTradingAccount ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+                return;
+            }
+            customercapital_data->set_succeed(true);
             std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
             q->type = query_result_impt_t::CUSTOMERCAPITAL;
             q->customercapital = customercapital_data;
@@ -284,17 +349,24 @@ public:
         }        
     }
 
-    virtual void OnRspQryOrder(CThostFtdcOrderField *pOrder, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast)
+    virtual void OnRspQryOrder(CThostFtdcOrderField* pOrder, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
     {
         PLOUTUS_LOGD("OnRspQryOrder back {} {}", nRequestID, bIsLast);
+        auto placeorder_data = find_pending_placeorder(nRequestID);
+        if (!placeorder_data)
+        {
+            PLOUTUS_LOGW("[CTP] QryOrder unknown request_id={}", nRequestID);
+            if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
+                fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+            return;
+        }
         if(pOrder)
         {
-            PLOUTUS_LOGD("CThostFtdcOrderField:Contract {} OrderSysId {} OrderStatus {} OrderSubmitStatus {} "
-                              "Direction {} Price {} "
-                              "VolumeTotalOriginal {} VolumeTotal {} VolumeTraded {} OrderRef {} ExchangeID {}", 
-                              pOrder->InstrumentID,pOrder->OrderSysID, pOrder->OrderStatus, pOrder->OrderSubmitStatus,
-                              pOrder->Direction, pOrder->LimitPrice,
-                              pOrder->VolumeTotalOriginal, pOrder->VolumeTotal, pOrder->VolumeTraded, pOrder->OrderRef, pOrder->ExchangeID);
+            PLOUTUS_LOGD("CThostFtdcOrderField:Contract {} OrderSysId {} OrderStatus {} OrderSubmitStatus " 
+                "{} Direction {} Price {} VolumeTotalOriginal {} VolumeTotal {} VolumeTraded {} OrderRef {} ExchangeID {}", 
+                pOrder->InstrumentID,pOrder->OrderSysID, pOrder->OrderStatus, pOrder->OrderSubmitStatus, pOrder->Direction, 
+                pOrder->LimitPrice, pOrder->VolumeTotalOriginal, pOrder->VolumeTotal, pOrder->VolumeTraded, pOrder->OrderRef, pOrder->ExchangeID);
+
             auto data = placeorder_data->add_info();
             data->set_contract(pOrder->InstrumentID);
             data->set_target_px(pOrder->LimitPrice);
@@ -303,7 +375,7 @@ public:
             data->set_filled_volume(sign * pOrder->VolumeTraded);
             data->set_remain_volume(sign * pOrder->VolumeTotal);
             data->set_cancel_volume(sign * (pOrder->VolumeTotalOriginal - pOrder->VolumeTraded - pOrder->VolumeTotal));
-            auto num_id = std::stoull(pOrder->OrderRef, NULL, 16);
+            auto num_id = parse_order_ref_id(pOrder->OrderRef);
             data->set_local_id(num_id);
             data->set_exchange_id(pOrder->OrderSysID);
 
@@ -326,6 +398,13 @@ public:
 
         if(bIsLast)
         {
+            placeorder_data = take_pending_placeorder(nRequestID);
+            if (pRspInfo && pRspInfo->ErrorID != 0)
+            {
+                PLOUTUS_LOGW("[CTP] QryOrder ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+                return;
+            }
             std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
             q->type = query_result_impt_t::PLACEORDER;
             q->placeorder = placeorder_data;
@@ -335,107 +414,100 @@ public:
     }
 
 private:
-    virtual void do_query_action_with_id(query_order_t & query, CThostFtdcTraderApi *api, int id) override final
+    virtual int do_query_action_with_id(query_order_t& query, CThostFtdcTraderApi* api, int id) override final
     {
         if(query.kind() == query_order_t::DEPTH)
         {
-            depth_data.reset(new query_depth_result);
+            auto buf = std::make_shared<query_depth_result>();
+            buf->set_id(std::to_string(id));
+            put_pending_depth(id, buf);
             CThostFtdcQryDepthMarketDataField order = {};
             memset(&order, 0, sizeof(order));
-            strcpy(order.InstrumentID, query.contract().c_str());
-            api->ReqQryDepthMarketData(&order, id);
-            depth_data->set_id(std::to_string(id));
+            strcpy_s(order.InstrumentID, query.contract().c_str());
+            return api->ReqQryDepthMarketData(&order, id);
         }
-        else if(query.kind() == query_order_t::INSTR)
+        if(query.kind() == query_order_t::INSTR)
         {
-            instr_data.reset(new query_instrument_result);
+            put_pending_instr(id, std::make_shared<query_instrument_result>());
             CThostFtdcQryInstrumentField order = {};
-            strcpy(order.InstrumentID, "");
-            strcpy(order.ExchangeID, "");
-            strcpy(order.ExchangeInstID, "");
-            strcpy(order.ProductID, "");
-            api->ReqQryInstrument(&order, id);
+            strcpy_s(order.InstrumentID, "");
+            strcpy_s(order.ExchangeID, "");
+            strcpy_s(order.ExchangeInstID, "");
+            strcpy_s(order.ProductID, "");
+            return api->ReqQryInstrument(&order, id);
         }
-        else if(query.kind() == query_order_t::COMMISS)
+        if(query.kind() == query_order_t::COMMISS)
         {
-            commiss_data.reset(new query_commission_result);
-            commiss_data->set_contract(query.contract());
+            auto buf = std::make_shared<query_commission_result>();
+            buf->set_contract(query.contract());
+            put_pending_commiss(id, buf);
             CThostFtdcQryInstrumentCommissionRateField order = {};
-            strcpy(order.BrokerID, broker_.c_str());
-            strcpy(order.InvestorID, user_.c_str());
-            strcpy(order.InstrumentID, query.contract().c_str());
-            api->ReqQryInstrumentCommissionRate(&order, id);
+            strcpy_s(order.BrokerID, broker_.c_str());
+            strcpy_s(order.InvestorID, user_.c_str());
+            strcpy_s(order.InstrumentID, query.contract().c_str());
+            return api->ReqQryInstrumentCommissionRate(&order, id);
         }
-        else if(query.kind() == query_order_t::POSITION)
+        if(query.kind() == query_order_t::POSITION)
         {
-            position_data.reset(new query_position_t);
+            put_pending_position(id, std::make_shared<query_position_t>());
             CThostFtdcQryInvestorPositionField order = {};
             memset(&order, 0, sizeof(order));
-            // strcpy(order.InstrumentID, query.contract().c_str());
-            strcpy(order.InvestorID, user_.c_str());
-            strcpy(order.BrokerID, broker_.c_str());
-            int rslt_code = api->ReqQryInvestorPosition(&order, id);
-            if (rslt_code != 0) 
-            {
-                PLOUTUS_LOGW("[CTP] queryPosition order with id {} sent failed with error code {}", id, rslt_code);
-            }
+            strcpy_s(order.InvestorID, user_.c_str());
+            strcpy_s(order.BrokerID, broker_.c_str());
+            return api->ReqQryInvestorPosition(&order, id);
         }
-        else if(query.kind() == query_order_t::CUSTOMERCAPITAL)
+        if(query.kind() == query_order_t::CUSTOMERCAPITAL)
         {
-            customercapital_data.reset(new query_customercapital_t);
+            put_pending_customercapital(id, std::make_shared<query_customercapital_t>());
             CThostFtdcQryTradingAccountField order = {};
             memset(&order, 0, sizeof(order));
-            strcpy(order.InvestorID, user_.c_str());
-            strcpy(order.BrokerID, broker_.c_str());
-            int rslt_code = api->ReqQryTradingAccount(&order, id);
-            if (rslt_code != 0) {
-                PLOUTUS_LOGW("[CTP] queryCustomerCapital order with id {} sent failed with error code {}", id, rslt_code);
-            }
+            strcpy_s(order.InvestorID, user_.c_str());
+            strcpy_s(order.BrokerID, broker_.c_str());
+            return api->ReqQryTradingAccount(&order, id);
         }
-        else if(query.kind() == query_order_t::PLACEORDER)
+        if(query.kind() == query_order_t::PLACEORDER)
         {
-            placeorder_data.reset(new query_placeorder_t);
+            put_pending_placeorder(id, std::make_shared<query_placeorder_t>());
             CThostFtdcQryOrderField order = {};
             memset(&order, 0, sizeof(order));
-            strcpy(order.InvestorID, user_.c_str());
-            strcpy(order.BrokerID, broker_.c_str());
-            // strcpy(order.InstrumentID, query.contract().c_str());
-            int rslt_code = api->ReqQryOrder(&order, id);
-            if (rslt_code != 0) 
-            {
-                PLOUTUS_LOGW("[CTP] query order status order with id {} sent failed with error code {}", id, rslt_code);
-            }
+            strcpy_s(order.InvestorID, user_.c_str());
+            strcpy_s(order.BrokerID, broker_.c_str());
+            return api->ReqQryOrder(&order, id);
         }
-        else
-        {
-            // do nothing
-        }
+        PLOUTUS_LOGW("[CTP] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
+        return -1;
     }
 
-    virtual void set_loginreq_field(CThostFtdcReqUserLoginField &login) override final 
+    virtual void clear_pending_query_context(int request_id) override
     {
-        strcpy_s(login.UserProductInfo, "YYKJTRADER");        
+        erase_pending_query(request_id);
     }
 
-    virtual void do_proto2td_action(const CThostFtdcRspUserLoginField & rsp, const cancel_order_t & from, CThostFtdcInputOrderActionField  &to) override final
+    virtual void set_loginreq_field(CThostFtdcReqUserLoginField& login) override final 
+    {
+        strcpy_s(login.UserProductInfo, "YYKJTRADER");
+        strcpy_s(login.InterfaceProductInfo, "zytz2020");
+    }
+
+    virtual void do_proto2td_action(const CThostFtdcRspUserLoginField& rsp, const cancel_order_t& from, CThostFtdcInputOrderActionField& to) override final
     {
         std::unique_lock<std::mutex> lock(mutex_);
         auto id = id_jys.find(from.local_id());
         if(id != id_jys.end())
         {
-            strcpy(to.ExchangeID, id->second.c_str());
+            strcpy_s(to.ExchangeID, id->second.c_str());
             to.ActionFlag = THOST_FTDC_AF_Delete;
-            strcpy(to.OrderSysID, from.exchange_id().c_str());
+            strcpy_s(to.OrderSysID, from.exchange_id().c_str());
         }
         else
         {
             for (auto it : id_orderSysId)
             {
-                if (it.second==from.exchange_id().c_str())
+                if (it.second == from.exchange_id().c_str())
                 {
-                    strcpy(to.ExchangeID, (id_jys[it.first]).c_str());
+                    strcpy_s(to.ExchangeID, (id_jys[it.first]).c_str());
                     to.ActionFlag = THOST_FTDC_AF_Delete;
-                    strcpy(to.OrderSysID, from.exchange_id().c_str());
+                    strcpy_s(to.OrderSysID, from.exchange_id().c_str());
                     return;
                 }
             }
@@ -443,10 +515,10 @@ private:
         }
     }
 
-    virtual std::string do_proto2td_order(const place_order_t & from, CThostFtdcInputOrderField &to) override final
+    virtual std::string do_proto2td_order(const place_order_t& from, CThostFtdcInputOrderField& to) override final
     {
-        strcpy(to.InstrumentID, from.contract().c_str());
         const double ZERO = 0.0;
+        strcpy_s(to.InstrumentID, from.contract().c_str());
         to.OrderPriceType = THOST_FTDC_OPT_LimitPrice;
         to.Direction = do_proto2td_direction(from, THOST_FTDC_D_Buy, THOST_FTDC_D_Sell);
         to.CombOffsetFlag[0] = do_proto2td_offsetflag(from, THOST_FTDC_OF_Open, THOST_FTDC_OF_Close, THOST_FTDC_OF_CloseToday, THOST_FTDC_OF_CloseYesterday);
@@ -473,11 +545,11 @@ private:
         oss << std::setfill(' ')
             << std::setw(sizeof(TThostFtdcOrderRefType) - 1)
             << id_++;
-        strcpy(to.OrderRef, oss.str().c_str());
+        strcpy_s(to.OrderRef, oss.str().c_str());
         return oss.str();
     }
 
-    virtual std::string do_format_exch_id(const std::string & exch_id)
+    virtual std::string do_format_exch_id(const std::string& exch_id)
     {
         std::ostringstream oss;
         oss << std::setfill(' ')
@@ -486,27 +558,27 @@ private:
         return oss.str();
     }
 
-    virtual std::string do_get_exch_order_id(const CThostFtdcOrderField & order) override final
+    virtual std::string do_get_exch_order_id(const CThostFtdcOrderField& order) override final
     {
         return order.OrderSysID;
     }
 
-    virtual std::string do_get_td_place_id(const CThostFtdcInputOrderField & order) override final
+    virtual std::string do_get_td_place_id(const CThostFtdcInputOrderField& order) override final
     {
         return order.OrderRef;
     }
 
-    virtual std::string do_get_td_trade_id(const CThostFtdcTradeField & trade) override final
+    virtual std::string do_get_td_trade_id(const CThostFtdcTradeField& trade) override final
     {
         return trade.OrderRef;
     }
 
-    virtual std::string do_get_td_order_id(const CThostFtdcOrderField & order) override final
+    virtual std::string do_get_td_order_id(const CThostFtdcOrderField& order) override final
     {
         return order.OrderRef;
     }
 
-    virtual bool do_td2proto_result(const CThostFtdcInputOrderField & order, const CThostFtdcRspInfoField & resp, order_result_t & result) override final
+    virtual bool do_td2proto_result(const CThostFtdcInputOrderField& order, const CThostFtdcRspInfoField& resp, order_result_t& result) override final
     {
         /*
         if(resp.ErrorID != 0)
@@ -522,7 +594,7 @@ private:
                 "{} {} {} {} {} {} {} {} {} {}" 
                 "{} {} {} {} {} {} {} {} {} {}" 
                 "{} {} {}) " 
-                "& CThostFtdcRspInfoField({} {}).",
+                "& CThostFtdcRspInfoField(ErrorID={}).",
                 order.BrokerID,
                 order.InvestorID,
                 order.InstrumentID,
@@ -546,8 +618,7 @@ private:
                 order.RequestID,
                 order.UserForceClose,
                 order.IsSwapOrder,
-                resp.ErrorID,
-                resp.ErrorMsg);
+                resp.ErrorID);
         return true;
     }
 
@@ -613,7 +684,7 @@ private:
         PLOUTUS_LOGD("CThostFtdcOrderField:Contract {} OrderSysId {} OrderStatus {} OrderSubmitStatus {} VolumeTotalOriginal {} VolumeTraded {} VolumeTotal {} OrderRef {} ExchangeID {}",
                           order.InstrumentID,order.OrderSysID, order.OrderStatus, order.OrderSubmitStatus, order.VolumeTotalOriginal , order.VolumeTraded, order.VolumeTotal, order.OrderRef, order.ExchangeID);
         
-        result.set_local_id(std::stoull(order.OrderRef, NULL, 16));
+        result.set_local_id(parse_order_ref_id(order.OrderRef));
         result.set_exchange_id(order.OrderSysID);
         result.set_contract(order.InstrumentID);
         signed sign = order.Direction == THOST_FTDC_D_Buy ? 1 : -1;
@@ -634,7 +705,7 @@ private:
         PLOUTUS_LOGD("[ctp_td2proto_result] rebuild order_result {}/{}", result.local_id(), result.exchange_id());
     }
 
-    virtual bool do_td2proto_result(const CThostFtdcOrderField & order, order_result_t & result) override final
+    virtual bool do_td2proto_result(const CThostFtdcOrderField& order, order_result_t& result) override final
     {
         PLOUTUS_LOGD("CThostFtdcOrderField:Contract {} OrderSysId {} OrderStatus {} OrderSubmitStatus {} VolumeTotalOriginal {} VolumeTraded {} VolumeTotal {} OrderRef {} ExchangeID {}", 
             order.InstrumentID,order.OrderSysID, order.OrderStatus, order.OrderSubmitStatus, order.VolumeTotalOriginal , order.VolumeTraded, order.VolumeTotal, order.OrderRef, order.ExchangeID);
@@ -728,50 +799,198 @@ private:
         return false;
     }
 
-    exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, CThostFtdcTraderApi *phost)
+    exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, CThostFtdcTraderApi* phost)
         : _imp_t(ip, broker.substr(0,3) == "rh_" ? broker.substr(3) : broker, user, password, THOST_TERT_QUICK, phost, false),
-          phost_(phost), broker_(broker.substr(0,3) == "rh_" ? broker.substr(3) : broker), user_(user)
+          broker_(broker.substr(0,3) == "rh_" ? broker.substr(3) : broker), user_(user)
     {
-        request_id_ = 0;
-        strcpy_s(login_.BrokerID, broker_.c_str());
-        strcpy_s(login_.UserID, user.c_str());
-        strcpy_s(login_.Password, password.c_str());
-        strcpy_s(login_.InterfaceProductInfo, "zytz2020");
+        set_loginreq_field(login_);
     }
 
-    virtual void OnRspUserLogin(CThostFtdcRspUserLoginField *pRspUserLogin, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast) override final
+    virtual void OnRspUserLogin(CThostFtdcRspUserLoginField* pRspUserLogin, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast) override final
     {
-        if (!pRspInfo->ErrorID)
+        if (pRspInfo && !pRspInfo->ErrorID && pRspUserLogin)
         {
             CThostFtdcSettlementInfoConfirmField req;
             memset(&req, 0, sizeof(req));
-            strcpy(req.BrokerID, pRspUserLogin->BrokerID);
-            strcpy(req.InvestorID, pRspUserLogin->UserID);
+            strcpy_s(req.BrokerID, pRspUserLogin->BrokerID);
+            strcpy_s(req.InvestorID, pRspUserLogin->UserID);
             phost_->ReqSettlementInfoConfirm(&req, nRequestID);
+            id_ = atoi(pRspUserLogin->MaxOrderRef);
+            PLOUTUS_LOGD("OnRspUserLogin MaxOrderRef: {}", id_);
         }
-        id_ = atoi(pRspUserLogin->MaxOrderRef);
-        PLOUTUS_LOGD("OnRspUserLogin MaxOrderRef: {}", id_);
         _imp_t::OnRspUserLogin(pRspUserLogin, pRspInfo, nRequestID, bIsLast);
     }
 
 private:
-    std::atomic<uint8_t> request_id_;
-    std::atomic<uint64_t> id_;
-    CThostFtdcReqUserLoginField login_ = {};
-    std::shared_ptr<query_depth_result> depth_data;
-    std::shared_ptr<query_instrument_result> instr_data;
-    std::shared_ptr<query_commission_result> commiss_data;
-    std::shared_ptr<query_position_t> position_data;  
-    std::shared_ptr<query_customercapital_t> customercapital_data;  
-    std::shared_ptr<query_placeorder_t> placeorder_data;  
-    CThostFtdcTraderApi *phost_;
-    std::mutex mutex_;
-    std::unordered_map<int, std::string> id_jys;
-    std::unordered_map<int, std::string> id_orderSysId;
-    std::string broker_;
     std::string user_;
     std::string appid_;
+    std::string broker_;
     std::string authcode_;
+    std::atomic<uint64_t> id_;
+    std::unordered_map<int, std::string> id_jys;
+    std::unordered_map<int, std::string> id_orderSysId;
+
+    std::map<int, std::shared_ptr<query_depth_result>> pending_depth_;
+    std::map<int, std::shared_ptr<query_position_t>> pending_position_;
+    std::map<int, std::shared_ptr<query_placeorder_t>> pending_placeorder_;
+    std::map<int, std::shared_ptr<query_instrument_result>> pending_instr_;
+    std::map<int, std::shared_ptr<query_commission_result>> pending_commiss_;
+    std::map<int, std::shared_ptr<query_customercapital_t>> pending_customercapital_;
+
+    void erase_pending_query(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        pending_depth_.erase(id);
+        pending_position_.erase(id);
+        pending_placeorder_.erase(id);
+        pending_instr_.erase(id);
+        pending_commiss_.erase(id);
+        pending_customercapital_.erase(id);
+    }
+
+    void put_pending_depth(int id, std::shared_ptr<query_depth_result> buf)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        pending_depth_[id] = std::move(buf);
+    }
+
+    void put_pending_position(int id, std::shared_ptr<query_position_t> buf)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        pending_position_[id] = std::move(buf);
+    }
+
+    void put_pending_placeorder(int id, std::shared_ptr<query_placeorder_t> buf)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        pending_placeorder_[id] = std::move(buf);
+    }
+
+    void put_pending_instr(int id, std::shared_ptr<query_instrument_result> buf)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        pending_instr_[id] = std::move(buf);
+    }
+
+    void put_pending_commiss(int id, std::shared_ptr<query_commission_result> buf)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        pending_commiss_[id] = std::move(buf);
+    }
+
+    void put_pending_customercapital(int id, std::shared_ptr<query_customercapital_t> buf)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        pending_customercapital_[id] = std::move(buf);
+    }
+
+    std::shared_ptr<query_depth_result> find_pending_depth(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_depth_.find(id);
+        return it == pending_depth_.end() ? nullptr : it->second;
+    }
+
+    std::shared_ptr<query_position_t> find_pending_position(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_position_.find(id);
+        return it == pending_position_.end() ? nullptr : it->second;
+    }
+
+    std::shared_ptr<query_placeorder_t> find_pending_placeorder(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_placeorder_.find(id);
+        return it == pending_placeorder_.end() ? nullptr : it->second;
+    }
+
+    std::shared_ptr<query_instrument_result> find_pending_instr(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_instr_.find(id);
+        return it == pending_instr_.end() ? nullptr : it->second;
+    }
+
+    std::shared_ptr<query_commission_result> find_pending_commiss(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_commiss_.find(id);
+        return it == pending_commiss_.end() ? nullptr : it->second;
+    }
+
+    std::shared_ptr<query_customercapital_t> find_pending_customercapital(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_customercapital_.find(id);
+        return it == pending_customercapital_.end() ? nullptr : it->second;
+    }
+
+    std::shared_ptr<query_depth_result> take_pending_depth(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_depth_.find(id);
+        if (it == pending_depth_.end())
+            return nullptr;
+        auto buf = it->second;
+        pending_depth_.erase(it);
+        return buf;
+    }
+
+    std::shared_ptr<query_position_t> take_pending_position(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_position_.find(id);
+        if (it == pending_position_.end())
+            return nullptr;
+        auto buf = it->second;
+        pending_position_.erase(it);
+        return buf;
+    }
+
+    std::shared_ptr<query_placeorder_t> take_pending_placeorder(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_placeorder_.find(id);
+        if (it == pending_placeorder_.end())
+            return nullptr;
+        auto buf = it->second;
+        pending_placeorder_.erase(it);
+        return buf;
+    }
+
+    std::shared_ptr<query_instrument_result> take_pending_instr(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_instr_.find(id);
+        if (it == pending_instr_.end())
+            return nullptr;
+        auto buf = it->second;
+        pending_instr_.erase(it);
+        return buf;
+    }
+
+    std::shared_ptr<query_commission_result> take_pending_commiss(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_commiss_.find(id);
+        if (it == pending_commiss_.end())
+            return nullptr;
+        auto buf = it->second;
+        pending_commiss_.erase(it);
+        return buf;
+    }
+
+    std::shared_ptr<query_customercapital_t> take_pending_customercapital(int id)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        auto it = pending_customercapital_.find(id);
+        if (it == pending_customercapital_.end())
+            return nullptr;
+        auto buf = it->second;
+        pending_customercapital_.erase(it);
+        return buf;
+    }
 };
 
 void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
@@ -780,13 +999,13 @@ void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password)
-    : impl_(new exchange_imp_t(ip, broker, user, password))
+    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password))
 {
     impl_->run();
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& appid, const std::string& authcode)
-    : impl_(new exchange_imp_t(ip, broker, user, password, appid, authcode))
+    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, appid, authcode))
 {
     impl_->run();
 }

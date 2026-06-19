@@ -1,6 +1,7 @@
 package ploutus.protobuf;
 
-message signal_t {
+message signal_t 
+{
   required string name = 1;
   required double value = 2;
   required bool is_ready = 3 [default = false];

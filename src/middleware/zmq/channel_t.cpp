@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * channel_t 实现 — libzmq 套接字生命周期、SUB 前缀过滤与多帧收发。
  */
 
 #include "channel_t.h"
@@ -101,6 +103,7 @@ void channel_t::on_recv(const msg_t&, const void *, size_t)
     assert(false);
 }
 
+/** 构造 SUBSCRIBE/UNSUBSCRIBE 前缀：小端 msg 帧头 + 可选 body 前缀。 */
 static inline void _construct_filvec(std::vector<uint8_t>& filvec, const msg_t& msg, const void* buf, size_t len)
 {
     filvec.resize(sizeof(msg) + len);
@@ -124,6 +127,7 @@ void channel_t::unfilter(const msg_t& msg, const void* buf, size_t len)
     die_on_error(zmq_setsockopt(sock_, ZMQ_UNSUBSCRIBE, &filvec[0], filvec.size()), "unfilter()");
 }
 
+/** 循环 zmq_recv 直至 ZMQ_RCVMORE==0，拼成完整多帧消息；res<=0 表示对端关闭或 ctx term。 */
 int channel_t::do_recv()
 {
     int size = 0;
@@ -157,4 +161,3 @@ void channel_t::do_thread()
     zmq_close(sock_);
     sock_ = nullptr;
 }
-

@@ -1,6 +1,12 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * calc_t 实现 — 单因子 calc 节点：PUB_MKT 驱动 algorithm::process，就绪后 PUB_SIG。
+ *
+ * 链路：Ss 注册 calc → ACK_MKT 订阅合约 → PUB_MKT → handle_data
+ *   → algorithm::process/add → is_ready → get_val → 构造 signal_t → 下游 recv。
+ * 依赖因子通过 kDepReady 等待上游 PUB_SIG（merger 批结束一并下发）。
  */
 
 #include "calc_t.h"
@@ -91,7 +97,7 @@ class calc_t::imp_t
         void del(const std::set<std::shared_ptr<receptor_i>>& receptors)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            for (auto &receptor : receptors)
+            for (auto& receptor : receptors)
             {
                 receptors_.erase(std::remove(receptors_.begin(), receptors_.end(), receptor), receptors_.end());
             }

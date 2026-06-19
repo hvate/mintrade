@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * order_handler_i 实现 — place_order/on_result 先 pre 后 delegate 再 post 的装饰器链模板。
  */
 
 #include "order_handler_i.h"

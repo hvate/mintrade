@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t 实现 — SUB 收包、线程池分发、md_monitor_t 路由。
  */
 #include "channel_t.h"
 #include "md_exchange_t.h"
@@ -25,6 +27,10 @@ namespace
 class md_exchange_t::exchange_imp_t
 {
 private:
+    /**
+     * ZMQ SUB 收包 + lf_thread_pool（阻塞 LIFO 有界队列，非 lock-free）+ 订阅表。
+     * on_recv 在 IO 线程解析 protobuf；handle_task 在 worker 线程调 receptor::recv。
+     */
     class md_subscriber_t final : public channel_t, public lf_thread_pool<context_t>, public md_monitor_t
     {
     private:
@@ -47,6 +53,10 @@ private:
             kill_all();
         }
 
+        /**
+         * MARKET_DATA 帧体为 market_data_t 序列化串。
+         * 按字段推断 md_t 后缀，拼 instr=contract+"."+type，再 find_receptors 入队。
+         */
         virtual void on_recv(const msg_t& msg, const void* buf, size_t len) final
         {
             assert(buf);
@@ -83,6 +93,7 @@ private:
             }
         }
 
+        /** worker：构造 PUB_MKT 并同步 recv（与 FTDC/bridge 行情路径一致）。 */
         virtual void handle_task(context_t context) override final
         {
             auto& market_data = context.first;
@@ -126,6 +137,10 @@ public:
     }
 
 private:
+    /**
+     * 将 subscription.data_type 转为 md_monitor 路由键列表。
+     * L2_DATA_ALL(0) 展开四路 L2；否则单键 name+"."+type。
+     */
     void encode_instrs(const subscription_t& sub, std::vector<std::string>& instrs)
     {
         auto type = sub.data_type();
@@ -144,8 +159,8 @@ private:
     }
 
 private:
-    std::shared_ptr<channel_t> pusher_;
-    std::shared_ptr<md_subscriber_t> subscriber_;
+    std::shared_ptr<channel_t> pusher_;              // 向 svr_addr 发 SUBSCRIBE_REQ
+    std::shared_ptr<md_subscriber_t> subscriber_;    // 从 pub_addr 收 MARKET_DATA 并分发
 };
 
 void md_exchange_t::send(proto_msg_t& req, std::shared_ptr<receptor_i> recptor)
@@ -166,4 +181,3 @@ md_exchange_t::md_exchange_t(const std::string& addr, const size_t& threads)
 md_exchange_t::~md_exchange_t()
 {
 }
-

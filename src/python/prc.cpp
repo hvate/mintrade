@@ -172,7 +172,7 @@ extern "C"
     {
         assert(con);
         auto td_con = std::dynamic_pointer_cast<td_console_t>(*(static_cast<std::shared_ptr<receptor_i> *>(con)));
-        td_con->placeFlatOrder();
+        td_con->place_flat_order();
     }
 
     C_MOD_API void td_console_change_position(void * con, const char * instr1, int64_t volume1, const char * instr2, int64_t volume2)

@@ -1,24 +1,28 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * self_trader_t 实现 — 自成交模拟策略：订阅行情后根据配置自动 PLC_ORD 压测 Ts 链路。
  */
 
 #include "self_trader_t.h"
-#include <algorithm>
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/protobuf/order_result_op_t.h"
 
+#include <algorithm>
 
 using namespace ploutus::time;
 using namespace ploutus::trade;
 using namespace ploutus::protobuf;
 
+static const uint64_t INVALID_LID = UINT64_MAX;
+
 std::shared_ptr<self_trader_t> self_trader_t::new_self_trader(const std::string& contract, std::shared_ptr<i::sender_i> ts, std::shared_ptr<i::sender_i> ss)
 {
-    static std::mutex _m;
+    static std::mutex _mutex;
     static std::map<std::string, std::shared_ptr<self_trader_t>> _contract2st;
-    std::unique_lock<std::mutex> lock(_m);
+    std::unique_lock<std::mutex> lock(_mutex);
     if (_contract2st.find(contract) == _contract2st.end())
     {
         _contract2st[contract].reset(new self_trader_t{ts});
@@ -59,7 +63,7 @@ void self_trader_t::send(protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> re
     {
         auto now = calendar_time_t::local_time().nano_since_epoch();
         auto id = id_++;
-        auto & place_order = *static_cast<place_order_t*>(msg.buf);
+        auto& place_order = *static_cast<place_order_t*>(msg.buf);
         order_result_op_t order_result;
         order_result.init(place_order, id, now);
         add_record(id, place_order, order_result);
@@ -95,8 +99,6 @@ void self_trader_t::recv(const protobuf::msg_t& msg)
         }
     }
 }
-
-static const uint64_t INVALID_LID = UINT64_MAX;
 
 void self_trader_t::handle_new(const order_result_t& result)
 {
@@ -175,7 +177,7 @@ void self_trader_t::place_orders_before(uint64_t now)
     for (auto it = waiting_lids_.begin(); it != waiting_lids_.end();)
     {
         lid_ = (*it);
-        auto & record = lid2record_[lid_];
+        auto& record = lid2record_[lid_];
         if (record.order.timestamp() < now)
         {
             if (record.order.volume() == 0)
@@ -243,13 +245,13 @@ void self_trader_t::accept_result_no_lock(record_t& record)
 
 void self_trader_t::update_result_no_lock(record_t& record, int64_t volume, double price)
 {
-    auto & result = static_cast<order_result_op_t&>(record.result);
+    auto& result = static_cast<order_result_op_t&>(record.result);
     result.update(price, volume);
 }
 
 void self_trader_t::force_done_no_lock(record_t& record)
 {
-    auto & result = static_cast<order_result_op_t&>(record.result);
+    auto& result = static_cast<order_result_op_t&>(record.result);
     result.force_done();
 }
 
@@ -268,8 +270,9 @@ void self_trader_t::match_trade(std::vector<uint64_t>& buy_lids, std::vector<uin
     for (auto bit = buy_lids.rbegin(), sit = sell_lids.rbegin(); bit != buy_lids.rend() && sit != sell_lids.rend();)
     {
         std::unique_lock<std::mutex> lock(mutex_);
-        auto & buy_record = lid2record_[*bit];
-        auto & sell_record = lid2record_[*sit];
+        auto& buy_record = lid2record_[*bit];
+        auto& sell_record = lid2record_[*sit];
+
         if (buy_record.order.price() < sell_record.order.price())
         {
             break;

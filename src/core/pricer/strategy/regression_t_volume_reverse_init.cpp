@@ -1,6 +1,10 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t VOLUME_REVERSE 参数 — init_volume_reverse_param。
+ *
+ * base_volume_time、checkpoints、volume_thresh、one_reverse、trade_logic(mean/px/std)、adjust 等。
  */
 
 #include "utils.h"

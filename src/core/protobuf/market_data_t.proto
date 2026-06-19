@@ -3,17 +3,23 @@
 
 package ploutus.protobuf;
 
-message market_data_t {
-  message timestamps_t {
+message market_data_t 
+{
+  message timestamps_t 
+  {
     required fixed64 exchange = 1 [default = 0];
     required fixed64 dataserver = 2 [default = 0];
   }
-  message price_volume_t {
+
+  message price_volume_t 
+  {
     required double price = 1;
     required sfixed64 volume = 2;
     optional sfixed64 orders = 3 [default = 0];
   }
-  message l2_snapshot_t {
+
+  message l2_snapshot_t 
+  {
     optional sfixed64 total_bid_qty = 1;
     optional sfixed64 total_offer_qty = 2;
     optional sfixed64 weighted_avg_bidprice = 3;
@@ -21,7 +27,9 @@ message market_data_t {
     optional sfixed32 bidprice_level = 5;
     optional sfixed32 offerprice_level = 6;
   }
-  message l2_best_order_t {
+
+  message l2_best_order_t 
+  {
     required sfixed32 no_bid_orders = 1;
     required sfixed32 no_offer_orders = 2;
     required double best_bid_price = 3;
@@ -29,14 +37,18 @@ message market_data_t {
     repeated sfixed64 bid_order_qty = 5;
     repeated sfixed64 offer_order_qty = 6;
   }
-  message l2_order_t {
+
+  message l2_order_t 
+  {
     required double price = 1;
     required sfixed64 order_qty = 2;
     optional bytes side = 3;
     optional bytes order_type = 4; 
     optional sfixed64 seq_num = 5;
   }
-  message l2_trade_t {
+
+  message l2_trade_t 
+  {
     required double trade_price = 1;
     required sfixed64 trade_qty = 2;
     required double trade_money = 3;
@@ -68,12 +80,16 @@ message market_data_t {
   optional l2_trade_t l2_trade = 21;
 }
 
-message legacy_market_data_t {
-  message timestamps_t {
+message legacy_market_data_t 
+{
+  message timestamps_t 
+  {
     required uint64 exchange = 1;
     required uint64 dataserver = 2;
   }
-  message price_volume_t {
+
+  message price_volume_t 
+  {
     required sfixed64 price = 1;
     required sfixed64 volume = 2;
   }

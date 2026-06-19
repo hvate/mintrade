@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * utils — 策略侧行情/样本/K 线辅助函数（header-only）。
+ *
+ * 供 signal_logic.h、regression_t 各 md_logic 使用：中间价、加权价、
+ * 正负样本统计、固定周期 bar 滚动更新等。
  */
 #ifndef __PLOUTUS_PRICER_STRATEGY_UTILS__
 #define __PLOUTUS_PRICER_STRATEGY_UTILS__
@@ -10,11 +15,10 @@
 #include "ploutus/log/logger_t.h"
 #include "ploutus/signal/market_data_t.h"
 
-#include <cmath>
-#include <iostream>
 #include <algorithm>
-
-using ploutus::time::str2nano;
+#include <cmath>
+#include <string>
+#include <vector>
 
 namespace ploutus
 {
@@ -22,11 +26,13 @@ namespace ploutus
     {
         namespace strategy
         {
+            /** 买卖一均有效（价量 > 0）。 */
             static inline bool is_valid(ploutus::signal::market_data_t* md)
             {
                 return (md->bid[0].price > 0 && md->ask[0].price > 0 && md->bid[0].volume > 0 && md->ask[0].volume > 0);
             }
             
+            /** 有效时用买卖中间价；否则退化为单边价；均无效返回 NAN。 */
             static inline double get_mid_px(ploutus::signal::market_data_t* md)
             {
                 if (is_valid(md))
@@ -48,6 +54,7 @@ namespace ploutus
                 }
             }
 
+            /** 从配置向量填充 adjust[5]（不足填 NAN）。 */
             static inline void init_adjust(double (&adjust)[5], std::vector<double>& inputs)
             {
                 std::fill_n(adjust, 5, NAN);
@@ -61,6 +68,7 @@ namespace ploutus
                 }
             }
 
+            /** 从 HH:MM:SS 字符串向量填充日内 checkpoint 纳秒时间（最多 10 个）。 */
             static inline void init_checkpoints(uint64_t (&checkpoints)[10], std::vector<std::string>& inputs)
             {
                 std::fill(std::begin(checkpoints), std::end(checkpoints), 0ULL);
@@ -70,10 +78,11 @@ namespace ploutus
                     {
                         break;
                     }
-                    checkpoints[i] = str2nano(inputs.at(i));
+                    checkpoints[i] = ploutus::time::str2nano(inputs.at(i));
                 }
             }
 
+            /** 样本量 > 50 时分别求正/负 signal 均值（缺侧时用极小值占位）。 */
             static inline void get_mean_sample(std::vector<double>& samples, double& pos_mean, double& neg_mean, std::string& tag)
             {
                 pos_mean = 0.0;
@@ -126,6 +135,7 @@ namespace ploutus
                                tag, samples.size(), pos_mean, pos_size, neg_mean, neg_size);
             }
                                                    
+            /** 排序后取 top_size 个最大正样本与最小负样本均值。 */
             static inline void get_top_sample(std::vector<double>& samples, uint64_t top_size, double& top_pos, double& top_neg, std::string& tag)
             {
                 top_pos = 0.0;
@@ -158,6 +168,7 @@ namespace ploutus
                 top_neg = top_neg / double(top_size);
             }
 
+            /** 正负样本分别标准化后取 top_size 极值的 z-score 均值。 */
             static inline void get_top_sample_std(std::vector<double>& samples, uint64_t top_size, double& top_pos, double& top_neg, std::string& tag)
             {
                 top_pos = 0.0;
@@ -240,6 +251,7 @@ namespace ploutus
                 top_neg = top_neg / double(top_size);
             }
             
+            /** 价差 > 1 tick 用中间价，否则按量加权（take/fast 定价）。 */
             static inline double get_weighted_px(ploutus::signal::market_data_t* md, double ticksize)
             {
                 double bp = md->bid[0].price;
@@ -264,6 +276,10 @@ namespace ploutus
                 }
             }
 
+            /**
+             * 按 bar_size（秒）滚动更新 bar_data；新 bar 闭合时返回 true。
+             * stime 为首个 bar 的日内起始偏移。
+             */
             static inline bool update_bar_data(std::vector<bar_t>& bar_data, uint64_t stime, uint64_t bar_size, ploutus::signal::market_data_t* md)
             {
                 uint64_t volume = md->volume;

@@ -1,20 +1,17 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_fast_t 实现 — ss_t 读 storage update 文件，run 循环 feed core_ 直至 force_break 或文件结束。
  */
-
 
 #include "regression_fast_t.h"
 #include "ploutus/time/utils.h"
-#include "ploutus/utils/symbol_parser_t.h"
-#include "ploutus/utils/signal_parser_t.h"
-
 #include "ploutus/protobuf/storage_t.h"
 #include "protobuf/subscription_t.pb.h"
-
 #include "ploutus/trade/trade_server_t.h"
-
-
+#include "ploutus/utils/symbol_parser_t.h"
+#include "ploutus/utils/signal_parser_t.h"
 
 using namespace ploutus::bridge;
 using ploutus::protobuf::msg_t;
@@ -28,29 +25,27 @@ using ploutus::utils::symbol_parser_t;
 using ploutus::utils::signal_parser_t;
 
 using ploutus::signal::signal_t;
-using ploutus::signal::market_data_t;
-
 using ploutus::exchange::td_sim_i;
+using ploutus::signal::market_data_t;
 using ploutus::trade::trade_server_t;
 
+using ploutus::os::ifstream;
 using boost::filesystem::path;
 using ploutus::endian::little_to_native_inplace;
-
-using ploutus::os::ifstream;
 
 static const uint64_t day_open = str2nano("09:00:00");
 static const uint64_t day_close = str2nano("15:00:00");
 static const uint64_t night_open = str2nano("21:00:00");
 static const uint64_t night_close = nano_in_day(str2nano("02:30:00"));
 
-class regression_fast_t::ss_t: public i::sender_i
+class regression_fast_t::ss_t : public i::sender_i
 {
     public:
         virtual void send(msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final
         {
             if (msg.type == msg_t::SUB_SYM)
             {
-                auto & sub_mkt = *static_cast<subscription_t *>(msg.buf);
+                auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);
                 assert(sub_mkt.is_local());
                 PLOUTUS_LOGD("sub sym {}", sub_mkt.name());
                 assert(symbol_parser_t::has_contract(sub_mkt.name()));
@@ -63,10 +58,10 @@ class regression_fast_t::ss_t: public i::sender_i
             }
             else if (msg.type == msg_t::SUB_SIG)
             {
-                auto & sub_sig = *static_cast<subscription_signal_t *>(msg.buf);
+                auto& sub_sig = *static_cast<subscription_signal_t*>(msg.buf);
                 assert(sub_sig.is_local());
                 PLOUTUS_LOGD("sub signal {}", sub_sig.subscription().name());
-                const auto & name = sub_sig.subscription().name();
+                const auto& name = sub_sig.subscription().name();
                 add_signal(name);
                 msg_t ack = {msg_t::ACK_SIG, &name2signal_[name]};
                 receptor->recv(ack);
@@ -129,8 +124,8 @@ class regression_fast_t::ss_t: public i::sender_i
         bool run(bool& sig_update, bool& mkt_update)
         {
             uint32_t size = 0;
-            ploutus::protobuf::market_update_t market_update;
             std::string data;
+            ploutus::protobuf::market_update_t market_update;
             if (ifs_->read((char*)&size, sizeof(size)))
             {
                 little_to_native_inplace(size);
@@ -146,7 +141,7 @@ class regression_fast_t::ss_t: public i::sender_i
         void update(const market_update_t& update, bool& sig_update, bool& mkt_update)
         {
             std::string contract = update.market_data().contract();
-            if (related_.find(contract)==related_.end())
+            if (related_.find(contract) == related_.end())
             {
                 sig_update = false;
                 mkt_update = false;
@@ -162,36 +157,39 @@ class regression_fast_t::ss_t: public i::sender_i
             uint64_t md_time = update.market_data().timestamps().exchange();
             uint64_t local_time = update.market_data().timestamps().dataserver();
             
-            //string debug_string = "[contract] " + contract
-            //    + " time " + nano_to_string(update.market_data().timestamps().exchange());
             if (name2md_.find(contract) != name2md_.end())
             {
-                name2md_[contract].timestamps.exchange = update.market_data().timestamps().exchange();
-                name2md_[contract].timestamps.dataserver = update.market_data().timestamps().dataserver();
-                name2md_[contract].lastprice = update.market_data().lastprice();
                 name2md_[contract].volume = update.market_data().volume();
                 name2md_[contract].turnover = update.market_data().turnover();
+                name2md_[contract].lastprice = update.market_data().lastprice();
+                name2md_[contract].openinterest = update.market_data().openinterest();
                 name2md_[contract].bid[0].price = update.market_data().bid(0).price();
-                name2md_[contract].bid[0].volume = update.market_data().bid(0).volume();
                 name2md_[contract].ask[0].price = update.market_data().ask(0).price();
                 name2md_[contract].ask[0].volume = update.market_data().ask(0).volume();
-                name2md_[contract].openinterest = update.market_data().openinterest();
+                name2md_[contract].bid[0].volume = update.market_data().bid(0).volume();
+                name2md_[contract].timestamps.exchange = update.market_data().timestamps().exchange();
+                name2md_[contract].timestamps.dataserver = update.market_data().timestamps().dataserver();
+
                 if (update.market_data().has_max_price())
                 {
                     name2md_[contract].max_price = update.market_data().max_price();
                 }
+
                 if (update.market_data().has_min_price())
                 {
                     name2md_[contract].min_price = update.market_data().min_price();
                 }
+
                 if (update.market_data().has_lowest_price())
                 {
                     name2md_[contract].lowest_price = update.market_data().lowest_price();
                 }
+
                 if (update.market_data().has_highest_price())
                 {
                     name2md_[contract].highest_price = update.market_data().highest_price();
                 }
+
                 if (update.market_data().has_open_price())
                 {
                     name2md_[contract].open_price = update.market_data().open_price();
@@ -202,15 +200,13 @@ class regression_fast_t::ss_t: public i::sender_i
             //debug_string = debug_string + " [signal]";
             for (int i = 0; i < update.signals_size(); i++)
             {
-                if (name2signal_.find(update.signals(i).name())!=name2signal_.end())
+                if (name2signal_.find(update.signals(i).name()) != name2signal_.end())
                 {
-                    name2signal_[update.signals(i).name()].value = update.signals(i).value();
                     name2signal_[update.signals(i).name()].time = md_time;
                     name2signal_[update.signals(i).name()].local_time = local_time;
+                    name2signal_[update.signals(i).name()].value = update.signals(i).value();
                     name2signal_[update.signals(i).name()].contract = update.market_data().contract();
                     
-                    //debug_string = debug_string + " " + update.signals(i).name() + " " + nano_to_string(update.signals(i).time());
-                    //output to buf
                     auto signal = market_update.add_signals();
                     signal->CopyFrom(update.signals(i));
                     sig_update = true;
@@ -229,26 +225,26 @@ class regression_fast_t::ss_t: public i::sender_i
 
             uint64_t md_time = update.market_data().timestamps().exchange();
             uint64_t local_time = update.market_data().timestamps().dataserver();
-            //string debug_string = "[contract] " + contract
-            //+ " time " + nano_to_string(update.market_data().timestamps().exchange());
             
             if (sub_symbol_.find(contract) != sub_symbol_.end())
                 //if (name2md_.find(contract)!=name2md_.end())
             {
-                name2md_[contract].timestamps.exchange = update.market_data().timestamps().exchange();
-                name2md_[contract].timestamps.dataserver = update.market_data().timestamps().dataserver();
-                name2md_[contract].lastprice = update.market_data().lastprice();
                 name2md_[contract].volume = update.market_data().volume();
                 name2md_[contract].turnover = update.market_data().turnover();
-                name2md_[contract].bid[0].price = update.market_data().bid(0).price();
-                name2md_[contract].bid[0].volume = update.market_data().bid(0).volume();
-                name2md_[contract].ask[0].price = update.market_data().ask(0).price();
-                name2md_[contract].ask[0].volume = update.market_data().ask(0).volume();
+                name2md_[contract].lastprice = update.market_data().lastprice();
                 name2md_[contract].openinterest = update.market_data().openinterest();
+                name2md_[contract].bid[0].price = update.market_data().bid(0).price();
+                name2md_[contract].ask[0].price = update.market_data().ask(0).price();
+                name2md_[contract].bid[0].volume = update.market_data().bid(0).volume();
+                name2md_[contract].ask[0].volume = update.market_data().ask(0).volume();
+                name2md_[contract].timestamps.exchange = update.market_data().timestamps().exchange();
+                name2md_[contract].timestamps.dataserver = update.market_data().timestamps().dataserver();
+
                 if (update.market_data().has_max_price())
                 {
                     name2md_[contract].max_price = update.market_data().max_price();
                 }
+
                 if (update.market_data().has_min_price())
                 {
                     name2md_[contract].min_price = update.market_data().min_price();
@@ -259,13 +255,12 @@ class regression_fast_t::ss_t: public i::sender_i
             //debug_string = debug_string + " [signal]";
             for (int i = 0; i < update.signals_size(); i++)
             {
-                if (sub_signal_.find(update.signals(i).name())!=sub_signal_.end())
+                if (sub_signal_.find(update.signals(i).name()) != sub_signal_.end())
                 {
-                    name2signal_[update.signals(i).name()].value = update.signals(i).value();
                     name2signal_[update.signals(i).name()].time = md_time;
                     name2signal_[update.signals(i).name()].local_time = local_time;
+                    name2signal_[update.signals(i).name()].value = update.signals(i).value();
                     name2signal_[update.signals(i).name()].contract = update.market_data().contract();
-                    //debug_string = debug_string + " " + update.signals(i).name() + " " + nano_to_string(update.signals(i).time());
                     sig_update = true;
                 }
             }
@@ -273,13 +268,13 @@ class regression_fast_t::ss_t: public i::sender_i
 
         void reset()
         {
-            for (auto &it : name2signal_)
+            for (auto& it : name2signal_)
             {
                 it.second.value = NAN;
                 it.second.time = 0L;
             }
 
-            for (auto &it : name2md_)
+            for (auto& it : name2md_)
             {
                 it.second.timestamps.exchange = 0L;
             }
@@ -292,10 +287,11 @@ class regression_fast_t::ss_t: public i::sender_i
     private:
         void add_signal(const std::string& name)
         {
-            name2signal_[name].name = name;
-            name2signal_[name].is_accept = true;
-            name2signal_[name].value = NAN;
             name2signal_[name].time = 0L;
+            name2signal_[name].name = name;
+            name2signal_[name].value = NAN;
+            name2signal_[name].is_accept = true;
+
             add_related(symbol_parser_t::get_contract(signal_parser_t::get_port(name)));
             if (signal_parser_t::has_dep(name))
             {
@@ -326,25 +322,23 @@ class regression_fast_t::ss_t: public i::sender_i
 
     private:
         std::shared_ptr<std::ifstream> ifs_;
-        std::unordered_map<std::string, signal_t> name2signal_;
-        std::unordered_map<std::string, market_data_t> name2md_;
-        std::unordered_map<std::string, int> related_;
-        std::unordered_map<std::string, int> sub_symbol_;
-        std::unordered_map<std::string, int> sub_signal_;
+        std::unordered_map<std::string,int> related_;
+        std::unordered_map<std::string,int> sub_symbol_;
+        std::unordered_map<std::string,int> sub_signal_;
         std::shared_ptr<ploutus::exchange::td_sim_i> td_;
+        std::unordered_map<std::string,signal_t> name2signal_;
+        std::unordered_map<std::string,market_data_t> name2md_;
 };
 
-regression_fast_t::regression_fast_t(const std::string & update_file, const std::string & tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td)
-    : tradingday_(tradingday),
-      ss_(new ss_t),
-      td_(td)
+regression_fast_t::regression_fast_t(const std::string& update_file, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td)
+    : tradingday_(tradingday), ss_(new ss_t), td_(td)
 {
     ss_->load(update_file);
     ss_->set_td(td_);
     PLOUTUS_LOGD("bridge regreession_fast load update_file {}", update_file);
 }
 
-uint64_t regression_fast_t::run(const std::string & strategy_name, bool force_break)
+uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_break)
 {
     int count = 0;
     if (ss_->buf_.empty())
@@ -393,7 +387,7 @@ uint64_t regression_fast_t::run(const std::string & strategy_name, bool force_br
 
         PLOUTUS_LOGW("before run: bridge regression_fast reset size {}", ss_->buf_.size());
         core_->show_pnl();
-        for (unsigned i=0; i<ss_->buf_.size(); i++)
+        for (unsigned i = 0; i < ss_->buf_.size(); i++)
         {
             if (ss_->unsub_symbol && ss_->unsub_signal)
             {

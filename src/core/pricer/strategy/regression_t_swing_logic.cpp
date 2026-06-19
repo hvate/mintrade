@@ -1,6 +1,12 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t SWING 模式实现 — 波段持仓 + trailing 止损 + bigsig 入场。
+ *
+ * 链路：PUB_MKT → swing_md_logic → update_cmpl_signal/bigsig → swing_trading_logic
+ *   → smart_market_order 开平；trailing_px 随 mid 更新，回撤 stop_loss tick 或 take_profit 平仓。
+ * exec_mode=SWING，复用 take_param（take 作为 bigsig 入场偏移）。
  */
 
 #include "regression_t.h"
@@ -9,6 +15,7 @@
 using ploutus::time::nano_to_string;
 using namespace ploutus::pricer::strategy;
 
+/** PUB_MKT：状态校验 → 信号/bigsig 更新 → swing_trading_logic。 */
 void regression_t::swing_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -56,6 +63,10 @@ void regression_t::swing_md_logic()
     return;
 }
 
+/**
+ * 持仓管理：bigsig 方向+价格满足 take 偏移时开仓；持仓中 trailing_stop 或 theo_u_pnl 达 take_profit 平仓。
+ * 同一 bigsig 不重复下单（last_order_time < bigsig_time）。
+ */
 void regression_t::swing_trading_logic()
 {
     auto& signal = param_.signal_param.cmpl_signal;

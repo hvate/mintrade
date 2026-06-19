@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t BAR_INTERVAL 模式 — 定时 checkpoint 上 top 信号 + 价格相对 market_px 决策。
+ *
+ * 链路：PUB_MKT → 累积 sample_signals_ → checkpoints[i] 触发 bar_interval_checkpoint_logic
+ *   → losswin bracket 开平；flat_time 后 STOPPED。
  */
 
 #include "regression_t.h"
@@ -10,6 +15,7 @@ using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
 using namespace ploutus::pricer::strategy;
 
+/** PUB_MKT：flat_time/STOPPED 处理 → 采样 → checkpoint 到期调用 checkpoint_logic。 */
 void regression_t::bar_interval_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -85,6 +91,10 @@ void regression_t::bar_interval_md_logic()
     }
 }
 
+/**
+ * checkpoint 交易：top 样本算 signal_value，结合 current_px vs market_px 决定 OPEN/REVERSE/FLAT；
+ * 平仓 stop_order；开仓按 adjust[] 挂 limit/market bracket。
+ */
 void regression_t::bar_interval_checkpoint_logic()
 {
     auto& param = param_.data.bar_interval;

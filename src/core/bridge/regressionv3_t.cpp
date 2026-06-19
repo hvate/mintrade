@@ -1,13 +1,14 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regressionv3_t 实现 — bridge 回放 v3 入口：组装 Ts/Ss/core 并 run 至结束。
  */
 
 #include "regressionv3_t.h"
 #include "ploutus/log/logger_t.h"
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/trade/trade_server_t.h"
-
 
 using namespace ploutus::bridge;
 using ploutus::i::sender_i;

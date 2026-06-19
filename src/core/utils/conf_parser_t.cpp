@@ -9,7 +9,7 @@
 using ploutus::conf::conf_t;
 using namespace ploutus::utils;
 
-static const conf_t::json_t & _get_conf_json(const std::string& conf, const std::string& key)
+static const conf_t::json_t& _get_conf_json(const std::string& conf, const std::string& key)
 {
     return conf_t::get(conf)[key];
 }

@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * vi_t 实现 — 逐 tick 价格差分写入窗口，可选除以滚动 std。
  */
 
 #include "vi_t.h"
@@ -9,6 +11,7 @@
 using ploutus::protobuf::market_data_t;
 using namespace ploutus::signal::algorithm;
 
+/** 每 tick：volume imbalance 与 mid_px 入扩展 datum_。 */
 void vi_t::process(const market_data_t& md)
 {
     if (!protobuf::is_valid(md))
@@ -39,6 +42,7 @@ void vi_t::process(const market_data_t& md)
     }
 }
 
+/** vi 窗口聚合（post_func）。 */
 double vi_t::get_val()
 {
     if (datum_.empty())

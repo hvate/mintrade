@@ -1,6 +1,10 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t VOLUME_BAR 参数 — init_volume_bar_param。
+ *
+ * mean_take/px_take/topstd_take、volume_thresh、max_trades、trade_logic 位掩码、adjust 等。
  */
 
 #include "utils.h"

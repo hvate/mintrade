@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * callback_pricer_t — 对外 C ABI 的 Pricer 薄封装：订阅行情、下单、撤单，结果经 callback 回调。
+ *
+ * 内部持有 market/trader sender，recv 处理 PUB_MKT/ORD_STS 并序列化至 callback。
+ * 供 Python binding 或非 C++ 宿主调用。
  */
 #ifndef __PLOUTUS_PRICER_CALLBACK_PRICER_T__
 #define __PLOUTUS_PRICER_CALLBACK_PRICER_T__
@@ -19,6 +24,7 @@ namespace ploutus
 {
     namespace pricer
     {
+        /** C 回调式 Pricer：place_order / subscribe 转发 Ts/Ss，回报经 callback_ 输出。 */
         class callback_pricer_t : public i::receptor_i, public std::enable_shared_from_this<callback_pricer_t>
         {
         public:

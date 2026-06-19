@@ -3,8 +3,10 @@
 
 package ploutus.protobuf;
 
-message query_order_t {
-  enum type_t {
+message query_order_t 
+{
+  enum type_t 
+  {
     DEPTH = 0;
     INSTR = 1;
     COMMISS = 2;
@@ -36,6 +38,7 @@ message query_depth_result
     required string id = 1;
     repeated data_t data = 2;
 }
+
 message query_instrument_result
 {
     message data_t
@@ -51,7 +54,9 @@ message query_instrument_result
     }
     repeated data_t data = 1;
 }
-message query_commission_result {
+
+message query_commission_result 
+{
    required string contract = 1;
    required bool succeed = 2;
    optional double CloseRatioByMoney = 3;
@@ -61,9 +66,11 @@ message query_commission_result {
    optional double openRatioByMoney = 7;
    optional double OpenRatioByVolume = 8;
 }
+
 message query_position_t
 {
-  message info_t{
+  message info_t
+  {
     optional string contract = 1;
     optional sfixed64 YdPosition = 2;
     optional double PositionCost = 3;
@@ -87,10 +94,13 @@ message query_position_t
     optional double SettlementPrice = 21;
   }
   repeated info_t info = 1;
+  optional bool succeed = 2;
 }
+
 message query_placeorder_t
 {
-  message info_t{
+  message info_t
+  {
     optional fixed64 local_id = 1;
     required string contract = 2;
     required string exchange_id = 3 [default = ''];
@@ -104,9 +114,11 @@ message query_placeorder_t
   }
   repeated info_t info = 1;
 }
+
 message query_customercapital_t 
 {
-  message info_t{
+  message info_t
+  {
     optional double availableCapital = 1;
     optional double frozonCapital = 2;
     optional double frozonMargin = 3;
@@ -114,5 +126,6 @@ message query_customercapital_t
     optional double marketValue = 5;
   }
   repeated info_t info = 1;
+  optional bool succeed = 2;
 }
 

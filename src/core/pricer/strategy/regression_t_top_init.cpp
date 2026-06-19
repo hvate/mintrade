@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t TOP 参数初始化 — init_top_param。
+ *
+ * 解析 sample_stime/etime、flat_time、take_profit/stop_loss/adjust、trade_logic（top/std/sum）、
+ * check_points_flatten + volume_reverse_ratio、pos/neg_thresh 等 strategy_info.conf 字段。
  */
 
 #include "utils.h"
@@ -14,6 +19,7 @@ using ploutus::utils::strategy_parser_t;
 
 using ploutus::time::str2nano;
 
+/** 解析 TOP 策略 conf；trade_logic 缺省时 standardized=true→Std，否则 Top。 */
 void regression_t::init_top_param(const std::string& strategy, top_param_t& param)
 {
     assert(strategy_parser_t::has_param(strategy, "take") && strategy_parser_t::has_param(strategy, "adjust") && strategy_parser_t::has_param(strategy, "stop_loss") && strategy_parser_t::has_param(strategy, "take_profit") 

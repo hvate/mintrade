@@ -1,6 +1,17 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t TOP 模式实现 — 采样窗口内累积信号，sample_etime 后一次性开仓。
+ *
+ * 在整条 Pricer 链路中的位置：
+ *   PUB_MKT → top_md_logic → sample_stime~sample_etime 收集 sample_signals_
+ *   → sample_etime 后 top_open_logic / top_std_logic / top_sum_logic
+ *   → losswin_handler_t::place_adjust_orders（bracket 止盈止损）
+ *   → check_points_flatten 成交量反转保护 → STOPPED。
+ *
+ * exec_mode=TOP：trade_logic 选 top/std/sum；flat_time 后强平并 STOPPED。
+ * 配置见 init_top_param（regression_t_top_init.cpp）。
  */
 
 #include "regression_t.h"
@@ -10,6 +21,9 @@ using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
 using namespace ploutus::pricer::strategy;
 
+/**
+ * PUB_MKT 主入口：flat_time/CLOSE_TIME 强平 → 采样期累积 signal → sample_etime 开仓 → checkpoint 量反转检测。
+ */
 void regression_t::top_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -131,6 +145,7 @@ void regression_t::top_md_logic()
     }
 }
 
+/** trade_logic=StdSum：样本求和后与 take 比较，决定 LONG/SHORT 目标仓。 */
 void regression_t::top_sum_logic()
 {
     auto& param = param_.data.top;
@@ -163,6 +178,7 @@ void regression_t::top_sum_logic()
     }
 }
 
+/** trade_logic=Std：标准化 top 信号 + px_move 趋势过滤后开仓。 */
 void regression_t::top_std_logic()
 {
     auto& param = param_.data.top;
@@ -197,6 +213,7 @@ void regression_t::top_std_logic()
     }
 }
 
+/** trade_logic=Top：原始 top 分位信号 + 趋势过滤，place_adjust_orders 挂 bracket 单。 */
 void regression_t::top_open_logic()
 {
     auto& param = param_.data.top;

@@ -27,7 +27,7 @@ namespace ploutus
         private:
             std::mutex mutex_;
             boost::filesystem::path root_;
-            std::map<std::string, std::weak_ptr<storage_t>> stos_;
+            std::map<std::string,std::weak_ptr<storage_t>> stos_;
         };
     }
 }

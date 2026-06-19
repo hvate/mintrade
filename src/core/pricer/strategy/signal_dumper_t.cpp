@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * signal_dumper_t 实现 — run 循环至 clock_range_ 结束，update_signals 按合约批量写 storage。
  */
 
 #include "signal_dumper_t.h"

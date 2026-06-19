@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * model_dumper_t 实现 — recv 路由 MKT/SIG 更新，update_md/update_signals 写入 storage_t 行。
  */
 
 #include "utils.h"

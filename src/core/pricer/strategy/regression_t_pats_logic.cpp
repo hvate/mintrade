@@ -1,6 +1,13 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t PATS 模式实现 — GFD 双边挂单 + 动态撤单维护报价带。
+ *
+ * 链路：PUB_MKT → pats_md_logic → pats_trading_logic
+ *   → cancel_orders 清理偏离 best_bid/best_ask 的挂单 → gfd_limit_order 在 bid/ask 补单。
+ * tgt_px = mid_px + signal_value*ticksize；take/low_take 控制建仓与报价带宽度。
+ * exec_mode=PATS，复用 take_param。
  */
 
 #include "regression_t.h"
@@ -9,6 +16,7 @@
 using ploutus::time::nano_to_string;
 using namespace ploutus::pricer::strategy;
 
+/** PUB_MKT：非交易时段 cancel+强平；信号更新后 pats_trading_logic。 */
 void regression_t::pats_md_logic()
 {
     //conditions that we don't do any trades
@@ -62,6 +70,10 @@ void regression_t::pats_md_logic()
     pats_trading_logic();
 }
 
+/**
+ * PATS 报价逻辑：tgt_px 与盘口比较产生 bid/ask_signal；维护 best_bid±wide 报价带；
+ * 缺单时在 curr_bid/curr_ask 补 GFD 1 手（含持仓方向平仓单）。
+ */
 void regression_t::pats_trading_logic()
 {
     int wide = 5;

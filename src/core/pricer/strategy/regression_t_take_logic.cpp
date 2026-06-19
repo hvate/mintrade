@@ -1,6 +1,21 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t TAKE 模式实现 — take_md_logic / prepare_take_order / take_trading_logic。
+ *
+ * 在整条 Pricer 链路中的位置：
+ *   Ss PUB_MKT → regression_t::recv → take_md_logic
+ *   → update_cmpl_signal（PUB_SIG 加权合成）→ update_bigsig → prepare_take_order
+ *   → order_handler_t::smart_limit / smart_market / gfd_limit → Ts PLC_ORD
+ *   → ORD_STS → take_result_logic → update_trading_status。
+ *
+ * exec_mode / pricer_type（strategy_info.conf）：
+ *   · NEXT_TICK_MR / SAME_TICK_TAKER / NEXT_TICK_MR_BIG_SIG：tgt_px 与 take/low_take 档位比较
+ *   · LIMIT / AG_LIMIT / MARKET / GFD_LIMIT：take_trading_logic 内下单分支
+ *   · same_tick_*：SAME_TICK_TAKER 时在 tick 内信号更新即触发
+ *
+ * 配置：take、low_take → init_take_param（regression_t_take_init.cpp）。
  */
 
 #include "regression_t.h"
@@ -9,12 +24,16 @@
 using ploutus::time::nano_to_string;
 using namespace ploutus::pricer::strategy;
 
+/**
+ * PUB_MKT 主入口（NEXT_TICK_MR）：校验 trading/time/mkt 状态 → 更新 cmpl_signal → take_trading_logic。
+ * 非交易时段：STOPPED+空仓 unsubscribe；actual≠theo 强平；theo≠0 撤全部挂单。
+ */
 void regression_t::take_md_logic()
 {
     auto position = order_handler_->get_position();
     uint64_t md_time = md_->timestamps.exchange;
     uint64_t local_time = md_->timestamps.dataserver;
-    //conditions that we don't do any trades
+    // 非 TRADING / TRADING_HOUR / NORMAL：不进入 take 逻辑
     if (stat_.trading_status != regression_stat_t::TRADING || stat_.time_status != regression_stat_t::TRADING_HOUR || stat_.mkt_status != regression_stat_t::NORMAL)
     {
         PLOUTUS_LOGD("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}", LOG_, md_->contract, nano_to_string(md_time), int(stat_.trading_status), int(stat_.mkt_status), int(stat_.time_status));
@@ -64,6 +83,7 @@ void regression_t::take_md_logic()
     return;
 }
 
+/** SAME_TICK_TAKER：同一 PUB_MKT tick 内若信号更新则立即 take_trading_logic。 */
 void regression_t::same_tick_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -115,6 +135,7 @@ void regression_t::same_tick_md_logic()
     }
 }
 
+/** PUB_SIG 先于 PUB_MKT 到达时：same_tick 路径下仅信号更新触发交易。 */
 void regression_t::same_tick_signal_logic()
 {
     if (!md_)
@@ -151,6 +172,10 @@ void regression_t::same_tick_signal_logic()
     take_trading_logic();
 }
 
+/**
+ * 根据 prepare_take_order 输出的 volume/cancel 执行撤单与下单。
+ * cancel≠0 时先 cancel_all（GFD_LIMIT 换向）；volume 按 exec_mode 选 smart/aggressive/market/gfd。
+ */
 void regression_t::take_trading_logic()
 {
     std::unique_lock<std::recursive_mutex> lock(m_);
@@ -194,6 +219,10 @@ void regression_t::take_trading_logic()
     }
 }
 
+/**
+ * 核心定价：tgt_px = signal_value*ticksize + mid_px，与 buy/sell take/low_take 档位比较。
+ * 输出 volume（目标手数）与 cancel（需撤销的 theo 挂单量）；受 max_size 与 curr/theo 约束。
+ */
 void regression_t::prepare_take_order(int64_t& volume, int64_t& cancel)
 {
     auto& signal = param_.signal_param.cmpl_signal;
@@ -302,6 +331,7 @@ void regression_t::prepare_take_order(int64_t& volume, int64_t& cancel)
     }
 }
 
+/** ORD_STS 终态回报：刷新 trading_status（如 PSEUDO_TRADING 冷却）。 */
 void regression_t::take_result_logic(int64_t filled_volume, double filled_price)
 {
     update_trading_status();

@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_rander_t 实现 — send 时 uniform(0,1)>pass_ 则构造 REJECT 回报，否则透传下游 Td。
  */
 
 #include "td_rander_t.h"

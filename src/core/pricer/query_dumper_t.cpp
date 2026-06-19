@@ -4,6 +4,7 @@
  */
 
 #include "query_dumper_t.h"
+#include "ploutus/log/logger_t.h"
 #include "ploutus/time/calendar_time_t.h"
 
 using namespace ploutus::pricer;
@@ -73,6 +74,11 @@ void query_dumper_t::recv(const protobuf::msg_t& msg)
     else if(msg.type == msg_t::POS_STS)
     {
         const query_position_t& qd = *((const query_position_t*)msg.buf);
+        if (qd.has_succeed() && !qd.succeed())
+        {
+            PLOUTUS_LOGW("[query_dumper] position query failed, skip append");
+            return;
+        }
         storage_->append(qd);
     }
     else

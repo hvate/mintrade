@@ -1,15 +1,15 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * bridge::regression_t 实现 — ss_t 模拟 SUB_SYM/SUB_SIG 立即 ACK；td_t 简化 NEW/ACCEPT/FILLED 回报链。
  */
 
 #include "regression_t.h"
-#include "ploutus/time/calendar_time_t.h"
-#include "ploutus/utils/symbol_parser_t.h"
-
 #include "ploutus/log/logger_t.h"
 #include "protobuf/subscription_t.pb.h"
-
+#include "ploutus/time/calendar_time_t.h"
+#include "ploutus/utils/symbol_parser_t.h"
 
 using namespace ploutus::bridge;
 using ploutus::protobuf::msg_t;
@@ -42,9 +42,9 @@ class regression_t::ss_t: public i::sender_i
             else if (msg.type == msg_t::SUB_SIG)
             {
                 auto& sub_sig = *static_cast<subscription_signal_t *>(msg.buf);
-                assert(sub_sig.is_local());
-                const auto & name = sub_sig.subscription().name();
+                const auto& name = sub_sig.subscription().name();
                 init(name);
+
                 msg_t ack = {msg_t::ACK_SIG, &name2signal_[name]};
                 receptor->recv(ack);
             }
@@ -57,8 +57,8 @@ class regression_t::ss_t: public i::sender_i
 
         void update(const std::string& name, double value, uint64_t time)
         {
-            name2signal_[name].value = value;
             name2signal_[name].time = time;
+            name2signal_[name].value = value;
         }
 
     private:

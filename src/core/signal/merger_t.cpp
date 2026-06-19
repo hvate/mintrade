@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * merger_t 实现 — 批结束时将合并后的 signal_ 一次性 recv 给下游 receptor。
  */
 
 #include "merger_t.h"
@@ -38,6 +40,7 @@ void merger_t::recv(const msg_t& msg)
         {
             auto& sig = *reinterpret_cast<const signal_t*>(msg.buf);
             std::unique_lock<std::mutex> lock(mutex_);
+            // merging_count_>0 时把同 tick 因子链到 signal_.more 而非立即下发
             if (merging_count_)
             {
                 if (cur_signal_)

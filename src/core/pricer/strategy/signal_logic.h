@@ -1,21 +1,21 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * signal_logic — 因子对齐与离散信号生成（regression 各 exec_mode 共用）。
+ *
+ * update_cmpl_signal*：将 last 快照复制到 cmpl（完成态），供 take_md_logic 与行情同 tick 决策；
+ * get_*_signal：基于样本窗口返回 -1/0/+1 方向。详见 utils.h 的样本统计辅助函数。
  */
 
 #ifndef __PLOUTUS_PRICER_STRATEGY_SIGNAL_LOGIC__
 #define __PLOUTUS_PRICER_STRATEGY_SIGNAL_LOGIC__
 
 #include "utils.h"
-#include "market_stat_t.h"
-#include "ploutus/time/utils.h"
-#include "ploutus/log/logger_t.h"
-#include "ploutus/signal/market_data_t.h"
 
-#include <math.h>
-#include <iostream>
-
-using ploutus::time::nano_to_string;
+#include <cmath>
+#include <string>
+#include <vector>
 
 namespace ploutus
 {
@@ -23,7 +23,8 @@ namespace ploutus
     {
         namespace strategy
         {
-            static void copy_signal(signal_stat_t& from, signal_stat_t& to, std::string& tag)
+            /** 去重复制：lastupdate 未变则跳过。 */
+            inline void copy_signal(signal_stat_t& from, signal_stat_t& to, std::string& tag)
             {
                 if (to.lastupdate == from.lastupdate)
                 {
@@ -37,10 +38,15 @@ namespace ploutus
                 to.raw_value = from.raw_value;
                 to.mid_px = from.mid_px;
                 PLOUTUS_LOGD("{} [copy_signal] signal_time {} md_time {} local_time {} signal_val {} raw_val {} mid_px {} ", 
-                    tag, nano_to_string(to.lastupdate), nano_to_string(to.md_time), nano_to_string(to.local_time), to.signal_value, to.raw_value, to.mid_px);
+                    tag, ploutus::time::nano_to_string(to.lastupdate), ploutus::time::nano_to_string(to.md_time), ploutus::time::nano_to_string(to.local_time), to.signal_value, to.raw_value, to.mid_px);
             }
             
-            static bool update_cmpl_signal(uint64_t exch_time, uint64_t local_time, signal_stat_t& last, signal_stat_t& cmpl, bool use_exch_time, std::string& tag)
+            /**
+             * 因子「完成」判定：use_exch_time 时用 exchange 时间推进；
+             * 否则 local_time 超过 last 350ms 视为新完成快照。
+             * @return 是否更新了 cmpl
+             */
+            inline bool update_cmpl_signal(uint64_t exch_time, uint64_t local_time, signal_stat_t& last, signal_stat_t& cmpl, bool use_exch_time, std::string& tag)
             {
                 if (use_exch_time)
                 {
@@ -61,8 +67,8 @@ namespace ploutus
                 return false;
             }
 
-            /** Copy completed signal when md and signal share the same exchange timestamp. */
-            static inline bool update_cmpl_signal_same_tick(uint64_t exch_time, uint64_t local_time, signal_stat_t& last, signal_stat_t& cmpl, bool use_exch_time, std::string& tag)
+            /** 行情与因子同 exchange/local 时间戳时立即复制（same_tick 分支）。 */
+            inline bool update_cmpl_signal_same_tick(uint64_t exch_time, uint64_t local_time, signal_stat_t& last, signal_stat_t& cmpl, bool use_exch_time, std::string& tag)
             {
                 if (use_exch_time)
                 {
@@ -83,7 +89,8 @@ namespace ploutus
                 return false;
             }
             
-            static inline int64_t get_mean_signal(std::vector<double>& samples, double take, double& pos_mean, double& neg_mean, std::string& tag)
+            /** 正负样本均值比生成方向信号；take 为阈值。 */
+            inline int64_t get_mean_signal(std::vector<double>& samples, double take, double& pos_mean, double& neg_mean, std::string& tag)
             {
                 pos_mean = NAN;
                 neg_mean = NAN;
@@ -118,7 +125,8 @@ namespace ploutus
                 }
             }
             
-            static inline int64_t get_px_signal(double start_px, double end_px, double take, std::string& tag)
+            /** 价格变动率 (end/start - 1) 与 take 比较得方向。 */
+            inline int64_t get_px_signal(double start_px, double end_px, double take, std::string& tag)
             {
                 double signal_value = end_px/start_px - 1;
                 PLOUTUS_LOGW("{} [get_px_signal] start_px/end_px {}/{} signal_value{} take {}", tag, start_px, end_px, signal_value, take);
@@ -137,7 +145,8 @@ namespace ploutus
                 }
             }
 
-            static inline int64_t get_top_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, double pos_thresh, double neg_thresh, bool up_trend, bool down_trend, std::string& tag)
+            /** Top-N 极值样本比 + 趋势/阈值过滤（top_md_logic）。 */
+            inline int64_t get_top_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, double pos_thresh, double neg_thresh, bool up_trend, bool down_trend, std::string& tag)
             {
                 top_pos = NAN;
                 top_neg = NAN;
@@ -166,7 +175,8 @@ namespace ploutus
                 return 0;
             }
             
-            static inline int64_t get_stdsum_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, std::string& tag)
+            /** 标准化 top 样本之和与 take 比较（top_sum_logic）。 */
+            inline int64_t get_stdsum_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, std::string& tag)
             {
                 top_pos = NAN;
                 top_neg = NAN;
@@ -190,7 +200,8 @@ namespace ploutus
                 return 0;
             }
                 
-            static inline int64_t get_std_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, double pos_thresh, double neg_thresh, bool up_trend, bool down_trend, std::string& tag)
+            /** 标准化 top 极值比 + 趋势过滤（top_std_logic）。 */
+            inline int64_t get_std_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, double pos_thresh, double neg_thresh, bool up_trend, bool down_trend, std::string& tag)
             {
                 top_pos = NAN;
                 top_neg = NAN;

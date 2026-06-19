@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t VOLUME_REVERSE 模式 — checkpoint 上量突变 + mean/px/std 信号开平。
+ *
+ * 链路：PUB_MKT → base_volume 校准 → checkpoints 到期 → volume_reverse_checkpoint_logic
+ *   → period_volume > volume_thresh*base_volume 且 signal 方向一致时 bracket 开仓。
  */
 
 #include "regression_t.h"
@@ -10,6 +15,7 @@ using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
 using namespace ploutus::pricer::strategy;
     
+/** PUB_MKT：base_volume 初始化 → checkpoint 采样/触发 reverse_checkpoint_logic。 */
 void regression_t::volume_reverse_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -119,6 +125,7 @@ void regression_t::volume_reverse_md_logic()
     }
 }
 
+/** checkpoint：period 成交量超阈值且 composite signal 同向时 OPEN/REVERSE，adjust[] 挂 bracket。 */
 void regression_t::volume_reverse_checkpoint_logic()
 {
     auto& param = param_.data.volume_reverse;

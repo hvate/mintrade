@@ -313,17 +313,30 @@ public:
             std::cout << "position query : skipped (PLOUTUS_CONNECT_SKIP_QUERY=1)\n";
             return;
         }
+        td_ = td;
+        capital_query_sent_ = false;
         const auto self = shared_from_this();
         query_order_t query;
         query.set_contract("");
         query.set_kind(query_order_t::POSITION);
         msg_t msg{msg_t::QUE_ORD, &query};
-        td->send(msg, self);
+        td_->send(msg, self);
         std::cout << "QUE_ORD        : POSITION\n";
+    }
 
+    void send_customer_capital_query()
+    {
+        if (capital_query_sent_ || !td_)
+        {
+            return;
+        }
+        capital_query_sent_ = true;
+        const auto self = shared_from_this();
+        query_order_t query;
+        query.set_contract("");
         query.set_kind(query_order_t::CUSTOMERCAPITAL);
-        msg = {msg_t::QUE_ORD, &query};
-        td->send(msg, self);
+        msg_t msg{msg_t::QUE_ORD, &query};
+        td_->send(msg, self);
         std::cout << "QUE_ORD        : CUSTOMERCAPITAL\n";
     }
 
@@ -347,6 +360,7 @@ public:
                     std::cout << "  " << e.contract() << " position=" << e.position()
                               << " today=" << e.todayposition() << "\n";
                 }
+                send_customer_capital_query();
                 break;
             }
             case msg_t::CUSCAP_STS:
@@ -371,6 +385,8 @@ public:
 
 private:
     std::shared_ptr<sender_i> md_;
+    std::shared_ptr<sender_i> td_;
+    bool capital_query_sent_ = false;
     size_t pub_mkt_ = 0;
     size_t ack_mkt_ = 0;
 };
@@ -396,7 +412,7 @@ inline int run_connect_mode(const ctp_runtime_config_t & ctp_cfg)
     std::cout << "2. CTP Td              : login";
     if (query_delay > 0)
     {
-        std::cout << ", query after " << query_delay << " s\n";
+        std::cout << ", POSITION after " << query_delay << " s, then CUSTOMERCAPITAL\n";
     }
     else
     {

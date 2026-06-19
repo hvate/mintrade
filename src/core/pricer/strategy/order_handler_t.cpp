@@ -181,8 +181,7 @@ void order_handler_t::recv(const msg_t& msg)
     }
     else if (result.status() == order_result_t::ACCEPT)
     {
-        PLOUTUS_LOGI("{} [receive order response]: orderNum: {} type: {} "
-                "symbol: {} side: {} target_px: {} targetQty: {} {} {} {} md_timestamp: {}",
+        PLOUTUS_LOGI("{} [receive order response]: orderNum: {} type: {} symbol: {} side: {} target_px: {} targetQty: {} {} {} {} md_timestamp: {}",
                 tag_, order_number_, "ACCEPT",
                 result.contract(),
                 side,
@@ -199,23 +198,10 @@ void order_handler_t::recv(const msg_t& msg)
         }
         return;
     }
-    PLOUTUS_LOGI(
-            "{} [receive order response]: orderNum: {} local_id: {} type: {} "
-            "symbol: {} side: {} targetPrice: {} filledPrice: {} targetQty: {} filledQty: {}@{} cancelQty: {} remainQty: {} md_timestamp: {}",
-            tag_,
-            order_number_,
-            result.local_id(),
-            _status_name(result, tag_),
-            result.contract(),
-            side,
-            result.target_px(),
-            result.avg_filled_px(),
-            target_volume,
-            result.filled_volume(),
-            result.avg_filled_px(),
-            result.cancel_volume(),
-            result.remain_volume(),
-            last_md_time);
+    PLOUTUS_LOGI("{} [receive order response]: orderNum: {} local_id: {} type: {} symbol: {} side: {} " 
+        "targetPrice: {} filledPrice: {} targetQty: {} filledQty: {}@{} cancelQty: {} remainQty: {} md_timestamp: {}",
+        tag_, order_number_, result.local_id(), _status_name(result, tag_), result.contract(), side, result.target_px(), 
+        result.avg_filled_px(), target_volume, result.filled_volume(), result.avg_filled_px(), result.cancel_volume(), result.remain_volume(), last_md_time);
 
     if (result.done())
     {
@@ -292,13 +278,14 @@ void order_handler_t::cancel_limit_order(uint64_t local_id)
     double price;
     int64_t volume;
     std::string exchange_id;
-    if (bid_orders_.find(local_id)!=bid_orders_.end())
+
+    if (bid_orders_.find(local_id) != bid_orders_.end())
     {
         exchange_id = bid_orders_[local_id].exchange_id;
         price = bid_orders_[local_id].price;
         volume = bid_orders_[local_id].volume;
     }
-    else if (ask_orders_.find(local_id)!=ask_orders_.end())
+    else if (ask_orders_.find(local_id) != ask_orders_.end())
     {
         exchange_id = ask_orders_[local_id].exchange_id;
         price = ask_orders_[local_id].price;
@@ -342,7 +329,7 @@ double order_handler_t::get_ticksize()
 void order_handler_t::log()
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    for (auto & it : bid_orders_)
+    for (auto& it : bid_orders_)
     {
         PLOUTUS_LOGI("[bid_orders]: "
                        "contract {} local_id {} exchange_id {} price {} volume {} stat {}",
@@ -353,7 +340,7 @@ void order_handler_t::log()
                        it.second.volume,
                        it.second.stat);
     }
-    for (auto & it : ask_orders_)
+    for (auto& it : ask_orders_)
     {
         PLOUTUS_LOGI("[ask_orders]: "
                        "contract {} local_id {} exchange_id {} price {} volume {} stat {}",
@@ -376,7 +363,7 @@ void order_handler_t::cancel_all_orders()
 void order_handler_t::cancel_all_bids()
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    for (auto & it : bid_orders_)
+    for (auto& it : bid_orders_)
     {
         it.second.stat = -1;
         cancel_limit_order(it.first);
@@ -386,7 +373,7 @@ void order_handler_t::cancel_all_bids()
 void order_handler_t::cancel_all_asks()
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    for (auto & it : ask_orders_)
+    for (auto& it : ask_orders_)
     {
         it.second.stat = -1;
         cancel_limit_order(it.first);
@@ -460,7 +447,6 @@ bool order_handler_t::has_ask(double ask)
 
 static double _pick_price(int64_t volume, const ploutus::signal::market_data_t* md, double ticksize)
 {
-    assert(md);
     // 买：ask1+2tick；卖：bid1-2tick，作为 IOC 限价穿透价
     return volume > 0 ? md->ask[0].price + 2 * ticksize : md->bid[0].price - 2 * ticksize;
 }
@@ -557,16 +543,17 @@ void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, doub
     position_monitor_->on_order_placed(volume, price);
     last_order_time_ = timestamp;
     place_order_t new_order;
-    new_order.set_timestamp(timestamp);
-    new_order.set_contract(contract_);
     new_order.set_price(price);
     new_order.set_volume(volume);
+    new_order.set_contract(contract_);
+    new_order.set_timestamp(timestamp);
     new_order.set_time_condition(time_cond);
     new_order.set_market_order(true);
+
     msg_t msg = {msg_t::PLC_ORD, &new_order};
 
     PLOUTUS_LOGI("{} send msg=PLC_ORD orderNum={} contract={} volume={} price={} time_condition={}",
-                   tag_, order_number_, contract_, volume, price, static_cast<int>(time_cond));
+        tag_, order_number_, contract_, volume, price, static_cast<int>(time_cond));
     trade_server_->send(msg, shared_from_this());
 }
     

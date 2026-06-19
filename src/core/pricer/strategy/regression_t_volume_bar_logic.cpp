@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t VOLUME_BAR 模式 — 成交量达 night_volume*volume_thresh 触发 checkpoint 交易。
+ *
+ * 链路：PUB_MKT → 累积 sample_signals_ → 量 bar 完成 → volume_bar_checkpoint_logic
+ *   → mean/px/std 组合 signal → losswin place_adjust_orders。
  */
 
 #include "regression_t.h"
@@ -10,6 +15,7 @@ using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
 using namespace ploutus::pricer::strategy;
 
+/** PUB_MKT：量 bar 阈值检测 → checkpoint_logic；flat_time 强平。 */
 void regression_t::volume_bar_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -109,6 +115,7 @@ void regression_t::volume_bar_md_logic()
     }
 }
 
+/** 量 bar 收盘：trade_logic 位掩码组合 mean/px/std 信号，开平并更新 param.position。 */
 void regression_t::volume_bar_checkpoint_logic()
 {
     auto& param = param_.data.volume_bar;

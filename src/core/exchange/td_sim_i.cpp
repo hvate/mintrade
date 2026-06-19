@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_sim_i 实现 — subscribe/unsubscribe 向 Md 发 SUB_SYM/UNS_SYM，统计接口供 bridge 汇总回测结果。
  */
 
 #include "td_sim_i.h"
@@ -11,7 +13,6 @@ using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::unsubscription_t;
-
 
 td_sim_i::td_sim_i(std::shared_ptr<sender_i> md_server)
     : md_server_(md_server)

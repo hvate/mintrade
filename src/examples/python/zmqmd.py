@@ -21,7 +21,7 @@ from zmqaddr import *
 md = mkt.ZmqMd(PUB_ADDR, SVR_ADDR)
 time.sleep(1)
 db = db.FileSysDb("zmq_futures")
-_instrs = os.path.join(os.path.dirname(os.path.abspath(__file__)), "instrs.txt")
+_instrs = ploutus_env.config_path("instrs.txt")
 with open(_instrs) as f:
    for instr in f:
       prc.TickDumper(md, db, instr, 1)

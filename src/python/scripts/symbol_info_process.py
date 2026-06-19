@@ -195,6 +195,9 @@ def parse_comm_file(comm_file):
             size = unpack("<L", bytes)[0]
             data = query_commission_result()
             data.ParseFromString(f.read(size))
+            if not data.succeed:
+                bytes = f.read(4)
+                continue
             d = dict()
             d['contract'] = data.contract
             d['close_percentage'] = round(data.CloseRatioByMoney, 6)

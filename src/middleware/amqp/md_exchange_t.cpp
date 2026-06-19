@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t 实现 — 双 channel（上行订阅通知 + 下行 topic 消费）与线程池分发。
  */
 #include "channel_t.h"
 #include "md_exchange_t.h"
@@ -26,6 +28,10 @@ namespace
 class md_exchange_t::exchange_imp_t
 {
 private:
+    /**
+     * AMQP 消费回调 + 线程池 + md_monitor_t。
+     * routing key 即合约名（与 ZMQ 的 contract.type 键不同）。
+     */
     class md_listener_t final : public channel_t::consumer_i, public lf_thread_pool<context_t>, public md_monitor_t
     {
     private:
@@ -45,6 +51,7 @@ private:
             kill_all();
         }
 
+        /** body 为 market_data_t 序列化；按 contract() 查 receptor 并入队。 */
         virtual void consume(const msg_t& msg) override
         {
             size_t len = 0;
@@ -94,10 +101,10 @@ public:
     }
 
 private:
-    channel_t up_channel_;
-    channel_t down_channel_;
-    std::set<std::string> listened_instrs_;
-    std::shared_ptr<md_listener_t> listener_;
+    channel_t up_channel_;                       // 发订阅通知到 amq.direct
+    channel_t down_channel_;                     // 从 amq.topic 收行情（独立连接，避免 publish 阻塞 consume）
+    std::set<std::string> listened_instrs_;      // 已 add_consumer 的合约，send 写
+    std::shared_ptr<md_listener_t> listener_;    // 共享 consumer 实例，按 contract 分发
 };
 
 void md_exchange_t::send(ploutus::protobuf::msg_t& req, std::shared_ptr<receptor_i> recptor)

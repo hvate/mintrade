@@ -85,6 +85,13 @@ TEST_CASE("lf_full_parallel", "[lf]")
     REQUIRE((end - start) > (std::chrono::milliseconds(1000)));
 }
 
+TEST_CASE("lf_kill_empty", "[lf]")
+{
+    lf_thread_pool_sum lf;
+    lf.kill();
+    lf.kill_all();
+}
+
 TEST_CASE("lf_some_block", "[lf]")
 {
     lf_thread_pool_sum lf;

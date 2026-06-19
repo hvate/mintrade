@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t BARTOP 参数 — init_bartop_param：take、hl_ratio、stop_loss、take_profit、top_size。
  */
 
 #include "regression_t.h"

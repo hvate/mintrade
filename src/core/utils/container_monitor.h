@@ -15,6 +15,7 @@ namespace ploutus
         // 有界阻塞容器包装：底层须实现 full()/empty()/push_front/front/pop_front（常用 boost::circular_buffer）。
         // push_front 与 pop_front 均从同一端操作 → LIFO（栈），非 FIFO 队列。
         // 满时 push 阻塞于 notfull_c_，空时 pop 阻塞于 notempty_c_。
+        // 主要用于 lf_thread_pool 的 task_/killed_ 队列（见 lf_thread_pool.h）。
         template <typename container_T>
         class container_monitor
         {

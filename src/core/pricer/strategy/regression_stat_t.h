@@ -1,6 +1,10 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_stat_t — regression_t 运行时状态：交易/行情/时段枚举、信号就绪计数、bigsig 阈值等。
+ *
+ * 与 strategy_stat_t（持久化统计）分离；各 exec_mode 的 param_ 存在 regression_t::param_t 联合体中。
  */
 
 #ifndef __PLOUTUS_PRICER_STRATEGY_REGRESSION_STAT_T__
@@ -318,16 +322,16 @@ namespace ploutus
                     MARKET = 2,
                     GFD_LIMIT = 3
                 } exec_mode;
-                uint64_t resume_time = 0L;
-                uint64_t freeze_seconds;
-                uint64_t flat_seconds;
-                bool use_signal = false;
-                bool use_bigsig = false;
-                bool use_losswin = false;
-                bool market_ready = false;
-                uint64_t signal_ready;
-                bool is_start = false;
-                uint64_t count = 0;
+                uint64_t resume_time = 0L;     // 暂停后恢复交易的 exchange 时间（纳秒）
+                uint64_t freeze_seconds;       // freeze() 持续秒数；0 表示未冻结
+                uint64_t flat_seconds;         // stop 前平仓等待秒数
+                bool use_signal = false;       // 是否订阅并消费 PUB_SIG
+                bool use_bigsig = false;       // 是否启用 bigsig 阈值逻辑
+                bool use_losswin = false;      // 是否插入 losswin_handler 责任链
+                bool market_ready = false;     // 已收 ACK_MKT；可进入 *_md_logic
+                uint64_t signal_ready;         // 已就绪因子位掩码；与 signals_ 下标对应
+                bool is_start = false;         // start() 后为 true；stop/kill 置 false
+                uint64_t count = 0;            // 已处理 PUB_MKT tick 计数
             };
         }
     }

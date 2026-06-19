@@ -26,8 +26,8 @@ namespace ploutus
             private:
                 struct record_t
                 {
-                    protobuf::place_order_t order;
-                    protobuf::order_result_t result;
+                    protobuf::place_order_t order;   // 原始下单请求
+                    protobuf::order_result_t result; // 自撮合合并后的回报状态
                 };
 
                 typedef uint64_t lid_t;
@@ -36,13 +36,14 @@ namespace ploutus
 
             public:
                 self_trader_t(std::shared_ptr<i::sender_i> ts);
-                static std::shared_ptr<self_trader_t> new_self_trader(const std::string & contract, std::shared_ptr<i::sender_i> ts, std::shared_ptr<i::sender_i> ss);
+                static std::shared_ptr<self_trader_t> new_self_trader(const std::string& contract, std::shared_ptr<i::sender_i> ts, std::shared_ptr<i::sender_i> ss);
+
                 ~self_trader_t();
                 self_trader_t(const self_trader_t&) = delete;
                 self_trader_t& operator = (const self_trader_t&) = delete;
 
-                virtual void send(protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> receptor) final;
                 virtual void recv(const protobuf::msg_t& msg) override final;
+                virtual void send(protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> receptor) final;
 
             private:
                 void self_trade();
@@ -66,16 +67,16 @@ namespace ploutus
                 void report_result_no_lock(record_t& record);
 
             private:
-                std::shared_ptr<i::sender_i> ts_;
-                std::shared_ptr<strategy_manager_t> sm_;
-                signal::market_data_t * market_data_;
-                std::vector<lid_t> waiting_lids_;
-                std::map<lid_t, record_t> lid2record_;
-                std::map<lid_t, rid_t> lid2rid_;
-                std::map<rid_t, lid_t> rid2lid_;
-                std::atomic<uint64_t> id_{0};
-                uint64_t lid_{};
+                uint64_t lid_{};                             // 当前处理上下文 local_id
                 std::mutex mutex_;
+                std::atomic<uint64_t> id_{0};                // 自分配 local_id 递增计数
+                std::shared_ptr<i::sender_i> ts_;            // 外层 trade_server；自成交后 relay ORD_STS
+                std::shared_ptr<strategy_manager_t> sm_;     // 登记 local_id → 本实例 receptor
+                signal::market_data_t * market_data_;        // ACK_MKT 绑定；match_trade 定价
+                std::vector<lid_t> waiting_lids_;            // 待自撮合的 local_id 队列（按时间序）
+                std::map<lid_t, record_t> lid2record_;       // local_id → 委托记录
+                std::map<lid_t, rid_t> lid2rid_;             // local_id → 撮合组 rid
+                std::map<rid_t, lid_t> rid2lid_;             // rid → 代表 lid（双向索引）
         };
     }
 }

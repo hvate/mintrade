@@ -1,6 +1,10 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_pats_t — PATS 风格仿真柜台：使用原生 market_data_t 做更细的排队/成交建模（相对 td_market_t）。
+ *
+ * 用于需要 PATS 撮合语义的场景；接口与 td_sim_i 一致，供 bridge 替换 td_market_t。
  */
 
 #ifndef __PLOUTUS_EXCHANGE_TD_PATS_T__
@@ -41,15 +45,15 @@ namespace ploutus
         private:
             struct order_t
             {
-                protobuf::order_result_t result;
-                std::shared_ptr<i::receptor_i> receptor;
+                protobuf::order_result_t result;              // 在途回报状态；随撮合更新
+                std::shared_ptr<i::receptor_i> receptor;      // ORD_STS 路由
             };
 
-            int64_t local_id_;
-            std::queue<std::shared_ptr<order_t>> orders_;
-            std::map<int64_t, std::shared_ptr<i::receptor_i>> receptors_;
-            std::map<int64_t, ploutus::protobuf::order_result_t> results_;
-            std::map<std::string, ploutus::signal::market_data_t *> market_data_;
+            int64_t local_id_;                                // 仿真分配的递增 local_id 计数器
+            std::queue<std::shared_ptr<order_t>> orders_;     // 待撮合挂单队列
+            std::map<int64_t, std::shared_ptr<i::receptor_i>> receptors_;  // local_id → 回报 receptor
+            std::map<int64_t, ploutus::protobuf::order_result_t> results_;   // local_id → 最新回报快照
+            std::map<std::string, ploutus::signal::market_data_t *> market_data_;  // 合约 → ACK_MKT 绑定的行情
         };
     }
 }

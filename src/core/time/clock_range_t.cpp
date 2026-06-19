@@ -6,10 +6,9 @@
 #include "utils.h"
 #include "clock_range_t.h"
 
-#include <cassert>
+#include <assert.h>
 
 using namespace ploutus::time;
-using namespace std;
 using ploutus::time::str2nano;
 using ploutus::time::nano_in_day;
 
@@ -28,20 +27,19 @@ bool clock_range_t::is_before(uint64_t nanos)
     return (nano_in_day(nanos) < nano_in_day(start_));
 }
 
-void clock_range_t::set_range(const string &start, const string &end)
+void clock_range_t::set_range(const std::string& start, const std::string& end)
 {
     start_ = str2nano(start);
     end_ = str2nano(end);
 }
 
-clock_range_t::clock_range_t(const string &start, const string &end)
-    : start_(str2nano(start)),
-      end_(str2nano(end))
+clock_range_t::clock_range_t(const std::string& start, const std::string& end)
+    : start_(str2nano(start)), end_(str2nano(end))
 {
     assert(nano_in_day(start_) <= nano_in_day(end_));
 }
 
-clock_range_t::clock_range_t(const string &start_end)
+clock_range_t::clock_range_t(const std::string& start_end)
     : start_(str2nano(start_end.substr(0, start_end.find("-")))),
       end_(str2nano(start_end.substr(start_end.find("-")+1)))
 {

@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * model_dumper_t — 离线模型训练数据导出：按 strategy_info.conf 订阅多合约行情与因子，写入 storage 文件。
+ *
+ * 继承 subscriber_t，在交易时段内将 PUB_MKT/PUB_SIG 快照序列化到 protobuf storage；
+ * run() 阻塞至 clock_range_ 结束。用于回归模型特征落盘，不参与实盘交易。
  */
 
 #ifndef __PLOUTUS_PRICER_STRATEGY_MODEL_DUMPER_T__
@@ -25,6 +30,7 @@ namespace ploutus
     {
         namespace strategy
         {
+            /** 按模型名聚合 signal_stat_t / market_stat_t，定时 flush 到 output 文件。 */
             class model_dumper_t : public ploutus::i::receptor_i, public subscriber_t, public std::enable_shared_from_this<model_dumper_t>
             {
             private:
@@ -46,19 +52,19 @@ namespace ploutus
                 void copy_signal(signal_stat_t& from, signal_stat_t& to);
 
             private:
-                std::shared_ptr<ploutus::protobuf::storage_t> storage_;
+                std::shared_ptr<ploutus::protobuf::storage_t> storage_;  // 模型特征落盘输出
 
-                std::map<std::string, bool> model2type_;
-                std::map<std::string, double> model2ticksize_;
-                std::map<std::string, std::string> model2contract_;
-                std::map<std::string, std::vector<std::string>> model2signals_;
-                std::map<std::string, std::map<std::string, double>> coeffmap_;
-                std::map<std::string, ploutus::signal::signal_t*> signals_;
-                std::map<std::string, ploutus::signal::market_data_t*> mds_;
+                std::map<std::string, bool> model2type_;                 // 模型名 → 是否 delta 类型
+                std::map<std::string, double> model2ticksize_;           // 模型 → 合约 tick
+                std::map<std::string, std::string> model2contract_;      // 模型 → trade_symbol
+                std::map<std::string, std::vector<std::string>> model2signals_;  // 模型 → 依赖因子名
+                std::map<std::string, std::map<std::string, double>> coeffmap_;  // 模型 → 因子系数表
+                std::map<std::string, ploutus::signal::signal_t*> signals_;      // 因子名 → 绑定指针
+                std::map<std::string, ploutus::signal::market_data_t*> mds_;     // 模型 → 行情指针
 
-                std::map<std::string, signal_stat_t> last_signals_;
-                std::map<std::string, signal_stat_t> cmpl_signals_;
-                ploutus::time::clock_range_t clock_range_;
+                std::map<std::string, signal_stat_t> last_signals_;      // 模型 → 上一 tick 因子统计
+                std::map<std::string, signal_stat_t> cmpl_signals_;      // 模型 → 当前完整因子统计
+                ploutus::time::clock_range_t clock_range_;               // 录制时间窗口
             };
         }
     }

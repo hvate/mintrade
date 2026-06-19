@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * subscriber_t 实现 — 策略向 Ss 订阅/退订行情与信号。
+ *
+ * SUB_SYM → msg_t::SUB_SYM；SUB_SIG → SUB_SIG；unsubscribe_* → UNS_SYM/UNS_SIG。
+ * regression_t 继承本类，init 时 subscribe_symbol/signal。
  */
 
 #include "subscriber_t.h"

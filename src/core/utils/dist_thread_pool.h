@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+ 
 #ifndef __PLOUTUS_UTILS_DIST_THREAD_POOL_T__
 #define __PLOUTUS_UTILS_DIST_THREAD_POOL_T__
 
@@ -17,6 +18,9 @@ namespace ploutus
 {
     namespace utils
     {
+        // 多 lf_thread_pool 分发：notify_task 按 atomic cur_thread_ round-robin 选一个子池入队；
+        // 各子池内部仍为 LIFO、有界阻塞、单线程 handle_task（见 lf_thread_pool.h）。
+        // kill/kill_all/spawn/start_all 在 shared_timed_mutex 下操作 threads_ 向量。
         template <typename task_T>
         class dist_thread_pool
         {
@@ -24,9 +28,9 @@ namespace ploutus
                 class thread_t: public lf_thread_pool<task_T>
                 {
                     public:
-                        thread_t(dist_thread_pool * pool) : pool_(pool)
+                        thread_t(dist_thread_pool* pool) 
+                            : pool_(pool)
                         {
-                            assert(pool);
                         }
 
                         virtual void handle_task(task_T t) final
@@ -39,7 +43,8 @@ namespace ploutus
                 };
 
             public:
-                dist_thread_pool() : threads_{}
+                dist_thread_pool() 
+                    : threads_{}
                 {
                 }
 
@@ -80,7 +85,7 @@ namespace ploutus
                 void kill_all()
                 {
                     std::unique_lock<std::shared_timed_mutex> lock(m_);
-                    for (auto & thread: threads_)
+                    for (auto& thread: threads_)
                     {
                         thread->kill_all();
                     }
@@ -91,8 +96,8 @@ namespace ploutus
 
         private:
             std::shared_timed_mutex m_;
-            std::vector<std::shared_ptr<thread_t>> threads_;
             std::atomic<size_t> cur_thread_;
+            std::vector<std::shared_ptr<thread_t>> threads_;
         };
     }
 }

@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * do_t 实现 — 持仓量短长窗差分。
  */
 #include "do_t.h"
 #include <ploutus/protobuf/utils.h>
@@ -8,6 +10,7 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 
+/** 每 tick：买卖量差或比值（do 因子）入 datum_。 */
 void do_t::process(const market_data_t &md)
 {
     if (!protobuf::is_valid(md))
@@ -24,6 +27,7 @@ void do_t::process(const market_data_t &md)
     datum2_.add(data);
 }
 
+/** post_func 聚合买卖量差窗口。 */
 double do_t::get_val()
 {
     assert(is_ready());

@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t 核心实现 — recv 消息分发、exec_mode 路由、订单链 setup_order_chain、风控与状态机。
+ *
+ * PUB_MKT → 对应 *_md_logic；PUB_SIG → signal_logic；ORD_STS → *_result_logic。
+ * 初始化见 regression_t_initialization.cpp；各 exec_mode 逻辑见 regression_t_*_logic.cpp。
  */
 
 #include "signal_logic.h"
@@ -14,12 +19,12 @@ using namespace ploutus::pricer::strategy;
 
 using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
-using ploutus::protobuf::order_result_t;
-
 using ploutus::signal::signal_t;
 using ploutus::time::nano_to_string;
 using ploutus::signal::market_data_t;
 using ploutus::trade::trade_server_t;
+using ploutus::protobuf::order_result_t;
+
 
 regression_t::regression_t(const std::string& strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
     : subscriber_t(signal_server),
@@ -129,11 +134,15 @@ regression_t::~regression_t()
 {
 }
 
+/**
+ * 消息分发中枢：ACK_SIG/PUB_SIG 更新 last_signal；PUB_MKT 刷新 md_ 并路由至 *_md_logic；
+ * ORD_STS 进入 order_handler 链后转发 *_result_logic。
+ */
 void regression_t::recv(const msg_t& msg)
 {
     if (msg.type == msg_t::ACK_SIG)
     {
-        auto signal = static_cast<signal_t *>(msg.buf);
+        auto signal = static_cast<signal_t*>(msg.buf);
         PLOUTUS_LOGD("{} subscribed signal {} {}", LOG_, signal->name, signal->is_accept ? " successfully" : " failed");
         if (signal->is_accept)
         {
@@ -146,7 +155,7 @@ void regression_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::ACK_MKT)
     {
-        auto md = static_cast<market_data_t *>(msg.buf);
+        auto md = static_cast<market_data_t*>(msg.buf);
         if (md->is_accept)
         {
             stat_.market_ready = true;
@@ -269,7 +278,7 @@ void regression_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::ORD_STS)
     {
-        auto result = *static_cast<const order_result_t *>(msg.buf);
+        auto result = *static_cast<const order_result_t*>(msg.buf);
         auto filled_volume = result.filled_volume();
         auto filled_px = result.avg_filled_px();
 
@@ -519,11 +528,10 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
     signal_stat_t& cmpl_signal = signal_param.cmpl_signal;
 
     double val = 0;
-    std::string all_signals = "";
-    std::string updated_signals = "";
-
     uint64_t last = 0L;
     uint64_t last_local = 0L;
+    std::string all_signals = "";
+    std::string updated_signals = "";
     uint64_t md_time = md_->timestamps.exchange;
     uint64_t local_time = md_->timestamps.dataserver;
 
@@ -545,13 +553,10 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
         val += sig2coeff_[it->name]*double(it->value);
         all_signals += (all_signals == "" ? "" : ", ") + it->name + ": " + std::to_string(sig2coeff_[it->name]*double(it->value));
     }
-    PLOUTUS_LOGD(
-            "{} [received_signal] md_time {} local_time {} "
-            "signal_lastupdate {} last_local {} "
-            "signals: {{{}}} [signals] signal_val {} {{{}}}",
-            LOG_, nano_to_string(md_time), nano_to_string(last_local),
-            nano_to_string(last), nano_to_string(last_local),
-            updated_signals, val, all_signals);
+    PLOUTUS_LOGD("{} [received_signal] md_time {} local_time {} signal_lastupdate {} last_local {} signals: {{{}}} [signals] signal_val {} {{{}}}",
+        LOG_, nano_to_string(md_time), nano_to_string(last_local), nano_to_string(last), nano_to_string(last_local), 
+        updated_signals, val, all_signals);
+
     updated = update_cmpl_signal(last, last_local, last_signal, cmpl_signal, signal_param.use_exch_time, LOG_);
 
     if (signal_param.use_exch_time)
@@ -578,12 +583,9 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
     last_signal.signal_value = (signal_param.is_delta_model ? val : ((exp(val/1000.0)-1)*last_signal.mid_px) / symbol_.ticksize);
     last_signal.raw_value = val;
 
-    PLOUTUS_LOGD("{} [last_signal] lastupdate{} md_time {} local_time {}"
-                      "signal_val {} raw_val {} mid_px {}",
-                      LOG_, nano_to_string(last_signal.lastupdate),
-                      nano_to_string(last_signal.md_time),
-                      nano_to_string(last_signal.local_time),
-                      last_signal.signal_value, last_signal.raw_value, last_signal.mid_px);
+    PLOUTUS_LOGD("{} [last_signal] lastupdate{} md_time {} local_time {} signal_val {} raw_val {} mid_px {}",
+        LOG_, nano_to_string(last_signal.lastupdate), nano_to_string(last_signal.md_time),
+        nano_to_string(last_signal.local_time), last_signal.signal_value, last_signal.raw_value, last_signal.mid_px);
     return last_signal.lastupdate;
 }
 
@@ -600,13 +602,12 @@ void regression_t::update_bigsig(bigsig_param_t& param, const signal_stat_t& sig
             param.pos_thr = param.pos_mult * std::abs(sample_signals_.at(param.sample_size-1));
             param.neg_thr = param.neg_mult * std::abs(sample_signals_.at(0));
 
-            PLOUTUS_LOGE("{} [bigsig] signal_lastupdate {} md_time {} "
-                           "bigsig_pos {} bigsig_neg {} "
-                           "pos_raw {} pos_mult {} neg_raw {} neg_mult {} px_last {}",
-                           LOG_, nano_to_string(signal.lastupdate), nano_to_string(signal.md_time),
-                           param.pos_thr, param.neg_thr,
-                           sample_signals_.at(param.sample_size-1), param.pos_mult,
-                           sample_signals_.at(0), param.neg_mult, signal.mid_px);
+            PLOUTUS_LOGE("{} [bigsig] signal_lastupdate {} md_time {} bigsig_pos {} bigsig_neg {} "
+                    "pos_raw {} pos_mult {} neg_raw {} neg_mult {} px_last {}",
+                    LOG_, nano_to_string(signal.lastupdate), nano_to_string(signal.md_time),
+                    param.pos_thr, param.neg_thr,
+                    sample_signals_.at(param.sample_size-1), param.pos_mult,
+                    sample_signals_.at(0), param.neg_mult, signal.mid_px);
             param.is_ready = true;
         }
     }
@@ -708,11 +709,8 @@ void regression_t::print_signal_param(const signal_param_t& param)
 
 void regression_t::print_param(const daily_param_t& param)
 {
-    PLOUTUS_LOGI(
-        "{} [daily_param] ma5 {} mr_ratio {} ma_ratio {} "
-        "volume_prev1 {} volume_prev2 {} volume_ratio {} "
-        "take {} low_take {} capital {} stop_loss {} "
-        "px_enter {} score {} position {} fund_bias {} done {}",
+    PLOUTUS_LOGI("{} [daily_param] ma5 {} mr_ratio {} ma_ratio {} volume_prev1 {} volume_prev2 {} volume_ratio {} "
+        "take {} low_take {} capital {} stop_loss {} px_enter {} score {} position {} fund_bias {} done {}",
         LOG_, param.ma5, param.mr_ratio, param.ma_ratio,
         param.volume_prev1, param.volume_prev2, param.volume_ratio,
         param.take, param.low_take, param.capital, param.stop_loss,
@@ -731,12 +729,8 @@ void regression_t::print_param(const swing_param_t& param)
 
 void regression_t::print_param(const bar_interval_param_t& param)
 {
-    PLOUTUS_LOGI(
-        "{} [bar_interval_param] take {} standardized {} "
-        "adjust {} {} {} {} {} "
-        "stop_loss {} take_profit {} "
-        "top_size {} checkpoints {} {} {} {} {} {} {} {} {} {} "
-        "pos_thresh {} neg_thresh {}",
+    PLOUTUS_LOGI("{} [bar_interval_param] take {} standardized {} adjust {} {} {} {} {} "
+        "stop_loss {} take_profit {} top_size {} checkpoints {} {} {} {} {} {} {} {} {} {} pos_thresh {} neg_thresh {}",
         LOG_, param.take, param.standardized,
         param.adjust[0], param.adjust[1],
         param.adjust[2], param.adjust[3], param.adjust[4],
@@ -826,11 +820,8 @@ void regression_t::print_param(const top_param_t& param)
 
 void regression_t::print_param(const bartop_param_t& param, uint64_t barsize)
 {
-    PLOUTUS_LOGI(
-        "{}[bartop_param] barsize {} take {} "
-        "stop_loss {} take_profit {} top_size {}",
-        LOG_, barsize, param.take,
-        param.stop_loss, param.take_profit, param.top_size);
+    PLOUTUS_LOGI("{}[bartop_param] barsize {} take {} stop_loss {} take_profit {} top_size {}",
+        LOG_, barsize, param.take, param.stop_loss, param.take_profit, param.top_size);
 }
 
 void regression_t::print_param(const intraday_volume_param_t& param)
@@ -949,8 +940,7 @@ void regression_t::unfreeze()
 void regression_t::stop()
 {
     update_status(regression_stat_t::STOPPED);
-    if (stat_.pricer_type != regression_stat_t::NEXT_TICK_TOP
-        && stat_.pricer_type != regression_stat_t::BAR_INTERVAL)
+    if (stat_.pricer_type != regression_stat_t::NEXT_TICK_TOP && stat_.pricer_type != regression_stat_t::BAR_INTERVAL)
     {
         order_handler_->cancel_all_orders();
         close_all_position();
@@ -1000,9 +990,7 @@ bool regression_t::is_stop()
 
 void regression_t::print_md()
 {
-    PLOUTUS_LOGI(
-        "{} [marketdata] contract {} timestamp {} "
-        "open {} high {} low {} last {} "
+    PLOUTUS_LOGI("{} [marketdata] contract {} timestamp {} open {} high {} low {} last {} "
         "volume {} bid {}@{} ask {}@{}",
         LOG_, md_->contract, nano_to_string(uint64_t(md_->timestamps.exchange)),
         double(md_->open_price), double(md_->highest_price), double(md_->lowest_price), double(md_->lastprice),
@@ -1011,21 +999,16 @@ void regression_t::print_md()
 
 void regression_t::print_signal(const signal_param_t& param)
 {
-    PLOUTUS_LOGI(
-        "{} [signal] last_lastupdate {} last_value {} "
-        "cmpl_lastupdate {} cmpl_val {} ",
+    PLOUTUS_LOGI("{} [signal] last_lastupdate {} last_value {} cmpl_lastupdate {} cmpl_val {} ",
         LOG_,
-        nano_to_string(param.last_signal.lastupdate),
-        param.last_signal.signal_value,
-        nano_to_string(param.cmpl_signal.lastupdate),
-        param.cmpl_signal.signal_value);
+        nano_to_string(param.last_signal.lastupdate), param.last_signal.signal_value,
+        nano_to_string(param.cmpl_signal.lastupdate), param.cmpl_signal.signal_value);
 }
 
 void regression_t::print_bigsig(const bigsig_stat_t& bigsig)
 {
     PLOUTUS_LOGI("{} [bigsig] bigsig_time {} bigsig_value {} bigsig_px {}",
-                   LOG_, nano_to_string(bigsig.bigsig_time),
-                   bigsig.bigsig_value, bigsig.bigsig_px);
+        LOG_, nano_to_string(bigsig.bigsig_time), bigsig.bigsig_value, bigsig.bigsig_px);
 }
 
 double regression_t::get_slippage()

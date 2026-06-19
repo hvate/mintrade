@@ -15,7 +15,7 @@ md = mkt.Md(
 
 db = db.FileSysDb("rem_futures")
 log.reset('', log.VERBOSE)
-with open("instrs.txt") as f:
+with open(ploutus_env.config_path("instrs.txt")) as f:
     for instr in f:
         prc.TickDumper(md, db, instr)
 

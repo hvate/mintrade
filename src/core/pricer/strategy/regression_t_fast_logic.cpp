@@ -1,6 +1,12 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t FAST 模式实现 — 独立线程 late_exec 延迟后 IOC 吃单。
+ *
+ * 链路：PUB_MKT → fast_md_logic → detach fast_trading_logic 线程
+ *   → nanosleep(late_exec) → place_limit_order(IOC) / smart_market_order。
+ * 与 TAKE 共用 take_param；bigsig 强制 cover/sell 时走 market。
  */
 
 #include "utils.h"
@@ -11,6 +17,7 @@ using namespace ploutus::pricer::strategy;
 using ploutus::time::nano_to_string;
 using ploutus::protobuf::place_order_t;
 
+/** PUB_MKT：校验通过后 detach 异步 fast_trading_logic（不阻塞 md 线程）。 */
 void regression_t::fast_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -53,6 +60,10 @@ void regression_t::fast_md_logic()
     return;
 }
 
+/**
+ * 异步交易线程：late_exec 纳秒 sleep 后按 tgt_px±take/low_take 算 IOC 限价；
+ * bigsig 方向过滤开仓；force_cover/force_sell 时平仓走 market。
+ */
 void regression_t::fast_trading_logic(std::string LOG_, regression_stat_t stat_, symbol_info_t symbol_, take_param_t param, signal_stat_t* signal, bigsig_stat_t* bigsig, ploutus::signal::market_data_t* md_, std::shared_ptr<regression_t> strategy)
 {
     uint64_t md_time = uint64_t(md_->timestamps.exchange);

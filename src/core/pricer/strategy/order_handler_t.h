@@ -81,6 +81,7 @@ namespace ploutus
 
                 /** 向 Signal Server 订阅 trade_symbol 行情；回报 ACK_MKT/PUB_MKT 由本类 recv 处理。 */
                 void subscribe();
+                /** 发 UNS_SYM 并清空 market_data_ 绑定。 */
                 void unsubscribe();
                 /** IOC 限价：与 smart_market 同 _pick_price 规则，exec_mode=SMART_LIMIT 时 regression 调用。 */
                 void smart_limit_order(uint64_t timestamp, int64_t volume);
@@ -91,6 +92,7 @@ namespace ploutus
                 /** losswin 模式下由 losswin_handler 代为订阅，receptor 指向 losswin 而非 shared_from_this。 */
                 void subscribe_from_losswin(std::shared_ptr<i::receptor_i> receptor);
                 void unsubscribe_from_losswin(std::shared_ptr<i::receptor_i> receptor);
+                /** GFD 限价：time_cond=GFD，挂单直至成交或显式撤单。 */
                 void gfd_limit_order(uint64_t timestamp, int64_t volume, double price);
                 /**
                  * 设置 ORD_STS 下游链；only_chain_traded 控制 NEW/ACCEPT 是否立即 chain_recv。
@@ -103,7 +105,9 @@ namespace ploutus
                  * local_id 由 Ts 在 recv 侧分配（非本类生成）；回报 ORD_STS 中带 Ts 填写的 local_id。
                  */
                 void place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond);
+                /** 对所有 bid_orders_ 发 ABT_ORD。 */
                 void cancel_all_bids();
+                /** 对所有 ask_orders_ 发 ABT_ORD。 */
                 void cancel_all_asks();
                 void cancel_all_orders();
                 /** 撤销价格严格优于 best_bid 的买单（tick 对齐比较）。 */
@@ -117,7 +121,9 @@ namespace ploutus
                  */
                 virtual void recv(const ploutus::protobuf::msg_t& msg) override;
 
+                /** 打印挂单表与 order_number_/cancel_count_。 */
                 void log();
+                /** GFD 买单表中是否存在指定价位。 */
                 bool has_bid(double bid);
                 bool has_ask(double ask);
                 bool has_bid();
@@ -167,21 +173,23 @@ namespace ploutus
                 };
 
             private:
+                double ticksize_;                         // 定价与 cancel/has_* 的 tick 对齐
+                std::string tag_;                         // 日志前缀 "[order_handler <strat>]"
+                std::string contract_;                    // symbol_parser 合约名，PLC_ORD.contract
+                std::string strat_name_;                  // strategy_info.conf 策略名，日志与 Ts 注册
                 std::recursive_mutex mutex_;              // 保护 bid_orders_/ask_orders_
                 std::map<uint64_t, order_info_t> bid_orders_;  // local_id → 买单（volume>0 侧）
                 std::map<uint64_t, order_info_t> ask_orders_;  // local_id → 卖单
-                std::string contract_;                    // symbol_parser 合约名，PLC_ORD.contract
-                std::string strat_name_;                  // strategy_info.conf 策略名，日志与 Ts 注册
-                std::string tag_;                         // 日志前缀 "[order_handler <strat>]"
-                double ticksize_;                         // 定价与 cancel/has_* 的 tick 对齐
                 std::shared_ptr<ploutus::i::sender_i> trade_server_; // 发 PLC_ORD/ABT_ORD，通常为 trade_server_t
                 std::weak_ptr<ploutus::i::sender_i> signal_server_;  // 发 SUB_SYM/UNS_SYM
                 std::shared_ptr<position_monitor_t> position_monitor_; // 理论/实际持仓与 PnL，regression 读 get_position()
+
+            private:
                 signal::market_data_t* market_data_;      // ACK_MKT 绑定，定价与 recv 时间戳来源
-                std::atomic<uint64_t> last_order_time_;   // 最近一次 place_limit_order 的 timestamp（纳秒）
                 std::atomic<uint64_t> order_number_;      // 已完结订单计数（done 时递增），日志 orderNum
                 std::atomic<uint64_t> cancel_count_;      // cancel_limit_order 调用次数
                 std::atomic<bool> only_chain_traded_;     // 见 set_chain；控制 NEW/ACCEPT 是否 chain_recv
+                std::atomic<uint64_t> last_order_time_;   // 最近一次 place_limit_order 的 timestamp（纳秒）
             };
         }
     }

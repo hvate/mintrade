@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * bo_t 实现 — 价差 tick 归一化后 SHIFT/AVG 输出。
  */
 #include "bo_t.h"
 #include <ploutus/protobuf/utils.h>
@@ -8,6 +10,7 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 
+/** 每 tick：买卖价差 / ticksize 入 rolling datum_。 */
 void bo_t::process(const market_data_t &md)
 {
     if (!protobuf::is_valid(md))
@@ -23,6 +26,7 @@ void bo_t::process(const market_data_t &md)
     datum_.add(data);
 }
 
+/** post_func 聚合窗口（SHIFT 首尾差 / AVG 均值等，见 factory mode）。 */
 double bo_t::get_val()
 {
     assert(is_ready());

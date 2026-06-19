@@ -16,7 +16,7 @@ td = mkt.Td(
 database = db.FileSysDb("xxxx")
 # per-contract commission query (same as symbol_info_process com_file loop)
 qd = prc.QueryDumper(td, database, "output_contract")
-with open("instrs.txt") as f:
+with open(ploutus_env.config_path("instrs.txt")) as f:
     for instr in f:
         instr = instr.strip()
         if not instr:

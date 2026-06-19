@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #include "md_exchange_t.h"
 #include "md_mapping_t.h"
 #include "ThostFtdcMdApi.h"

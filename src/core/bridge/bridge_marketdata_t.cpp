@@ -1,19 +1,18 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * bridge_marketdata_t 实现 — ss_t 从二进制 storage 读行情、register_receptor 分发，run 主回放循环。
  */
 
 #include "ploutus/time/utils.h"
 #include "bridge_marketdata_t.h"
 #include "ploutus/protobuf/storage_t.h"
-#include "ploutus/utils/symbol_parser_t.h"
-#include "ploutus/utils/signal_parser_t.h"
-
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/trade/trade_server_t.h"
+#include "ploutus/utils/symbol_parser_t.h"
+#include "ploutus/utils/signal_parser_t.h"
 #include "ploutus/exchange/md_monitor_t.h"
-
-
 
 using boost::filesystem::path;
 
@@ -24,10 +23,8 @@ using ploutus::protobuf::unsubscription_result_t;
 
 using ploutus::time::str2nano;
 using ploutus::time::nano_in_day;
-
-using ploutus::utils::symbol_parser_t;
-
 using ploutus::signal::market_data_t;
+using ploutus::utils::symbol_parser_t;
 using ploutus::exchange::md_monitor_t;
 
 using ploutus::os::ifstream;
@@ -92,17 +89,17 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
         {
             for (auto const& it : contract2md_)
             {
-                std::vector<std::shared_ptr<ploutus::i::receptor_i>> receptors = find_receptors(it.first);
-                PLOUTUS_LOGD("[bridge_marketdata_t] contract {} strat {}",
-                                  it.first, receptors.size());
+                auto receptors = find_receptors(it.first);
+                PLOUTUS_LOGD("[bridge_marketdata_t] contract {} strat {}", it.first, receptors.size());
             }
         }
 
         bool run_md(std::string& contract)
         {
             uint32_t size = 0;
-            ploutus::protobuf::market_data_t md;
             std::string data;
+            ploutus::protobuf::market_data_t md;
+
             if (ifs_->read((char*)&size, sizeof(size)))
             {
                 little_to_native_inplace(size);
@@ -124,32 +121,37 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
 
             if (contract2md_.find(contract) != contract2md_.end())
             {
-                contract2md_[contract].timestamps.exchange = md.timestamps().exchange();
-                contract2md_[contract].timestamps.dataserver = md.timestamps().dataserver();
-                contract2md_[contract].lastprice = md.lastprice();
                 contract2md_[contract].volume = md.volume();
                 contract2md_[contract].turnover = md.turnover();
-                contract2md_[contract].bid[0].price = md.bid(0).price();
-                contract2md_[contract].bid[0].volume = md.bid(0).volume();
-                contract2md_[contract].ask[0].price = md.ask(0).price();
-                contract2md_[contract].ask[0].volume = md.ask(0).volume();
+                contract2md_[contract].lastprice = md.lastprice();
                 contract2md_[contract].openinterest = md.openinterest();
+                contract2md_[contract].bid[0].price = md.bid(0).price();
+                contract2md_[contract].ask[0].price = md.ask(0).price();
+                contract2md_[contract].bid[0].volume = md.bid(0).volume();
+                contract2md_[contract].ask[0].volume = md.ask(0).volume();
+                contract2md_[contract].timestamps.exchange = md.timestamps().exchange();
+                contract2md_[contract].timestamps.dataserver = md.timestamps().dataserver();
+
                 if (md.has_max_price())
                 {
                     contract2md_[contract].max_price = md.max_price();
                 }
+
                 if (md.has_min_price())
                 {
                     contract2md_[contract].min_price = md.min_price();
                 }
+
                 if (md.has_lowest_price())
                 {
                     contract2md_[contract].lowest_price = md.lowest_price();
                 }
+
                 if (md.has_highest_price())
                 {
                     contract2md_[contract].highest_price = md.highest_price();
                 }
+
                 if (md.has_open_price())
                 {
                     contract2md_[contract].open_price = md.open_price();

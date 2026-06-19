@@ -1,15 +1,16 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_monitor_t 实现 — 线程安全的 register/unregister/find_receptors。
  */
 
 #include <algorithm>
-
 #include "md_monitor_t.h"
 
 
-using namespace ploutus::exchange;
 using ploutus::i::receptor_i;
+using namespace ploutus::exchange;
 
 void md_monitor_t::register_receptor(const std::string& instr, const std::shared_ptr<receptor_i>& recptor)
 {

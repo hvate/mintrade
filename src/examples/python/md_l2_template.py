@@ -24,7 +24,7 @@ USER = "your_user"
 PASSWORD = "your_password"
 LOCATION = ""
 OUTPUT_DB = "l2_futures"
-INSTR_FILE = "instrs.txt"
+INSTR_FILE = ploutus_env.config_path("instrs.txt")
 
 log.reset("", log.VERBOSE)
 

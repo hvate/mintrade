@@ -1,6 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * test_place_order_t — 手工/冒烟用下单探针：订阅 trade_symbol，在盘口区间内循环发限价单。
+ *
+ * 从 strategy_info.conf 读 trade_symbol，经 Ss 订阅行情后由 recv(PUB_MKT) 驱动 place_order。
+ * 用于验证 Ts 风控链、ORD_STS 回报与合约元数据解析，非 regression 策略。
  */
 
 #ifndef __PLOUTUS_PRICER_STRATEGY_TEST_PLACE_ORDER_T__
@@ -41,12 +46,12 @@ namespace ploutus
                 void order_update(const ploutus::protobuf::order_result_t order_result);
 
             private:
-                int count_;
-                double max_price_;
-                double min_price_;
-                std::string contract_;
-                std::weak_ptr<ploutus::i::sender_i> signal_server_;
-                std::shared_ptr<ploutus::i::sender_i> trade_server_;
+                int count_;                                    // 已发单计数；驱动循环下单
+                double max_price_;                             // 盘口区间上界；定价钳制
+                double min_price_;                             // 盘口区间下界
+                std::string contract_;                         // strategy_info.conf trade_symbol
+                std::weak_ptr<ploutus::i::sender_i> signal_server_;  // SUB_SYM；weak 避免循环引用
+                std::shared_ptr<ploutus::i::sender_i> trade_server_;  // PLC_ORD 出口
             };
         }
     }

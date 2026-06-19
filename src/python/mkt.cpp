@@ -56,12 +56,12 @@
 #ifdef PLOUTUS_BUILD_OESCAP
 #include <oescap/md_exchange_t.h>
 #endif
-#include <ploutus/exchange/td_rander_t.h>
-
-#include <ploutus/trade/trade_server_t.h>
-#include <ploutus/signal/signal_server_t.h>
 
 #include "export.h"
+#include "ploutus/log/logger_t.h"
+#include "ploutus/exchange/td_rander_t.h"
+#include "ploutus/trade/trade_server_t.h"
+#include "ploutus/signal/signal_server_t.h"
 
 using namespace ploutus::i;
 using namespace ploutus::exchange;
@@ -69,21 +69,21 @@ using namespace ploutus::exchange;
 using ploutus::trade::trade_server_t;
 using ploutus::signal::signal_server_t;
 
-namespace {
-
-void * fail_md(std::shared_ptr<ploutus::i::sender_i> * md, const char * msg, unsigned type)
+namespace 
 {
-    PLOUTUS_LOGE("{} (type={})", msg, type);
-    delete md;
-    return nullptr;
-}
+    void * fail_md(std::shared_ptr<ploutus::i::sender_i> * md, const char * msg, unsigned type)
+    {
+        PLOUTUS_LOGE("{} (type={})", msg, type);
+        delete md;
+        return nullptr;
+    }
 
-void * fail_td(std::shared_ptr<ploutus::i::sender_i> * td, const char * msg, unsigned type)
-{
-    PLOUTUS_LOGE("{} (type={})", msg, type);
-    delete td;
-    return nullptr;
-}
+    void * fail_td(std::shared_ptr<ploutus::i::sender_i> * td, const char * msg, unsigned type)
+    {
+        PLOUTUS_LOGE("{} (type={})", msg, type);
+        delete td;
+        return nullptr;
+    }
 
 }  // namespace
 

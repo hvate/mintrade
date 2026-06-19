@@ -32,6 +32,7 @@ void order_result_op_t::update_trade_status()
 {
     set_status(order_result_t::PARTIAL);
     set_done(false);
+
     if (remain_volume() == 0)
     {
         set_done(true);

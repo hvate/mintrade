@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_server_t 实现 — direct 订阅监听 + topic 行情扇出。
  */
 #include "channel_t.h"
 #include "md_server_t.h"
@@ -17,6 +19,10 @@ using ploutus::protobuf::subscription_t;
 class md_server_t::server_imp_t
 {
 private:
+    /**
+     * 接收本地 exchange 的 PUB_MKT，序列化后 produce 到 amq.topic/{contract}。
+     * mutex_ 串行化 produce（exchange 回调可能并发）。
+     */
     class fanout_t final: public receptor_i
     {
     public:
@@ -40,6 +46,10 @@ private:
         std::mutex mutex_;
     };
 
+    /**
+     * 监听 amq.direct 空 routing key 的订阅消息（body=合约名）。
+     * 首次见到的合约向 exchange 注册 fanout_ 拉行情。
+     */
     class subscriber_t final: public channel_t::consumer_i
     {
     public:
@@ -69,9 +79,9 @@ private:
         }
 
     private:
-        std::set<std::string> fanout_instrs_;
-        std::shared_ptr<sender_i> exchange_;
-        std::shared_ptr<fanout_t> fanout_;
+        std::set<std::string> fanout_instrs_;   // 已向 exchange 订阅的合约
+        std::shared_ptr<sender_i> exchange_;    // 本地行情源
+        std::shared_ptr<fanout_t> fanout_;      // PUB_MKT → AMQP topic 桥
     };
 
 public:
@@ -89,8 +99,8 @@ public:
     }
 
 private:
-    channel_t channel_;
-    std::shared_ptr<sender_i> exchange_;
+    channel_t channel_;                  // 监听 amq.direct 订阅请求
+    std::shared_ptr<sender_i> exchange_; // 本地行情源，send 透传目标
 };
 
 void md_server_t::send(ploutus::protobuf::msg_t& req, std::shared_ptr<receptor_i> recptor)

@@ -1,6 +1,7 @@
 package ploutus.protobuf;
 
-message signal_update_t {
+message signal_update_t 
+{
   required string model = 1;
   required string contract = 2;
   required string timestamp = 3;

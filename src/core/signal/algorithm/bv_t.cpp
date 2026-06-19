@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * bv_t 实现 — process 计算 spread tick 与 calc/pwr 中间量，get_val 经 post_func 聚合窗口。
  */
 
 #include "bv_t.h"
@@ -9,6 +11,7 @@
 using ploutus::protobuf::market_data_t;
 using namespace ploutus::signal::algorithm;
 
+/** 每 tick：spread tick 与 calc/pwr 中间量入 datum_，就绪后 post_func 聚合。 */
 void bv_t::process(const market_data_t &md)
 {
     if (!protobuf::is_valid(md))

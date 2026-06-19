@@ -6,7 +6,7 @@
 #ifndef __PLOUTUS_TIME_CALENDAR_TIME_T__
 #define __PLOUTUS_TIME_CALENDAR_TIME_T__
 
-#include <ctime>
+#include <time.h>
 #include <string>
 #include <chrono>
 

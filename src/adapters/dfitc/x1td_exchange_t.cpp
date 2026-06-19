@@ -449,7 +449,7 @@ void x1td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 }
 
 x1td_exchange_t::x1td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password)
-    : impl_(new exchange_imp_t(ip, broker, user, password))
+    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password))
 {
    impl_->run();
 }

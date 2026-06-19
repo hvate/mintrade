@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * channel_t 实现 — 连接、发布、匿名队列多路由消费。
  */
 #include "utils.h"
 #include "channel_t.h"
@@ -16,6 +18,7 @@ channel_t::consumer_i::~consumer_i()
 const char* const channel_t::AMQ_DIRECT = "amq.direct";
 const char* const channel_t::AMQ_TOPIC = "amq.topic";
 
+/** 从 "host/vhost" 拆出 TCP 域名与 AMQP virtual host。 */
 void _split(const std::string& host, std::string& domain, std::string& vt)
 {
     auto pos = host.find('/');
@@ -121,7 +124,7 @@ void channel_t::do_thread()
 
         amqp_maybe_release_buffers(conn_);
         amqp_envelope_t envelope;
-        timeval tv = { 0, 100000 };
+        timeval tv = { 0, 100000 };  // 100ms 超时，便于处理新 add_consumer 与优雅退出
         if (AMQP_RESPONSE_NORMAL != amqp_consume_message(conn_, &envelope, &tv, 0).reply_type)
         {
             continue;

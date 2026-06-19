@@ -41,7 +41,10 @@ if(TARGET zmq_svr)
     )
 endif()
 if(TARGET ctp)
-    list(APPEND _ut_srcs adapters/ctp_md_mapping_test.cpp)
+    list(APPEND _ut_srcs
+        adapters/ctp_md_mapping_test.cpp
+        adapters/ctp_td_orderref_test.cpp
+    )
 endif()
 if(TARGET rem)
     list(APPEND _ut_srcs adapters/rem_md_mapping_test.cpp)

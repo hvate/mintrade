@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * delay_test_t 实现 — PUB_MKT 驱动发单节奏，ORD_STS ACCEPT/REJECT 记录响应时间并算均值/标准差。
  */
 
 #include "delay_test_t.h"
@@ -27,6 +29,7 @@ using ploutus::utils::symbol_parser_t;
 
 static const char * const _LOG = "[delay_test_t]";
 
+/** 解析 ticksize；|up_down_tick|<10 时重置为 ±10 并打 WARN。 */
 delay_test_t::delay_test_t(std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server, std::string symbol, int delay, int interval, int total_ticks, int up_down_tick)
     : count_(0),
       delay_(delay),
@@ -50,6 +53,7 @@ delay_test_t::delay_test_t(std::shared_ptr<sender_i> trade_server, std::shared_p
                    interval_, total_ticks_, up_down_tick_, count_);
 }
 
+/** 工厂：shared_ptr 包装私有构造。 */
 std::shared_ptr<delay_test_t> delay_test_t::new_delay_tester(std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server, std::string symbol, int delay, int interval, int total_ticks, int up_down_tick)
 {
     auto tester = std::shared_ptr<delay_test_t> (new delay_test_t(trade_server, signal_server, symbol, delay, interval, total_ticks, up_down_tick));
@@ -60,6 +64,7 @@ delay_test_t::~delay_test_t()
 {
 }
 
+/** SUB_SYM → signal_server_，receptor 为 shared_from_this()。 */
 void delay_test_t::subscribe_symbol(const std::string& symbol)
 {
     subscription_t sub_mkt;
@@ -69,6 +74,7 @@ void delay_test_t::subscribe_symbol(const std::string& symbol)
     signal_server_.lock()->send(mkt_msg, shared_from_this());
 }
 
+/** UNS_SYM 退订（contract_ 已在构造时确定）。 */
 void delay_test_t::unsubscribe_symbol()
 {
     unsubscription_t uns;
@@ -77,6 +83,10 @@ void delay_test_t::unsubscribe_symbol()
     signal_server_.lock()->send(msg, shared_from_this());
 }
 
+/**
+ * 配对 place_order_times_ 与 order_response_times_，输出 avg/std/max/min（微秒）。
+ * 两向量长度不一致时 LOGE 并 return。
+ */
 void delay_test_t::stop_test()
 {
     unsubscribe_symbol();
@@ -111,6 +121,7 @@ void delay_test_t::stop_test()
     return;
 }
 
+/** ACK_MKT / PUB_MKT / ORD_STS 三分支；PUB_MKT 内可选 delay_ sleep 与 interval_ 发单节奏。 */
 void delay_test_t::recv(const msg_t& msg)
 {
     if (msg.type == msg_t::ACK_MKT)
@@ -157,6 +168,7 @@ void delay_test_t::recv(const msg_t& msg)
                 md.has_min_price() ? md.min_price():0.0,
                 target_price,
                 up_down_tick_ > 0 ? "SELL" : "BUY");
+        // 模拟策略在收到行情后的处理延迟（毫秒）
         if (delay_ > 0)
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(delay_));
@@ -191,6 +203,7 @@ void delay_test_t::recv(const msg_t& msg)
     }
 }
 
+/** IOC 限价单：volume 符号由 up_down_tick_ 决定，local 纳秒记入 place_order_times_。 */
 void delay_test_t::place_order(double price)
 {
     int volume = (up_down_tick_> 0 ? -1 : 1);
@@ -220,6 +233,7 @@ void delay_test_t::place_order(double price)
     trade_server_->send(msg, shared_from_this());
 }
 
+/** ACCEPT/REJECT 时 push 本地纳秒到 order_response_times_；其余状态仅 DEBUG 日志。 */
 void delay_test_t::order_update(const order_result_t order_result)
 {
     if (order_result.status() == order_result_t::ACCEPT || order_result.status() == order_result_t::REJECT)

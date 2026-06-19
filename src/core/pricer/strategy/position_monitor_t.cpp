@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * position_monitor_t 实现 — on_trade_done 按开平/加减仓分支更新均价与已实现盈亏。
  */
 
 #include "position_monitor_t.h"
@@ -42,6 +44,7 @@ double position_monitor_t::calc_commission(int64_t volume, double price)
     return (commission_mode_fixed_) ? commission_rate_ * std::abs(volume) : commission_rate_ * std::abs(volume) * price * multiplier_;
 }
 
+/** ORD_STS 终态：更新 current/theo 持仓、均价、已实现/浮动盈亏。 */
 void position_monitor_t::on_trade_done(int64_t filled_volume, int64_t cancel_volume, double filled_price)
 {
     std::unique_lock<std::mutex> lock(mutex_);

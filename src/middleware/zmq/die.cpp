@@ -1,3 +1,7 @@
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ */
 
 #include <errno.h>
 #include <stdio.h>

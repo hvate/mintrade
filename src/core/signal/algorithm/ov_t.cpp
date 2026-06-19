@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * ov_t 实现 — 持仓量变化与成交量变化的窗口比值。
  */
 #include "ov_t.h"
 #include <ploutus/protobuf/utils.h>
@@ -8,6 +10,7 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 
+/** 每 tick：open interest 或 volume 窗口统计。 */
 void ov_t::process(const market_data_t &md)
 {
     if (!protobuf::is_valid(md))
@@ -30,6 +33,7 @@ void ov_t::process(const market_data_t &md)
     datum2_.add(data2);
 }
 
+/** OI/volume 窗口 post 聚合。 */
 double ov_t::get_val()
 {
     assert(is_ready());

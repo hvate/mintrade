@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * map_reducer_t 实现 — impl_t 单线程分发，mimpl_t 用 lf_thread_pool 并行回调各 receptor。
  */
 
 #include "map_reducer_t.h"
@@ -205,6 +207,7 @@ class map_reducer_t::impl_t
             kReady,
             kErred
         } state_;
+
         std::string contract_;
         std::recursive_mutex mutex_;
         std::set<std::shared_ptr<receptor_i>> rcvs_;
@@ -216,8 +219,7 @@ class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thre
 {
     public:
         mimpl_t(const std::string& contract)
-            : impl_t(contract),
-              max_threads_(std::thread::hardware_concurrency())
+            : impl_t(contract), max_threads_(std::thread::hardware_concurrency())
         {
         }
 

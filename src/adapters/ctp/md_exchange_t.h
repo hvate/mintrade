@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __CTP_MD_EXCHANGE_T__
 #define __CTP_MD_EXCHANGE_T__
 

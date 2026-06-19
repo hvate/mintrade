@@ -1,6 +1,15 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * signal_server_t（Ss）实现 — 行情/信号订阅路由与 calc_t 因子计算调度。
+ *
+ * 在整条 Signal 链路中的位置：
+ *   策略 SUB_SYM → 本类 send(SUB_SYM) → Md SUB_MKT / cacher 本地缓存
+ *   Md PUB_MKT → cacher/map_reducer → calc_t::recv → algorithm → PUB_SIG
+ *   策略 SUB_SIG → 注册 calc receptor → ACK_SIG / PUB_SIG 回传。
+ *
+ * multthread_=true 时 calc 在独立线程；is_local 订阅走 mcacher 合并同合约 tick。
  */
 
 #include "cacher_t.h"
@@ -12,17 +21,17 @@
 using namespace ploutus;
 using namespace ploutus::signal;
 
-using ploutus::protobuf::msg_t;
-using ploutus::protobuf::subscription_t;
-using ploutus::protobuf::unsubscription_t;
-using ploutus::protobuf::subscription_signal_t;
-using ploutus::protobuf::unsubscription_result_t;
-using ploutus::protobuf::subscription_result_t;
-
 using ploutus::i::receptor_i;
 using ploutus::signal::calc_t;
+using ploutus::protobuf::msg_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::utils::signal_parser_t;
+using ploutus::protobuf::subscription_t;
+using ploutus::protobuf::unsubscription_t;
+using ploutus::protobuf::subscription_result_t;
+using ploutus::protobuf::subscription_signal_t;
+using ploutus::protobuf::unsubscription_result_t;
+
 
 static const char * const _LOG = "[SignalServer]: ";
 
@@ -40,11 +49,12 @@ signal_server_t::~signal_server_t()
 {
 }
 
+/** SUB_SYM/SUB_SIG/UNS_* 入口：symbol 校验、转发 Md 或创建 calc_t/cacher。 */
 void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> receptor)
 {
     if (msg.type == protobuf::msg_t::SUB_SYM)
     {
-        auto& sub_mkt = *static_cast<subscription_t *>(msg.buf);
+        auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);
         PLOUTUS_LOGI("{} subscribe mkt data symbol {}", _LOG, sub_mkt.name());
         if (!symbol_parser_t::has_contract(sub_mkt.name()))
         {
@@ -55,6 +65,7 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
             receptor->recv(ack);
             return;
         }
+
         auto contract = symbol_parser_t::get_contract(sub_mkt.name());
         sub_mkt.set_name(contract);
         msg_t msg = {protobuf::msg_t::SUB_MKT, &sub_mkt};
@@ -70,10 +81,11 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
     }
     else if (msg.type == protobuf::msg_t::UNS_SYM)
     {
-        auto& uns = *static_cast<unsubscription_t *>(msg.buf);
+        auto& uns = *static_cast<unsubscription_t*>(msg.buf);
         msg_t msg = {protobuf::msg_t::UNS_MKT, &uns};
         md_->send(msg, receptor);
         auto mcachers = del_mcachers(receptor);
+
         for (auto mcacher : mcachers)
         {
             md_->send(msg, mcacher);
@@ -81,7 +93,7 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
     }
     else if (msg.type == protobuf::msg_t::SUB_SIG)
     {
-        auto& sub_sig = *static_cast<subscription_signal_t *>(msg.buf);
+        auto& sub_sig = *static_cast<subscription_signal_t*>(msg.buf);
         PLOUTUS_LOGI("{} subscribe signal {}", _LOG, sub_sig.subscription().name());
 				      
         auto& signal_name = sub_sig.subscription().name();
@@ -90,6 +102,7 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
         {
             return;
         }
+
         auto batcher = get_batcher(sub_sig.is_local(), receptor);
         auto calc = get_calc(sub_sig);
         calc->add(get_wrapper(sub_sig.is_local(), receptor));
@@ -114,7 +127,7 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
     }
     else
     {
-        assert(false);
+        PLOUTUS_LOGD("msg.type {}", msg.type);
     }
 }
 

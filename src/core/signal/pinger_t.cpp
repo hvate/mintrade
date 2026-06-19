@@ -1,22 +1,21 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * pinger_t 实现 — stop() 触发 receptor 收一条刷新消息，配合 cacher 下发最新缓存。
  */
 
 #include "pinger_t.h"
 #include "ploutus/log/logger_t.h"
 
-using namespace ploutus::signal;
 using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
-
+using namespace ploutus::signal;
 
 static const char * const _LOG = "[SignalPinger]";
 
 pinger_t::pinger_t(const std::shared_ptr<receptor_i>& receptor)
-    : need_ping_(false),
-      op_count_(0),
-      receptor_(receptor)
+    : need_ping_(false), op_count_(0), receptor_(receptor)
 {
 }
 

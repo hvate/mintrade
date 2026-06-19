@@ -1,6 +1,13 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * regression_t DAILY 模式实现 — 日频 score 驱动调仓（DAILY_PLAIN）。
+ *
+ * 链路：PUB_MKT → daily_plain_md_logic → exec_time(14:59:55) 触发 daily_plain_trading_logic
+ *   → daily_plain_calc_score（ma5/volume/bar 合成 score）→ smart_market_order。
+ * 持仓中按 high/low 触发 stop_loss；不依赖 PUB_SIG 实时信号。
+ * 配置见 init_daily_param。
  */
 
 #include "utils.h"
@@ -10,6 +17,7 @@ using namespace ploutus::pricer::strategy;
 using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
 
+/** 按 capital/multiplier/fund_bias 计算目标手数（日频仓位 sizing）。 */
 static int64_t _get_target_qty(double px_enter, double capital, double multiplier, int64_t fund_bias, bool is_long)
 {
     double size = std::floor((capital * 0.01) / (px_enter * 0.01 * multiplier));
@@ -37,6 +45,7 @@ static int64_t _get_target_qty(double px_enter, double capital, double multiplie
     }
 }
 
+/** PUB_MKT：stop_loss 监控 → exec_time 到达后一次性 daily_plain_trading_logic。 */
 void regression_t::daily_plain_md_logic()
 {
     daily_param_t& param = param_.data.daily;
@@ -104,6 +113,7 @@ void regression_t::daily_plain_md_logic()
     }
 }
 
+/** score 与 take/low_take 比较：开仓/反向/flatten，输出 SUMMARY 日志。 */
 void regression_t::daily_plain_trading_logic()
 {
     daily_param_t & param = param_.data.daily;
@@ -150,6 +160,7 @@ void regression_t::daily_plain_trading_logic()
                    param.px_enter, param.px_exit, param.capital, param.score);
 }
 
+/** 从 md 字段计算 ma5_ratio、volume_ratio、bar，合成 param.score。 */
 void regression_t::daily_plain_calc_score()
 {
     daily_param_t& param = param_.data.daily;
@@ -224,6 +235,7 @@ void regression_t::daily_plain_calc_score()
                    ma5_ratio1, ma5_ratio, bar, param.score);
 }
 
+/** ORD_STS：更新 param.pos / px_enter / px_exit（日频状态持久化用）。 */
 void regression_t::daily_plain_result_logic(int64_t filled_volume, double filled_price)
 {
     daily_param_t& param = param_.data.daily;

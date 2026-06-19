@@ -559,42 +559,26 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             OnRtnQueryResult(q);
       }
 
-      virtual std::string do_query_action(query_order_t & query, td_api_t *api) override final
-      {
-          if(query.kind() == query_order_t::POSITION){
-              position_data.reset(new query_position_t);
-              api->QueryAccountPosition(account_.c_str() ,0);
-              return "REMPOSITION";
-          }
-          else
-          {
-              assert(false);
-              return "";
-          }
-      }
-
-      virtual void do_query_action_with_id(query_order_t & query, td_api_t *api, int id) override final
+      virtual int do_query_action_with_id(query_order_t & query, td_api_t *api, int id) override final
       {
           if(query.kind() == query_order_t::POSITION)
           {
               position_data.reset(new query_position_t);
-              api->QueryAccountPosition(account_.c_str(), id);
+              return api->QueryAccountPosition(account_.c_str(), id);
           }
-          else if (query.kind() == query_order_t::COMMISS)
+          if (query.kind() == query_order_t::COMMISS)
           {
               commiss_data.first = query.contract();
               commiss_data.second.reset(new query_commission_result);
-              api->QueryAccountTradeFee(account_.c_str());
+              return api->QueryAccountTradeFee(account_.c_str());
           }
-          else if (query.kind() == query_order_t::CUSTOMERCAPITAL)
+          if (query.kind() == query_order_t::CUSTOMERCAPITAL)
           {
               customercapital_data.reset(new query_customercapital_t);
-              api->QueryAccountBP(account_.c_str(), id);
+              return api->QueryAccountBP(account_.c_str(), id);
           }
-          else
-          {
-              assert(false);
-          }
+          PLOUTUS_LOGW("[REM] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
+          return -1;
       }
 
       virtual void do_proto2td_action(const loginrsp_field_t &, const cancel_order_t & from, EES_CancelOrder &to) override final
@@ -751,7 +735,7 @@ void td_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor, const std::string& appid, const std::string& authcode)
-    : impl_(new exchange_imp_t(ip, broker, user, password, exchange, investor, appid, authcode))
+    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, exchange, investor, appid, authcode))
 {
    impl_->run();
 }

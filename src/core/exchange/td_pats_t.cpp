@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_pats_t 实现 — PATS 排队优先级与成交量分配逻辑。
  */
 
 #include "td_pats_t.h"

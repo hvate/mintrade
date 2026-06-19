@@ -14,7 +14,7 @@ md = mkt.AmqMd(
       user="guest",
       password="guest")
 db = db.FileSysDb("amq_futures")
-with open("instrs.txt") as f:
+with open(ploutus_env.config_path("instrs.txt")) as f:
    for instr in f:
       prc.TickDumper(md, db, instr, 1)
 

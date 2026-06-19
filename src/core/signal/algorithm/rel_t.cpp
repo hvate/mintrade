@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * rel_t 实现 — 主力与 dep 最新价经 beta 调整后的相对价差。
  */
 
 #include "rel_t.h"
@@ -9,6 +11,7 @@
 using ploutus::protobuf::market_data_t;
 using namespace ploutus::signal::algorithm;
 
+/** 每 tick：相对价差或 mid 变化率入 datum_（SHIFT keep_extra=1）。 */
 void rel_t::process(const market_data_t& md)
 {
     if (!protobuf::is_valid(md))
@@ -31,6 +34,7 @@ void rel_t::process(const market_data_t& md)
     }
 }
 
+/** 窗口首尾 field 比值减 1。 */
 double rel_t::get_val()
 {
     assert(is_ready());

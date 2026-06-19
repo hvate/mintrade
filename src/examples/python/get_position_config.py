@@ -32,6 +32,7 @@ if __name__ == "__main__":
     qdPosition = prc.QueryDumper(td, db, ARGS.posOpFile)
     qdPosition.query_position()
     time.sleep(2)
+    # QueryDumper skips failed queries (succeed=false); verify file exists before treating empty info as flat.
     f = open(ARGS.opDir + "/" + ARGS.posOpFile,"r")
     js = json.load(f)
     f.close()

@@ -96,16 +96,23 @@ def apply_removals(filepath, removable_idxs):
     return False
 
 
+def _skip_path(filepath):
+    parts = filepath.replace("\\", "/").split("/")
+    if "thirdparty" in parts:
+        return True
+    if "adapters" in parts and any(p.startswith("v") and len(p) > 1 and p[1:2].isdigit() for p in parts):
+        return True
+    return False
+
+
 def collect_files(roots, exts=(".cpp", ".h")):
     out = []
     for root in roots:
         for dirpath, dirnames, filenames in os.walk(root):
-            # skip vendor SDK trees
             parts = dirpath.replace("\\", "/").split("/")
             if "thirdparty" in parts:
                 continue
             if any(p.startswith("v") and p[1:2].isdigit() for p in parts):
-                # skip adapters/*/v6.3.15 style paths
                 if "adapters" in parts:
                     continue
             for fn in sorted(filenames):
@@ -135,6 +142,8 @@ def main():
     results = {}
     modified = []
     for i, fp in enumerate(files):
+        if _skip_path(fp):
+            continue
         entry = find_entry(db, fp)
         if not entry:
             continue

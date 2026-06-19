@@ -428,7 +428,7 @@ void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor)
-    : impl_(new exchange_imp_t(ip, broker, user, password, exchange, investor))
+    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, exchange, investor))
 {
    impl_->run();
 }

@@ -76,6 +76,158 @@ if(TARGET ctp)
     add_dependencies(cpp_demos demo_ctp_live)
 endif()
 
+# Live XTP MD dump — requires vendor SDK (src/adapters/xtp/v1.1.12.7/lib/)
+if(TARGET xtp)
+    add_executable(demo_xtp_md_dump demo_xtp_md_dump.cpp)
+    ploutus_apply_common_compile_options(demo_xtp_md_dump)
+    target_include_directories(demo_xtp_md_dump PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${PLOUTUS_PUBLIC_INCLUDE_DIR}
+        ${CMAKE_BINARY_DIR}/ploutus_core
+        ${PLOUTUS_ADAPTERS_DIR}/xtp
+        ${PLOUTUS_ADAPTERS_DIR}/xtp/v1.1.12.7/include
+    )
+    target_link_libraries(demo_xtp_md_dump PRIVATE xtp protobuf::libprotobuf)
+    ploutus_link_boost_filesystem(demo_xtp_md_dump PRIVATE)
+    foreach(_xtp_so
+        ${PLOUTUS_ADAPTERS_DIR}/xtp/v1.1.12.7/lib/libxtpquoteapiD.so
+        ${PLOUTUS_ADAPTERS_DIR}/xtp/v1.1.12.7/lib/libxtptraderapiD.so)
+        ploutus_resolve_vendor_link_path("${_xtp_so}" _xtp_link)
+        if(_xtp_link)
+            get_filename_component(_xtp_libdir "${_xtp_link}" DIRECTORY)
+            target_link_options(demo_xtp_md_dump PRIVATE "-Wl,-rpath-link,${_xtp_libdir}")
+            target_link_libraries(demo_xtp_md_dump PRIVATE "${_xtp_link}")
+        endif()
+    endforeach()
+    set_target_properties(demo_xtp_md_dump PROPERTIES
+        BUILD_WITH_INSTALL_RPATH TRUE
+        INSTALL_RPATH "\$ORIGIN"
+    )
+    if(TARGET ploutus_vendor_libs)
+        add_dependencies(demo_xtp_md_dump ploutus_vendor_libs)
+    endif()
+    add_dependencies(cpp_demos demo_xtp_md_dump)
+endif()
+
+# Live REM MD dump — requires vendor SDK (src/adapters/rem/v2.0.3.51/lib/)
+if(TARGET rem)
+    add_executable(demo_rem_md_dump demo_rem_md_dump.cpp)
+    ploutus_apply_common_compile_options(demo_rem_md_dump)
+    target_include_directories(demo_rem_md_dump PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${PLOUTUS_PUBLIC_INCLUDE_DIR}
+        ${CMAKE_BINARY_DIR}/ploutus_core
+        ${PLOUTUS_ADAPTERS_DIR}/rem
+        ${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/include
+    )
+    target_link_libraries(demo_rem_md_dump PRIVATE rem protobuf::libprotobuf)
+    ploutus_link_boost_filesystem(demo_rem_md_dump PRIVATE)
+    foreach(_rem_so
+        ${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/lib/libEESQuoteApi.so
+        ${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/lib/libEESTraderApi.so)
+        ploutus_resolve_vendor_link_path("${_rem_so}" _rem_link)
+        if(_rem_link)
+            get_filename_component(_rem_libdir "${_rem_link}" DIRECTORY)
+            target_link_options(demo_rem_md_dump PRIVATE "-Wl,-rpath-link,${_rem_libdir}")
+            target_link_libraries(demo_rem_md_dump PRIVATE "${_rem_link}")
+        endif()
+    endforeach()
+    set_target_properties(demo_rem_md_dump PROPERTIES
+        BUILD_WITH_INSTALL_RPATH TRUE
+        INSTALL_RPATH "\$ORIGIN"
+    )
+    if(TARGET ploutus_vendor_libs)
+        add_dependencies(demo_rem_md_dump ploutus_vendor_libs)
+    endif()
+    add_dependencies(cpp_demos demo_rem_md_dump)
+endif()
+
+# Live USTP MD dump — requires vendor SDK (src/adapters/ustp/v2.00-P01/lib/)
+if(TARGET ustp)
+    add_executable(demo_ustp_md_dump demo_ustp_md_dump.cpp)
+    ploutus_apply_common_compile_options(demo_ustp_md_dump)
+    target_include_directories(demo_ustp_md_dump PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${PLOUTUS_PUBLIC_INCLUDE_DIR}
+        ${CMAKE_BINARY_DIR}/ploutus_core
+        ${PLOUTUS_ADAPTERS_DIR}/ustp
+        ${PLOUTUS_ADAPTERS_DIR}/ustp/v2.00-P01/include
+    )
+    target_link_libraries(demo_ustp_md_dump PRIVATE ustp protobuf::libprotobuf)
+    ploutus_link_boost_filesystem(demo_ustp_md_dump PRIVATE)
+    foreach(_ustp_so
+        ${PLOUTUS_ADAPTERS_DIR}/ustp/v2.00-P01/lib/libUSTPmduserapi.so
+        ${PLOUTUS_ADAPTERS_DIR}/ustp/v2.00-P01/lib/libUSTPtraderapi.so)
+        ploutus_resolve_vendor_link_path("${_ustp_so}" _ustp_link)
+        if(_ustp_link)
+            get_filename_component(_ustp_libdir "${_ustp_link}" DIRECTORY)
+            target_link_options(demo_ustp_md_dump PRIVATE "-Wl,-rpath-link,${_ustp_libdir}")
+            target_link_libraries(demo_ustp_md_dump PRIVATE "${_ustp_link}")
+        endif()
+    endforeach()
+    set_target_properties(demo_ustp_md_dump PROPERTIES
+        BUILD_WITH_INSTALL_RPATH TRUE
+        INSTALL_RPATH "\$ORIGIN"
+    )
+    if(TARGET ploutus_vendor_libs)
+        add_dependencies(demo_ustp_md_dump ploutus_vendor_libs)
+    endif()
+    add_dependencies(cpp_demos demo_ustp_md_dump)
+endif()
+
+# L2 / depth MD dump — at least one L2 adapter must be built (see demo_md_l2_dump.cpp)
+set(_ploutus_l2_md_adapters remd oes sipui oescap ustpl2 gxl2p dcel2 gxmd dfitc)
+set(_l2_demo_libs "")
+set(_l2_demo_defs "")
+foreach(_l2_a IN LISTS _ploutus_l2_md_adapters)
+    if(TARGET ${_l2_a})
+        list(APPEND _l2_demo_libs ${_l2_a})
+        string(TOUPPER "${_l2_a}" _l2_u)
+        list(APPEND _l2_demo_defs "PLOUTUS_DEMO_L2_${_l2_u}=1")
+    endif()
+endforeach()
+if(_l2_demo_libs)
+    add_executable(demo_md_l2_dump demo_md_l2_dump.cpp)
+    ploutus_apply_common_compile_options(demo_md_l2_dump)
+    target_compile_definitions(demo_md_l2_dump PRIVATE ${_l2_demo_defs})
+    target_include_directories(demo_md_l2_dump PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${PLOUTUS_PUBLIC_INCLUDE_DIR}
+        ${CMAKE_BINARY_DIR}/ploutus_core
+        ${PLOUTUS_ADAPTERS_DIR}
+    )
+    target_link_libraries(demo_md_l2_dump PRIVATE ${_l2_demo_libs} protobuf::libprotobuf)
+    ploutus_link_boost_filesystem(demo_md_l2_dump PRIVATE)
+  foreach(_l2_so IN ITEMS
+        "${PLOUTUS_ADAPTERS_DIR}/remd/v1.0/lib/libremd_api.so"
+        "${PLOUTUS_ADAPTERS_DIR}/oes/v0.15.5.4-20180222/lib/liboes_api.so"
+        "${PLOUTUS_ADAPTERS_DIR}/sipui/sipui_20190118/lib/libsipui2x64.so"
+        "${PLOUTUS_ADAPTERS_DIR}/oescap/v0.1/lib/liboescap_api.so"
+        "${PLOUTUS_ADAPTERS_DIR}/ustpl2/v0.1/lib/libustpl2_api.so"
+        "${PLOUTUS_ADAPTERS_DIR}/gxl2p/v0.1/lib/libcffexl2_api.so"
+        "${PLOUTUS_ADAPTERS_DIR}/dcel2/v0.1/lib/libdcel2_api.so"
+        "${PLOUTUS_ADAPTERS_DIR}/gxmd/v0.1/lib/libgxmd_api.so"
+        "${PLOUTUS_ADAPTERS_DIR}/dfitc/l2v1.1.5.1/lib/liblevel2Api.so"
+        "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCMdApi_EN.so"
+        "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCTraderApi_EN.so"
+        "${PLOUTUS_ADAPTERS_DIR}/dfitc/x1v1.5.0.11/lib/libx1_dfitc_api.so")
+        ploutus_resolve_vendor_link_path("${_l2_so}" _l2_link)
+        if(_l2_link)
+            get_filename_component(_l2_libdir "${_l2_link}" DIRECTORY)
+            target_link_options(demo_md_l2_dump PRIVATE "-Wl,-rpath-link,${_l2_libdir}")
+            target_link_libraries(demo_md_l2_dump PRIVATE "${_l2_link}")
+        endif()
+    endforeach()
+    set_target_properties(demo_md_l2_dump PROPERTIES
+        BUILD_WITH_INSTALL_RPATH TRUE
+        INSTALL_RPATH "\$ORIGIN"
+    )
+    if(TARGET ploutus_vendor_libs)
+        add_dependencies(demo_md_l2_dump ploutus_vendor_libs)
+    endif()
+    add_dependencies(cpp_demos demo_md_l2_dump)
+endif()
+
 # AMQP market-data server/client — requires RabbitMQ (see demo_amqsvr.cpp / demo_amqmd.cpp)
 if(TARGET amqp_svr)
     add_executable(demo_amqsvr demo_amqsvr.cpp)

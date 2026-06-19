@@ -1,11 +1,12 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * bridge_t 实现 — 聚合多策略 position_monitor PnL，run 由子类实现回放主循环。
  */
 
 #include "bridge_t.h"
 #include "ploutus/trade/trade_server_t.h"
-
 
 using namespace ploutus::bridge;
 using ploutus::exchange::td_sim_i;
@@ -57,5 +58,4 @@ int bridge_t::get_filled_qty()
 {
     return td_->get_filled_qty();
 }
-
 

@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * tv_t 实现 — 累积成交方向权重，get_val 用 tv_pwr 算 sqrt(v1/v2)。
  */
 
 #include "tv_t.h"
@@ -9,6 +11,7 @@
 using ploutus::protobuf::market_data_t;
 using namespace ploutus::signal::algorithm;
 
+/** 每 tick：累积 turnover/volume 方向权重 cum_val1/2。 */
 void tv_t::process(const market_data_t& md)
 {
     if (!protobuf::is_valid(md))
@@ -74,6 +77,7 @@ void tv_t::process(const market_data_t& md)
     */
 }
 
+/** sqrt(cum_val1/cum_val2) 经 tv_pwr 变换。 */
 double tv_t::get_val()
 {
     assert(is_ready());

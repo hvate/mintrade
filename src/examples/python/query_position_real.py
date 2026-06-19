@@ -16,6 +16,6 @@ td = mkt.Td(
     password="yykj1708",
     type=mkt.Td.CTP)
 db = db.FileSysDb("xxxx")
-# query contract 
-prc.QueryDumper(td,db,"output_position")
+# QueryDumper skips append when query_position_t.succeed=false; rebuild ploutus for query_t_pb2.
+prc.QueryDumper(td, db, "output_position")
 time.sleep(3)

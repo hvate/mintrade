@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * test_place_order_t 实现 — init 解析 conf 并 SUB_SYM，PUB_MKT 时在 min/max 价带内交替买卖。
  */
 
 #include "test_place_order_t.h"

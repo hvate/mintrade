@@ -1,9 +1,14 @@
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * order_manage_t 实现 — pre/post_place_order 与 on_result 钩子更新 id2state_ 成交量与 done 标志。
+ */
 
 #include "order_manage_t.h"
 #include "ploutus/log/logger_t.h"
 
 using namespace ploutus::trade;
-
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 
@@ -27,7 +32,6 @@ bool order_manage_t::pre_place_order(place_order_t& order, order_result_t& resul
 {
     auto id = result.local_id();
     std::unique_lock<std::mutex> lock(mutex_);
-    PLOUTUS_LOGI("debug -1");
     id2state_[id].place_order = order;
     id2state_[id].filled_volume = 0;
     id2state_[id].remain_volume = order.volume();
@@ -53,7 +57,7 @@ void order_manage_t::pre_on_result(order_result_t& result)
 {
     std::unique_lock<std::mutex> lock(mutex_);
     auto id = result.local_id();
-    auto & state = id2state_[id];
+    auto& state = id2state_[id];
     if (state.done)
     {
         PLOUTUS_LOGW("[pre_on_result] {} contract {} is already done!", _LOG, id);
@@ -61,7 +65,7 @@ void order_manage_t::pre_on_result(order_result_t& result)
 
     if (result.has_price() && result.has_volume())
     {
-        state.avg_filled_price = (state.avg_filled_price*state.filled_volume + result.volume()*result.price()) / result.filled_volume();
+        state.avg_filled_price = (state.avg_filled_price * state.filled_volume + result.volume() * result.price()) / result.filled_volume();
     }
     state.cancel_volume = result.cancel_volume();
     state.filled_volume = result.filled_volume();

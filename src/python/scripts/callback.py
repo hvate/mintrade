@@ -14,6 +14,7 @@ from . import log
 from .mkt import Market
 from .simulator import SimTd
 from .simulator import SimMd
+from .prc import query_result_failed
 
 cb_trader_query_order = c_mod.cb_trader_query_order
 cb_trader_query_order.restype = None
@@ -153,9 +154,12 @@ class CallbackTrader(Callback):
             return
         pbuf = ''.join((c_char * size).from_address(buf))
         response.ParseFromString(pbuf)
+        if query_result_failed(response):
+            log.warn("query failed (succeed=false): %s" % response.__class__.__name__)
         self.recv(response)
 
     def recv(self, response):
+        # Override; check query_result_failed() before using query_position_t / query_customercapital_t info.
         pass
         #{"contract":"IH1907","pos":3,"holding_px":2908.6},
                             
