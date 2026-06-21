@@ -28,21 +28,24 @@ namespace ploutus
                 PUB_MKT = 0x0002,  /// 行情推送（market_data_t）
                 UNS_MKT = 0x0003,  /// 退订行情
                 AKU_MKT = 0x0004,  /// 退订确认
+
                 // ── 交易 TD（0x1000–0x1fff）────────────────────────────
-                PLC_ORD = 0x1000,  /// 下单（place_order_t）
+                PLC_ORD = 0x1000,     /// 下单（place_order_t）
                 BAT_PLC_ORD = 0x1100, /// 批量下单（仅 WIND td 支持）
-                ABT_ORD = 0x1001,  /// 按策略 local_id 撤单
-                EXT_ABT = 0x1002,  /// 按柜台 exch_id 撤单
-                ORD_STS = 0x1003,  /// 委托回报（order_result_t）
+                ABT_ORD = 0x1001,     /// 按策略 local_id 撤单
+                EXT_ABT = 0x1002,     /// 按柜台 exch_id 撤单
+                ORD_STS = 0x1003,     /// 委托回报（order_result_t）
+
                 // 以下查询类并非所有 td 均实现（ctp、部分 rem 等）
-                QUE_ORD = 0x1004,
-                DEPTH_STS = 0x1005, /// 深度查询结果
-                POS_STS = 0x1006,   /// 持仓查询（query_position_t）
-                INSTR_STS = 0x1007, /// 合约查询
-                COMIS_STS = 0x1008, /// 手续费查询
-                PLCORD_STS = 0x1009,/// 报单查询
-                CUSCAP_STS = 0x1010,/// 资金查询
+                QUE_ORD = 0x1004,         /// 查询请求（query_order_t；持仓/资金/合约等，init_query 使用）     
+                DEPTH_STS = 0x1005,       /// 深度查询结果
+                POS_STS = 0x1006,         /// 持仓查询（query_position_t）
+                INSTR_STS = 0x1007,       /// 合约查询
+                COMIS_STS = 0x1008,       /// 手续费查询
+                PLCORD_STS = 0x1009,      /// 报单查询
+                CUSCAP_STS = 0x1010,      /// 资金查询
                 MONEY_TRANS_ORD = 0x1011, /// 银证转账（仅股票）
+
                 // ── 信号 SS（0x2000–0x2fff）────────────────────────────
                 SUB_SIG = 0x2000,  /// 订阅因子
                 ACK_SIG = 0x2001,  /// 因子订阅确认

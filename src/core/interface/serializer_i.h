@@ -13,12 +13,12 @@
 
 namespace ploutus
 {
-	namespace i
-	{
+    	namespace i
+    	{
         class serializable_i;
-		class serializer_i
-		{
-        public:
+        		class serializer_i
+        		{
+            public:
             serializer_i & prepare();
             template <typename V>
             serializer_i & emit(const V & v)
@@ -29,7 +29,7 @@ namespace ploutus
             serializer_i & commit();
             virtual ~serializer_i();
 
-		private:
+            		private:
             virtual void do_prepare();
             virtual void do_emit(const int64_t &) = 0;
             virtual void do_emit(const double &) = 0;
@@ -41,7 +41,7 @@ namespace ploutus
 
         class deserializer_i
         {
-        public:
+            public:
             deserializer_i & refresh();
             template <typename V>
             deserializer_i & absorb(V & v)
@@ -57,7 +57,7 @@ namespace ploutus
             virtual bool is_end();
             virtual ~deserializer_i();
 
-        private:
+            private:
             virtual void do_finish();
             virtual void do_refresh();
             virtual void do_absorb(int64_t &) = 0;
@@ -66,7 +66,7 @@ namespace ploutus
             virtual void do_absorb(uint64_t &) = 0;
             void do_absorb(serializable_i & v);
         };
-	}
+    	}
 }
 
 #endif

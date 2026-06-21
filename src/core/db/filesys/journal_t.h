@@ -19,17 +19,17 @@ namespace ploutus
         {
             class journal_t: public journal_i
             {
-            public:
-                journal_t(journal_i::type_ptr_t type, const boost::filesystem::path dir);
-                virtual bool append(entry_ptr_t) final;
-                virtual std::vector<entry_ptr_t> tail(size_t n) const final;
-                using journal_i::tail;
+                public:
+                    journal_t(journal_i::type_ptr_t type, const boost::filesystem::path dir);
+                    virtual bool append(entry_ptr_t) final;
+                    virtual std::vector<entry_ptr_t> tail(size_t n) const final;
+                    using journal_i::tail;
 
-            private:
-                std::mutex mutex_;
-                boost::filesystem::path dir_;
-                utils::date_serializer_t writer_;
-                ploutus::time::calendar_time_t latest_;
+                private:
+                    std::mutex mutex_;
+                    boost::filesystem::path dir_;
+                    utils::date_serializer_t writer_;
+                    ploutus::time::calendar_time_t latest_;
             };
         }
     }

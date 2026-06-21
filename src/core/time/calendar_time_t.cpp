@@ -14,17 +14,17 @@ namespace
 {
     std::tuple<uint32_t, uint32_t, uint32_t> civil_from_days(uint32_t z) noexcept
     {
-        static_assert(std::numeric_limits<uint32_t>::digits >= 18, "This algorithm has not been ported to a 16 bit uint32_t integer");
         static_assert(std::numeric_limits<uint32_t>::digits >= 20, "This algorithm has not been ported to a 16 bit signed integer");
+        static_assert(std::numeric_limits<uint32_t>::digits >= 18, "This algorithm has not been ported to a 16 bit uint32_t integer");
         z += 719468;
         const uint32_t era = (z >= 0 ? z : z - 146096) / 146097;
         const uint32_t doe = static_cast<uint32_t>(z - era * 146097);          // [0, 146096]
         const uint32_t yoe = (doe - doe/1460 + doe/36524 - doe/146096) / 365;  // [0, 399]
-        const uint32_t y = static_cast<uint32_t>(yoe) + era * 400;
+        const uint32_t y   = static_cast<uint32_t>(yoe) + era * 400;
         const uint32_t doy = doe - (365*yoe + yoe/4 - yoe/100);                // [0, 365]
-        const uint32_t mp = (5*doy + 2)/153;                                   // [0, 11]
-        const uint32_t d = doy - (153*mp+2)/5 + 1;                             // [1, 31]
-        const uint32_t m = mp + (mp < 10 ? 3 : -9);                            // [1, 12]
+        const uint32_t mp  = (5*doy + 2)/153;                                   // [0, 11]
+        const uint32_t d   = doy - (153*mp+2)/5 + 1;                             // [1, 31]
+        const uint32_t m   = mp + (mp < 10 ? 3 : -9);                            // [1, 12]
         return std::tuple<uint32_t, uint32_t, uint32_t>(y + (m <= 2), m, d);
     }
     typedef duration<int, ratio_multiply<hours::period, ratio<24>>> days;

@@ -16,19 +16,19 @@ namespace ploutus
         {
             class order_qty_data_t
             {
-            public:
-                types::optional_field_t<types::qty_t>& order_qty()
-                {
-                    return order_qty_;
-                }
+                public:
+                    types::optional_field_t<types::qty_t>& order_qty()
+                    {
+                        return order_qty_;
+                    }
 
-                const types::optional_field_t<types::qty_t>& order_qty() const
-                {
-                    return order_qty_;
-                }
+                    const types::optional_field_t<types::qty_t>& order_qty() const
+                    {
+                        return order_qty_;
+                    }
 
-            private:
-                types::optional_field_t<types::qty_t> order_qty_;
+                private:
+                    types::optional_field_t<types::qty_t> order_qty_;
             };
         }
     }

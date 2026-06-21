@@ -22,9 +22,9 @@ namespace ploutus
         namespace algorithm
         {
             /**
-             * Relative 因子：主合约与 dep 合约 beta 调整价差；需双合约 PUB_MKT。
-             * src_datum_ / dep_datum_ 均就绪后 get_val。
-             */
+            * Relative 因子：主合约与 dep 合约 beta 调整价差；需双合约 PUB_MKT。
+            * src_datum_ / dep_datum_ 均就绪后 get_val。
+            */
             class rel_t final : public algorithm_i
             {
                 public:
@@ -35,13 +35,13 @@ namespace ploutus
                      * @param pwr           价差幂变换
                      * @param src_ticksize  主合约 tick 归一化
                      * @param dep_ticksize  依赖合约 tick 归一化
-                     */
+                    */
                     rel_t(std::string src_contract, double beta, uint64_t seconds, pwr_func_t pwr, double src_ticksize, double dep_ticksize);
 
                     /**
                      * 按 contract 分流：主合约写 src_datum_，其余写 dep_datum_（last/ticksize）。
                      * 无效 md 跳过。
-                     */
+                    */
                     virtual void process(const protobuf::market_data_t& md) override;
 
                     /** src_datum_ 与 dep_datum_ 均 is_ready()。 */
@@ -52,7 +52,7 @@ namespace ploutus
 
                     /**
                      * beta 调整后的主/依赖价差经 pwr_；双窗口非空且就绪后计算。
-                     */
+                    */
                     virtual double get_val() override;
 
                 private:

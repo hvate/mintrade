@@ -52,7 +52,7 @@ namespace ploutus
                 /**
                  * 单笔委托生命周期快照：place_order 原始请求 + 回报 list + 累计成交量。
                  * done==true 表示 FILLED/CANCEL/REJECT 终态。
-                 */
+                */
                 struct state_t
                 {
                     int64_t filled_volume;                                   // 累计成交量（手）

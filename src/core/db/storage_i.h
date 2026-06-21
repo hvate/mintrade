@@ -19,27 +19,27 @@ namespace ploutus
     {
         class storage_i
         {
-        public:
-            typedef std::shared_ptr<journal_i> journal_ptr_t;
-            typedef std::shared_ptr<const etype_i> type_ptr_t;
+            public:
+                typedef std::shared_ptr<journal_i> journal_ptr_t;
+                typedef std::shared_ptr<const etype_i> type_ptr_t;
 
-        public:
-            journal_ptr_t get_journal(const type_ptr_t& type);
-            virtual ~storage_i() { }
+            public:
+                journal_ptr_t get_journal(const type_ptr_t& type);
+                virtual ~storage_i() { }
 
-        private:
-            virtual journal_ptr_t do_new_journal(const type_ptr_t & t) = 0;
-            struct type_comp_t
-            {
-                bool operator () (const type_ptr_t& t1, const type_ptr_t& t2) const
+            private:
+                virtual journal_ptr_t do_new_journal(const type_ptr_t & t) = 0;
+                struct type_comp_t
                 {
-                    return t1->tag() < t2->tag();
-                }
-            };
+                    bool operator () (const type_ptr_t& t1, const type_ptr_t& t2) const
+                    {
+                        return t1->tag() < t2->tag();
+                    }
+                };
 
-        private:
-            std::mutex mutex_;
-            std::map<type_ptr_t, journal_ptr_t, type_comp_t> journals_;
+            private:
+                std::mutex mutex_;
+                std::map<type_ptr_t, journal_ptr_t, type_comp_t> journals_;
         };
     }
 }

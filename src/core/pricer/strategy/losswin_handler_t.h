@@ -32,247 +32,246 @@ namespace ploutus
         namespace strategy
         {
             /**
-             * 止盈止损处理器：receptor_wchain_i，NEW/ACCEPT 也 chain 供 regression 跟踪 bracket。
-             *
-             * 生命周期：place_limit_order 建 record → ORD_STS 更新 → 触发 profit/loss/flat 子单。
-             */
+            * 止盈止损处理器：receptor_wchain_i，NEW/ACCEPT 也 chain 供 regression 跟踪 bracket。
+            *
+            * 生命周期：place_limit_order 建 record → ORD_STS 更新 → 触发 profit/loss/flat 子单。
+            */
             class losswin_handler_t : public i::receptor_wchain_i, public std::enable_shared_from_this<losswin_handler_t>
             {
-            private:
-                /** 单笔 bracket 组：target + profit/loss 关联单及 Ts local_id/rid 映射。 */
-                struct record_t
-                {
-                    uint64_t rid = 0;              // 组内关联键；同 bracket 各腿共享，dual_unique_index 反查用
-                    uint64_t lid = 0;              // 本腿 Ts 分配的策略 local_id
-                    bool is_term;                  // 是否 flatten/终止腿（非 target/profit/loss 主逻辑）
-                    bool is_profit;                // true 止盈腿；false 为止损或 target 主单
-                    bool is_stopped;               // 已发起撤单（stop_order 标记）
-                    bool is_market;                // 主单是否 IOC/市价路径（影响 flat 定价）
-                    int64_t volume;                // 剩余目标量（手）；回报后递减
-                    double target_px;              // 主单目标价
-                    double profit_px;              // 止盈限价
-                    double loss_px;                // 止损限价
-                    std::vector<uint64_t> related_ids;  // 同组其他腿 local_id 列表
-                    ploutus::protobuf::order_result_t result;  // 合并后的柜台回报快照
-                };
-            public:
-                /** 一组 bracket 单的价位/数量快照，供 log_summary 输出。 */
-                struct order_stat_t
-                {
-                    double target_px;
-                    double target_qty;
-                    double profit_px;
-                    double profit_qty;
-                    double flat_px;
-                    double flat_qty;
-                };
-
-                /** @param order_handler 实际发单的 order_handler_t；本类代其 subscribe 并 chain ORD_STS。 */
-                losswin_handler_t(std::shared_ptr<order_handler_t> order_handler);
-                /** 同上，multiplier 用于 PnL/价位 tick 换算。 */
-                losswin_handler_t(std::shared_ptr<order_handler_t> order_handler, double multiplier);
-                /** 按 key 缓存单例 losswin（同策略共享 bracket 状态）。 */
-                static std::shared_ptr<losswin_handler_t> get_losswin(const std::string& key, std::shared_ptr<order_handler_t> order_handler);
-
-                ~losswin_handler_t(void);
-                losswin_handler_t(const losswin_handler_t&) = delete;
-                losswin_handler_t& operator=(const losswin_handler_t&) = delete;
-
-
-                /** 经 order_handler 向 Ss 订阅 trade_symbol。 */
-                void subscribe();
-                /** 经 order_handler 退订行情。 */
-                void unsubscribe();
-                /**
-                 * 下 target GFD + 关联 profit/loss 限价单。
-                 * @return 主单 local_id（Ts 分配）
-                 */
-                uint64_t place_limit_order(uint64_t timestamp, int64_t volume, double target_px, double profit_px, double loss_px);
-
-                /** IOC 主单 + profit/loss bracket；定价由 order_handler smart_market 规则。 */
-                uint64_t place_market_order(uint64_t timestamp, int64_t volume, double profit_px, double loss_px);
-
-                /** 已有成交价位，仅补 profit/loss 腿（win 侧）。 */
-                uint64_t place_win_order(uint64_t timestamp, int64_t volume, double filled_price, double profit_px, double loss_px);
-                /** 已有成交价位，仅补 loss 腿。 */
-                uint64_t place_loss_order(uint64_t timestamp, int64_t volume, double filled_px, double loss_px);
-
-                /**
-                 * 按 adjust[5] 五档价位批量下 bracket 组；order_id 输出各单 local_id。
-                 * @param adjust 由 utils::init_adjust 填充的目标/止盈/止损价位数组
-                 */
-                void place_adjust_orders(uint64_t timestamp, int64_t volume, double target_px, double take_profit, double stop_loss, double ticksize, double (&adjust)[5], std::vector<uint64_t>& order_id, std::string& tag);
-                /** 撤销指定 local_id 及其关联 profit/loss 单。 */
-                void stop_order(uint64_t local_id);
-                /** 设置 term_ticks_：N tick 后强制 flatten 全部 bracket。 */
-                void terminate(uint64_t ticks);
-                /** 按 base_id 列表汇总各组 order_stat_t 并写日志。 */
-                void log_summary(std::vector<uint64_t>& base_id);
-                std::shared_ptr<order_handler_t> get_order_handler();
-                /** 导出指定 local_id 的 order_stat_t（含已 remove 的缓存）。 */
-                void log_order(uint64_t local_id, order_stat_t& stat);
-                /**
-                 * ORD_STS 入口：更新 records_，触发 profit/loss/flat；
-                 * chain_recv 转发至 regression（含 NEW/ACCEPT）。
-                 */
-                virtual void recv(const ploutus::protobuf::msg_t& msg) override;
-
-            private:
-                /** 主单成交后下 flatten 单（市价或限价，视 record 状态）。 */
-                void place_flat(const record_t& base, int64_t volume);
-                /** 下止盈腿。 */
-                void place_profit(const record_t& base, int64_t volume);
-                /** term_ticks_ 到期：批量 flatten 所有未终止 record。 */
-                void place_terminate(void);
-                void stop_order_nolock(uint64_t local_id);
-                /** 该 local_id 对应 bracket 是否已全部终态。 */
-                bool is_order_done(uint64_t local_id);
-                void remove_order(uint64_t local_id);
-                /** 检查是否需补 flat 单（如 profit 已成交但 target 仍有量）。 */
-                void check_and_flat_order(uint64_t local_id);
-                /** 计算某 local_id 关联组的净持仓量。 */
-                int64_t calc_order_position(uint64_t local_id);
-
-                void handle_market();
-                /** 处理 NEW/ACCEPT 以外的回报，更新 record 并可能 spawn 子单。 */
-                void handle_new_order(const ploutus::protobuf::order_result_t& result);
-                /** 合并柜台回报到 local_result；@return 是否应继续处理。 */
-                bool handle_result(const ploutus::protobuf::order_result_t& result, ploutus::protobuf::order_result_t& local_result);
-                /** 主单（base）回报处理；@return 是否新建了 profit/loss 子单。 */
-                bool handle_base_order(const ploutus::protobuf::order_result_t& result, ploutus::protobuf::order_result_t& local_result);
-
-            private:
-                class dual_unique_index_t {
+                private:
+                    /** 单笔 bracket 组：target + profit/loss 关联单及 Ts local_id/rid 映射。 */
+                    struct record_t
+                    {
+                        uint64_t rid = 0;              // 组内关联键；同 bracket 各腿共享，dual_unique_index 反查用
+                        uint64_t lid = 0;              // 本腿 Ts 分配的策略 local_id
+                        bool is_term;                  // 是否 flatten/终止腿（非 target/profit/loss 主逻辑）
+                        bool is_profit;                // true 止盈腿；false 为止损或 target 主单
+                        bool is_stopped;               // 已发起撤单（stop_order 标记）
+                        bool is_market;                // 主单是否 IOC/市价路径（影响 flat 定价）
+                        int64_t volume;                // 剩余目标量（手）；回报后递减
+                        double target_px;              // 主单目标价
+                        double profit_px;              // 止盈限价
+                        double loss_px;                // 止损限价
+                        std::vector<uint64_t> related_ids;  // 同组其他腿 local_id 列表
+                        ploutus::protobuf::order_result_t result;  // 合并后的柜台回报快照
+                    };
                 public:
-                    void insert(const record_t& record) {
-                        by_lid_[record.lid] = record;
-                        by_rid_[record.rid] = record.lid;
-                    }
-
-                    void erase_by_lid(uint64_t lid) {
-                        const auto it = by_lid_.find(lid);
-                        if (it == by_lid_.end()) {
-                            return;
-                        }
-                        by_rid_.erase(it->second.rid);
-                        by_lid_.erase(it);
-                    }
-
-                    template <typename Fn>
-                    void modify_by_lid(uint64_t lid, Fn fn) {
-                        const auto it = by_lid_.find(lid);
-                        if (it == by_lid_.end()) {
-                            return;
-                        }
-                        fn(it->second);
-                        by_rid_[it->second.rid] = it->second.lid;
-                    }
-
-                    template <typename Fn>
-                    void modify_by_rid(uint64_t rid_key, Fn fn) {
-                        const auto rid_it = by_rid_.find(rid_key);
-                        if (rid_it == by_rid_.end()) {
-                            return;
-                        }
-                        modify_by_lid(rid_it->second, fn);
-                    }
-
-                    struct lid_index {
-                        dual_unique_index_t& parent;
-
-                        struct iterator {
-                            std::unordered_map<uint64_t, record_t>::iterator it;
-
-                            record_t& operator*() const { return it->second; }
-                            record_t* operator->() const { return &it->second; }
-                            friend bool operator==(const iterator& lhs, const iterator& rhs) {
-                                return lhs.it == rhs.it;
-                            }
-
-                            friend bool operator!=(const iterator& lhs, const iterator& rhs) {
-                                return !(lhs == rhs);
-                            }
-                            iterator& operator++() {
-                                ++it;
-                                return *this;
-                            }
-                        };
-
-                        iterator find(uint64_t lid) { return iterator{parent.by_lid_.find(lid)}; }
-                        iterator end() { return iterator{parent.by_lid_.end()}; }
-                        iterator begin() { return iterator{parent.by_lid_.begin()}; }
-
-                        void erase(iterator it) { parent.erase_by_lid(it.it->first); }
-                        void erase(uint64_t lid) { parent.erase_by_lid(lid); }
-
-                        template <typename Fn>
-                        void modify(iterator it, Fn fn) { parent.modify_by_lid(it.it->first, fn); }
+                    /** 一组 bracket 单的价位/数量快照，供 log_summary 输出。 */
+                    struct order_stat_t
+                    {
+                        double target_px;
+                        double target_qty;
+                        double profit_px;
+                        double profit_qty;
+                        double flat_px;
+                        double flat_qty;
                     };
 
-                    struct rid_index {
-                        dual_unique_index_t& parent;
+                    /** @param order_handler 实际发单的 order_handler_t；本类代其 subscribe 并 chain ORD_STS。 */
+                    losswin_handler_t(std::shared_ptr<order_handler_t> order_handler);
+                    /** 同上，multiplier 用于 PnL/价位 tick 换算。 */
+                    losswin_handler_t(std::shared_ptr<order_handler_t> order_handler, double multiplier);
+                    /** 按 key 缓存单例 losswin（同策略共享 bracket 状态）。 */
+                    static std::shared_ptr<losswin_handler_t> get_losswin(const std::string& key, std::shared_ptr<order_handler_t> order_handler);
 
-                        struct iterator {
-                            std::unordered_map<uint64_t, record_t>::iterator it;
+                    ~losswin_handler_t(void);
+                    losswin_handler_t(const losswin_handler_t&) = delete;
+                    losswin_handler_t& operator=(const losswin_handler_t&) = delete;
 
-                            record_t& operator*() const { return it->second; }
-                            record_t* operator->() const { return &it->second; }
-                            friend bool operator==(const iterator& lhs, const iterator& rhs) {
-                                return lhs.it == rhs.it;
-                            }
-                            friend bool operator!=(const iterator& lhs, const iterator& rhs) {
-                                return !(lhs == rhs);
-                            }
-                            iterator& operator++() {
-                                ++it;
-                                return *this;
-                            }
-                        };
 
-                        iterator find(uint64_t rid_key) {
-                            const auto rid_it = parent.by_rid_.find(rid_key);
-                            if (rid_it == parent.by_rid_.end()) {
-                                return iterator{parent.by_lid_.end()};
-                            }
-                            return iterator{parent.by_lid_.find(rid_it->second)};
-                        }
+                    /** 经 order_handler 向 Ss 订阅 trade_symbol。 */
+                    void subscribe();
+                    /** 经 order_handler 退订行情。 */
+                    void unsubscribe();
+                    /**
+                     * 下 target GFD + 关联 profit/loss 限价单。
+                     * @return 主单 local_id（Ts 分配）
+                    */
+                    uint64_t place_limit_order(uint64_t timestamp, int64_t volume, double target_px, double profit_px, double loss_px);
 
-                        iterator end() { return iterator{parent.by_lid_.end()}; }
-                        iterator begin() { return iterator{parent.by_lid_.begin()}; }
+                    /** IOC 主单 + profit/loss bracket；定价由 order_handler smart_market 规则。 */
+                    uint64_t place_market_order(uint64_t timestamp, int64_t volume, double profit_px, double loss_px);
 
-                        template <typename Fn>
-                        void modify(iterator it, Fn fn) { parent.modify_by_lid(it.it->first, fn); }
-                    };
+                    /** 已有成交价位，仅补 profit/loss 腿（win 侧）。 */
+                    uint64_t place_win_order(uint64_t timestamp, int64_t volume, double filled_price, double profit_px, double loss_px);
+                    /** 已有成交价位，仅补 loss 腿。 */
+                    uint64_t place_loss_order(uint64_t timestamp, int64_t volume, double filled_px, double loss_px);
 
-                    lid_index by_lid() { return lid_index{*this}; }
-                    rid_index by_rid() { return rid_index{*this}; }
+                    /**
+                     * 按 adjust[5] 五档价位批量下 bracket 组；order_id 输出各单 local_id。
+                     * @param adjust 由 utils::init_adjust 填充的目标/止盈/止损价位数组
+                    */
+                    void place_adjust_orders(uint64_t timestamp, int64_t volume, double target_px, double take_profit, double stop_loss, double ticksize, double (&adjust)[5], std::vector<uint64_t>& order_id, std::string& tag);
+                    /** 撤销指定 local_id 及其关联 profit/loss 单。 */
+                    void stop_order(uint64_t local_id);
+                    /** 设置 term_ticks_：N tick 后强制 flatten 全部 bracket。 */
+                    void terminate(uint64_t ticks);
+                    /** 按 base_id 列表汇总各组 order_stat_t 并写日志。 */
+                    void log_summary(std::vector<uint64_t>& base_id);
+                    std::shared_ptr<order_handler_t> get_order_handler();
+                    /** 导出指定 local_id 的 order_stat_t（含已 remove 的缓存）。 */
+                    void log_order(uint64_t local_id, order_stat_t& stat);
+                    /**
+                     * ORD_STS 入口：更新 records_，触发 profit/loss/flat；
+                     * chain_recv 转发至 regression（含 NEW/ACCEPT）。
+                    */
+                    virtual void recv(const ploutus::protobuf::msg_t& msg) override;
 
                 private:
-                    std::unordered_map<uint64_t, record_t> by_lid_;  // local_id → bracket 记录（主索引）
-                    std::unordered_map<uint64_t, uint64_t> by_rid_;  // rid → 组内任一 lid（关联反查）
-                };
+                    /** 主单成交后下 flatten 单（市价或限价，视 record 状态）。 */
+                    void place_flat(const record_t& base, int64_t volume);
+                    /** 下止盈腿。 */
+                    void place_profit(const record_t& base, int64_t volume);
+                    /** term_ticks_ 到期：批量 flatten 所有未终止 record。 */
+                    void place_terminate(void);
+                    void stop_order_nolock(uint64_t local_id);
+                    /** 该 local_id 对应 bracket 是否已全部终态。 */
+                    bool is_order_done(uint64_t local_id);
+                    void remove_order(uint64_t local_id);
+                    /** 检查是否需补 flat 单（如 profit 已成交但 target 仍有量）。 */
+                    void check_and_flat_order(uint64_t local_id);
+                    /** 计算某 local_id 关联组的净持仓量。 */
+                    int64_t calc_order_position(uint64_t local_id);
 
-                std::mutex mutex_;
-                dual_unique_index_t records_;                    // 活跃 bracket 双索引；remove 时 erase
-                std::map<uint64_t, record_t> profits_, flats_; // 已 spawn 的止盈/flatten 腿缓存（按 lid）
-                std::map<uint64_t, int64_t> to_profits_, to_flats_;  // 待补止盈/flat 量（主单成交后扣减）
-                std::set<uint64_t> to_places_;                 // 下一 tick handle_market 待下单的 lid 集合
+                    void handle_market();
+                    /** 处理 NEW/ACCEPT 以外的回报，更新 record 并可能 spawn 子单。 */
+                    void handle_new_order(const ploutus::protobuf::order_result_t& result);
+                    /** 合并柜台回报到 local_result；@return 是否应继续处理。 */
+                    bool handle_result(const ploutus::protobuf::order_result_t& result, ploutus::protobuf::order_result_t& local_result);
+                    /** 主单（base）回报处理；@return 是否新建了 profit/loss 子单。 */
+                    bool handle_base_order(const ploutus::protobuf::order_result_t& result, ploutus::protobuf::order_result_t& local_result);
 
-                std::shared_ptr<order_handler_t> order_handler_; // 实际发单与行情订阅代理
-                signal::market_data_t * market_data_;          // ACK_MKT 绑定；flat/market 定价来源
-                std::string tag_;                              // 日志前缀
-                std::string contract_;                         // trade_symbol 合约名
-                double multiplier_;                            // 合约乘数；PnL/价位 tick 换算
-                uint64_t last_local_id_;                       // 最近一次 place_* 返回的主单 local_id
-                std::map<uint64_t, order_stat_t> removed_orders_;  // 已终态移除的 bracket 统计缓存
+                private:
+                    class dual_unique_index_t {
+                        public:
+                            void insert(const record_t& record) {
+                                by_lid_[record.lid] = record;
+                                by_rid_[record.rid] = record.lid;
+                            }
 
-                record_t new_record_;                          // place_* 时复用的临时构造缓冲
-                uint64_t local_id_;                            // 当前处理中的 local_id 上下文
-                std::atomic<uint64_t> term_ticks_{0};          // terminate(N) 设置；N tick 后 place_terminate
-                std::atomic<int64_t> term_flat_{0};            // 终止 flatten 在途标志
-                std::set<uint64_t> terms_;                     // 已进入终止流程的 rid 集合
-                int64_t term_vol_{0};                          // 终止 flatten 累计成交量（统计）
-                double term_turnover_{0};                      // 终止 flatten 累计成交额
+                            void erase_by_lid(uint64_t lid) {
+                                const auto it = by_lid_.find(lid);
+                                if (it == by_lid_.end()) {
+                                    return;
+                                }
+                                by_rid_.erase(it->second.rid);
+                                by_lid_.erase(it);
+                            }
+
+                            template <typename Fn>
+                            void modify_by_lid(uint64_t lid, Fn fn) {
+                                const auto it = by_lid_.find(lid);
+                                if (it == by_lid_.end()) {
+                                    return;
+                                }
+                                fn(it->second);
+                                by_rid_[it->second.rid] = it->second.lid;
+                            }
+
+                            template <typename Fn>
+                            void modify_by_rid(uint64_t rid_key, Fn fn) {
+                                const auto rid_it = by_rid_.find(rid_key);
+                                if (rid_it == by_rid_.end()) {
+                                    return;
+                                }
+                                modify_by_lid(rid_it->second, fn);
+                            }
+
+                            struct lid_index {
+                            dual_unique_index_t& parent;
+
+                            struct iterator {
+                                std::unordered_map<uint64_t, record_t>::iterator it;
+
+                                record_t& operator*() const { return it->second; }
+                                record_t* operator->() const { return &it->second; }
+                                friend bool operator==(const iterator& lhs, const iterator& rhs) {
+                                    return lhs.it == rhs.it;
+                                }
+                                friend bool operator!=(const iterator& lhs, const iterator& rhs) {
+                                    return !(lhs == rhs);
+                                }
+                                iterator& operator++() {
+                                    ++it;
+                                    return *this;
+                                }
+                            };
+
+                            iterator find(uint64_t lid) { return iterator{parent.by_lid_.find(lid)}; }
+                            iterator end() { return iterator{parent.by_lid_.end()}; }
+                            iterator begin() { return iterator{parent.by_lid_.begin()}; }
+
+                            void erase(iterator it) { parent.erase_by_lid(it.it->first); }
+                            void erase(uint64_t lid) { parent.erase_by_lid(lid); }
+
+                            template <typename Fn>
+                            void modify(iterator it, Fn fn) { parent.modify_by_lid(it.it->first, fn); }
+                            };
+
+                            struct rid_index {
+                            dual_unique_index_t& parent;
+
+                            struct iterator {
+                                std::unordered_map<uint64_t, record_t>::iterator it;
+
+                                record_t& operator*() const { return it->second; }
+                                record_t* operator->() const { return &it->second; }
+                                friend bool operator==(const iterator& lhs, const iterator& rhs) {
+                                    return lhs.it == rhs.it;
+                                }
+                                friend bool operator!=(const iterator& lhs, const iterator& rhs) {
+                                    return !(lhs == rhs);
+                                }
+                                iterator& operator++() {
+                                    ++it;
+                                    return *this;
+                                }
+                            };
+
+                            iterator find(uint64_t rid_key) {
+                                const auto rid_it = parent.by_rid_.find(rid_key);
+                                if (rid_it == parent.by_rid_.end()) {
+                                    return iterator{parent.by_lid_.end()};
+                                }
+                                return iterator{parent.by_lid_.find(rid_it->second)};
+                            }
+
+                            iterator end() { return iterator{parent.by_lid_.end()}; }
+                            iterator begin() { return iterator{parent.by_lid_.begin()}; }
+
+                            template <typename Fn>
+                            void modify(iterator it, Fn fn) { parent.modify_by_lid(it.it->first, fn); }
+                            };
+
+                            lid_index by_lid() { return lid_index{*this}; }
+                            rid_index by_rid() { return rid_index{*this}; }
+
+                        private:
+                            std::unordered_map<uint64_t, record_t> by_lid_;  // local_id → bracket 记录（主索引）
+                            std::unordered_map<uint64_t, uint64_t> by_rid_;  // rid → 组内任一 lid（关联反查）
+                    };
+
+                    std::mutex mutex_;
+                    dual_unique_index_t records_;                    // 活跃 bracket 双索引；remove 时 erase
+                    std::map<uint64_t, record_t> profits_, flats_; // 已 spawn 的止盈/flatten 腿缓存（按 lid）
+                    std::map<uint64_t, int64_t> to_profits_, to_flats_;  // 待补止盈/flat 量（主单成交后扣减）
+                    std::set<uint64_t> to_places_;                 // 下一 tick handle_market 待下单的 lid 集合
+
+                    std::shared_ptr<order_handler_t> order_handler_; // 实际发单与行情订阅代理
+                    signal::market_data_t * market_data_;          // ACK_MKT 绑定；flat/market 定价来源
+                    std::string tag_;                              // 日志前缀
+                    std::string contract_;                         // trade_symbol 合约名
+                    double multiplier_;                            // 合约乘数；PnL/价位 tick 换算
+                    uint64_t last_local_id_;                       // 最近一次 place_* 返回的主单 local_id
+                    std::map<uint64_t, order_stat_t> removed_orders_;  // 已终态移除的 bracket 统计缓存
+
+                    record_t new_record_;                          // place_* 时复用的临时构造缓冲
+                    uint64_t local_id_;                            // 当前处理中的 local_id 上下文
+                    std::atomic<uint64_t> term_ticks_{0};          // terminate(N) 设置；N tick 后 place_terminate
+                    std::atomic<int64_t> term_flat_{0};            // 终止 flatten 在途标志
+                    std::set<uint64_t> terms_;                     // 已进入终止流程的 rid 集合
+                    int64_t term_vol_{0};                          // 终止 flatten 累计成交量（统计）
+                    double term_turnover_{0};                      // 终止 flatten 累计成交额
             };
 
         }

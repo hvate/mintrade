@@ -2,40 +2,39 @@
  * 2026 Hvate
  * All rights reserved.
  */
-#include "protobuf/query_t.pb.h"
-#include "protobuf/market_data_t.pb.h"
-#include "protobuf/subscription_t.pb.h"
 
 #include "callback_pricer_t.h"
+#include "protobuf/query_t.pb.h"
 #include "ploutus/log/logger_t.h"
+#include "protobuf/market_data_t.pb.h"
+#include "protobuf/subscription_t.pb.h"
 #include "ploutus/time/calendar_time_t.h"
-
 
 using namespace ploutus::pricer;
 using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
-using ploutus::protobuf::subscription_t;
-using ploutus::protobuf::subscription_result_t;
-using ploutus::protobuf::unsubscription_t;
-using ploutus::protobuf::unsubscription_result_t;
+using ploutus::time::calendar_time_t;
 using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::place_order_t;
-using ploutus::protobuf::batch_place_order_t;
-using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::query_order_t;
-using ploutus::protobuf::query_depth_result;
-using ploutus::protobuf::query_instrument_result;
-using ploutus::protobuf::query_commission_result;
+using ploutus::protobuf::cancel_order_t;
+using ploutus::protobuf::order_result_t;
+using ploutus::protobuf::cancel_order_t;
+using ploutus::protobuf::subscription_t;
+using ploutus::protobuf::money_transfer_t;
+using ploutus::protobuf::unsubscription_t;
 using ploutus::protobuf::query_position_t;
 using ploutus::protobuf::query_placeorder_t;
+using ploutus::protobuf::query_depth_result;
+using ploutus::protobuf::batch_place_order_t;
+using ploutus::protobuf::subscription_result_t;
+using ploutus::protobuf::unsubscription_result_t;
+using ploutus::protobuf::query_instrument_result;
+using ploutus::protobuf::query_commission_result;
 using ploutus::protobuf::query_customercapital_t;
-using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::place_order_t_direction_t;
 using ploutus::protobuf::place_order_t_time_condition_t;
 using ploutus::protobuf::place_order_t_operation_type_t;
-using ploutus::protobuf::cancel_order_t;
-using ploutus::protobuf::money_transfer_t;
-using ploutus::time::calendar_time_t;
 
 callback_pricer_t::callback_pricer_t(std::shared_ptr<sender_i> market, std::shared_ptr<sender_i> trader, void (*callback)(uint32_t, const char*, size_t))
     : market_(market),
@@ -61,6 +60,7 @@ void callback_pricer_t::recv(const msg_t& msg)
     {
         return;
     }
+
     std::string data;
     switch (msg.type)
     {
@@ -145,6 +145,7 @@ static void _fill_order(
     order.set_direction(direction);
     order.set_time_condition(time_condition);
     order.set_operation_type(operation_type);
+
     if (logical_id >= 0) 
     {
         order.set_logical_id(logical_id);
@@ -186,6 +187,7 @@ void callback_pricer_t::batch_place_order(
 {
     batch_place_order_t order_list;
     order_list.set_order_count(n);
+
     for (int i = 0; i < n; ++i) 
     {
         auto order = order_list.add_order_list();

@@ -38,14 +38,14 @@ namespace ploutus
                 to.raw_value = from.raw_value;
                 to.mid_px = from.mid_px;
                 PLOUTUS_LOGD("{} [copy_signal] signal_time {} md_time {} local_time {} signal_val {} raw_val {} mid_px {} ", 
-                    tag, ploutus::time::nano_to_string(to.lastupdate), ploutus::time::nano_to_string(to.md_time), ploutus::time::nano_to_string(to.local_time), to.signal_value, to.raw_value, to.mid_px);
+                tag, ploutus::time::nano_to_string(to.lastupdate), ploutus::time::nano_to_string(to.md_time), ploutus::time::nano_to_string(to.local_time), to.signal_value, to.raw_value, to.mid_px);
             }
             
             /**
-             * 因子「完成」判定：use_exch_time 时用 exchange 时间推进；
-             * 否则 local_time 超过 last 350ms 视为新完成快照。
-             * @return 是否更新了 cmpl
-             */
+            * 因子「完成」判定：use_exch_time 时用 exchange 时间推进；
+            * 否则 local_time 超过 last 350ms 视为新完成快照。
+            * @return 是否更新了 cmpl
+            */
             inline bool update_cmpl_signal(uint64_t exch_time, uint64_t local_time, signal_stat_t& last, signal_stat_t& cmpl, bool use_exch_time, std::string& tag)
             {
                 if (use_exch_time)

@@ -29,7 +29,7 @@ namespace ploutus
                 {
                     public:
                         thread_t(dist_thread_pool* pool) 
-                            : pool_(pool)
+                        : pool_(pool)
                         {
                         }
 
@@ -44,7 +44,7 @@ namespace ploutus
 
             public:
                 dist_thread_pool() 
-                    : threads_{}
+                : threads_{}
                 {
                 }
 
@@ -91,13 +91,13 @@ namespace ploutus
                     }
                     threads_.clear();
                 }
-            virtual ~dist_thread_pool() { }
-            virtual void handle_task(task_T t) = 0;
+                virtual ~dist_thread_pool() { }
+                virtual void handle_task(task_T t) = 0;
 
-        private:
-            std::shared_timed_mutex m_;
-            std::atomic<size_t> cur_thread_;
-            std::vector<std::shared_ptr<thread_t>> threads_;
+            private:
+                std::shared_timed_mutex m_;
+                std::atomic<size_t> cur_thread_;
+                std::vector<std::shared_ptr<thread_t>> threads_;
         };
     }
 }

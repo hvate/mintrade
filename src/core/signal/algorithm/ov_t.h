@@ -24,7 +24,7 @@ namespace ploutus
                 public:
                     /**
                      * @param seconds 短窗 len；长窗 3×seconds。
-                     */
+                    */
                     ov_t(int64_t seconds);
 
                     /** 有效 md：openinterest 与 volume 分别写入 datum1_/datum2_。 */
@@ -38,7 +38,7 @@ namespace ploutus
 
                     /**
                      * (短窗 OI 差) / (长窗 volume 差)；分母为 0 时 NAN。
-                     */
+                    */
                     virtual double get_val() override;
 
                 private:

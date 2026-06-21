@@ -183,9 +183,9 @@ void losswin_handler_t::terminate(uint64_t ticks)
 {
     PLOUTUS_LOGW("{} [terminate] {} {}", tag_, nano_to_string(market_data_->timestamps.exchange), ticks);
     std::unique_lock<std::mutex> lock(mutex_);
-    assert(ticks);
     term_ticks_ = ticks;
-    for (auto & record : records_.by_lid())
+
+    for (auto& record : records_.by_lid())
     {
         stop_order_nolock(record.lid);
     }
@@ -216,11 +216,13 @@ void losswin_handler_t::stop_order_nolock(uint64_t local_id)
         records_.by_lid().erase(record_it);
         return;
     }
-    auto & record = *record_it;
+
+    auto& record = *record_it;
     if (record.is_stopped)
     {
         return;
     }
+
     to_profits_.erase(local_id);
     records_.by_lid().modify(record_it, [](record_t &r){ r.is_stopped = true; });
     if (!record.result.done())
@@ -228,11 +230,10 @@ void losswin_handler_t::stop_order_nolock(uint64_t local_id)
         order_handler_->cancel_limit_order(record.rid);
     }
 
-    for (auto & id : record.related_ids)
+    for (auto& id : record.related_ids)
     {
         auto profit = profits_.find(id);
-        if (profit != profits_.end()
-                && !profit->second.result.done())
+        if (profit != profits_.end() && !profit->second.result.done())
         {
             order_handler_->cancel_limit_order(id);
         }
@@ -244,18 +245,18 @@ void losswin_handler_t::log_summary(std::vector<uint64_t>& base_id)
     double bid = market_data_->bid[0].price;
     double ask = market_data_->ask[0].price;
 
+    int64_t flat_vol = 0;
     int64_t target_vol = 0;
     int64_t profit_vol = 0;
-    int64_t flat_vol = 0;
+    double flat_turnover = 0.0;
     double target_turnover = 0.0;
     double profit_turnover = 0.0;
-    double flat_turnover = 0.0;
     PLOUTUS_LOGI("{} [SUMMARY start] {} {}/{}", tag_, contract_, bid, ask);
 
     for (auto& id : base_id)
     {
         //order is already removed
-        if (removed_orders_.find(id)!=removed_orders_.end())
+        if (removed_orders_.find(id) != removed_orders_.end())
         {
             continue;
         }
@@ -263,30 +264,30 @@ void losswin_handler_t::log_summary(std::vector<uint64_t>& base_id)
         log_order(id, new_stat);
 
         target_vol += new_stat.target_qty;
-        target_turnover += (new_stat.target_qty!=0 ? new_stat.target_px*new_stat.target_qty : 0.0);
+        target_turnover += (new_stat.target_qty != 0 ? new_stat.target_px*new_stat.target_qty : 0.0);
         profit_vol += new_stat.profit_qty;
-        profit_turnover += (new_stat.profit_qty!=0 ? new_stat.profit_px*new_stat.profit_qty : 0.0);
+        profit_turnover += (new_stat.profit_qty != 0 ? new_stat.profit_px*new_stat.profit_qty : 0.0);
         flat_vol += new_stat.flat_qty;
-        flat_turnover += (new_stat.flat_qty!=0 ? new_stat.flat_px*new_stat.flat_qty : 0.0);
+        flat_turnover += (new_stat.flat_qty != 0 ? new_stat.flat_px*new_stat.flat_qty : 0.0);
     }
 
     for (auto& it : removed_orders_)
     {
         auto& stat = it.second;
         target_vol += stat.target_qty;
-        target_turnover += (stat.target_qty!=0 ? stat.target_px*stat.target_qty : 0.0);
+        target_turnover += (stat.target_qty != 0 ? stat.target_px*stat.target_qty : 0.0);
         profit_vol += stat.profit_qty;
-        profit_turnover += (stat.profit_qty!=0 ? stat.profit_px*stat.profit_qty : 0.0);
+        profit_turnover += (stat.profit_qty != 0 ? stat.profit_px*stat.profit_qty : 0.0);
         flat_vol += stat.flat_qty;
-        flat_turnover += (stat.flat_qty!=0 ? stat.flat_px*stat.flat_qty : 0.0);
+        flat_turnover += (stat.flat_qty != 0 ? stat.flat_px*stat.flat_qty : 0.0);
     }
     flat_vol += term_vol_;
     flat_turnover += term_turnover_;
     int64_t vol = target_vol+profit_vol+flat_vol;
     double pnl = -(target_turnover+profit_turnover+flat_turnover);
-    double target_px = (target_vol!=0 ? target_turnover/target_vol : NAN);
-    double profit_px = (profit_vol!=0 ? profit_turnover/profit_vol : NAN);
-    double flat_px = (flat_vol!=0 ? flat_turnover/flat_vol : NAN);
+    double target_px = (target_vol != 0 ? target_turnover/target_vol : NAN);
+    double profit_px = (profit_vol != 0 ? profit_turnover/profit_vol : NAN);
+    double flat_px = (flat_vol != 0 ? flat_turnover/flat_vol : NAN);
 
     if (vol != 0)
     {
@@ -326,7 +327,7 @@ void losswin_handler_t::log_order(uint64_t local_id, order_stat_t& stat)
         }
     }
 
-    if (stat.flat_qty!=0)
+    if (stat.flat_qty != 0)
     {
         stat.flat_px = flat_turnover / stat.flat_qty;
     }
@@ -336,7 +337,7 @@ void losswin_handler_t::handle_market()
 {
     if (term_ticks_)
     {
-        for (auto & it : to_flats_)
+        for (auto& it : to_flats_)
         {
             auto local_id = it.first;
             auto flat_volume = it.second;
@@ -350,7 +351,7 @@ void losswin_handler_t::handle_market()
     }
 
     std::set<uint64_t> to_stops{};
-    for (auto & record : records_.by_rid())
+    for (auto& record : records_.by_rid())
     {
         if (record.is_stopped)
         {
@@ -365,13 +366,13 @@ void losswin_handler_t::handle_market()
         }
     }
 
-    for (auto & lid: to_stops)
+    for (auto& lid: to_stops)
     {
         stop_order_nolock(lid);
     }
 
-    std::map<uint64_t, int64_t> profits{}, flats{};
     std::set<uint64_t> places{};
+    std::map<uint64_t, int64_t> profits{}, flats{};
 
     to_places_.swap(places);
     for (auto& local_id : places)
@@ -481,22 +482,20 @@ void losswin_handler_t::place_profit(const record_t& base, int64_t volume)
     new_record_.related_ids.push_back(base.lid);
     new_record_.volume = volume;
     uint64_t timestamp = market_data_->timestamps.exchange;
-    auto & profit_px = base.profit_px;
+    auto& profit_px = base.profit_px;
+
     order_handler_->gfd_limit_order(timestamp, volume, profit_px);
-    PLOUTUS_LOGW("{} [place_profit] {} {} {}/{} "
-                   "FILLED {} profit_px {}",
-                   tag_,  nano_to_string(timestamp), contract_,
-                   double(market_data_->bid[0].price),
-                   double(market_data_->ask[0].price),
-                   -volume, profit_px);
+
+    PLOUTUS_LOGW("{} [place_profit] {} {} {}/{} FILLED {} profit_px {}",
+        tag_, nano_to_string(timestamp), contract_, double(market_data_->bid[0].price), double(market_data_->ask[0].price), -volume, profit_px);
 }
 
 bool losswin_handler_t::handle_base_order(const order_result_t& result, order_result_t& local_result)
 {
     auto local_id = result.local_id();
     auto last_it = records_.by_rid().find(local_id);
-    auto & last_record = *last_it;
-    auto & last_result = last_record.result;
+    auto& last_record = *last_it;
+    auto& last_result = last_record.result;
     local_result = result;
     local_result.set_local_id(last_record.lid);
     auto volume = result.filled_volume() - last_result.filled_volume();
@@ -515,12 +514,13 @@ bool losswin_handler_t::handle_base_order(const order_result_t& result, order_re
 
 bool losswin_handler_t::is_order_done(uint64_t local_id)
 {
-    auto & record = *records_.by_lid().find(local_id);
+    auto& record = *records_.by_lid().find(local_id);
     if (!record.result.done())
     {
         return false;
     }
-    for (auto & id : record.related_ids)
+
+    for (auto& id : record.related_ids)
     {
         auto profit_it = profits_.find(id);
         auto flat_it = flats_.find(id);
@@ -544,13 +544,13 @@ bool losswin_handler_t::is_order_done(uint64_t local_id)
 
 void losswin_handler_t::remove_order(uint64_t local_id)
 {
-    auto & record = *records_.by_lid().find(local_id);
+    auto& record = *records_.by_lid().find(local_id);
     order_stat_t new_stat;
     PLOUTUS_LOGI("{} [order removed]", tag_);
     log_order(local_id, new_stat);
     removed_orders_[local_id] = new_stat;
 
-    for (auto & id : record.related_ids)
+    for (auto& id : record.related_ids)
     {
         profits_.erase(id);
         flats_.erase(id);
@@ -560,9 +560,9 @@ void losswin_handler_t::remove_order(uint64_t local_id)
 
 int64_t losswin_handler_t::calc_order_position(uint64_t local_id)
 {
-    auto & record = *records_.by_lid().find(local_id);
+    auto& record = *records_.by_lid().find(local_id);
     int64_t position = record.result.filled_volume();
-    for (auto & id : record.related_ids)
+    for (auto& id : record.related_ids)
     {
         auto profit_it = profits_.find(id);
         auto flat_it = flats_.find(id);
@@ -623,7 +623,7 @@ void losswin_handler_t::check_and_flat_order(uint64_t local_id)
 {
     if (is_order_done(local_id))
     {
-        auto & record = *records_.by_lid().find(local_id);
+        auto& record = *records_.by_lid().find(local_id);
         if (!record.is_stopped)
         {
             remove_order(local_id);
@@ -650,8 +650,6 @@ void losswin_handler_t::check_and_flat_order(uint64_t local_id)
 
 bool losswin_handler_t::handle_result(const order_result_t& result, order_result_t& local_result)
 {
-    assert(market_data_);
-
     if (result.status() == order_result_t::NEW)
     {
         handle_new_order(result);
@@ -673,23 +671,20 @@ bool losswin_handler_t::handle_result(const order_result_t& result, order_result
     }
     else if (profits_.find(local_id) != profits_.end())
     {
-        auto & profit = profits_[local_id];
+        auto& profit = profits_[local_id];
         auto volume = result.filled_volume() - profit.result.filled_volume();
         auto remain = result.remain_volume();
         if (volume!=0)
         {
             PLOUTUS_LOGW("{} [profit_order] {} {} {}/{} FILLED {} remain {}",
-                           tag_, nano_to_string(timestamp), contract_,
-                           double(market_data_->bid[0].price),
-                           double(market_data_->ask[0].price),
-                           volume, remain);
+                tag_, nano_to_string(timestamp), contract_, double(market_data_->bid[0].price), double(market_data_->ask[0].price), volume, remain);
         }
         profit.result = result;
         local_id = profit.related_ids[0];
     }
     else if (flats_.find(local_id) != flats_.end())
     {
-        auto & flat = flats_[local_id];
+        auto& flat = flats_[local_id];
         flat.result = result;
         local_id = flat.related_ids[0];
     }
@@ -698,8 +693,7 @@ bool losswin_handler_t::handle_result(const order_result_t& result, order_result
         if (result.done())
         {
             term_flat_ += result.cancel_volume();
-            PLOUTUS_LOGI("{} {} term_flat_ {} after - cancel: {}",
-                           tag_, nano_to_string(timestamp), term_flat_, result.cancel_volume());
+            PLOUTUS_LOGI("{} {} term_flat_ {} after - cancel: {}", tag_, nano_to_string(timestamp), term_flat_, result.cancel_volume());
             terms_.erase(local_id);
             if (result.filled_volume()!=0)
             {
@@ -709,6 +703,7 @@ bool losswin_handler_t::handle_result(const order_result_t& result, order_result
         }
         return false;
     }
+
     if (result.done())
     {
         check_and_flat_order(local_id);
@@ -721,7 +716,7 @@ void losswin_handler_t::recv(const msg_t& msg)
 {
     if (msg.type == msg_t::ACK_MKT)
     {
-        market_data_ = static_cast<ploutus::signal::market_data_t *>(msg.buf);
+        market_data_ = static_cast<ploutus::signal::market_data_t*>(msg.buf);
         PLOUTUS_LOGI("{} ACK_MKT {}", tag_, market_data_->contract);
         order_handler_->recv(msg);
         return;
@@ -733,9 +728,10 @@ void losswin_handler_t::recv(const msg_t& msg)
         handle_market();
         return;
     }
+
     assert(msg.type == msg_t::ORD_STS);
     order_result_t local_result;
-    if (handle_result(*static_cast<const order_result_t *>(msg.buf), local_result))
+    if (handle_result(*static_cast<const order_result_t*>(msg.buf), local_result))
     {
         msg_t local_message{msg_t::ORD_STS, &local_result};
         chain_recv(local_message);

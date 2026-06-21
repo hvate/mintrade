@@ -30,7 +30,7 @@ namespace ploutus
                  * 因子 ACK 缓存：PUB_SIG 更新 signal_，ACK_SIG 用缓存 value 回填再转发。
                  *
                  * 配合 pinger_t::bingo 空 PUB_SIG 刷新策略侧最近因子快照。
-                 */
+                */
                 cacher_t(const std::shared_ptr<i::receptor_i>& receptor, const std::shared_ptr<pinger_t>& pinger);
                 ~cacher_t(void);
                 cacher_t(const cacher_t&) = delete;
@@ -39,7 +39,7 @@ namespace ploutus
                 /**
                  * PUB_SIG 更新 signal_ 缓存；ACK_SIG 用缓存 value 回填后再转发 receptor。
                  * 空 PUB_SIG（pinger 触发）下发最近快照。
-                 */
+                */
                 virtual void recv(const protobuf::msg_t& msg) override;
 
             private:
@@ -49,9 +49,9 @@ namespace ploutus
         };
 
         /**
-         * 行情 ACK 缓存：PUB_MKT 更新 md_，ACK_MKT 用缓存快照回填再转发策略。
-         * 与 cacher_t 对称，用于 signal_server get_mcacher 包装 SUB_SYM 路径。
-         */
+        * 行情 ACK 缓存：PUB_MKT 更新 md_，ACK_MKT 用缓存快照回填再转发策略。
+        * 与 cacher_t 对称，用于 signal_server get_mcacher 包装 SUB_SYM 路径。
+        */
         class md_cacher_t final : public i::receptor_i
         {
             public:

@@ -72,39 +72,39 @@ namespace ploutus
 
             class string_t
             {
-            public:
-                string_t() = default;
-                explicit string_t(const std::string& value) : value_(value) {}
-                string_t& operator=(const std::string& value)
-                {
-                    value_ = value;
-                    return *this;
-                }
-                const std::string& value() const { return value_; }
+                public:
+                    string_t() = default;
+                    explicit string_t(const std::string& value) : value_(value) {}
+                    string_t& operator=(const std::string& value)
+                    {
+                        value_ = value;
+                        return *this;
+                    }
+                    const std::string& value() const { return value_; }
 
-            private:
-                std::string value_;
+                private:
+                    std::string value_;
             };
 
             class price_t
             {
-            public:
-                explicit price_t(double value) : value_(value) {}
-                double value() const { return value_; }
-                operator double() const { return value_; }
+                public:
+                    explicit price_t(double value) : value_(value) {}
+                    double value() const { return value_; }
+                    operator double() const { return value_; }
 
-            private:
-                double value_;
+                private:
+                    double value_;
             };
 
             class qty_t
             {
-            public:
-                explicit qty_t(double value) : value_(value) {}
-                double value() const { return value_; }
+                public:
+                    explicit qty_t(double value) : value_(value) {}
+                    double value() const { return value_; }
 
-            private:
-                double value_;
+                private:
+                    double value_;
             };
         }
     }

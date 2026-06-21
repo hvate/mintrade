@@ -42,24 +42,24 @@ namespace zmq
      */
     class md_exchange_t final : public ploutus::i::sender_i
     {
-    public:
-        /** pub_addr 与 svr_addr 相同时用于单端点简化构造（均 connect）。 */
-        md_exchange_t(const std::string& addr, const size_t& threads = 96);
-        /** 常规双端点：SUB 连 pub_addr，PUSH 连 svr_addr。 */
-        md_exchange_t(const std::string& sub_addr, const std::string& svr_addr, const size_t& threads = 96);
-        md_exchange_t(const md_exchange_t&) = delete;
-        md_exchange_t& operator = (const md_exchange_t&) = delete;
-        ~md_exchange_t();
+        public:
+            /** pub_addr 与 svr_addr 相同时用于单端点简化构造（均 connect）。 */
+            md_exchange_t(const std::string& addr, const size_t& threads = 96);
+            /** 常规双端点：SUB 连 pub_addr，PUSH 连 svr_addr。 */
+            md_exchange_t(const std::string& sub_addr, const std::string& svr_addr, const size_t& threads = 96);
+            md_exchange_t(const md_exchange_t&) = delete;
+            md_exchange_t& operator = (const md_exchange_t&) = delete;
+            ~md_exchange_t();
 
-        /**
-         * 仅处理 SUB_MKT；req.buf 为 subscription_t*。
-         * 副作用：register_receptor + pusher 发 SUBSCRIBE_REQ（每 receptor 调用一次 send 均会 PUSH）。
-         */
-        virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
+            /**
+             * 仅处理 SUB_MKT；req.buf 为 subscription_t*。
+             * 副作用：register_receptor + pusher 发 SUBSCRIBE_REQ（每 receptor 调用一次 send 均会 PUSH）。
+            */
+            virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
 
-    private:
-        class exchange_imp_t;
-        std::unique_ptr<exchange_imp_t> impl_;
+        private:
+            class exchange_imp_t;
+            std::unique_ptr<exchange_imp_t> impl_;
     };
 }
 

@@ -29,7 +29,7 @@ namespace ploutus
                 /**
                  * 模板方法：pre_on_result → decoratee → post_on_result。
                  * 合并 FILLED/PARTIAL/CANCEL 等回报字段。
-                 */
+                */
                 void on_result(protobuf::order_result_t& result);
 
                 /** 查询持仓同步；默认转发 decoratee。 */
@@ -41,7 +41,7 @@ namespace ploutus
                 /**
                  * 模板方法：pre_place_order → decoratee → post_place_order。
                  * @return false 表示风控拒单，不转发 Td。
-                 */
+                */
                 bool place_order(protobuf::place_order_t& order, protobuf::order_result_t& result);
 
             private:

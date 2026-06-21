@@ -37,14 +37,14 @@ namespace ploutus
                     }
 
                     ptr_t t(
-                            pool_.top().release(),
-                            [this](T* ptr)
-                            {
-                                std::unique_lock<std::mutex> lock(this->m_);
-                                this->add(std::unique_ptr<T>(ptr));
-                            });
-                    pool_.pop();
-                    return std::move(t);
+                    pool_.top().release(),
+                    [this](T* ptr)
+                    {
+                        std::unique_lock<std::mutex> lock(this->m_);
+                        this->add(std::unique_ptr<T>(ptr));
+                    });
+                        pool_.pop();
+                        return std::move(t);
                 }
 
             private:

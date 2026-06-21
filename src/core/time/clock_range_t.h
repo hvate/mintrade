@@ -18,11 +18,11 @@ namespace ploutus
                 /**
                  * @param start "HH:MM:SS" or "HH:MM"
                  * @param end "HH:MM:SS" or "HH:MM"
-                 */
+                */
                 clock_range_t(const std::string &start, const std::string &end);
                 /**
                  * @param start_end "HH:MM:SS-HH:MM:SS" or "HH:MM-HH:MM"
-                 */
+                */
                 clock_range_t(const std::string &start_end = "00:00:00-00:00:00");         
                 bool is_within(uint64_t nano_since_epoch);
                 bool is_after(uint64_t nano_since_epoch);

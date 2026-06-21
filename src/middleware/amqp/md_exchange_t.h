@@ -37,21 +37,21 @@ namespace amqp
      */
     class md_exchange_t final : public ploutus::i::sender_i
     {
-    public:
-        md_exchange_t(const std::string& host, const int& port, const std::string& user, const std::string& password, const size_t& threads = 96);
-        md_exchange_t(const md_exchange_t&) = delete;
-        md_exchange_t& operator = (const md_exchange_t&) = delete;
-        ~md_exchange_t();
+        public:
+            md_exchange_t(const std::string& host, const int& port, const std::string& user, const std::string& password, const size_t& threads = 96);
+            md_exchange_t(const md_exchange_t&) = delete;
+            md_exchange_t& operator = (const md_exchange_t&) = delete;
+            ~md_exchange_t();
 
-        /**
-         * 仅处理 SUB_MKT；req.buf 为 subscription_t*，使用 name() 作合约键与 routing key。
-         * 副作用：register_receptor + 可能 add_consumer + produce 订阅通知。
-         */
-        virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
+            /**
+             * 仅处理 SUB_MKT；req.buf 为 subscription_t*，使用 name() 作合约键与 routing key。
+             * 副作用：register_receptor + 可能 add_consumer + produce 订阅通知。
+            */
+            virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
 
-    private:
-        class exchange_imp_t;
-        std::unique_ptr<exchange_imp_t> impl_;
+        private:
+            class exchange_imp_t;
+            std::unique_ptr<exchange_imp_t> impl_;
     };
 }
 

@@ -19,9 +19,9 @@ namespace ploutus
         namespace algorithm
         {
             /**
-             * Volatility Index：raw_datum_ 算逐 tick 波动，外层 datum_ 经 post 输出（常 ×10000）。
-             * 双窗口均就绪才 is_ready()==true。
-             */
+            * Volatility Index：raw_datum_ 算逐 tick 波动，外层 datum_ 经 post 输出（常 ×10000）。
+            * 双窗口均就绪才 is_ready()==true。
+            */
             class vi_t : public algorithm_i
             {
                 public:
@@ -31,13 +31,13 @@ namespace ploutus
                      * @param keep_extra   外层 mode
                      * @param seconds      主 len 秒
                      * @param std_seconds  raw_datum_ 波动估计窗口（秒）
-                     */
+                    */
                     vi_t(field_func_t field_func, post_func_t post, size_t keep_extra, uint64_t seconds, uint64_t std_seconds);
 
                     /**
                      * 逐 tick 收益率 ret=field/back.px 写入 raw_datum_；就绪后 std 写入外层 datum_。
                      * 双窗口：raw_datum_ 与 datum_ 均须就绪 is_ready() 才为 true。
-                     */
+                    */
                     virtual void process(const protobuf::market_data_t& md) override;
 
                     /** raw_datum_ 与 datum_ 同时 is_ready()。 */
@@ -48,7 +48,7 @@ namespace ploutus
 
                     /**
                      * @return 10000 * post_(back, front, sum, size)；外层窗口波动指标。
-                     */
+                    */
                     virtual double get_val() override;
 
                 private:

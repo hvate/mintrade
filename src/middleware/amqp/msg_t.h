@@ -34,62 +34,62 @@ namespace amqp
      */
     class msg_t
     {
-    public:
-        /**
-         * 消息属性子集；当前仅封装 delivery_mode（持久化）。
-         * to_amqp() 在 _flags==0 时返回 nullptr，表示不附带属性帧。
-         */
-        class prop_t
-        {
         public:
-            enum key_t
+            /**
+             * 消息属性子集；当前仅封装 delivery_mode（持久化）。
+             * to_amqp() 在 _flags==0 时返回 nullptr，表示不附带属性帧。
+            */
+            class prop_t
             {
-                PERSISTENT   // 对应 AMQP_BASIC_DELIVERY_MODE_FLAG，value=true → delivery_mode=2
+                public:
+                    enum key_t
+                    {
+                        PERSISTENT   // 对应 AMQP_BASIC_DELIVERY_MODE_FLAG，value=true → delivery_mode=2
+                    };
+
+                public:
+                    prop_t();
+                    prop_t(const prop_t* const prop);
+                    prop_t(const amqp_basic_properties_t& prop);
+                    const amqp_basic_properties_t* to_amqp() const;
+                    void set(const key_t& key, bool enabled, bool value = true);
+                    void get(const key_t& key, bool& enabled, bool& value) const;
+
+                private:
+                    bool is_null() const;
+
+                private:
+                    amqp_basic_properties_t amqp_prop_;  // rabbitmq-c 原生属性；set/get 读写
             };
 
-        public:
-            prop_t();
-            prop_t(const prop_t* const prop);
-            prop_t(const amqp_basic_properties_t& prop);
-            const amqp_basic_properties_t* to_amqp() const;
-            void set(const key_t& key, bool enabled, bool value = true);
-            void get(const key_t& key, bool& enabled, bool& value) const;
+            /**
+             * 消息体：仅持有指针与长度，不拷贝内容。
+             * 调用方须保证 content 在 produce 完成前有效（通常为栈上 std::string 或序列化缓冲）。
+            */
+            class body_t
+            {
+                public:
+                    body_t(const void* const content = nullptr, const size_t& len = 0);
+                    body_t(const amqp_bytes_t& body);
+                    amqp_bytes_t to_amqp() const;
+                    void get(const void* &content, size_t& len) const;
+                    void set(const void* const content, const size_t& len);
+
+                private:
+                    size_t len_;
+                    const void* content_;
+            };
+
+            body_t get_body() const;
+            prop_t get_prop() const;
+            msg_t(const amqp_message_t& msg);
+            void set_body(const body_t& body);
+            void set_prop(const prop_t* const prop);
+            msg_t(const body_t& body, const prop_t* const prop = nullptr);
 
         private:
-            bool is_null() const;
-
-        private:
-            amqp_basic_properties_t amqp_prop_;  // rabbitmq-c 原生属性；set/get 读写
-        };
-
-        /**
-         * 消息体：仅持有指针与长度，不拷贝内容。
-         * 调用方须保证 content 在 produce 完成前有效（通常为栈上 std::string 或序列化缓冲）。
-         */
-        class body_t
-        {
-        public:
-            body_t(const void* const content = nullptr, const size_t& len = 0);
-            body_t(const amqp_bytes_t& body);
-            amqp_bytes_t to_amqp() const;
-            void get(const void* &content, size_t& len) const;
-            void set(const void* const content, const size_t& len);
-
-        private:
-            size_t len_;
-            const void* content_;
-        };
-
-        body_t get_body() const;
-        prop_t get_prop() const;
-        msg_t(const amqp_message_t& msg);
-        void set_body(const body_t& body);
-        void set_prop(const prop_t* const prop);
-        msg_t(const body_t& body, const prop_t* const prop = nullptr);
-
-    private:
-        body_t body_;
-        prop_t prop_;
+            body_t body_;
+            prop_t prop_;
     };
 }
 

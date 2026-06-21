@@ -242,7 +242,8 @@ namespace ploutus
             struct param_t
             {
                 param_t() = default;
-                enum {
+                enum
+                {
                     TAKE,
                     SWING,
                     BAR_INTERVAL,
@@ -253,7 +254,8 @@ namespace ploutus
                     BARTOP,
                     INTRADAY_VOLUME
                 } type;
-                union {
+                union
+                {
                     take_param_t take;
                     swing_param_t swing;
                     bar_interval_param_t bar_interval;
@@ -281,7 +283,8 @@ namespace ploutus
                 std::string tradingday;
                 symbol_info_t trade_symbol;
                 uint64_t size;
-                enum {
+                enum
+                {
                     SAME_TICK_PATS = 0,
                     SAME_TICK_TAKER = 1,
                     NEXT_TICK_MR = 2,
@@ -296,27 +299,31 @@ namespace ploutus
                     VOLUME_BAR = 11,
                     INTRADAY_VOLUME = 12
                 } pricer_type;
-                enum {
+                enum
+                {
                     INIT           = 0,
                     READY          = 1,
                     TRADING        = 2,
                     PSEUDO_TRADING = 3,
                     STOPPED        = 4,
                 } trading_status;
-                enum {
+                enum
+                {
                     BEFORE_OPEN = 0,
                     TRADING_HOUR = 1,
                     CLOSE_TIME = 2,
                     AFTER_CLOSE = 3
                 } time_status;
-                enum {
+                enum
+                {
                     NORMAL = 0,
                     SOFT_ALERT = 1,
                     HARD_ALERT = 2,
                     HIT_LIMIT = 3,
                     NO_MAX_MIN = 4
                 } mkt_status;
-                enum {
+                enum
+                {
                     LIMIT = 0,
                     AG_LIMIT = 1,
                     MARKET = 2,
@@ -336,5 +343,5 @@ namespace ploutus
         }
     }
 }
-                        
+
 #endif

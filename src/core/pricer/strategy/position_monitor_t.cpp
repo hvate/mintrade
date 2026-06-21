@@ -27,16 +27,11 @@ position_monitor_t::position_monitor_t(const std::string& contract)
 }
 
 position_monitor_t::position_monitor_t(const std::string& contract, const std::string& symbol)
-    : position_monitor_t(contract, symbol_parser_t::get_commission_mode(symbol), symbol_parser_t::get_commission_rate(symbol), symbol_parser_t::get_ticksize(symbol), symbol_parser_t::get_multiplier(symbol))
+    : position_monitor_t(contract, symbol_parser_t::get_commission_mode(symbol), 
+        symbol_parser_t::get_commission_rate(symbol), symbol_parser_t::get_ticksize(symbol), symbol_parser_t::get_multiplier(symbol))
 {
-    PLOUTUS_LOGI("[Add new info] symbol {} contract {} "
-                   "commission_mode {} commission_rate {} ticksize {} multiplier {}",
-                   symbol,
-                   contract,
-                   symbol_parser_t::get_commission_mode(symbol),
-                   commission_rate_,
-                   ticksize_,
-                   multiplier_);
+    PLOUTUS_LOGI("[Add new info] symbol {} contract {} commission_mode {} commission_rate {} ticksize {} multiplier {}",
+        symbol, contract, symbol_parser_t::get_commission_mode(symbol), commission_rate_, ticksize_, multiplier_);
 }
 
 double position_monitor_t::calc_commission(int64_t volume, double price)
@@ -127,33 +122,10 @@ void position_monitor_t::on_trade_done(int64_t filled_volume, int64_t cancel_vol
 void position_monitor_t::log(const std::string& prefix)
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    PLOUTUS_LOGI("{} contract {} "
-            "<'position': {} "
-            ", 'theo_position': {}"
-            ", 'theo_price': {}"
-            ", 'avg_filled_price': {}"
-            ", 'realized_pnl': {}"
-            ", 'unrealized_pnl': {}"
-            ", 'total_volume': {} "
-            ", 'total_commission': {}"
-            ", 'avg_target_price: {} "
-            ", 'theo_r_pnl': {} "
-            ", 'theo_u_pnl': {}"
-            ", 'avg_slippage': {}>",
-            prefix,
-            contract_,
-            position_.current_position,
-            position_.theo_position,
-            position_.theo_price,
-            position_.avg_filled_price,
-            position_.realized_pnl,
-            position_.unrealized_pnl,
-            position_.total_volume,
-            position_.total_commission,
-            position_.avg_target_price,
-            position_.theo_r_pnl,
-            position_.theo_u_pnl,
-            position_.avg_slippage);
+    PLOUTUS_LOGI("{} contract {} <'position': {}, 'theo_position': {}, 'theo_price': {}, 'avg_filled_price': {}, 'realized_pnl': {}"
+        ", 'unrealized_pnl': {}, 'total_volume': {}, 'total_commission': {}, 'avg_target_price: {}, 'theo_r_pnl': {}, 'theo_u_pnl': {}, 'avg_slippage': {}>",
+        prefix, contract_, position_.current_position, position_.theo_position, position_.theo_price, position_.avg_filled_price, position_.realized_pnl, 
+        position_.unrealized_pnl, position_.total_volume, position_.total_commission, position_.avg_target_price, position_.theo_r_pnl, position_.theo_u_pnl, position_.avg_slippage);
 }
 
 void position_monitor_t::on_order_placed(int64_t position, double price)
@@ -176,8 +148,8 @@ void position_monitor_t::on_order_rejected(int64_t position)
 void position_monitor_t::on_price_updated(double mid_px)
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    position_.unrealized_pnl = 0;
     position_.theo_u_pnl = 0;
+    position_.unrealized_pnl = 0;
     if (position_.current_position == 0)
     {
         return;

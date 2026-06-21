@@ -17,20 +17,20 @@ namespace ploutus
     {
         class db_i
         {
-        public:
-            typedef std::string instr_t;
-            typedef std::shared_ptr<storage_i> storage_ptr_t;
+            public:
+                typedef std::string instr_t;
+                typedef std::shared_ptr<storage_i> storage_ptr_t;
 
-        public:
-            storage_ptr_t get_storage(const instr_t& instr);
-            virtual ~db_i() { }
+            public:
+                storage_ptr_t get_storage(const instr_t& instr);
+                virtual ~db_i() { }
 
-        public:
-            virtual storage_ptr_t do_new_storage(const instr_t& instr) = 0;
+            public:
+                virtual storage_ptr_t do_new_storage(const instr_t& instr) = 0;
 
-        private:
-            std::mutex mutex_;
-            std::map<std::string, storage_ptr_t> stos_;
+            private:
+                std::mutex mutex_;
+                std::map<std::string, storage_ptr_t> stos_;
         };
 
         template <typename ET>

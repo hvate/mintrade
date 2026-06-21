@@ -15,10 +15,10 @@
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
 
-using namespace ploutus::pricer::strategy;
-using ploutus::utils::strategy_parser_t;
 
 using ploutus::time::str2nano;
+using ploutus::utils::strategy_parser_t;
+using namespace ploutus::pricer::strategy;
 
 void regression_t::init_daily_param(const std::string & strategy, daily_param_t & param)
 {

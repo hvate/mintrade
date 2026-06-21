@@ -132,7 +132,7 @@ namespace ploutus
                     neg_mean = total_neg/neg_size;
                 }
                 PLOUTUS_LOGW("{} [get_mean_sample] sample_size {} pos_mean {} pos_size {} neg_mean {} neg_size {}",
-                               tag, samples.size(), pos_mean, pos_size, neg_mean, neg_size);
+                tag, samples.size(), pos_mean, pos_size, neg_mean, neg_size);
             }
                                                    
             /** 排序后取 top_size 个最大正样本与最小负样本均值。 */
@@ -149,7 +149,7 @@ namespace ploutus
                 }
                 std::sort(samples.begin(), samples.end());
                 PLOUTUS_LOGW("{} [get_top_sample] sample_size {} top_size {} max {} min {}",
-                               tag, size, top_size, samples.at(size-1), samples.at(0));
+                tag, size, top_size, samples.at(size-1), samples.at(0));
 
                 for (uint64_t i = 0; i < top_size;i++)
                 {
@@ -158,8 +158,8 @@ namespace ploutus
                     if (samples.at(size-1-i) < 0 || samples.at(i) > 0)
                     {
                         PLOUTUS_LOGE("{} [get_top_sample] not enough pos/neg sample "
-                                       "top_size {} top_pos {} top_neg {}",
-                                       tag, top_size, samples.at(size-1-i), samples.at(i));
+                        "top_size {} top_pos {} top_neg {}",
+                        tag, top_size, samples.at(size-1-i), samples.at(i));
                         return;
                     }
                     PLOUTUS_LOGD("{} [get_top_sample] top {} pos {} neg {}", tag, i+1, samples.at(size-1-i), samples.at(i));
@@ -207,8 +207,8 @@ namespace ploutus
                 if (pos_count < int64_t(top_size)*50 || neg_count < int64_t(top_size)*50)
                 {
                     PLOUTUS_LOGE("{} [get_top_sample] not enough pos/neg sample "
-                                   "top_size {} pos_count {} neg_count {}",
-                                   tag, top_size, pos_count, neg_count);
+                    "top_size {} pos_count {} neg_count {}",
+                    tag, top_size, pos_count, neg_count);
                     return;
                 }
                 double pos_mean = pos_sum/pos_count;
@@ -228,9 +228,9 @@ namespace ploutus
                 }
                 double neg_std = std::sqrt(sum/(neg_signal.size()-1));
                 PLOUTUS_LOGE("{} [get_top_sample_std] sample_size {} pos_count {} pos_mean {} pos_std {} "
-                               "neg_count {} neg_mean {} neg_std {}",
-                               tag, samples.size(), pos_count, pos_mean, pos_std,
-                               neg_count, neg_mean, neg_std);
+                "neg_count {} neg_mean {} neg_std {}",
+                tag, samples.size(), pos_count, pos_mean, pos_std,
+                neg_count, neg_mean, neg_std);
                 std::sort(pos_signal.begin(), pos_signal.end());
                 std::sort(neg_signal.begin(), neg_signal.end());
 
@@ -242,10 +242,10 @@ namespace ploutus
                     double raw_neg = neg_signal.at(i);
                     top_neg += (raw_neg-neg_mean)/neg_std;
                     PLOUTUS_LOGD("{} [get_top_sample_std] top {} "
-                                      "pos {} {} neg {} {}",
-                                      tag, i+1,
-                                      raw_pos, (raw_pos-pos_mean)/pos_std,
-                                      raw_neg, (raw_neg-neg_mean)/neg_std);
+                    "pos {} {} neg {} {}",
+                    tag, i+1,
+                    raw_pos, (raw_pos-pos_mean)/pos_std,
+                    raw_neg, (raw_neg-neg_mean)/neg_std);
                 }
                 top_pos = top_pos / double(top_size);
                 top_neg = top_neg / double(top_size);
@@ -277,9 +277,9 @@ namespace ploutus
             }
 
             /**
-             * 按 bar_size（秒）滚动更新 bar_data；新 bar 闭合时返回 true。
-             * stime 为首个 bar 的日内起始偏移。
-             */
+            * 按 bar_size（秒）滚动更新 bar_data；新 bar 闭合时返回 true。
+            * stime 为首个 bar 的日内起始偏移。
+            */
             static inline bool update_bar_data(std::vector<bar_t>& bar_data, uint64_t stime, uint64_t bar_size, ploutus::signal::market_data_t* md)
             {
                 uint64_t volume = md->volume;

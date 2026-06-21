@@ -8,14 +8,14 @@
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/time/calendar_time_t.h"
 
-
 using namespace ploutus::pricer;
-using ploutus::time::calendar_time_t;
 using ploutus::utils::csv_t;
 using ploutus::protobuf::msg_t;
-using ploutus::protobuf::subscription_t;
+using ploutus::time::calendar_time_t;
 using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::subscription_t;
+
 using boost::filesystem::path;
 
 void cond_trader_t::do_parse_mode(const std::string& mode)
@@ -59,6 +59,7 @@ bool cond_trader_t::do_parse_trade_price(const std::string& trade_price)
 {
     assert(trade_price.size());
     mode_ |= LIMIT_BIT;
+
     switch (toupper(trade_price[0]))
     {
         case 'U':

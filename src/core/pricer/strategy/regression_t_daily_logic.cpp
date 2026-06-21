@@ -10,12 +10,12 @@
  * 配置见 init_daily_param。
  */
 
-#include "utils.h"
 #include "regression_t.h"
+#include "signal_logic.h"
 
-using namespace ploutus::pricer::strategy;
 using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
+using namespace ploutus::pricer::strategy;
 
 /** 按 capital/multiplier/fund_bias 计算目标手数（日频仓位 sizing）。 */
 static int64_t _get_target_qty(double px_enter, double capital, double multiplier, int64_t fund_bias, bool is_long)
@@ -56,13 +56,9 @@ void regression_t::daily_plain_md_logic()
     double px_low = md_->lowest_price;
     uint64_t md_time = uint64_t(md_->timestamps.exchange);
     
-    PLOUTUS_LOGD("{} [DAILY_PLAIN_debug] exch_time {} md_time {}"
-                      "high {} low {} last {} done {} "
-                      "ex_in_day {} md_in_day {} is_day {}",
-                      LOG_, nano_to_string(exch_time_), nano_to_string(md_time),
-                      px_high, px_low, last_px, param.done,
-                      nano_in_day(exch_time_), nano_in_day(param.exec_time),
-                      trading_hours_.is_day_session(exch_time_));
+    PLOUTUS_LOGD("{} [DAILY_PLAIN_debug] exch_time {} md_time {} high {} low {} last {} done {} ex_in_day {} md_in_day {} is_day {}",
+        LOG_, nano_to_string(exch_time_), nano_to_string(md_time), px_high, px_low, last_px, param.done,
+        nano_in_day(exch_time_), nano_in_day(param.exec_time), trading_hours_.is_day_session(exch_time_));
     
     if (std::isnan(px_high) || std::isnan(px_low))
     {
@@ -78,10 +74,8 @@ void regression_t::daily_plain_md_logic()
     // if pos<0 and row['high']>=px_enter*(1+float(stop_loss)/100):
     if (param.pos < 0 && px_high >= param.stop_loss && px_high <= md_->max_price && px_high >= md_->min_price)
     {
-        PLOUTUS_LOGW("{} [DAILY_PLAIN] stop_loss_short "
-                       "px_pos {} px_enter {} px_high {} stop_loss {} ask {}",
-                       LOG_, param.pos, param.px_enter,
-                       px_high, param.stop_loss, ask);
+        PLOUTUS_LOGW("{} [DAILY_PLAIN] stop_loss_short px_pos {} px_enter {} px_high {} stop_loss {} ask {}",
+            LOG_, param.pos, param.px_enter, px_high, param.stop_loss, ask);
         order_handler_->smart_market_order(exch_time_, -param.pos);
         param.px_exit = ask;
         param.stop_loss = NAN; //avoid stop_loss again after open
@@ -91,10 +85,8 @@ void regression_t::daily_plain_md_logic()
     // if pos>0 and row['low']<=px_enter*(1-float(stop_loss)/100):
     else if (param.pos > 0 && px_low <= param.stop_loss && px_low <= md_->max_price && px_low >= md_->min_price)
     {
-        PLOUTUS_LOGW("{} [DAILY_PLAIN] stop_loss_long "
-                       "px_pos {} px_enter {} px_low {} stop_loss {} bid {}",
-                       LOG_, param.pos, param.px_enter,
-                       px_low, param.stop_loss, bid);
+        PLOUTUS_LOGW("{} [DAILY_PLAIN] stop_loss_long px_pos {} px_enter {} px_low {} stop_loss {} bid {}",
+            LOG_, param.pos, param.px_enter, px_low, param.stop_loss, bid);
         order_handler_->smart_market_order(exch_time_, -param.pos);
         param.px_exit = bid;
         param.stop_loss = NAN; //avoid stop_loss again after open
@@ -103,10 +95,8 @@ void regression_t::daily_plain_md_logic()
 
     if (nano_in_day(exch_time_) >= nano_in_day(param.exec_time) && trading_hours_.is_day_session(exch_time_))
     {
-        PLOUTUS_LOGW("{} [DAILY_PLAIN] md_time {} {} {}",
-                       LOG_, nano_to_string(exch_time_),
-                       nano_to_string(nano_in_day(exch_time_)),
-                       nano_to_string(nano_in_day(param.exec_time)));
+        PLOUTUS_LOGW("{} [DAILY_PLAIN] md_time {} {} {}", LOG_, nano_to_string(exch_time_),
+            nano_to_string(nano_in_day(exch_time_)), nano_to_string(nano_in_day(param.exec_time)));
         daily_plain_trading_logic();
         param.done = true;
         print_param(param);
@@ -140,11 +130,9 @@ void regression_t::daily_plain_trading_logic()
     {
         trade_qty = -param.pos;
     }
-    PLOUTUS_LOGW("{} [DAILY_PLAIN] after_calc_score "
-                   "pos {} score {} bid {} ask {} "
-                   "capital {} multiplier {} fund_bias {} trade_qty {}",
-                   LOG_, param.pos, param.score, bid, ask,
-                   param.capital, symbol_.multiplier, param.fund_bias, trade_qty);
+    PLOUTUS_LOGW("{} [DAILY_PLAIN] after_calc_score pos {} score {} bid {} ask {} "
+        "capital {} multiplier {} fund_bias {} trade_qty {}",
+        LOG_, param.pos, param.score, bid, ask, param.capital, symbol_.multiplier, param.fund_bias, trade_qty);
     
     if (trade_qty != 0)
     {
@@ -155,9 +143,8 @@ void regression_t::daily_plain_trading_logic()
     // summary
     //date symbol contract fund_bias strategy_file pos px_enter stop_price initial_cap
     PLOUTUS_LOGW("{} [SUMMARY] {} {} {} {} {} {} {} {} {} {}",
-                   LOG_, stat_.tradingday, symbol_.symbol, symbol_.contract,
-                   param.fund_bias, stat_.strategy_name, param.pos+trade_qty,
-                   param.px_enter, param.px_exit, param.capital, param.score);
+        LOG_, stat_.tradingday, symbol_.symbol, symbol_.contract, param.fund_bias, 
+        stat_.strategy_name, param.pos+trade_qty, param.px_enter, param.px_exit, param.capital, param.score);
 }
 
 /** 从 md 字段计算 ma5_ratio、volume_ratio、bar，合成 param.score。 */
@@ -177,13 +164,9 @@ void regression_t::daily_plain_calc_score()
     double ma5_ratio1 = last_px/param.ma5 -1;
     double ma5_ratio = (ma5_ratio1 > 0 ? -std::log(ma5_ratio1)/10 : std::log(-ma5_ratio1)/10);
 
-    PLOUTUS_LOGW("{} [DAILY_PLAIN] before_calc_score "
-                   "last_px {} volume {} volume_prev1 {} volume_prev2 {} "
-                   "ma5 {} ma5_ratio1 {} ma5_ratio {} "
-                   "ma_ratio {} mr_ratio {} px_open {} px_high {} px_low {}",
-                   LOG_, last_px, volume, param.volume_prev1, param.volume_prev2,
-                   param.ma5, ma5_ratio1, ma5_ratio,
-                   param.ma_ratio, param.mr_ratio, px_open, px_high, px_low);
+    PLOUTUS_LOGW("{} [DAILY_PLAIN] before_calc_score last_px {} volume {} volume_prev1 {} volume_prev2 {} "
+        "ma5 {} ma5_ratio1 {} ma5_ratio {} ma_ratio {} mr_ratio {} px_open {} px_high {} px_low {}",
+        LOG_, last_px, volume, param.volume_prev1, param.volume_prev2, param.ma5, ma5_ratio1, ma5_ratio, param.ma_ratio, param.mr_ratio, px_open, px_high, px_low);
     
     if (std::abs(ma5_ratio) < param.ma_ratio)
     {
@@ -195,7 +178,7 @@ void regression_t::daily_plain_calc_score()
     //df_symbol['volume_ratio']=df_symbol['volume_ratio1']+df_symbol['volume_ratio2']
     double volume_ratio1 = (double)volume/(double)param.volume_prev1 - 1;
     double volume_ratio2 = ((double)param.volume_prev1 / (double)param.volume_prev2 -1) * 0.8;
-    if ((volume_ratio1+volume_ratio2) < param.volume_ratio)
+    if ((volume_ratio1 + volume_ratio2) < param.volume_ratio)
     {
         param.volume_ratio = volume_ratio1+volume_ratio2;
     }
@@ -228,11 +211,8 @@ void regression_t::daily_plain_calc_score()
     {
         param.score = ma5_ratio - param.volume_ratio + bar;
     }
-    PLOUTUS_LOGW("{} [DAILY_PLAIN] after_calc_score "
-                   "volume_ratio1 {} volume_ratio2 {} volume_ratio {} "
-                   "ma5_ratio1 {} ma5_ratio {} bar {} score {}",
-                   LOG_, volume_ratio1, volume_ratio2, param.volume_ratio,
-                   ma5_ratio1, ma5_ratio, bar, param.score);
+    PLOUTUS_LOGW("{} [DAILY_PLAIN] after_calc_score volume_ratio1 {} volume_ratio2 {} volume_ratio {} ma5_ratio1 {} ma5_ratio {} bar {} score {}",
+        LOG_, volume_ratio1, volume_ratio2, param.volume_ratio, ma5_ratio1, ma5_ratio, bar, param.score);
 }
 
 /** ORD_STS：更新 param.pos / px_enter / px_exit（日频状态持久化用）。 */

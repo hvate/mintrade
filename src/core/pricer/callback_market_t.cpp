@@ -12,11 +12,11 @@
 using namespace ploutus::pricer;
 using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
-using ploutus::protobuf::subscription_t;
-using ploutus::protobuf::subscription_result_t;
-using ploutus::protobuf::unsubscription_t;
-using ploutus::protobuf::unsubscription_result_t;
 using ploutus::protobuf::market_data_t;
+using ploutus::protobuf::subscription_t;
+using ploutus::protobuf::unsubscription_t;
+using ploutus::protobuf::subscription_result_t;
+using ploutus::protobuf::unsubscription_result_t;
 
 callback_market_t::callback_market_t(std::shared_ptr<sender_i> market, void (*callback)(uint32_t, const char*, size_t))
     : market_(market), callback_(callback)

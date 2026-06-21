@@ -28,7 +28,7 @@ namespace ploutus
                      * @param keep_extra  SHIFT 时为 1
                      * @param seconds     len 秒
                      * @param ticksize    (ask-bid)/ticksize 归一化
-                     */
+                    */
                     bo_t(post_func_t post, size_t keep_extra, int64_t seconds, double ticksize);
 
                     /** 有效 md：价差 tick 数写入 datum_。 */

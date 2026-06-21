@@ -134,19 +134,16 @@ void regression_t::swing_trading_logic()
         order_handler_->smart_market_order(md_time, -curr_pos);
         param.trailing_px = NAN;
     }
-    PLOUTUS_LOGD("{} [trading_logic] md_time {} "
-                      "bigsig_value {} bigsig_time {} bigsig_px {} bid {} ask {} "
-                      "max_size {} curr_pos {} theo_u {} "
-                      "trailing_px {} stop_loss {}  take_profit {} "
-                      "buy_limit {} sell_limit {} "
-                      "allow_buy {} allow_short {} allow_cover {} allow_sell {}",
-                      LOG_, nano_to_string(md_time),
-                      bigsig.bigsig_value, nano_to_string(bigsig.bigsig_time),
-                      bigsig.bigsig_px, bid, ask,
-                      max_size, curr_pos, theo_u_pnl,
-                      param.trailing_px, param.stop_loss, take_profit,
-                      buy_limit, sell_limit,
-                      allow_buy, allow_short, allow_cover, allow_sell);
+    PLOUTUS_LOGD("{} [trading_logic] md_time {} bigsig_value {} bigsig_time {} bigsig_px {} bid {} ask {} "
+        "max_size {} curr_pos {} theo_u {} trailing_px {} stop_loss {}  take_profit {} "
+        "buy_limit {} sell_limit {} allow_buy {} allow_short {} allow_cover {} allow_sell {}",
+        LOG_, nano_to_string(md_time),
+        bigsig.bigsig_value, nano_to_string(bigsig.bigsig_time),
+        bigsig.bigsig_px, bid, ask,
+        max_size, curr_pos, theo_u_pnl,
+        param.trailing_px, param.stop_loss, take_profit,
+        buy_limit, sell_limit,
+        allow_buy, allow_short, allow_cover, allow_sell);
 }
 
 void regression_t::swing_result_logic(int64_t filled_volume, double filled_price)

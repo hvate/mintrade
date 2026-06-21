@@ -13,12 +13,13 @@
 
 template <typename T>
 struct fmt::formatter<T, char, std::enable_if_t<std::is_enum_v<T>, void>>
-    : fmt::formatter<std::underlying_type_t<T>, char> {
+    : fmt::formatter<std::underlying_type_t<T>, char> 
+{
     template <typename FormatContext>
     auto format(T val, FormatContext& ctx) const
     {
         return fmt::formatter<std::underlying_type_t<T>, char>::format(
-            static_cast<std::underlying_type_t<T>>(val), ctx);
+        static_cast<std::underlying_type_t<T>>(val), ctx);
     }
 };
 
@@ -28,88 +29,88 @@ namespace ploutus
     {
         class logger_t
         {
-        private:
-            static logger_t _logger;
-            std::shared_ptr<spdlog::logger> spd_;
-            std::shared_ptr<spdlog::logger> console_;
+            private:
+                static logger_t _logger;
+                std::shared_ptr<spdlog::logger> spd_;
+                std::shared_ptr<spdlog::logger> console_;
 
-        public:
-            enum class level_t
-            {
-                VERB,
-                INFO,
-                WARN,
-                ERRO,
-                NONE
-            };
+            public:
+                enum class level_t
+                {
+                    VERB,
+                    INFO,
+                    WARN,
+                    ERRO,
+                    NONE
+                };
 
-        private:
-            logger_t();
+            private:
+                logger_t();
 
-        public:
-            static void reset(const std::string& file, level_t level);
-            static void print(const std::string& str, level_t level);
+            public:
+                static void reset(const std::string& file, level_t level);
+                static void print(const std::string& str, level_t level);
 
-            template <typename... Ts>
-            static void debug_impl(spdlog::source_loc loc, const Ts & ... paras)
-            {
-                _logger.spd_->log(loc, spdlog::level::debug, paras...);
-            }
+                template <typename... Ts>
+                static void debug_impl(spdlog::source_loc loc, const Ts & ... paras)
+                {
+                    _logger.spd_->log(loc, spdlog::level::debug, paras...);
+                }
 
-            template <typename... Ts>
-            static void info_impl(spdlog::source_loc loc, const Ts & ... paras)
-            {
-                _logger.spd_->log(loc, spdlog::level::info, paras...);
-            }
+                template <typename... Ts>
+                static void info_impl(spdlog::source_loc loc, const Ts & ... paras)
+                {
+                    _logger.spd_->log(loc, spdlog::level::info, paras...);
+                }
 
-            template <typename... Ts>
-            static void warn_impl(spdlog::source_loc loc, const Ts & ... paras)
-            {
-                _logger.spd_->log(loc, spdlog::level::warn, paras...);
-            }
+                template <typename... Ts>
+                static void warn_impl(spdlog::source_loc loc, const Ts & ... paras)
+                {
+                    _logger.spd_->log(loc, spdlog::level::warn, paras...);
+                }
 
-            template <typename... Ts>
-            static void erro_impl(spdlog::source_loc loc, const Ts & ... paras)
-            {
-                _logger.spd_->log(loc, spdlog::level::err, paras...);
-            }
+                template <typename... Ts>
+                static void erro_impl(spdlog::source_loc loc, const Ts & ... paras)
+                {
+                    _logger.spd_->log(loc, spdlog::level::err, paras...);
+                }
 
-            template <typename... Ts>
-            static void console_impl(spdlog::source_loc loc, const Ts & ... paras)
-            {
-                info_impl(loc, paras...);
-                _logger.console_->log(loc, spdlog::level::warn, paras...);
-            }
+                template <typename... Ts>
+                static void console_impl(spdlog::source_loc loc, const Ts & ... paras)
+                {
+                    info_impl(loc, paras...);
+                    _logger.console_->log(loc, spdlog::level::warn, paras...);
+                }
 
-            template <typename... Ts>
-            static void debug_at(const char* file, int line, const char* func, const Ts & ... paras)
-            {
-                debug_impl(spdlog::source_loc{file, line, func}, paras...);
-            }
+                template <typename... Ts>
+                static void debug_at(const char* file, int line, const char* func, const Ts & ... paras)
+                {
+                    debug_impl(spdlog::source_loc{file, line, func}, paras...);
+                }
 
-            template <typename... Ts>
-            static void info_at(const char* file, int line, const char* func, const Ts & ... paras)
-            {
-                info_impl(spdlog::source_loc{file, line, func}, paras...);
-            }
+                template <typename... Ts>
+                static void info_at(const char* file, int line, const char* func, const Ts & ... paras)
+                {
+                    info_impl(spdlog::source_loc{file, line, func}, paras...);
+                }
 
-            template <typename... Ts>
-            static void warn_at(const char* file, int line, const char* func, const Ts & ... paras)
-            {
-                warn_impl(spdlog::source_loc{file, line, func}, paras...);
-            }
+                template <typename... Ts>
+                static void warn_at(const char* file, int line, const char* func, const Ts & ... paras)
+                {
+                    warn_impl(spdlog::source_loc{file, line, func}, paras...);
+                }
 
-            template <typename... Ts>
-            static void erro_at(const char* file, int line, const char* func, const Ts & ... paras)
-            {
-                erro_impl(spdlog::source_loc{file, line, func}, paras...);
-            }
+                template <typename... Ts>
+                static void erro_at(const char* file, int line, const char* func, const Ts & ... paras)
+                {
+                    erro_impl(spdlog::source_loc{file, line, func}, paras...);
+                }
 
-            template <typename... Ts>
-            static void console_at(const char* file, int line, const char* func, const Ts & ... paras)
-            {
-                console_impl(spdlog::source_loc{file, line, func}, paras...);
-            }
+                template <typename... Ts>
+                static void console_at(const char* file, int line, const char* func, const Ts & ... paras)
+                {
+                    console_impl(spdlog::source_loc{file, line, func}, paras...);
+                }
         };
     }
 }

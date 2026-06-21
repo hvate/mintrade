@@ -19,8 +19,8 @@ namespace ploutus
         namespace algorithm
         {
             /**
-             * Weighted Deviation：价格相对量加权 mid 的偏离，经 post（SELF/SHIFT/AVG）输出。
-             */
+            * Weighted Deviation：价格相对量加权 mid 的偏离，经 post（SELF/SHIFT/AVG）输出。
+            */
             class wd_t : public algorithm_i
             {
                 public:
@@ -29,7 +29,7 @@ namespace ploutus
                      * @param post        mode 后处理（SELF/SHIFT/AVG）
                      * @param keep_extra  SHIFT 时为 1
                      * @param seconds     len 秒
-                     */
+                    */
                     wd_t(field_func_t field_func, post_func_t post, size_t keep_extra, uint64_t seconds);
 
                     /** 有效 md：价格相对量加权 mid 的偏离经 post 写入 datum_。 */
@@ -49,7 +49,7 @@ namespace ploutus
                     post_func_t post_;         // mode 后处理（SELF/SHIFT/AVG）
                     datum_t<> datum_;          // 量加权 mid 偏离样本窗口
             };
-	    }
+        	    }
     }
 }
 

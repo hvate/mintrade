@@ -17,55 +17,55 @@ namespace ploutus
     {
         class serializable_i
         {
-        private:
-            template <typename S>
-            static S & _calc_ref(S & s)
-            {
-                static_assert(std::is_base_of<serializer_i, S>::value || std::is_base_of<deserializer_i, S>::value, "Must be a serializer or desializer");
-                return s;
-            }
+            private:
+                template <typename S>
+                static S & _calc_ref(S & s)
+                {
+                    static_assert(std::is_base_of<serializer_i, S>::value || std::is_base_of<deserializer_i, S>::value, "Must be a serializer or desializer");
+                    return s;
+                }
 
-            template <typename S>
-            static S & _calc_ref(std::shared_ptr<S> & s)
-            {
-                return _calc_ref(*s);
-            }
+                template <typename S>
+                static S & _calc_ref(std::shared_ptr<S> & s)
+                {
+                    return _calc_ref(*s);
+                }
 
-        public:
-            virtual ~serializable_i() { }
-            template <typename S>
-            S & serialize(S & s) const
-            {
-                do_serialize(_calc_ref(s));
-                return s;
-            }
+            public:
+                virtual ~serializable_i() { }
+                template <typename S>
+                S & serialize(S & s) const
+                {
+                    do_serialize(_calc_ref(s));
+                    return s;
+                }
 
-            template <typename D>
-            D & deserialize(D & d)
-            {
-                do_deserialize(_calc_ref(d));
-                return d;
-            }
+                template <typename D>
+                D & deserialize(D & d)
+                {
+                    do_deserialize(_calc_ref(d));
+                    return d;
+                }
 
-            template <typename S>
-            S & emit(S & s) const
-            {
-                do_emit(_calc_ref(s));
-                return s;
-            }
+                template <typename S>
+                S & emit(S & s) const
+                {
+                    do_emit(_calc_ref(s));
+                    return s;
+                }
 
-            template <typename D>
-            D & absorb(D & d)
-            {
-                do_absorb(_calc_ref(d));
-                return d;
-            }
+                template <typename D>
+                D & absorb(D & d)
+                {
+                    do_absorb(_calc_ref(d));
+                    return d;
+                }
 
-        private:
-            virtual void do_serialize(serializer_i & s) const;
-            virtual void do_deserialize(deserializer_i & d);
-            virtual void do_emit(serializer_i & s) const = 0;
-            virtual void do_absorb(deserializer_i & d) = 0;
+            private:
+                virtual void do_serialize(serializer_i & s) const;
+                virtual void do_deserialize(deserializer_i & d);
+                virtual void do_emit(serializer_i & s) const = 0;
+                virtual void do_absorb(deserializer_i & d) = 0;
         };
     }
 }

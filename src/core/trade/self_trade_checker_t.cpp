@@ -132,7 +132,7 @@ class self_trade_checker_t::impl_t
         {
             if (!success)
             {
-                auto & checker = get_checker(order.contract());
+                auto& checker = get_checker(order.contract());
                 if (order.time_condition() == place_order_t::GFD)
                 {
                     checker.remove(order.price(), order.volume());
@@ -145,7 +145,7 @@ class self_trade_checker_t::impl_t
         {
             if (result.done() && result.time_condition() == place_order_t::GFD)
             {
-                auto & checker = get_checker(result.contract());
+                auto& checker = get_checker(result.contract());
                 checker.remove(result.target_px(), result.target_vo());
             }
         }

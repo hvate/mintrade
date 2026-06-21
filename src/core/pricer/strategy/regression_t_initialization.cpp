@@ -230,16 +230,16 @@ static inline void init_trading_hours(const std::string& strategy, trading_hours
 void regression_t::init(const std::string& strategy_name, const std::string& tradingday)
 {
     PLOUTUS_LOGI("[Strategy]: Initializing strategy {}", strategy_name);
-    stat_.strategy_name = strategy_name;
-    stat_.tradingday = tradingday;
-    LOG_ = "[Strategy " + strategy_name + "]";
     stat_.count = 0L;
+    stat_.tradingday = tradingday;
+    stat_.strategy_name = strategy_name;
+    LOG_ = "[Strategy " + strategy_name + "]";
 
     // 须在 init_trade_symbol 之前：后者可能更新 trading_status
-    stat_.trading_status = regression_stat_t::INIT;
-    stat_.mkt_status = strategy_parser_t::has_param(strategy_name, "has_max_min") ? regression_stat_t::NORMAL : regression_stat_t::NO_MAX_MIN;
-    stat_.time_status = regression_stat_t::BEFORE_OPEN;
     stat_.market_ready = false;
+    stat_.trading_status = regression_stat_t::INIT;
+    stat_.time_status = regression_stat_t::BEFORE_OPEN;
+    stat_.mkt_status = strategy_parser_t::has_param(strategy_name, "has_max_min") ? regression_stat_t::NORMAL : regression_stat_t::NO_MAX_MIN;
 
     /*
     init_trade_symbol(strategy_name, symbol_);

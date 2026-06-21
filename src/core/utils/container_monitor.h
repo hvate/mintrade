@@ -19,52 +19,52 @@ namespace ploutus
         template <typename container_T>
         class container_monitor
         {
-        public:
-            typedef typename container_T::value_type value_type;
-            typedef typename container_T::size_type size_type;
-            typedef const value_type& param_value_type;
+            public:
+                typedef typename container_T::value_type value_type;
+                typedef typename container_T::size_type size_type;
+                typedef const value_type& param_value_type;
 
-        public:
-            template <typename ...arg_Ts>
-            container_monitor(arg_Ts... paras) 
+            public:
+                template <typename ...arg_Ts>
+                container_monitor(arg_Ts... paras) 
                 : container_(paras...)
-            {
-            }
-
-            void push_front(param_value_type v)
-            {
                 {
-                    std::unique_lock<std::mutex> lock(m_);
-                    while (container_.full())
-                    {
-                        notfull_c_.wait(lock);
-                    }
-                    container_.push_front(v);
                 }
-                notempty_c_.notify_one();
-            }
 
-            value_type pop_front(void)
-            {
-                value_type v{};
+                void push_front(param_value_type v)
                 {
-                    std::unique_lock<std::mutex> lock(m_);
-                    while (container_.empty())
                     {
-                        notempty_c_.wait(lock);
+                        std::unique_lock<std::mutex> lock(m_);
+                        while (container_.full())
+                        {
+                            notfull_c_.wait(lock);
+                        }
+                        container_.push_front(v);
                     }
-                    v = container_.front();
-                    container_.pop_front();
+                    notempty_c_.notify_one();
                 }
-                notfull_c_.notify_one();
-                return v;
-            }
 
-        private:
-            std::mutex m_;
-            std::condition_variable notfull_c_;
-            std::condition_variable notempty_c_;
-            container_T container_;
+                value_type pop_front(void)
+                {
+                    value_type v{};
+                    {
+                        std::unique_lock<std::mutex> lock(m_);
+                        while (container_.empty())
+                        {
+                            notempty_c_.wait(lock);
+                        }
+                        v = container_.front();
+                        container_.pop_front();
+                    }
+                    notfull_c_.notify_one();
+                    return v;
+                }
+
+            private:
+                std::mutex m_;
+                std::condition_variable notfull_c_;
+                std::condition_variable notempty_c_;
+                container_T container_;
         };
     }
 }

@@ -25,30 +25,30 @@ namespace ploutus
     {
         class storage_t
         {
-        public:
-            storage_t(const boost::filesystem::path& path)
+            public:
+                storage_t(const boost::filesystem::path& path)
                 : ofs_(path.string(), os::ofstream::app | os::ofstream::binary)
-            {
-            }
+                {
+                }
 
-            ~storage_t() { }
+                ~storage_t() { }
 
-            template<typename T>
-            void append(const T& update)
-            {
-                std::string data;
-                update.SerializeToString(&data);
-                uint32_t size = data.size();
-                ploutus::endian::native_to_little_inplace(size);
-                std::lock_guard<std::mutex> lock(mutex_);
-                ofs_.write((char*)&size, sizeof(size));
-                ofs_.write(data.c_str(), data.size());
-                ofs_.flush();
-            }
+                template<typename T>
+                void append(const T& update)
+                {
+                    std::string data;
+                    update.SerializeToString(&data);
+                    uint32_t size = data.size();
+                    ploutus::endian::native_to_little_inplace(size);
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    ofs_.write((char*)&size, sizeof(size));
+                    ofs_.write(data.c_str(), data.size());
+                    ofs_.flush();
+                }
 
-        private:
-            os::ofstream ofs_;
-            std::mutex mutex_;
+            private:
+                os::ofstream ofs_;
+                std::mutex mutex_;
         };
     }
 }

@@ -19,15 +19,15 @@ namespace ploutus
         namespace algorithm
         {
             /**
-             * Delta Volume：短窗 volume 增量 / 长窗（3×len）volume 增量。
-             * is_ready 以长窗 datum2_ 为准；分母为 0 返回 NAN。
-             */
+            * Delta Volume：短窗 volume 增量 / 长窗（3×len）volume 增量。
+            * is_ready 以长窗 datum2_ 为准；分母为 0 返回 NAN。
+            */
             class dv_t final : public algorithm_i
             {
                 public:
                     /**
                      * @param seconds 短窗 len；datum2_ 为 3×seconds 长窗。
-                     */
+                    */
                     dv_t(int64_t seconds);
 
                     /** 有效 md：累计 volume 写入双窗口。 */
@@ -41,7 +41,7 @@ namespace ploutus
 
                     /**
                      * 短窗 volume 增量 / 长窗 volume 增量；长窗增量为 0 时返回 NAN。
-                     */
+                    */
                     virtual double get_val() override;
 
                 private:

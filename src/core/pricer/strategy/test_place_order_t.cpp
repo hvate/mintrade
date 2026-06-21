@@ -13,21 +13,18 @@
 #include "ploutus/utils/signal_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
 
-
 using namespace ploutus::pricer::strategy;
 
 using ploutus::i::sender_i;
-using ploutus::time::calendar_time_t;
-
 using ploutus::protobuf::msg_t;
+using ploutus::time::calendar_time_t;
+using ploutus::utils::symbol_parser_t;
 using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::utils::strategy_parser_t;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::subscription_result_t;
-
-using ploutus::utils::symbol_parser_t;
-using ploutus::utils::strategy_parser_t;
 
 static const char * const _LOG = "[place_order_test]";
 

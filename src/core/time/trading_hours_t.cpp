@@ -18,7 +18,7 @@ static const char * const _LOG = "[TRADING_HOURS]: ";
 static inline bool is_day(const std::string& start_end)
 {
     auto start_hour = std::stoull(start_end.substr(0, start_end.find(":")));
-    return (start_hour>=9 && start_hour<15);
+    return (start_hour >= 9 && start_hour < 15);
 }
 
 trading_hours_t::trading_hours_t()
@@ -27,9 +27,10 @@ trading_hours_t::trading_hours_t()
 
 void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string& stime, const std::string& etime, std::vector<std::string> force_flat_time, uint64_t force_flat_seconds)
 {
+    current_time_ = 0L;
     trading_hours_.set_range(stime, etime);
     force_flat_nanos_ = force_flat_seconds * 1000000000;
-    current_time_ = 0L;
+
     for (std::string start_end : trading_hours)
     {
         if (is_day(start_end))
@@ -51,9 +52,9 @@ void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, 
 
 void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string& stime, const std::string& etime, uint64_t force_flat_seconds)
 {
+    current_time_ = 0L;
     trading_hours_.set_range(stime, etime);
     force_flat_nanos_ = force_flat_seconds * 1000000000;
-    current_time_ = 0L;
     
     for (std::string start_end : trading_hours)
     {
@@ -73,9 +74,9 @@ void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, 
 
 void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string& stime, const std::string& etime)
 {
-    trading_hours_.set_range(stime, etime);
-    force_flat_nanos_ = 0L;
     current_time_ = 0L;
+    force_flat_nanos_ = 0L;
+    trading_hours_.set_range(stime, etime);
     
     //no force close
     for (auto start_end : trading_hours)

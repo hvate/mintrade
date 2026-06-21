@@ -100,9 +100,9 @@ namespace ploutus
                     std::ostringstream oss;
                     std::string time = sizeof(data.UpdateTime) == 8 ? std::string(data.UpdateTime, data.UpdateTime + 8) : std::string(data.UpdateTime);
                     oss << time
-                        << '.'
-                        << std::setfill('0') << std::setw(3)
-                        << static_cast<uint16_t>(data.UpdateMillisec);
+                    << '.'
+                    << std::setfill('0') << std::setw(3)
+                    << static_cast<uint16_t>(data.UpdateMillisec);
                     return oss.str();
                 }
             };
@@ -212,413 +212,413 @@ namespace ploutus
             };
 
             template <
-                typename md_api_t,
-                typename md_spi_i,
-                typename md_loginreq_field_t,
-                typename md_loginrsp_field_t,
-                typename md_instr_field_t,
-                typename md_data_field_t,
-                typename md_rsp_field_t,
-                typename md_data_converter_t = to_market_data_t<md_data_field_t>>
+            typename md_api_t,
+            typename md_spi_i,
+            typename md_loginreq_field_t,
+            typename md_loginrsp_field_t,
+            typename md_instr_field_t,
+            typename md_data_field_t,
+            typename md_rsp_field_t,
+            typename md_data_converter_t = to_market_data_t<md_data_field_t>>
 
             class md_exchange_imp_t :
-                public md_spi_i,
-                public dist_thread_pool<std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>>>,
-                private md_monitor_t
+            public md_spi_i,
+            public dist_thread_pool<std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>>>,
+            private md_monitor_t
             {
-            private:
-                typedef std::function<md_api_t*()> create_phost_func_t;
-                typedef dist_thread_pool<std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>>> thread_pool_t;
+                private:
+                    typedef std::function<md_api_t*()> create_phost_func_t;
+                    typedef dist_thread_pool<std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>>> thread_pool_t;
 
-                static md_api_t* _create_phost()
-                {
-                    return md_api_t::CreateFtdcMdApi();
-                }
-
-            public:
-                virtual void OnRspSubMarketData(md_instr_field_t* pSpecificInstrument, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
-                {
-                    PLOUTUS_LOGI("On submarketdate isLast {} requestID {}", bIsLast, nRequestID);
-                    std::unique_lock<std::recursive_mutex> lock(mutex_);
-                    if (!pSpecificInstrument)
+                    static md_api_t* _create_phost()
                     {
-                        if (pRspInfo && pRspInfo->ErrorID != 0)
-                        {
-                            subscription_result_t sub_result;
-                            sub_result.set_is_accept(false);
-                            msg_t msg = { msg_t::ACK_MKT, &sub_result };
+                        return md_api_t::CreateFtdcMdApi();
+                    }
 
-                            for (auto it = subscribing_.begin(); it != subscribing_.end(); )
+                public:
+                    virtual void OnRspSubMarketData(md_instr_field_t* pSpecificInstrument, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
+                    {
+                        PLOUTUS_LOGI("On submarketdate isLast {} requestID {}", bIsLast, nRequestID);
+                        std::unique_lock<std::recursive_mutex> lock(mutex_);
+                        if (!pSpecificInstrument)
+                        {
+                            if (pRspInfo && pRspInfo->ErrorID != 0)
                             {
-                                sub_result.set_name(it->first);
-                                it->second->recv(msg);
-                                it = subscribing_.erase(it);
-                            }
-                            PLOUTUS_LOGE("OnRspSubMarketData: null instrument, fail all pending (ErrorID={} {})",
+                                subscription_result_t sub_result;
+                                sub_result.set_is_accept(false);
+                                msg_t msg = { msg_t::ACK_MKT, &sub_result };
+
+                                for (auto it = subscribing_.begin(); it != subscribing_.end(); )
+                                {
+                                    sub_result.set_name(it->first);
+                                    it->second->recv(msg);
+                                    it = subscribing_.erase(it);
+                                }
+                                PLOUTUS_LOGE("OnRspSubMarketData: null instrument, fail all pending (ErrorID={} {})",
                                 pRspInfo ? pRspInfo->ErrorID : -1,
                                 pRspInfo ? pRspInfo->ErrorMsg : "");
+                            }
+                            else
+                            {
+                                PLOUTUS_LOGW("OnRspSubMarketData: null instrument, requestID={}", nRequestID);
+                            }
+                            return;
                         }
-                        else
-                        {
-                            PLOUTUS_LOGW("OnRspSubMarketData: null instrument, requestID={}", nRequestID);
-                        }
-                        return;
-                    }
                     
-                    subscription_result_t sub_result;
-                    sub_result.set_name(pSpecificInstrument->InstrumentID);
-                    sub_result.set_is_accept(true);
-                    msg_t msg = { msg_t::ACK_MKT, &sub_result };
-                    auto range = subscribing_.equal_range(pSpecificInstrument->InstrumentID);
-
-                    if (pRspInfo && pRspInfo->ErrorID != 0)
-                    {
-                        PLOUTUS_LOGE("Subscription of {} failed: Error Code - {} Error Message - {}",
-                                       pSpecificInstrument->InstrumentID,
-                                       pRspInfo->ErrorID,
-                                       pRspInfo->ErrorMsg);
-                        sub_result.set_is_accept(false);
-                        for (auto it = range.first; it != range.second; ++it)
-                        {
-                            it->second->recv(msg);
-                        }
-                    }
-                    else
-                    {
-                        if (range.first != range.second)
-                        {
-                            subscribed_.insert(range.first->first);
-                            PLOUTUS_LOGI("Subscription of {} succeeded", pSpecificInstrument->InstrumentID);
-                        }
-                        else
-                        {
-                            PLOUTUS_LOGW("Subscription of {} duplicated and discarded", pSpecificInstrument->InstrumentID);
-                        }
-
-                        for (auto it = range.first; it != range.second; ++it)
-                        {
-                            it->second->recv(msg);
-                            register_receptor(it->first, it->second);
-                        }
-                    }
-                    subscribing_.erase(range.first, range.second);
-                }
-
-                virtual void OnRtnDepthMarketData(md_data_field_t* pDepthMarketData) override final
-                {
-                    if (!pDepthMarketData)
-                    {
-                        PLOUTUS_LOGW("OnRtnDepthMarketData: null pDepthMarketData");
-                        return;
-                    }
-
-                    auto now = calendar_time_t::local_time().nano_since_epoch();
-                    raw_data_process(*pDepthMarketData);
-                    for (auto receptor: find_receptors(pDepthMarketData->InstrumentID))
-                    {
-                        thread_pool_t::notify_task(std::make_pair(std::make_pair(*pDepthMarketData, now), receptor));
-                    }
-                }
-                
-                virtual void handle_task(std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>> context) override final
-                {
-                    auto& receptor = context.second;
-                    auto& raw = context.first.first;
-                    auto& now = context.first.second;
-
-                    static md_data_converter_t converter;
-                    static thread_local market_data_t market_data;
-
-                    converter(market_data, raw, now);
-
-                    msg_t msg = { msg_t::PUB_MKT, &market_data };
-                    receptor->recv(msg);
-                }
-
-                virtual void OnFrontConnected() override final
-                {
-                    pthread_setaffinity_np(pthread_self(), sizeof(host_cpus_), &host_cpus_);
-                    PLOUTUS_LOGI("Server is connected - login (broker & user): {} & {}", login_.BrokerID, login_.UserID);
-                    phost_->ReqUserLogin(&login_, 0);
-                }
-                
-                virtual void OnRspUserLogin(md_loginrsp_field_t* pRspUserLogin, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
-                {
-                    std::unique_lock<std::recursive_mutex> lock(mutex_);
-                    const bool ok = (pRspInfo) && (pRspInfo->ErrorID == 0);
-                    cmd_success_.store(ok);
-                    login_finished_.store(true);
-
-                    if (!ok)
-                    {
-                        PLOUTUS_LOGE("Loggin Failed: Error Code - {} Error Message - {}", 
-                            pRspInfo ? pRspInfo->ErrorID : -1, 
-                            pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
-                    }
-                    cmd_cv_.notify_all();
-                }
-
-                md_exchange_imp_t(
-                    const std::string& ip,
-                    const std::string& broker,
-                    const std::string& user,
-                    const std::string& password,
-                    const size_t& threads = 0,
-                    std::vector<uint32_t> host_affinity = {},
-                    std::vector<uint32_t> worker_affinity = {},
-                    create_phost_func_t create_phost_func = &_create_phost)
-                    : ip_(ip),
-                      cmd_success_(false),
-                      login_finished_(false),
-                      subscribe_thread_running_(false)
-                {
-                    host_cpus_ = do_get_host_cpu_set(host_affinity);
-                    auto worker_cpus = do_get_worker_cpu_set(worker_affinity);
-
-                    strcpy_s(login_.UserID, user.c_str());
-                    strcpy_s(login_.BrokerID, broker.c_str());
-                    strcpy_s(login_.Password, password.c_str());
-
-                    phost_ = create_phost_func();
-                    phost_->RegisterSpi(this);
-                    PLOUTUS_LOGI("Connect to MD server: {}", ip_.c_str());
-                    phost_->RegisterFront(const_cast<char *>(ip_.c_str()));
-                    cmd_success_ = false;
-                    phost_->Init();
-
-                    std::unique_lock<std::recursive_mutex> lock(mutex_);
-                    if (!cmd_cv_.wait_for(lock, std::chrono::seconds(30), [this] { return login_finished_.load(); }))
-                    {
-                        if (phost_) 
-                        {
-                            phost_->Release();
-                            phost_ = nullptr;
-                        }
-                        throw std::runtime_error("md_exchange_imp_t: login timeout");
-                    }
-
-                    if (!cmd_success_.load())
-                    {
-                        PLOUTUS_LOGE("MD login failed");
-                        if (phost_) {
-                            phost_->Release();
-                            phost_ = nullptr;
-                        }
-                        throw std::runtime_error("md_exchange_imp_t: login failed");
-                    }
-                    
-                    // login success 
-                    subscribe_thread_running_ = true;
-                    subscribe_thread_= std::thread(&md_exchange_imp_t::do_subscribe_thread, this);
-
-                    for (size_t i = 0; i < (threads ? threads : std::thread::hardware_concurrency()); ++i)
-                    {
-                        thread_pool_t::spawn(&worker_cpus);
-                    }
-                }
-
-                ~md_exchange_imp_t()
-                {
-                    subscribe_thread_running_ = false;
-                    cmd_cv_.notify_all();
-                    subscribe_thread_.join();
-                    if (phost_) {
-                        phost_->Release();
-                    }
-                    thread_pool_t::kill_all();
-                }
-
-                void send(const msg_t& msg, const std::shared_ptr<receptor_i>& recptor)
-                {
-                    if (msg.type == msg_t::SUB_MKT)
-                    {
-                        subscribe(*static_cast<const subscription_t*>(msg.buf), recptor);
-                    }
-                    else if (msg.type == msg_t::UNS_MKT)
-                    {
-                        unsubscribe(*static_cast<const unsubscription_t*>(msg.buf), recptor);
-                    }
-                    else
-                    {
-                        PLOUTUS_LOGE("Unknow type: {}", msg.type);
-                    }
-                }
-
-            private:
-                virtual void raw_data_process(md_data_field_t& raw)
-                {
-                    // debug
-                }
-
-                void subscribe(const subscription_t& subscription, const std::shared_ptr<receptor_i>& recptor)
-                {
-                    const std::string& instrmt = subscription.name();
-                    PLOUTUS_LOGD("[md_exchange_imp] subscribe contract {}", instrmt);
-
-                    std::unique_lock<std::recursive_mutex> lock(mutex_);
-                    if (subscribed_.find(instrmt) != subscribed_.end())
-                    {
                         subscription_result_t sub_result;
-                        sub_result.set_name(instrmt);
+                        sub_result.set_name(pSpecificInstrument->InstrumentID);
                         sub_result.set_is_accept(true);
                         msg_t msg = { msg_t::ACK_MKT, &sub_result };
-                        recptor->recv(msg);
-                        register_receptor(instrmt, recptor);
-                        return;
-                    }
+                        auto range = subscribing_.equal_range(pSpecificInstrument->InstrumentID);
 
-                    if (subscribing_.find(instrmt) != subscribing_.end())
-                    {
-                        subscribing_.insert(std::make_pair(instrmt, recptor));
-                        return;
-                    }
-                    to_subscribe_.insert(std::make_pair(instrmt, recptor));
-
-                    if (to_subscribe_.size() >= 30)
-                    {
-                        cmd_cv_.notify_one();
-                    }
-                }
-
-                void unsubscribe(const unsubscription_t&, const std::shared_ptr<receptor_i>& recptor)
-                {
-                    bool complete = true;
-                    std::unique_lock<std::recursive_mutex> lock(mutex_);
-                    std::set<std::string> unused_contracts;
-                    unregister_receptor(recptor, unused_contracts);
-                    for (auto it = subscribing_.begin(); it != subscribing_.end(); ++it)
-                    {
-                        if (it->second == recptor)
+                        if (pRspInfo && pRspInfo->ErrorID != 0)
                         {
-                            complete = false;
-                            PLOUTUS_LOGW("The receptor cannot not be fully unsubscribed because it is waiting for some subscription response");
-                        }
-                        unused_contracts.erase(it->first);
-                    }
-
-                    for (auto it = to_subscribe_.begin(); it != to_subscribe_.end(); ++it)
-                    {
-                        if (it->second == recptor)
-                        {
-                            it = to_subscribe_.erase(it);
-                            continue;
-                        }
-                        unused_contracts.erase(it->first);
-                    }
-
-                    if (!unused_contracts.empty())
-                    {
-                        for_each(unused_contracts.begin(), unused_contracts.end(), [this](const std::string& unused) { subscribed_.erase(unused);});
-                        size_t i = 0;
-                        std::unique_ptr<char *[]> raw_instrs(new char *[unused_contracts.size()]);
-                        for (auto& instr : unused_contracts)
-                        {
-                            PLOUTUS_LOGI("Send unsubscription of instrument: {}", instr.c_str());
-                            raw_instrs[i++] = const_cast<char *>(instr.c_str());
-                        }
-                        phost_->UnSubscribeMarketData(raw_instrs.get(), unused_contracts.size());
-                    }
-
-                    unsubscription_result_t result;
-                    result.set_is_complete(complete);
-                    msg_t msg = {msg_t::AKU_MKT, &result};
-                    recptor->recv(msg);
-                }
-
-                static cpu_set_t do_get_host_cpu_set(const std::vector<uint32_t> affinity)
-                {
-                    cpu_set_t cpus;
-                    CPU_ZERO(&cpus);
-                    if (affinity.empty())
-                    {
-                        pthread_getaffinity_np(pthread_self(), sizeof(cpus), &cpus);
-                        for(uint32_t cpu = 0; cpu < CPU_SETSIZE && CPU_COUNT(&cpus) > 1; ++cpu)
-                        {
-                            if (CPU_ISSET(cpu, &cpus))
+                            PLOUTUS_LOGE("Subscription of {} failed: Error Code - {} Error Message - {}",
+                            pSpecificInstrument->InstrumentID,
+                            pRspInfo->ErrorID,
+                            pRspInfo->ErrorMsg);
+                            sub_result.set_is_accept(false);
+                            for (auto it = range.first; it != range.second; ++it)
                             {
-                                CPU_ZERO(&cpus);
-                                CPU_SET(cpu, &cpus);
-                                break;
+                                it->second->recv(msg);
                             }
                         }
-                    }
-                    else
-                    {
-                        for (auto cpu: affinity)
+                        else
                         {
-                            CPU_SET(cpu, &cpus);
-                        }
-                    }
-                    return cpus;
-                }
-
-                static cpu_set_t do_get_worker_cpu_set(const std::vector<uint32_t> affinity)
-                {
-                    cpu_set_t cpus;
-                    CPU_ZERO(&cpus);
-                    if (affinity.empty())
-                    {
-                        pthread_getaffinity_np(pthread_self(), sizeof(cpus), &cpus);
-                        for(uint32_t cpu = 0; cpu < CPU_SETSIZE && CPU_COUNT(&cpus) > 1; ++cpu)
-                        {
-                            if (CPU_ISSET(cpu, &cpus))
+                            if (range.first != range.second)
                             {
-                                CPU_CLR(cpu, &cpus);
-                                break;
+                                subscribed_.insert(range.first->first);
+                                PLOUTUS_LOGI("Subscription of {} succeeded", pSpecificInstrument->InstrumentID);
+                            }
+                            else
+                            {
+                                PLOUTUS_LOGW("Subscription of {} duplicated and discarded", pSpecificInstrument->InstrumentID);
+                            }
+
+                            for (auto it = range.first; it != range.second; ++it)
+                            {
+                                it->second->recv(msg);
+                                register_receptor(it->first, it->second);
                             }
                         }
+                        subscribing_.erase(range.first, range.second);
                     }
-                    else
+
+                    virtual void OnRtnDepthMarketData(md_data_field_t* pDepthMarketData) override final
                     {
-                        for (auto cpu: affinity)
+                        if (!pDepthMarketData)
                         {
-                            CPU_SET(cpu, &cpus);
+                            PLOUTUS_LOGW("OnRtnDepthMarketData: null pDepthMarketData");
+                            return;
+                        }
+
+                        auto now = calendar_time_t::local_time().nano_since_epoch();
+                        raw_data_process(*pDepthMarketData);
+                        for (auto receptor: find_receptors(pDepthMarketData->InstrumentID))
+                        {
+                            thread_pool_t::notify_task(std::make_pair(std::make_pair(*pDepthMarketData, now), receptor));
                         }
                     }
-                    return cpus;
-                }
-
-                void do_subscribe_thread()
-                {
-                    while (subscribe_thread_running_ == true)
+                
+                    virtual void handle_task(std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>> context) override final
                     {
-                        using std::chrono::seconds;
+                        auto& receptor = context.second;
+                        auto& raw = context.first.first;
+                        auto& now = context.first.second;
+
+                        static md_data_converter_t converter;
+                        static thread_local market_data_t market_data;
+
+                        converter(market_data, raw, now);
+
+                        msg_t msg = { msg_t::PUB_MKT, &market_data };
+                        receptor->recv(msg);
+                    }
+
+                    virtual void OnFrontConnected() override final
+                    {
+                        pthread_setaffinity_np(pthread_self(), sizeof(host_cpus_), &host_cpus_);
+                        PLOUTUS_LOGI("Server is connected - login (broker & user): {} & {}", login_.BrokerID, login_.UserID);
+                        phost_->ReqUserLogin(&login_, 0);
+                    }
+                
+                    virtual void OnRspUserLogin(md_loginrsp_field_t* pRspUserLogin, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
+                    {
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
-                        cmd_cv_.wait_for(lock, seconds(1));
-                        while (to_subscribe_.size() > 0)
+                        const bool ok = (pRspInfo) && (pRspInfo->ErrorID == 0);
+                        cmd_success_.store(ok);
+                        login_finished_.store(true);
+
+                        if (!ok)
                         {
-                            size_t size = to_subscribe_.size() > 30 ? 30 : to_subscribe_.size();
-                            std::unique_ptr<char *[]> raw_instrs(new char *[size]);
-                            size_t i = 0;
-                            while (size > 0)
+                            PLOUTUS_LOGE("Loggin Failed: Error Code - {} Error Message - {}", 
+                            pRspInfo ? pRspInfo->ErrorID : -1, 
+                            pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
+                        }
+                        cmd_cv_.notify_all();
+                    }
+
+                    md_exchange_imp_t(
+                        const std::string& ip,
+                        const std::string& broker,
+                        const std::string& user,
+                        const std::string& password,
+                        const size_t& threads = 0,
+                        std::vector<uint32_t> host_affinity = {},
+                        std::vector<uint32_t> worker_affinity = {},
+                        create_phost_func_t create_phost_func = &_create_phost)
+                    : ip_(ip),
+                    cmd_success_(false),
+                    login_finished_(false),
+                    subscribe_thread_running_(false)
+                    {
+                        host_cpus_ = do_get_host_cpu_set(host_affinity);
+                        auto worker_cpus = do_get_worker_cpu_set(worker_affinity);
+
+                        strcpy_s(login_.UserID, user.c_str());
+                        strcpy_s(login_.BrokerID, broker.c_str());
+                        strcpy_s(login_.Password, password.c_str());
+
+                        phost_ = create_phost_func();
+                        phost_->RegisterSpi(this);
+                        PLOUTUS_LOGI("Connect to MD server: {}", ip_.c_str());
+                        phost_->RegisterFront(const_cast<char *>(ip_.c_str()));
+                        cmd_success_ = false;
+                        phost_->Init();
+
+                        std::unique_lock<std::recursive_mutex> lock(mutex_);
+                        if (!cmd_cv_.wait_for(lock, std::chrono::seconds(30), [this] { return login_finished_.load(); }))
+                        {
+                            if (phost_) 
                             {
-                                auto begin = to_subscribe_.begin();
-                                subscribing_.insert(*begin);
-                                raw_instrs[i++] = const_cast<char *>((begin->first).c_str());
-                                to_subscribe_.erase(begin);
-                                size--;
+                                phost_->Release();
+                                phost_ = nullptr;
                             }
-                            PLOUTUS_LOGI("Send subscription of instrument size: {}", i);
-                            phost_->SubscribeMarketData(raw_instrs.get(), i);
+                            throw std::runtime_error("md_exchange_imp_t: login timeout");
+                        }
+
+                        if (!cmd_success_.load())
+                        {
+                            PLOUTUS_LOGE("MD login failed");
+                            if (phost_) {
+                                phost_->Release();
+                                phost_ = nullptr;
+                            }
+                            throw std::runtime_error("md_exchange_imp_t: login failed");
+                        }
+                    
+                        // login success 
+                        subscribe_thread_running_ = true;
+                        subscribe_thread_= std::thread(&md_exchange_imp_t::do_subscribe_thread, this);
+
+                        for (size_t i = 0; i < (threads ? threads : std::thread::hardware_concurrency()); ++i)
+                        {
+                            thread_pool_t::spawn(&worker_cpus);
                         }
                     }
-                }
 
-            private:
-                md_api_t* phost_;                          // CTP Md API 实例
-                std::string ip_;                           // 前置地址（RegisterFront 生命周期）
-                md_loginreq_field_t login_;                // 登录请求字段缓存
-                std::recursive_mutex mutex_;
-                std::atomic<bool> cmd_success_;            // 同步 API 调用是否成功
-                std::atomic<bool> login_finished_;
-                std::condition_variable_any cmd_cv_;       // 等待 OnRsp* 回调唤醒
+                    ~md_exchange_imp_t()
+                    {
+                        subscribe_thread_running_ = false;
+                        cmd_cv_.notify_all();
+                        subscribe_thread_.join();
+                        if (phost_) {
+                            phost_->Release();
+                        }
+                        thread_pool_t::kill_all();
+                    }
 
-                cpu_set_t host_cpus_;                      // subscribe 线程 CPU 亲和
-                std::thread subscribe_thread_;             // 批量 SubscribeMarketData 后台线程
-                obj_pool<market_data_t> md_pool_;          // 行情对象池；OnRtnDepthMarketData 复用
-                std::set<std::string> subscribed_;         // 已成功订阅的合约集合
-                std::atomic<bool> subscribe_thread_running_;
-                std::multimap<std::string, std::shared_ptr<receptor_i>> to_subscribe_, subscribing_;  // 待订阅/订阅中 → receptor
+                    void send(const msg_t& msg, const std::shared_ptr<receptor_i>& recptor)
+                    {
+                        if (msg.type == msg_t::SUB_MKT)
+                        {
+                            subscribe(*static_cast<const subscription_t*>(msg.buf), recptor);
+                        }
+                        else if (msg.type == msg_t::UNS_MKT)
+                        {
+                            unsubscribe(*static_cast<const unsubscription_t*>(msg.buf), recptor);
+                        }
+                        else
+                        {
+                            PLOUTUS_LOGE("Unknow type: {}", msg.type);
+                        }
+                    }
+
+                private:
+                    virtual void raw_data_process(md_data_field_t& raw)
+                    {
+                        // debug
+                    }
+
+                    void subscribe(const subscription_t& subscription, const std::shared_ptr<receptor_i>& recptor)
+                    {
+                        const std::string& instrmt = subscription.name();
+                        PLOUTUS_LOGD("[md_exchange_imp] subscribe contract {}", instrmt);
+
+                        std::unique_lock<std::recursive_mutex> lock(mutex_);
+                        if (subscribed_.find(instrmt) != subscribed_.end())
+                        {
+                            subscription_result_t sub_result;
+                            sub_result.set_name(instrmt);
+                            sub_result.set_is_accept(true);
+                            msg_t msg = { msg_t::ACK_MKT, &sub_result };
+                            recptor->recv(msg);
+                            register_receptor(instrmt, recptor);
+                            return;
+                        }
+
+                        if (subscribing_.find(instrmt) != subscribing_.end())
+                        {
+                            subscribing_.insert(std::make_pair(instrmt, recptor));
+                            return;
+                        }
+                        to_subscribe_.insert(std::make_pair(instrmt, recptor));
+
+                        if (to_subscribe_.size() >= 30)
+                        {
+                            cmd_cv_.notify_one();
+                        }
+                    }
+
+                    void unsubscribe(const unsubscription_t&, const std::shared_ptr<receptor_i>& recptor)
+                    {
+                        bool complete = true;
+                        std::unique_lock<std::recursive_mutex> lock(mutex_);
+                        std::set<std::string> unused_contracts;
+                        unregister_receptor(recptor, unused_contracts);
+                        for (auto it = subscribing_.begin(); it != subscribing_.end(); ++it)
+                        {
+                            if (it->second == recptor)
+                            {
+                                complete = false;
+                                PLOUTUS_LOGW("The receptor cannot not be fully unsubscribed because it is waiting for some subscription response");
+                            }
+                            unused_contracts.erase(it->first);
+                        }
+
+                        for (auto it = to_subscribe_.begin(); it != to_subscribe_.end(); ++it)
+                        {
+                            if (it->second == recptor)
+                            {
+                                it = to_subscribe_.erase(it);
+                                continue;
+                            }
+                            unused_contracts.erase(it->first);
+                        }
+
+                        if (!unused_contracts.empty())
+                        {
+                            for_each(unused_contracts.begin(), unused_contracts.end(), [this](const std::string& unused) { subscribed_.erase(unused);});
+                            size_t i = 0;
+                            std::unique_ptr<char *[]> raw_instrs(new char *[unused_contracts.size()]);
+                            for (auto& instr : unused_contracts)
+                            {
+                                PLOUTUS_LOGI("Send unsubscription of instrument: {}", instr.c_str());
+                                raw_instrs[i++] = const_cast<char *>(instr.c_str());
+                            }
+                            phost_->UnSubscribeMarketData(raw_instrs.get(), unused_contracts.size());
+                        }
+
+                        unsubscription_result_t result;
+                        result.set_is_complete(complete);
+                        msg_t msg = {msg_t::AKU_MKT, &result};
+                        recptor->recv(msg);
+                    }
+
+                    static cpu_set_t do_get_host_cpu_set(const std::vector<uint32_t> affinity)
+                    {
+                        cpu_set_t cpus;
+                        CPU_ZERO(&cpus);
+                        if (affinity.empty())
+                        {
+                            pthread_getaffinity_np(pthread_self(), sizeof(cpus), &cpus);
+                            for(uint32_t cpu = 0; cpu < CPU_SETSIZE && CPU_COUNT(&cpus) > 1; ++cpu)
+                            {
+                                if (CPU_ISSET(cpu, &cpus))
+                                {
+                                    CPU_ZERO(&cpus);
+                                    CPU_SET(cpu, &cpus);
+                                    break;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            for (auto cpu: affinity)
+                            {
+                                CPU_SET(cpu, &cpus);
+                            }
+                        }
+                        return cpus;
+                    }
+
+                    static cpu_set_t do_get_worker_cpu_set(const std::vector<uint32_t> affinity)
+                    {
+                        cpu_set_t cpus;
+                        CPU_ZERO(&cpus);
+                        if (affinity.empty())
+                        {
+                            pthread_getaffinity_np(pthread_self(), sizeof(cpus), &cpus);
+                            for(uint32_t cpu = 0; cpu < CPU_SETSIZE && CPU_COUNT(&cpus) > 1; ++cpu)
+                            {
+                                if (CPU_ISSET(cpu, &cpus))
+                                {
+                                    CPU_CLR(cpu, &cpus);
+                                    break;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            for (auto cpu: affinity)
+                            {
+                                CPU_SET(cpu, &cpus);
+                            }
+                        }
+                        return cpus;
+                    }
+
+                    void do_subscribe_thread()
+                    {
+                        while (subscribe_thread_running_ == true)
+                        {
+                            using std::chrono::seconds;
+                            std::unique_lock<std::recursive_mutex> lock(mutex_);
+                            cmd_cv_.wait_for(lock, seconds(1));
+                            while (to_subscribe_.size() > 0)
+                            {
+                                size_t size = to_subscribe_.size() > 30 ? 30 : to_subscribe_.size();
+                                std::unique_ptr<char *[]> raw_instrs(new char *[size]);
+                                size_t i = 0;
+                                while (size > 0)
+                                {
+                                    auto begin = to_subscribe_.begin();
+                                    subscribing_.insert(*begin);
+                                    raw_instrs[i++] = const_cast<char *>((begin->first).c_str());
+                                    to_subscribe_.erase(begin);
+                                    size--;
+                                }
+                                PLOUTUS_LOGI("Send subscription of instrument size: {}", i);
+                                phost_->SubscribeMarketData(raw_instrs.get(), i);
+                            }
+                        }
+                    }
+
+                private:
+                    md_api_t* phost_;                          // CTP Md API 实例
+                    std::string ip_;                           // 前置地址（RegisterFront 生命周期）
+                    md_loginreq_field_t login_;                // 登录请求字段缓存
+                    std::recursive_mutex mutex_;
+                    std::atomic<bool> cmd_success_;            // 同步 API 调用是否成功
+                    std::atomic<bool> login_finished_;
+                    std::condition_variable_any cmd_cv_;       // 等待 OnRsp* 回调唤醒
+
+                    cpu_set_t host_cpus_;                      // subscribe 线程 CPU 亲和
+                    std::thread subscribe_thread_;             // 批量 SubscribeMarketData 后台线程
+                    obj_pool<market_data_t> md_pool_;          // 行情对象池；OnRtnDepthMarketData 复用
+                    std::set<std::string> subscribed_;         // 已成功订阅的合约集合
+                    std::atomic<bool> subscribe_thread_running_;
+                    std::multimap<std::string, std::shared_ptr<receptor_i>> to_subscribe_, subscribing_;  // 待订阅/订阅中 → receptor
             };
         }
     }

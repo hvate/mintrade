@@ -28,7 +28,7 @@ namespace ploutus
                  * 同 tick 多条 PUB_SIG 合并为 signal_t.more 链表再下发。
                  *
                  * @param receptor 批结束或直通时的下游（常为 cacher_t）
-                 */
+                */
                 merger_t(const std::shared_ptr<i::receptor_i>& receptor);
                 ~merger_t(void);
                 merger_t(const merger_t&) = delete;
@@ -43,7 +43,7 @@ namespace ploutus
                 /**
                  * ACK_SIG 直通；PUB_SIG 在批模式下 append 到 cur_signal_->more，
                  * 批关闭或首条时转发合并后的 signal_。
-                 */
+                */
                 virtual void recv(const protobuf::msg_t& msg) override;
 
             private:

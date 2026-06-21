@@ -25,13 +25,13 @@ namespace ploutus
                     /**
                      * @param pwr      短长窗 OI 差分后的幂变换
                      * @param seconds  短窗 len；长窗 datum2_ 为 3×seconds，均 keep_extra=1
-                     */
+                    */
                     do_t(pwr_func_t pwr, int64_t seconds);
 
                     /**
                      * 有效 md：openinterest 同时写入 datum1_（短）与 datum2_（长）。
                      * is_ready 以 datum2_ 为准（长窗最后就绪）。
-                     */
+                    */
                     virtual void process(const protobuf::market_data_t &md) override;
 
                     /** 长窗 datum2_.is_ready()。 */
@@ -43,7 +43,7 @@ namespace ploutus
                     /**
                      * pwr_((短窗首尾 OI 差) - (长窗首尾 OI 差)/3)。
                      * 任一阵列空则 NAN。
-                     */
+                    */
                     virtual double get_val() override;
 
                 private:

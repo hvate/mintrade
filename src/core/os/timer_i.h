@@ -18,33 +18,33 @@ namespace ploutus
         struct timer_tag;
         class timer_i
         {
-        public:
-            typedef std::chrono::milliseconds millis_t;
+            public:
+                typedef std::chrono::milliseconds millis_t;
 
-        public:
-            static bool init(void);
-            static void fini(void);
+            public:
+                static bool init(void);
+                static void fini(void);
 
-            timer_i();
-            virtual ~timer_i();
-            bool start(const millis_t& interval);
-            void stop();
+                timer_i();
+                virtual ~timer_i();
+                bool start(const millis_t& interval);
+                void stop();
 
-        private:
-            void done();
-            void cancel();
-            void wait_done();
-            bool try_waiting();
-            virtual void ontime() = 0;
+            private:
+                void done();
+                void cancel();
+                void wait_done();
+                bool try_waiting();
+                virtual void ontime() = 0;
 
-        private:
-            class timer_sys_t;
-            static timer_sys_t* _sys;
+            private:
+                class timer_sys_t;
+                static timer_sys_t* _sys;
 
-            bool done_;
-            std::mutex mutex_;
-            std::condition_variable cv_;
-            std::chrono::steady_clock::time_point abs_;
+                bool done_;
+                std::mutex mutex_;
+                std::condition_variable cv_;
+                std::chrono::steady_clock::time_point abs_;
         };
     }
 }

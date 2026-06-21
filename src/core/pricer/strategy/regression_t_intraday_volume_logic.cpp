@@ -23,9 +23,9 @@ using namespace ploutus::pricer::strategy;
  */
 void regression_t::intraday_volume_md_logic()
 {
-    auto position = order_handler_->get_position();
+    auto& param = param_.data.intraday_volume;
     uint64_t md_time = md_->timestamps.exchange;
-    auto & param = param_.data.intraday_volume;
+    auto position = order_handler_->get_position();
 
     if (stat_.trading_status == regression_stat_t::STOPPED)
     {
@@ -108,14 +108,12 @@ void regression_t::intraday_volume_md_logic()
         param.oi_close = md_->openinterest;
         param.end_volume = md_->volume;
     }
-    PLOUTUS_LOGW("{} contract {} timestamp {} "
-                   "pxoi {}/{} {}/{} "
-                   "current_volume {} base_volume {} thresh {}",
-                   LOG_, md_->contract, nano_to_string(md_time), 
-                   param.px_open, param.px_close, param.oi_open, param.oi_close,
-                   param.end_volume-param.start_volume,
-                   param.base_volume,
-                   param.volume_thresh[param.stage-1]);
+    PLOUTUS_LOGW("{} contract {} timestamp {} pxoi {}/{} {}/{} current_volume {} base_volume {} thresh {}",
+        LOG_, md_->contract, nano_to_string(md_time), 
+        param.px_open, param.px_close, param.oi_open, param.oi_close,
+        param.end_volume-param.start_volume,
+        param.base_volume,
+        param.volume_thresh[param.stage-1]);
 
     if (param.stage > 1 && param.end_volume-param.start_volume > param.volume_thresh[param.stage-1]*param.base_volume && param.oi_close > param.oi_open && param.px_close != param.px_open)
     {
@@ -123,14 +121,12 @@ void regression_t::intraday_volume_md_logic()
         double ask = md_->ask[0].price;
         int64_t bid_qty = md_->bid[0].volume;
         int64_t ask_qty = md_->ask[0].volume;
-        PLOUTUS_LOGW("{} [INTRADAY_VOLUME] {} exch_time {} "
-                       "current_volume {} start_volume {} "
-                       "volume_thresh {} base_volume {} "
-                       "pxoi {}/{} {}/{}",
-                       LOG_, symbol_.contract, nano_to_string(md_time),
-                       md_->volume, param.start_volume,
-                       param.volume_thresh[param.stage-1], param.base_volume,
-                       param.px_open, param.px_close, param.oi_open, param.oi_close);
+        PLOUTUS_LOGW("{} [INTRADAY_VOLUME] {} exch_time {} current_volume {} start_volume {} "
+            "volume_thresh {} base_volume {} pxoi {}/{} {}/{}",
+            LOG_, symbol_.contract, nano_to_string(md_time),
+            md_->volume, param.start_volume,
+            param.volume_thresh[param.stage-1], param.base_volume,
+            param.px_open, param.px_close, param.oi_open, param.oi_close);
             
         for (unsigned i = 0; i < 5; i++)
         {
@@ -143,13 +139,12 @@ void regression_t::intraday_volume_md_logic()
             double profit_px = (target_qty > 0 ? std::min(symbol_.max_price, target_px+symbol_.ticksize*param.take_profit[i]) : std::max(symbol_.min_price, target_px-symbol_.ticksize*param.take_profit[i]));
             double loss_px = (target_qty > 0 ? std::max(symbol_.min_price, target_px-symbol_.ticksize*param.stop_loss[i]) : std::min(symbol_.max_price, target_px+symbol_.ticksize*param.stop_loss[i]));
 
-            PLOUTUS_LOGW("{} [INTRADAY_VOLUME] {} exch_time {} "
-                           "bid {}@{} ask {}@{} {} SIGNAL "
-                           "{}@{} profit_px {} loss_px {}",
-                           LOG_, symbol_.contract, nano_to_string(md_time),
-                           bid_qty, bid, ask_qty, ask,
-                           (target_qty==0? "NO" : (target_qty>0)?"LONG":"SHORT"),
-                           target_qty, target_px, profit_px, loss_px);
+            PLOUTUS_LOGW("{} [INTRADAY_VOLUME] {} exch_time {} bid {}@{} ask {}@{} {} SIGNAL "
+                "{}@{} profit_px {} loss_px {}",
+                LOG_, symbol_.contract, nano_to_string(md_time),
+                bid_qty, bid, ask_qty, ask,
+                (target_qty == 0 ? "NO" : (target_qty>0) ? "LONG":"SHORT"),
+                target_qty, target_px, profit_px, loss_px);
                 
             uint64_t order_id = losswin_handler_->place_limit_order(md_time, target_qty, target_px, profit_px, loss_px);
             losswin_order_id_.push_back(order_id);

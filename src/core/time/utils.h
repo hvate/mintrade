@@ -33,7 +33,7 @@ namespace ploutus
         {
             uint64_t nanos_ = nanos % (24ULL*60*60*sec_to_nano);
             return (nanos_ >= 21ULL*60*60*sec_to_nano ||
-                    nanos_ < 3ULL*60*60*sec_to_nano);
+            nanos_ < 3ULL*60*60*sec_to_nano);
         }
         
         // str format could be "HH:MM" or "HH:MM:SS"

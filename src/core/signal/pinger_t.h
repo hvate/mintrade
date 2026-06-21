@@ -33,7 +33,7 @@ namespace ploutus
                 /**
                  * op_count_--；减至 0 且 need_ping_ 时向 receptor 发空 PUB_SIG。
                  * 副作用：cacher 用缓存快照响应策略 ACK。
-                 */
+                */
                 virtual void stop() override;
 
                 /** 显式触发一次空 PUB_SIG（批结束或链路探测）。 */

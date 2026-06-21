@@ -19,15 +19,15 @@ namespace ploutus
     {
         class db_t
         {
-        public:
-            db_t(const boost::filesystem::path& root);
-            ~db_t() { }
-            std::shared_ptr<storage_t> get_storage(const std::string& date);
+            public:
+                db_t(const boost::filesystem::path& root);
+                ~db_t() { }
+                std::shared_ptr<storage_t> get_storage(const std::string& date);
 
-        private:
-            std::mutex mutex_;
-            boost::filesystem::path root_;
-            std::map<std::string,std::weak_ptr<storage_t>> stos_;
+            private:
+                std::mutex mutex_;
+                boost::filesystem::path root_;
+                std::map<std::string,std::weak_ptr<storage_t>> stos_;
         };
     }
 }

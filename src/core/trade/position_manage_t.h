@@ -23,11 +23,11 @@ namespace ploutus
     namespace trade
     {
         /**
-         * 风控装饰器：持仓上限、净敞口、保证金与开平方向校验。
-         *
-         * 装饰 order_handler_i 链；pre_place_order 拒单或改写 direction，
-         * on_position/on_capital 同步柜台持仓与 remain_margin。
-         */
+        * 风控装饰器：持仓上限、净敞口、保证金与开平方向校验。
+        *
+        * 装饰 order_handler_i 链；pre_place_order 拒单或改写 direction，
+        * on_position/on_capital 同步柜台持仓与 remain_margin。
+        */
         class position_manage_t final: public order_handler_i
         {
             public:
@@ -65,7 +65,7 @@ namespace ploutus
                 /**
                  * 风控拒单或改写 direction（今/昨/开平）；
                  * 更新 buying/shorting 在途量。
-                 */
+                */
                 virtual bool pre_place_order(protobuf::place_order_t& order, protobuf::order_result_t& result) override;
 
                 /** 下单失败时 undo processing volume。 */
@@ -96,13 +96,13 @@ namespace ploutus
                  * SELL  volume<0 close
                  * SHORT volume<0 open
                  * COVER volume>0 close
-                 */
+                */
                 struct position_t
                 {
                     public:
                         position_t()
-                            : bought_yesterday{0}, shorten_yesterday{0}, bought{0}, shorten{0}, buying{0}, shorting{0}, selling_yesterday{0}, 
-                              covering_yesterday{0}, selling{0}, covering{0}, max_pos{0}, margin_cost{0}, margin_price{0}, already_open{false}
+                        : bought_yesterday{0}, shorten_yesterday{0}, bought{0}, shorten{0}, buying{0}, shorting{0}, selling_yesterday{0}, 
+                        covering_yesterday{0}, selling{0}, covering{0}, max_pos{0}, margin_cost{0}, margin_price{0}, already_open{false}
                         {
                         }
 

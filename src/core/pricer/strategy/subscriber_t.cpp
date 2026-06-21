@@ -13,13 +13,14 @@
 #include "protobuf/subscription_t.pb.h"
 
 using namespace ploutus::pricer::strategy;
-using ploutus::protobuf::subscription_t;
-using ploutus::protobuf::unsubscription_t;
-using ploutus::protobuf::subscription_signal_t;
 
 using ploutus::i::sender_i;
 using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
+using ploutus::protobuf::subscription_t;
+using ploutus::protobuf::unsubscription_t;
+using ploutus::protobuf::subscription_signal_t;
+
 
 subscriber_t::subscriber_t(std::shared_ptr<sender_i> signal_server)
     : signal_server_(signal_server)

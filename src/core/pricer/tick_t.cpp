@@ -6,10 +6,10 @@
 #include "tick_t.h"
 
 using namespace ploutus::pricer;
+using ploutus::db::entry_i;
 using ploutus::i::serializer_i;
 using ploutus::i::deserializer_i;
 using ploutus::time::calendar_time_t;
-using ploutus::db::entry_i;
 
 tick_t::tick_t(const calendar_time_t& time, const double& price, const uint64_t& volume, const double& bid_price, const uint64_t& bid_volume, const double& ask_price, const uint64_t& ask_volume)
     : entry_i(time),

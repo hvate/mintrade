@@ -43,16 +43,16 @@ namespace ploutus
         namespace strategy
         {
             /**
-             * 单策略实例：继承 subscriber_t 管理 Ss 订阅，实现 receptor_i 收 PUB_MKT/PUB_SIG/ORD_STS。
-             *
-             * 生命周期：
-             *   1. new_strategy → init → setup_order_chain（order_handler ± losswin_handler）
-             *   2. start → subscribe_symbol/signal → 每 tick take_md_logic 等
-             *   3. stop/kill → close_all_position → unsubscribe
-             *
-             * exec_mode 分支（strategy_info.conf）：TAKE、FAST、PATS、SWING、BAR_INTERVAL、
-             *   VOLUME_REVERSE、VOLUME_BAR、TOP、DAILY、BARTOP、INTRADAY_VOLUME 等。
-             */
+            * 单策略实例：继承 subscriber_t 管理 Ss 订阅，实现 receptor_i 收 PUB_MKT/PUB_SIG/ORD_STS。
+            *
+            * 生命周期：
+            *   1. new_strategy → init → setup_order_chain（order_handler ± losswin_handler）
+            *   2. start → subscribe_symbol/signal → 每 tick take_md_logic 等
+            *   3. stop/kill → close_all_position → unsubscribe
+            *
+            * exec_mode 分支（strategy_info.conf）：TAKE、FAST、PATS、SWING、BAR_INTERVAL、
+            *   VOLUME_REVERSE、VOLUME_BAR、TOP、DAILY、BARTOP、INTRADAY_VOLUME 等。
+            */
             class regression_t : public ploutus::i::receptor_i, public subscriber_t, public std::enable_shared_from_this<regression_t>
             {
                 private:
@@ -63,7 +63,7 @@ namespace ploutus
                     /**
                      * 工厂：读 strategy_info.conf，init → setup_order_chain，返回 shared_ptr。
                      * @param tradingday 回测/实盘交易日，传入 init 做 bar/日频参数对齐
-                     */
+                    */
                     static std::shared_ptr<regression_t> new_strategy(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<ploutus::i::sender_i> trade_server, std::shared_ptr<ploutus::i::sender_i> signal_server);
 
                     ~regression_t(void);
@@ -73,7 +73,7 @@ namespace ploutus
                     /**
                      * 消息入口：PUB_MKT → exec_mode 对应 *_md_logic；PUB_SIG → 更新 signals_；
                      * ORD_STS → order_handler 链回到 *_result_logic。
-                     */
+                    */
                     virtual void recv(const ploutus::protobuf::msg_t& msg) override final;
 
                     /** 打印策略状态摘要（持仓、信号、exec_mode 等）。 */

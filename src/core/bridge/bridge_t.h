@@ -24,44 +24,44 @@ namespace ploutus
     namespace bridge
     {
         /**
-         * 回测桥接抽象：持有 td_sim 与 regression_t 列表，run 返回最后行情时间戳。
-         */
+        * 回测桥接抽象：持有 td_sim 与 regression_t 列表，run 返回最后行情时间戳。
+        */
         class bridge_t
         {
-        public:
-            using strat_t = ploutus::pricer::strategy::regression_t;
+            public:
+                using strat_t = ploutus::pricer::strategy::regression_t;
 
-            /** @param td 仿真柜台，与所有策略共享。 */
-            bridge_t(std::shared_ptr<ploutus::exchange::td_sim_i> td);
-            bridge_t(const bridge_t&) = delete;
-            bridge_t& operator = (const bridge_t&) = delete;
-            virtual ~bridge_t() {}
+                /** @param td 仿真柜台，与所有策略共享。 */
+                bridge_t(std::shared_ptr<ploutus::exchange::td_sim_i> td);
+                bridge_t(const bridge_t&) = delete;
+                bridge_t& operator = (const bridge_t&) = delete;
+                virtual ~bridge_t() {}
             
-            /** 按 strategy_info.conf 名称加载并注册 regression_t。 */
-            virtual void add_strategy(const std::string& strategy) = 0;
+                /** 按 strategy_info.conf 名称加载并注册 regression_t。 */
+                virtual void add_strategy(const std::string& strategy) = 0;
 
-            /** 驱动回放主循环；返回末 tick exchange 时间。 */
-            virtual uint64_t run() = 0;
+                /** 驱动回放主循环；返回末 tick exchange 时间。 */
+                virtual uint64_t run() = 0;
 
-            /** 各策略 get_pnl() 之和。 */
-            double get_total_pnl();
-            /** 所有 strats_ 中 get_lastupdate() 的最大值（末 tick 交易所时间）。 */
-            uint64_t get_lastupdate();
-            /** 委托 td_sim 全合约拒单计数。 */
-            int get_rejected_order();
-            /** 委托 td_sim 全合约完全成交单数。 */
-            int get_filled_order();
-            /** 委托 td_sim 全合约撤单量。 */
-            int get_cancel_qty();
-            /** 委托 td_sim 全合约成交量。 */
-            int get_filled_qty();
+                /** 各策略 get_pnl() 之和。 */
+                double get_total_pnl();
+                /** 所有 strats_ 中 get_lastupdate() 的最大值（末 tick 交易所时间）。 */
+                uint64_t get_lastupdate();
+                /** 委托 td_sim 全合约拒单计数。 */
+                int get_rejected_order();
+                /** 委托 td_sim 全合约完全成交单数。 */
+                int get_filled_order();
+                /** 委托 td_sim 全合约撤单量。 */
+                int get_cancel_qty();
+                /** 委托 td_sim 全合约成交量。 */
+                int get_filled_qty();
 
-        private:
-            //void reset();
+            private:
+                //void reset();
 
-        protected:
-            std::vector<std::shared_ptr<strat_t>> strats_;              // add_strategy 注册的 regression_t 列表
-            std::shared_ptr<ploutus::exchange::td_sim_i> td_;           // 共享仿真柜台；所有策略共用撮合
+            protected:
+                std::vector<std::shared_ptr<strat_t>> strats_;              // add_strategy 注册的 regression_t 列表
+                std::shared_ptr<ploutus::exchange::td_sim_i> td_;           // 共享仿真柜台；所有策略共用撮合
         };
     }
 }

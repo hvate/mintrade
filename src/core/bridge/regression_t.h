@@ -34,7 +34,7 @@ namespace ploutus
                 /**
                  * 注入 protobuf 序列化消息；type 为 msg_t 枚举。
                  * 副作用：core_->recv() 驱动 pricer regression 逻辑。
-                 */
+                */
                 void feed(int type, const std::string& buffer);
 
                 /** 委托 core_->is_stop()。 */

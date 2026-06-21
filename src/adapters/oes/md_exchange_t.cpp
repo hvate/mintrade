@@ -150,6 +150,7 @@ namespace ploutus
                         to.set_prev_close_price(from.SnapShot.PrevClosePx);
                         if (to.bid_size() > 1) to.clear_bid();
                         if (to.ask_size() > 1) to.clear_ask();
+
                         for (int i = 0; i < 5; ++i)
                         {
                             auto bid = to.bid_size() > i ? to.mutable_bid(i) : to.add_bid();
@@ -401,15 +402,12 @@ namespace
                         rsps.clear();
                         rsps.swap(subscribe_rsps_);
                     }
+
                     for (auto & rsp : rsps)
                     {
                         auto instr = rsp.first;
                         auto rsp_info = rsp.second;
-                        OnRspSubMarketData(
-                                &instr,
-                                &rsp_info,
-                                0,
-                                true);
+                        OnRspSubMarketData(&instr, &rsp_info, 0, true);
                     }
                 }
             }
@@ -468,29 +466,23 @@ namespace
                 }
             }
             friend class _api_t;
-            void start_listen_tcp(
-                    MdsApiSessionInfoT *pTcpChannel)
+            void start_listen_tcp(MdsApiSessionInfoT *pTcpChannel)
             {
                 if (market_data_thread_running_ == false)
                 {
                     tcp_channel_ = pTcpChannel;
                     market_data_thread_running_ = true;
-                    market_data_thread_ = std::thread(
-                        &_spi_i::market_data_worker,
-                        this);
+                    market_data_thread_ = std::thread(&_spi_i::market_data_worker, this);
                 }
             }
 
-            void start_listen_udp(
-                    MdsApiChannelGroupT *pUdpChannel)
+            void start_listen_udp(MdsApiChannelGroupT *pUdpChannel)
             {
                 if (market_data_thread_running_ == false)
                 {
                     udp_channel_ = pUdpChannel;
                     market_data_thread_running_ = true;
-                    market_data_thread_ = std::thread(
-                        &_spi_i::market_data_worker,
-                        this);
+                    market_data_thread_ = std::thread(&_spi_i::market_data_worker, this);
                 }
             }
            

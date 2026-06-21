@@ -52,24 +52,28 @@ void regression_t::init_volume_reverse_param(const std::string& strategy, volume
 
     param.trade_logic = volume_reverse_param_t::None;
     std::string trade_logic = strategy_parser_t::get_string_param(strategy, "trade_logic");
+
     if (trade_logic.find("mean") != std::string::npos)
     {
         param.trade_logic |= volume_reverse_param_t::Mean;
     }
+
     if (trade_logic.find("px") != std::string::npos)
     {
         param.trade_logic |= volume_reverse_param_t::Px;
     }
+
     if (trade_logic.find("std") != std::string::npos)
     {
         param.trade_logic |= volume_reverse_param_t::Std;
     }
-    param.start_volume = 0L;
-    param.end_volume = 0L;
-    param.start_px = NAN;
-    param.end_px = NAN;
-    param.start_checkpoint = false;
+
     param.position = 0;
+    param.end_px = NAN;
+    param.start_px = NAN;
+    param.end_volume = 0L;
+    param.start_volume = 0L;
+    param.start_checkpoint = false;
 }
 
 

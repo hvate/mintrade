@@ -211,15 +211,10 @@ void regression_t::bar_interval_checkpoint_logic()
         action_type = "FLAT_SHORT";
     }
 
-    PLOUTUS_LOGW("{} [bar_interval_logic] {} exch_time {} pos/neg {}/{} "
-                   "signal_val {} take {} prev_x {} current_px {} " 
-                   "bid {}@{} ask {}@{} {} SIGNAL do {} "
-                   "open_qty {} close_qty {} prev_pos {}",
-                   LOG_, symbol_.contract,
-                   nano_to_string(exch_time_), top_pos, top_neg,
-                   signal_value, param.take, param.market_px, current_px,
-                   bid_qty, bid, ask_qty, ask, signal_type, action_type,
-                   open_qty, close_qty, param.position);
+    PLOUTUS_LOGW("{} [bar_interval_logic] {} exch_time {} pos/neg {}/{} signal_val {} take {} prev_x {} current_px {} " 
+        "bid {}@{} ask {}@{} {} SIGNAL do {} open_qty {} close_qty {} prev_pos {}",
+        LOG_, symbol_.contract, nano_to_string(exch_time_), top_pos, top_neg, signal_value, param.take, param.market_px, 
+        current_px, bid_qty, bid, ask_qty, ask, signal_type, action_type, open_qty, close_qty, param.position);
 
     if (close_qty != 0)
     {
@@ -266,12 +261,8 @@ void regression_t::bar_interval_checkpoint_logic()
             }
             losswin_order_id_.push_back(id);
 
-            PLOUTUS_LOGW("{} [bar_interval_logic] exch_time {} "
-                           "adjust {} local_id {} "
-                           "{}@{} profit {} loss {}",
-                           LOG_, nano_to_string(exch_time_),
-                           adjust, id, open_qty,
-                           target_px, profit_px, loss_px);
+            PLOUTUS_LOGW("{} [bar_interval_logic] exch_time {} adjust {} local_id {} {}@{} profit {} loss {}",
+                LOG_, nano_to_string(exch_time_), adjust, id, open_qty, target_px, profit_px, loss_px);
         }
     }
     param.position = param.position + close_qty + open_qty;

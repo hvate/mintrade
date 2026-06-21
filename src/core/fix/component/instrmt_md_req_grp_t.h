@@ -20,34 +20,34 @@ namespace ploutus
         {
             class instrmt_md_req_grp_t
             {
-            public:
-                int& no_related_sym()
-                {
-                    return no_related_sym_;
-                }
-
-                const int& no_related_sym() const
-                {
-                    return no_related_sym_;
-                }
-
-                instrument_t& instrument(std::size_t index)
-                {
-                    if (instruments_.size() <= index)
+                public:
+                    int& no_related_sym()
                     {
-                        instruments_.resize(index + 1);
+                        return no_related_sym_;
                     }
-                    return instruments_[index];
-                }
 
-                const instrument_t& instrument(std::size_t index) const
-                {
-                    return instruments_.at(index);
-                }
+                    const int& no_related_sym() const
+                    {
+                        return no_related_sym_;
+                    }
 
-            private:
-                int no_related_sym_ = 0;
-                std::vector<instrument_t> instruments_;
+                    instrument_t& instrument(std::size_t index)
+                    {
+                        if (instruments_.size() <= index)
+                        {
+                            instruments_.resize(index + 1);
+                        }
+                        return instruments_[index];
+                    }
+
+                    const instrument_t& instrument(std::size_t index) const
+                    {
+                        return instruments_.at(index);
+                    }
+
+                private:
+                    int no_related_sym_ = 0;
+                    std::vector<instrument_t> instruments_;
             };
         }
     }

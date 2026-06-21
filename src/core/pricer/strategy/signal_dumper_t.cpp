@@ -15,22 +15,22 @@ using namespace ploutus::pricer::strategy;
 
 using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
-using ploutus::protobuf::storage_t;
-using ploutus::protobuf::market_update_t;
 using ploutus::signal::signal_t;
-using ploutus::signal::market_data_t;
 using ploutus::time::clock_range_t;
+using ploutus::protobuf::storage_t;
+using ploutus::signal::market_data_t;
 using ploutus::utils::signal_parser_t;
 using ploutus::utils::symbol_parser_t;
+using ploutus::protobuf::market_update_t;
 
 
 signal_dumper_t::signal_dumper_t(std::shared_ptr<sender_i> signal_server, const std::string& stime, const std::string& etime, const std::string& output_filename)
-    : subscriber_t(signal_server)
+    : subscriber_t(signal_server),
+      count_(0)
 {
     path output_filepath(output_filename);
-    storage_ = std::shared_ptr<storage_t>(new storage_t(output_filepath));
-    count_ = 0;
     clock_range_ = clock_range_t(stime, etime);
+    storage_ = std::shared_ptr<storage_t>(new storage_t(output_filepath));
 }
 
 std::shared_ptr<signal_dumper_t> signal_dumper_t::new_signal_dumper(std::shared_ptr<sender_i> signal_server, const std::string& stime, const std::string& etime, const std::string& output_filename)
@@ -64,6 +64,7 @@ void signal_dumper_t::run()
 {
     std::vector<std::string> signals = signal_parser_t::get_all_signals();
     PLOUTUS_LOGI("find {} signals", signals.size());
+
     int n_signal = 0;
     for(auto it : signals)
     {
@@ -97,7 +98,7 @@ void signal_dumper_t::recv(const msg_t& msg)
 {
     if (msg.type == msg_t::ACK_SIG)
     {
-        auto signal = static_cast<signal_t *>(msg.buf);
+        auto signal = static_cast<signal_t*>(msg.buf);
         if (signal->is_accept)
         {
             signal->time = 0L;
@@ -108,7 +109,7 @@ void signal_dumper_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::ACK_MKT)
     {
-        auto md = static_cast<market_data_t *>(msg.buf);
+        auto md = static_cast<market_data_t*>(msg.buf);
         if (md->is_accept)
         {
             mds_[md->contract] = md;
@@ -159,8 +160,8 @@ void signal_dumper_t::update_signals()
         return;
     }
 
-    market_update_t market_update;
     auto md = mds_[contract];
+    market_update_t market_update;
     auto ptr_md = market_update.mutable_market_data();
     ptr_md->mutable_timestamps()->set_exchange(md->timestamps.exchange);
     ptr_md->mutable_timestamps()->set_dataserver(md->timestamps.dataserver);

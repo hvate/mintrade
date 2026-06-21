@@ -235,13 +235,11 @@ void regression_t::prepare_take_order(int64_t& volume, int64_t& cancel)
     uint64_t md_time = md_->timestamps.exchange;
     
     PLOUTUS_LOGD("{} [trading_logic] signal_value {} signal_lastupdate {} "
-                      "signal_md_time {} signal_mid_px {} bigsig_value {} bigsig_time {} "
-                      "md_time {} base_px {} spread {} tgt_px {} take {} low take {}" ,
-                      LOG_, signal.signal_value, nano_to_string(signal.lastupdate),
-                      nano_to_string(signal.md_time), signal.mid_px,
-                      bigsig.bigsig_value, nano_to_string(bigsig.bigsig_time),
-                      nano_to_string(md_time), base_px, spread, tgt_px,
-                      param.take, param.low_take);
+        "signal_md_time {} signal_mid_px {} bigsig_value {} bigsig_time {} "
+        "md_time {} base_px {} spread {} tgt_px {} take {} low take {}" ,
+        LOG_, signal.signal_value, nano_to_string(signal.lastupdate), nano_to_string(signal.md_time), signal.mid_px,
+        bigsig.bigsig_value, nano_to_string(bigsig.bigsig_time), nano_to_string(md_time), base_px, spread, tgt_px, param.take, param.low_take);
+
     volume = 0;
     cancel = 0;
 
@@ -320,14 +318,13 @@ void regression_t::prepare_take_order(int64_t& volume, int64_t& cancel)
     if (volume != 0 || cancel != 0)
     {
         PLOUTUS_LOGI("{} [calc_order] signal_val {} bigsig_value {} bigsig_time {} "
-                       "orderNum {} md_timestamp {} "
-                       "tgt_px {} base_px {} take {} low_take {} volume {} cancel {}",
-                       LOG_, signal.signal_value,
-                       bigsig.bigsig_value, nano_to_string(bigsig.bigsig_time),
-                       order_handler_->get_order_number(),
-                       nano_to_string(md_time),
-                       tgt_px, base_px, param.take, param.low_take,
-                       volume, cancel);
+            "orderNum {} md_timestamp {} tgt_px {} base_px {} take {} low_take {} volume {} cancel {}",
+            LOG_, signal.signal_value,
+            bigsig.bigsig_value, nano_to_string(bigsig.bigsig_time),
+            order_handler_->get_order_number(),
+            nano_to_string(md_time),
+            tgt_px, base_px, param.take, param.low_take,
+            volume, cancel);
     }
 }
 

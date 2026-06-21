@@ -16,44 +16,44 @@ namespace ploutus
             template<typename T>
             class optional_field_t
             {
-            public:
-                void reset(T* value)
-                {
-                    value_.reset(value);
-                }
+                public:
+                    void reset(T* value)
+                    {
+                        value_.reset(value);
+                    }
 
-                T& operator*()
-                {
-                    return *value_;
-                }
+                    T& operator*()
+                    {
+                        return *value_;
+                    }
 
-                const T& operator*() const
-                {
-                    return *value_;
-                }
+                    const T& operator*() const
+                    {
+                        return *value_;
+                    }
 
-                T* operator->()
-                {
-                    return value_.get();
-                }
+                    T* operator->()
+                    {
+                        return value_.get();
+                    }
 
-                const T* operator->() const
-                {
-                    return value_.get();
-                }
+                    const T* operator->() const
+                    {
+                        return value_.get();
+                    }
 
-                const T* get() const
-                {
-                    return value_.get();
-                }
+                    const T* get() const
+                    {
+                        return value_.get();
+                    }
 
-                bool has_value() const
-                {
-                    return static_cast<bool>(value_);
-                }
+                    bool has_value() const
+                    {
+                        return static_cast<bool>(value_);
+                    }
 
-            private:
-                std::unique_ptr<T> value_;
+                private:
+                    std::unique_ptr<T> value_;
             };
         }
     }

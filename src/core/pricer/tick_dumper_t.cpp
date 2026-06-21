@@ -7,7 +7,6 @@
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/time/calendar_time_t.h"
 
-
 using namespace ploutus::pricer;
 using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;

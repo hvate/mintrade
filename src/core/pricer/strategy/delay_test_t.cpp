@@ -16,16 +16,15 @@
 using namespace ploutus::pricer::strategy;
 
 using ploutus::i::sender_i;
-using ploutus::time::calendar_time_t;
 using ploutus::protobuf::msg_t;
+using ploutus::time::calendar_time_t;
+using ploutus::utils::symbol_parser_t;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::unsubscription_t;
 using ploutus::protobuf::subscription_result_t;
-
-using ploutus::utils::symbol_parser_t;
 
 static const char * const _LOG = "[delay_test_t]";
 
@@ -47,10 +46,8 @@ delay_test_t::delay_test_t(std::shared_ptr<sender_i> trade_server, std::shared_p
         PLOUTUS_LOGW("{} reset up_down_tick {}", _LOG, up_down_tick_);
     }
     
-    PLOUTUS_LOGI("{} Initialized contract {} ticksize {} "
-                   "interval {} total {} up_down_tick {} count {}",
-                   _LOG, contract_, ticksize_,
-                   interval_, total_ticks_, up_down_tick_, count_);
+    PLOUTUS_LOGI("{} Initialized contract {} ticksize {} interval {} total {} up_down_tick {} count {}",
+        _LOG, contract_, ticksize_, interval_, total_ticks_, up_down_tick_, count_);
 }
 
 /** 工厂：shared_ptr 包装私有构造。 */
@@ -104,8 +101,9 @@ void delay_test_t::stop_test()
     double total = 0;
     double total_sq = 0;
     double max_delay = 0;
-    double min_delay = 999999999;
     double current_delay;
+    double min_delay = 999999999;
+
     for (int i = 0; i < num_orders; i++)
     {
         current_delay = double(order_response_times_[i] - place_order_times_[i]);
@@ -174,6 +172,7 @@ void delay_test_t::recv(const msg_t& msg)
             std::this_thread::sleep_for(std::chrono::milliseconds(delay_));
             PLOUTUS_LOGD("{} after delay {}ms", _LOG, delay_);
         }
+
         count_ += 1;
         if (count_ % interval_== 0 && total_ticks_> 0)
         {
@@ -182,6 +181,7 @@ void delay_test_t::recv(const msg_t& msg)
             total_ticks_--;
             return;
         }
+
         if (total_ticks_ == 0)
         {
             stop_test();
@@ -218,18 +218,8 @@ void delay_test_t::place_order(double price)
 
     place_order_times_.push_back(now);
     PLOUTUS_LOGD("{} update place_order_times {}", _LOG, now);
-    
-    PLOUTUS_LOGD(
-            "{} [place_order] "
-            "contract {} "
-            "side {} "
-            "targetPrice {} "
-            "tragetQty {}",
-            _LOG,
-            contract_,
-            volume > 0 ? "BUY":"SELL",
-            std::to_string(price),
-            std::to_string(volume));
+    PLOUTUS_LOGD("{} [place_order] contract {} side {} targetPrice {} tragetQty {}",
+        _LOG, contract_, volume > 0 ? "BUY":"SELL", std::to_string(price), std::to_string(volume));
     trade_server_->send(msg, shared_from_this());
 }
 
@@ -249,8 +239,9 @@ void delay_test_t::order_update(const order_result_t order_result)
     std::string side = "";
     if (order_result.has_volume())
     {
-        side =  order_result.volume()>0 ? "side:BUY":"side:SELL";
+        side =  order_result.volume() > 0 ? "side:BUY" : "side:SELL";
     }
+
     std::string filledprice = "";
     if (order_result.has_price())
     {

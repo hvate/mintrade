@@ -37,17 +37,17 @@ namespace amqp
      */
     class md_server_t final : public ploutus::i::sender_i
     {
-    public:
-        md_server_t(const std::string& host, const int& port, const std::string& user, const std::string& password, std::shared_ptr<ploutus::i::sender_i> exchange);
-        md_server_t(const md_server_t&) = delete;
-        md_server_t& operator = (const md_server_t&) = delete;
-        ~md_server_t();
-        /** 透传至本地 exchange（如调用方需直接向 CTP/replayer SUB_MKT）。 */
-        virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
+        public:
+            md_server_t(const std::string& host, const int& port, const std::string& user, const std::string& password, std::shared_ptr<ploutus::i::sender_i> exchange);
+            md_server_t(const md_server_t&) = delete;
+            md_server_t& operator = (const md_server_t&) = delete;
+            ~md_server_t();
+            /** 透传至本地 exchange（如调用方需直接向 CTP/replayer SUB_MKT）。 */
+            virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
 
-    private:
-        class server_imp_t;
-        std::unique_ptr<server_imp_t> impl_;
+        private:
+            class server_imp_t;
+            std::unique_ptr<server_imp_t> impl_;
     };
 }
 

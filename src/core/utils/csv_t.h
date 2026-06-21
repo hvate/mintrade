@@ -18,32 +18,32 @@ namespace ploutus
     {
         class csv_t: boost::noncopyable
         {
-        public:
-            class row_t
-            {
             public:
-                row_t();
-                row_t(const std::string line);
-                row_t(const row_t&) = default;
-                row_t& operator = (const row_t&) = default;
-                size_t col_num() const;
-                double as_double(size_t col) const;
-                uint64_t as_uint(size_t col) const;
-                std::string as_string(size_t col) const;
-                operator bool() const;
+                class row_t
+                {
+                    public:
+                        row_t();
+                        row_t(const std::string line);
+                        row_t(const row_t&) = default;
+                        row_t& operator = (const row_t&) = default;
+                        size_t col_num() const;
+                        double as_double(size_t col) const;
+                        uint64_t as_uint(size_t col) const;
+                        std::string as_string(size_t col) const;
+                        operator bool() const;
+
+                    private:
+                        bool valid_;
+                        std::vector<std::string> columns_;
+                };
+
+            public:
+                csv_t(const boost::filesystem::path& dir);
+                csv_t(const std::string& str);
+                row_t next_row();
 
             private:
-                bool valid_;
-                std::vector<std::string> columns_;
-            };
-
-        public:
-            csv_t(const boost::filesystem::path& dir);
-            csv_t(const std::string& str);
-            row_t next_row();
-
-        private:
-            std::shared_ptr<std::istream> ifs_;
+                std::shared_ptr<std::istream> ifs_;
         };
     }
 }

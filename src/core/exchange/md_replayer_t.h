@@ -29,16 +29,16 @@ namespace ploutus
     {
 
         /**
-         * 历史行情 sender：send(SUB_MKT) 入队订阅，run 时按时间序 emit PUB_MKT。
-         * 继承 md_monitor_t 做合约/文件切换监控。
-         */
+        * 历史行情 sender：send(SUB_MKT) 入队订阅，run 时按时间序 emit PUB_MKT。
+        * 继承 md_monitor_t 做合约/文件切换监控。
+        */
         class md_replayer_t : public i::sender_i, private md_monitor_t
         {
             public:
                 /**
                  * @param files 历史 market_data 文件路径列表，按序回放；file_index_ 从 0 开始。
                  * 构造不读文件，首次 run() 时打开 files_[0]。
-                 */
+                */
                 md_replayer_t(const std::vector<boost::filesystem::path>& files);
                 /** 析构时关闭当前 ifs_（若有）。 */
                 ~md_replayer_t();

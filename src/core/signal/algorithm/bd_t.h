@@ -27,7 +27,7 @@ namespace ploutus
                      * @param pwr      比值幂变换
                      * @param post     mode 后处理；bd 固定 keep_extra=1
                      * @param seconds  len 秒
-                     */
+                    */
                     bd_t(pwr_func_t pwr, post_func_t post, int64_t seconds);
 
                     /** 有效 md：bid/ask 量比经 pwr 后 datum_.add()；无效跳过。 */

@@ -63,7 +63,7 @@ namespace ploutus
                      * @param commission_rate 费率或每手费用
                      * @param ticksize        滑点 tick 对齐
                      * @param multiplier      合约乘数，proportional 用
-                     */
+                    */
                     position_monitor_t(const std::string& contract, const std::string& commission_mode, double commission_rate, double ticksize, double multiplier);
 
                     /** 线程安全拷贝当前 position_。 */
@@ -75,7 +75,7 @@ namespace ploutus
                     /**
                      * 每 tick 更新 unrealized/theo_u_pnl（mid_px 标记市值）。
                      * 副作用：不改变 current_position。
-                     */
+                    */
                     void on_price_updated(double mid_px);
 
                     /** 拒单：回滚 on_order_placed 的理论持仓增量。 */
@@ -84,13 +84,13 @@ namespace ploutus
                     /**
                      * place_limit_order 前调用：更新 theo_position、theo_price、theo 手续费。
                      * @param volume 带符号目标量
-                     */
+                    */
                     void on_order_placed(int64_t volume, double price);
 
                     /**
                      * 成交/撤单回报：更新 current_position、realized、滑点与 commission。
                      * @param cancel_volume 未成交撤单量
-                     */
+                    */
                     void on_trade_done(int64_t filled_volume, int64_t cancel_volume, double filled_price);
 
                 private:

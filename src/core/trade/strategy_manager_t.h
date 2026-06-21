@@ -24,9 +24,9 @@ namespace ploutus
     namespace trade
     {
         /**
-         * 多策略路由装饰器：local_id → strategy receptor。
-         * ORD_STS 在 pre_on_result 按 id 转发至对应 regression_t。
-         */
+        * 多策略路由装饰器：local_id → strategy receptor。
+        * ORD_STS 在 pre_on_result 按 id 转发至对应 regression_t。
+        */
         class strategy_manager_t final : public order_handler_i
         {
             private:

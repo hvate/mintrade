@@ -15,30 +15,30 @@ namespace ploutus
         {
             class utc_timestamp_t
             {
-            public:
-                utc_timestamp_t() = default;
-                explicit utc_timestamp_t(const time::calendar_time_t& time)
+                public:
+                    utc_timestamp_t() = default;
+                    explicit utc_timestamp_t(const time::calendar_time_t& time)
                     : nano_since_epoch_(time.nano_since_epoch())
-                {
-                }
+                    {
+                    }
 
-                explicit utc_timestamp_t(uint64_t nano_since_epoch)
+                    explicit utc_timestamp_t(uint64_t nano_since_epoch)
                     : nano_since_epoch_(nano_since_epoch)
-                {
-                }
+                    {
+                    }
 
-                uint64_t nano_since_epoch() const
-                {
-                    return nano_since_epoch_;
-                }
+                    uint64_t nano_since_epoch() const
+                    {
+                        return nano_since_epoch_;
+                    }
 
-                operator time::calendar_time_t() const
-                {
-                    return time::calendar_time_t::from_nano_since_epoch(nano_since_epoch_);
-                }
+                    operator time::calendar_time_t() const
+                    {
+                        return time::calendar_time_t::from_nano_since_epoch(nano_since_epoch_);
+                    }
 
-            private:
-                uint64_t nano_since_epoch_ = 0;
+                private:
+                    uint64_t nano_since_epoch_ = 0;
             };
         }
     }

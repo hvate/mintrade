@@ -14,17 +14,17 @@ namespace ploutus
     {
         class etype_i
         {
-        public:
-            typedef std::shared_ptr<entry_i> entry_ptr_t;
+            public:
+                typedef std::shared_ptr<entry_i> entry_ptr_t;
 
-        public:
-            virtual ~etype_i() { }
-            virtual std::string tag() const = 0;
-            virtual std::shared_ptr<entry_i> new_entry() const = 0;
-            virtual bool is_multiple_entries_sametime() const
-            {
-                return false;
-            }
+            public:
+                virtual ~etype_i() { }
+                virtual std::string tag() const = 0;
+                virtual std::shared_ptr<entry_i> new_entry() const = 0;
+                virtual bool is_multiple_entries_sametime() const
+                {
+                    return false;
+                }
         };
     }
 }

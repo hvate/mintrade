@@ -55,7 +55,6 @@ std::string conf_parser_t::get_string_param(const std::string& conf, const std::
     return "";
 }
 
-
 std::vector<std::string> conf_parser_t::get_vec_param(const std::string& conf, const std::string& key, const std::string& param)
 {
     std::vector<std::string> result;

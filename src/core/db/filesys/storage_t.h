@@ -19,14 +19,14 @@ namespace ploutus
         {
             class storage_t : public storage_i
             {
-            public:
-                storage_t(const boost::filesystem::path& dir);
+                public:
+                    storage_t(const boost::filesystem::path& dir);
 
-            private:
-                virtual std::shared_ptr<journal_i> do_new_journal(const type_ptr_t& t) final;
+                private:
+                    virtual std::shared_ptr<journal_i> do_new_journal(const type_ptr_t& t) final;
 
-            private:
-                boost::filesystem::path dir_;
+                private:
+                    boost::filesystem::path dir_;
             };
         }
     }

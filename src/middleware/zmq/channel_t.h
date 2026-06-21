@@ -58,7 +58,7 @@ namespace zmq
              * @param addr   ZMQ 端点字符串
              * @param mode   四种 socket 角色之一
              * @param is_svr true=bind，false=connect；SUB 不可 bind，PUB 不可 connect
-             */
+            */
             channel_t(const std::string& addr, mode_t mode, bool is_svr);
             channel_t(const channel_t&) = delete;
             channel_t& operator = (const channel_t&) = delete;
@@ -73,7 +73,7 @@ namespace zmq
              * @param msg  已转为本机序的帧头
              * @param buf  帧体指针（不含帧头）
              * @param len  帧体长度
-             */
+            */
             virtual void on_recv(const msg_t& msg, const void* buf, size_t len);
             /** SUB 模式：按 msg_t（+ 可选 body 前缀）注册 ZMQ_SUBSCRIBE 过滤。 */
             void filter(const msg_t& msg, const void* buf = nullptr, size_t len = 0);
@@ -82,7 +82,7 @@ namespace zmq
             /**
              * 先发小端 uint32 帧头（msg），再发 body；more 控制 body 后是否还有帧。
              * 副作用顺序：native_to_little_inplace(head) → send(head, more=true) → send(body, more)。
-             */
+            */
             void send(const msg_t& msg, const void* buf, size_t len, bool more = false); 
 
         private:

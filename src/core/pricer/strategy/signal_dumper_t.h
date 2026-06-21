@@ -31,31 +31,32 @@ namespace ploutus
         {
             class signal_dumper_t : public ploutus::i::receptor_i, public subscriber_t, public std::enable_shared_from_this<signal_dumper_t>
             {
-            public:
-                static std::shared_ptr<signal_dumper_t> new_signal_dumper(std::shared_ptr<ploutus::i::sender_i> signal_server, const std::string& stime, const std::string& etime, const std::string& output_filename);
-                
-                ~signal_dumper_t(void);
-                signal_dumper_t(const signal_dumper_t&) = delete;
-                signal_dumper_t& operator = (const signal_dumper_t&) = delete;
+                public:
+                    ~signal_dumper_t(void);
+                    signal_dumper_t(const signal_dumper_t&) = delete;
+                    signal_dumper_t& operator = (const signal_dumper_t&) = delete;
 
-                void run();
-                void print_stat();
-                virtual void recv(const ploutus::protobuf::msg_t& msg) override final;
+                    void run();
+                    void print_stat();
+                    virtual void recv(const ploutus::protobuf::msg_t& msg) override final;
 
-            private:
-                void update_signals();
-                void connect(const std::string& symbol, const std::string& signal);
-                signal_dumper_t(std::shared_ptr<ploutus::i::sender_i> signal_server, const std::string& stime, const std::string& etime, const std::string& output_filename);
+                public:
+                    static std::shared_ptr<signal_dumper_t> new_signal_dumper(std::shared_ptr<ploutus::i::sender_i> signal_server, const std::string& stime, const std::string& etime, const std::string& output_filename);
+
+                private:
+                    void update_signals();
+                    void connect(const std::string& symbol, const std::string& signal);
+                    signal_dumper_t(std::shared_ptr<ploutus::i::sender_i> signal_server, const std::string& stime, const std::string& etime, const std::string& output_filename);
                 
-            private:
-                std::shared_ptr<ploutus::protobuf::storage_t> storage_;  // 落盘输出；tick 级因子/行情
-                std::map<std::string, std::vector<std::string>> contract2signals_;  // 合约 → 订阅因子名列表
-                std::map<std::string, ploutus::signal::signal_t*> signals_;        // 因子名 → ACK 绑定的 signal 指针
-                std::map<std::string, ploutus::signal::market_data_t*> mds_;      // 合约 → ACK 绑定的行情指针
-                std::map<std::string, uint64_t> contract2lastupdate_;  // 合约 → 末次 exchange 时间（纳秒）
-                std::map<std::string, int> contract2count_;            // 合约 → 已收 tick 计数
-                int count_;                                              // 全局 tick 计数
-                ploutus::time::clock_range_t clock_range_;               // [stime, etime] 过滤窗口
+                private:
+                    int count_;                                                       // 全局 tick 计数
+                    ploutus::time::clock_range_t clock_range_;                        // [stime, etime] 过滤窗口
+                    std::map<std::string,int> contract2count_;                        // 合约 → 已收 tick 计数
+                    std::map<std::string,uint64_t> contract2lastupdate_;              // 合约 → 末次 exchange 时间（纳秒）
+                    std::shared_ptr<ploutus::protobuf::storage_t> storage_;           // 落盘输出；tick 级因子/行情
+                    std::map<std::string,ploutus::signal::signal_t*> signals_;        // 因子名 → ACK 绑定的 signal 指针
+                    std::map<std::string,ploutus::signal::market_data_t*> mds_;       // 合约 → ACK 绑定的行情指针
+                    std::map<std::string,std::vector<std::string>> contract2signals_; // 合约 → 订阅因子名列表
             };
         }
     }

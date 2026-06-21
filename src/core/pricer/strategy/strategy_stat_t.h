@@ -33,8 +33,8 @@ namespace ploutus
                 double take_profit;
                 double big_sig_pos = NAN;
                 double big_sig_neg = NAN;
-	            double big_sig_pos_multiplier = NAN;
-	            double big_sig_neg_multiplier = NAN;
+                	            double big_sig_pos_multiplier = NAN;
+                	            double big_sig_neg_multiplier = NAN;
                 
                 bool flag_mkt_ready;           // 行情 ACK 就绪 latch
                 uint64_t flag_sig_ready;       // 因子就绪位掩码（与订阅因子数对应）
@@ -103,12 +103,12 @@ namespace ploutus
                     GFD_LIMIT = 3
                 } exec_mode;
 
-                uint64_t resume_time;          // 恢复交易时刻（纳秒）
-                uint64_t freeze_seconds;       // 冻结发单持续秒数
-                uint64_t flat_seconds;         // 平仓阶段最长等待秒数
-                uint64_t delay_milliseconds;   // 策略侧人为延迟（压测用）
-                time::clock_range_t clock_range;
-                std::vector<time::clock_range_t> trading_hours;
+                                        uint64_t resume_time;          // 恢复交易时刻（纳秒）
+                                        uint64_t freeze_seconds;       // 冻结发单持续秒数
+                                        uint64_t flat_seconds;         // 平仓阶段最长等待秒数
+                                        uint64_t delay_milliseconds;   // 策略侧人为延迟（压测用）
+                                        time::clock_range_t clock_range;
+                                        std::vector<time::clock_range_t> trading_hours;
             };
         }
     }

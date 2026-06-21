@@ -39,21 +39,21 @@ namespace zmq
      */
     class md_server_t final: public ploutus::i::sender_i
     {
-    public:
-        /** 单端点：svr_addr 与 pub_addr 相同。 */
-        md_server_t(const std::string& addr, std::shared_ptr<ploutus::i::sender_i> exchange);
-        /** 双端点：PULL@svr_addr，PUB@pub_addr。 */
-        md_server_t(const std::string& svr_addr, const std::string& pub_addr, std::shared_ptr<ploutus::i::sender_i> exchange);
-        md_server_t(const md_server_t&) = delete;
-        md_server_t & operator = (const md_server_t &) = delete;
-        ~md_server_t();
+        public:
+            /** 单端点：svr_addr 与 pub_addr 相同。 */
+            md_server_t(const std::string& addr, std::shared_ptr<ploutus::i::sender_i> exchange);
+            /** 双端点：PULL@svr_addr，PUB@pub_addr。 */
+            md_server_t(const std::string& svr_addr, const std::string& pub_addr, std::shared_ptr<ploutus::i::sender_i> exchange);
+            md_server_t(const md_server_t&) = delete;
+            md_server_t & operator = (const md_server_t &) = delete;
+            ~md_server_t();
 
-        /** 服务端不实现对外 send；订阅由 puller 收 ZMQ 请求触发。误调用于 Debug/Release 均终止进程。 */
-        virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
+            /** 服务端不实现对外 send；订阅由 puller 收 ZMQ 请求触发。误调用于 Debug/Release 均终止进程。 */
+            virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
 
-    private:
-        class server_imp_t;
-        std::unique_ptr<server_imp_t> impl_;
+        private:
+            class server_imp_t;
+            std::unique_ptr<server_imp_t> impl_;
     };
 }
 

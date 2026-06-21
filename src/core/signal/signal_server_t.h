@@ -16,14 +16,13 @@
 #ifndef __PLOUTUS_SIGNAL_SIGNAL_SERVER_T__
 #define __PLOUTUS_SIGNAL_SIGNAL_SERVER_T__
 
-#include "ploutus/protobuf/msg_t.h"
-#include "ploutus/interface/sender_i.h"
-#include "protobuf/subscription_t.pb.h"
-
 #include "calc_t.h"
 #include "merger_t.h"
 #include "pinger_t.h"
 #include "map_reducer_t.h"
+#include "ploutus/protobuf/msg_t.h"
+#include "ploutus/interface/sender_i.h"
+#include "protobuf/subscription_t.pb.h"
 
 #include <map>
 #include <mutex>
@@ -34,9 +33,9 @@ namespace ploutus
     namespace signal
     {
         /**
-         * Signal Server：策略与 Md 之间的因子层，统一管理 calc/merger/pinger 生命周期。
-         * new_signal_server(md, multthread) 为回测/实盘共用入口。
-         */
+        * Signal Server：策略与 Md 之间的因子层，统一管理 calc/merger/pinger 生命周期。
+        * new_signal_server(md, multthread) 为回测/实盘共用入口。
+        */
         class signal_server_t : public ploutus::i::sender_i
         {
             public:
@@ -50,7 +49,7 @@ namespace ploutus
                 /**
                  * 回测/实盘共用工厂；multthread 传给 map_reducer 控制 PUB_MKT 并行。
                  * @param md 上游行情 sender（Md 或 md_replayer）
-                 */
+                */
                 static std::shared_ptr<signal_server_t> new_signal_server(std::shared_ptr<ploutus::i::sender_i> md, bool multthread = true);
 
             private:

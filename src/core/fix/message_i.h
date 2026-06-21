@@ -14,9 +14,9 @@ namespace ploutus
     {
         class message_i
         {
-        public:
-            virtual ~message_i() = default;
-            virtual types::msg_type_t msg_type() const = 0;
+            public:
+                virtual ~message_i() = default;
+                virtual types::msg_type_t msg_type() const = 0;
         };
     }
 }

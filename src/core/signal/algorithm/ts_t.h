@@ -31,13 +31,13 @@ namespace ploutus
                      * @param keep_extra  SHIFT 时为 1
                      * @param seconds     len 秒
                      * @param ticksize    价格变化 tick 归一化
-                     */
+                    */
                     ts_t(field_func_t field_func, pwr_func_t pwr, post_func_t post, size_t keep_extra, int64_t seconds, double ticksize);
 
                     /**
                      * 维护 skew_（买卖量不对称）与 field 价格差，写入 datum_。
                      * 无效 md 跳过。
-                     */
+                    */
                     virtual void process(const protobuf::market_data_t &md) override;
 
                     /** 委托 datum_.is_ready()。 */

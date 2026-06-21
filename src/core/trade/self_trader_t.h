@@ -57,7 +57,7 @@ namespace ploutus
                 /**
                  * @param buy_lids from low to high
                  * @param sell_lids from high to low
-                 */
+                */
                 void match_trade(std::vector<uint64_t>& buy_lids, std::vector<uint64_t>& sell_lids);
                 void place_order_no_lock(record_t& record);
                 void trade_no_lock(record_t& record, int64_t volume, double price);

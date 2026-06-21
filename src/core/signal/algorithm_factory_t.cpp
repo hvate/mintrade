@@ -507,6 +507,5 @@ std::shared_ptr<algorithm_i> algorithm_factory_t::create(const std::string& sign
                     symbol_parser_t::get_ticksize(signal_parser_t::get_port(signal))));
     }
     PLOUTUS_LOGE("unknown var type {}", signal_parser_t::get_var(signal));
-    assert(false);
     return std::shared_ptr<algorithm_i>();
 }

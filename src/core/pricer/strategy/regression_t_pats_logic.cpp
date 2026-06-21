@@ -40,10 +40,8 @@ void regression_t::pats_md_logic()
 
         if (position.current_position != 0)
         {
-            PLOUTUS_LOGD("{} contract {} timestamp {} "
-                              "close all position curr {} theo {}",
-                              LOG_, md_->contract, nano_to_string(md_time),
-                              position.current_position, position.theo_position);
+            PLOUTUS_LOGD("{} contract {} timestamp {} close all position curr {} theo {}",
+                LOG_, md_->contract, nano_to_string(md_time), position.current_position, position.theo_position);
             close_all_position();
         }
         return;
@@ -51,10 +49,8 @@ void regression_t::pats_md_logic()
 
     if (exch_time_ <= order_handler_->get_last_order_time())
     {
-        PLOUTUS_LOGE("{} contract {} timestamp {} "
-                       "skip trade logic due to last_order_time {} ",
-                       LOG_, md_->contract, nano_to_string(md_time),
-                       nano_to_string(order_handler_->get_last_order_time()));
+        PLOUTUS_LOGE("{} contract {} timestamp {} skip trade logic due to last_order_time {} ",
+            LOG_, md_->contract, nano_to_string(md_time), nano_to_string(order_handler_->get_last_order_time()));
         return;
     }
 
@@ -109,12 +105,11 @@ void regression_t::pats_trading_logic()
     }
     double best_bid = tgt_px + low_take;
     double best_ask = tgt_px - low_take;
-    PLOUTUS_LOGI("{} pats_trading_logic curr_bid {} curr_ask {} tgt_px {} "
-                                      "best_bid {} best_ask {} pos {} allow_bid {} allow_ask {} "
-                   "bid_signal {} ask_signal {} total_cancel {}",
-                   LOG_, curr_bid, curr_ask, tgt_px,
-                   best_bid, best_ask, pos, allow_bid, allow_ask,
-                   bid_signal, ask_signal, order_handler_->get_cancel_count());
+    PLOUTUS_LOGI("{} pats_trading_logic curr_bid {} curr_ask {} tgt_px {} best_bid {} best_ask {} pos {} allow_bid {} allow_ask {} "
+        "bid_signal {} ask_signal {} total_cancel {}",
+        LOG_, curr_bid, curr_ask, tgt_px, best_bid, best_ask, pos, allow_bid, allow_ask,
+        bid_signal, ask_signal, order_handler_->get_cancel_count());
+
     if (allow_bid <= 0)
     {
         PLOUTUS_LOGI("{} reach max long pos. cancel all bids");

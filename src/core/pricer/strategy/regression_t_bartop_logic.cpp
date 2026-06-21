@@ -26,12 +26,8 @@ void regression_t::bartop_md_logic()
     //conditions that we don't do any trades
     if (stat_.trading_status != regression_stat_t::TRADING || stat_.time_status != regression_stat_t::TRADING_HOUR || stat_.mkt_status != regression_stat_t::NORMAL)
     {
-        PLOUTUS_LOGD("{} contract {} timestamp {} "
-                          "skip trade logic trade {} mkt {} time {}",
-                          LOG_, md_->contract, nano_to_string(md_time),
-                          int(stat_.trading_status),
-                          int(stat_.mkt_status),
-                          int(stat_.time_status));
+        PLOUTUS_LOGD("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}",
+            LOG_, md_->contract, nano_to_string(md_time), int(stat_.trading_status), int(stat_.mkt_status), int(stat_.time_status));
 
         if (stat_.trading_status == regression_stat_t::STOPPED && position.current_position == 0 && position.theo_position == 0)
         {
@@ -41,10 +37,8 @@ void regression_t::bartop_md_logic()
 
         if (position.current_position != 0 && position.theo_position == 0)
         {
-            PLOUTUS_LOGD("{} contract {} timestamp {} "
-                              "close all position curr {} theo {}",
-                              LOG_, md_->contract, nano_to_string(md_time),
-                              position.current_position, position.theo_position);
+            PLOUTUS_LOGD("{} contract {} timestamp {} close all position curr {} theo {}",
+                LOG_, md_->contract, nano_to_string(md_time), position.current_position, position.theo_position);
             close_all_position();
         }
         return;
@@ -52,28 +46,21 @@ void regression_t::bartop_md_logic()
 
     if (position.theo_position != 0)
     {
-        PLOUTUS_LOGE("{} contract {} timestamp {} "
-                       "skip trade logic due to theo pos {} last_order_time {}",
-                       LOG_, md_->contract, nano_to_string(md_time),
-                       position.theo_position,
-                       nano_to_string(order_handler_->get_last_order_time()));
+        PLOUTUS_LOGE("{} contract {} timestamp {} skip trade logic due to theo pos {} last_order_time {}",
+            LOG_, md_->contract, nano_to_string(md_time), position.theo_position, nano_to_string(order_handler_->get_last_order_time()));
         return;
     }
 
     if (exch_time_ <= order_handler_->get_last_order_time())
     {
-        PLOUTUS_LOGE("{} contract {} timestamp {} "
-                       "skip trade logic due to last_order_time {} ",
-                       LOG_, md_->contract, nano_to_string(md_time),
-                       nano_to_string(order_handler_->get_last_order_time()));
+        PLOUTUS_LOGE("{} contract {} timestamp {} skip trade logic due to last_order_time {} ",
+            LOG_, md_->contract, nano_to_string(md_time), nano_to_string(order_handler_->get_last_order_time()));
         return;
     }
 
     auto& last_signal = param_.signal_param.last_signal;
     auto& cmpl_signal = param_.signal_param.cmpl_signal;
-    PLOUTUS_LOGD("{} md_timestamp {} signal_timestamp {}",
-                      LOG_, nano_to_string(md_time),
-                      nano_to_string(last_signal.lastupdate));
+    PLOUTUS_LOGD("{} md_timestamp {} signal_timestamp {}", LOG_, nano_to_string(md_time), nano_to_string(last_signal.lastupdate));
     update_cmpl_signal(md_time, local_time, last_signal, cmpl_signal, param_.signal_param.use_exch_time, LOG_);
 
     auto& param = param_.data.bartop;
@@ -109,25 +96,19 @@ void regression_t::bartop_trading_logic()
     param.prev_neg = 0.0;
     std::sort(sample_signals_.begin(), sample_signals_.end());
     int64_t size = sample_signals_.size();
-    if (size <= 50*int64_t(param.top_size))
+    if (size <= 50 * int64_t(param.top_size))
     {
-        PLOUTUS_LOGE("{} [BARTOP_TRADING_LOGIC] not enough sample signal "
-                       "size {} top_size {}",
-                       LOG_, size, param.top_size);
+        PLOUTUS_LOGE("{} [BARTOP_TRADING_LOGIC] not enough sample signal size {} top_size {}", LOG_, size, param.top_size);
         return;
     }
-    PLOUTUS_LOGW("{} [BARTOP_TRADING_LOGIC] md_time {} "
-                   "sample_size {} top_size {} max {} min {}",
-                   LOG_, nano_to_string(md_time),
-                   size, param.top_size,
-                   sample_signals_.at(size-1), sample_signals_.at(0));
+    PLOUTUS_LOGW("{} [BARTOP_TRADING_LOGIC] md_time {} sample_size {} top_size {} max {} min {}",
+        LOG_, nano_to_string(md_time), size, param.top_size, sample_signals_.at(size-1), sample_signals_.at(0));
     
     for (uint64_t i = 0; i < param.top_size;i++)
     {
         param.prev_pos += sample_signals_.at(size-1-i);
         param.prev_neg += sample_signals_.at(i);
-        PLOUTUS_LOGD("{} [BARTOP_open_logic] top {} pos {} neg {}",
-                          LOG_, i+1, sample_signals_.at(size-1-i), sample_signals_.at(i)); 
+        PLOUTUS_LOGD("{} [BARTOP_open_logic] top {} pos {} neg {}", LOG_, i+1, sample_signals_.at(size-1-i), sample_signals_.at(i)); 
     }
     param.prev_pos = param.prev_pos / double(param.top_size);
     param.prev_neg = param.prev_neg / double(param.top_size);
@@ -179,24 +160,14 @@ void regression_t::bartop_trading_logic()
     double trade_px = trade_qty > 0 ? ask : bid;
     if (trade_qty != 0)
     {
-        PLOUTUS_LOGW("{} [BARTOP_open_logic] exch_time {} "
-                       "mid_px {} high_px {} low_px {} hl_ratio {} "
-                       "top_pos {} top_neg {} pos {}->{} px {}",
-                       LOG_, nano_to_string(exch_time_),
-                       (bid+ask)/2, prev_high, prev_low, param.hl_ratio,
-                       param.prev_pos, param.prev_neg,
-                       current_qty, target_qty, trade_px);
+        PLOUTUS_LOGW("{} [BARTOP_open_logic] exch_time {} mid_px {} high_px {} low_px {} hl_ratio {} top_pos {} top_neg {} pos {}->{} px {}",
+            LOG_, nano_to_string(exch_time_), (bid+ask)/2, prev_high, prev_low, param.hl_ratio, param.prev_pos, param.prev_neg, current_qty, target_qty, trade_px);
         order_handler_->smart_market_order(exch_time_, trade_qty);
     }
     else
     {
-        PLOUTUS_LOGW("{} [BARTOP_open_logic] exch_time {} "
-                       "mid_px {} high_px {} low_px {} hl_ratio {} "
-                       "top_pos {} top_neg {} pos {}->{} px {}",
-                       LOG_, nano_to_string(exch_time_),
-                       (bid+ask)/2, prev_high, prev_low, param.hl_ratio,
-                       param.prev_pos, param.prev_neg,
-                       current_qty, current_qty, (bid+ask)/2);
+        PLOUTUS_LOGW("{} [BARTOP_open_logic] exch_time {} mid_px {} high_px {} low_px {} hl_ratio {} top_pos {} top_neg {} pos {}->{} px {}",
+            LOG_, nano_to_string(exch_time_), (bid+ask)/2, prev_high, prev_low, param.hl_ratio, param.prev_pos, param.prev_neg, current_qty, current_qty, (bid+ask)/2);
     }
 }
 
@@ -218,11 +189,8 @@ void regression_t::bartop_check_limit()
         
     if (theo_u_pnl >= take_profit || theo_u_pnl <= stop_loss)
     {
-        PLOUTUS_LOGW("{} [BARTOP_check_limit] exch_time {} "
-                       "theo_u_pnl {} take_profit {} stop_loss {} pos {}->{} px {}",
-                       LOG_, nano_to_string(exch_time_),
-                       theo_u_pnl, take_profit, stop_loss,
-                       curr_pos, 0, curr_pos<0 ? ask:bid);
+        PLOUTUS_LOGW("{} [BARTOP_check_limit] exch_time {} theo_u_pnl {} take_profit {} stop_loss {} pos {}->{} px {}",
+            LOG_, nano_to_string(exch_time_), theo_u_pnl, take_profit, stop_loss, curr_pos, 0, curr_pos < 0 ? ask:bid);
         order_handler_->smart_market_order(exch_time_, -curr_pos);
     }
 }

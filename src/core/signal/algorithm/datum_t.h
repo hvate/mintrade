@@ -37,17 +37,17 @@ namespace ploutus
         namespace algorithm
         {
             /**
-             * 默认样本结构：交易所时间戳 + 标量中间量。
-             *
-             * 何时使用：
-             *   - 多数算法（bv、wd、ts、bo、return、vi 的外层窗口等）直接用 datum_t<>（即 T=default_data_t）。
-             *   - 每 tick 在 process() 里构造 { md.timestamps().exchange(), sample } 再 add()。
-             *
-             * tick 流示例（bv_t，len=1s）：
-             *   t0: add({1000000000, raw0})  → 窗口 [raw0]，未就绪
-             *   t1: add({1005000000, raw1})  → 首尾差 0.5s < 1s，仍未就绪
-             *   t2: add({2001000000, raw2})  → 首尾差 ≥ 1s，is_ready()==true，上层可 get_val()
-             */
+            * 默认样本结构：交易所时间戳 + 标量中间量。
+            *
+            * 何时使用：
+            *   - 多数算法（bv、wd、ts、bo、return、vi 的外层窗口等）直接用 datum_t<>（即 T=default_data_t）。
+            *   - 每 tick 在 process() 里构造 { md.timestamps().exchange(), sample } 再 add()。
+            *
+            * tick 流示例（bv_t，len=1s）：
+            *   t0: add({1000000000, raw0})  → 窗口 [raw0]，未就绪
+            *   t1: add({1005000000, raw1})  → 首尾差 0.5s < 1s，仍未就绪
+            *   t2: add({2001000000, raw2})  → 首尾差 ≥ 1s，is_ready()==true，上层可 get_val()
+            */
             struct default_data_t
             {
                 uint64_t time;  // md.timestamps().exchange()，交易所纳秒时间戳
@@ -55,19 +55,19 @@ namespace ploutus
             };
 
             /**
-             * 按交易所时间戳滚动的样本 deque，增量维护 sum_，供各因子算法共享。
-             *
-             * 模板 T 可扩展样本字段（如 tv_t::data_t 含 cum_val1/2、vi_t::data_t 含 px）。
-             *
-             * 生命周期（每个 tick，plain language）：
-             *   1. algorithm::process 构造 data_t，调用 add(d)
-             *   2. add 将样本 push_back 到 deque，按 val_func_ 累加 sum_
-             *   3. check_ready：若队首与队尾 time 之差 ≥ nanos_，置 ready_=true（此后恒 true）
-             *   4. clean_oldest：若已就绪，弹出时间跨度外的最旧样本，同步扣减 sum_
-             *   5. calc_t 见 is_ready()==true 时调用 algorithm::get_val()，再 PUB_SIG
-             *
-             * get_val 侧通常读 back()/front()、get_sum()/get_size()，或由 post_func_t 组合（见 algorithm_factory_t）。
-             */
+            * 按交易所时间戳滚动的样本 deque，增量维护 sum_，供各因子算法共享。
+            *
+            * 模板 T 可扩展样本字段（如 tv_t::data_t 含 cum_val1/2、vi_t::data_t 含 px）。
+            *
+            * 生命周期（每个 tick，plain language）：
+            *   1. algorithm::process 构造 data_t，调用 add(d)
+            *   2. add 将样本 push_back 到 deque，按 val_func_ 累加 sum_
+            *   3. check_ready：若队首与队尾 time 之差 ≥ nanos_，置 ready_=true（此后恒 true）
+            *   4. clean_oldest：若已就绪，弹出时间跨度外的最旧样本，同步扣减 sum_
+            *   5. calc_t 见 is_ready()==true 时调用 algorithm::get_val()，再 PUB_SIG
+            *
+            * get_val 侧通常读 back()/front()、get_sum()/get_size()，或由 post_func_t 组合（见 algorithm_factory_t）。
+            */
             template <typename T = default_data_t>
             class datum_t
             {
@@ -77,7 +77,7 @@ namespace ploutus
                     /**
                      * 从单个样本提取参与 sum_/mean/var 的标量。
                      * 自定义 T 时若 val 字段语义不同，构造 datum_t 时传入自定义 val_func。
-                     */
+                    */
                     typedef std::function<double(const data_t&)> val_func_t;
 
                     /** 默认：取 d.val，供 AVG 模式及需要窗口内求和/均值的算法。 */
@@ -89,7 +89,7 @@ namespace ploutus
                     /**
                      * 恒返回 0，不累加样本值；窗口仍按 tick 计数、按时间滚动。
                      * 用于 tv_t：get_val 用 cum_val 首尾差分，不依赖 sum_；仅需 get_size() 与 front/back。
-                     */
+                    */
                     static double zero_valfunc(const data_t&)
                     {
                         return 0.0;
@@ -101,13 +101,13 @@ namespace ploutus
                      * @param keep_extra SHIFT 等多留的最旧样本数；工厂 _get_keep_extra：mode==SHIFT → 1，否则 0；
                      *                   ret_t/dv_t/ov_t/do_t/bd_t/rel_t 等写死 1
                      * @param val_func   default_valfunc（AVG 等）或 zero_valfunc（tv_t 仅计数 tick）
-                     */
+                    */
                     datum_t(uint64_t secs, size_t keep_extra = 0, val_func_t val_func = default_valfunc)
-                        : nanos_(time::calendar_time_t::sec2nano(secs)),
-                          ready_(nanos_== 0),
-                          sum_(0.0),
-                          keep_extra_(keep_extra),
-                          val_func_(val_func)
+                    : nanos_(time::calendar_time_t::sec2nano(secs)),
+                    ready_(nanos_== 0),
+                    sum_(0.0),
+                    keep_extra_(keep_extra),
+                    val_func_(val_func)
                     {
                     }
 
@@ -132,7 +132,7 @@ namespace ploutus
                      *   2. sum_ += val_func_(back())   // zero_valfunc 时 sum_ 不变
                      *   3. check_ready()               // 可能首次置 ready_=true
                      *   4. clean_oldest()              // 已就绪时弹出过期 front，并 sum_ -= val_func_(front())
-                     */
+                    */
                     void add(const data_t& d)
                     {
                         datum_.push_back(d);
@@ -145,7 +145,7 @@ namespace ploutus
                      * 窗口是否已「填满」过一次（ latch，不会回 false）。
                      * 精确条件（check_ready）：back().time - front().time >= nanos_（纳秒）；
                      * len==0 时构造即 ready_=true。
-                     */
+                    */
                     bool is_ready() const
                     {
                         return ready_;
@@ -173,7 +173,7 @@ namespace ploutus
                      * 无偏样本方差（除以 n-1）；单样本返回 0。
                      * 主要用途：vi_t 的 raw_datum_（std 秒窗口）对逐 tick 收益率序列算波动，
                      * 调用 get_sample_standard_deviation() 写入外层 datum_。
-                     */
+                    */
                     double get_sample_variance() const
                     {
                         if (get_size()==1)
@@ -197,21 +197,21 @@ namespace ploutus
                     }
 
                     /*
-                     * get_val 侧具体用法（由各 algorithm_* 实现，本类只提供数据）：
-                     *
-                     * ret_t（keep_extra=1，无 post_func）：
-                     *   1000 * log( back().val / front().val )  — 窗口首尾价格比的对数收益。
-                     *
-                     * bv_t / wd_t / bo_t / ts_t 等（mode=AVG，keep_extra=0）：
-                     *   post_func _avg(newest, oldest, sum, size) = newest - sum/size
-                     *   与 newest - get_mean() 等价；sum/size 即 get_mean()。
-                     *
-                     * bv_t 等 mode=SHIFT（keep_extra=1）：
-                     *   post_func _shift = back().val - front().val（front 为锚点样本）。
-                     *
-                     * tv_t（zero_valfunc，keep_extra=0）：
-                     *   不用 sum/mean，get_val 用 cum_val 首尾差 + tv_pwr。
-                     */
+                    * get_val 侧具体用法（由各 algorithm_* 实现，本类只提供数据）：
+                    *
+                    * ret_t（keep_extra=1，无 post_func）：
+                    *   1000 * log( back().val / front().val )  — 窗口首尾价格比的对数收益。
+                    *
+                    * bv_t / wd_t / bo_t / ts_t 等（mode=AVG，keep_extra=0）：
+                    *   post_func _avg(newest, oldest, sum, size) = newest - sum/size
+                    *   与 newest - get_mean() 等价；sum/size 即 get_mean()。
+                    *
+                    * bv_t 等 mode=SHIFT（keep_extra=1）：
+                    *   post_func _shift = back().val - front().val（front 为锚点样本）。
+                    *
+                    * tv_t（zero_valfunc，keep_extra=0）：
+                    *   不用 sum/mean，get_val 用 cum_val 首尾差 + tv_pwr。
+                    */
 
                 private:
                     /**
@@ -231,7 +231,7 @@ namespace ploutus
                      *   post_func _shift 用 back.val - front.val；front 即多留的最旧锚点。
                      *
                      * len==0（nanos_==0）：无时间窗口，只保留最新一条，其余 pop 并扣 sum_。
-                     */
+                    */
                     void clean_oldest()
                     {
                         if (datum_.empty() || !is_ready())

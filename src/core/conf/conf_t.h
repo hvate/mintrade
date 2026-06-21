@@ -25,7 +25,7 @@ namespace ploutus
             public:
                 /**
                  * @deprecated
-                 */
+                */
                 static bool add(const std::string& name, const std::wstring& file)
                 {
                     return reset(name, file);

@@ -16,19 +16,19 @@ namespace ploutus
         {
             class instrument_t
             {
-            public:
-                types::optional_field_t<types::string_t>& symbol()
-                {
-                    return symbol_;
-                }
+                public:
+                    types::optional_field_t<types::string_t>& symbol()
+                    {
+                        return symbol_;
+                    }
 
-                const types::optional_field_t<types::string_t>& symbol() const
-                {
-                    return symbol_;
-                }
+                    const types::optional_field_t<types::string_t>& symbol() const
+                    {
+                        return symbol_;
+                    }
 
-            private:
-                types::optional_field_t<types::string_t> symbol_;
+                private:
+                    types::optional_field_t<types::string_t> symbol_;
             };
         }
     }

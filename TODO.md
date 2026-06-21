@@ -70,6 +70,7 @@
 - [x] **C++ demo 体系（`cpp_demos`，共 31 个）**：`src/examples/cpp/` — Signal 3、Query 2、bridge 2、录播/校验、cond_trader/model_dumper、pricer/strategy 专项 3、中间件 7（CTP/ZMQ/AMQP 条件编译）；**P0/P1 缺口已闭合**；`demo_ctp_live` 合并（原 live_ctp/full_pipeline → `--connect`/`--strategy`/`--full`）；`PLOUTUS_BUILD_CPP_EXAMPLES` + `scripts/run-cpp-demos.sh`；**31 目标全量可编**；**P2 待补**见 [cpp/README.md §待补](src/examples/cpp/README.md#cpp-demo-gaps)
 - [x] **Signal 模块示例与文档**：Python `list_signals_conf.py`、`print_market_update_factors.py`；[`signal/README.md`](src/core/signal/README.md) §16 七步链路（含 C++ 对等 demo）已跑通
 - [x] **`container_monitor` / `lf_thread_pool` 注释澄清**：LIFO 语义、`lf` 历史遗留命名、有界阻塞行为（`container_monitor.h`、`lf_thread_pool.h`）
+- [x] **`lf_thread_pool::kill()` 防御性检查**：`kill()` 校验 `killed_` 回传 id、`find_if` 未命中 `assert`；`kill_all()` 无进展时 `assert` 后 break（`lf_thread_pool.h` L66–86、L105–115）
 - [x] **文档路径与目录对齐（2026-06）**：全项目 24+ md 统一 `tests/`、`thirdparty/`（非 `src/thirdparty`）；README P0/P1 索引、根 README「已移除适配器」与 ADAPTERS 交叉引用
 - [x] **CI `fetch-vendor` 路径修正**：`.github/workflows/ci.yml` 使用 `bash thirdparty/fetch-vendor.sh --catch-only`（修正误写的 `src/thirdparty/`）
 - [x] **根 README「数据流（实盘）」**：补充 sender/receptor 模型、与回测/MdReplayer 差异、典型 Python/C++ 骨架；链至 [`SENDER_RECEPTOR.md`](docs/SENDER_RECEPTOR.md)
@@ -86,6 +87,34 @@
 - [x] **`regression_t::stop()` 条件逻辑修复**：`regression_t.cpp` **L946–947** 原 `!= NEXT_TICK_TOP || == BAR_INTERVAL` 改为 `&&`（`NEXT_TICK_TOP` / `BAR_INTERVAL` 停止时不撤单/平仓）；[`regression_smoke_test.cpp`](tests/strategy/regression_smoke_test.cpp) `[regression][stop]` 2 例（MR 撤 pending GFD / BAR 不撤）；`config_fake` 增 `regression.stop.mr` / `regression.stop.bar`
 - [x] **`SAME_TICK_TAKER` 策略链路补全**：`PUB_MKT` → `same_tick_md_logic()`、`PUB_SIG` → `same_tick_signal_logic()`、`ORD_STS` → `take_result_logic()`；`signal_logic.h` 增 `update_cmpl_signal_same_tick`；[`regression_smoke_test.cpp`](tests/strategy/regression_smoke_test.cpp) `[regression][same_tick]` 3 例
 - [x] **删除 `signal_tester_t.cpp`**：FIX 版 `tick_dumper_t` 实验已移除；未编入 `ploutus_core` 的 `.cpp` 仅剩 `broker_t.cpp`（FIX WIP，保持原状不编入默认构建）
+- [x] **FTDC MD `raw_data_process` 重复调用**：`md_exchange_imp_t.h` `OnRtnDepthMarketData` 中预处理移出 `find_receptors` 循环，每 tick 只执行一次
+- [x] **FTDC MD 构造/登录加固**：`login_finished_` + `wait_for(30s)`；超时/失败 `Release(phost_)` 并 `throw`；`OnRspUserLogin` 安全判 `pRspInfo`；登录成功后再起 `subscribe_thread_`（`subscribe_thread_running_`）；析构 `notify_all` + `join` + `phost_` 判空 Release
+- [x] **FTDC MD `OnRspSubMarketData` 空指针**：`pSpecificInstrument==nullptr` 且有 ErrorID 时遍历 `subscribing_` fail all pending；无错误仅 WARN return
+- [x] **FTDC TD 登录状态机**：`login_finished_` + `wait_for(30s)` + 失败 Release/throw；`needs_authenticate` / `do_authenticate` / `on_front_connected` 钩子；CTP 认证失败 `complete_login_attempt(false)`；`OnRspUserLogin` 判空
+- [x] **FTDC TD 去成员遮蔽**：基类 `login_`/`phost_`/`request_id_`/`mutex_` 提至 `protected`；CTP `exchange_imp_t` 删除重复成员；`InterfaceProductInfo` 迁入 `set_loginreq_field`
+- [x] **FTDC TD 下单/回报 P0**：`parse_order_ref_id` 十进制统一 OrderRef；SPI 判空；`handle()` 加锁查找 + `weak_ptr` 失效防护
+- [x] **FTDC TD 查询发送失败回调**：`do_query_action_with_id` 返回非 0 → `fail_query_send` 推空结果并清理 `que2receptor_`；COMMISS 失败也 `recv`
+- [x] **FTDC TD `request_id_` → `atomic<int>`**：与 CTP `nRequestID` 一致；`next_request_id()` 统一发号
+- [x] **FTDC TD facade `make_unique`**：CTP/REM/USTP/DFITC/XTP `td_exchange_t` 实现类
+- [x] **单测 `ctp_td_orderref_test`**：[`tests/adapters/ctp_td_orderref_test.cpp`](tests/adapters/ctp_td_orderref_test.cpp)（`[adapter][ctp][orderref]`）
+- [x] **core / middleware 中文注释（2026-06）**：pricer/strategy、signal、trade、exchange/ftdc、bridge、interface、middleware 等模块/函数/成员说明（参照 `datum_t.h`、`order_handler_t.h`）
+- [x] **`#include <ploutus/...>` 路径统一**：`src/core`、adapters、middleware 公共头对齐 `include/ploutus/` 前缀
+- [x] **`include/ploutus/` symlink 补全**：bridge、conf、exchange、interface、log、pricer、protobuf、signal、time、trade、utils（维护脚本 `scripts/create-include-symlinks.sh`）
+- [x] **删除 `demo_backtest.cpp`**：GBK 乱码/与 `demo_market_update_backtest` 重复；31 个 C++ demo 计数不变
+- [x] **多余头文件 / `using` 清理**：`signal_logic.h`、`utils.h`、`bridge_marketdata_t.h` 等；`scripts/apply-unused-includes.py` 显式跳过 thirdparty
+- [x] **ZMQ / AMQP middleware 头注释**：`md_server_t`、`channel_t` 等 fanout/双端点角色与链路中文说明
+- [x] **FTDC MD `OnRtnDepthMarketData` 判空**：`md_exchange_imp_t.h` 对 `pDepthMarketData==nullptr` 打 `PLOUTUS_LOGW` 并 return
+- [x] **FTDC MD `RegisterFront` 生命周期**：增成员 `ip_` 保存前置地址，`RegisterFront(const_cast<char*>(ip_.c_str()))`（对齐 TD `ip_` 模式，避免构造参数悬空）
+- [x] **`demo_ctp_live` connect 查询串行**：`demo_ctp_common.hpp` 先 `POSITION`，收到 `POS_STS` 后再发 `CUSTOMERCAPITAL`，缓解 CTP 查询流控 error -2（`PLOUTUS_CONNECT_QUERY_DELAY` 仅推迟首次查询，不能替代两笔间隔）
+- [x] **`demo_xtp_md_dump`**：`xtp::md_exchange_t` → `tick_dumper_t` → FileSysDb，对等 `xtp.py`；`PLOUTUS_XTP_MD_*` 环境变量，无硬编码凭证
+- [x] **`demo_rem_md_dump` / `demo_ustp_md_dump`**：对等 `rem.py` / `ustp.py`；`PLOUTUS_REM_MD_*` / `PLOUTUS_USTP_MD_*`；条件编译 `PLOUTUS_BUILD_REM` / `USTP`
+- [x] **`demo_md_l2_dump`**：统一 L2/深度落盘，对等 `md_l2_template.py`；`PLOUTUS_MD_L2_VENDOR` 选择 remd/oes/sipui/oescap/ustpl2/gxl2p/dcel2/gxmd/dfitc_l2（按 CMake 编入的适配器）
+- [x] **CTP TD `PosiDirection` 持仓方向**：`OnRspQryInvestorPosition` Short→`flag=-1`、Long/Net→`flag=1`、未知 `PLOUTUS_LOGW`（移除 Net `'1'` 的 `assert(false)`）；零持仓跳过；`bIsLast` 聚合在 `if(pInv)` 外
+- [x] **CTP TD `OnRspQryInstrumentCommissionRate` `bIsLast` 聚合**：等到 `bIsLast` 再 `OnRtnQueryResult`；`pInstrumentCommissionRate` 判空后写费率并 `set_succeed(true)`；末包 `ErrorID!=0` 时 `set_succeed(false)` + `PLOUTUS_LOGW`
+- [x] **CTP TD 查询 `ErrorID` 统一处理**：末包检查 `pRspInfo->ErrorID`；失败 `fail_query_rsp` 结束查询；`query_position_t` / `query_customercapital_t` 增 `succeed`；`trade_server` 区分查询失败 vs 真空仓
+- [x] **查询 buffer 成员竞态**：CTP `exchange_imp_t` 按 `request_id` 独立 pending map（DEPTH/INSTR/COMMISS/POSITION/CUSTOMERCAPITAL/PLACEORDER）；SPI 末包 `take_pending` 后交付；`fail_query_send` 经 `clear_pending_query_context` 清理
+- [x] **Python `query_result_failed()`**：[`prc.py`](src/python/scripts/prc.py) / [`callback.py`](src/python/scripts/callback.py) 在 POS_STS / CUSTOMERCAPITAL 回报前检查 `succeed=false`；[`query_dumper_t`](src/core/pricer/query_dumper_t.cpp) 跳过失败 append；示例注释对齐
+- [x] **`td_exchange_imp_t` 默认分支 `assert(0)`**：[`td_exchange_imp_t.h`](src/core/exchange/ftdc/td_exchange_imp_t.h) 不可达/未知分支改 `PLOUTUS_LOGE`（`send`/`OnRtnQueryResult`/`do_get_td_id`/`do_td2proto_result`/`fail_query_send`）；`do_find_order_and_result` 修复 `rit->second`；移除 `assert.h`
 
 ---
 
@@ -94,12 +123,11 @@
 > 本节仅列 **仍开放** 项；上方「近期完成」含原短期清单中已落地条目。
 
 - [ ] **仓库内明文 CTP/柜台凭证**：`src/examples/cpp/ctp_config.json` 含 SimNow 账号密码；Python 示例如 `test_ctp.py`、`query_position_real.py`、`get_contract_query_config.py`、`zmqsvr.py` 等硬编码密码 — 迁出为 `*.example` + 环境变量，`.gitignore` 忽略真实配置，清理已提交敏感值
-- [ ] **`lf_thread_pool::kill()` 缺少防御**：`src/core/utils/lf_thread_pool.h` L50–56 在 `killed_.pop_front()` 空队列或 `find_if` 未命中时可能 UB；加空检查/断言并覆盖 `kill_all()` 路径
-- [ ] **Release 构建中 `assert(false)` 被静默跳过**：`-DNDEBUG` 下多处不可达分支（如 `src/middleware/zmq/md_server_t.h` L27、`channel_t.cpp`、`regression_t_initialization.cpp` 等）变为 no-op；不可达路径改 `logger_t::erro` + `std::terminate` 或专用 `PLOUTUS_UNREACHABLE` 宏
+- [ ] **Release 构建中 `assert(false)` 被静默跳过**：`-DNDEBUG` 下多处不可达分支（如 `src/middleware/zmq/md_server_t.h` L27、`channel_t.cpp`、`regression_t_initialization.cpp` 等）变为 no-op；不可达路径改 `logger_t::erro` + `std::terminate` 或专用 `PLOUTUS_UNREACHABLE` 宏（`td_exchange_imp_t` 已改 `PLOUTUS_LOGE`）
 - [ ] **`regression_t` / bridge 深度用例**（可选）：基线 9+4 例已在 CI（`tests/strategy/`、`tests/bridge/`；含 `[regression][stop]`、`[regression][same_tick]`）；可再补 `NEXT_TICK_TOP` stop、多 conf fixture、录播样本、`spit()` 下单 payload
 - [ ] **硬编码回放日期 / 合约**：CI（`.github/workflows/ci.yml` L66–67）、`generate_replay_sample.py` 等仍默认 `20161111` / `rb1705`（`run-cpp-demos.sh` 已支持 `PLOUTUS_TRADING_DAY` / `PLOUTUS_CONTRACT`；`demo_zmqmd` 默认当天）— CI 与 Python 脚本统一 env 并文档化
-- [ ] **示例覆盖率约 40–45%**：L2/深度柜台有 [`md_l2_template.py`](src/examples/python/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)；按 [ADAPTERS.md](docs/ADAPTERS.md) 矩阵补缺失柜台最小示例
-- [ ] **C++ demo 缺口（可选）**：非 CTP 柜台（`demo_xtp_md_dump` 等）、L2/深度（`demo_md_l2_*`）— 见 [cpp/README.md §待补](src/examples/cpp/README.md#cpp-demo-gaps)
+- [ ] **示例覆盖率约 40–45%**：L2/深度 C++ demo（`demo_md_l2_dump`）与 Python [`md_l2_template.py`](src/examples/python/md_l2_template.py) 已落地；按 [ADAPTERS.md](docs/ADAPTERS.md) 矩阵补其余缺失柜台最小示例
+- [ ] **C++ demo 缺口（可选）**：见 [cpp/README.md §待补](src/examples/cpp/README.md#cpp-demo-gaps)（`demo_xtp_md_dump` / `demo_rem_md_dump` / `demo_ustp_md_dump` / `demo_md_l2_dump` 已落地）
 - [ ] **ZMQ `md_server_t::send()` 为 `assert(false)`**：`src/middleware/zmq/md_server_t.h` L25–28 实现 `sender_i` 但不可调用；文档（[`ZMQ.md`](docs/ZMQ.md) §fanout）已说明 — 改为明确 `= delete` / 专用接口，避免 Release 静默 no-op
 
 ---

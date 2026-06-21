@@ -18,7 +18,7 @@ namespace ploutus
         {
             template<>
             struct to_l5_market_data_t<CThostFtdcDepthMarketDataField>
-                : public to_ex_market_data_t<CThostFtdcDepthMarketDataField>
+              : public to_ex_market_data_t<CThostFtdcDepthMarketDataField>
             {
                 void operator()(market_data_t& to, const CThostFtdcDepthMarketDataField& from, uint64_t nano_since_epoch)
                 {
