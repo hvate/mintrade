@@ -57,3 +57,4 @@ double regressionv3_t::get_slippage()
 {
     return core_->get_slippage();
 }
+

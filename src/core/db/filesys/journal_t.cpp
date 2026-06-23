@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #include "journal_t.h"
 
 #include <set>
@@ -9,8 +10,9 @@
 
 using namespace ploutus::db::filesys;
 using ploutus::db::journal_i;
-using ploutus::utils::date_deserializer_t;
 using ploutus::time::calendar_time_t;
+using ploutus::utils::date_deserializer_t;
+
 using boost::filesystem::path;
 
 static inline std::set<std::string> _find_dates(const path& dir, const std::string& tag)
@@ -32,6 +34,7 @@ static inline std::set<std::string> _find_dates(const path& dir, const std::stri
         {
             continue;
         }
+
         std::smatch what;
         auto leaf = i->path().filename().string();
         if (!std::regex_match(leaf, what, filter))
@@ -51,8 +54,10 @@ static inline calendar_time_t _find_latest(const path& dir, journal_t::type_ptr_
     {
         return calendar_time_t();
     }
+
     auto latest_date = *dates.rbegin();
     date_deserializer_t reader(dir, *dates.rbegin(), type->tag());
+
     while (!reader.is_end())
     {
         entry->deserialize(reader);
@@ -92,8 +97,8 @@ std::vector<journal_t::entry_ptr_t> journal_t::tail(size_t n) const
             d_entries.push_back(entry);
         }
 
-        auto remain = n - n_entries.size();
         size_t to_skip = 0;
+        auto remain = n - n_entries.size();
         if (d_entries.size() > remain)
         {
             to_skip = d_entries.size() - remain;

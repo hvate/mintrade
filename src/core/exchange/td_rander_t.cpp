@@ -10,7 +10,6 @@
 #include "ploutus/log/logger_t.h"
 #include "ploutus/time/calendar_time_t.h"
 
-
 using namespace ploutus::exchange;
 
 using ploutus::i::receptor_i;
@@ -77,8 +76,10 @@ void td_rander_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
     result.set_done(false);
     msg_t rsp = { msg_t::ORD_STS, &result};
     receptor->recv(rsp);
+
     bool to_reject = false;
     bool to_cancel = false;
+
     if (dist_(engine_) >= pass_)
     {
         to_cancel = true;

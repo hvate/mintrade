@@ -13,12 +13,12 @@ using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::signal_t;
 
-static const char * const _LOG = "[SignalMerger]";
+static const char* const _LOG = "[SignalMerger]";
 
 merger_t::merger_t(const std::shared_ptr<receptor_i>& receptor)
-    : receptor_(receptor),
+    : merging_count_(0),
       cur_signal_(&signal_),
-      merging_count_(0)
+      receptor_(receptor)
 {
 }
 

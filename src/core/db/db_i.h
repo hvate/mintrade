@@ -2,10 +2,12 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_DB_DB_I__
 #define __PLOUTUS_DB_DB_I__
 
 #include "storage_i.h"
+
 #include <map>
 #include <mutex>
 #include <memory>
@@ -37,7 +39,7 @@ namespace ploutus
         struct journal_getter
         {
             template <typename ...ARGS>
-            std::shared_ptr<journal_i> operator () (std::shared_ptr<db_i> db, const std::string & instr, ARGS... args)
+            std::shared_ptr<journal_i> operator () (std::shared_ptr<db_i> db, const std::string& instr, ARGS... args)
             {
                 return db->get_storage(instr)->get_journal(journal_i::type_ptr_t(new ET(args...)));
             }

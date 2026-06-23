@@ -801,7 +801,7 @@ private:
 
     exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, CThostFtdcTraderApi* phost)
         : _imp_t(ip, broker.substr(0,3) == "rh_" ? broker.substr(3) : broker, user, password, THOST_TERT_QUICK, phost, false),
-          broker_(broker.substr(0,3) == "rh_" ? broker.substr(3) : broker), user_(user)
+          user_(user), broker_(broker.substr(0,3) == "rh_" ? broker.substr(3) : broker)
     {
         set_loginreq_field(login_);
     }

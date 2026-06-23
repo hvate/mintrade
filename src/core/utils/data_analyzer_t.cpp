@@ -179,13 +179,13 @@ void data_analyzer_t::update_stat(const std::string& contract, const market_data
 {
     double bp1 = prev.bid(0).price();
     double ap1 = prev.ask(0).price();
-    int bv1 = prev.bid(0).volume();
-    int av1 = prev.ask(0).price();
+    int    bv1 = prev.bid(0).volume();
+    int    av1 = prev.ask(0).price();
 
     double bp2 = curr.bid(0).price();
     double ap2 = curr.ask(0).price();
-    int bv2 = curr.bid(0).volume();
-    int av2 = curr.ask(0).volume();
+    int    bv2 = curr.bid(0).volume();
+    int    av2 = curr.ask(0).volume();
 
     if (bv1 <= 0 || av1 <= 0)
     {
@@ -300,6 +300,7 @@ double data_analyzer_t::get_slippage(const std::string& symbol)
     {
         contract = symbol;
     }
+
     if (stat_.find(contract) == stat_.end())
     {
         return NAN;
@@ -318,6 +319,7 @@ double data_analyzer_t::get_buy_slippage(const std::string& symbol)
     {
         contract = symbol;
     }
+
     if (stat_.find(contract) == stat_.end())
     {
         return NAN;
@@ -336,6 +338,7 @@ double data_analyzer_t::get_sell_slippage(const std::string& symbol)
     {
         contract = symbol;
     }
+
     if (stat_.find(contract) == stat_.end())
     {
         return NAN;

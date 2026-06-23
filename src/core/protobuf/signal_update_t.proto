@@ -1,3 +1,10 @@
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * signal_update_t — 外部信号更新：模型、合约、信号值与最新价。
+ */
+
 package ploutus.protobuf;
 
 message signal_update_t 

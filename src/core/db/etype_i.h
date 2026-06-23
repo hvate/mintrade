@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_DB_ETYPE_I__
 #define __PLOUTUS_DB_ETYPE_I__
 

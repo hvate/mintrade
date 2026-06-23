@@ -155,8 +155,10 @@ sudo bash scripts/fix-libpcap-soname.sh
 
 ## 相关文档
 
+- [docs/README.md](../docs/README.md) — `docs/` 分类索引
 - [TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md) — 常见构建/运行错误
 - [CI_REPLAY.md](../docs/CI_REPLAY.md) — 录播回放冒烟
 - [LEARNING.md](../docs/LEARNING.md) — Phase 0 上手
 - [VENDOR_SDK.md](../docs/VENDOR_SDK.md) — SDK 放置与 `Skipping adapter`
+- [ADAPTERS.md](../docs/ADAPTERS.md) — 13 适配器矩阵、Python `type` 速查
 - [CONTRIBUTING.md](../docs/CONTRIBUTING.md) — 构建选项与测试约定

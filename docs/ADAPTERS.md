@@ -1,6 +1,6 @@
 # 柜台适配器能力矩阵（ADAPTERS）
 
-> **本文件是适配器能力矩阵、Python type 常量与已移除适配器的权威说明。** SDK 放置见 [VENDOR_SDK.md](VENDOR_SDK.md)。
+> **本文件是适配器能力矩阵与 Python type 常量的权威说明。** SDK 放置见 [VENDOR_SDK.md](VENDOR_SDK.md)。
 
 本文汇总 `src/adapters/` 下各厂商适配器在 ploutus 中的 **Md / Td 能力**、**L2 字段**、**query**、**Python type 常量**、**示例脚本** 与 **CentOS 7 默认构建**。
 
@@ -8,62 +8,62 @@
 
 ## Python 工厂 type 速查
 
+**迁移说明（2026-06）**：`new_md` / `new_td` 的 `type` 参数现为 **0 起连续编号**（Md **0–13**、Td **0–4**）。旧版 gap 编号及 L2 适配器曾用的 **22–30** 等整数 **不再有效**；请使用下表 `mkt.Md.*` / `mkt.Td.*` 常量（定义于 [`mkt.py`](../src/python/scripts/mkt.py)，工厂于 [`mkt.cpp`](../src/python/mkt.cpp)）。
+
 ### `mkt.Md`（`new_md`）
 
 | 常量 | 值 | 适配器 | 说明 |
 |------|-----|--------|------|
 | `CTP` | 0 | ctp | 期货 L1 五档 |
-| `USTP` | 3 | ustp | 期货 |
-| `XSPEED` | 5 | dfitc | 飞马主柜台行情 |
-| `XSPEED_L2` | 6 | dfitc `l2md` | 飞马 L2 五档 |
-| `REM` | 9 | rem | 盛立 REM |
-| `XTP` | 10 | xtp | 中泰证券 |
-| `OES` | 22 | oes | 宽睿 MDS（证券） |
-| `SIPUI` | 23 | sipui | SIPUI |
-| `REMD` | 24 | remd | REM **深度** |
-| `GXL2` | 26 | gxmd | 国信行情 |
-| `GXL2P` | 27 | gxl2p | 中金所 L2 |
-| `DCEL2` | 28 | dcel2 | 大商所 L2 |
-| `OESCAP` | 29 | oescap | OES CAP |
-| `USTPL2` | 30 | ustpl2 | USTP L2 |
-
-已移除 type 见 [§ 已移除适配器](#已移除适配器)（Md → `fail_md`；Td type=1 → `fail_td`）。`mkt.py` 中**无**对应 `Md.*` / `Td.*` 常量。
+| `USTP` | 1 | ustp | 期货 |
+| `XSPEED` | 2 | dfitc | 飞马主柜台行情 |
+| `XSPEED_L2` | 3 | dfitc `l2md` | 飞马 L2 五档 |
+| `REM` | 4 | rem | 盛立 REM |
+| `XTP` | 5 | xtp | 中泰证券 |
+| `OES` | 6 | oes | 宽睿 MDS（证券） |
+| `SIPUI` | 7 | sipui | SIPUI |
+| `REMD` | 8 | remd | REM **深度** |
+| `GXL2` | 9 | gxmd | 国信行情 |
+| `GXL2P` | 10 | gxl2p | 中金所 L2 |
+| `DCEL2` | 11 | dcel2 | 大商所 L2 |
+| `OESCAP` | 12 | oescap | OES CAP |
+| `USTPL2` | 13 | ustpl2 | USTP L2 |
 
 ### `mkt.Td`（`new_td`）
 
 | 常量 | 值 | 适配器 |
 |------|-----|--------|
 | `CTP` | 0 | ctp |
-| `USTP` | 3 | ustp |
-| `X1TD` | 6 | dfitc x1 |
-| `REM` | 9 | rem |
-| `XTP` | 10 | xtp |
+| `USTP` | 1 | ustp |
+| `X1TD` | 2 | dfitc x1 |
+| `REM` | 3 | rem |
+| `XTP` | 4 | xtp |
 
-**无 Td 的适配器**（仅 Md）：oes、oescap、remd、sipui、gxmd、gxl2p、dcel2、ustpl2、dfitc 主/L2 行情。
+**无 Td 的适配器**（仅 Md，按 Md type 升序）：dfitc 主/L2 行情 (2/3)、oes (6)、sipui (7)、remd (8)、gxmd (9)、gxl2p (10)、dcel2 (11)、oescap (12)、ustpl2 (13)。
 
 ---
 
 ## 总览矩阵
 
-**范围**：仅含 [`mkt.cpp`](../src/python/mkt.cpp) `new_md` / `new_td` 中 `#ifdef PLOUTUS_BUILD_*` 可构建的适配器；已移除 type **不在此表**（见 [§ 已移除适配器](#已移除适配器)）。
+**范围**：仅含 [`mkt.cpp`](../src/python/mkt.cpp) `new_md` / `new_td` 中 `#ifdef PLOUTUS_BUILD_*` 可构建的适配器（当前 **13** 个目录，与 `src/adapters/` 一致）。
 
-图例：**Md**/**Td** = 已实现；**—** = 无适配器；**L2pb** = 填充 `market_data_t` 的 `l2_snapshot` / `l2_best_order` / `l2_order` / `l2_trade`；**L5** = 仅 `bid`/`ask` Repeated 五档；**Query** 见 [VENDOR_SDK](VENDOR_SDK.md)。
+图例：**Md**/**Td** = 已实现；**—** = 无适配器；**L2pb** = 填充 `market_data_t` 的 `l2_snapshot` / `l2_best_order` / `l2_order` / `l2_trade`；**L5** = 仅 `bid`/`ask` Repeated 五档；**Query (Td)** 为摘要（**Pos**=持仓、**Cap**=资金、**Comm**=手续费、**Depth**=深度、**Instr**=合约、**Ord**=在途委托）；明细见下节 **[Td Query 能力矩阵](#td-query-能力query_order_tkind)** 与 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
 | 目录 | `PLOUTUS_BUILD_*` | Md type | Td type | Md | Td | 行情形态 | Query (Td) | Python 示例 | EL7 默认 build |
 |------|-------------------|---------|---------|----|----|----------|------------|-------------|----------------|
-| **ctp** | `CTP` | 0 | 0 | ✅ | ✅ | L5 | 全量 | `test_ctp.py` | ON |
-| **ustp** | `USTP` | 3 | 3 | ✅ | ✅ | L5 | POSITION | `ustp.py` | ON |
-| **dfitc** | `DFITC` | 5, 6 | 6 (X1) | ✅×2 | ✅ | L5 / L2 五档 | — | — | ON（需三套 SDK） |
-| **rem** | `REM` | 9 | 9 | ✅ | ✅ | L5 | 部分 | `rem.py`, `rem_trade.py` | ON |
-| **xtp** | `XTP` | 10 | 10 | ✅ | ✅ | L5 | — | `xtp.py`, `xtp_trade.py` | ON |
-| **oes** | `OES` | 22 | — | ✅ | — | **L2pb** | — | `oes.py` | ON |
-| **sipui** | `SIPUI` | 23 | — | ✅ | — | **L2pb** | — | — | ON |
-| **remd** | `REMD` | 24 | — | ✅ | — | **L2pb** | — | — | ON |
-| **gxmd** | `GXMD` | 26 | — | ✅ | — | L5 | — | — | **OFF** |
-| **gxl2p** | `GXL2P` | 27 | — | ✅ | — | L5 | — | — | **OFF** |
-| **dcel2** | `DCEL2` | 28 | — | ✅ | — | L5 | — | — | **OFF** |
-| **oescap** | `OESCAP` | 29 | — | ✅ | — | **L2pb** | — | — | **OFF** |
-| **ustpl2** | `USTPL2` | 30 | — | ✅ | — | L5 | — | — | **OFF** |
+| **ctp** | `CTP` | 0 | 0 | ✅ | ✅ | L5 | Pos·Cap·Comm·Depth·Instr·Ord | `test_ctp.py` | ON |
+| **ustp** | `USTP` | 1 | 1 | ✅ | ✅ | L5 | Pos | `ustp.py` | ON |
+| **dfitc** | `DFITC` | 2, 3 | 2 (X1) | ✅×2 | ✅ | L5 / L2 五档 | — | — | ON（需三套 SDK） |
+| **rem** | `REM` | 4 | 3 | ✅ | ✅ | L5 | Pos·Cap·Comm | `rem.py`, `rem_trade.py` | ON |
+| **xtp** | `XTP` | 5 | 4 | ✅ | ✅ | L5 | — | `xtp.py`, `xtp_trade.py` | ON |
+| **oes** | `OES` | 6 | — | ✅ | — | **L2pb** | — | `oes.py` | ON |
+| **sipui** | `SIPUI` | 7 | — | ✅ | — | **L2pb** | — | — | ON |
+| **remd** | `REMD` | 8 | — | ✅ | — | **L2pb** | — | — | ON |
+| **gxmd** | `GXMD` | 9 | — | ✅ | — | L5 | — | — | **OFF** |
+| **gxl2p** | `GXL2P` | 10 | — | ✅ | — | L5 | — | — | **OFF** |
+| **dcel2** | `DCEL2` | 11 | — | ✅ | — | L5 | — | — | **OFF** |
+| **oescap** | `OESCAP` | 12 | — | ✅ | — | **L2pb** | — | — | **OFF** |
+| **ustpl2** | `USTPL2` | 13 | — | ✅ | — | L5 | — | — | **OFF** |
 
 **EL7 默认 OFF** 的适配器多因厂商预编译 `.so` 需要较高 **GLIBCXX**；启用：
 
@@ -72,6 +72,38 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 ```
 
 `build-minimal.sh` / `build-replay.sh` 会关闭 ustp/rem/xtp/oes 及全部 L2 行（仅保留 CTP + 核心）。
+
+---
+
+## Td Query 能力（`query_order_t.kind`）
+
+通过 **Td** 发送 `QUE_ORD`（载荷 `query_order_t`），柜台 SPI 回调后以 `POS_STS` / `CUSCAP_STS` / `COMIS_STS` 等消息返回。proto 定义：[`query_t.proto`](../src/core/protobuf/query_t.proto)。
+
+| `kind` | 含义 | Python `QueryDumper` | `Ts` 启动 `init_query` |
+|--------|------|----------------------|-------------------------|
+| `POSITION` (3) | **持仓 / 仓位** | `query_position()` | ✅ 自动查一次 |
+| `CUSTOMERCAPITAL` (5) | **资金 / 账户权益** | —（需 callback 或扩展 dumper） | ✅ 自动查一次 |
+| `COMMISS` (2) | **手续费率** | `query_comission(instr)` | — |
+| `DEPTH` (0) | 深度 / 快照（经 TD，非 Md 订阅） | `query_depth()` | — |
+| `INSTR` (1) | **合约 / 品种信息** | `query_instrument()` | — |
+| `PLACEORDER` (4) | **在途委托** | — | — |
+
+**仅 Md、无 Td** 的行（OES、SIPUI、REMD 等）不参与查询；持仓/资金须连对应 **Td**（如 CTP / REM / USTP）。
+
+### 各 Td 适配器支持矩阵
+
+实现于各 `src/adapters/*/td_exchange_t.cpp` 的 `do_query_action` / `do_query_action_with_id`；未重写则继承 ftdc 模板**空实现**（发 `QUE_ORD` 无厂商请求）。
+
+| Td 适配器 | `mkt.Td.*` | 持仓 Pos | 资金 Cap | 手续费 Comm | 深度 Depth | 合约 Instr | 在途 Ord | 备注 |
+|-----------|------------|:--------:|:--------:|:-----------:|:----------:|:----------:|:--------:|------|
+| **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；见 `ctp/td_exchange_t.cpp` |
+| **USTP** | `USTP` (1) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 Pos；可按 `contract` 过滤 |
+| **DFITC X1** | `X1TD` (2) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 厂商 API 有 Qry，适配器未接 |
+| **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | 其它 kind 返回 -1 并打 WARN |
+| **XTP** | `XTP` (4) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 未实现 `do_query_*` |
+| **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交 |
+
+**示例脚本**（需可用 TD + 账号）：[`query_position_real.py`](../src/examples/python/query_position_real.py)（Pos）、[`query_contract.py`](../src/examples/python/query_contract.py)（Comm）、[`get_position_config.py`](../src/examples/python/get_position_config.py)（Comm + Pos）。调用链、流控与 `nullptr` 行为见 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
 ---
 
@@ -110,7 +142,7 @@ ploutus_env.setup()
 from ploutus import mkt, db, prc, log
 
 # 示例：REMD 深度（需 SDK + -DPLOUTUS_BUILD_REMD=ON）
-MD_TYPE = mkt.Md.REMD   # OES→22, SIPUI→23, OESCAP→29, XSPEED_L2→6, GXL2P→27 …
+MD_TYPE = mkt.Md.REMD   # XSPEED_L2→3, OES→6, SIPUI→7, GXL2P→10, OESCAP→12 …
 IP = "tcp://your-front:port"
 USER = "your_user"
 PASSWORD = "your_password"
@@ -158,9 +190,9 @@ bash scripts/run-ploutus.sh python2 src/examples/python/md_l2_template.py
 
 | Md type | 类 | SDK 目录 |
 |---------|-----|----------|
-| `XSPEED` (5) | 主柜台 Md | `DFITCVER` → `v1.4.1.5` |
-| `XSPEED_L2` (6) | L2 五档 Md | `L2FITCVER` → `l2v1.1.5.1` |
-| — | `X1TD` Td | `X1FITCVER` → `x1v1.5.0.11` |
+| `XSPEED` (2) | 主柜台 Md | `DFITCVER` → `v1.4.1.5` |
+| `XSPEED_L2` (3) | L2 五档 Md | `L2FITCVER` → `l2v1.1.5.1` |
+| — | `X1TD` Td (2) | `X1FITCVER` → `x1v1.5.0.11` |
 
 ---
 
@@ -171,46 +203,6 @@ bash scripts/run-ploutus.sh python2 src/examples/python/md_l2_template.py
 | ZMQ | `ZmqSvr` / `ZmqMd` | 上游任意 `Md` → 客户端；见 [ZMQ.md](ZMQ.md) |
 | AMQP | `AmqSvr` / `AmqMd` | 同上；见 [AMQP.md](AMQP.md) |
 | 回放 | `MdReplayer` | 文件 tick，无 SDK |
-
----
-
-## 已移除适配器
-
-实现见 [`src/python/mkt.cpp`](../src/python/mkt.cpp) 中 `new_md` / `new_td` 与 `fail_md` / `fail_td`。**当前树中无**对应 `src/adapters/` 目录，也**无** `PLOUTUS_BUILD_*` 选项；放置厂商 `.so` 无法恢复。
-
-### 调用行为
-
-| 步骤 | Md（`new_md`） | Td（`new_td`） |
-|------|----------------|----------------|
-| C++ | `fail_*` 打 **erro** 日志（含 message 与 `type=`），释放句柄指针，返回 **`nullptr`** | 同上 |
-| Python | `Md.__init__` 调用 `_require_handle` → 立刻 **`RuntimeError`**（提示查上方日志） | **`Td` 无 `_require_handle`**；`nullptr` 可能延迟到 `Ts` / `QueryDumper` / `send` 才暴露 |
-
-勿在策略中硬编码下列 type；改用 [§ Python 工厂 type 速查](#python-工厂-type-速查) 中仍启用的常量。
-
-### Md（`new_md`）
-
-| type | 名称 | `fail_md` 日志 message | Python 常量 | 状态 |
-|------|------|------------------------|-------------|------|
-| 1 | LTS（华宝） | `LTS/LTS_L2 adapters removed` | — | **REMOVED** |
-| 2 | LTS_L2（华宝 L2） | `LTS/LTS_L2 adapters removed` | — | **REMOVED** |
-| 4 | HTJS（恒生上期所旧 UDP） | `HTJS/GVA/HXMD adapters removed` | — | **REMOVED** |
-| 13 | MA（金证/金仕达行情） | `MA adapter removed` | — | **REMOVED** |
-| 20 | GVA（Guava 2014 组播） | `HTJS/GVA/HXMD adapters removed` | — | **REMOVED** |
-| 25 | HXMD（第三方行情 SDK） | `HTJS/GVA/HXMD adapters removed` | — | **REMOVED** |
-
-### Td（`new_td`）
-
-| type | 名称 | `fail_td` 日志 message | Python 常量 | 状态 |
-|------|------|------------------------|-------------|------|
-| 1 | LTS（华宝交易） | `LTS adapter removed` | — | **REMOVED** |
-
-### 其它已删接口
-
-| 原接口 | 说明 |
-|--------|------|
-| `mkt.Qd(...)` / `new_lts_qd` | LTS 查询；**已从绑定导出删除**，无 Python 包装 |
-
-与 [README.md](../README.md) §「已移除的适配器」、[VENDOR_SDK.md](VENDOR_SDK.md) §「已从仓库移除的柜台」交叉引用；**以本节 type / message 表为准**。
 
 ---
 

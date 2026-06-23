@@ -8,7 +8,6 @@
 #include <algorithm>
 #include "md_monitor_t.h"
 
-
 using ploutus::i::receptor_i;
 using namespace ploutus::exchange;
 

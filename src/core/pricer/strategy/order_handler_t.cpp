@@ -35,18 +35,18 @@ using ploutus::protobuf::unsubscription_t;
 
 /** 主构造函数：only_chain_traded_ 默认 true，与 regression 直连链一致。 */
 order_handler_t::order_handler_t(const std::string& contract, const std::string& strat_name, double ticksize, std::shared_ptr<position_monitor_t> position_monitor, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
-    : contract_(contract),
-      strat_name_(strat_name),
+    : ticksize_(ticksize),
       tag_("[order_handler " + strat_name + "]"),
-      ticksize_(ticksize),
+      contract_(contract),
+      strat_name_(strat_name),
       trade_server_(trade_server),
       signal_server_(signal_server),
       position_monitor_(position_monitor),
       market_data_(nullptr),
-      last_order_time_(0L),
       order_number_(0L),
       cancel_count_(0L),
-      only_chain_traded_(true)
+      only_chain_traded_(true),
+      last_order_time_(0L)
 {
     PLOUTUS_LOGI("{} [order_handler] find ticksize: {}->{}", tag_, contract, ticksize);
 }

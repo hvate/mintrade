@@ -11,7 +11,6 @@
 #include "md_replayer_t.h"
 #include "ploutus/utils/endian_t.h"
 
-
 using namespace ploutus::exchange;
 using ploutus::os::ifstream;
 using ploutus::i::receptor_i;
@@ -37,14 +36,14 @@ md_replayer_t::~md_replayer_t()
 void md_replayer_t::send(msg_t& msg, std::shared_ptr<receptor_i> receptor)
 {
     assert(msg.type == msg_t::SUB_MKT || msg.type == msg_t::UNS_MKT);
-    if (msg.type == msg_t::SUB_MKT)
+    if (msg.type == msg_t::UNS_MKT)
+    {
+        unsubs_.push(receptor);
+    }
+    else if (msg.type == msg_t::SUB_MKT)
     {
         const subscription_t& subscription = *static_cast<const subscription_t*>(msg.buf);
         subs_.push(std::make_pair(subscription, receptor));
-    }
-    else if (msg.type == msg_t::UNS_MKT)
-    {
-        unsubs_.push(receptor);
     }
 }
 
@@ -71,6 +70,7 @@ void md_replayer_t::process_subs()
         auto& receptor = unsubs_.front();
         std::set<std::string> unused_contracts;
         unregister_receptor(receptor, unused_contracts);
+
         unsubscription_result_t result;
         result.set_is_complete(true);
         msg_t ack = {msg_t::AKU_MKT, &result};
@@ -113,11 +113,13 @@ size_t md_replayer_t::process_marketdata(size_t steps)
             data.resize(size);
             ifs->read(&data[0], size);
             md.ParseFromString(data);
+
             for (auto receptor : find_receptors(md.contract()))
             {
                 msg_t msg = { msg_t::PUB_MKT, &md };
                 receptor->recv(msg);
             }
+
             if (++done >= steps && steps > 0)
             {
                 return done;

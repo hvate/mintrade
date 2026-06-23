@@ -37,9 +37,9 @@ using ploutus::protobuf::place_order_t_time_condition_t;
 using ploutus::protobuf::place_order_t_operation_type_t;
 
 callback_pricer_t::callback_pricer_t(std::shared_ptr<sender_i> market, std::shared_ptr<sender_i> trader, void (*callback)(uint32_t, const char*, size_t))
-    : market_(market),
-      trader_(trader),
-      callback_(callback)
+    : callback_(callback),
+      market_(market),
+      trader_(trader)
 {
 }
 
@@ -111,7 +111,9 @@ void callback_pricer_t::subscribe(const std::string& contract, int data_type)
     subscription_t subscription;
     subscription.set_name(contract);
     subscription.set_data_type(data_type);
-    PLOUTUS_LOGD("[callback_pricer_t] subscribe contract = {}", contract);
+
+    PLOUTUS_LOGD("subscribe contract = {}", contract);
+
     msg_t msg = { msg_t::SUB_MKT, &subscription };
     market->send(msg, shared_from_this());
 }
@@ -138,13 +140,13 @@ static void _fill_order(
         place_order_t_operation_type_t operation_type,
         int logical_id = -1)
 {
-    order.set_contract(contract);
-    order.set_timestamp(calendar_time_t::local_time().nano_since_epoch());
     order.set_price(price);
     order.set_volume(volume);
+    order.set_contract(contract);
     order.set_direction(direction);
     order.set_time_condition(time_condition);
     order.set_operation_type(operation_type);
+    order.set_timestamp(calendar_time_t::local_time().nano_since_epoch());
 
     if (logical_id >= 0) 
     {
@@ -171,6 +173,7 @@ void callback_pricer_t::place_order(
         time_condition,
         type,
         logical_id);
+
     msg_t msg = { msg_t::PLC_ORD, &order };
     trader_->send(msg, shared_from_this());
 }
@@ -201,6 +204,7 @@ void callback_pricer_t::batch_place_order(
             *(type_list + i),
             *(logical_id_list + i));
     }
+
     msg_t msg = { msg_t::BAT_PLC_ORD, &order_list };
     trader_->send(msg, shared_from_this());
 }
@@ -226,10 +230,11 @@ void callback_pricer_t::query_order(const std::string& queryStr, const int kind)
 void callback_pricer_t::money_transfer(const std::string& currency_kind, const std::string& account, const double amount, const bool is_trans_in)
 {
     money_transfer_t money_trans_order; 
-    money_trans_order.set_currency(currency_kind);
-    money_trans_order.set_account(account);
     money_trans_order.set_amount(amount);
+    money_trans_order.set_account(account);
+    money_trans_order.set_currency(currency_kind);
     money_trans_order.set_is_trans_in(is_trans_in);
+
     msg_t msg = { msg_t::MONEY_TRANS_ORD, &money_trans_order };
     trader_->send(msg, shared_from_this());
 }

@@ -1,6 +1,9 @@
 # C++ backtest / replay demos — one executable per .cpp in this directory.
 # Copyright 2026 Hvate
 
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+
 set(_ploutus_cpp_demos
     demo_historical_tick_replay
     demo_market_update_backtest
@@ -38,6 +41,7 @@ foreach(_demo IN LISTS _ploutus_cpp_demos)
     )
     target_link_libraries(${_demo} PRIVATE ploutus_core protobuf::libprotobuf)
     ploutus_link_boost_filesystem(${_demo} PRIVATE)
+    ploutus_set_cpp_demo_output(${_demo})
 endforeach()
 
 add_custom_target(cpp_demos DEPENDS ${_ploutus_cpp_demos})
@@ -66,10 +70,7 @@ if(TARGET ctp)
             target_link_libraries(demo_ctp_live PRIVATE "${_ctp_link}")
         endif()
     endforeach()
-    set_target_properties(demo_ctp_live PROPERTIES
-        BUILD_WITH_INSTALL_RPATH TRUE
-        INSTALL_RPATH "\$ORIGIN"
-    )
+    ploutus_set_cpp_demo_vendor(demo_ctp_live)
     if(TARGET ploutus_vendor_libs)
         add_dependencies(demo_ctp_live ploutus_vendor_libs)
     endif()
@@ -99,10 +100,7 @@ if(TARGET xtp)
             target_link_libraries(demo_xtp_md_dump PRIVATE "${_xtp_link}")
         endif()
     endforeach()
-    set_target_properties(demo_xtp_md_dump PROPERTIES
-        BUILD_WITH_INSTALL_RPATH TRUE
-        INSTALL_RPATH "\$ORIGIN"
-    )
+    ploutus_set_cpp_demo_vendor(demo_xtp_md_dump)
     if(TARGET ploutus_vendor_libs)
         add_dependencies(demo_xtp_md_dump ploutus_vendor_libs)
     endif()
@@ -132,10 +130,7 @@ if(TARGET rem)
             target_link_libraries(demo_rem_md_dump PRIVATE "${_rem_link}")
         endif()
     endforeach()
-    set_target_properties(demo_rem_md_dump PROPERTIES
-        BUILD_WITH_INSTALL_RPATH TRUE
-        INSTALL_RPATH "\$ORIGIN"
-    )
+    ploutus_set_cpp_demo_vendor(demo_rem_md_dump)
     if(TARGET ploutus_vendor_libs)
         add_dependencies(demo_rem_md_dump ploutus_vendor_libs)
     endif()
@@ -165,10 +160,7 @@ if(TARGET ustp)
             target_link_libraries(demo_ustp_md_dump PRIVATE "${_ustp_link}")
         endif()
     endforeach()
-    set_target_properties(demo_ustp_md_dump PROPERTIES
-        BUILD_WITH_INSTALL_RPATH TRUE
-        INSTALL_RPATH "\$ORIGIN"
-    )
+    ploutus_set_cpp_demo_vendor(demo_ustp_md_dump)
     if(TARGET ploutus_vendor_libs)
         add_dependencies(demo_ustp_md_dump ploutus_vendor_libs)
     endif()
@@ -218,10 +210,7 @@ if(_l2_demo_libs)
             target_link_libraries(demo_md_l2_dump PRIVATE "${_l2_link}")
         endif()
     endforeach()
-    set_target_properties(demo_md_l2_dump PROPERTIES
-        BUILD_WITH_INSTALL_RPATH TRUE
-        INSTALL_RPATH "\$ORIGIN"
-    )
+    ploutus_set_cpp_demo_vendor(demo_md_l2_dump)
     if(TARGET ploutus_vendor_libs)
         add_dependencies(demo_md_l2_dump ploutus_vendor_libs)
     endif()
@@ -241,7 +230,7 @@ if(TARGET amqp_svr)
     target_link_libraries(demo_amqsvr PRIVATE amqp_svr ploutus_core protobuf::libprotobuf)
     ploutus_link_rabbitmq(demo_amqsvr PRIVATE)
     ploutus_link_boost_filesystem(demo_amqsvr PRIVATE)
-    add_dependencies(cpp_demos demo_amqsvr)
+    ploutus_set_cpp_demo_output(demo_amqsvr)
 
     add_executable(demo_amqmd demo_amqmd.cpp)
     ploutus_apply_common_compile_options(demo_amqmd)
@@ -254,7 +243,8 @@ if(TARGET amqp_svr)
     target_link_libraries(demo_amqmd PRIVATE amqp_svr protobuf::libprotobuf)
     ploutus_link_rabbitmq(demo_amqmd PRIVATE)
     ploutus_link_boost_filesystem(demo_amqmd PRIVATE)
-    add_dependencies(cpp_demos demo_amqmd)
+    ploutus_set_cpp_demo_output(demo_amqmd)
+    add_dependencies(cpp_demos demo_amqsvr demo_amqmd)
 endif()
 
 # CTP Md -> AMQP publisher (production amqsvr.py path; see demo_amqsvr for MdReplayer)
@@ -283,10 +273,7 @@ if(TARGET amqp_svr AND TARGET ctp)
             target_link_libraries(demo_amqsvr_ctp PRIVATE "${_ctp_link}")
         endif()
     endforeach()
-    set_target_properties(demo_amqsvr_ctp PROPERTIES
-        BUILD_WITH_INSTALL_RPATH TRUE
-        INSTALL_RPATH "\$ORIGIN"
-    )
+    ploutus_set_cpp_demo_vendor(demo_amqsvr_ctp)
     if(TARGET ploutus_vendor_libs)
         add_dependencies(demo_amqsvr_ctp ploutus_vendor_libs)
     endif()
@@ -306,7 +293,7 @@ if(TARGET zmq_svr)
     target_link_libraries(demo_zmqsvr PRIVATE zmq_svr ploutus_core protobuf::libprotobuf)
     ploutus_link_zmq(demo_zmqsvr PRIVATE)
     ploutus_link_boost_filesystem(demo_zmqsvr PRIVATE)
-    add_dependencies(cpp_demos demo_zmqsvr)
+    ploutus_set_cpp_demo_output(demo_zmqsvr)
 
     add_executable(demo_zmqmd demo_zmqmd.cpp)
     ploutus_apply_common_compile_options(demo_zmqmd)
@@ -319,7 +306,8 @@ if(TARGET zmq_svr)
     target_link_libraries(demo_zmqmd PRIVATE zmq_svr protobuf::libprotobuf)
     ploutus_link_zmq(demo_zmqmd PRIVATE)
     ploutus_link_boost_filesystem(demo_zmqmd PRIVATE)
-    add_dependencies(cpp_demos demo_zmqmd)
+    ploutus_set_cpp_demo_output(demo_zmqmd)
+    add_dependencies(cpp_demos demo_zmqsvr demo_zmqmd)
 endif()
 
 # CTP Md -> ZMQ publisher (production zmqsvr.py path; see demo_zmqsvr for MdReplayer)
@@ -348,10 +336,7 @@ if(TARGET zmq_svr AND TARGET ctp)
             target_link_libraries(demo_zmqsvr_ctp PRIVATE "${_ctp_link}")
         endif()
     endforeach()
-    set_target_properties(demo_zmqsvr_ctp PROPERTIES
-        BUILD_WITH_INSTALL_RPATH TRUE
-        INSTALL_RPATH "\$ORIGIN"
-    )
+    ploutus_set_cpp_demo_vendor(demo_zmqsvr_ctp)
     if(TARGET ploutus_vendor_libs)
         add_dependencies(demo_zmqsvr_ctp ploutus_vendor_libs)
     endif()

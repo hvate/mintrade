@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_OS_FSTREAM__
 #define __PLOUTUS_OS_FSTREAM__
 

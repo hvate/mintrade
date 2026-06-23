@@ -135,7 +135,6 @@ bool signal_parser_t::has_port(const std::string& signal)
 
 std::string signal_parser_t::get_dep(const std::string& signal)
 {
-    assert(has_dep(signal));
     return _get_signal_json(signal)[_DEP].asString();
 }
 

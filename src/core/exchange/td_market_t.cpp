@@ -11,15 +11,14 @@
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 
-
 using namespace ploutus::exchange;
 using ploutus::i::receptor_i;
 using ploutus::time::calendar_time_t;
 using ploutus::utils::symbol_parser_t;
 
 using ploutus::protobuf::msg_t;
-using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::order_result_t;
 
 static const char * const _LOG = "[td_market_t]: ";
 

@@ -37,7 +37,8 @@ Placing broker SDKs under `src/adapters/<name>/<version>/` is required for adapt
 1. Create `<vendor>/` under `src/adapters/` with SDK under a single version directory (e.g. `v6.3.15/`), `md_exchange_t.*` / `td_exchange_t.*` as needed.
 2. Add `CMakeLists.txt` using `ploutus_adapter_module()` (see `src/adapters/ctp/CMakeLists.txt`, `src/adapters/rem/CMakeLists.txt`) and list `VENDOR_LIBS` for `.so` files that exist under that version dir.
 3. Register `option(PLOUTUS_BUILD_<VENDOR> ...)` in root `CMakeLists.txt` and `add_subdirectory` behind the option; wire linking in `src/python/CMakeLists.txt` if exposed to Python.
-4. Reconfigure with `-DPLOUTUS_BUILD_<VENDOR>=OFF` when the SDK is absent.
+4. Expose to Python: assign the next **contiguous** `type` in `src/python/mkt.cpp` (`new_md` / `new_td` `switch`) and matching `mkt.Md.*` / `mkt.Td.*` in `src/python/scripts/mkt.py`; document in [ADAPTERS.md](ADAPTERS.md) § type 速查.
+5. Reconfigure with `-DPLOUTUS_BUILD_<VENDOR>=OFF` when the SDK is absent.
 
 Do not commit proprietary SDK binaries unless your team policy allows it; document new layouts in [VENDOR_SDK.md](VENDOR_SDK.md).
 

@@ -32,21 +32,20 @@ namespace ploutus
         static inline bool nano_is_nite(uint64_t nanos)
         {
             uint64_t nanos_ = nanos % (24ULL*60*60*sec_to_nano);
-            return (nanos_ >= 21ULL*60*60*sec_to_nano ||
-            nanos_ < 3ULL*60*60*sec_to_nano);
+            return (nanos_ >= 21ULL*60*60*sec_to_nano || nanos_ < 3ULL*60*60*sec_to_nano);
         }
         
         // str format could be "HH:MM" or "HH:MM:SS"
         // timestamps before 6AM will be adjusted by 24 hours
         // ie., 1AM will be considered as 25:00
-        static inline uint64_t str2nano(const std::string & str)
+        static inline uint64_t str2nano(const std::string& str)
         {
             auto hours = std::stoull(str.substr(0, str.find(":")));
             auto mins_secs = str.substr(str.find(":") + 1);
 
             auto found = mins_secs.find(":");
             //str format is "HH:MM"
-            if (found==std::string::npos)
+            if (found == std::string::npos)
             {
                 auto mins = std::stoull(mins_secs);
                 auto secs = 0;

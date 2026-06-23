@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_PRICER_COND_TRADER_T__
 #define __PLOUTUS_PRICER_COND_TRADER_T__
 

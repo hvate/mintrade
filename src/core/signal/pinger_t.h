@@ -18,7 +18,7 @@ namespace ploutus
 {
     namespace signal
     {
-        class pinger_t final: public batcher_i
+        class pinger_t final : public batcher_i
         {
             public:
                 /** @param receptor 通常为 cacher_t，接收空 PUB_SIG 刷新。 */

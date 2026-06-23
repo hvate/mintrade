@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_DB_JOURNAL_I__
 #define __PLOUTUS_DB_JOURNAL_I__
 
@@ -42,7 +43,7 @@ namespace ploutus
                     return entries;
                 }
 
-                bool is_time_stale(const time::calendar_time_t & now, const time::calendar_time_t & latest);
+                bool is_time_stale(const time::calendar_time_t& now, const time::calendar_time_t& latest);
 
             private:
                 type_ptr_t type_;

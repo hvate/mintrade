@@ -22,23 +22,23 @@ namespace ploutus
     {
         class self_trade_checker_t final : public order_handler_i
         {
+            public:
+                ~self_trade_checker_t(void);
+                self_trade_checker_t(const self_trade_checker_t&) = delete;
+                self_trade_checker_t& operator = (const self_trade_checker_t&) = delete;
+                /** 工厂：包装 decoratee，无 decoratee 时链末端为空。 */
+                static std::shared_ptr<self_trade_checker_t> new_self_trade_checker(const std::shared_ptr<order_handler_i>& handler = std::shared_ptr<order_handler_i>());
+
             private:
+                /** 回报前更新在途价位簿。 */
+                virtual void pre_on_result(protobuf::order_result_t& result) override;
+                /** 终态回报后从价位簿移除。 */
+                virtual void post_on_result(protobuf::order_result_t& result) override;
                 self_trade_checker_t(const std::shared_ptr<order_handler_i>& handler);
                 /** 检测同合约买卖价位交叉；冲突则拒单或撤对侧。 */
                 virtual bool pre_place_order(protobuf::place_order_t& order, protobuf::order_result_t& result) override;
                 /** 拒单时释放 pre 阶段占用的价位簿。 */
                 virtual bool post_place_order(protobuf::place_order_t& order, protobuf::order_result_t& result, const bool success) override;
-                /** 回报前更新在途价位簿。 */
-                virtual void pre_on_result(protobuf::order_result_t& result) override;
-                /** 终态回报后从价位簿移除。 */
-                virtual void post_on_result(protobuf::order_result_t& result) override;
-
-            public:
-                /** 工厂：包装 decoratee，无 decoratee 时链末端为空。 */
-                static std::shared_ptr<self_trade_checker_t> new_self_trade_checker(const std::shared_ptr<order_handler_i>& handler = std::shared_ptr<order_handler_i>());
-                ~self_trade_checker_t(void);
-                self_trade_checker_t(const self_trade_checker_t&) = delete;
-                self_trade_checker_t& operator = (const self_trade_checker_t&) = delete;
 
             private:
                 class impl_t;

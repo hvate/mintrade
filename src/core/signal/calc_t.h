@@ -11,7 +11,7 @@
 #ifndef __PLOUTUS_SIGNAL_CALC_T__
 #define __PLOUTUS_SIGNAL_CALC_T__
 
-#include <ploutus/interface/receptor_i.h>
+#include "ploutus/interface/receptor_i.h"
 
 #include <set>
 #include <memory>
@@ -22,7 +22,7 @@ namespace ploutus
     namespace signal
     {
         /** 每个 signals.conf 因子名对应一个 calc_t 实例；持有 algorithm_i 与下游 receptor 列表。 */
-        class calc_t final: public ploutus::i::receptor_i
+        class calc_t final : public ploutus::i::receptor_i
         {
             public:
                 /**

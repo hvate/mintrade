@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_PRICER_CALLBACK_TRADER_T__
 #define __PLOUTUS_PRICER_CALLBACK_TRADER_T__
 
@@ -52,12 +53,12 @@ namespace ploutus
                 void query_order(const std::string& queryStr, const int kind);
 
             private:
-                void (*callback_)(uint32_t, const char*, size_t);
-                virtual void recv(const protobuf::msg_t& msg) override final;
-
-            private:
                 std::shared_timed_mutex mutex_;
                 std::shared_ptr<ploutus::i::sender_i> trader_;
+
+            private:
+                void (*callback_)(uint32_t, const char*, size_t);
+                virtual void recv(const protobuf::msg_t& msg) override final;
         };
     }
 }

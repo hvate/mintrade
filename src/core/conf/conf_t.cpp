@@ -4,12 +4,11 @@
  */
 
 #include "conf_t.h"
-#include <ploutus/log/logger_t.h>
+#include "ploutus/log/logger_t.h"
 
 #include <boost/filesystem.hpp>
 
 using namespace ploutus::conf;
-
 namespace fs = boost::filesystem;
 
 std::mutex conf_t::_mutex;

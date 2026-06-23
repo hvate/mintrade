@@ -50,7 +50,8 @@ void position_manage_t::reload_config()
     config_.remain_margin = risk_parser_t::get_double_param("total_margin");
     config_.default_max_size = risk_parser_t::get_int_param("default_max_size");
     config_.default_max_net_size = risk_parser_t::get_int_param("default_max_net_size");
-    PLOUTUS_LOGI("{} Initializing: allow_close_today {} remain_margin {} default_max_net_size {} default_max_size {}", _LOG, allow_close_today_, config_.remain_margin, config_.default_max_net_size, config_.default_max_size);
+    PLOUTUS_LOGI("{} Initializing: allow_close_today {} remain_margin {} default_max_net_size {} default_max_size {}", 
+        _LOG, allow_close_today_, config_.remain_margin, config_.default_max_net_size, config_.default_max_size);
 
     for (auto it : risk_parser_t::get_map_param("margin"))
     {

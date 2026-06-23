@@ -35,6 +35,7 @@ std::shared_ptr<i::receptor_i> strategy_manager_t::get(const uint64_t id)
 
 void strategy_manager_t::del(const uint64_t id)
 {
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     strategies_.erase(id);
 }
 

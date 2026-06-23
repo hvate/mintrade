@@ -11,26 +11,26 @@
 #include <zmq/md_exchange_t.h>
 #include <zmq/md_server_t.h>
 #endif
-#ifdef PLOUTUS_BUILD_XTP
-#include <xtp/md_exchange_t.h>
-#include <xtp/td_exchange_t.h>
-#endif
-#ifdef PLOUTUS_BUILD_REM
-#include <rem/md_exchange_t.h>
-#include <rem/td_exchange_t.h>
-#endif
 #ifdef PLOUTUS_BUILD_CTP
 #include <ctp/md_exchange_t.h>
 #include <ctp/td_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_USTP
+#include <ustp/md_exchange_t.h>
+#include <ustp/td_exchange_t.h>
 #endif
 #ifdef PLOUTUS_BUILD_DFITC
 #include <dfitc/md_exchange_t.h>
 #include <dfitc/l2md_exchange_t.h>
 #include <dfitc/x1td_exchange_t.h>
 #endif
-#ifdef PLOUTUS_BUILD_USTP
-#include <ustp/md_exchange_t.h>
-#include <ustp/td_exchange_t.h>
+#ifdef PLOUTUS_BUILD_REM
+#include <rem/md_exchange_t.h>
+#include <rem/td_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_XTP
+#include <xtp/md_exchange_t.h>
+#include <xtp/td_exchange_t.h>
 #endif
 #ifdef PLOUTUS_BUILD_OES
 #include <oes/md_exchange_t.h>
@@ -47,14 +47,14 @@
 #ifdef PLOUTUS_BUILD_GXL2P
 #include <gxl2p/md_exchange_t.h>
 #endif
-#ifdef PLOUTUS_BUILD_USTPL2
-#include <ustpl2/md_exchange_t.h>
-#endif
 #ifdef PLOUTUS_BUILD_DCEL2
 #include <dcel2/md_exchange_t.h>
 #endif
 #ifdef PLOUTUS_BUILD_OESCAP
 #include <oescap/md_exchange_t.h>
+#endif
+#ifdef PLOUTUS_BUILD_USTPL2
+#include <ustpl2/md_exchange_t.h>
 #endif
 
 #include "export.h"
@@ -99,97 +99,85 @@ extern "C"
         auto md = new std::shared_ptr<ploutus::i::sender_i>;
         switch (type)
         {
-#ifdef PLOUTUS_BUILD_USTPL2
-            case 30:
-                (*md).reset(new ustpl2::md_exchange_t(ip, broker, user, password, location));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_OESCAP
-            case 29:
-                (*md).reset(new oescap::md_exchange_t(ip, broker, user, password, location));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_DCEL2
-            case 28:
-                (*md).reset(new dcel2::md_exchange_t(ip, broker, user, password, location));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_GXL2P
-            case 27:
-                (*md).reset(new gxl2p::md_exchange_t(ip, broker, user, password, location));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_GXMD
-            case 26:
-                (*md).reset(new gxl2::md_exchange_t(ip, broker, user, password, location));
-                break;
-#endif
-
-            case 25:
-            case 20:
-            case 4:
-                return fail_md(md, "HTJS/GVA/HXMD adapters removed", type);
-
-#ifdef PLOUTUS_BUILD_REMD
-            case 24:
-                (*md).reset(new remd::md_exchange_t(ip, broker, user, password, location));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_SIPUI
-            case 23:
-                (*md).reset(new sipui::md_exchange_t(ip, user, password));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_OES
-            case 22:
-                (*md).reset(new oes::md_exchange_t(ip, user, password));
-                break;
-#endif
-
-            case 13:
-                return fail_md(md, "MA adapter removed", type);
-
-#ifdef PLOUTUS_BUILD_XTP
-            case 10:
-                (*md).reset(new xtp::md_exchange_t(ip, broker, user, password, location));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_REM
-            case 9:
-                (*md).reset(new rem::md_exchange_t(ip, broker, user, password, location));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_DFITC
-            case 6:
-                (*md).reset(new dfitc::l2md_exchange_t(ip, broker, user, password));
-                break;
-
-            case 5:
-                (*md).reset(new dfitc::md_exchange_t(ip, broker, user, password));
+#ifdef PLOUTUS_BUILD_CTP
+            case 0:
+                (*md).reset(new ctp::md_exchange_t(ip, broker, user, password));
                 break;
 #endif
 
 #ifdef PLOUTUS_BUILD_USTP
-            case 3:
+            case 1:
                 (*md).reset(new ustp::md_exchange_t(ip, broker, user, password));
                 break;
 #endif
 
+#ifdef PLOUTUS_BUILD_DFITC
             case 2:
-            case 1:
-                return fail_md(md, "LTS/LTS_L2 adapters removed", type);
+                (*md).reset(new dfitc::md_exchange_t(ip, broker, user, password));
+                break;
 
-#ifdef PLOUTUS_BUILD_CTP
-            case 0:
-                (*md).reset(new ctp::md_exchange_t(ip, broker, user, password));
+            case 3:
+                (*md).reset(new dfitc::l2md_exchange_t(ip, broker, user, password));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_REM
+            case 4:
+                (*md).reset(new rem::md_exchange_t(ip, broker, user, password, location));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_XTP
+            case 5:
+                (*md).reset(new xtp::md_exchange_t(ip, broker, user, password, location));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_OES
+            case 6:
+                (*md).reset(new oes::md_exchange_t(ip, user, password));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_SIPUI
+            case 7:
+                (*md).reset(new sipui::md_exchange_t(ip, user, password));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_REMD
+            case 8:
+                (*md).reset(new remd::md_exchange_t(ip, broker, user, password, location));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_GXMD
+            case 9:
+                (*md).reset(new gxl2::md_exchange_t(ip, broker, user, password, location));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_GXL2P
+            case 10:
+                (*md).reset(new gxl2p::md_exchange_t(ip, broker, user, password, location));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_DCEL2
+            case 11:
+                (*md).reset(new dcel2::md_exchange_t(ip, broker, user, password, location));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_OESCAP
+            case 12:
+                (*md).reset(new oescap::md_exchange_t(ip, broker, user, password, location));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_USTPL2
+            case 13:
+                (*md).reset(new ustpl2::md_exchange_t(ip, broker, user, password, location));
                 break;
 #endif
 
@@ -240,36 +228,33 @@ extern "C"
         auto td = new std::shared_ptr<ploutus::i::sender_i>;
         switch (type)
         {
-#ifdef PLOUTUS_BUILD_DFITC
-            case 6:
-                (*td).reset(new dfitc::x1td_exchange_t(ip, broker, user, password));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_XTP
-            case 10:
-                (*td).reset(new xtp::td_exchange_t(ip, broker, user, password, location));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_REM
-            case 9:
-                (*td).reset(new rem::td_exchange_t(ip, broker, user, password, location, investor, appid, authcode));
+#ifdef PLOUTUS_BUILD_CTP
+            case 0:
+                (*td).reset(new ctp::td_exchange_t(ip, broker, user, password, appid, authcode));
                 break;
 #endif
 
 #ifdef PLOUTUS_BUILD_USTP
-            case 3:
+            case 1:
                 (*td).reset(new ustp::td_exchange_t(ip, broker, user, password, location, investor));
                 break;
 #endif
 
-            case 1:
-                return fail_td(td, "LTS adapter removed", type);
+#ifdef PLOUTUS_BUILD_DFITC
+            case 2:
+                (*td).reset(new dfitc::x1td_exchange_t(ip, broker, user, password));
+                break;
+#endif
 
-#ifdef PLOUTUS_BUILD_CTP
-            case 0:
-                (*td).reset(new ctp::td_exchange_t(ip, broker, user, password, appid, authcode));
+#ifdef PLOUTUS_BUILD_REM
+            case 3:
+                (*td).reset(new rem::td_exchange_t(ip, broker, user, password, location, investor, appid, authcode));
+                break;
+#endif
+
+#ifdef PLOUTUS_BUILD_XTP
+            case 4:
+                (*td).reset(new xtp::td_exchange_t(ip, broker, user, password, location));
                 break;
 #endif
 

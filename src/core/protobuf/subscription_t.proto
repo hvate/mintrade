@@ -1,3 +1,10 @@
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * subscription_t — 行情/信号订阅控制：订阅、退订及其应答。
+ */
+
 package ploutus.protobuf;
 
 message subscription_t 

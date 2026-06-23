@@ -27,16 +27,14 @@ namespace ploutus
             inline void copy_signal(signal_stat_t& from, signal_stat_t& to, std::string& tag)
             {
                 if (to.lastupdate == from.lastupdate)
-                {
                     return;
-                }
 
-                to.lastupdate = from.lastupdate;
+                to.mid_px = from.mid_px;
                 to.md_time = from.md_time;
+                to.raw_value = from.raw_value;
+                to.lastupdate = from.lastupdate;
                 to.local_time = from.local_time;
                 to.signal_value = from.signal_value;
-                to.raw_value = from.raw_value;
-                to.mid_px = from.mid_px;
                 PLOUTUS_LOGD("{} [copy_signal] signal_time {} md_time {} local_time {} signal_val {} raw_val {} mid_px {} ", 
                 tag, ploutus::time::nano_to_string(to.lastupdate), ploutus::time::nano_to_string(to.md_time), ploutus::time::nano_to_string(to.local_time), to.signal_value, to.raw_value, to.mid_px);
             }
@@ -94,17 +92,19 @@ namespace ploutus
             {
                 pos_mean = NAN;
                 neg_mean = NAN;
-                get_mean_sample(samples, pos_mean, neg_mean, tag);
                 double signal_value = 0.0;
+                get_mean_sample(samples, pos_mean, neg_mean, tag);
                 if (pos_mean == 0 || neg_mean == 0)
                 {
                     PLOUTUS_LOGE("{} [get_mean_signal] ERROR: pos_mean {} neg_mean {}", tag, pos_mean, neg_mean);
                     return 0;
                 }
+
                 if (std::abs(pos_mean) > std::abs(neg_mean))
                 {
                     signal_value = std::abs(pos_mean)/std::abs(neg_mean)-1;
                 }
+
                 if (std::abs(neg_mean) > std::abs(pos_mean))
                 {
                     signal_value = -std::abs(neg_mean)/std::abs(pos_mean)+1;
@@ -180,8 +180,8 @@ namespace ploutus
             {
                 top_pos = NAN;
                 top_neg = NAN;
-                get_top_sample_std(samples, 5, top_pos, top_neg, tag);
                 double signal_value = 0.0;
+                get_top_sample_std(samples, 5, top_pos, top_neg, tag);
                 if (top_pos == 0 || top_neg == 0)
                 {
                     PLOUTUS_LOGE("{} [get_stdsum_sgianl] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
@@ -205,8 +205,8 @@ namespace ploutus
             {
                 top_pos = NAN;
                 top_neg = NAN;
-                get_top_sample_std(samples, 5, top_pos, top_neg, tag);
                 double signal_value = 0.0;
+                get_top_sample_std(samples, 5, top_pos, top_neg, tag);
                 if (top_pos == 0 || top_neg == 0)
                 {
                     PLOUTUS_LOGE("{} [get_std_sgianl] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);

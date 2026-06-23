@@ -500,7 +500,7 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | **回测路径 A/B、bridge** | [BACKTEST.md](BACKTEST.md) |
 | **ZMQ / AMQP** | [ZMQ.md](ZMQ.md)、[AMQP.md](AMQP.md) |
 | **柜台能力矩阵** | [ADAPTERS.md](ADAPTERS.md) |
-| **C++ demo 31 个索引** | [cpp/README.md](../src/examples/cpp/README.md) |
+| **C++ demo 35 个索引** | [cpp/README.md](../src/examples/cpp/README.md) |
 | **Python 示例** | [examples/README.md](../src/examples/README.md) |
 | **学习路径 Phase 0–8** | [LEARNING.md](LEARNING.md) |
 | **排错（拒单、构建）** | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |

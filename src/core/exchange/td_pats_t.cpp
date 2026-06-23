@@ -21,7 +21,7 @@ using ploutus::protobuf::order_result_t;
 using ploutus::i::receptor_i;
 using ploutus::time::nano_to_string;
 
-static const char * const _LOG = "[td_pats_t]: ";
+static const char* const _LOG = "[td_pats_t]: ";
 
 td_pats_t::td_pats_t(std::shared_ptr<ploutus::i::sender_i> md_server)
     : td_sim_i(md_server), local_id_(0)
@@ -56,6 +56,7 @@ void td_pats_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
         order_result_t result = new_result;
         double bid = market_data_[contract]->bid[0].price;
         double ask = market_data_[contract]->ask[0].price;
+
         if (proto_order.time_condition() == place_order_t::IOC)
         {
             result.set_target_px(result.remain_volume()>0 ? ask:bid);

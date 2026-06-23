@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #include "storage_i.h"
 
 using namespace ploutus::db;

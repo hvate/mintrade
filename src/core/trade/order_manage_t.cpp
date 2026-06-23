@@ -12,7 +12,7 @@ using namespace ploutus::trade;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 
-static const char * _LOG = "[OrderManager]: ";
+static const char* _LOG = "[OrderManager]: ";
 
 order_manage_t::order_manage_t(const std::shared_ptr<order_handler_i>& decoratee)
     : order_handler_i(decoratee)

@@ -2,8 +2,8 @@
  * 2026 Hvate
  * All rights reserved.
  */
-#include "db_t.h"
 
+#include "db_t.h"
 
 using boost::filesystem::path;
 using namespace ploutus::db::filesys;

@@ -33,7 +33,7 @@ using ploutus::utils::signal_parser_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::signal::algorithm::algorithm_i;
 
-static const char * const _LOG = "[SignalCalc]: ";
+static const char* const _LOG = "[SignalCalc]: ";
 
 class calc_t::imp_t
 {
@@ -43,9 +43,10 @@ class calc_t::imp_t
         {
             signal_->set_name(signal_name);
             signal_->set_time(0L);
-            signal_->set_local_time(0L);
             signal_->set_value(NAN);
             signal_->set_contract("");
+            signal_->set_local_time(0L);
+
             if (!signal_parser_t::has_dep(signal_name))
             {
                 state_ |= kDepReady;
@@ -56,15 +57,15 @@ class calc_t::imp_t
         {
             switch (msg.type)
             {
-                case msg_t::ACK_MKT:
-                {
-                    handle_result(*reinterpret_cast<const subscription_result_t*>(msg.buf));
-                }
-                return;
-
                 case msg_t::PUB_MKT:
                 {
                     handle_data(*reinterpret_cast<const market_data_t*>(msg.buf));
+                }
+                return;
+
+                case msg_t::ACK_MKT:
+                {
+                    handle_result(*reinterpret_cast<const subscription_result_t*>(msg.buf));
                 }
                 return;
 
@@ -169,14 +170,12 @@ class calc_t::imp_t
                 // the signal is NOT ready but md is comming
                 // normally it is because src/dep is not ready but the other one is comming
                 PLOUTUS_LOGW("{} signal_calc {} recv mkt data before ACK_MKT stat_ {}"
-                               "contract {} timestamp {} "
-                               "open {} high {} low {} last {} "
-                               "volume {} bid {}@{} ask {}@{}",
-                               _LOG, signal_->name(), state_,
-                               md.contract(), nano_to_string(md.timestamps().exchange()),
-                               md.open_price(), md.highest_price(), md.lowest_price(), md.lastprice(),
-                               md.volume(), md.bid(0).volume(), md.bid(0).price(),
-                               md.ask(0).volume(), md.ask(0).price());
+                    "contract {} timestamp {} open {} high {} low {} last {} volume {} bid {}@{} ask {}@{}",
+                    _LOG, signal_->name(), state_,
+                    md.contract(), nano_to_string(md.timestamps().exchange()),
+                    md.open_price(), md.highest_price(), md.lowest_price(), md.lastprice(),
+                    md.volume(), md.bid(0).volume(), md.bid(0).price(),
+                    md.ask(0).volume(), md.ask(0).price());
             }
 
             std::unique_lock<std::mutex> lock(mutex_);

@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_PRICER_QUERY_DUMPER_T__
 #define __PLOUTUS_PRICER_QUERY_DUMPER_T__
 
@@ -44,6 +45,5 @@ namespace ploutus
         };
     }
 }
-
 
 #endif

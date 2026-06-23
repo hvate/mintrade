@@ -94,9 +94,9 @@ namespace ploutus
                     void on_trade_done(int64_t filled_volume, int64_t cancel_volume, double filled_price);
 
                 private:
-                    position_monitor_t(const std::string& contract, const std::string& symbol);
-                    double calc_commission(int64_t volume, double price);
                     void update_avg_slippage();
+                    double calc_commission(int64_t volume, double price);
+                    position_monitor_t(const std::string& contract, const std::string& symbol);
 
                 private:
                     mutable std::mutex mutex_;

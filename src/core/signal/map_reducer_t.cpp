@@ -46,15 +46,15 @@ class map_reducer_t::impl_t
             std::unique_lock<std::recursive_mutex> lock(mutex_);
             switch (msg.type)
             {
-                case msg_t::ACK_MKT:
-                {
-                    handle_result(*reinterpret_cast<const subscription_result_t*>(msg.buf));
-                }
-                return;
-
                 case msg_t::PUB_MKT:
                 {
                     handle_data(*reinterpret_cast<const market_data_t*>(msg.buf));
+                }
+                return;
+
+                case msg_t::ACK_MKT:
+                {
+                    handle_result(*reinterpret_cast<const subscription_result_t*>(msg.buf));
                 }
                 return;
 
@@ -77,11 +77,13 @@ class map_reducer_t::impl_t
                 result.set_is_accept(state_ == kReady);
                 msg_t ack = {msg_t::ACK_MKT, &result};
                 rcv->recv(ack);
+
                 if (state_ != kReady)
                 {
                     return;
                 }
             }
+
             auto original_size = rcvs_.size();
             rcvs_.insert(rcv);
             if (rcvs_.size() > original_size)
@@ -137,12 +139,14 @@ class map_reducer_t::impl_t
             {
                 return;
             }
+
             state_ = kReady;
             if (!result.is_accept())
             {
                 state_ = kErred;
             }
-            for (auto & rcv : rcvs_)
+
+            for (auto& rcv : rcvs_)
             {
                 msg_t ack = {msg_t::ACK_MKT, const_cast<subscription_result_t*>(&result)};
                 rcv->recv(ack);
@@ -158,7 +162,7 @@ class map_reducer_t::impl_t
 
         void beg_batch()
         {
-            for (auto & batcher : batchers_)
+            for (auto& batcher : batchers_)
             {
                 batcher->start();
             }
@@ -173,7 +177,7 @@ class map_reducer_t::impl_t
         size_t map(const market_data_t& market_data)
         {
             size_t index = 0;
-            for (auto & rcv : rcvs_)
+            for (auto& rcv : rcvs_)
             {
                 each_map(market_data, rcv, index++);
             }
@@ -194,7 +198,7 @@ class map_reducer_t::impl_t
 
         void end_batch()
         {
-            for (auto & batcher : batchers_)
+            for (auto& batcher : batchers_)
             {
                 batcher->stop();
             }

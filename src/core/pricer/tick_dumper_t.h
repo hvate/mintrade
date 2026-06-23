@@ -30,7 +30,7 @@ namespace ploutus
                 static std::shared_ptr<tick_dumper_t> new_tick_dumper(std::shared_ptr<i::sender_i> sender, db_ptr_t db, const std::string& instr, int level);
                 ~tick_dumper_t(void);
                 tick_dumper_t(const tick_dumper_t&) = delete;
-                tick_dumper_t& operator = (const tick_dumper_t &) = delete;
+                tick_dumper_t& operator = (const tick_dumper_t&) = delete;
                 virtual void recv(const protobuf::msg_t& msg) override final;
 
             private:

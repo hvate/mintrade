@@ -1,5 +1,9 @@
-// 2016 Zhenyu Wu
-// All rights reserved.
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * query_t — 交易查询请求与结果：深度、合约、手续费、持仓、挂单及客户资金。
+ */
 
 package ploutus.protobuf;
 

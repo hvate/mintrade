@@ -12,7 +12,7 @@ using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using namespace ploutus::signal;
 
-static const char * const _LOG = "[SignalPinger]";
+static const char* const _LOG = "[SignalPinger]";
 
 pinger_t::pinger_t(const std::shared_ptr<receptor_i>& receptor)
     : need_ping_(false), op_count_(0), receptor_(receptor)
@@ -22,7 +22,6 @@ pinger_t::pinger_t(const std::shared_ptr<receptor_i>& receptor)
 pinger_t::~pinger_t()
 {
 }
-
 
 void pinger_t::start()
 {

@@ -38,7 +38,7 @@ inline std::wstring utf8_to_wpath(const std::string & utf8)
     return std::wstring(utf8.begin(), utf8.end());
 }
 
-/** Directory containing the demo binary (build/ploutus when run from the CMake bundle). */
+/** Directory containing the demo binary (build/bin when run from the CMake bundle). */
 inline std::string executable_dir()
 {
 #ifdef __linux__

@@ -6,6 +6,7 @@
  *
  * 用于与真实 Signal Server 或共享 ss 实例联调回测；统计接口与 regression_fast_t 类似。
  */
+
 #ifndef __PLOUTUS_BRIDGE_REGRESSIONV3_T__
 #define __PLOUTUS_BRIDGE_REGRESSIONV3_T__
 

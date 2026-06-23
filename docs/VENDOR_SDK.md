@@ -172,10 +172,10 @@ C++ 落盘示例：[`query_dumper_t`](../src/core/pricer/query_dumper_t.cpp)（�
 | TD 适配器 | Python `mkt.Td.*` | `POSITION` | `CUSTOMERCAPITAL` | `COMMISS` | `DEPTH` | `INSTR` | `PLACEORDER` | 备注 |
 |-----------|-------------------|------------|-------------------|-----------|---------|---------|--------------|------|
 | **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；见 `ctp/td_exchange_t.cpp` |
-| **REM** | `REM` (9) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | 其它 kind 会 `assert(false)` |
-| **USTP** | `USTP` (3) | ✅（可按 `contract` 过滤） | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 `POSITION` |
-| **XTP** | `XTP` (10) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 未实现 `do_query_*` |
-| **DFITC X1** | `X1TD` (6) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 厂商 API 有 Qry，适配器未接 |
+| **USTP** | `USTP` (1) | ✅（可按 `contract` 过滤） | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 `POSITION` |
+| **DFITC X1** | `X1TD` (2) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 厂商 API 有 Qry，适配器未接 |
+| **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | 其它 kind 会 `assert(false)` |
+| **XTP** | `XTP` (4) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 未实现 `do_query_*` |
 | **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交，无查询 |
 
 **仅 Md、无 TD 的适配器**（OES、SIPUI、REMD、GXMD 等）：不参与 `QUE_ORD`；持仓/资金需连对应 **Td** 或使用 CTP/REM/USTP。
@@ -186,10 +186,8 @@ C++ 落盘示例：[`query_dumper_t`](../src/core/pricer/query_dumper_t.cpp)（�
 
 | 工厂 | 返回 `nullptr` 的情况 | 日志 |
 |------|------------------------|------|
-| `new_md(type)` | SDK 未编入、`PLOUTUS_BUILD_*=OFF`、未知 type | `fail_md("MD adapter not built or unknown type", …)` |
-| `new_md(type)` | 已移除 type（1/2/4/13/20/25） | 专用 message，见 [ADAPTERS.md § 已移除适配器](ADAPTERS.md#已移除适配器) |
-| `new_td(type)` | SDK 未编入、`PLOUTUS_BUILD_*=OFF`、未知 type | `fail_td("TD adapter not built or unknown type", …)` |
-| `new_td(type)` | 已移除 LTS（type=1） | `fail_td("LTS adapter removed", …)` |
+| `new_md(type)` | SDK 未编入、`PLOUTUS_BUILD_*=OFF`、未知 type | `fail_md(...)` → erro 日志 + `nullptr` |
+| `new_td(type)` | SDK 未编入、`PLOUTUS_BUILD_*=OFF`、未知 type | `fail_td(...)` → erro 日志 + `nullptr` |
 | `new_amq_svr` / `new_zmq_svr` | 传入 `md == nullptr` | 单独 erro 日志 |
 
 Python 侧（[`mkt.py`](../src/python/scripts/mkt.py)）：
@@ -206,7 +204,7 @@ SDK 缺失时 CMake **跳过整适配器**，对应 `type` 在 `switch` 中走 `
 | 脚本 | 作用 |
 |------|------|
 | [`query_contract.py`](../src/examples/python/query_contract.py) | 按 `instrs.txt` 查 **COMMISS**，落盘 `output_contract` |
-| [`query_position.py`](../src/examples/python/query_position.py) | 查 **POSITION**（`QueryDumper.query_position()`） |
+| [`query_position_real.py`](../src/examples/python/query_position_real.py) | 查 **POSITION**（`QueryDumper.query_position()`） |
 | [`get_position_config.py`](../src/examples/python/get_position_config.py) | 单合约 COMMISS + 全量 POSITION |
 | [`get_contract_query_config.py`](../src/examples/python/get_contract_query_config.py) | 批量 COMMISS 写 conf |
 
@@ -233,29 +231,13 @@ qd.query_comission("rb1705")   # kind=COMMISS，需 CTP/REM
 
 | 现象 | 原因 | 处理 |
 |------|------|------|
-| `Md/Td adapter not built or unknown type` | 未编适配器或 type 错误 | `-DPLOUTUS_BUILD_CTP=ON` + SDK 齐备；核对 `mkt.Td.CTP` 等常量 |
+| `Md/Td adapter not built or unknown type` | 未编适配器或 type 错误（含旧版 22–30 等已废弃整数） | `-DPLOUTUS_BUILD_CTP=ON` + SDK 齐备；核对 [ADAPTERS.md § type 速查](ADAPTERS.md#python-工厂-type-速查) 中的 `mkt.Md.*` / `mkt.Td.*` 常量 |
 | 查询无响应 / 进程 abort | XTP/X1TD 等未实现 query；REM 上用了不支持的 kind | 对照上表；CTP 上先试 `POSITION` / `COMMISS` |
 | `Ts` 启动后持仓仍为 0 | `init_query` 仅应用**第一次** `POS_STS`/`CUSCAP_STS`；或查询失败 | 看 TD 日志；手动 `QueryDumper.query_position()` |
 | `QueryDumper` 无资金文件 | `recv` 未处理 `CUSCAP_STS` | 用 callback 类或扩展 dumper；或读 TD 日志 |
 | Python 示例 segfault | `Td` 为 `nullptr` 仍继续用 | 构建 CTP；或改用 `TdRander` 仅测下单 |
 
 扩展新柜台 query：在对应 `td_exchange_t.cpp` 重写 `do_query_action_with_id`，按 kind 调用厂商 `ReqQry*`，在 SPI 回调里填充 `query_*_t` 并 `receptor->recv(DEPTH_STS|POS_STS|…)`（参考 **CTP** / **REM**）。
-
----
-
-## 已从仓库移除的柜台（无 CMake 适配器）
-
-**权威 type / 日志 message 表**：[ADAPTERS.md § 已移除适配器](ADAPTERS.md#已移除适配器)。下列接口在 README「已移除的适配器」中列出，**当前树中无对应 `src/adapters/` 目录**，也**无** `PLOUTUS_BUILD_*` 选项，无法通过放置 `.so` 恢复，需改用 CTP、USTP、XTP、OES、REM 等仍启用的柜台：
-
-| type | 名称 | 工厂 |
-|------|------|------|
-| 1, 2 | LTS / LTS_L2 行情 | `new_md` |
-| 1 | LTS 交易 | `new_td` |
-| 4, 20, 25 | HTJS / GVA / HXMD | `new_md` |
-| 13 | MA | `new_md` |
-| — | `mkt.Qd` / `new_lts_qd` | 绑定已删 |
-
-另：**Wind** 等从未在现网 CMake 中注册的厂商亦无 `PLOUTUS_BUILD_*` 路径。
 
 ---
 
@@ -280,4 +262,4 @@ qd.query_comission("rb1705")   # kind=COMMISS，需 CTP/REM
 | **排错（skip / nullptr）** | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 | **文档总索引** | [docs/README.md](README.md) |
 
-CMake 权威：`cmake/PloutusAdapter.cmake`、`src/adapters/*/CMakeLists.txt`（`*VER`、`VENDOR_LIBS`）。QUERY 示例：[query_contract.py](../src/examples/python/query_contract.py)、[query_position.py](../src/examples/python/query_position.py)。
+CMake 权威：`cmake/PloutusAdapter.cmake`、`src/adapters/*/CMakeLists.txt`（`*VER`、`VENDOR_LIBS`）。QUERY 示例：[query_contract.py](../src/examples/python/query_contract.py)、[query_position_real.py](../src/examples/python/query_position_real.py)。

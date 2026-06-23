@@ -36,8 +36,7 @@ std::shared_ptr<self_trader_t> self_trader_t::new_self_trader(const std::string&
 }
 
 self_trader_t::self_trader_t(std::shared_ptr<i::sender_i> ts)
-    : ts_{ts},
-      sm_{strategy_manager_t::new_strategy_manager(std::shared_ptr<order_handler_i>{})}
+    : ts_{ts}, sm_{strategy_manager_t::new_strategy_manager(std::shared_ptr<order_handler_i>{})}
 {
 }
 
@@ -202,7 +201,7 @@ void self_trader_t::place_orders_before(uint64_t now)
 void self_trader_t::find_bud_sell_lids(std::vector<uint64_t>& buy_lids, std::vector<uint64_t>& sell_lids)
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    for (auto & lid : waiting_lids_)
+    for (auto& lid : waiting_lids_)
     {
         if (lid2record_[lid].order.volume() > 0)
         {
@@ -277,6 +276,7 @@ void self_trader_t::match_trade(std::vector<uint64_t>& buy_lids, std::vector<uin
         {
             break;
         }
+
         const auto buy_volume = buy_record.order.volume();
         const auto sell_volume = sell_record.order.volume();
         const auto mid_price  = (buy_record.order.price() + sell_record.order.price()) / 2;

@@ -54,10 +54,9 @@ namespace ploutus
                 virtual bool pre_place_order(protobuf::place_order_t& order, protobuf::order_result_t& result) override;
                 virtual bool post_place_order(protobuf::place_order_t& order, protobuf::order_result_t& result, const bool success) override;
 
-
             private:
                 std::recursive_mutex mutex_;
-                std::map<uint64_t, std::shared_ptr<i::receptor_i>> strategies_;  // 策略 local_id → regression receptor；终态 del
+                std::map<uint64_t,std::shared_ptr<i::receptor_i>> strategies_;  // 策略 local_id → regression receptor；终态 del
         };
     }
 }

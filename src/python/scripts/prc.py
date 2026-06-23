@@ -10,12 +10,13 @@ query_customercapital_t even when the TD query fails. Check query_result_failed(
 treating empty info as zero position or capital (optional succeed=false, like commission.succeed).
 Rebuild ploutus so query_t_pb2 includes succeed after query_t.proto changes.
 '''
-from .protobuf.subscription_t_pb2 import *
-from .protobuf.market_data_t_pb2 import *
-from .protobuf.order_t_pb2 import *
-from .protobuf.query_t_pb2 import *
 
 import warnings
+from .protobuf.order_t_pb2 import *
+from .protobuf.query_t_pb2 import *
+from .protobuf.market_data_t_pb2 import *
+from .protobuf.subscription_t_pb2 import *
+
 from ctypes import *
 from .c_mod import c_mod
 from .mkt import Market
@@ -251,6 +252,7 @@ class Tcon(Pricer):
     QUERY_ORDER_INSTR = 1
     QUERY_ORDER_COMMISS = 2
     QUERY_ORDER_POSITION = 3
+
     def __init__(self, td, md = None):
         if md == None:
             if not isinstance(td, Market):
@@ -265,6 +267,7 @@ class Tcon(Pricer):
 
     NORMAL = 0
     ETF = 1
+
     def place_order(self, instr, price, volume, time_condition, direction, oper = NORMAL):
         td_console_place_order(
                 self._as_parameter_,
@@ -274,10 +277,8 @@ class Tcon(Pricer):
                 int(time_condition),
                 int(direction),
                 int(oper))
-    def test_place_order(self, instr, price, volume, thread_num=20, oper=NORMAL, *, threadNum=None):
-        if threadNum is not None:
-            warnings.warn("threadNum is deprecated; use thread_num", DeprecationWarning, stacklevel=2)
-            thread_num = threadNum
+
+    def test_place_order(self, instr, price, volume, thread_num=20, oper=NORMAL):
         td_test_place_order = c_mod.td_test_place_order
         td_test_place_order.restype = None
         td_test_place_order.argtypes = [c_void_p, c_char_p, c_double, c_uint64, c_int32, c_int32, c_int, c_int]
@@ -291,6 +292,7 @@ class Tcon(Pricer):
             int(thread_num),
             int(oper)
             )
+
     def place_losswin_limit_order(self,instr, volume, target_price, profit_px, loss_px):
         td_console_place_losswin_order(
             self._as_parameter_,
@@ -301,6 +303,7 @@ class Tcon(Pricer):
             float(loss_px),
             0,
             1)
+
     def place_losswin_market_order(self,instr, volume, profit_px, loss_px):
         td_console_place_losswin_order(
             self._as_parameter_,
@@ -311,10 +314,8 @@ class Tcon(Pricer):
             float(loss_px),
             0,
             2)
-    def place_losswin_win_order(self, instr, volume, filled_price, profit_px, loss_px, *, filledPrice=None):
-        if filledPrice is not None:
-            warnings.warn("filledPrice is deprecated; use filled_price", DeprecationWarning, stacklevel=2)
-            filled_price = filledPrice
+
+    def place_losswin_win_order(self, instr, volume, filled_price, profit_px, loss_px):
         td_console_place_losswin_order(
             self._as_parameter_,
             str.encode(instr),
@@ -324,10 +325,8 @@ class Tcon(Pricer):
             float(loss_px),
             float(filled_price),
             3)
-    def place_losswin_loss_order(self, instr, volume, filled_price, loss_px, *, filledPrice=None):
-        if filledPrice is not None:
-            warnings.warn("filledPrice is deprecated; use filled_price", DeprecationWarning, stacklevel=2)
-            filled_price = filledPrice
+
+    def place_losswin_loss_order(self, instr, volume, filled_price, loss_px):
         td_console_place_losswin_order(
             self._as_parameter_,
             str.encode(instr),
@@ -337,13 +336,16 @@ class Tcon(Pricer):
             float(loss_px),
             float(filled_price),
             4)
+
     def cancel_order(self, id=0, sysid=''):
         td_console_cancel_order(
                 self._as_parameter_,
                 int(id),
                 str.encode(sysid))
+
     def flat_order(self):
         td_console_flat_order(self._as_parameter_)
+
     def change_position(self, contract1, volume1, contract2, volume2):
         td_console_change_position(
             self._as_parameter_,
@@ -351,8 +353,10 @@ class Tcon(Pricer):
             int(volume1),
             str.encode(contract2),
             int(volume2))
+
     LOSSWIN = 0
     ORDERHANDLE = 1
+
     def add_contract(self, contract, tag, kind=LOSSWIN):
         td_console_add_contract(
             self._as_parameter_,
@@ -360,25 +364,18 @@ class Tcon(Pricer):
             tag,
             int(kind))
 
-    def addContract(self, contract, tag, kind=LOSSWIN):
-        """Deprecated camelCase alias for add_contract."""
-        warnings.warn("addContract is deprecated; use add_contract", DeprecationWarning, stacklevel=2)
-        return self.add_contract(contract, tag, kind)
-
-    def query_comission(self, instr):
+    def query_commission(self, instr):
         td_console_query_order(self._as_parameter_,
             str.encode(instr), self.QUERY_ORDER_COMMISS)
-
-    def query_commission(self, instr):
-        """snake_case alias for query_comission (typo preserved for compatibility)."""
-        return self.query_comission(instr)
 
     def query_depth(self):
         td_console_query_order(self._as_parameter_,
             "", self.QUERY_ORDER_DEPTH)
+
     def query_instrument(self):
         td_console_query_order(self._as_parameter_,
             "", self.QUERY_ORDER_INSTR)
+
     def query_position(self):
         td_console_query_order(self._as_parameter_,"", self.QUERY_ORDER_POSITION)
 
@@ -389,6 +386,7 @@ class PricerX(Pricer):
     QUERY_ORDER_POSITION = 3
     QUERY_ORDER_PLACEORDER = 4 #(wei tuo cha xun)
     QUERY_ORDER_CUSTOMERCAPITAL = 5 #(ke hu zi jin)
+
     def __init__(self, md, td):
         if not isinstance(md, Market) and not isinstance(md, SimMd) or not isinstance(td, Market):
             raise ArgumentError()
@@ -398,6 +396,7 @@ class PricerX(Pricer):
         new_cb_pricer.argtypes = [c_void_p, c_void_p, CBTYPE]
         self.cb = CBTYPE(self._recv)
         self._as_parameter_ = new_cb_pricer(md, td, self.cb)
+
     def __del__(self):
         del_cb_pricer = c_mod.del_cb_pricer
         del_cb_pricer.restype = None
@@ -454,17 +453,21 @@ class PricerX(Pricer):
             self._as_parameter_,
             "",
             self.QUERY_ORDER_DEPTH)
+
     def query_instrument(self):
         cb_query_order(
             self._as_parameter_,
             "",
             self.QUERY_ORDER_INSTR)
+
     def query_position(self):
         cb_query_order(
             self._as_parameter_,"", self.QUERY_ORDER_POSITION)
+
     def query_placeorder(self):
         cb_query_order(
             self._as_parameter_,"", self.QUERY_ORDER_PLACEORDER)
+
     def query_customercapital(self):
         cb_query_order(
             self._as_parameter_,"", self.QUERY_ORDER_CUSTOMERCAPITAL)
@@ -522,7 +525,6 @@ class PricerX(Pricer):
         # Override; check query_result_failed() before using query_position_t / query_customercapital_t info.
         pass
 
-
 class TickDumper(Pricer):
     def __init__(self, md, db, instr, level):
         if not (isinstance(md, Market) or isinstance(md, SimMd)) or not isinstance(db, FileSysDb):
@@ -538,6 +540,7 @@ class QueryDumper(Pricer):
     QUERY_ORDER_INSTR = 1
     QUERY_ORDER_COMMISS = 2
     QUERY_ORDER_POSITION = 3
+
     def __init__(self, td, db, filename):
         if not isinstance(td,Market) or type(db) is not FileSysDb:
             raise ArgumentError()
@@ -545,6 +548,7 @@ class QueryDumper(Pricer):
             td,
             db,
             filename)
+
     def query_comission(self, instr):
         query_dumper_query(self._as_parameter_, self.QUERY_ORDER_COMMISS, str.encode(instr))
 
@@ -554,8 +558,10 @@ class QueryDumper(Pricer):
 
     def query_depth(self):
         query_dumper_query(self._as_parameter_, self.QUERY_ORDER_DEPTH, "")
+
     def query_instrument(self):
         query_dumper_query(self._as_parameter_, self.QUERY_ORDER_INSTR, "")
+
     def query_position(self):
         query_dumper_query(self._as_parameter_, self.QUERY_ORDER_POSITION, "")
 
@@ -571,3 +577,4 @@ class CondTrader(Pricer):
             int(volume),
             str.encode(trade_price.strip()),
             str.encode(mode.strip()));
+

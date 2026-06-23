@@ -77,6 +77,8 @@ namespace ploutus
                 /** NEW 时绑定 Td local_id ↔ 策略 local_id。 */
                 void map_id(const uint64_t from_id, const uint64_t to_id);
                 std::shared_ptr<i::receptor_i> get_strategy(const std::string& name);
+
+            private:
                 trade_server_t(std::shared_ptr<i::sender_i> td, bool allow_close_today);
 
             private:

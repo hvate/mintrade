@@ -66,7 +66,7 @@ namespace ploutus
             private:
                 std::shared_ptr<i::receptor_i> receptor_;  // 策略 receptor；ACK_MKT 回填后转发
                 std::shared_ptr<pinger_t> pinger_;         // 与 cacher_t 对称，批结束可触发刷新
-                market_data_t md_;                           // 最近 PUB_MKT 快照；ACK_MKT 用其字段回填
+                market_data_t md_;                         // 最近 PUB_MKT 快照；ACK_MKT 用其字段回填
         };
     }
 }

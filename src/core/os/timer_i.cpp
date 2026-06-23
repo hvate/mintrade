@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #include "timer_i.h"
 
 #include <set>
@@ -11,15 +12,15 @@
 using namespace ploutus::os;
 using std::chrono::milliseconds;
 
-typedef std::chrono::steady_clock monotonic_clock;
 using std::chrono::duration_cast;
+typedef std::chrono::steady_clock monotonic_clock;
 
 class timer_i::timer_sys_t
 {
 private:
     struct _abs_comparer_t
     {
-        bool operator()(const timer_i * t1, const timer_i * t2) const
+        bool operator()(const timer_i* t1, const timer_i* t2) const
         {
             return t1->abs_ < t2->abs_;
         }
@@ -27,7 +28,7 @@ private:
 
     struct _timer_comparer_t
     {
-        bool operator()(const timer_i * t1, const timer_i * t2) const
+        bool operator()(const timer_i* t1, const timer_i* t2) const
         {
             return t1 < t2;
         }

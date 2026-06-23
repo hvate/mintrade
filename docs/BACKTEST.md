@@ -40,7 +40,7 @@ C++：`src/core/signal/`、`pricer/strategy/`、`bridge/regression_fast_t`、`si
 
 ## 4. C++ 示例（与 Python 路径等价）
 
-构建与 **`run-cpp-demos.sh`** 见 [scripts/README.md](../scripts/README.md)。**全部 31 个 `demo_*` 对照表、环境变量与中间件 demo** 见 **[src/examples/cpp/README.md](../src/examples/cpp/README.md)**（C++ demo 权威索引）。
+构建与 **`run-cpp-demos.sh`** 见 [scripts/README.md](../scripts/README.md)。**全部 35 个 `demo_*` 对照表、环境变量与中间件 demo** 见 **[src/examples/cpp/README.md](../src/examples/cpp/README.md)**（C++ demo 权威索引）。
 
 回测相关三件套（路径 A/B）：
 
@@ -71,7 +71,7 @@ C++：`src/core/signal/`、`pricer/strategy/`、`bridge/regression_fast_t`、`si
 bash scripts/build-replay.sh
 export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_REPLAY_DIR=src/examples/python/replayed_futures
-build/ploutus/demo_live_trading_system
+build/bin/demo_live_trading_system
 ```
 
 | 变量 | 默认 | 说明 |

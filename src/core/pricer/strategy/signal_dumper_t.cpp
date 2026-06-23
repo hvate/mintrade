@@ -51,12 +51,12 @@ void signal_dumper_t::connect(const std::string& symbol, const std::string& sign
         std::vector<std::string> related_signal;
         related_signal.push_back(signal);
         contract2signals_[contract] = related_signal;
-        //PLOUTUS_LOGD("new connect {}->{}", contract, signal);
+        PLOUTUS_LOGD("new connect {}->{}", contract, signal);
     }
     else
     {
         contract2signals_[contract].push_back(signal);
-        //PLOUTUS_LOGD("add connect {}->{}", contract, signal);
+        PLOUTUS_LOGD("add connect {}->{}", contract, signal);
     }
 }
 
@@ -73,6 +73,7 @@ void signal_dumper_t::run()
             PLOUTUS_LOGW("{} is not a valid signal", it);
             continue;
         }
+
         connect(signal_parser_t::get_port(it), it);
         if (signal_parser_t::has_dep(it))
         {
@@ -85,6 +86,7 @@ void signal_dumper_t::run()
 
         PLOUTUS_LOGI("subscribe symbol {} ", signal_parser_t::get_port(it));
         subscribe_symbol(signal_parser_t::get_port(it), shared_from_this());
+
         if (signal_parser_t::has_dep(it))
         {
             PLOUTUS_LOGI("subscribe symbol {} ", signal_parser_t::get_dep(it));
@@ -128,6 +130,7 @@ void signal_dumper_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::PUB_MKT)
     {
+        // md_cacher
     }
     else
     {

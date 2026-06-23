@@ -121,6 +121,14 @@
 ## 9. 相关文档
 
 - [docs/README.md](README.md) — `docs/` 分类索引与推荐阅读顺序
+- [E2E_PIPELINE.md](E2E_PIPELINE.md) — 七阶段全链路业务
+- [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md) — 因子 → 下单决策
+- [SIGNAL_LEARNING.md](SIGNAL_LEARNING.md) — 因子学习问答（可选）
+- [ADAPTERS.md](ADAPTERS.md) — 13 适配器能力矩阵、Python `type` 0 起编号
+- [VENDOR_SDK.md](VENDOR_SDK.md) — 厂商 SDK 放置
+- [ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md) — 适配器 SDK 升级
+- [CONTRIBUTING.md](CONTRIBUTING.md) — 构建与贡献约定
+- [PYTHON_MIGRATION.md](PYTHON_MIGRATION.md) — Python 3 迁移规划
 - [src/core/README.md](../src/core/README.md) — 核心子目录中文对照（含 `fix/`、未编入构建的 `.cpp`）
 - [signal/README.md](../src/core/signal/README.md) — Signal Server 架构与 `SUB_SIG`
 - [algorithm/README.md](../src/core/signal/algorithm/README.md) — 12 种因子 `var` 算法详解

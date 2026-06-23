@@ -4,7 +4,7 @@
  */
 
 #include "export.h"
-#include <ploutus/protobuf/db_t.h>
+#include "ploutus/protobuf/db_t.h"
 
 #include <memory>
 

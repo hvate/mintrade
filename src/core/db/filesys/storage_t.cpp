@@ -2,9 +2,9 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #include "storage_t.h"
 #include "journal_t.h"
-
 
 using namespace ploutus::db::filesys;
 using boost::filesystem::path;

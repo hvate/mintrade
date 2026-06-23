@@ -8,21 +8,66 @@
 
 ## 在整体架构中的位置
 
-```
-柜台 SDK
-    ↓
-src/adapters/*          （CTP / XTP / REM / USTP … 具体实现）
-    ↓
-src/core/exchange       （Md / Td 抽象、回放、仿真）
-    ↓
-src/core/signal          Signal Server    因子计算、PUB_SIG
-src/core/trade           Trade Server     下单、撤单、查询、策略挂载
-    ↓
-src/core/pricer         （TickDumper、CondTrader、regression_t 策略族）
-src/core/bridge         （录播 + 仿真 TD 驱动的回测）
-src/core/db             （文件 journal 落盘）
+```mermaid
+flowchart TB
+    subgraph ext["外部 · 柜台"]
+        SDK["柜台 SDK<br/>CTP · XTP · REM · USTP …"]
+    end
 
-Python 2.7:  mkt.py / prc.py / db.py  →  ctypes  →  libc_mod.so  →  上述 C++ 类型
+    subgraph adapters["src/adapters/"]
+        Adp["厂商适配器<br/>md_exchange_t / td_exchange_t"]
+    end
+
+    subgraph exchange["src/core/exchange"]
+        Ex["Md / Td 抽象<br/>回放 · 仿真 · FTDC 骨架"]
+    end
+
+    subgraph services["src/core · 服务层"]
+        direction LR
+        Ss["signal/<br/><b>Signal Server</b><br/>因子计算 · PUB_SIG"]
+        Ts["trade/<br/><b>Trade Server</b><br/>下单 · 撤单 · 查询 · 策略挂载"]
+    end
+
+    subgraph apps["src/core · 策略与数据"]
+        direction LR
+        Pricer["pricer/<br/>TickDumper · CondTrader<br/>regression_t 策略族"]
+        Bridge["bridge/<br/>录播 + 仿真 TD 回测"]
+        DB["db/<br/>文件 journal 落盘"]
+    end
+
+    subgraph py["Python 2.7 · src/python/scripts/"]
+        Scripts["mkt.py · prc.py · db.py"]
+        CMod["ctypes → libc_mod.so"]
+    end
+
+    SDK --> Adp --> Ex
+    Ex --> Ss & Ts
+    Ss --> Pricer
+    Ts --> Pricer
+    Ex -.-> Bridge
+    Pricer --> DB
+
+    Scripts --> CMod
+    CMod -.->|"绑定"| Ex
+    CMod -.-> Ss
+    CMod -.-> Ts
+    CMod -.-> Pricer
+    CMod -.-> Bridge
+    CMod -.-> DB
+
+    classDef ext fill:#eef2ff,stroke:#4338ca,stroke-width:2px,color:#1e1b4b
+    classDef adapter fill:#e0f2fe,stroke:#0369a1,stroke-width:2px,color:#0c4a6e
+    classDef core fill:#ecfdf5,stroke:#059669,stroke-width:2px,color:#064e3b
+    classDef svc fill:#fff7ed,stroke:#ea580c,stroke-width:2px,color:#7c2d12
+    classDef app fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#78350f
+    classDef py fill:#f5f3ff,stroke:#7c3aed,stroke-width:2px,color:#4c1d95
+
+    class SDK ext
+    class Adp adapter
+    class Ex core
+    class Ss,Ts svc
+    class Pricer,Bridge,DB app
+    class Scripts,CMod py
 ```
 
 核心设计：**一切请求/回调走 `protobuf::msg_t` + `i::sender_i::send` + `i::receptor_i::recv`**，payload 为对应 `.proto` 序列化后的缓冲区（`msg_t.buf`）。概念导读见 [docs/SENDER_RECEPTOR.md](../../docs/SENDER_RECEPTOR.md)。
@@ -251,23 +296,38 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 
 ```mermaid
 sequenceDiagram
-    participant Strat as Strategy / Pricer
-    participant Ts as Trade Server（trade_server_t）
-    participant Td as td_exchange (adapter)
-    participant Ss as Signal Server（signal_server_t）
-    participant Md as md_exchange / MdReplayer
+    autonumber
 
-    Strat->>Ts: send(PLC_ORD, receptor)
-    Ts->>Ts: order_manage / risk
-    Ts->>Td: send(PLC_ORD, Ts as receptor)
-    Td-->>Ts: recv(ORD_STS)
-    Ts-->>Strat: recv(ORD_STS)
+    box rgba(255,247,237,0.55) 下单链路 · Trade Server
+        participant Strat as Strategy / Pricer<br/>regression_t
+        participant Ts as Trade Server<br/>trade_server_t
+        participant Td as td_exchange<br/>adapter
+    end
 
-    Strat->>Ss: send(SUB_SIG, receptor)
-    Ss->>Md: send(SUB_MKT, Ss internal receptor)
-    Md-->>Ss: recv(PUB_MKT)
-    Ss->>Ss: calc / merge algorithms
-    Ss-->>Strat: recv(PUB_SIG)
+    box rgba(236,253,245,0.55) 因子链路 · Signal Server
+        participant Ss as Signal Server<br/>signal_server_t
+        participant Md as md_exchange<br/>MdReplayer
+    end
+
+    Note over Strat,Md: 统一信封 msg_t · sender_i::send → receptor_i::recv
+
+    rect rgb(255,251,235)
+        Note right of Strat: 上行：策略 → 柜台
+        Strat->>+Ts: send(PLC_ORD, receptor)
+        Ts->>Ts: order_manage / risk
+        Ts->>+Td: send(PLC_ORD, Ts as receptor)
+        Td-->>-Ts: recv(ORD_STS)
+        Ts-->>-Strat: recv(ORD_STS)
+    end
+
+    rect rgb(240,253,244)
+        Note right of Strat: 下行：行情 → 因子 → 策略
+        Strat->>+Ss: send(SUB_SIG, receptor)
+        Ss->>+Md: send(SUB_MKT, Ss internal receptor)
+        Md-->>-Ss: recv(PUB_MKT)
+        Ss->>Ss: calc / merge algorithms
+        Ss-->>-Strat: recv(PUB_SIG)
+    end
 ```
 
 行情-only 回放（无 Trade Server）时，链路简化为：`MdReplayer.send(SUB_MKT)` → `PUB_MKT` → `TickDumper` 的 receptor。
@@ -328,19 +388,25 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 | [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) | Trade Server：下单、id 映射、init_query |
 | [SENDER_RECEPTOR.md](../../docs/SENDER_RECEPTOR.md) | sender/receptor 模型、本地订阅、tick 全链路 |
 | [PROTOBUF.md](../../docs/PROTOBUF.md) | `msg_t` 类型码与 protobuf payload |
+| [SIGNAL_TO_ORDER.md](../../docs/SIGNAL_TO_ORDER.md) | 因子 → 下单：`exec_mode`、手数、`PLC_ORD` 链 |
+| [E2E_PIPELINE.md](../../docs/E2E_PIPELINE.md) | 七阶段全链路业务 |
 | [LEARNING.md](../../docs/LEARNING.md) | 分阶段学习指南（环境、架构、示例、单测） |
-| [examples/README.md](../examples/README.md) | Python 示例索引与覆盖度 |
+| [BACKTEST.md](../../docs/BACKTEST.md) | 带因子回测路径 A/B |
+| [CI_REPLAY.md](../../docs/CI_REPLAY.md) | 录播冒烟与 CI 对齐 |
+| [ADAPTERS.md](../../docs/ADAPTERS.md) | 13 适配器能力矩阵、Python `type` 0 起编号 |
+| [VENDOR_SDK.md](../../docs/VENDOR_SDK.md) | 柜台 SDK 路径与 CMake 跳过行为 |
+| [ADAPTERS_UPGRADE.md](../../docs/ADAPTERS_UPGRADE.md) | 适配器 SDK 升级流程 |
+| [AMQP.md](../../docs/AMQP.md) | AMQP 行情分发 |
+| [ZMQ.md](../../docs/ZMQ.md) | ZeroMQ 行情分发 |
+| [examples/README.md](../examples/README.md) | Python/C++ 示例索引与覆盖度 |
 | [include/ploutus/README.md](../../include/ploutus/README.md) | 公共头 symlink 与 API 策略 |
 | [NAMING.md](../../docs/NAMING.md) | 命名与 include 规范 |
 | [CONTRIBUTING.md](../../docs/CONTRIBUTING.md) | 构建选项、单测、`build-ut` |
-| [tests/README.md](../tests/README.md) | **单测说明（入口）**：`build-ut`、约 50 例、`[regression]`/`[bridge]`/`[trade_server]` 标签 |
-| [VENDOR_SDK.md](../../docs/VENDOR_SDK.md) | 柜台 SDK 路径与 CMake 跳过行为 |
-| [ADAPTERS_UPGRADE.md](../../docs/ADAPTERS_UPGRADE.md) | 适配器升级流程 |
-| [AMQP.md](../../docs/AMQP.md) | AMQP 行情分发 |
-| [ZMQ.md](../../docs/ZMQ.md) | ZeroMQ 行情分发 |
-| [TROUBLESHOOTING.md](../../docs/TROUBLESHOOTING.md) | 常见错误与排错 |
+| [tests/README.md](../tests/README.md) | 单测：`build-ut`、约 50 例、Catch2 标签 |
+| [TROUBLESHOOTING.md](../../docs/TROUBLESHOOTING.md) | 构建/运行排错 |
 | [scripts/README.md](../../scripts/README.md) | 构建/运行脚本 |
 | [PYTHON_MIGRATION.md](../../docs/PYTHON_MIGRATION.md) | Python 3 迁移（规划） |
-| 根目录 [README.md](../../README.md) | 项目总览、目录表、CI |
+| [docs/README.md](../../docs/README.md) | `docs/` 分类索引 |
+| 根目录 [README.md](../../README.md) | 项目总览、构建与目录结构 |
 
 单测：详见 **[tests/README.md](../tests/README.md)**（`build-ut`、`ploutus_ut`、Catch2 标签）；学习路径见 [LEARNING.md](../../docs/LEARNING.md) Phase 8。

@@ -28,8 +28,21 @@ namespace ploutus
         * 装饰 order_handler_i 链；pre_place_order 拒单或改写 direction，
         * on_position/on_capital 同步柜台持仓与 remain_margin。
         */
-        class position_manage_t final: public order_handler_i
+        class position_manage_t final : public order_handler_i
         {
+            public:
+                /** trade_server 配置段：保证金、max_size、per-contract 限额等。 */
+                struct config_t
+                {
+                    double remain_margin;                                 // CUSCAP_STS 同步的可用保证金
+                    int    default_max_size;                              // 默认单合约最大持仓（手）
+                    int    default_max_net_size;                          // 默认单合约最大净敞口（手）
+                    std::map<std::string, double> contract2max_net_size;  // 合约 → 净敞口上限
+                    std::map<std::string, double> contract2max_size;      // 合约 → 单边持仓上限
+                    std::map<std::string, double> contract2margin;        // 合约 → 每手保证金系数
+                    std::map<std::string, double> contract2closeOrder;    // 合约 → 平仓挂单限额
+                };
+
             public:
                 static std::shared_ptr<position_manage_t> new_position_manager(bool allow_close_today, const std::shared_ptr<order_handler_i>& handler = std::shared_ptr<order_handler_i>());
                 ~position_manage_t(void);
@@ -45,19 +58,6 @@ namespace ploutus
                 /** 手动调整 remain_margin（测试/对账）。 */
                 void reset_margin(long diff);
                 void print_positions(const std::string& contract);
-
-            public:
-                /** trade_server 配置段：保证金、max_size、per-contract 限额等。 */
-                struct config_t
-                {
-                    double remain_margin;                                 // CUSCAP_STS 同步的可用保证金
-                    int    default_max_size;                              // 默认单合约最大持仓（手）
-                    int    default_max_net_size;                          // 默认单合约最大净敞口（手）
-                    std::map<std::string, double> contract2max_net_size;  // 合约 → 净敞口上限
-                    std::map<std::string, double> contract2max_size;      // 合约 → 单边持仓上限
-                    std::map<std::string, double> contract2margin;        // 合约 → 每手保证金系数
-                    std::map<std::string, double> contract2closeOrder;    // 合约 → 平仓挂单限额
-                };
 
             private:
                 position_manage_t(const std::shared_ptr<order_handler_i>& handler, bool allow_close_today);
@@ -101,8 +101,8 @@ namespace ploutus
                 {
                     public:
                         position_t()
-                        : bought_yesterday{0}, shorten_yesterday{0}, bought{0}, shorten{0}, buying{0}, shorting{0}, selling_yesterday{0}, 
-                        covering_yesterday{0}, selling{0}, covering{0}, max_pos{0}, margin_cost{0}, margin_price{0}, already_open{false}
+                         : bought_yesterday{0}, shorten_yesterday{0}, bought{0}, shorten{0}, buying{0}, shorting{0}, selling_yesterday{0}, 
+                           covering_yesterday{0}, selling{0}, covering{0}, max_pos{0}, margin_cost{0}, margin_price{0}, already_open{false}
                         {
                         }
 

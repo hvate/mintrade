@@ -1,19 +1,18 @@
-# config — example runtime configuration
+# config — configuration templates
 
-Example JSON and text configs for ploutus demos (moved from `src/examples/python/` and `src/examples/cpp/`).
+Template files for ploutus demos (moved from `src/examples/python/` and `src/examples/cpp/`). Copy and rename before use; see [docs/CONFIG.md](../docs/CONFIG.md) for field reference and runtime loading.
 
-| File | Purpose |
-|------|---------|
-| `signals.conf` | Signal Server factor definitions |
-| `symbol_list.conf` | Port → contract mapping |
-| `strategy_info.conf` | Full strategy parameters |
-| `strategy.conf` | Minimal stub strategies |
-| `risk.conf` | Risk limits and margin |
-| `instrs.txt` | Middleware MD subscription list |
-| `ploutus.json`, `template.json` | Strategy variable JSON templates |
-| `all_vars_list.conf` | All `var` type demo |
-| `ctp_config.example.json`, `ctp_config.json` | CTP connection JSON |
-| `fixtures/model_dumper/strategy_info.conf` | `demo_model_dumper` fixture |
-| `new.conf` | Empty placeholder |
+| Template | Copy to | Purpose |
+|----------|---------|---------|
+| `signals.example.conf` | `signals.conf` | Signal Server factor definitions |
+| `symbol_list.example.conf` | `symbol_list.conf` | Port → contract mapping |
+| `strategy_info.example.conf` | `strategy_info.conf` | Full strategy parameters |
+| `strategy.example.conf` | `strategy.conf` | Minimal Ts-skeleton stub (`rb.1`) |
+| `risk.example.conf` | `risk.conf` | Risk limits and margin |
+| `ctp_config.example.json` | e.g. `ctp_config.json` | CTP connection JSON (`PLOUTUS_CTP_CONFIG`) |
+| `instrs.example.txt` | `instrs.txt` | Middleware MD subscription list |
+| `ploutus.json`, `template.json` | — | Legacy ploutus runtime JSON reference templates |
 
-Field reference: [docs/CONFIG.md](../docs/CONFIG.md).
+**Runtime files** (local copies, not listed in CONFIG.md 总览): `signals.conf`, `symbol_list.conf`, `strategy_info.conf`, `strategy.conf`, `risk.conf`, `ctp_config.json`, `instrs.txt`, `all_vars_list.conf`, `fixtures/`.
+
+Documentation index: [docs/README.md](../docs/README.md).

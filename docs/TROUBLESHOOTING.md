@@ -1,6 +1,6 @@
 # 常见问题与排错（TROUBLESHOOTING）
 
-> **本文件是构建/运行排错的权威说明**（含流程图、CXXABI、libpcap、拒单、回测 PnL=0）。根 [README.md](../README.md) §常见问题仅保留高频摘要。
+> **本文件是构建/运行排错的权威说明**（含流程图、第三方依赖、CXXABI、libpcap、拒单、回测 PnL=0）。根 [README.md](../README.md) §常见问题仅保留入口链接。
 
 CentOS 7 / CMake / Python 2.7 环境下 ploutus 的**高频问题**速查。脚本说明见 [scripts/README.md](../scripts/README.md)；SDK 见 [VENDOR_SDK.md](VENDOR_SDK.md)。
 
@@ -44,6 +44,10 @@ bash scripts/build-centos7.sh
 # 或 BUILD_DIR=/path/to/mintrade/build bash scripts/build-centos7.sh
 ```
 
+### CMake 版本不足
+
+CentOS 7 自带 `cmake3` 为 3.17，ploutus 需要 **CMake ≥ 3.22**（vendored rabbitmq-c 等）。`bootstrap-centos7.sh` 会通过 pip 安装 `cmake>=3.22`；也可手动安装新版 cmake 二进制，并确认 `cmake --version` 满足要求。
+
 ### C++17 / 编译器过旧
 
 需 **devtoolset-10**（GCC 10）。安装：`sudo bash scripts/bootstrap-centos7.sh`，然后：
@@ -55,10 +59,34 @@ bash scripts/build-centos7.sh
 
 若仅有 devtoolset-7，脚本会警告且可能 C++17 编译失败。
 
+### 找不到 jsoncpp / zeromq 等系统库
+
+**jsoncpp** 默认 bundled：运行 `bash thirdparty/fetch-vendor.sh --jsoncpp-only` 后重新配置；或 `-DPLOUTUS_USE_BUNDLED_JSONCPP=OFF` 改用系统 `jsoncpp-devel`。
+
+**zeromq / rabbitmq-c** 默认 vendored：`bash scripts/build-centos7.sh` 会自动 `fetch-vendor` 缺失树；若改回系统包，安装对应 `-devel` 并 `-DPLOUTUS_USE_SYSTEM_LIBS=ON -DPLOUTUS_USE_THIRDPARTY=OFF`。
+
+### 找不到 bundled spdlog
+
+spdlog **始终 bundled**（不用系统 `spdlog-devel`）。运行 `bash thirdparty/fetch-vendor.sh --spdlog-only`，然后重新配置构建。
+
+### 清理构建目录
+
+切换工具链或 CMake 选项后建议完全重编：
+
+```bash
+rm -rf build
+scl enable devtoolset-10 bash
+bash scripts/build-centos7.sh
+```
+
+与 [README § 快速开始](../README.md#centos-7-快速开始) 相同；删 `build/` 后重跑脚本即可，无需手动保留 CMake 缓存。
+
 ### CTP 链接找不到 `thostmduserapi_se` / `-lthost*`
 
+CTP SDK 的 `thostmduserapi_se.so` / `thosttraderapi_se.so` **无 `lib` 前缀**。CMake 在配置阶段会在 `src/adapters/ctp/v6.3.15/lib/` 自动创建 `libthost*.so` 符号链接。
+
 1. 确认 `src/adapters/ctp/v6.3.15/lib/` 下三个 `.so` 齐全。  
-2. CMake 会在同目录生成 `libthost*.so` symlink；仍失败则 `rm -rf build` 重配。  
+2. 仍失败则 `rm -rf build` 后重跑 `bash scripts/build-centos7.sh`。  
 3. 见 [ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md) 自检清单。
 
 ### 启用 gxl2p / oescap 后链接或运行报 libpcap
@@ -80,13 +108,15 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 
 ### `CXXABI_1.3.11` / `GLIBCXX_3.4.21` / libstdc++ 版本不对
 
-`libc_mod.so` 由 devtoolset-10 链接，**必须用** `run-ploutus.sh`（会把 toolset 的 `libstdc++.so.6` 加入 `LD_LIBRARY_PATH`）：
+`libc_mod.so` 由 **devtoolset-10** 的 GCC 链接，运行时需要 devtoolset 的 `libstdc++.so.6`。推荐：
 
 ```bash
 bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+# 或先 source 再手动运行：
+# source scripts/run-ploutus.sh && python2 src/examples/python/replay.py
 ```
 
-勿仅用 `export PYTHONPATH=build/ploutus` 而忽略动态库路径。
+`run-ploutus.sh` 会启用 devtoolset-10（若已安装）、将 `build/ploutus`（或 `PLOUTUS_HOME`）与 devtoolset 的 lib 目录加入 `LD_LIBRARY_PATH`。勿仅用 `export PYTHONPATH=build/ploutus` 而忽略动态库路径。
 
 ### Segfault / 无 Python 异常但进程崩溃
 
@@ -166,7 +196,7 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_ZMQ=ON -DPLOUTUS_BUILD_AMQP=ON
 
 ## libpcap.so.0.8（gxl2p / oescap）
 
-部分厂商库硬编码 **`libpcap.so.0.8`** soname。
+部分厂商库硬编码旧 soname **`libpcap.so.0.8`**。`sudo bash scripts/bootstrap-centos7.sh` 会安装 **`libpcap`** 并运行 **`scripts/fix-libpcap-soname.sh`**（系统 `/lib64` 与 `build/ploutus/` 本地 symlink）。
 
 ```bash
 bash scripts/check-libpcap.sh
@@ -175,7 +205,7 @@ sudo bash scripts/fix-libpcap-soname.sh
 bash scripts/check-libpcap.sh --fix
 ```
 
-**不要**在 git 仓库内提交 libpcap symlink。bootstrap 已尝试修复系统 `/lib64`。
+**不要**在 git 仓库内提交 libpcap symlink。
 
 ---
 

@@ -81,7 +81,8 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
             }
             else
             {
-                assert(false);
+                PLOUTUS_LOGD("msg type {}", msg.type);
+                return;
             }
         }
 

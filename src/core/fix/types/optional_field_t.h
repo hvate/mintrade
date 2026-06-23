@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_FIX_TYPES_OPTIONAL_FIELD_T__
 #define __PLOUTUS_FIX_TYPES_OPTIONAL_FIELD_T__
 

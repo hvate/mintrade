@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #include "cond_trader_t.h"
 #include "ploutus/utils/csv_t.h"
 #include "protobuf/market_data_t.pb.h"

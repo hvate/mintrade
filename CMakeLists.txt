@@ -227,4 +227,5 @@ if(PLOUTUS_BUILD_CPP_EXAMPLES)
 endif()
 
 message(STATUS "Ploutus runtime directory: ${PLOUTUS_RUNTIME_DIR}")
+message(STATUS "Ploutus C++ demo directory: ${PLOUTUS_BIN_DIR}")
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")

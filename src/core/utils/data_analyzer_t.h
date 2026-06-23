@@ -24,9 +24,9 @@ namespace ploutus
             double total_b_slippage;
             double total_s_slippage;
             double total_m_slippage;
-            int count_slippage;
-            int count_valid_md;
-            int count_invalid_md;
+            int    count_slippage;
+            int    count_valid_md;
+            int    count_invalid_md;
         };
 
         struct contract_t
@@ -53,11 +53,11 @@ namespace ploutus
                 void update_stat(const std::string& contract, const ploutus::protobuf::market_data_t& prev, const ploutus::protobuf::market_data_t& current);
                 
             private:
-                ploutus::time::clock_range_t clock_range_;
                 std::string current_input_;
                 std::shared_ptr<os::ifstream> ifs_;
-                std::unordered_map<std::string, trade_stat_t> stat_;
+                ploutus::time::clock_range_t clock_range_;
                 std::unordered_set<std::string> bad_contract_;
+                std::unordered_map<std::string, trade_stat_t> stat_;
                 std::unordered_map<std::string, contract_t> good_contract_;
                 std::unordered_map<std::string, ploutus::protobuf::market_data_t> prev_mkt_data_;
                 std::unordered_map<std::string, ploutus::signal::algorithm::datum_t<>*> raw10_;

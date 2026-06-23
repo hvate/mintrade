@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_DB_STORAGE_I__
 #define __PLOUTUS_DB_STORAGE_I__
 
@@ -28,7 +29,7 @@ namespace ploutus
                 virtual ~storage_i() { }
 
             private:
-                virtual journal_ptr_t do_new_journal(const type_ptr_t & t) = 0;
+                virtual journal_ptr_t do_new_journal(const type_ptr_t& t) = 0;
                 struct type_comp_t
                 {
                     bool operator () (const type_ptr_t& t1, const type_ptr_t& t2) const

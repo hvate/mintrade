@@ -6,6 +6,7 @@
  *
  * md_traits 将 CTP 字段映射为 contract/bid/ask/成交量等；线程池异步 push 至各 SUB_SYM receptor。
  */
+
 #ifndef __PLOUTUS_EXCHANGE_FTDC_MD_EXCHANGE_IMP_T__
 #define __PLOUTUS_EXCHANGE_FTDC_MD_EXCHANGE_IMP_T__
 
@@ -222,9 +223,9 @@ namespace ploutus
             typename md_data_converter_t = to_market_data_t<md_data_field_t>>
 
             class md_exchange_imp_t :
-            public md_spi_i,
-            public dist_thread_pool<std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>>>,
-            private md_monitor_t
+                public md_spi_i,
+                public dist_thread_pool<std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>>>,
+                private md_monitor_t
             {
                 private:
                     typedef std::function<md_api_t*()> create_phost_func_t;
@@ -367,10 +368,10 @@ namespace ploutus
                         std::vector<uint32_t> host_affinity = {},
                         std::vector<uint32_t> worker_affinity = {},
                         create_phost_func_t create_phost_func = &_create_phost)
-                    : ip_(ip),
-                    cmd_success_(false),
-                    login_finished_(false),
-                    subscribe_thread_running_(false)
+                        : ip_(ip),
+                          cmd_success_(false),
+                          login_finished_(false),
+                          subscribe_thread_running_(false)
                     {
                         host_cpus_ = do_get_host_cpu_set(host_affinity);
                         auto worker_cpus = do_get_worker_cpu_set(worker_affinity);

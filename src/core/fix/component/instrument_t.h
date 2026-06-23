@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_FIX_COMPONENT_INSTRUMENT_T__
 #define __PLOUTUS_FIX_COMPONENT_INSTRUMENT_T__
 

@@ -60,7 +60,7 @@ std::vector<std::string> conf_parser_t::get_vec_param(const std::string& conf, c
     std::vector<std::string> result;
     if (has_param(conf, key, param))
     {
-        auto & json = _get_conf_json(conf, key)[param];
+        auto& json = _get_conf_json(conf, key)[param];
         for (auto iter : json)
         {
             result.push_back(iter.asString());
@@ -75,7 +75,7 @@ std::map<std::string, double> conf_parser_t::get_map_param(const std::string& co
     std::map<std::string, double> result;
     if (has_param(conf, key, param))
     {
-        auto & json = _get_conf_json(conf, key)[param];
+        auto& json = _get_conf_json(conf, key)[param];
         auto members = json.getMemberNames();
         for (auto iter = members.begin(); iter != members.end(); ++iter)
         {

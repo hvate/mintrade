@@ -1,5 +1,9 @@
-// 2016 Zhenyu Wu
-// All rights reserved.
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * market_data_t — 行情快照：L1/L2 买卖档、时间戳及 legacy 行情格式。
+ */
 
 package ploutus.protobuf;
 

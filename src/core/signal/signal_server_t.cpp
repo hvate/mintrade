@@ -56,6 +56,7 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
     {
         auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);
         PLOUTUS_LOGI("{} subscribe mkt data symbol {}", _LOG, sub_mkt.name());
+
         if (!symbol_parser_t::has_contract(sub_mkt.name()))
         {
             subscription_result_t result;
@@ -84,8 +85,8 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
         auto& uns = *static_cast<unsubscription_t*>(msg.buf);
         msg_t msg = {protobuf::msg_t::UNS_MKT, &uns};
         md_->send(msg, receptor);
-        auto mcachers = del_mcachers(receptor);
 
+        auto mcachers = del_mcachers(receptor);
         for (auto mcacher : mcachers)
         {
             md_->send(msg, mcacher);
@@ -128,6 +129,7 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
     else
     {
         PLOUTUS_LOGD("msg.type {}", msg.type);
+        return;
     }
 }
 
@@ -204,14 +206,14 @@ std::shared_ptr<batcher_i> signal_server_t::get_batcher(bool local, const std::s
 std::shared_ptr<receptor_i> signal_server_t::get_mcacher(const std::shared_ptr<i::receptor_i>& receptor)
 {
     auto mcacher = std::shared_ptr<i::receptor_i>(new md_cacher_t(receptor, std::shared_ptr<pinger_t>()));
-    recp2mcacher_.insert(make_pair(receptor, mcacher));
+    recp2mcacher_.insert(std::make_pair(receptor, mcacher));
     return mcacher;
 }
 
 std::shared_ptr<receptor_i> signal_server_t::get_wrapper(bool local, const std::shared_ptr<i::receptor_i>& receptor)
 {
     auto wrapper = (local ? std::shared_ptr<receptor_i>(new cacher_t(receptor, get_pinger(receptor))) : get_merger(receptor));
-    recp2wrapper_.insert(make_pair(receptor, wrapper));
+    recp2wrapper_.insert(std::make_pair(receptor, wrapper));
     return wrapper;
 }
 

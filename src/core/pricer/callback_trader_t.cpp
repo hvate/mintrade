@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #include "callback_trader_t.h"
 #include "protobuf/query_t.pb.h"
 #include "ploutus/log/logger_t.h"
@@ -93,7 +94,7 @@ void callback_trader_t::recv(const msg_t& msg)
 
 static void _fill_order(
         place_order_t& order,
-        const std::string & contract,
+        const std::string& contract,
         double price,
         int64_t volume,
         place_order_t_direction_t direction,
@@ -130,6 +131,7 @@ void callback_trader_t::place_order(
         time_condition,
         type,
         logical_id);
+
     msg_t msg = { msg_t::PLC_ORD, &order };
     trader_->send(msg, shared_from_this());
 }
@@ -146,7 +148,8 @@ void callback_trader_t::batch_place_order(
 {
     batch_place_order_t order_list;
     order_list.set_order_count(n);
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i < n; ++i) 
+    {
         auto order = order_list.add_order_list();
         _fill_order(
             *order,
@@ -158,6 +161,7 @@ void callback_trader_t::batch_place_order(
             *(type_list + i),
             *(logical_id_list + i));
     }
+
     msg_t msg = { msg_t::BAT_PLC_ORD, &order_list };
     trader_->send(msg, shared_from_this());
 }

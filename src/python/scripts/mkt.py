@@ -77,11 +77,11 @@ class Ts(Market):
         trade_server_reset_margin(self._as_parameter_, diff)
 
 class Td(Market):
-    XTP = 10
-    REM = 9
-    X1TD = 6
-    USTP = 3
     CTP = 0
+    USTP = 1
+    X1TD = 2
+    REM = 3
+    XTP = 4
     def __init__(self, ip, broker, user, password, product='', auth='', location='', investor='', appid='', authcode='', type=CTP):
         new_td = c_mod.new_td
         new_td.restype = c_void_p
@@ -100,20 +100,20 @@ class Td(Market):
             type)
 
 class Md(Market):
-    USTPL2 = 30
-    OESCAP = 29
-    DCEL2 = 28
-    GXL2P = 27
-    GXL2 = 26
-    REMD = 24
-    SIPUI = 23
-    OES = 22
-    XTP = 10
-    REM = 9
-    XSPEED_L2 = 6
-    XSPEED = 5
-    USTP = 3
     CTP = 0
+    USTP = 1
+    XSPEED = 2
+    XSPEED_L2 = 3
+    REM = 4
+    XTP = 5
+    OES = 6
+    SIPUI = 7
+    REMD = 8
+    GXL2 = 9
+    GXL2P = 10
+    DCEL2 = 11
+    OESCAP = 12
+    USTPL2 = 13
     def __init__(self, ip, broker='', user='', password='', location='', type=CTP):
         new_md = c_mod.new_md
         new_md.restype = c_void_p

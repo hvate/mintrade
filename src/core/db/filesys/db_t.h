@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #ifndef __PLOUTUS_DB_FILESYS_DB_T__
 #define __PLOUTUS_DB_FILESYS_DB_T__
 

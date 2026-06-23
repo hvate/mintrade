@@ -7,6 +7,7 @@
  * 内部持有 market/trader sender，recv 处理 PUB_MKT/ORD_STS 并序列化至 callback。
  * 供 Python binding 或非 C++ 宿主调用。
  */
+
 #ifndef __PLOUTUS_PRICER_CALLBACK_PRICER_T__
 #define __PLOUTUS_PRICER_CALLBACK_PRICER_T__
 

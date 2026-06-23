@@ -26,6 +26,8 @@ set(PLOUTUS_PROJECT_DIR "${PLOUTUS_REPO_ROOT}")
 
 set(PLOUTUS_RUNTIME_DIR "${CMAKE_BINARY_DIR}/ploutus" CACHE PATH
     "Runtime output: libc_mod.so, vendor .so, Python package tree")
+set(PLOUTUS_BIN_DIR "${CMAKE_BINARY_DIR}/bin" CACHE PATH
+    "Executable output: C++ demo_* binaries")
 
 # Do not embed adapter source lib/ paths in libc_mod.so DT_RUNPATH (vendor .so copied to runtime dir)
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH FALSE)
@@ -36,6 +38,7 @@ set(PLOUTUS_PUBLIC_INCLUDE_DIR "${PLOUTUS_REPO_ROOT}/include" CACHE PATH
     "Public headers: include/ploutus/...")
 
 file(MAKE_DIRECTORY "${PLOUTUS_LIBS_DIR}")
+file(MAKE_DIRECTORY "${PLOUTUS_BIN_DIR}")
 
 # include/ploutus/<module>/ -> src/core/<module>/ (stable #include <ploutus/...> prefix)
 function(ploutus_ensure_public_include_symlinks)
@@ -66,6 +69,20 @@ endfunction()
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${PLOUTUS_LIBS_DIR}")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${PLOUTUS_RUNTIME_DIR}")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PLOUTUS_RUNTIME_DIR}")
+
+function(ploutus_set_cpp_demo_output target)
+    set_target_properties(${target} PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${PLOUTUS_BIN_DIR}"
+    )
+endfunction()
+
+function(ploutus_set_cpp_demo_vendor target)
+    ploutus_set_cpp_demo_output(${target})
+    set_target_properties(${target} PROPERTIES
+        BUILD_WITH_INSTALL_RPATH TRUE
+        INSTALL_RPATH "\$ORIGIN/../ploutus"
+    )
+endfunction()
 
 define_property(GLOBAL PROPERTY PLOUTUS_VENDOR_LIBS
     BRIEF_DOCS "Vendor shared libraries to copy into runtime dir"

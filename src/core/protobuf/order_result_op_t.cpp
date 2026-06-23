@@ -30,8 +30,8 @@ void order_result_op_t::init(const place_order_t& order, uint64_t local_id, uint
 
 void order_result_op_t::update_trade_status()
 {
-    set_status(order_result_t::PARTIAL);
     set_done(false);
+    set_status(order_result_t::PARTIAL);
 
     if (remain_volume() == 0)
     {

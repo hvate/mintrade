@@ -1,5 +1,9 @@
-// 2016 Zhenyu Wu
-// All rights reserved.
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * order_t — 交易指令与回报：下单、撤单、批量下单、订单状态及资金划转。
+ */
 
 package ploutus.protobuf;
 
@@ -12,24 +16,24 @@ message place_order_t
 
   enum time_condition_t 
   {
-    IOC = 0;
-    GFD = 1;
+      IOC = 0;
+      GFD = 1;
   }
   optional time_condition_t time_condition = 5;
   enum direction_t 
   {
-    OPEN = 0;
-    CLOSE = 1;
-    CLOSE_TODAY = 2;
-    CLOSE_YESTERDAY = 3;
-    NONE = 5;
+      OPEN = 0;
+      CLOSE = 1;
+      CLOSE_TODAY = 2;
+      CLOSE_YESTERDAY = 3;
+      NONE = 5;
   }
   optional direction_t direction = 6 [default = OPEN];
   optional bool market_order = 7 [default = false];
   enum operation_type_t 
   {
-    NORMAL=0;
-    ETF = 1;
+      NORMAL=0;
+      ETF = 1;
   }
   optional operation_type_t operation_type = 8 [default=NORMAL];
   optional int32 logical_id = 9 [default = -1]; // id assigned by strategy
@@ -55,21 +59,21 @@ message order_result_t
   required string exchange_id = 4 [default = ''];
   enum status_t
   {
-    NEW = 0;
-    ACCEPT = 1;
-    FILLED = 2;
-    PARTIAL = 3;
-    CANCEL = 5;
-    REJECT = 6;
+      NEW = 0;
+      ACCEPT = 1;
+      FILLED = 2;
+      PARTIAL = 3;
+      CANCEL = 5;
+      REJECT = 6;
   }
   required status_t status = 5;
   required bool done = 6 [default = false];
   enum reject_reason_t
   {
-    NO_ERROR = 0;
-    EXCEED_MARGIN = 1;
-    EXCEED_MAX_POS = 2;
-    SELF_TRADE = 3;
+      NO_ERROR = 0;
+      EXCEED_MARGIN = 1;
+      EXCEED_MAX_POS = 2;
+      SELF_TRADE = 3;
   }
   optional reject_reason_t reason = 7;
   required place_order_t.direction_t direction = 8;

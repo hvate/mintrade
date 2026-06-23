@@ -4,6 +4,7 @@
  *
  * FIX MarketDataSnapshotFullRefresh (MsgType=W) field accessors.
  */
+
 #ifndef __PLOUTUS_FIX_MARKET_DATA_MARKET_DATA_SNAPSHOT_FULL_REFRESH_T__
 #define __PLOUTUS_FIX_MARKET_DATA_MARKET_DATA_SNAPSHOT_FULL_REFRESH_T__
 
@@ -91,49 +92,49 @@ namespace ploutus
                     std::vector<md_entry_t> md_entries_;
             };
 
-        class market_data_snapshot_full_refresh_t : public message_i
-        {
-            public:
-                types::msg_type_t msg_type() const override
-                {
-                    return types::msg_type_t::MARKET_DATA_SNAPSHOT_FULL_REFRESH;
-                }
+            class market_data_snapshot_full_refresh_t : public message_i
+            {
+                public:
+                    types::msg_type_t msg_type() const override
+                    {
+                        return types::msg_type_t::MARKET_DATA_SNAPSHOT_FULL_REFRESH;
+                    }
 
-                component::instrument_t& instrument()
-                {
-                    return instrument_;
-                }
+                    component::instrument_t& instrument()
+                    {
+                        return instrument_;
+                    }
 
-                const component::instrument_t& instrument() const
-                {
-                    return instrument_;
-                }
+                    const component::instrument_t& instrument() const
+                    {
+                        return instrument_;
+                    }
 
-                md_full_grp_t& md_full_grp()
-                {
-                    return md_full_grp_;
-                }
+                    md_full_grp_t& md_full_grp()
+                    {
+                        return md_full_grp_;
+                    }
 
-                const md_full_grp_t& md_full_grp() const
-                {
-                    return md_full_grp_;
-                }
+                    const md_full_grp_t& md_full_grp() const
+                    {
+                        return md_full_grp_;
+                    }
 
-                types::optional_field_t<types::utc_timestamp_t>& sending_time()
-                {
-                    return sending_time_;
-                }
+                    types::optional_field_t<types::utc_timestamp_t>& sending_time()
+                    {
+                        return sending_time_;
+                    }
 
-                const types::optional_field_t<types::utc_timestamp_t>& sending_time() const
-                {
-                    return sending_time_;
-                }
+                    const types::optional_field_t<types::utc_timestamp_t>& sending_time() const
+                    {
+                        return sending_time_;
+                    }
 
-            private:
-                component::instrument_t instrument_;
-                md_full_grp_t md_full_grp_;
-                types::optional_field_t<types::utc_timestamp_t> sending_time_;
-        };
+                private:
+                    component::instrument_t instrument_;
+                    md_full_grp_t md_full_grp_;
+                    types::optional_field_t<types::utc_timestamp_t> sending_time_;
+            };
         }
     }
 }

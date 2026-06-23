@@ -40,15 +40,24 @@ namespace
     {
         switch (type)
         {
-            case msg_t::PLC_ORD: return "PLC_ORD";
-            case msg_t::BAT_PLC_ORD: return "BAT_PLC_ORD";
-            case msg_t::ABT_ORD: return "ABT_ORD";
-            case msg_t::EXT_ABT: return "EXT_ABT";
-            case msg_t::ORD_STS: return "ORD_STS";
-            case msg_t::QUE_ORD: return "QUE_ORD";
-            case msg_t::POS_STS: return "POS_STS";
-            case msg_t::CUSCAP_STS: return "CUSCAP_STS";
-            default: return "UNKNOWN";
+            case msg_t::PLC_ORD: 
+                return "PLC_ORD";
+            case msg_t::BAT_PLC_ORD: 
+                return "BAT_PLC_ORD";
+            case msg_t::ABT_ORD: 
+                return "ABT_ORD";
+            case msg_t::EXT_ABT: 
+                return "EXT_ABT";
+            case msg_t::ORD_STS: 
+                return "ORD_STS";
+            case msg_t::QUE_ORD: 
+                return "QUE_ORD";
+            case msg_t::POS_STS: 
+                return "POS_STS";
+            case msg_t::CUSCAP_STS: 
+                return "CUSCAP_STS";
+            default: 
+                return "UNKNOWN";
         }
     }
 
@@ -56,13 +65,20 @@ namespace
     {
         switch (status)
         {
-            case order_result_t::NEW: return "NEW";
-            case order_result_t::ACCEPT: return "ACCEPT";
-            case order_result_t::FILLED: return "FILLED";
-            case order_result_t::PARTIAL: return "PARTIAL";
-            case order_result_t::CANCEL: return "CANCEL";
-            case order_result_t::REJECT: return "REJECT";
-            default: return "UNKNOWN";
+            case order_result_t::NEW:     
+                return "NEW";
+            case order_result_t::ACCEPT:  
+                return "ACCEPT";
+            case order_result_t::FILLED:  
+                return "FILLED";
+            case order_result_t::PARTIAL: 
+                return "PARTIAL";
+            case order_result_t::CANCEL:  
+                return "CANCEL";
+            case order_result_t::REJECT:  
+                return "REJECT";
+            default: 
+                return "UNKNOWN";
         }
     }
 }
@@ -151,6 +167,7 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
         auto& place_order = *static_cast<place_order_t*>(msg.buf);
         order_result.init(place_order, _id, now);
         sm_->add(_id, receptor);
+
         PLOUTUS_LOGI("send msg=PLC_ORD local_id={} contract={} volume={} price={} direction={} time_condition={}",
             _id, place_order.contract(), place_order.volume(), place_order.price(), place_order.direction(), place_order.time_condition());
 
@@ -163,7 +180,6 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
             del_result(_id);
             return;
         }
-        //receptor->recv(msg_t{msg_t::ORD_STS, &order_result});
         td_->send(msg, shared_from_this());
         PLOUTUS_LOGD("forwarded msg=PLC_ORD local_id={} to td", _id);
     }
@@ -217,6 +233,11 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
         PLOUTUS_LOGD("forward msg=QUE_ORD");
         td_->send(msg, receptor);
     }
+    else
+    {
+        PLOUTUS_LOGD("msg type{}", msg.type);
+        return;
+    }
 }
 
 void trade_server_t::recv(const protobuf::msg_t& msg)
@@ -247,6 +268,7 @@ void trade_server_t::recv(const protobuf::msg_t& msg)
         }
         auto id = get_id(from_id);
         PLOUTUS_LOGD("ord_id_map td_local_id={} strategy_local_id={}", from_id, id);
+
         auto& order_result = get_result(id);
         double avg_filled_px = order_result.avg_filled_px();
         order_result = from_result;

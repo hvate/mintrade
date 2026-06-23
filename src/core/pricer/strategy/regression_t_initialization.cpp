@@ -48,12 +48,12 @@ void regression_t::init_trade_symbol(const std::string& strategy, symbol_info_t&
     symbol.symbol = s;
     symbol.contract = symbol_parser_t::get_contract(s);
     symbol.ticksize = symbol_parser_t::get_ticksize(s);
-    symbol.multiplier = symbol_parser_t::get_multiplier(s);
     symbol.max_price = symbol_parser_t::get_max_price(s);
     symbol.min_price = symbol_parser_t::get_min_price(s);
+    symbol.multiplier = symbol_parser_t::get_multiplier(s);
+    symbol.max_min_ready = strategy_parser_t::has_param(strategy, "has_max_min");
     symbol.soft_alert = strategy_parser_t::get_double_param(strategy, "soft_alert") * symbol.ticksize;
     symbol.hard_alert = strategy_parser_t::get_double_param(strategy, "hard_alert") * symbol.ticksize;
-    symbol.max_min_ready = strategy_parser_t::has_param(strategy, "has_max_min");
     subscribe_symbol(symbol_.symbol, shared_from_this());
 }
 
@@ -165,8 +165,9 @@ void regression_t::init_signal(const std::string& strategy)
     assert(strategy_parser_t::has_param(strategy, "signals"));
     sig2coeff_ = strategy_parser_t::get_map_param(strategy, "signals");
 
-    stat_.signal_ready = sig2coeff_.size();
     std::vector<std::string> related;
+    stat_.signal_ready = sig2coeff_.size();
+
     for (auto it : sig2coeff_)
     {
         subscribe_signal(it.first, shared_from_this());

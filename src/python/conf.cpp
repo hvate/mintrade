@@ -4,8 +4,9 @@
  */
 
 #include "export.h"
+#include "ploutus/conf/conf_t.h"
+
 #include <assert.h>
-#include <ploutus/conf/conf_t.h>
 
 using namespace ploutus::conf;
 

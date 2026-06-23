@@ -51,8 +51,8 @@ namespace ploutus
 
                 int64_t local_id_;                                // 仿真分配的递增 local_id 计数器
                 std::queue<std::shared_ptr<order_t>> orders_;     // 待撮合挂单队列
-                std::map<int64_t, std::shared_ptr<i::receptor_i>> receptors_;  // local_id → 回报 receptor
-                std::map<int64_t, ploutus::protobuf::order_result_t> results_;   // local_id → 最新回报快照
+                std::map<int64_t, std::shared_ptr<i::receptor_i>> receptors_;          // local_id → 回报 receptor
+                std::map<int64_t, ploutus::protobuf::order_result_t> results_;         // local_id → 最新回报快照
                 std::map<std::string, ploutus::signal::market_data_t *> market_data_;  // 合约 → ACK_MKT 绑定的行情
         };
     }

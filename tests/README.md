@@ -207,8 +207,11 @@ cd build-ut/ploutus && ./ut "[trade_server]"
 
 ## 相关文档
 
+- [docs/README.md](../docs/README.md) — `docs/` 分类索引
 - [CONTRIBUTING.md](../docs/CONTRIBUTING.md) — 贡献者测试流程
 - [LEARNING.md](../docs/LEARNING.md) Phase 8 — 何时为新适配器补单测
+- [CI_REPLAY.md](../docs/CI_REPLAY.md) — 录播冒烟与 CI
+- [TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md) — 构建/运行排错
 - [pricer/strategy/README.md](../src/core/pricer/strategy/README.md) §9 — 策略层测试与 regression 专节链接
 - [TRADE_SERVER.md](../docs/TRADE_SERVER.md) — `trade_server_t` 行为与单测
 - [BACKTEST.md](../docs/BACKTEST.md) §13 — bridge / 策略冒烟与 CI

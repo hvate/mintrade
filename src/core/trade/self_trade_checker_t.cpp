@@ -13,7 +13,7 @@ using namespace ploutus::trade;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 
-static const char * const _LOG = "[SelfTradeChecker]: ";
+static const char* const _LOG = "[SelfTradeChecker]: ";
 
 class singler_checker_t
 {

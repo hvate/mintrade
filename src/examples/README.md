@@ -7,7 +7,7 @@
 | 目录 | 内容 |
 |------|------|
 | [`python/`](python/) | **Python 2.7 + ploutus** 联调示例：柜台连接、回放、Ts/Ss/prc、ZMQ/AMQP、conf 与录播工具 |
-| [`cpp/`](cpp/) | **C++** 回测 demo（共 31 个 `demo_*`，见 [cpp/README.md](cpp/README.md)） |
+| [`cpp/`](cpp/) | **C++** 回测 demo（共 **35** 个 `demo_*` 源文件，见 [cpp/README.md](cpp/README.md)） |
 
 Python 脚本、示例 conf 与默认录播目录均在 **`src/examples/python/`**。`src/examples/replayed_futures` 为指向 `examples/python/replayed_futures` 的兼容符号链接；旧路径 `src/examples/<script>.py` 已迁移，请改用 `src/examples/python/<script>.py`。
 
@@ -91,7 +91,7 @@ python2 src/examples/python/replay.py
 | **交易 · 下单/查询** | `test_ctp.py`, `console.py`, `cancel_order.py`, `rem_trade.py`, `xtp_trade.py`, `ustp_trade.py`, `tdrand.py` | `PricerX` / `Tcon` / `CondTrader` / `TdRander` |
 | **交易 · 交易服务 (Ts)** | `trade_server.py`, `trade_server_v2.py`, `trade_server_test.py`, `test_trade_server_replay.py` | `mkt.Ts` + `mkt.Ss` + `prc.Strategy(...)` + 示例 conf |
 | **策略层 · 落盘 (prc)** | `replay.py`, 各 `*_futures` 目录脚本 | `TickDumper` + `db.FileSysDb` |
-| **策略层 · 查询 (prc)** | `query_contract.py`, `query_position.py`, `query_position_real.py`, `get_contract_query_config.py`, `get_position_config.py` | `QueryDumper` |
+| **策略层 · 查询 (prc)** | `query_contract.py`, `query_position_real.py`, `get_contract_query_config.py`, `get_position_config.py` | `QueryDumper` |
 | **配置 / 工具** | `ploutus_env.py`, `test_conf.py`, `generate_replay_sample.py`, `verify_replay_sample.py`, `python_server.py` | 路径、conf 导出、录播生成/校验、TCP 包装子进程 |
 
 ---
@@ -149,8 +149,7 @@ python2 src/examples/python/replay.py
 | `test_trade_server_replay.py` | 回放 + `Strategy` 骨架，逻辑多注释 |
 | `test_script.py` | 回放 + `rb.test` 策略并 `sim_md.run()` |
 | `query_contract.py` | CTP `QueryDumper` 按合约 `query_comission` dump |
-| `query_position.py` | CTP 持仓查询 dump |
-| `query_position_real.py` | 同 `query_position.py`（另一 front） |
+| `query_position_real.py` | CTP 持仓查询 dump（`QueryDumper.query_position()`） |
 | `get_contract_query_config.py` | 批量合约手续费查询写库 |
 | `get_position_config.py` | 合约+持仓查询并生成「昨仓」配置 JSON |
 | `test_conf.py` | `conf.add` / `conf.dump` 演示（`all_vars_list.conf` → `new.conf`） |
@@ -182,9 +181,9 @@ bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
 bash scripts/run-ploutus.sh python2 src/examples/python/list_signals_conf.py
 bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py   # rb20161111.new
 cmake --build build --target demo_signal_single_factor demo_signal_factor_print demo_signal_local_sub -j
-PLOUTUS_CONFIG_DIR=src/examples/python ./build/ploutus/demo_signal_single_factor
-PLOUTUS_CONFIG_DIR=src/examples/python ./build/ploutus/demo_signal_factor_print
-PLOUTUS_CONFIG_DIR=src/examples/python ./build/ploutus/demo_signal_local_sub
+PLOUTUS_CONFIG_DIR=src/examples/python ./build/bin/demo_signal_single_factor
+PLOUTUS_CONFIG_DIR=src/examples/python ./build/bin/demo_signal_factor_print
+PLOUTUS_CONFIG_DIR=src/examples/python ./build/bin/demo_signal_local_sub
 bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py
 bash scripts/run-ploutus.sh python2 src/examples/python/print_market_update_factors.py
 ```
@@ -222,16 +221,16 @@ bash scripts/run-ploutus.sh python2 src/examples/python/zmqsvr.py   # 终端 1
 bash scripts/run-ploutus.sh python2 src/examples/python/zmqmd.py    # 终端 2 → zmq_futures/<day>/
 ```
 
-**C++ 录播联调**（无需 CTP；可从仓库根或 `build/ploutus/` 运行，见 [cpp/README.md](cpp/README.md) § ZeroMQ）：
+**C++ 录播联调**（无需 CTP；可从仓库根运行 `build/bin/demo_*`，见 [cpp/README.md](cpp/README.md) § ZeroMQ）：
 
 ```bash
 bash scripts/build-replay.sh -DPLOUTUS_BUILD_ZMQ=ON
 cmake --build build --target demo_zmqsvr demo_zmqmd -j
 
 # 终端 1
-build/ploutus/demo_zmqsvr
+build/bin/demo_zmqsvr
 # 终端 2
-build/ploutus/demo_zmqmd
+build/bin/demo_zmqmd
 ```
 
 **C++ CTP 上游**（须 `PLOUTUS_BUILD_CTP=ON` + `PLOUTUS_CTP_CONFIG` 或 `PLOUTUS_CTP_MD_*`；`PLOUTUS_CONFIG_DIR=src/examples/python`，勿用 `build/ploutus`）：
@@ -239,8 +238,8 @@ build/ploutus/demo_zmqmd
 ```bash
 export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_CTP_CONFIG=$PWD/my_ctp_md.json
-build/ploutus/demo_zmqsvr_ctp   # 终端 1
-build/ploutus/demo_zmqmd         # 终端 2
+build/bin/demo_zmqsvr_ctp   # 终端 1
+build/bin/demo_zmqmd         # 终端 2
 ```
 
 ### 柜台实盘（自备账号与 SDK）
@@ -356,8 +355,11 @@ examples 的价值在于 **联调路径与最小可运行片段**；深度行为
 
 ## 相关文档
 
+- **文档总索引**：[docs/README.md](../../docs/README.md)
 - 模块术语表：[MODULES.md](../../docs/MODULES.md)
+- **全链路业务**：[E2E_PIPELINE.md](../../docs/E2E_PIPELINE.md)
 - **Signal Server**：[signal/README.md](../core/signal/README.md)、[algorithm/README.md](../core/signal/algorithm/README.md)
+- **因子 → 下单**：[SIGNAL_TO_ORDER.md](../../docs/SIGNAL_TO_ORDER.md)
 - **策略/信号/风控配置**：[CONFIG.md](../../docs/CONFIG.md)
 - **Strategy 执行层**：[pricer/strategy/README.md](../core/pricer/strategy/README.md)（C++ demo：`demo_regression_construct`、`demo_pricer_order_handler`、`demo_strategy_dry_run`）
 - **Pricer 层总览**：[pricer/README.md](../core/pricer/README.md)
