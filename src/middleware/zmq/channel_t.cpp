@@ -5,13 +5,15 @@
  * channel_t 实现 — libzmq 套接字生命周期、SUB 前缀过滤与多帧收发。
  */
 
-#include "channel_t.h"
 #include "die.h"
+#include "channel_t.h"
+#include "ploutus/log/logger_t.h"
+#include "ploutus/utils/endian_t.h"
+
 #include <zmq.h>
 #include <vector>
 #include <cstring>
 #include <cassert>
-#include <ploutus/utils/endian_t.h>
 
 using namespace zmq;
 using ploutus::endian::native_to_little_inplace;
@@ -30,8 +32,7 @@ static inline int _mode2zmq(channel_t::mode_t mode)
         case channel_t::SUBSCRIBER:
             return ZMQ_SUB;
         default:
-            assert(false);
-            return ZMQ_PUSH;
+            PLOUTUS_UNREACHABLE("zmq::channel_t: unknown mode {}", static_cast<int>(mode));
     };
 }
 
@@ -100,7 +101,7 @@ void channel_t::send(const void* buf, size_t len, bool more)
 
 void channel_t::on_recv(const msg_t&, const void *, size_t)
 {
-    assert(false);
+    PLOUTUS_UNREACHABLE("zmq::channel_t::on_recv: override in subclass");
 }
 
 /** 构造 SUBSCRIBE/UNSUBSCRIBE 前缀：小端 msg 帧头 + 可选 body 前缀。 */

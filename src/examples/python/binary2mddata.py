@@ -1,11 +1,12 @@
-import sys
 import os
+import sys
 from struct import *
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
 from ploutus.protobuf.market_data_t_pb2 import *
+
 with open(sys.argv[1] if len(sys.argv) > 1 else ploutus_env.replay_file('20170622'), 'rb') as if_:
         bytes = if_.read(4)
         while len(bytes) == 4:

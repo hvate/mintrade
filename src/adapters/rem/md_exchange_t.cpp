@@ -170,7 +170,7 @@ namespace
         instr_field_t,
         EESMarketDepthQuoteData,
         rsp_info_t,
-        to_ex_market_data_t<EESMarketDepthQuoteData>> _imp_t;
+        to_l5_market_data_t<EESMarketDepthQuoteData>> _imp_t;
 }
 
 class md_exchange_t::exchange_imp_t : private _imp_t

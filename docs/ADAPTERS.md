@@ -2,7 +2,29 @@
 
 > **本文件是适配器能力矩阵与 Python type 常量的权威说明。** SDK 放置见 [VENDOR_SDK.md](VENDOR_SDK.md)。
 
-本文汇总 `src/adapters/` 下各厂商适配器在 ploutus 中的 **Md / Td 能力**、**L2 字段**、**query**、**Python type 常量**、**示例脚本** 与 **CentOS 7 默认构建**。
+本文汇总 `src/adapters/` 下各厂商适配器在 ploutus 中的 **市场（期货 / 证券）**、**Md / Td 能力**、**L2 字段**、**query**、**Python type 常量**、**示例脚本** 与 **CentOS 7 默认构建**。
+
+---
+
+## 市场分类（期货 / 证券）
+
+**图例**：**期货** = 商品/金融期货及期货期权；**证券** = A 股等现货及证券 L2；**期货+证券** = 同一适配器按连接参数切换；**L2 专用** = 本仓库中**仅 Md、无 Td**，主推 L2 / 交易所深度行情（仍归属期货或证券列）。
+
+| 目录 | 市场 | 依据 / 连接要点 |
+|------|------|-----------------|
+| **ctp** | 期货 | 上期 CTP（`ThostFtdc*`） |
+| **ustp** | 期货 | USTP 期货柜台 |
+| **ustpl2** | 期货 · L2 专用 | USTP 交易所 L2，仅 Md |
+| **dfitc** | 期货 | 飞马 XSPEED / X1；主 Md、L2 Md、X1 Td 均为期货 |
+| **rem** | **期货+证券** | **Md**：`location=""`（默认）→ 期货（`EQS_FUTURE`）；`location="sh"` → 上证股票（`EQS_SH_STOCK`）。**Td**：`location`/`exchange` 为 `shfe`/`dce`/`zce`/`cffex`（期货）或 `sh`/`sz`（证券） |
+| **xtp** | 证券 | 中泰 XTP 券商柜台 |
+| **oes** | 证券 · L2 专用 | 宽睿 MDS（沪深 L2），仅 Md |
+| **oescap** | 证券 · L2 专用 | OES CAP / MDS 证券 L2，仅 Md |
+| **sipui** | 证券 · L2 专用 | SIPUI 沪深 L2 逐笔，仅 Md |
+| **remd** | 证券 · L2 专用 | 盛立 REM **深度**（证券 L2：`REMD_DATA_SECURITY` 等）；交易仍用 `mkt.Td.REM` |
+| **gxmd** | 期货 · L2 专用 | 国信期货行情（USTP/CFFEX 风格 L5），仅 Md |
+| **gxl2p** | 期货 · L2 专用 | 中金所 L2（`libcffexl2_api.so`），仅 Md |
+| **dcel2** | 期货 · L2 专用 | 大商所 L2，仅 Md |
 
 ---
 
@@ -12,32 +34,32 @@
 
 ### `mkt.Md`（`new_md`）
 
-| 常量 | 值 | 适配器 | 说明 |
-|------|-----|--------|------|
-| `CTP` | 0 | ctp | 期货 L1 五档 |
-| `USTP` | 1 | ustp | 期货 |
-| `XSPEED` | 2 | dfitc | 飞马主柜台行情 |
-| `XSPEED_L2` | 3 | dfitc `l2md` | 飞马 L2 五档 |
-| `REM` | 4 | rem | 盛立 REM |
-| `XTP` | 5 | xtp | 中泰证券 |
-| `OES` | 6 | oes | 宽睿 MDS（证券） |
-| `SIPUI` | 7 | sipui | SIPUI |
-| `REMD` | 8 | remd | REM **深度** |
-| `GXL2` | 9 | gxmd | 国信行情 |
-| `GXL2P` | 10 | gxl2p | 中金所 L2 |
-| `DCEL2` | 11 | dcel2 | 大商所 L2 |
-| `OESCAP` | 12 | oescap | OES CAP |
-| `USTPL2` | 13 | ustpl2 | USTP L2 |
+| 常量 | 值 | 适配器 | 市场 | 说明 |
+|------|-----|--------|------|------|
+| `CTP` | 0 | ctp | 期货 | 期货 L1 五档 |
+| `USTP` | 1 | ustp | 期货 | 期货 L1 五档 |
+| `XSPEED` | 2 | dfitc | 期货 | 飞马主柜台行情 |
+| `XSPEED_L2` | 3 | dfitc `l2md` | 期货 | 飞马 L2 五档 |
+| `REM` | 4 | rem | 期货+证券 | 盛立 REM；`location=""` 期货 / `"sh"` 股票 |
+| `XTP` | 5 | xtp | 证券 | 中泰 XTP |
+| `OES` | 6 | oes | 证券 · L2 专用 | 宽睿 MDS |
+| `SIPUI` | 7 | sipui | 证券 · L2 专用 | SIPUI 沪深 L2 |
+| `REMD` | 8 | remd | 证券 · L2 专用 | REM 证券深度 |
+| `GXL2` | 9 | gxmd | 期货 · L2 专用 | 国信期货行情 |
+| `GXL2P` | 10 | gxl2p | 期货 · L2 专用 | 中金所 L2 |
+| `DCEL2` | 11 | dcel2 | 期货 · L2 专用 | 大商所 L2 |
+| `OESCAP` | 12 | oescap | 证券 · L2 专用 | OES CAP |
+| `USTPL2` | 13 | ustpl2 | 期货 · L2 专用 | USTP L2 |
 
 ### `mkt.Td`（`new_td`）
 
-| 常量 | 值 | 适配器 |
-|------|-----|--------|
-| `CTP` | 0 | ctp |
-| `USTP` | 1 | ustp |
-| `X1TD` | 2 | dfitc x1 |
-| `REM` | 3 | rem |
-| `XTP` | 4 | xtp |
+| 常量 | 值 | 适配器 | 市场 |
+|------|-----|--------|------|
+| `CTP` | 0 | ctp | 期货 |
+| `USTP` | 1 | ustp | 期货 |
+| `X1TD` | 2 | dfitc x1 | 期货 |
+| `REM` | 3 | rem | 期货+证券 |
+| `XTP` | 4 | xtp | 证券 |
 
 **无 Td 的适配器**（仅 Md，按 Md type 升序）：dfitc 主/L2 行情 (2/3)、oes (6)、sipui (7)、remd (8)、gxmd (9)、gxl2p (10)、dcel2 (11)、oescap (12)、ustpl2 (13)。
 
@@ -49,21 +71,21 @@
 
 图例：**Md**/**Td** = 已实现；**—** = 无适配器；**L2pb** = 填充 `market_data_t` 的 `l2_snapshot` / `l2_best_order` / `l2_order` / `l2_trade`；**L5** = 仅 `bid`/`ask` Repeated 五档；**Query (Td)** 为摘要（**Pos**=持仓、**Cap**=资金、**Comm**=手续费、**Depth**=深度、**Instr**=合约、**Ord**=在途委托）；明细见下节 **[Td Query 能力矩阵](#td-query-能力query_order_tkind)** 与 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
-| 目录 | `PLOUTUS_BUILD_*` | Md type | Td type | Md | Td | 行情形态 | Query (Td) | Python 示例 | EL7 默认 build |
-|------|-------------------|---------|---------|----|----|----------|------------|-------------|----------------|
-| **ctp** | `CTP` | 0 | 0 | ✅ | ✅ | L5 | Pos·Cap·Comm·Depth·Instr·Ord | `test_ctp.py` | ON |
-| **ustp** | `USTP` | 1 | 1 | ✅ | ✅ | L5 | Pos | `ustp.py` | ON |
-| **dfitc** | `DFITC` | 2, 3 | 2 (X1) | ✅×2 | ✅ | L5 / L2 五档 | — | — | ON（需三套 SDK） |
-| **rem** | `REM` | 4 | 3 | ✅ | ✅ | L5 | Pos·Cap·Comm | `rem.py`, `rem_trade.py` | ON |
-| **xtp** | `XTP` | 5 | 4 | ✅ | ✅ | L5 | — | `xtp.py`, `xtp_trade.py` | ON |
-| **oes** | `OES` | 6 | — | ✅ | — | **L2pb** | — | `oes.py` | ON |
-| **sipui** | `SIPUI` | 7 | — | ✅ | — | **L2pb** | — | — | ON |
-| **remd** | `REMD` | 8 | — | ✅ | — | **L2pb** | — | — | ON |
-| **gxmd** | `GXMD` | 9 | — | ✅ | — | L5 | — | — | **OFF** |
-| **gxl2p** | `GXL2P` | 10 | — | ✅ | — | L5 | — | — | **OFF** |
-| **dcel2** | `DCEL2` | 11 | — | ✅ | — | L5 | — | — | **OFF** |
-| **oescap** | `OESCAP` | 12 | — | ✅ | — | **L2pb** | — | — | **OFF** |
-| **ustpl2** | `USTPL2` | 13 | — | ✅ | — | L5 | — | — | **OFF** |
+| 目录 | 市场 | `PLOUTUS_BUILD_*` | Md type | Td type | Md | Td | 行情形态 | Query (Td) | 示例 (Py / C++) | EL7 默认 build |
+|------|------|-------------------|---------|---------|----|----|----------|------------|-------------|----------------|
+| **ctp** | 期货 | `CTP` | 0 | 0 | ✅ | ✅ | L5 | Pos·Cap·Comm·Depth·Instr·Ord | `test_ctp.py`；C++: `demo_ctp_live` (`--connect`) | ON |
+| **ustp** | 期货 | `USTP` | 1 | 1 | ✅ | ✅ | L5 | Pos | `ustp.py`；C++: `demo_ustp_md_dump` | ON |
+| **dfitc** | 期货 | `DFITC` | 2, 3 | 2 (X1) | ✅×2 | ✅ | L5 / L2 五档 | — | `dfitc.py`（XSPEED）；C++: `demo_dfitc_md_dump`；L2: `demo_md_l2_dump` (`dfitc_l2`) | ON（需三套 SDK） |
+| **rem** | 期货+证券 | `REM` | 4 | 3 | ✅ | ✅ | L5 | Pos·Cap·Comm·Instr·Ord | Py: `rem.py`, `rem_md_depth.py`, `rem_trade.py`；C++: `demo_rem_md_dump`, `demo_rem_td_query` | ON |
+| **xtp** | 证券 | `XTP` | 5 | 4 | ✅ | ✅ | L5 | — | `xtp.py`, `xtp_trade.py`；C++: `demo_xtp_md_dump` | ON |
+| **oes** | 证券 · L2 专用 | `OES` | 6 | — | ✅ | — | **L2pb** | — | `oes.py`；C++: `demo_oes_md_dump` / `demo_md_l2_dump` (`oes`) | ON |
+| **sipui** | 证券 · L2 专用 | `SIPUI` | 7 | — | ✅ | — | **L2pb** | — | `sipui.py`；C++: `demo_md_l2_dump` (`sipui`) | ON |
+| **remd** | 证券 · L2 专用 | `REMD` | 8 | — | ✅ | — | **L2pb** | — | `remd.py`；C++: `demo_md_l2_dump` (`remd`) | ON |
+| **gxmd** | 期货 · L2 专用 | `GXMD` | 9 | — | ✅ | — | L5 | — | `gxmd.py`；C++: `demo_md_l2_dump` (`gxmd`) | **OFF** |
+| **gxl2p** | 期货 · L2 专用 | `GXL2P` | 10 | — | ✅ | — | L5 | — | `gxl2p.py`；C++: `demo_md_l2_dump` (`gxl2p`) | **OFF** |
+| **dcel2** | 期货 · L2 专用 | `DCEL2` | 11 | — | ✅ | — | L5 | — | `dcel2.py`；C++: `demo_md_l2_dump` (`dcel2`) | **OFF** |
+| **oescap** | 证券 · L2 专用 | `OESCAP` | 12 | — | ✅ | — | **L2pb** | — | `oescap.py`；C++: `demo_md_l2_dump` (`oescap`) | **OFF** |
+| **ustpl2** | 期货 · L2 专用 | `USTPL2` | 13 | — | ✅ | — | L5 | — | `ustpl2.py`；C++: `demo_md_l2_dump` (`ustpl2`) | **OFF** |
 
 **EL7 默认 OFF** 的适配器多因厂商预编译 `.so` 需要较高 **GLIBCXX**；启用：
 
@@ -99,11 +121,11 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 | **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；见 `ctp/td_exchange_t.cpp` |
 | **USTP** | `USTP` (1) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 Pos；可按 `contract` 过滤 |
 | **DFITC X1** | `X1TD` (2) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 厂商 API 有 Qry，适配器未接 |
-| **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | 其它 kind 返回 -1 并打 WARN |
+| **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `DEPTH` 不支持（用 `Md.REM`）；未实现 kind 返回 -1 并打 WARN |
 | **XTP** | `XTP` (4) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 未实现 `do_query_*` |
 | **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交 |
 
-**示例脚本**（需可用 TD + 账号）：[`query_position_real.py`](../src/examples/python/query_position_real.py)（Pos）、[`query_contract.py`](../src/examples/python/query_contract.py)（Comm）、[`get_position_config.py`](../src/examples/python/get_position_config.py)（Comm + Pos）。调用链、流控与 `nullptr` 行为见 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
+**示例脚本**（需可用 TD + 账号）：[`query_position_real.py`](../src/examples/python/query_position_real.py)（Pos）、[`query_contract.py`](../src/examples/python/query_contract.py)（Comm）、[`get_position_config.py`](../src/examples/python/get_position_config.py)（Comm + Pos）。**REM 专用**：C++ [`demo_rem_td_query`](../src/examples/cpp/demo_rem_td_query.cpp)（Pos·Instr·Comm 落盘/打印；`PLOUTUS_BUILD_REM=ON`）；Python [`rem_trade.py`](../src/examples/python/rem_trade.py) 为 Md+Td 报单示例（非 query）。调用链、流控与 `nullptr` 行为见 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
 ---
 
@@ -122,9 +144,22 @@ Signal Server 因子（`signals.conf`）当前以 **L1/五档** 为主；使用 
 
 | | **rem** (`Md.REM`) | **remd** (`Md.REMD`) |
 |--|-------------------|----------------------|
+| 市场 | **期货+证券**（Md：`location=""` 期货 / `"sh"` 上证股票；Td：`exchange` 为 `shfe`/`dce`/… 或 `sh`/`sz`） | **证券 · L2 专用**（沪深 L2 深度；SDK 亦定义期货/期权快照类型，本适配器未处理） |
 | 用途 | 标准 REM 行情 + **Td** | 盛立 **深度** 行情，**仅 Md** |
 | 交易 | `mkt.Td.REM` | 交易仍用 REM Td，行情改用 REMD Md |
+| 深度 | **Md 订阅**（`OnQuoteUpdated` → `to_l5_market_data_t` → 五档 `bid`/`ask`）；**Td 不支持 `DEPTH` query** | L2 protobuf（`l2_snapshot` 等） |
 | L2pb | 否（L5） | 是 |
+
+**REM 期货 L5 深度**（经 Md，非 Td `query_depth()`）：
+
+| | Python | C++ |
+|--|--------|-----|
+| 标准行情落盘 | [`rem.py`](../src/examples/python/rem.py) | [`demo_rem_md_dump`](../src/examples/cpp/demo_rem_md_dump.cpp) |
+| L5 深度说明/示例 | [`rem_md_depth.py`](../src/examples/python/rem_md_depth.py) | 同上（`TickDumper` 管线） |
+| Td 查询（Pos·Cap·Comm·Instr·Ord） | 通用 `query_*.py`（`mkt.Td.REM`） | [`demo_rem_td_query`](../src/examples/cpp/demo_rem_td_query.cpp)（Pos·Instr·Comm） |
+| 报单 | [`rem_trade.py`](../src/examples/python/rem_trade.py) | — |
+
+勿对 REM Td 发 `query_depth()`；期货五档请订阅 `mkt.Md.REM`。
 
 ---
 
@@ -170,6 +205,20 @@ bash scripts/run-ploutus.sh python2 src/examples/python/md_l2_template.py
 ```
 
 **检查 L2 是否落盘**：用 `binary2mddata.py` 或解析 journal，查看 `HasField('l2_order')` 等（OES/REMD 类适配器）。
+
+### Python 各柜台环境变量
+
+除 `md_l2_template.py` 外，各柜台有独立脚本（共享 [`adapter_md_dump.py`](../src/examples/python/adapter_md_dump.py)）：
+
+| 脚本 | 必填环境变量 | 可选 |
+|------|-------------|------|
+| `oes.py` | `PLOUTUS_OES_MD_IP`, `_USER`, `_PASSWORD` | `_DB`（默认 `oes_db`） |
+| `sipui.py` | `PLOUTUS_SIPUI_MD_*` | — |
+| `remd.py` | `PLOUTUS_REMD_MD_*` | `_BROKER`, `_LOCATION` |
+| `dfitc.py` | `PLOUTUS_DFITC_MD_*` | `_BROKER` |
+| `gxmd.py` / `gxl2p.py` / `dcel2.py` / `oescap.py` / `ustpl2.py` | `PLOUTUS_<VENDOR>_MD_*` | `_BROKER`, `_LOCATION` |
+
+C++ 对等：`demo_oes_md_dump`、`demo_dfitc_md_dump`、统一 `demo_md_l2_dump`（`PLOUTUS_MD_L2_VENDOR`）。
 
 ### 启用 REMD 示例流程
 

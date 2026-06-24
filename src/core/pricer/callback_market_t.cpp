@@ -57,8 +57,7 @@ void callback_market_t::recv(const msg_t& msg)
             break;
 
         default:
-            assert(false);
-            break;
+            PLOUTUS_UNREACHABLE("callback_market_t::recv: unexpected msg type {}", msg.type);
     }
     callback_(msg.type, data.c_str(), data.size());
 }

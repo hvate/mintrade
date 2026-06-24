@@ -4,15 +4,14 @@
  *
  * md_server_t 实现 — PULL 订阅转发 + PUB 行情扇出。
  */
-#include "md_server_t.h"
 #include "channel_t.h"
-#include <ploutus/log/logger_t.h>
-
-#include <exception>
-#include <protobuf/market_data_t.pb.h>
-#include <protobuf/subscription_t.pb.h>
+#include "md_server_t.h"
+#include "ploutus/log/logger_t.h"
+#include "protobuf/market_data_t.pb.h"
+#include "protobuf/subscription_t.pb.h"
 
 #include <set>
+#include <exception>
 
 using namespace zmq;
 using namespace ploutus::i;
@@ -56,8 +55,7 @@ private:
                     break;
 
                 default:
-                    assert(false);
-                    break;
+                    PLOUTUS_UNREACHABLE("zmq::md_server_t::fanout_t: unexpected msg type {}", rsp.type);
             }
         }
 
@@ -85,7 +83,7 @@ private:
             term();
         }
 
-        virtual void on_recv(const msg_t& msg, const void * buf, size_t len) final
+        virtual void on_recv(const msg_t& msg, const void* buf, size_t len) final
         {
             assert(msg == msg_t::SUBSCRIBE_REQ);
             auto instr = std::string(static_cast<const char*>(buf), len);
@@ -121,8 +119,7 @@ void md_server_t::send(proto_msg_t& req, std::shared_ptr<receptor_i> receptor)
 {
     (void)req;
     (void)receptor;
-    PLOUTUS_LOGE("zmq::md_server_t::send: must not call; subscriptions are driven by ZMQ PULL");
-    std::terminate();
+    PLOUTUS_UNREACHABLE("zmq::md_server_t::send: must not call; subscriptions are driven by ZMQ PULL");
 }
 
 md_server_t::md_server_t(const std::string& svr_addr, const std::string& pub_addr, std::shared_ptr<sender_i> exchange)

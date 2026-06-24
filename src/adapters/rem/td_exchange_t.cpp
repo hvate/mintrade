@@ -48,6 +48,21 @@ namespace ploutus
 }
 namespace
 {
+    std::string rem_uint_date(unsigned int d)
+    {
+        return d ? std::to_string(d) : std::string();
+    }
+
+    int rem_order_sign(EES_SideType side)
+    {
+        return (side % 2 == 1) ? 1 : -1;
+    }
+
+    bool rem_order_done(EES_OrderStatus status)
+    {
+        return (status & EES_OrderStatus_closed) != 0;
+    }
+
     struct login_field_t
     {
         char BrokerID[64];
@@ -161,6 +176,16 @@ namespace
             int  QueryAccountBP(const char* accountId, int nReqId)
             {
                 return phost_->QueryAccountBP(accountId, nReqId);
+            }
+
+            int QuerySymbolList()
+            {
+                return phost_->QuerySymbolList();
+            }
+
+            int QueryAccountOrder(const char* accountId)
+            {
+                return phost_->QueryAccountOrder(accountId);
             }
 
             int ReqUserLogin(login_field_t *pReqUserLoginField, int);
@@ -559,6 +584,79 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             OnRtnQueryResult(q);
       }
 
+      virtual void OnQuerySymbol(EES_SymbolField* pSymbol, bool bFinish) override final
+      {
+          if (!instr_data_)
+          {
+              PLOUTUS_LOGW("[REM] OnQuerySymbol without pending INSTR query");
+              return;
+          }
+          if (pSymbol && std::string(pSymbol->m_symbol) != "")
+          {
+              auto data = instr_data_->add_data();
+              data->set_contract(pSymbol->m_symbol);
+              data->set_volumemultiple(pSymbol->m_VolumeMultiple);
+              data->set_pricetick(pSymbol->m_PriceTick);
+              data->set_opendate(rem_uint_date(pSymbol->m_OpenDate));
+              data->set_expiredate(rem_uint_date(pSymbol->m_ExpireDate));
+              data->set_startdelivdate(rem_uint_date(pSymbol->m_StartDelivDate));
+          }
+          if (bFinish)
+          {
+              std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+              q->type = query_result_impt_t::INSTRU;
+              q->instru = instr_data_;
+              q->id = std::to_string(instr_query_id_);
+              OnRtnQueryResult(q);
+          }
+      }
+
+      virtual void OnQueryTradeOrder(const char* pAccount, EES_QueryAccountOrder* pQueryOrder, bool bFinish) override final
+      {
+          if (!placeorder_data_)
+          {
+              PLOUTUS_LOGW("[REM] OnQueryTradeOrder without pending PLACEORDER query");
+              return;
+          }
+          if (pQueryOrder && std::string(pQueryOrder->m_symbol) != "" && std::string(pQueryOrder->m_account) == account_)
+          {
+              const int sign = rem_order_sign(pQueryOrder->m_SideType);
+              const unsigned int qty = pQueryOrder->m_Quantity;
+              const unsigned int filled = pQueryOrder->m_FilledQty;
+              const bool cancelled = (pQueryOrder->m_OrderStatus & EES_OrderStatus_cancelled) != 0;
+              const bool closed = rem_order_done(pQueryOrder->m_OrderStatus);
+              unsigned int remain = 0;
+              unsigned int cancel_vol = 0;
+              if (cancelled)
+              {
+                  cancel_vol = qty > filled ? qty - filled : 0;
+              }
+              else if (!closed)
+              {
+                  remain = qty > filled ? qty - filled : 0;
+              }
+
+              auto data = placeorder_data_->add_info();
+              data->set_contract(pQueryOrder->m_symbol);
+              data->set_target_px(pQueryOrder->m_Price);
+              data->set_target_vo(sign * static_cast<int64_t>(qty));
+              data->set_filled_volume(sign * static_cast<int64_t>(filled));
+              data->set_remain_volume(sign * static_cast<int64_t>(remain));
+              data->set_cancel_volume(sign * static_cast<int64_t>(cancel_vol));
+              data->set_local_id(pQueryOrder->m_ClientOrderToken);
+              data->set_exchange_id(pQueryOrder->m_MarketOrderId);
+              data->set_done(closed);
+          }
+          if (bFinish)
+          {
+              std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+              q->type = query_result_impt_t::PLACEORDER;
+              q->placeorder = placeorder_data_;
+              q->id = std::to_string(placeorder_query_id_);
+              OnRtnQueryResult(q);
+          }
+      }
+
       virtual int do_query_action_with_id(query_order_t & query, td_api_t *api, int id) override final
       {
           if(query.kind() == query_order_t::POSITION)
@@ -576,6 +674,23 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           {
               customercapital_data.reset(new query_customercapital_t);
               return api->QueryAccountBP(account_.c_str(), id);
+          }
+          if (query.kind() == query_order_t::INSTR)
+          {
+              instr_data_.reset(new query_instrument_result);
+              instr_query_id_ = id;
+              return api->QuerySymbolList();
+          }
+          if (query.kind() == query_order_t::PLACEORDER)
+          {
+              placeorder_data_.reset(new query_placeorder_t);
+              placeorder_query_id_ = id;
+              return api->QueryAccountOrder(account_.c_str());
+          }
+          if (query.kind() == query_order_t::DEPTH)
+          {
+              PLOUTUS_LOGW("[REM] DEPTH query is not supported on Td; use Md subscription (mkt.Md.REM for L5 depth, mkt.Md.REMD for L2)");
+              return -1;
           }
           PLOUTUS_LOGW("[REM] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
           return -1;
@@ -727,6 +842,10 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       std::shared_ptr<query_position_t> position_data;
       std::pair<std::string, std::shared_ptr<query_commission_result>> commiss_data;
       std::shared_ptr<query_customercapital_t> customercapital_data;
+      std::shared_ptr<query_instrument_result> instr_data_;
+      std::shared_ptr<query_placeorder_t> placeorder_data_;
+      int instr_query_id_ = 0;
+      int placeorder_query_id_ = 0;
 };
 
 void td_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)

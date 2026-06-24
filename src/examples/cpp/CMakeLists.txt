@@ -63,12 +63,7 @@ if(TARGET ctp)
         ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/thostmduserapi_se.so
         ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/thosttraderapi_se.so
         ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/LinuxDataCollect.so)
-        ploutus_resolve_vendor_link_path("${_ctp_so}" _ctp_link)
-        if(_ctp_link)
-            get_filename_component(_ctp_libdir "${_ctp_link}" DIRECTORY)
-            target_link_options(demo_ctp_live PRIVATE "-Wl,-rpath-link,${_ctp_libdir}")
-            target_link_libraries(demo_ctp_live PRIVATE "${_ctp_link}")
-        endif()
+        ploutus_link_vendor_so(demo_ctp_live "${_ctp_so}")
     endforeach()
     ploutus_set_cpp_demo_vendor(demo_ctp_live)
     if(TARGET ploutus_vendor_libs)
@@ -93,12 +88,7 @@ if(TARGET xtp)
     foreach(_xtp_so
         ${PLOUTUS_ADAPTERS_DIR}/xtp/v1.1.12.7/lib/libxtpquoteapiD.so
         ${PLOUTUS_ADAPTERS_DIR}/xtp/v1.1.12.7/lib/libxtptraderapiD.so)
-        ploutus_resolve_vendor_link_path("${_xtp_so}" _xtp_link)
-        if(_xtp_link)
-            get_filename_component(_xtp_libdir "${_xtp_link}" DIRECTORY)
-            target_link_options(demo_xtp_md_dump PRIVATE "-Wl,-rpath-link,${_xtp_libdir}")
-            target_link_libraries(demo_xtp_md_dump PRIVATE "${_xtp_link}")
-        endif()
+        ploutus_link_vendor_so(demo_xtp_md_dump "${_xtp_so}")
     endforeach()
     ploutus_set_cpp_demo_vendor(demo_xtp_md_dump)
     if(TARGET ploutus_vendor_libs)
@@ -123,18 +113,35 @@ if(TARGET rem)
     foreach(_rem_so
         ${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/lib/libEESQuoteApi.so
         ${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/lib/libEESTraderApi.so)
-        ploutus_resolve_vendor_link_path("${_rem_so}" _rem_link)
-        if(_rem_link)
-            get_filename_component(_rem_libdir "${_rem_link}" DIRECTORY)
-            target_link_options(demo_rem_md_dump PRIVATE "-Wl,-rpath-link,${_rem_libdir}")
-            target_link_libraries(demo_rem_md_dump PRIVATE "${_rem_link}")
-        endif()
+        ploutus_link_vendor_so(demo_rem_md_dump "${_rem_so}")
     endforeach()
     ploutus_set_cpp_demo_vendor(demo_rem_md_dump)
     if(TARGET ploutus_vendor_libs)
         add_dependencies(demo_rem_md_dump ploutus_vendor_libs)
     endif()
     add_dependencies(cpp_demos demo_rem_md_dump)
+
+    add_executable(demo_rem_td_query demo_rem_td_query.cpp)
+    ploutus_apply_common_compile_options(demo_rem_td_query)
+    target_include_directories(demo_rem_td_query PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${PLOUTUS_PUBLIC_INCLUDE_DIR}
+        ${CMAKE_BINARY_DIR}/ploutus_core
+        ${PLOUTUS_ADAPTERS_DIR}/rem
+        ${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/include
+    )
+    target_link_libraries(demo_rem_td_query PRIVATE rem protobuf::libprotobuf)
+    ploutus_link_boost_filesystem(demo_rem_td_query PRIVATE)
+    foreach(_rem_so
+        ${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/lib/libEESQuoteApi.so
+        ${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/lib/libEESTraderApi.so)
+        ploutus_link_vendor_so(demo_rem_td_query "${_rem_so}")
+    endforeach()
+    ploutus_set_cpp_demo_vendor(demo_rem_td_query)
+    if(TARGET ploutus_vendor_libs)
+        add_dependencies(demo_rem_td_query ploutus_vendor_libs)
+    endif()
+    add_dependencies(cpp_demos demo_rem_td_query)
 endif()
 
 # Live USTP MD dump — requires vendor SDK (src/adapters/ustp/v2.00-P01/lib/)
@@ -153,18 +160,64 @@ if(TARGET ustp)
     foreach(_ustp_so
         ${PLOUTUS_ADAPTERS_DIR}/ustp/v2.00-P01/lib/libUSTPmduserapi.so
         ${PLOUTUS_ADAPTERS_DIR}/ustp/v2.00-P01/lib/libUSTPtraderapi.so)
-        ploutus_resolve_vendor_link_path("${_ustp_so}" _ustp_link)
-        if(_ustp_link)
-            get_filename_component(_ustp_libdir "${_ustp_link}" DIRECTORY)
-            target_link_options(demo_ustp_md_dump PRIVATE "-Wl,-rpath-link,${_ustp_libdir}")
-            target_link_libraries(demo_ustp_md_dump PRIVATE "${_ustp_link}")
-        endif()
+        ploutus_link_vendor_so(demo_ustp_md_dump "${_ustp_so}")
     endforeach()
     ploutus_set_cpp_demo_vendor(demo_ustp_md_dump)
     if(TARGET ploutus_vendor_libs)
         add_dependencies(demo_ustp_md_dump ploutus_vendor_libs)
     endif()
     add_dependencies(cpp_demos demo_ustp_md_dump)
+endif()
+
+# Live OES MD dump — requires vendor SDK (src/adapters/oes/v0.15.5.4-20180222/lib/)
+if(TARGET oes)
+    add_executable(demo_oes_md_dump demo_oes_md_dump.cpp)
+    ploutus_apply_common_compile_options(demo_oes_md_dump)
+    target_include_directories(demo_oes_md_dump PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${PLOUTUS_PUBLIC_INCLUDE_DIR}
+        ${CMAKE_BINARY_DIR}/ploutus_core
+        ${PLOUTUS_ADAPTERS_DIR}/oes
+        ${PLOUTUS_ADAPTERS_DIR}/oes/v0.15.5.4-20180222/include
+    )
+    target_link_libraries(demo_oes_md_dump PRIVATE oes protobuf::libprotobuf)
+    ploutus_link_boost_filesystem(demo_oes_md_dump PRIVATE)
+    ploutus_link_vendor_so(demo_oes_md_dump
+        "${PLOUTUS_ADAPTERS_DIR}/oes/v0.15.5.4-20180222/lib/liboes_api.so")
+    ploutus_set_cpp_demo_vendor(demo_oes_md_dump)
+    if(TARGET ploutus_vendor_libs)
+        add_dependencies(demo_oes_md_dump ploutus_vendor_libs)
+    endif()
+    add_dependencies(cpp_demos demo_oes_md_dump)
+endif()
+
+# Live DFITC XSPEED MD dump — requires all three DFITC SDK trees
+if(TARGET dfitc)
+    add_executable(demo_dfitc_md_dump demo_dfitc_md_dump.cpp)
+    ploutus_apply_common_compile_options(demo_dfitc_md_dump)
+    target_include_directories(demo_dfitc_md_dump PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${PLOUTUS_PUBLIC_INCLUDE_DIR}
+        ${CMAKE_BINARY_DIR}/ploutus_core
+        ${PLOUTUS_ADAPTERS_DIR}/dfitc
+        ${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/include
+        ${PLOUTUS_ADAPTERS_DIR}/dfitc/l2v1.1.5.1/include
+        ${PLOUTUS_ADAPTERS_DIR}/dfitc/x1v1.5.0.11/include
+    )
+    target_link_libraries(demo_dfitc_md_dump PRIVATE dfitc protobuf::libprotobuf)
+    ploutus_link_boost_filesystem(demo_dfitc_md_dump PRIVATE)
+    foreach(_dfitc_so IN ITEMS
+        "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCMdApi_EN.so"
+        "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCTraderApi_EN.so"
+        "${PLOUTUS_ADAPTERS_DIR}/dfitc/x1v1.5.0.11/lib/libx1_dfitc_api.so"
+        "${PLOUTUS_ADAPTERS_DIR}/dfitc/l2v1.1.5.1/lib/liblevel2Api.so")
+        ploutus_link_vendor_so(demo_dfitc_md_dump "${_dfitc_so}")
+    endforeach()
+    ploutus_set_cpp_demo_vendor(demo_dfitc_md_dump)
+    if(TARGET ploutus_vendor_libs)
+        add_dependencies(demo_dfitc_md_dump ploutus_vendor_libs)
+    endif()
+    add_dependencies(cpp_demos demo_dfitc_md_dump)
 endif()
 
 # L2 / depth MD dump — at least one L2 adapter must be built (see demo_md_l2_dump.cpp)
@@ -190,24 +243,39 @@ if(_l2_demo_libs)
     )
     target_link_libraries(demo_md_l2_dump PRIVATE ${_l2_demo_libs} protobuf::libprotobuf)
     ploutus_link_boost_filesystem(demo_md_l2_dump PRIVATE)
-  foreach(_l2_so IN ITEMS
-        "${PLOUTUS_ADAPTERS_DIR}/remd/v1.0/lib/libremd_api.so"
-        "${PLOUTUS_ADAPTERS_DIR}/oes/v0.15.5.4-20180222/lib/liboes_api.so"
-        "${PLOUTUS_ADAPTERS_DIR}/sipui/sipui_20190118/lib/libsipui2x64.so"
-        "${PLOUTUS_ADAPTERS_DIR}/oescap/v0.1/lib/liboescap_api.so"
-        "${PLOUTUS_ADAPTERS_DIR}/ustpl2/v0.1/lib/libustpl2_api.so"
-        "${PLOUTUS_ADAPTERS_DIR}/gxl2p/v0.1/lib/libcffexl2_api.so"
-        "${PLOUTUS_ADAPTERS_DIR}/dcel2/v0.1/lib/libdcel2_api.so"
-        "${PLOUTUS_ADAPTERS_DIR}/gxmd/v0.1/lib/libgxmd_api.so"
-        "${PLOUTUS_ADAPTERS_DIR}/dfitc/l2v1.1.5.1/lib/liblevel2Api.so"
-        "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCMdApi_EN.so"
-        "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCTraderApi_EN.so"
-        "${PLOUTUS_ADAPTERS_DIR}/dfitc/x1v1.5.0.11/lib/libx1_dfitc_api.so")
-        ploutus_resolve_vendor_link_path("${_l2_so}" _l2_link)
-        if(_l2_link)
-            get_filename_component(_l2_libdir "${_l2_link}" DIRECTORY)
-            target_link_options(demo_md_l2_dump PRIVATE "-Wl,-rpath-link,${_l2_libdir}")
-            target_link_libraries(demo_md_l2_dump PRIVATE "${_l2_link}")
+    foreach(_l2_a IN LISTS _l2_demo_libs)
+        if(_l2_a STREQUAL "remd")
+            ploutus_link_vendor_so(demo_md_l2_dump
+                "${PLOUTUS_ADAPTERS_DIR}/remd/v1.0/lib/libremd_api.so")
+        elseif(_l2_a STREQUAL "oes")
+            ploutus_link_vendor_so(demo_md_l2_dump
+                "${PLOUTUS_ADAPTERS_DIR}/oes/v0.15.5.4-20180222/lib/liboes_api.so")
+        elseif(_l2_a STREQUAL "sipui")
+            ploutus_link_vendor_so(demo_md_l2_dump
+                "${PLOUTUS_ADAPTERS_DIR}/sipui/sipui_20190118/lib/libsipui2x64.so")
+        elseif(_l2_a STREQUAL "oescap")
+            ploutus_link_vendor_so(demo_md_l2_dump
+                "${PLOUTUS_ADAPTERS_DIR}/oescap/v0.1/lib/liboescap_api.so")
+        elseif(_l2_a STREQUAL "ustpl2")
+            ploutus_link_vendor_so(demo_md_l2_dump
+                "${PLOUTUS_ADAPTERS_DIR}/ustpl2/v0.1/lib/libustpl2_api.so")
+        elseif(_l2_a STREQUAL "gxl2p")
+            ploutus_link_vendor_so(demo_md_l2_dump
+                "${PLOUTUS_ADAPTERS_DIR}/gxl2p/v0.1/lib/libcffexl2_api.so")
+        elseif(_l2_a STREQUAL "dcel2")
+            ploutus_link_vendor_so(demo_md_l2_dump
+                "${PLOUTUS_ADAPTERS_DIR}/dcel2/v0.1/lib/libdcel2_api.so")
+        elseif(_l2_a STREQUAL "gxmd")
+            ploutus_link_vendor_so(demo_md_l2_dump
+                "${PLOUTUS_ADAPTERS_DIR}/gxmd/v0.1/lib/libgxmd_api.so")
+        elseif(_l2_a STREQUAL "dfitc")
+            foreach(_dfitc_so IN ITEMS
+                "${PLOUTUS_ADAPTERS_DIR}/dfitc/l2v1.1.5.1/lib/liblevel2Api.so"
+                "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCMdApi_EN.so"
+                "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCTraderApi_EN.so"
+                "${PLOUTUS_ADAPTERS_DIR}/dfitc/x1v1.5.0.11/lib/libx1_dfitc_api.so")
+                ploutus_link_vendor_so(demo_md_l2_dump "${_dfitc_so}")
+            endforeach()
         endif()
     endforeach()
     ploutus_set_cpp_demo_vendor(demo_md_l2_dump)
@@ -266,12 +334,7 @@ if(TARGET amqp_svr AND TARGET ctp)
         ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/thostmduserapi_se.so
         ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/thosttraderapi_se.so
         ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/LinuxDataCollect.so)
-        ploutus_resolve_vendor_link_path("${_ctp_so}" _ctp_link)
-        if(_ctp_link)
-            get_filename_component(_ctp_libdir "${_ctp_link}" DIRECTORY)
-            target_link_options(demo_amqsvr_ctp PRIVATE "-Wl,-rpath-link,${_ctp_libdir}")
-            target_link_libraries(demo_amqsvr_ctp PRIVATE "${_ctp_link}")
-        endif()
+        ploutus_link_vendor_so(demo_amqsvr_ctp "${_ctp_so}")
     endforeach()
     ploutus_set_cpp_demo_vendor(demo_amqsvr_ctp)
     if(TARGET ploutus_vendor_libs)
@@ -329,12 +392,7 @@ if(TARGET zmq_svr AND TARGET ctp)
         ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/thostmduserapi_se.so
         ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/thosttraderapi_se.so
         ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/LinuxDataCollect.so)
-        ploutus_resolve_vendor_link_path("${_ctp_so}" _ctp_link)
-        if(_ctp_link)
-            get_filename_component(_ctp_libdir "${_ctp_link}" DIRECTORY)
-            target_link_options(demo_zmqsvr_ctp PRIVATE "-Wl,-rpath-link,${_ctp_libdir}")
-            target_link_libraries(demo_zmqsvr_ctp PRIVATE "${_ctp_link}")
-        endif()
+        ploutus_link_vendor_so(demo_zmqsvr_ctp "${_ctp_so}")
     endforeach()
     ploutus_set_cpp_demo_vendor(demo_zmqsvr_ctp)
     if(TARGET ploutus_vendor_libs)

@@ -13,6 +13,7 @@
 #include <mutex>
 #include <assert.h>
 
+using namespace mds;
 using namespace remd;
 using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::msg_t;
@@ -31,16 +32,16 @@ namespace mds
 
     struct market_snapshot_t
     {
-        double LastPrice;
+        double  LastPrice;
         int64_t Volume = 0;
-        double Turnover = 0;
+        double  Turnover = 0;
         int64_t TotalVolume = 0;
-        double TotalTurnover = 0;
-        double PrevClosePx = 0;
-        double BidPrice[10] = {0};
+        double  TotalTurnover = 0;
+        double  PrevClosePx = 0;
+        double  BidPrice[10] = {0};
         int32_t BidNumberOfOrders[10] = {0};
         int64_t BidOrderQty[10] = {0};
-        double OfferPrice[10] = {0};
+        double  OfferPrice[10] = {0};
         int32_t OfferNumberOfOrders[10] = {0};
         int64_t OfferOrderQty[10] = {0};
     };
@@ -59,25 +60,25 @@ namespace mds
     {
         int16_t NoBidOrders;
         int16_t NoOfferOrders;
-        double BestBidPrice;
-        double BestOfferPrice;
+        double  BestBidPrice;
+        double  BestOfferPrice;
         int32_t BidOrderQty[50] = {0};
         int32_t OfferOrderQty[50] = {0};
     };
 
     struct market_l2_order_t
     {
-        char Side[2];
-        char OrderType[2];
-        double Price;
+        char    Side[2];
+        char    OrderType[2];
+        double  Price;
         int32_t OrderQty;
         int32_t SeqNum;
     };
     
     struct market_l2_trade_t
     {
-        char ExecType[2];
-        double TradePrice;
+        char    ExecType[2];
+        double  TradePrice;
         int32_t TradeQty;
         int64_t TradeMoney;
         int32_t SeqNum;
@@ -101,7 +102,6 @@ namespace mds
     };
 }
 
-using namespace mds;
 
 namespace ploutus
 {
@@ -269,7 +269,7 @@ namespace
 
     struct rsp_info_t
     {
-        int ErrorID;
+        int  ErrorID;
         char ErrorMsg[128];
     };
     
@@ -301,7 +301,6 @@ namespace
     }
 
     class _api_t;
-
     class _spi_i
     {
         public:
@@ -459,25 +458,17 @@ namespace
                 ftdc_write_hms(md.UpdateTime, hour, min, sec);
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
-                PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "price: {},\n"
-                        "total_volume: {},\n"
-                        "total_turnover: {},\n"
-                        "volume: {},\n"
-                        "turnover: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
-                        md.InstrumentID,
-                        md.SnapShot.LastPrice,
-                        md.SnapShot.TotalVolume,
-                        md.SnapShot.TotalTurnover,
-                        md.SnapShot.Volume,
-                        md.SnapShot.Turnover,
-                        md.TradingDay,
-                        md.UpdateTime,
-                        md.UpdateMillisec);
+                PLOUTUS_LOGD("inst: {},\nprice: {},\ntotal_volume: {},\n"
+                    "total_turnover: {},\nvolume: {},\nturnover: {},\nday: {},\ntime: {},\nmili: {}\n",
+                    md.InstrumentID,
+                    md.SnapShot.LastPrice,
+                    md.SnapShot.TotalVolume,
+                    md.SnapShot.TotalTurnover,
+                    md.SnapShot.Volume,
+                    md.SnapShot.Turnover,
+                    md.TradingDay,
+                    md.UpdateTime,
+                    md.UpdateMillisec);
             }
 
             void ProcessOrderDetail(void* data)
@@ -664,9 +655,7 @@ namespace
                         break;
 
                     default:
-                        PLOUTUS_LOGW("invalid system data type");
-                        assert(false);
-                        break;
+                        PLOUTUS_UNREACHABLE("remd md_exchange_t: invalid system data type {}", msg->nDataType);
                 }
             }
 
@@ -876,7 +865,7 @@ namespace
         to_market_data_t<mds_data_t>> _imp_t;
 }
 
-class md_exchange_t::exchange_imp_t: private _imp_t
+class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
         exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 

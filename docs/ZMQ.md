@@ -258,7 +258,7 @@ sequenceDiagram
 
 [`md_server_t.h`](../middleware/zmq/md_server_t.h) / [`md_server_t.cpp`](../middleware/zmq/md_server_t.cpp)
 
-- 继承 `ploutus::i::sender_i`，但对外 `send()` 为 `assert(false)`——仅作为 **上游行情的 receptor**（`fanout_t`），不由外部直接调用。
+- 继承 `ploutus::i::sender_i`，但对外 `send()` **不可调用**——误调时 `PLOUTUS_UNREACHABLE`（`PLOUTUS_LOGE` + `std::terminate`，Debug/Release 均终止）；仅作为 **上游行情的 receptor**（`fanout_t`），订阅由 PULL 收 ZMQ 请求触发。
 - 单地址构造 `md_server_t(addr, exchange)` 等价于 pub/svr 同址（一般不用于示例）。
 - `puller_t` 维护 `fanout_instrs_` 集合，同一合约名只向上游 SUB 一次。
 

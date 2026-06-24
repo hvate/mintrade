@@ -265,11 +265,11 @@ struct REMD_OPTION_CODEINFO {
 
 ///行情快照
 struct REMD_SecuritySnapShot {
-    REMD_Code   szCode;               ///证券代码
+    REMD_Code   szCode;                   ///证券代码
     REMD_Market nMarket;                  ///交易所ID
     int32_t     nActionDay;               ///业务发生日(自然日)
     int32_t     nTradingDay;              ///交易日
-    int32_t     nTime;                      ///时间(HHMMSSmmm)
+    int32_t     nTime;                    ///时间(HHMMSSmmm)
     int32_t     nStatus;                  ///当前证券状态，REMD_TradingStatus
     int64_t     nPreClose;                ///前收盘价
     int64_t     nOpen;                    ///开盘价
@@ -321,11 +321,11 @@ struct REMD_IndexSnapShot {
 
 ///委托队列
 struct REMD_OrderQueue {
-    REMD_Code      szCode;                   ///证券代码
+    REMD_Code      szCode;                       ///证券代码
     REMD_Market    nMarket;                      ///交易所ID
     int32_t        nActionDay;                   ///业务发生日(自然日)
     int32_t        nTradingDay;                  ///交易日
-    int32_t        nTime;                          ///时间(HHMMSSmmm)
+    int32_t        nTime;                        ///时间(HHMMSSmmm)
     REMD_OrderSide nSide;                        ///买卖方向
     int64_t        nPrice;                       ///委托价格
     int32_t        nOrders;                      ///订单数量
@@ -335,15 +335,15 @@ struct REMD_OrderQueue {
 
 ///逐笔委托
 struct REMD_OrderDetail {
-    REMD_Code      szCode;                  ///证券代码
-    REMD_Market    nMarket;                     ///交易所ID
-    int32_t        nActionDay;                     ///委托日期(YYMMDD)
-    int32_t        nTime;                         ///委托时间(HHMMSSmmm)
-    uint64_t       nOrder;                      ///委托号
-    int64_t        nPrice;                      ///委托价格
-    int32_t        nVolume;                     ///委托数量
-    REMD_OrderSide nOrderSide;                  ///买卖方向
-    REMD_OrderType nOrderType;                  ///订单类型
+    REMD_Code      szCode;                     ///证券代码
+    REMD_Market    nMarket;                    ///交易所ID
+    int32_t        nActionDay;                 ///委托日期(YYMMDD)
+    int32_t        nTime;                      ///委托时间(HHMMSSmmm)
+    uint64_t       nOrder;                     ///委托号
+    int64_t        nPrice;                     ///委托价格
+    int32_t        nVolume;                    ///委托数量
+    REMD_OrderSide nOrderSide;                 ///买卖方向
+    REMD_OrderType nOrderType;                 ///订单类型
 };
 
 ///逐笔成交
@@ -364,12 +364,12 @@ struct REMD_TradeDetail {
 
 ///期货行情，目前只提供期权数据
 struct REMD_FutureSnapShot {
-    REMD_Code   szCode;               ///证券代码
-    REMD_Market nMarket;                  ///交易所ID
-    int32_t     nActionDay;               ///业务发生日(自然日)
-    int32_t     nTradingDay;              ///交易日
-    int32_t     nTime;                      ///时间(HHMMSSmmm)
-    int32_t     nStatus;                  ///当前证券状态，REMD_TradingStatus
+    REMD_Code   szCode;                  ///证券代码
+    REMD_Market nMarket;                 ///交易所ID
+    int32_t     nActionDay;              ///业务发生日(自然日)
+    int32_t     nTradingDay;             ///交易日
+    int32_t     nTime;                   ///时间(HHMMSSmmm)
+    int32_t     nStatus;                 ///当前证券状态，REMD_TradingStatus
     int64_t     iPreOpenInterest;        ///昨持仓
     int64_t     nPreClose;               ///昨收盘价
     int64_t     nPreSettlePrice;         ///昨结算

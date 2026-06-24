@@ -41,11 +41,11 @@ class calc_t::imp_t
         imp_t(const std::string& signal_name) 
             : state_(kNotReady), signal_(new signal_t), algorithm_(algorithm_factory_t::create(signal_name))
         {
-            signal_->set_name(signal_name);
             signal_->set_time(0L);
             signal_->set_value(NAN);
             signal_->set_contract("");
             signal_->set_local_time(0L);
+            signal_->set_name(signal_name);
 
             if (!signal_parser_t::has_dep(signal_name))
             {
@@ -184,10 +184,10 @@ class calc_t::imp_t
             // pub_sig() in this case may cause unexpected result!
             if (algorithm_->is_ready() && state_ == kAllReady)
             {
+                signal_->set_contract(md.contract());
                 signal_->set_value(algorithm_->get_val());
                 signal_->set_time(md.timestamps().exchange());
                 signal_->set_local_time(md.timestamps().dataserver());
-                signal_->set_contract(md.contract());
                 pub_sig();
             }
         }

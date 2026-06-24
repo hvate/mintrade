@@ -50,8 +50,7 @@ class regression_t::ss_t: public i::sender_i
             }
             else
             {
-                PLOUTUS_LOGD("msg type: {}", msg.type);    
-                assert(false);
+                PLOUTUS_UNREACHABLE("bridge::regression_t::ss_t: unexpected msg type {}", msg.type);
             }
         }
 
@@ -143,7 +142,7 @@ void regression_t::feed(int type, const std::string& buffer)
     }
     else
     {
-        assert(false);
+        PLOUTUS_UNREACHABLE("bridge::regression_t::feed: unexpected msg type {}", type);
     }
 }
 

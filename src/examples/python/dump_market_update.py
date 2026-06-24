@@ -8,16 +8,14 @@ Pipeline: tick file -> MdReplayer -> Signal Server (Ss) -> SignalDumper -> *.mar
 Requires signals.conf / symbol_list.conf aligned with the tick contract (default rb1705).
 """
 
-from __future__ import print_function
-
 import os
 import sys
+from __future__ import print_function
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 
 ploutus_env.setup()
-
 from ploutus import conf, mkt, prc, log
 
 # Defaults aligned with symbol_list.conf (rb -> rb1705) and strategy_info.conf

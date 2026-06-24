@@ -1,13 +1,13 @@
 # examples — 示例与联调脚本
 
-> **本文件是 Python/C++ 示例脚本的权威索引**（39 个 Python 脚本、环境变量、覆盖度矩阵、逐脚本说明）。构建命令见 [scripts/README.md](../../scripts/README.md)；带因子回测见 [BACKTEST.md](../../docs/BACKTEST.md)。
+> **本文件是 Python/C++ 示例脚本的权威索引**（48 个 Python 脚本、环境变量、覆盖度矩阵、逐脚本说明）。构建命令见 [scripts/README.md](../../scripts/README.md)；带因子回测见 [BACKTEST.md](../../docs/BACKTEST.md)。
 
 `src/examples/` 按语言分子目录：
 
 | 目录 | 内容 |
 |------|------|
 | [`python/`](python/) | **Python 2.7 + ploutus** 联调示例：柜台连接、回放、Ts/Ss/prc、ZMQ/AMQP、conf 与录播工具 |
-| [`cpp/`](cpp/) | **C++** 回测 demo（共 **35** 个 `demo_*` 源文件，见 [cpp/README.md](cpp/README.md)） |
+| [`cpp/`](cpp/) | **C++** 回测 demo（共 **36** 个 `demo_*` 源文件，见 [cpp/README.md](cpp/README.md)） |
 
 Python 脚本、示例 conf 与默认录播目录均在 **`src/examples/python/`**。`src/examples/replayed_futures` 为指向 `examples/python/replayed_futures` 的兼容符号链接；旧路径 `src/examples/<script>.py` 已迁移，请改用 `src/examples/python/<script>.py`。
 
@@ -85,8 +85,8 @@ python2 src/examples/python/replay.py
 | **回放 · 因子回测** | `run_factor_replay.py`, `dump_market_update.py`, `run_factor_backtest.py` | 带 Ss 因子 + Strategy 或 `RegressionFast`（见 [BACKTEST.md](../../docs/BACKTEST.md)） |
 | **信号 · Ss 专项** | `list_signals_conf.py`, `dump_market_update.py`, `print_market_update_factors.py`, `cpp/demo_signal_single_factor`, `cpp/demo_signal_factor_print`, `cpp/demo_signal_local_sub` | 校验 conf → 单因子/远程链/本地脉冲 → 落盘/只读查看（见 [signal/README.md](../core/signal/README.md)、[algorithm/README.md](../core/signal/algorithm/README.md)） |
 | **行情 · 回放** | `replay.py`, `test_pricerx.py`, `mddata.py`, `binary2mddata.py`, `legacy2mddata.py` | `MdReplayer`、protobuf 解析与格式转换 |
-| **行情 · 实盘适配器** | `test_ctp.py`, `xtp.py`, `rem.py`, `ustp.py`, `oes.py` | 各 `mkt.Md` + `TickDumper` |
-| **行情 · L2/深度（模板）** | `md_l2_template.py` | 通用 `Md` + `TickDumper`（REMD/OES/GXL2P 等，见 [ADAPTERS.md](../../docs/ADAPTERS.md)） |
+| **行情 · 实盘适配器** | `test_ctp.py`, `xtp.py`, `rem.py`, `rem_md_depth.py`, `ustp.py`, `oes.py`, `dfitc.py` | 各 `mkt.Md` + `TickDumper`（REM 深度经 Md，非 Td query） |
+| **行情 · L2/深度** | `md_l2_template.py`, `sipui.py`, `remd.py`, `gxmd.py`, `gxl2p.py`, `dcel2.py`, `oescap.py`, `ustpl2.py` | L2/深度 `Md` + `TickDumper`（`PLOUTUS_<VENDOR>_MD_*`；见 [ADAPTERS.md](../../docs/ADAPTERS.md)） |
 | **行情 · 中间件** | `amqsvr.py`, `amqmd.py`, `zmqsvr.py`, `zmqmd.py`, `zmqaddr.py` | CTP→RabbitMQ / ZMQ，客户端落盘 |
 | **交易 · 下单/查询** | `test_ctp.py`, `console.py`, `cancel_order.py`, `rem_trade.py`, `xtp_trade.py`, `ustp_trade.py`, `tdrand.py` | `PricerX` / `Tcon` / `CondTrader` / `TdRander` |
 | **交易 · 交易服务 (Ts)** | `trade_server.py`, `trade_server_v2.py`, `trade_server_test.py`, `test_trade_server_replay.py` | `mkt.Ts` + `mkt.Ss` + `prc.Strategy(...)` + 示例 conf |
@@ -115,8 +115,14 @@ python2 src/examples/python/replay.py
 | `test_ctp.py` | CTP `Md`+`Td` + 自定义 `PricerX` 报单/回报（含硬编码 SimNow 类参数） |
 | `xtp.py` | XTP 行情 + `TickDumper`，合约来自 `instrs.txt` |
 | `rem.py` | REM 行情 + `TickDumper` |
+| `rem_md_depth.py` | REM 期货 L5 五档（`mkt.Md.REM`；勿对 Td 发 `query_depth`） |
 | `ustp.py` | USTP 行情 + `TickDumper` |
-| `oes.py` | OES 行情 + 单合约 `TickDumper`（证券示例 `600029.SH`） |
+| `oes.py` | OES L2 行情 + `TickDumper`（`PLOUTUS_OES_MD_*` 环境变量） |
+| `sipui.py` | SIPUI L2 行情 + `TickDumper` |
+| `remd.py` | REMD 证券深度 + `TickDumper` |
+| `dfitc.py` | DFITC XSPEED 期货 L1 + `TickDumper` |
+| `gxmd.py` / `gxl2p.py` / `dcel2.py` / `oescap.py` / `ustpl2.py` | 各 L2 柜台最小落盘（`adapter_md_dump.py`） |
+| `adapter_md_dump.py` | 各柜台 Md dump 共享 helper（非直接运行） |
 | `amqsvr.py` | `AmqSvr`：上游 CTP `Md` → RabbitMQ（见 [AMQP.md](../../docs/AMQP.md)） |
 | `amqmd.py` | `AmqMd` 订阅 + `TickDumper` 写入 `amq_futures/` |
 | `zmqsvr.py` | CTP `Md` → `ZmqSvr`（地址见 `zmqaddr.py`） |
@@ -143,6 +149,11 @@ python2 src/examples/python/replay.py
 | `cpp/demo_verify_replay_sample` | **C++** 校验 `*.new` 录播（同 `verify_replay_sample.py`） |
 | `cpp/demo_pricerx_callback` | **C++** callback pricer（同 `test_pricerx.py`） |
 | `cpp/demo_td_console_orders` | **C++** `TdRander` + `Tcon`（同 `tdrand.py`） |
+| `cpp/demo_rem_md_dump` | **C++** REM `Md` L5 → `TickDumper`（同 `rem.py` / `rem_md_depth.py`；`PLOUTUS_BUILD_REM=ON`） |
+| `cpp/demo_rem_td_query` | **C++** REM `Td` Pos·Instr·Comm 查询（同 `query_*.py` + `mkt.Td.REM`；`PLOUTUS_BUILD_REM=ON`） |
+| `cpp/demo_oes_md_dump` | **C++** OES L2 → `TickDumper`（同 `oes.py`；`PLOUTUS_BUILD_OES=ON`） |
+| `cpp/demo_dfitc_md_dump` | **C++** DFITC XSPEED → `TickDumper`（同 `dfitc.py`；`PLOUTUS_BUILD_DFITC=ON`） |
+| `cpp/demo_md_l2_dump` | **C++** 统一 L2/深度落盘（同 `md_l2_template.py` / `sipui.py` 等） |
 | `trade_server.py` | `TdRander` + `MdReplayer` + `Ts`/`Ss` + `Strategy`（`regression.smoke`，默认 `20161111.new`） |
 | `trade_server_v2.py` | 同上，`strat.start()` 已打开 |
 | `trade_server_test.py` | 回放 + `rb.1` 策略，加载 `signals.conf` / `symbol_list.conf` / `strategy_info.conf` |
@@ -251,7 +262,9 @@ bash scripts/run-ploutus.sh python2 src/examples/python/test_ctp.py
 # 仅行情落盘
 bash scripts/run-ploutus.sh python2 src/examples/python/xtp.py    # 改 ip/user/password
 bash scripts/run-ploutus.sh python2 src/examples/python/rem.py
+bash scripts/run-ploutus.sh python2 src/examples/python/rem_md_depth.py   # REM L5 深度（Md 订阅）
 bash scripts/run-ploutus.sh python2 src/examples/python/ustp.py
+export PLOUTUS_OES_MD_IP=tcp://host:port PLOUTUS_OES_MD_USER=... PLOUTUS_OES_MD_PASSWORD=...
 bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 ```
 
@@ -263,10 +276,11 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 |------------------|------------|-------------------|
 | `src/adapters/ctp` | CTP 柜台 | **已覆盖**（`test_ctp.py`，AMQP/ZMQ 上游，查询脚本） |
 | `src/adapters/xtp` | XTP | **已覆盖**（`xtp.py`, `xtp_trade.py`） |
-| `src/adapters/rem` | REM | **已覆盖**（`rem.py`, `rem_trade.py`；C++ 见 `rem/demo/`） |
+| `src/adapters/rem` | REM | **已覆盖**（`rem.py`, `rem_md_depth.py`, `rem_trade.py`；C++：`demo_rem_md_dump`, `demo_rem_td_query`） |
 | `src/adapters/ustp` | USTP | **已覆盖**（`ustp.py`, `ustp_trade.py`, `console.py`, `cancel_order.py`） |
-| `src/adapters/oes` | OES 证券 | **已覆盖**（`oes.py`） |
-| `src/adapters/dcel2`, `dfitc`, `gxl2p`, `gxmd`, `oescap`, `remd`, `sipui`, `ustpl2` | 各 L2/深度柜台 | **模板**（`md_l2_template.py`）；矩阵见 [ADAPTERS.md](../../docs/ADAPTERS.md) |
+| `src/adapters/oes` | OES 证券 | **已覆盖**（`oes.py`；C++：`demo_oes_md_dump`） |
+| `src/adapters/dfitc` | DFITC 飞马 | **已覆盖**（`dfitc.py`；C++：`demo_dfitc_md_dump`；L2：`demo_md_l2_dump`） |
+| `src/adapters/dcel2`, `gxl2p`, `gxmd`, `oescap`, `remd`, `sipui`, `ustpl2` | 各 L2/深度柜台 | **已覆盖**（各 `*.py` + `demo_md_l2_dump`；矩阵见 [ADAPTERS.md](../../docs/ADAPTERS.md)） |
 | `src/middleware/amqp` | RabbitMQ 行情中继 | **已覆盖**（`amqsvr.py`, `amqmd.py`） |
 | `src/middleware/zmq` | ZeroMQ 行情中继 | **已覆盖**（`zmqsvr.py`, `zmqmd.py`） |
 | `src/core/exchange` | 交易所接入层（含回放） | **已覆盖**（`MdReplayer`） |
@@ -292,7 +306,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 |---------------------------|------|----------------|
 | CTP 行情 Md / 交易 Td | 已覆盖 | `test_ctp.py`, 查询类 |
 | XTP / REM / USTP / OES 接入 | 已覆盖 | `xtp.py`, `rem.py`, … |
-| 其他适配器（DFITC / SIPUI / GXMD 等） | 部分 | 用 [`md_l2_template.py`](python/md_l2_template.py) + [ADAPTERS.md](../../docs/ADAPTERS.md) |
+| 其他适配器（DFITC / SIPUI / GXMD 等） | 已覆盖 | 各 `*.py` + [`md_l2_template.py`](python/md_l2_template.py) + C++ `demo_md_l2_dump` |
 | 回放 `MdReplayer`（exchange） | 已覆盖 | `replay.py` |
 | 仿真 `SimMd` / `SimTd` | 未覆盖 | 见 `simulator.py` |
 | 模拟成交 `TdRander` | 已覆盖 | `tdrand.py`, `trade_server*.py` |
@@ -316,7 +330,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 
 | 维度 | 约覆盖 |
 |------|--------|
-| `src/adapters/`（13 个柜台目录） | **~38%**（5/13 有 Python 示例） |
+| `src/adapters/`（13 个柜台目录） | **~100%**（13/13 有 Python 最小 Md 示例；C++ 见各 `demo_*_md_dump` / `demo_md_l2_dump`） |
 | `src/middleware/` | **~100%**（amqp + zmq 均有 server/client） |
 | 行情链路（回放 + 中间件 + 已列适配器） | **~55%** |
 | 交易服务 Ts + 策略层 prc 公开 API | **~50%**（缺 Signal/Model/Delay/PlaceOrder 与 SimMd） |
@@ -334,8 +348,8 @@ examples 的价值在于 **联调路径与最小可运行片段**；深度行为
 1. **硬编码账号**  
    `test_ctp.py`、`amqsvr.py`、`zmqsvr.py`、`get_position_config.py`、`query_*.py` 等含明文 front/用户/密码，仅作历史参考，运行前请替换。
 
-2. **REM C++ demo**（`src/adapters/rem/demo/rem_trade_demo.cpp`）  
-   独立 C++ 样例，不经过 `libc_mod`、不参与主 CMake；与 `rem_trade.py` 互补，需 REM SDK 与单独编译（见该目录 `README.md`）。
+2. **REM 独立 C++ 样例**（`src/adapters/rem/demo/rem_trade_demo.cpp`）  
+   不经过 `libc_mod`、不参与主 CMake；与主工程 `demo_rem_md_dump` / `demo_rem_td_query` 及 `rem_trade.py` 互补。需 REM SDK 与单独编译（见该目录 `README.md`）。
 
 3. **`from ploutus import *`**  
    `zmqmd.py`、`amqmd.py` 等仍使用 star import；新脚本建议显式导入，与 `replay.py` 一致。

@@ -105,7 +105,7 @@ void regression_t::init_bigsig_param(const std::string& strategy, bigsig_param_t
     }
     else
     {
-        assert(false);
+        PLOUTUS_UNREACHABLE("regression_t::init_bigsig_param: unknown big_sig_type for strategy {}", strategy);
     }
 
     if (strategy_parser_t::has_param(strategy, "big_sig_valid_check"))
@@ -143,6 +143,7 @@ void regression_t::init_signal_param(const std::string& strategy, signal_param_t
     std::string model_type = strategy_parser_t::get_string_param(strategy, "model_type");
     param.is_delta_model = (model_type == "delta");
     param.use_exch_time = true;
+
     if (strategy_parser_t::has_param(strategy, "signal_time"))
     {
         std::string signal_time = strategy_parser_t::get_string_param(strategy, "signal_time");
@@ -178,6 +179,7 @@ void regression_t::init_signal(const std::string& strategy)
                 related.push_back(signal_parser_t::get_port(it.first));
             }
         }
+
         if (signal_parser_t::has_dep(it.first))
         {
             if (std::find(related.begin(), related.end(), signal_parser_t::get_dep(it.first)) == related.end())
@@ -203,6 +205,7 @@ static inline void init_trading_hours(const std::string& strategy, trading_hours
     std::string stime = strategy_parser_t::get_string_param(strategy, "stime");
     std::string etime = strategy_parser_t::get_string_param(strategy, "etime");
     std::vector<std::string> hours = strategy_parser_t::get_str_vec_param(strategy, "trading_hours");
+
     if (!strategy_parser_t::has_param(strategy, "force_flat_seconds"))
     {
         trading_hours.set_trading_hours(hours, stime, etime);

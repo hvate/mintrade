@@ -69,7 +69,7 @@
    - `src/adapters/` — 各柜台
    - `src/middleware/` — RabbitMQ (amqp) / ZeroMQ (zmq) 行情中继
    - `src/python/scripts/` — Python 源码（构建后复制到 `build/ploutus/`）
-   - `src/examples/python/` — Python 示例脚本；`src/examples/cpp/` — C++ 回测 demo（**35** 个 `demo_*` 源文件）
+   - `src/examples/python/` — Python 示例脚本；`src/examples/cpp/` — C++ 回测 demo（**36** 个 `demo_*` 源文件）
    - `tests/` — Catch2 单测（`time/`、`core/`、`trade/`、`md/`、`signal/`、`strategy/`、`bridge/`、`utils/`、`middleware/`；见 [tests/README.md](../tests/README.md)）
    - `libs/` — 静态库 `.a`
    - `build/ploutus/` — **运行时包**（勿与源码混淆）

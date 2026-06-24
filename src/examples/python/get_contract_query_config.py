@@ -7,6 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
 from ploutus import *
+
 if __name__ == "__main__":
     PARSER = argparse.ArgumentParser(
         description="Query per-contract commission via QueryDumper and append to one output file.")
@@ -14,6 +15,7 @@ if __name__ == "__main__":
     PARSER.add_argument('-ctOpFile', help="output file for commission query results", required=True)
     PARSER.add_argument('-contractFile', help="file with one contract id per line", required=True)
     ARGS = PARSER.parse_args()
+
     log.reset('', log.VERBOSE)
     td = mkt.Td(
         ip="tcp://180.168.214.246:41205",

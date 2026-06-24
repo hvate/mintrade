@@ -4,6 +4,7 @@
  *
  * channel_t 实现 — 连接、发布、匿名队列多路由消费。
  */
+
 #include "utils.h"
 #include "channel_t.h"
 #include <rabbitmq-c/tcp_socket.h>

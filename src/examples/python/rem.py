@@ -19,4 +19,4 @@ with open(ploutus_env.config_path("instrs.txt")) as f:
     for instr in f:
         prc.TickDumper(md, db, instr)
 
-
+md.run()

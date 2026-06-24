@@ -58,23 +58,23 @@ cmake .. -DPLOUTUS_BUILD_XTP=OFF -DPLOUTUS_BUILD_CTP=OFF
 
 ## 各适配器：版本目录与必需 `.so`
 
-下表按 `src/adapters/<dir>/CMakeLists.txt` 汇总。**所有列出的 `.so` 均须存在**，适配器才会参与构建。
+下表按 `src/adapters/<dir>/CMakeLists.txt` 汇总。**市场**列（期货 / 证券 / 期货+证券 / L2 专用）详见 [ADAPTERS.md § 市场分类](ADAPTERS.md#市场分类期货--证券)。**所有列出的 `.so` 均须存在**，适配器才会参与构建。
 
-| 目录 | CMake 选项 | 版本变量 / 目录名 | 必需 `lib/*.so` | 说明（概要） |
-|------|------------|-------------------|-----------------|--------------|
-| `ctp/` | `PLOUTUS_BUILD_CTP` | `CTPVER` → `v6.3.15` | `thostmduserapi_se.so`<br>`thosttraderapi_se.so`<br>`LinuxDataCollect.so` | 上期 CTP 期货；行情 + 交易 + 采集库 |
-| `ustp/` | `PLOUTUS_BUILD_USTP` | `USTPVER` → `v2.00-P01` | `libUSTPmduserapi.so`<br>`libUSTPtraderapi.so` | USTP 期货 |
-| `ustpl2/` | `PLOUTUS_BUILD_USTPL2` | `USTPL2VER` → `v0.1` | `libustpl2_api.so` | USTP L2 |
-| `xtp/` | `PLOUTUS_BUILD_XTP` | `XTPVER` → `v1.1.12.7` | `libxtpquoteapiD.so`<br>`libxtptraderapiD.so` | 中泰 XTP 证券（Debug 后缀 `D` 以 CMake 为准） |
-| `rem/` | `PLOUTUS_BUILD_REM` | `REMVER` → `v2.0.3.51` | `libEESQuoteApi.so`<br>`libEESTraderApi.so` | 盛立 REM |
-| `remd/` | `PLOUTUS_BUILD_REMD` | `REMDVER` → `v1.0` | `libremd_api.so` | REM 深度行情 |
-| `oes/` | `PLOUTUS_BUILD_OES` | `MDSVER` → `v0.15.5.4-20180222` | `liboes_api.so` | 宽睿 OES / MDS |
-| `oescap/` | `PLOUTUS_BUILD_OESCAP` | `OESVER` → `v0.1` | `liboescap_api.so` | OES CAP |
-| `sipui/` | `PLOUTUS_BUILD_SIPUI` | `SIPUIVER` → `sipui_20190118` | `libsipui2x64.so` | SIPUI |
-| `dfitc/` | `PLOUTUS_BUILD_DFITC` | `DFITCVER` → `v1.4.1.5`<br>`X1FITCVER` → `x1v1.5.0.11`<br>`L2FITCVER` → `l2v1.1.5.1` | `v1.4.1.5/lib/libDFITCMdApi_EN.so`<br>`v1.4.1.5/lib/libDFITCTraderApi_EN.so`<br>`x1v1.5.0.11/lib/libx1_dfitc_api.so`<br>`l2v1.1.5.1/lib/liblevel2Api.so` | 飞马 DFITC；**三个**版本子目录 |
-| `gxmd/` | `PLOUTUS_BUILD_GXMD` | `GXMDVER` → `v0.1` | `libgxmd_api.so` | 国信行情 |
-| `gxl2p/` | `PLOUTUS_BUILD_GXL2P` | `GXL2VER` → `v0.1` | `libcffexl2_api.so` | 中金所 L2 |
-| `dcel2/` | `PLOUTUS_BUILD_DCEL2` | `DCEL2VER` → `v0.1` | `libdcel2_api.so` | 大商所 L2 |
+| 目录 | 市场 | CMake 选项 | 版本变量 / 目录名 | 必需 `lib/*.so` | 说明（概要） |
+|------|------|------------|-------------------|-----------------|--------------|
+| `ctp/` | 期货 | `PLOUTUS_BUILD_CTP` | `CTPVER` → `v6.3.15` | `thostmduserapi_se.so`<br>`thosttraderapi_se.so`<br>`LinuxDataCollect.so` | 上期 CTP 期货；行情 + 交易 + 采集库 |
+| `ustp/` | 期货 | `PLOUTUS_BUILD_USTP` | `USTPVER` → `v2.00-P01` | `libUSTPmduserapi.so`<br>`libUSTPtraderapi.so` | USTP 期货 |
+| `ustpl2/` | 期货 · L2 专用 | `PLOUTUS_BUILD_USTPL2` | `USTPL2VER` → `v0.1` | `libustpl2_api.so` | USTP L2，仅 Md |
+| `xtp/` | 证券 | `PLOUTUS_BUILD_XTP` | `XTPVER` → `v1.1.12.7` | `libxtpquoteapiD.so`<br>`libxtptraderapiD.so` | 中泰 XTP 证券（Debug 后缀 `D` 以 CMake 为准） |
+| `rem/` | 期货+证券 | `PLOUTUS_BUILD_REM` | `REMVER` → `v2.0.3.51` | `libEESQuoteApi.so`<br>`libEESTraderApi.so` | 盛立 REM；Md `location=""` 期货 / `"sh"` 股票 |
+| `remd/` | 证券 · L2 专用 | `PLOUTUS_BUILD_REMD` | `REMDVER` → `v1.0` | `libremd_api.so` | REM 证券 L2 深度，仅 Md |
+| `oes/` | 证券 · L2 专用 | `PLOUTUS_BUILD_OES` | `MDSVER` → `v0.15.5.4-20180222` | `liboes_api.so` | 宽睿 OES / MDS 证券 L2 |
+| `oescap/` | 证券 · L2 专用 | `PLOUTUS_BUILD_OESCAP` | `OESVER` → `v0.1` | `liboescap_api.so` | OES CAP 证券 L2 |
+| `sipui/` | 证券 · L2 专用 | `PLOUTUS_BUILD_SIPUI` | `SIPUIVER` → `sipui_20190118` | `libsipui2x64.so` | SIPUI 沪深 L2 |
+| `dfitc/` | 期货 | `PLOUTUS_BUILD_DFITC` | `DFITCVER` → `v1.4.1.5`<br>`X1FITCVER` → `x1v1.5.0.11`<br>`L2FITCVER` → `l2v1.1.5.1` | `v1.4.1.5/lib/libDFITCMdApi_EN.so`<br>`v1.4.1.5/lib/libDFITCTraderApi_EN.so`<br>`x1v1.5.0.11/lib/libx1_dfitc_api.so`<br>`l2v1.1.5.1/lib/liblevel2Api.so` | 飞马 DFITC 期货；**三个**版本子目录 |
+| `gxmd/` | 期货 · L2 专用 | `PLOUTUS_BUILD_GXMD` | `GXMDVER` → `v0.1` | `libgxmd_api.so` | 国信期货行情，仅 Md |
+| `gxl2p/` | 期货 · L2 专用 | `PLOUTUS_BUILD_GXL2P` | `GXL2VER` → `v0.1` | `libcffexl2_api.so` | 中金所 L2，仅 Md |
+| `dcel2/` | 期货 · L2 专用 | `PLOUTUS_BUILD_DCEL2` | `DCEL2VER` → `v0.1` | `libdcel2_api.so` | 大商所 L2，仅 Md |
 
 **合计：13 个**带 `ploutus_adapter_module` 的适配器目录（与上表一致）。
 
@@ -174,7 +174,7 @@ C++ 落盘示例：[`query_dumper_t`](../src/core/pricer/query_dumper_t.cpp)（�
 | **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；见 `ctp/td_exchange_t.cpp` |
 | **USTP** | `USTP` (1) | ✅（可按 `contract` 过滤） | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 `POSITION` |
 | **DFITC X1** | `X1TD` (2) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 厂商 API 有 Qry，适配器未接 |
-| **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | 其它 kind 会 `assert(false)` |
+| **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `DEPTH` 不支持（用 `Md.REM`）；未实现 kind 返回 -1 并打 WARN |
 | **XTP** | `XTP` (4) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 未实现 `do_query_*` |
 | **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交，无查询 |
 

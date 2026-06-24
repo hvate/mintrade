@@ -43,6 +43,7 @@ void tick_dumper_t::recv(const protobuf::msg_t& msg)
     {
         return;
     }
+
     const market_data_t& md = *((const market_data_t*)msg.buf);
     auto date = md.tradingday();
     

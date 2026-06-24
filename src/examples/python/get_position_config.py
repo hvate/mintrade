@@ -1,13 +1,14 @@
-import sys
 import os
+import sys
 import time
-import argparse
 import json
+import argparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
 from ploutus import *
+
 if __name__ == "__main__":
     PARSER = argparse.ArgumentParser()
     PARSER.add_argument('-opDir',help = "outputdir",required=True)
@@ -16,6 +17,7 @@ if __name__ == "__main__":
     PARSER.add_argument('-contract', help = "contract str", required=True)
     PARSER.add_argument('-newcfOp', help = "output file of new config, that todayPostion will be changed to yesterday position", required=True)
     ARGS = PARSER.parse_args()
+
     log.reset('',log.VERBOSE)
     td = mkt.Td(
         ip="tcp://180.166.12.243:41205",
@@ -38,6 +40,7 @@ if __name__ == "__main__":
     f.close()
     dyds = dict()
     dydl = dict()
+
     if js["short_yesterday"]:
         for i,j in js["short_yesterday"].items():
             if dyds.has_key(i):

@@ -95,8 +95,7 @@ void callback_pricer_t::recv(const msg_t& msg)
             static_cast<const query_position_t*>(msg.buf)->SerializeToString(&data);
             break;
         default:
-            assert(false);
-            break;
+            PLOUTUS_UNREACHABLE("callback_pricer_t::recv: unexpected msg type {}", msg.type);
     }
     callback_(msg.type, data.c_str(), data.size());
 }

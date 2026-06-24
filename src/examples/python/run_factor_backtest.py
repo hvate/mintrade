@@ -20,8 +20,8 @@ import ploutus_env
 
 ploutus_env.setup()
 
-from ploutus import conf, mkt, backtest, log
 from ploutus.simulator import TdMarket
+from ploutus import conf, mkt, backtest, log
 
 STRATEGY_NAME = os.environ.get("PLOUTUS_STRATEGY", "regression.smoke")
 TRADING_DAY = os.environ.get("PLOUTUS_TRADING_DAY", "20161111")

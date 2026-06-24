@@ -29,6 +29,22 @@ set(PLOUTUS_RUNTIME_DIR "${CMAKE_BINARY_DIR}/ploutus" CACHE PATH
 set(PLOUTUS_BIN_DIR "${CMAKE_BINARY_DIR}/bin" CACHE PATH
     "Executable output: C++ demo_* binaries")
 
+# devtoolset libstdc++ (vendor prebuilt .so need GLIBCXX_3.4.21+ at link time on EL7)
+if(NOT DEFINED PLOUTUS_TOOLSET_ROOT)
+    if(DEFINED ENV{PLOUTUS_TOOLSET_ROOT})
+        set(PLOUTUS_TOOLSET_ROOT "$ENV{PLOUTUS_TOOLSET_ROOT}")
+    elseif(EXISTS "/opt/rh/devtoolset-10/root/usr/lib64/libstdc++.so.6")
+        set(PLOUTUS_TOOLSET_ROOT "/opt/rh/devtoolset-10")
+    elseif(EXISTS "/opt/rh/devtoolset-7/root/usr/lib64/libstdc++.so.6")
+        set(PLOUTUS_TOOLSET_ROOT "/opt/rh/devtoolset-7")
+    endif()
+endif()
+if(PLOUTUS_TOOLSET_ROOT AND EXISTS "${PLOUTUS_TOOLSET_ROOT}/root/usr/lib64")
+    set(PLOUTUS_TOOLSET_LIBDIR "${PLOUTUS_TOOLSET_ROOT}/root/usr/lib64")
+else()
+    set(PLOUTUS_TOOLSET_LIBDIR "")
+endif()
+
 # Do not embed adapter source lib/ paths in libc_mod.so DT_RUNPATH (vendor .so copied to runtime dir)
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH FALSE)
 
@@ -82,6 +98,37 @@ function(ploutus_set_cpp_demo_vendor target)
         BUILD_WITH_INSTALL_RPATH TRUE
         INSTALL_RPATH "\$ORIGIN/../ploutus"
     )
+    if(PLOUTUS_TOOLSET_LIBDIR)
+        target_link_options(${target} PRIVATE
+            "-Wl,-rpath-link,${PLOUTUS_TOOLSET_LIBDIR}")
+    endif()
+    target_link_libraries(${target} PRIVATE stdc++)
+endfunction()
+
+# Link a vendor .so into a demo/c_mod target (rpath-link vendor dir + dfitc/x1 extras).
+function(ploutus_link_vendor_so target so_path)
+    ploutus_resolve_vendor_link_path("${so_path}" _resolved)
+    if(NOT _resolved)
+        return()
+    endif()
+    get_filename_component(_libdir "${_resolved}" DIRECTORY)
+    get_filename_component(_name "${_resolved}" NAME)
+    target_link_options(${target} PRIVATE "-Wl,-rpath-link,${_libdir}")
+    target_link_libraries(${target} PRIVATE "${_resolved}")
+    if(_name MATCHES "x1_dfitc|DFITC|dfitc|level2Api")
+        if(DL_LIBRARY)
+            target_link_libraries(${target} PRIVATE ${DL_LIBRARY})
+        else()
+            target_link_libraries(${target} PRIVATE dl)
+        endif()
+    endif()
+    if(_name MATCHES "x1_dfitc")
+        if(UUID_LIBRARY)
+            target_link_libraries(${target} PRIVATE ${UUID_LIBRARY})
+        else()
+            target_link_libraries(${target} PRIVATE uuid)
+        endif()
+    endif()
 endfunction()
 
 define_property(GLOBAL PROPERTY PLOUTUS_VENDOR_LIBS

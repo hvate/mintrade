@@ -404,7 +404,7 @@ Bridge `ss_t` 在读到 `market_update` 时直接赋值预录因子：
 ## 12. 局限与注意点
 
 1. **配置与命名**：`type`、`name` 字段不参与校验；改 JSON 字段才生效，勿只改名字字符串。
-2. **非法组合**：`calc`/`pwr`/`mode` 不匹配会在工厂里 `assert(false)`，运行期崩溃；用 `list_signals_conf.py` 先验 port/var。
+2. **非法组合**：`calc`/`pwr`/`mode` 不匹配会在工厂里触发 `PLOUTUS_UNREACHABLE`（`PLOUTUS_LOGE` + `std::terminate`，Debug/Release 均终止）；用 `list_signals_conf.py` 先验 port/var。
 3. **时间语义**：窗口按 **交易所时间戳** 秒计，与本地 `dataserver` 时间无关（除非策略设 `signal_time` 非 exchange）。
 4. **本地 `PUB_SIG`**：`msg.buf == nullptr` 只是同步脉冲，数值在 `cacher_t` 的 struct 里；勿在 remote 路径假设同样行为。
 5. **多线程回放**：`multithread=True` 可能与单线程 `MdReplayer` 竞态；回放/落盘应 `False`。

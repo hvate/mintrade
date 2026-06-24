@@ -36,7 +36,7 @@ namespace zmq
      * 收包生命周期（SUB/PULL 模式）：
      *   1. 构造时 spawn do_thread，循环 do_recv 读满多帧消息
      *   2. 首 sizeof(uint32_t) 字节解析为 msg_t（小端转本机）
-     *   3. 余下字节交给子类 on_recv；默认实现 assert(false)
+     *   3. 余下字节交给子类 on_recv；默认实现 PLOUTUS_UNREACHABLE
      *   4. term() → zmq_ctx_term → join 线程
      *
      * 示例（SUB 只收 MARKET_DATA）：

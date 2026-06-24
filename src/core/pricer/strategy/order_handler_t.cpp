@@ -15,6 +15,7 @@
 
 #include "utils.h"
 #include "order_handler_t.h"
+#include "ploutus/log/logger_t.h"
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
@@ -219,7 +220,7 @@ void order_handler_t::recv(const msg_t& msg)
     }
     else
     {
-        assert(false);
+        PLOUTUS_UNREACHABLE("order_handler_t: unexpected time_condition {}", static_cast<int>(result.time_condition()));
     }
     position_monitor_->on_price_updated(get_mid_px(market_data_));
     chain_recv(msg);

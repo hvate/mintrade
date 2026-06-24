@@ -5,6 +5,7 @@
 #include "td_exchange_t.h"
 #include "USTPFtdcTraderApi.h"
 #include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
+#include <ploutus/log/logger_t.h>
 
 #include <math.h>
 
@@ -80,8 +81,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           }
           else
           {
-              assert(false);
-              return "";
+              PLOUTUS_UNREACHABLE("{}: unknown query kind {}", _ustpTDLOG, static_cast<int>(query.kind()));
           }
       }
 

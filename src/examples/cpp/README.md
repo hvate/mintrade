@@ -1,6 +1,6 @@
 # C++ 回测 / 实盘骨架 Demo
 
-共 **35** 个 `demo_*.cpp` 源文件（CMake `cpp_demos`；部分需对应 SDK / 中间件才编入），在仓库根目录运行。
+共 **38** 个 `demo_*.cpp` 源文件（CMake `cpp_demos`；部分需对应 SDK / 中间件才编入），在仓库根目录运行。
 
 `build-replay.sh` 默认仅构建其中 **9** 个（无 CTP / AMQP / ZMQ 依赖）；CTP 类另需 `PLOUTUS_BUILD_CTP=ON`，中间件类另需 `PLOUTUS_BUILD_AMQP` / `PLOUTUS_BUILD_ZMQ`。
 
@@ -40,11 +40,14 @@
 | `demo_zmqsvr_ctp` | `zmqsvr.py`（CTP 模式） | CTP Md → ZmqSvr → ZMQ pub/svr |
 | `demo_zmqmd` | `zmqmd.py` | ZmqMd → TickDumper → FileSysDb（需 `demo_zmqsvr` / `demo_zmqsvr_ctp` / `zmqsvr.py`） |
 | `demo_xtp_md_dump` | `xtp.py` | XTP `Md` + `TickDumper`（需 XTP SDK） |
-| `demo_rem_md_dump` | `rem.py` | REM `Md` + `TickDumper`（需 REM SDK） |
+| `demo_rem_md_dump` | `rem.py` / `rem_md_depth.py` | REM `Md` L5 五档 → `TickDumper`（深度经 Md 订阅，勿用 Td `query_depth`；需 REM SDK） |
+| `demo_rem_td_query` | `query_position_real.py` / `query_contract.py` | REM `Td` Pos·Instr·Comm 查询（`rem_trade.py` 为报单，非 query；需 REM SDK） |
 | `demo_ustp_md_dump` | `ustp.py` | USTP `Md` + `TickDumper`（需 USTP SDK） |
-| `demo_md_l2_dump` | `md_l2_template.py` | L2/深度 `Md` + `TickDumper`（需至少一种 L2 适配器编入） |
+| `demo_oes_md_dump` | `oes.py` | OES `Md` L2 + `TickDumper`（需 OES SDK） |
+| `demo_dfitc_md_dump` | `dfitc.py` | DFITC XSPEED `Md` + `TickDumper`（需三套 DFITC SDK） |
+| `demo_md_l2_dump` | `md_l2_template.py` / `sipui.py` 等 | L2/深度 `Md` + `TickDumper`（需至少一种 L2 适配器编入） |
 
-未提供 C++ 对等示例（需各柜台 SDK）：`oes.py` 等；CTP 连通/策略见 `demo_ctp_live`。
+未提供 C++ 对等示例：CTP 连通见 `demo_ctp_live --connect`；DFITC X1 Td 报单无专用 demo。
 
 ## 构建（CMake）
 
@@ -91,6 +94,7 @@ cmake --build build --target demo_amqmd -j      # 需 PLOUTUS_BUILD_AMQP=ON + li
 cmake --build build --target demo_zmqsvr -j     # 需 PLOUTUS_BUILD_ZMQ=ON + libzmq
 cmake --build build --target demo_zmqsvr_ctp -j # 需 PLOUTUS_BUILD_ZMQ=ON + PLOUTUS_BUILD_CTP=ON
 cmake --build build --target demo_zmqmd -j      # 需 PLOUTUS_BUILD_ZMQ=ON + libzmq
+cmake --build build --target demo_rem_md_dump demo_rem_td_query -j  # 需 PLOUTUS_BUILD_REM=ON + REM SDK
 ```
 
 快捷脚本（配置 + 构建 `ploutus`，并因依赖关系一并构建 `cpp_demos`）：
@@ -126,6 +130,7 @@ cmake --build build --target demo_amqmd -j
 - `build/bin/demo_zmqsvr`（启用 ZMQ 中间件时）
 - `build/bin/demo_zmqsvr_ctp`（启用 ZMQ + CTP 时）
 - `build/bin/demo_zmqmd`（启用 ZMQ 中间件时）
+- `build/bin/demo_rem_md_dump` / `demo_rem_td_query`（启用 REM 适配器时）
 
 链接：`ploutus_core`、`protobuf::libprotobuf`、Boost.Filesystem（经 `ploutus_link_boost_filesystem`）。`demo_ctp_live` / `demo_amqsvr_ctp` / `demo_zmqsvr_ctp` 额外链接 `ctp` 静态库及厂商 `thost*.so`；构建时 `ploutus_vendor_libs` 将厂商 `.so` 复制到 `build/ploutus/` 并创建 `lib*.so` 符号链接，二进制 RPATH 为 `$ORIGIN/../ploutus`，**从 `build/bin/` 直接运行无需设置 `LD_LIBRARY_PATH`**。`demo_amqsvr` / `demo_amqmd` / `demo_amqsvr_ctp` 链接 `amqp_svr` 及 RabbitMQ；`demo_zmqsvr` / `demo_zmqmd` / `demo_zmqsvr_ctp` 链接 `zmq_svr` 及 libzmq。
 
@@ -151,7 +156,7 @@ bash scripts/run-cpp-demos.sh middleware   # ZMQ / AMQP 有界冒烟（需对应
 | `ctp` | 1 | `demo_ctp_live --strategy` + `PLOUTUS_DEMO_DRY_RUN=1`（需 CTP 配置） |
 | `all` | — | `core` + middleware + ctp（缺则 SKIP） |
 
-其余 **7** 个 demo 为 CTP / 中间件条件编译目标，见下文各节单独构建与运行。
+其余 **12** 个 demo 为 CTP / 中间件 / 厂商 SDK 条件编译目标，见下文各节单独构建与运行。
 
 ## Demo — tick 落盘（无策略）
 
@@ -596,6 +601,55 @@ build/bin/demo_live_trading_system
 
 实盘替换说明见 [BACKTEST.md](../../../docs/BACKTEST.md) §「C++ 实盘骨架 Demo」。
 
+## Demo — REM 行情与 Td 查询
+
+**能力摘要**（详见 [ADAPTERS.md](../../../docs/ADAPTERS.md) § REM vs REMD）：期货 L5 五档经 **`mkt.Md.REM`** 订阅；**Td 不支持 `query_depth()`**（Pos·Cap·Comm·Instr·Ord 经 Td）。证券 L2 逐笔用 `mkt.Md.REMD`（仅 Md）。
+
+**构建**（需 `PLOUTUS_BUILD_REM=ON`，且 `src/adapters/rem/v2.0.3.51/lib/` 下有厂商 SDK）：
+
+```bash
+cmake -B build \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DPLOUTUS_USE_SYSTEM_LIBS=ON \
+  -DPLOUTUS_BUILD_CPP_EXAMPLES=ON \
+  -DPLOUTUS_BUILD_REM=ON
+cmake --build build --target demo_rem_md_dump demo_rem_td_query -j
+```
+
+### `demo_rem_md_dump` — Md L5 落盘
+
+**链路**：`rem::md_exchange_t` → `tick_dumper_t` → `FileSysDb`（↔ `rem.py` / `rem_md_depth.py`）。
+
+```bash
+export PLOUTUS_CONFIG_DIR=src/examples/python
+export PLOUTUS_REM_MD_IP=tcp://host:port
+export PLOUTUS_REM_MD_USER=...
+export PLOUTUS_REM_MD_PASSWORD=...
+export PLOUTUS_REM_DB=rem_futures          # 可选，默认 rem_futures
+export PLOUTUS_REM_CONNECT_DELAY=1         # 登录后等待秒
+build/bin/demo_rem_md_dump
+```
+
+### `demo_rem_td_query` — Td Pos·Instr·Comm
+
+**链路**：`rem::td_exchange_t` → `QUE_ORD`（`POSITION` / `INSTR` / `COMMISS`）→ stdout 或 `query_dumper_t` 落盘。
+
+```bash
+export PLOUTUS_REM_TD_IP=tcp://host:port
+export PLOUTUS_REM_TD_BROKER=tcp://host:port   # 可选
+export PLOUTUS_REM_TD_USER=...
+export PLOUTUS_REM_TD_PASSWORD=...
+export PLOUTUS_REM_TD_EXCHANGE=shfe            # 期货 shfe/dce/zce/cffex；证券 sh/sz
+export PLOUTUS_REM_TD_INVESTOR=...             # 可选，默认同 USER
+export PLOUTUS_CONTRACT=cu1712                 # 可选：Instr/Comm 过滤
+export PLOUTUS_REM_QUERY_DB=rem_query_out      # 可选：设则 FileSysDb 落盘，不设则 stdout
+export PLOUTUS_REM_QUERY_WAIT=5                # 每条查询等待秒
+export PLOUTUS_REM_CONNECT_DELAY=3
+build/bin/demo_rem_td_query
+```
+
+也可用 `bash scripts/run-ploutus.sh build/bin/demo_rem_*` 处理 `libstdc++` 路径。
+
 ## Demo — CTP 实盘（`demo_ctp_live`）
 
 原 `demo_live_ctp`、`demo_live_ctp_strategy`、`demo_ctp_full_pipeline` 已合并为**单一可执行文件**，通过 CLI 或 `PLOUTUS_CTP_MODE` 选择层级：
@@ -859,20 +913,41 @@ dry-run 下若策略触发报单，会出现 `[dry-run] PLC_ORD contract=rb1705 
 | `PLOUTUS_ZMQ_PUB_ADDR` / `SVR_ADDR` | `ipc://zmq_pub` / `ipc://zmq_svr`（同 `zmqaddr.py`） |
 | `PLOUTUS_ZMQ_DB` | `zmq_futures`（落盘至 `<db>/<YYYYMMDD>/`；`demo_zmqmd` 未设 `PLOUTUS_TRADING_DAY` 时用本地当天） |
 | `PLOUTUS_ZMQ_CONNECT_DELAY` | `1`（连接后等待秒，同 `zmqmd.py` 的 `sleep(1)`） |
-
-详见 [BACKTEST.md](../../../docs/BACKTEST.md)。
+| `PLOUTUS_REM_MD_*` / `PLOUTUS_REM_TD_*` | —（REM 行情 / 交易 front、账号；见 § REM 行情与 Td 查询） |
+| `PLOUTUS_REM_DB` | `rem_futures`（`demo_rem_md_dump` 落盘根目录） |
+| `PLOUTUS_REM_QUERY_DB` | —（`demo_rem_td_query`：设则 FileSysDb 落盘，不设则 stdout） |
+| `PLOUTUS_REM_QUERY_WAIT` | `5`（`demo_rem_td_query`：每条 QUE_ORD 后等待秒） |
+| `PLOUTUS_REM_CONNECT_DELAY` | `1`（Md）/ `3`（Td） |
+| `PLOUTUS_XTP_MD_*` / `PLOUTUS_XTP_DB` | —（`demo_xtp_md_dump`；见 § XTP 行情落盘） |
+| `PLOUTUS_USTP_MD_*` / `PLOUTUS_USTP_DB` | —（`demo_ustp_md_dump`） |
+| `PLOUTUS_OES_MD_*` / `PLOUTUS_OES_DB` | —（`demo_oes_md_dump`；Python 同前缀 `PLOUTUS_OES_MD_*`） |
+| `PLOUTUS_DFITC_MD_*` / `PLOUTUS_DFITC_DB` | —（`demo_dfitc_md_dump` XSPEED L1） |
+| `PLOUTUS_MD_L2_VENDOR` / `PLOUTUS_MD_L2_*` | `remd`（`demo_md_l2_dump`；vendor=`oes`/`sipui`/`remd`/…） |
 
 <a id="cpp-demo-gaps"></a>
 
-## 待补 C++ demo（优先级）
+## 可选：待补 C++ demo（P2）
 
-已有 **35** 个 demo 覆盖回测主路径、Signal 七步 C++ 对等、K 线+因子（`demo_bar_factor`）、Query 链、bridge 子类型、录播生成、`cond_trader`/`model_dumper`、柜台 Md dump（XTP/REM/USTP/L2）、`cpp_demos` 中间件与 pricer/strategy smoke。下列为仍偏弱项（Python 常有对等脚本而 C++ 无或仅模板）：
+已有 **38** 个 demo 覆盖回测主路径、Signal 七步 C++ 对等、K 线+因子（`demo_bar_factor`）、Query 链（含 REM `demo_rem_td_query`）、bridge 子类型、录播生成、`cond_trader`/`model_dumper`、柜台 Md dump、`cpp_demos` 中间件与 pricer/strategy smoke。
+
+### 已闭合（不再跟踪为缺口）
+
+| Demo | Python 对等 | 说明 |
+|------|-------------|------|
+| `demo_xtp_md_dump` | `xtp.py` | `PLOUTUS_BUILD_XTP=ON` |
+| `demo_rem_md_dump` | `rem.py` / `rem_md_depth.py` | `PLOUTUS_BUILD_REM=ON` |
+| `demo_ustp_md_dump` | `ustp.py` | `PLOUTUS_BUILD_USTP=ON` |
+| `demo_oes_md_dump` | `oes.py` | `PLOUTUS_BUILD_OES=ON` |
+| `demo_dfitc_md_dump` | `dfitc.py` | `PLOUTUS_BUILD_DFITC=ON`（XSPEED L1） |
+| `demo_md_l2_dump` | `md_l2_template.py` / `sipui.py` 等 | 至少一种 L2 适配器编入 |
+
+P0/P1（回测主路径、Signal 七步、Query、bridge 等）亦已闭合；见 [TODO.md](../../../TODO.md)「近期完成」。
+
+### 仍开放（可选）
 
 | 优先级 | 建议 demo | 用途 |
 |--------|-----------|------|
-| **P2** | `demo_oes_md_dump` 等 | Python 有 `oes.py`；C++ 尚无 OES 专用 demo |
-
-完整 gap 分析见 [TODO.md](../../../TODO.md)（P0/P1 与柜台 Md dump 已闭合；§待补 仅余 OES 等）。
+| — | — | 13 适配器最小 Md 接入示例已齐；可选补 DFITC X1 Td 报单 demo |
 
 ## 相关文档
 

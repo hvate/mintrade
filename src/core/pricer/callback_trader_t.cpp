@@ -85,8 +85,7 @@ void callback_trader_t::recv(const msg_t& msg)
             break;
 
         default:
-            assert(false);
-            break;
+            PLOUTUS_UNREACHABLE("callback_trader_t::recv: unexpected msg type {}", msg.type);
     }
     callback_(msg.type, data.c_str(), data.size());
     PLOUTUS_LOGD("[CALLBACK_TRADER] callback finished");

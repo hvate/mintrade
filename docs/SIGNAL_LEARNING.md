@@ -506,5 +506,5 @@ signal_value = (exp(raw_value/1000) - 1) × mid_px / ticksize
 | **四类 JSON 配置** | [CONFIG.md](CONFIG.md) |
 | **回测路径 A/B** | [BACKTEST.md](BACKTEST.md) |
 | **学习路径 Phase 0–8** | [LEARNING.md](LEARNING.md) |
-| **C++ demo 索引（35 个）** | [examples/cpp/README.md](../src/examples/cpp/README.md) |
+| **C++ demo 索引（36 个）** | [examples/cpp/README.md](../src/examples/cpp/README.md) |
 | **文档总索引** | [docs/README.md](README.md) |

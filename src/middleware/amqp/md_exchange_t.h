@@ -20,7 +20,8 @@
 #ifndef __AMQP_MD_EXCHANGE_T__
 #define __AMQP_MD_EXCHANGE_T__
 
-#include <ploutus/interface/sender_i.h>
+#include "ploutus/interface/sender_i.h"
+
 #include <memory>
 #include <string>
 

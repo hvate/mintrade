@@ -12,7 +12,7 @@
 
 namespace remd
 {
-    class md_exchange_t final: public ploutus::i::sender_i
+    class md_exchange_t final : public ploutus::i::sender_i
     {
         public:
             md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& passwd, const std::string& exchange, const size_t& threads = 96);

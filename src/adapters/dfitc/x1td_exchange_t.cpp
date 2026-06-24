@@ -2,9 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  */
+
 #include "x1td_exchange_t.h"
 #include "X1FtdcTraderApi.h"
-#include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
+#include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
 #include <math.h>
 #include <atomic>
@@ -88,12 +89,12 @@ namespace
     class td_spi_t: public CX1FtdcTraderSpi
     {
         public:
+            virtual void OnFrontConnected() = 0;
+            virtual void OnRtnTrade(trade_t *pTrade) = 0;
+            virtual void OnRtnOrder(order_reject_t *pTrade) = 0;
             virtual void OnRspOrderAction(CX1FtdcCancelOrderField *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspOrderInsert(order_ex_t *pInputOrder, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspUserLogin(CX1FtdcRspUserLoginField *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRtnTrade(trade_t *pTrade) = 0;
-            virtual void OnRtnOrder(order_reject_t *pTrade) = 0;
-            virtual void OnFrontConnected() = 0;
 
             virtual void OnRspCancelOrder(struct CX1FtdcRspOperOrderField * pRspOrderCancel, struct CX1FtdcRspErrorField * pErrorInfo)
             {

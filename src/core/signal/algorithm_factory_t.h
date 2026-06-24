@@ -49,7 +49,7 @@ namespace ploutus
                 /**
                  * @param signal  信号名（与 conf "signal" 段 key 一致；参数以 JSON 为准，非从名字解析）
                  * @return 对应 var 的算法实例；未知 var 或非法 calc/pwr/mode 组合时
-                 *         LOGE + assert(false)（Debug 崩溃），返回空 shared_ptr
+                 *         PLOUTUS_UNREACHABLE（Debug/Release 均终止），非法 var 不应进入 calc_t
                 */
                 static std::shared_ptr<algorithm::algorithm_i> create(const std::string& signal);
         };

@@ -5,7 +5,7 @@
 
 #include "td_exchange_t.h"
 #include "xtp_trader_api.h"
-#include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
+#include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
 #include <math.h>
 #include <sstream>
@@ -53,7 +53,7 @@ namespace
     class td_api_t
     {
         public:
-            td_api_t(const std::string & exchange, uint8_t clientid)
+            td_api_t(const std::string& exchange, uint8_t clientid)
                 : market_(exchange == "sh" ? XTP_MKT_SH_A : XTP_MKT_SZ_A),
                   phost_(TraderApi::CreateTraderApi(clientid, ".", XTP_LOG_LEVEL_ERROR)),
                   session_{0}

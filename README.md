@@ -337,7 +337,7 @@ bash scripts/run-ploutus.sh python2 -c "import ploutus_env; ploutus_env.setup();
 | 类型 | 位置 | 索引 |
 |------|------|------|
 | Python 联调 | `src/examples/python/`（39 脚本 + conf + 录播小样） | [examples/README.md](src/examples/README.md) |
-| C++ demo | `src/examples/cpp/`（**35** 个 `demo_*` 源文件） | [cpp/README.md](src/examples/cpp/README.md) |
+| C++ demo | `src/examples/cpp/`（**36** 个 `demo_*` 源文件） | [cpp/README.md](src/examples/cpp/README.md) |
 
 **带因子回测**（路径 A/B 对比、配置对齐、C++ 等价 demo）→ **[BACKTEST.md](docs/BACKTEST.md)**。配置默认目录 `src/examples/python/`（`signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`strategy.conf`、`risk.conf`），字段见 [CONFIG.md](docs/CONFIG.md)。
 

@@ -113,7 +113,7 @@
 | — | [scripts/README.md](../scripts/README.md) | `build-*.sh`、`run-ploutus.sh`、环境变量（构建权威） |
 | — | [tests/README.md](../tests/README.md) | 单测：`build-ut`、`ploutus_ut`、Catch2 标签 |
 | — | [src/examples/README.md](../src/examples/README.md) | Python 联调脚本索引（39 个） |
-| — | [src/examples/cpp/README.md](../src/examples/cpp/README.md) | C++ `demo_*` 索引（**35** 个源文件；`run-cpp-demos.sh` core 组 **24** 个离线 demo） |
+| — | [src/examples/cpp/README.md](../src/examples/cpp/README.md) | C++ `demo_*` 索引（**36** 个源文件；`run-cpp-demos.sh` core 组 **24** 个离线 demo） |
 
 ---
 

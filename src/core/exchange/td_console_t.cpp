@@ -93,8 +93,7 @@ void td_console_t::recv(const msg_t& msg)
                     auto s = market_data_by_contract_.find(it->first);
                     if(s == market_data_by_contract_.end())
                     {
-                        PLOUTUS_LOGE("[td_console] market data not found for {}", it->first);
-                        assert(false);
+                        PLOUTUS_UNREACHABLE("[td_console] market data not found for {}", it->first);
                     }
 
                     if(s->second->max_price > 0)
@@ -131,8 +130,7 @@ void td_console_t::recv(const msg_t& msg)
                     auto s = market_data_by_contract_.find(it->first);
                     if(s == market_data_by_contract_.end())
                     {
-                        PLOUTUS_LOGE("[td_console] market data not found for {}", it->first);
-                        assert(false);
+                        PLOUTUS_UNREACHABLE("[td_console] market data not found for {}", it->first);
                     }
 
                     if(s->second->max_price > 0)

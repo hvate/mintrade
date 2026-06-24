@@ -21,7 +21,7 @@
 #ifndef __ZMP_MD_AMQP_T__
 #define __ZMP_MD_AMQP_T__
 
-#include <ploutus/interface/sender_i.h>
+#include "ploutus/interface/sender_i.h"
 
 #include <memory>
 #include <string>
@@ -37,7 +37,7 @@ namespace zmq
      *   3. exchange 回 ACK_MKT → fanout 发 SUBSCRIBE_RSP
      *   4. 后续 PUB_MKT → fanout 发 MARKET_DATA 给所有已连客户端
      */
-    class md_server_t final: public ploutus::i::sender_i
+    class md_server_t final : public ploutus::i::sender_i
     {
         public:
             /** 单端点：svr_addr 与 pub_addr 相同。 */

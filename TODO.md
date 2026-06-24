@@ -67,7 +67,7 @@
 - [x] **ZMQ.md 详版扩充**：架构与双通道、地址与消息流、Python/C++ API、双终端 runbook、ZMQ vs AMQP、排错（原简要版已扩展）
 - [x] **已移除 adapter 文档与实现对齐**：[`ADAPTERS.md`](docs/ADAPTERS.md) §「已移除适配器」与 `src/python/mkt.cpp` `fail_md`/`fail_td`；README / VENDOR_SDK 修正 assert 误述
 - [x] **文档重叠整理 + demo 计数同步**：权威 banner（scripts / tests / BACKTEST / ADAPTERS / CONFIG 等）；[`bridge/README.md`](src/core/bridge/README.md)、[`pricer/README.md`](src/core/pricer/README.md)、[`LEARNING.md`](docs/LEARNING.md) Phase 0–8；根 README 精简为索引；README / BACKTEST / scripts / cpp/README demo 计数（**31**）对齐
-- [x] **C++ demo 体系（`cpp_demos`，共 31 个）**：`src/examples/cpp/` — Signal 3、Query 2、bridge 2、录播/校验、cond_trader/model_dumper、pricer/strategy 专项 3、中间件 7（CTP/ZMQ/AMQP 条件编译）；**P0/P1 缺口已闭合**；`demo_ctp_live` 合并（原 live_ctp/full_pipeline → `--connect`/`--strategy`/`--full`）；`PLOUTUS_BUILD_CPP_EXAMPLES` + `scripts/run-cpp-demos.sh`；**31 目标全量可编**；**P2 待补**见 [cpp/README.md §待补](src/examples/cpp/README.md#cpp-demo-gaps)
+- [x] **C++ demo 体系（`cpp_demos`）**：`src/examples/cpp/` — Signal 3、Query 2、bridge 2、录播/校验、cond_trader/model_dumper、pricer/strategy 专项 3、中间件 7（CTP/ZMQ/AMQP 条件编译）、柜台 Md dump（XTP/REM/USTP/L2）；**P0/P1 缺口已闭合**；`demo_ctp_live` 合并（原 live_ctp/full_pipeline → `--connect`/`--strategy`/`--full`）；`PLOUTUS_BUILD_CPP_EXAMPLES` + `scripts/run-cpp-demos.sh`；**P2 可选**见 [cpp/README.md §待补 P2](src/examples/cpp/README.md#cpp-demo-gaps)
 - [x] **Signal 模块示例与文档**：Python `list_signals_conf.py`、`print_market_update_factors.py`；[`signal/README.md`](src/core/signal/README.md) §16 七步链路（含 C++ 对等 demo）已跑通
 - [x] **`container_monitor` / `lf_thread_pool` 注释澄清**：LIFO 语义、`lf` 历史遗留命名、有界阻塞行为（`container_monitor.h`、`lf_thread_pool.h`）
 - [x] **`lf_thread_pool::kill()` 防御性检查**：`kill()` 校验 `killed_` 回传 id、`find_if` 未命中 `assert`；`kill_all()` 无进展时 `assert` 后 break（`lf_thread_pool.h` L66–86、L105–115）
@@ -115,21 +115,16 @@
 - [x] **查询 buffer 成员竞态**：CTP `exchange_imp_t` 按 `request_id` 独立 pending map（DEPTH/INSTR/COMMISS/POSITION/CUSTOMERCAPITAL/PLACEORDER）；SPI 末包 `take_pending` 后交付；`fail_query_send` 经 `clear_pending_query_context` 清理
 - [x] **Python `query_result_failed()`**：[`prc.py`](src/python/scripts/prc.py) / [`callback.py`](src/python/scripts/callback.py) 在 POS_STS / CUSTOMERCAPITAL 回报前检查 `succeed=false`；[`query_dumper_t`](src/core/pricer/query_dumper_t.cpp) 跳过失败 append；示例注释对齐
 - [x] **`td_exchange_imp_t` 默认分支 `assert(0)`**：[`td_exchange_imp_t.h`](src/core/exchange/ftdc/td_exchange_imp_t.h) 不可达/未知分支改 `PLOUTUS_LOGE`（`send`/`OnRtnQueryResult`/`do_get_td_id`/`do_td2proto_result`/`fail_query_send`）；`do_find_order_and_result` 修复 `rit->second`；移除 `assert.h`
-
----
+- [x] **`demo_oes_md_dump` / `demo_dfitc_md_dump`**：对等 `oes.py` / `dfitc.py`；`PLOUTUS_OES_MD_*` / `PLOUTUS_DFITC_MD_*` 环境变量
+- [x] **L2 柜台 Python 最小示例**：`adapter_md_dump.py` + `sipui.py` / `remd.py` / `gxmd.py` / `gxl2p.py` / `dcel2.py` / `oescap.py` / `ustpl2.py`；`oes.py` 改环境变量（无硬编码凭证）
+- [x] **示例覆盖率（13 适配器最小 Md 接入）**：[ADAPTERS.md](docs/ADAPTERS.md) 矩阵示例列已齐；P2 见 [cpp/README.md §待补 P2](src/examples/cpp/README.md#cpp-demo-gaps)
 
 ## 短期可做
 
 > 本节仅列 **仍开放** 项；上方「近期完成」含原短期清单中已落地条目。
 
 - [ ] **仓库内明文 CTP/柜台凭证**：`src/examples/cpp/ctp_config.json` 含 SimNow 账号密码；Python 示例如 `test_ctp.py`、`query_position_real.py`、`get_contract_query_config.py`、`zmqsvr.py` 等硬编码密码 — 迁出为 `*.example` + 环境变量，`.gitignore` 忽略真实配置，清理已提交敏感值
-- [ ] **Release 构建中 `assert(false)` 被静默跳过**：`-DNDEBUG` 下多处不可达分支（如 `src/middleware/zmq/md_server_t.h` L27、`channel_t.cpp`、`regression_t_initialization.cpp` 等）变为 no-op；不可达路径改 `logger_t::erro` + `std::terminate` 或专用 `PLOUTUS_UNREACHABLE` 宏（`td_exchange_imp_t` 已改 `PLOUTUS_LOGE`）
 - [ ] **`regression_t` / bridge 深度用例**（可选）：基线 9+4 例已在 CI（`tests/strategy/`、`tests/bridge/`；含 `[regression][stop]`、`[regression][same_tick]`）；可再补 `NEXT_TICK_TOP` stop、多 conf fixture、录播样本、`spit()` 下单 payload
-- [ ] **硬编码回放日期 / 合约**：CI（`.github/workflows/ci.yml` L66–67）、`generate_replay_sample.py` 等仍默认 `20161111` / `rb1705`（`run-cpp-demos.sh` 已支持 `PLOUTUS_TRADING_DAY` / `PLOUTUS_CONTRACT`；`demo_zmqmd` 默认当天）— CI 与 Python 脚本统一 env 并文档化
-- [ ] **示例覆盖率约 40–45%**：L2/深度 C++ demo（`demo_md_l2_dump`）与 Python [`md_l2_template.py`](src/examples/python/md_l2_template.py) 已落地；按 [ADAPTERS.md](docs/ADAPTERS.md) 矩阵补其余缺失柜台最小示例
-- [ ] **C++ demo 缺口（可选）**：见 [cpp/README.md §待补](src/examples/cpp/README.md#cpp-demo-gaps)（`demo_xtp_md_dump` / `demo_rem_md_dump` / `demo_ustp_md_dump` / `demo_md_l2_dump` 已落地）
-- [ ] **ZMQ `md_server_t::send()` 为 `assert(false)`**：`src/middleware/zmq/md_server_t.h` L25–28 实现 `sender_i` 但不可调用；文档（[`ZMQ.md`](docs/ZMQ.md) §fanout）已说明 — 改为明确 `= delete` / 专用接口，避免 Release 静默 no-op
-
 ---
 
 ## 长期 / 按需
@@ -145,10 +140,10 @@
 
 - **CentOS 7 高 GLIBCXX 适配器**：默认 OFF 已落地（见「近期完成」）；需 gxmd/gxl2p 等时 `-DPLOUTUS_BUILD_*=ON`
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
-- **C++ demo**：`src/examples/cpp/` 共 **31** 个 `demo_*`；P0/P1 缺口已闭合、**全量可编**；**P2 待补**见 [cpp/README.md §待补](src/examples/cpp/README.md#cpp-demo-gaps)；`run-cpp-demos.sh` 默认 `core`（24 离线）/`backtest`（3 快烟）；`build-replay.sh` 默认 `-DPLOUTUS_BUILD_CPP_EXAMPLES=ON`
+- **C++ demo**：`src/examples/cpp/` 共 **38** 个 `demo_*`（含条件编译的 XTP/REM/USTP/OES/DFITC/L2 Md dump）；P0/P1 与柜台 Md dump 已闭合、**离线 core 24 个可编**；**P2 最小接入已齐**（可选 DFITC X1 Td 报单 demo）；`run-cpp-demos.sh` 默认 `core`/`backtest`（3 快烟）；`build-replay.sh` 默认 `-DPLOUTUS_BUILD_CPP_EXAMPLES=ON`
 - **单测**：`ploutus_ut` 约 **47+** 用例（随 CTP/REM/ZMQ/AMQP 条件编入增减）；策略 `[regression]` **9** + bridge **4**；[`tests/README.md`](tests/README.md)
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
-- **示例覆盖率**：约 40–45%；L2/深度柜台有 [`md_l2_template.py`](src/examples/python/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
+- **示例覆盖率**：13 适配器最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
 - **文档入口**：**[docs/README.md](docs/README.md)**（`docs/` 分类索引与阅读顺序）；新人最短路径见该页 §推荐阅读路径；分阶段任务 [LEARNING.md](docs/LEARNING.md)；单测 [tests/README.md](tests/README.md)；排错 [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 - 清单刻意保持简短；细节见 [docs/README.md](docs/README.md) 与各专篇
 

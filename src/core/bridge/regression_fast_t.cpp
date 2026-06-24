@@ -6,6 +6,7 @@
  */
 
 #include "regression_fast_t.h"
+#include "ploutus/log/logger_t.h"
 #include "ploutus/time/utils.h"
 #include "ploutus/protobuf/storage_t.h"
 #include "protobuf/subscription_t.pb.h"
@@ -78,7 +79,7 @@ class regression_fast_t::ss_t : public i::sender_i
             }
             else
             {
-                assert(false);
+                PLOUTUS_UNREACHABLE("regression_fast_t::ss_t: unexpected msg type {}", msg.type);
             }
         }
 

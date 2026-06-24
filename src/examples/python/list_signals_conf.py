@@ -7,11 +7,10 @@
 详见 src/core/signal/README.md §4。
 """
 
-from __future__ import print_function
-
-import json
 import os
 import sys
+import json
+from __future__ import print_function
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env

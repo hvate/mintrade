@@ -32,6 +32,7 @@
 #include "algorithm/rel_t.h"
 #include "algorithm/ret_t.h"
 #include "algorithm_factory_t.h"
+#include "ploutus/log/logger_t.h"
 #include "ploutus/utils/signal_parser_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 
@@ -220,7 +221,7 @@ namespace
 
     /**
      * 解析 signals.conf 的 field → field_func_t。
-     * 未知 field：assert(false) 并返回空函数对象（Release 下行为未定义，依赖配置校验）。
+     * 未知 field：PLOUTUS_UNREACHABLE（依赖 signal_parser_t 配置校验）。
      */
     field_func_t _get_field(const std::string & signal)
     {
@@ -234,8 +235,7 @@ namespace
         {
             return _mid;
         }
-        assert(false);
-        return field_func_t();
+        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown field {} for signal {}", field, signal);
     }
 
     /**
@@ -254,8 +254,7 @@ namespace
         {
             return _diff;
         }
-        assert(false);
-        return calc_func_t();
+        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown calc {} for signal {}", calc, signal);
     }
 
     /**
@@ -273,8 +272,7 @@ namespace
         {
             return _pxdiff;
         }
-        assert(false);
-        return weight_func_t();
+        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown tv calc {} for signal {}", calc, signal);
     }
 
     /**
@@ -306,8 +304,7 @@ namespace
 	            return _linear_tv_pxdiff;
 	        }
         }
-        assert(false);
-        return tv_pwr_func_t();
+        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown tv pwr/calc for signal {}", signal);
     }
 
     /**
@@ -344,8 +341,7 @@ namespace
         {
             return _linear;
         }
-        assert(false);
-        return pwr_func_t();
+        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown pwr {} for signal {}", pwr, signal);
     }
 
     /**
@@ -369,8 +365,7 @@ namespace
         {
             return _avg;
         }
-        assert(false);
-        return post_func_t();
+        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown mode {} for signal {}", mode, signal);
     }
     
     /**
@@ -385,7 +380,7 @@ namespace
 
 /**
  * 按 var 分派 12 种因子算法；各分支从 signal_parser_t / symbol_parser_t 取参并注入上节函数对象。
- * 未知 var：LOGE 打日志后 assert(false)，返回空 shared_ptr（calc_t 不应收到非法信号名）。
+ * 未知 var：PLOUTUS_UNREACHABLE（calc_t 不应收到非法信号名）。
  */
 std::shared_ptr<algorithm_i> algorithm_factory_t::create(const std::string& signal)
 {
@@ -506,6 +501,5 @@ std::shared_ptr<algorithm_i> algorithm_factory_t::create(const std::string& sign
                     signal_parser_t::get_len(signal),
                     symbol_parser_t::get_ticksize(signal_parser_t::get_port(signal))));
     }
-    PLOUTUS_LOGE("unknown var type {}", signal_parser_t::get_var(signal));
-    return std::shared_ptr<algorithm_i>();
+    PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown var {} for signal {}", signal_parser_t::get_var(signal), signal);
 }
