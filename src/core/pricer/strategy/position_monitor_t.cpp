@@ -87,9 +87,9 @@ void position_monitor_t::on_trade_done(int64_t filled_volume, int64_t cancel_vol
     // avg_filled_price not change if abs(position().filled_volume()) > abs(filled_volume)
     // avg_filled_price is filled_price if abs(position().filled_volume()) < abs(filled_volume)
     // avg_filled_price is 0 if abs(position().filled_volume())==abs(filled_volume)
-    int64_t offset_position;
     double new_avg_filled;
     double new_avg_target;
+    int64_t offset_position;
     if (std::abs(pos->current_position) > std::abs(filled_volume))
     {
         offset_position = filled_volume;

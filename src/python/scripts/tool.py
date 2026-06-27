@@ -1,3 +1,7 @@
+'''
+2026 Hvate
+All rights reserved.
+'''
 
 import os
 from . import mkt

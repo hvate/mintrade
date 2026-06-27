@@ -3,13 +3,23 @@
  * All rights reserved.
  */
 
+#include "db/entry_i.h"
 #include <ploutus/time/calendar_time_t.h>
 
 #include <numeric>
 #include <iostream>
 #include <catch.hpp>
 
+using ploutus::db::entry_i;
 using namespace ploutus::time;
+
+struct test_entry_t : entry_i
+{
+    using entry_i::entry_i;
+    void do_emit(ploutus::i::serializer_i&) const override {}
+    void do_absorb(ploutus::i::deserializer_i&) override {}
+};
+
 
 template<typename TIME>
 void profile_time(uint64_t & max, double & avg)
@@ -80,6 +90,41 @@ TEST_CASE("calendar_time_t test", "[calendar]")
         auto t1 = calendar_time_t::local_time().nano_since_epoch();
         auto t2 = calendar_time_t::local_time().nano_since_epoch();
         REQUIRE(t1 <= t2);
+    }
+    SECTION("comparison operators section")
+    {
+        calendar_time_t t_a("20170302T23:40:00.456");
+        calendar_time_t t_b("20170302", "23:40:00.456");
+        calendar_time_t early("20170302T23:40:00.456");
+        calendar_time_t late("20170303T23:40:00.456");
+        calendar_time_t t0("20170302T23:40:00.456");
+        calendar_time_t t1("20170302T23:40:01.456");
+        calendar_time_t roundtrip = calendar_time_t::from_nano_since_epoch(t_a.nano_since_epoch());
+
+        REQUIRE(t_a == t_b);
+        REQUIRE_FALSE(t_a < t_b);
+        REQUIRE_FALSE(t_a > t_b);
+
+        REQUIRE(early < late);
+        REQUIRE(late > early);
+        REQUIRE_FALSE(early == late);
+
+        REQUIRE(t0 < t1);
+        REQUIRE(t1 > t0);
+        REQUIRE_FALSE(t0 == t1);
+
+        REQUIRE(t_a == roundtrip);
+    }
+    SECTION("entry_i time equality section")
+    {
+        using ploutus::db::entry_i;
+        calendar_time_t t1("20170302T23:40:00.456");
+        calendar_time_t t2("20170302", "23:40:00.456");
+        calendar_time_t t3("20170302T23:40:01.456");
+        test_entry_t e1(t1), e2(t2), e3(t3);
+
+        REQUIRE(e1 == e2);
+        REQUIRE_FALSE(e1 == e3);
     }
 }
 

@@ -53,6 +53,7 @@ namespace ploutus
 
             private:
                 Json::Value root_;
+                bool loaded_ok_;
                 static std::mutex _mutex;
                 static std::map<std::string, std::shared_ptr<conf_t>> _name2conf;
         };

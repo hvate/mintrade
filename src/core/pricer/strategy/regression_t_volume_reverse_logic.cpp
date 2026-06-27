@@ -135,27 +135,30 @@ void regression_t::volume_reverse_checkpoint_logic()
     int64_t ask_qty = md_->ask[0].volume;
     uint64_t md_time = md_->timestamps.exchange;
 
-    int64_t mean_signal = 0;
     int64_t px_signal = 0;
     int64_t std_signal = 0;
+    int64_t mean_signal = 0;
     if ((param.trade_logic&volume_reverse_param_t::Mean) != 0)
     {
         mean_signal = get_mean_signal(sample_signals_, param.mean_take, param.pos_signal, param.neg_signal, LOG_);
     }
+
     if ((param.trade_logic&volume_reverse_param_t::Px) != 0)
     {
         px_signal = get_px_signal(param.start_px, param.end_px, param.px_take, LOG_);
     }
+
     if ((param.trade_logic&volume_reverse_param_t::Std) != 0)
     {
         std_signal = get_std_signal(sample_signals_, param.std_take, param.pos_signal, param.neg_signal, 0, 0, true, true, LOG_);
     }
-    int64_t signal = mean_signal + px_signal + std_signal;
         
     int64_t open_qty = 0;
     int64_t close_qty = 0;
     std::string signal_type = "NO";
     std::string action_type = "NOTHING";
+    int64_t signal = mean_signal + px_signal + std_signal;
+
     if ((param.end_volume - param.start_volume) > (param.volume_thresh*param.base_volume) && signal > 0)
     {
         signal_type = "LONG";
@@ -186,16 +189,14 @@ void regression_t::volume_reverse_checkpoint_logic()
         }
     }
 
-    PLOUTUS_LOGW("{} [reverse_volume_logic] {} exch_time {} "
-                   "start_v {} end_v {} base_v {} v_thres {} "
-                   "signal {} mean_signal {} px_signal {} std_signal {} " 
-                   "bid {}@{} ask {}@{} {} SIGNAL do {} "
-                   "open_qty {} close_qty {} prev_pos {}",
-                   LOG_, symbol_.contract, nano_to_string(exch_time_),
-                   param.start_volume, param.end_volume, param.base_volume, param.volume_thresh,
-                   signal, mean_signal, px_signal, std_signal, 
-                   bid_qty, bid, ask_qty, ask, signal_type, action_type,
-                   open_qty, close_qty, param.position);
+    PLOUTUS_LOGW("{} [reverse_volume_logic] {} exch_time {} start_v {} end_v {} base_v {} v_thres {} "
+        "signal {} mean_signal {} px_signal {} std_signal {} bid {}@{} ask {}@{} {} SIGNAL do {} "
+        "open_qty {} close_qty {} prev_pos {}",
+        LOG_, symbol_.contract, nano_to_string(exch_time_),
+        param.start_volume, param.end_volume, param.base_volume, param.volume_thresh,
+        signal, mean_signal, px_signal, std_signal, 
+        bid_qty, bid, ask_qty, ask, signal_type, action_type,
+        open_qty, close_qty, param.position);
 
     if (close_qty != 0)
     {

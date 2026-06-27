@@ -102,8 +102,8 @@ void regression_t::swing_trading_logic()
     int sell_limit =-max_size - curr_pos;
     double theo_u_pnl = position.theo_u_pnl;
 
-    bool allow_buy   = (buy_limit > 0 && bigsig.bigsig_value>0 && bigsig.valid && ask <= bigsig.bigsig_px - param.take*symbol_.ticksize && order_handler_->get_last_order_time() < bigsig.bigsig_time);
-    bool allow_short = (sell_limit < 0 && bigsig.bigsig_value<0 && bigsig.valid && bid >= bigsig.bigsig_px + param.take*symbol_.ticksize && order_handler_->get_last_order_time() < bigsig.bigsig_time);
+    bool allow_buy   = (buy_limit > 0 && bigsig.bigsig_value > 0 && bigsig.valid && ask <= bigsig.bigsig_px - param.take*symbol_.ticksize && order_handler_->get_last_order_time() < bigsig.bigsig_time);
+    bool allow_short = (sell_limit < 0 && bigsig.bigsig_value < 0 && bigsig.valid && bid >= bigsig.bigsig_px + param.take*symbol_.ticksize && order_handler_->get_last_order_time() < bigsig.bigsig_time);
     bool allow_cover = (curr_pos < 0 && (trailing_stop || theo_u_pnl >= take_profit));
     bool allow_sell  = (curr_pos > 0 && (trailing_stop || theo_u_pnl >= take_profit));
 

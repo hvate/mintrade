@@ -79,16 +79,16 @@ namespace ploutus
                     void order_update(const ploutus::protobuf::order_result_t order_result);
 
                 private:
-                    int count_;                                    // 已收 PUB_MKT tick 计数；每 interval_ tick 发一单
-                    int delay_;                                    // 收到 PUB_MKT 后模拟处理延迟（毫秒）；0 不 sleep
-                    int interval_;                                 // 发单间隔（tick 数）
-                    double ticksize_;                              // 合约最小变动价位；定价 last±up_down_tick*ticksize
-                    int total_ticks_;                              // 剩余可发单次数；减至 0 触发 stop_test
-                    int up_down_tick_;                             // 相对 last 偏离 tick 数；正卖负买
-                    std::string contract_;                         // SUB_SYM 订阅的 trade_symbol
-                    std::vector<uint64_t> place_order_times_;      // 每次 place_order 的本地纳秒时间戳
-                    std::vector<uint64_t> order_response_times_;   // ACCEPT/REJECT 的本地纳秒；与上配对算往返延迟
-                    std::weak_ptr<ploutus::i::sender_i> signal_server_;  // SUB_SYM/UNS_SYM；避免与 Ss 循环引用
+                    int count_;                                           // 已收 PUB_MKT tick 计数；每 interval_ tick 发一单
+                    int delay_;                                           // 收到 PUB_MKT 后模拟处理延迟（毫秒）；0 不 sleep
+                    int interval_;                                        // 发单间隔（tick 数）
+                    double ticksize_;                                     // 合约最小变动价位；定价 last±up_down_tick*ticksize
+                    int total_ticks_;                                     // 剩余可发单次数；减至 0 触发 stop_test
+                    int up_down_tick_;                                    // 相对 last 偏离 tick 数；正卖负买
+                    std::string contract_;                                // SUB_SYM 订阅的 trade_symbol
+                    std::vector<uint64_t> place_order_times_;             // 每次 place_order 的本地纳秒时间戳
+                    std::vector<uint64_t> order_response_times_;          // ACCEPT/REJECT 的本地纳秒；与上配对算往返延迟
+                    std::weak_ptr<ploutus::i::sender_i> signal_server_;   // SUB_SYM/UNS_SYM；避免与 Ss 循环引用
                     std::shared_ptr<ploutus::i::sender_i> trade_server_;  // 发 PLC_ORD；通常为 trade_server_t
             };
         }

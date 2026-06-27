@@ -15,7 +15,6 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
-
 ploutus_env.setup()
 
 from ploutus import conf, mkt, prc, log
@@ -42,17 +41,16 @@ def _ensure_tick():
 
 def main():
     log.reset("", log.INFO)
-
-    conf.add("signal", ploutus_env.config_path("signals.conf"))
-    conf.add("symbol", ploutus_env.config_path("symbol_list.conf"))
+    conf.add("risk",     ploutus_env.config_path("risk.conf"))
+    conf.add("signal",   ploutus_env.config_path("signals.conf"))
+    conf.add("symbol",   ploutus_env.config_path("symbol_list.conf"))
     conf.add("strategy", ploutus_env.config_path("strategy_info.conf"))
-    conf.add("risk", ploutus_env.config_path("risk.conf"))
 
     _ensure_tick()
 
-    print("Strategy   :", STRATEGY_NAME)
-    print("Trading day:", TRADING_DAY)
     print("Tick file  :", TICK_FILE)
+    print("Trading day:", TRADING_DAY)
+    print("Strategy   :", STRATEGY_NAME)
 
     td = mkt.TdRander(pass_rate=PASS_RATE)
     md = mkt.MdReplayer([TICK_FILE])

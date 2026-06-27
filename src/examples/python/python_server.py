@@ -1,3 +1,5 @@
+#!/usr/bin/env python2
+# -*- coding: utf-8 -*-
 from subprocess import Popen, PIPE
 from Queue import Queue, Empty
 from SocketServer import StreamRequestHandler, TCPServer

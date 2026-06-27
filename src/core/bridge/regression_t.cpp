@@ -60,6 +60,43 @@ class regression_t::ss_t: public i::sender_i
             name2signal_[name].value = value;
         }
 
+        void update_md(const market_data_t& pb_md)
+        {
+            const auto symbol = symbol_parser_t::get_symbol(pb_md.contract());
+            auto& md = name2md_[symbol];
+            md.contract = pb_md.contract();
+            md.volume = pb_md.volume();
+            md.turnover = pb_md.turnover();
+            md.lastprice = pb_md.lastprice();
+            md.openinterest = pb_md.openinterest();
+            md.bid[0].price = pb_md.bid(0).price();
+            md.bid[0].volume = pb_md.bid(0).volume();
+            md.ask[0].price = pb_md.ask(0).price();
+            md.ask[0].volume = pb_md.ask(0).volume();
+            md.timestamps.exchange = pb_md.timestamps().exchange();
+            md.timestamps.dataserver = pb_md.timestamps().dataserver();
+            if (pb_md.has_max_price())
+            {
+                md.max_price = pb_md.max_price();
+            }
+            if (pb_md.has_min_price())
+            {
+                md.min_price = pb_md.min_price();
+            }
+            if (pb_md.has_open_price())
+            {
+                md.open_price = pb_md.open_price();
+            }
+            if (pb_md.has_highest_price())
+            {
+                md.highest_price = pb_md.highest_price();
+            }
+            if (pb_md.has_lowest_price())
+            {
+                md.lowest_price = pb_md.lowest_price();
+            }
+        }
+
     private:
         void init(const std::string &name)
         {
@@ -117,7 +154,11 @@ void regression_t::feed(int type, const std::string& buffer)
 {
     if (type == msg_t::PUB_MKT)
     {
-        core_feed<market_data_t>(type, buffer);
+        market_data_t pb_md;
+        pb_md.ParseFromString(buffer);
+        ss_->update_md(pb_md);
+        core_->recv(msg_t{msg_t::PUB_SIG, nullptr});
+        core_->recv(msg_t{msg_t::PUB_MKT, nullptr});
     }
     else if (type == msg_t::PUB_SIG)
     {

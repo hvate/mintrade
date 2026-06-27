@@ -128,6 +128,10 @@ public:
             sig.time = 0;
             receptor->recv(msg_t{msg_t::ACK_SIG, &sig});
         }
+        else if (msg.type == msg_t::UNS_SYM || msg.type == msg_t::UNS_SIG)
+        {
+            // TOP/BAR unsubscribe after open; no-op for unit tests
+        }
         else
         {
             throw std::runtime_error("unexpected msg in regression_ss_fake_t");

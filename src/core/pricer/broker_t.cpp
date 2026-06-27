@@ -103,7 +103,7 @@ static inline int _to_position(const position_effect_t& pe, const side_t& s)
 void broker_t::recv(std::shared_ptr<ploutus::fix::message_i> rsp)
 {
     assert(rsp->msg_type() == msg_type_t::EXECUTION_REPORT);
-    const auto& rpt = static_cast<const execution_report_t &>(*rsp);
+    const auto& rpt = static_cast<const execution_report_t&>(*rsp);
     if (rpt.exec_type() == exec_type_t::REJECTED)
     {
         assert(rpt.ord_status() == ord_status_t::REJECTED);

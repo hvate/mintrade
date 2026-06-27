@@ -3,8 +3,8 @@
  * All rights reserved.
  */
 
-#ifndef __PLOUTUS_TIME_TIME_t__
-#define __PLOUTUS_TIME_TIME_t__
+#ifndef __PLOUTUS_TIME_TIME_T__
+#define __PLOUTUS_TIME_TIME_T__
 
 #include "duration_t.h"
 
@@ -17,7 +17,7 @@ namespace ploutus
         {
             public:
                 explicit time_t(const T& t)
-                : t_(t)
+                  : t_(t)
                 {
                 }
 

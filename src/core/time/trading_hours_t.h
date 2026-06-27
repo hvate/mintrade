@@ -6,9 +6,10 @@
 #ifndef __PLOUTUS_TIME_TRADING_HOURS_T__
 #define __PLOUTUS_TIME_TRADING_HOURS_T__
 
+#include "clock_range_t.h"
+
 #include <string>
 #include <vector>
-#include "clock_range_t.h"
 
 namespace ploutus
 {
@@ -20,7 +21,7 @@ namespace ploutus
                 trading_hours_t();
                 /**
                  * @param hours "HH:MM:SS-HH:MM:SS"
-                & @param force_flat_time "HH:MM:SS“
+                 * @param force_flat_time "HH:MM:SS"
                 */
                 void set_trading_hours(std::vector<std::string> trading_hours, const std::string& stime, const std::string& etime);
                 void set_trading_hours(std::vector<std::string> trading_hours, const std::string& stime, const std::string& etime, uint64_t force_flat_seconds);

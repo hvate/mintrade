@@ -16,8 +16,8 @@
  * 详见 msg_t.h（帧头枚举）、die.h（错误退出）、md_server_t / md_exchange_t。
  */
 
-#ifndef __ZMP_CHANNEL_T__
-#define __ZMP_CHANNEL_T__
+#ifndef __ZMQ_CHANNEL_T__
+#define __ZMQ_CHANNEL_T__
 
 #include "msg_t.h"
 #include <memory>

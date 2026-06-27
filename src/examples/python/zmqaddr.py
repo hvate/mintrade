@@ -1,3 +1,5 @@
+#!/usr/bin/env python2
+# -*- coding: utf-8 -*-
 PUB_ADDR = "ipc://zmq_pub"
 SVR_ADDR = "ipc://zmq_svr"
 

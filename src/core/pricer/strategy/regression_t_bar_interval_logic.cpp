@@ -18,10 +18,10 @@ using namespace ploutus::pricer::strategy;
 /** PUB_MKT：flat_time/STOPPED 处理 → 采样 → checkpoint 到期调用 checkpoint_logic。 */
 void regression_t::bar_interval_md_logic()
 {
+    auto& param = param_.data.bar_interval;
     auto position = order_handler_->get_position();
     uint64_t md_time = md_->timestamps.exchange;
     uint64_t local_time = md_->timestamps.dataserver;
-    auto & param = param_.data.bar_interval;
 
     if (stat_.trading_status == regression_stat_t::STOPPED)
     {
@@ -61,13 +61,14 @@ void regression_t::bar_interval_md_logic()
 
     if (stat_.time_status == regression_stat_t::TRADING_HOUR && std::isnan(param.market_px))
     {
-        param.market_px = (md_->bid[0].price + md_->ask[0].price)/2;
+        param.market_px = (md_->bid[0].price + md_->ask[0].price) / 2;
         PLOUTUS_LOGW("{} contract {} timestmap {} initialize market_px {}", LOG_, md_->contract, nano_to_string(md_time), param.market_px);
     }
     
-    auto & last_signal = param_.signal_param.last_signal;
-    auto & cmpl_signal = param_.signal_param.cmpl_signal;
+    auto& last_signal = param_.signal_param.last_signal;
+    auto& cmpl_signal = param_.signal_param.cmpl_signal;
     PLOUTUS_LOGD("{} md_timestamp {} signal_timestamp {}", LOG_, nano_to_string(md_time), nano_to_string(last_signal.lastupdate));
+
     update_cmpl_signal(md_time, local_time, last_signal, cmpl_signal, param_.signal_param.use_exch_time, LOG_);
     
     if (stat_.time_status == regression_stat_t::TRADING_HOUR)
@@ -83,7 +84,7 @@ void regression_t::bar_interval_md_logic()
     if (stat_.time_status == regression_stat_t::TRADING_HOUR && param.checkpoints[0] > 0L && nano_in_day(md_time) >= nano_in_day(param.checkpoints[0]))
     {
         bar_interval_checkpoint_logic();
-        for (uint64_t i=0; i<9; i++)
+        for (uint64_t i = 0; i < 9; i++)
         {
             param.checkpoints[i] = param.checkpoints[i+1];
         }
@@ -110,7 +111,8 @@ void regression_t::bar_interval_checkpoint_logic()
     double top_pos = NAN;
     double top_neg = NAN;
     double signal_value = 0.0;
-    double current_px = (md_->bid[0].price + md_->ask[0].price)/2;
+    double current_px = (md_->bid[0].price + md_->ask[0].price) / 2;
+
     if (param.standardized)
     {
         get_top_sample_std(sample_signals_, param.top_size, top_pos, top_neg, LOG_);
@@ -122,12 +124,12 @@ void regression_t::bar_interval_checkpoint_logic()
 
         if (std::abs(top_pos) > std::abs(top_neg) && std::abs(top_pos) > 2)
         {
-            signal_value = std::abs(top_pos)/std::abs(top_neg)-1;
+            signal_value = std::abs(top_pos) / std::abs(top_neg) - 1;
         }
 
         if (std::abs(top_neg) > std::abs(top_pos) && std::abs(top_neg) > 2)
         {
-            signal_value = -std::abs(top_neg)/std::abs(top_pos)+1;
+            signal_value = -std::abs(top_neg) / std::abs(top_pos) + 1;
         }
     }
     else
@@ -141,12 +143,12 @@ void regression_t::bar_interval_checkpoint_logic()
         
         if (std::abs(top_pos) > std::abs(top_neg))
         {
-            signal_value = std::abs(top_pos)/std::abs(top_neg)-1;
+            signal_value = std::abs(top_pos) / std::abs(top_neg) - 1;
         }
 
         if (std::abs(top_neg) > std::abs(top_pos))
         {
-            signal_value = -std::abs(top_neg)/std::abs(top_pos)+1;
+            signal_value = -std::abs(top_neg) / std::abs(top_pos) + 1;
         }
     }
 
@@ -156,8 +158,8 @@ void regression_t::bar_interval_checkpoint_logic()
     std::string action_type = "NOTHING";
     if (current_px > (param.market_px + symbol_.ticksize) && signal_value > -param.take)
     {
-        open_qty = (param.position>0 ? 0: stat_.size);
-        close_qty = (param.position<0 ? -param.position : 0);
+        open_qty = (param.position > 0 ? 0 : stat_.size);
+        close_qty = (param.position < 0 ? -param.position : 0);
         signal_type = "LONG";
         if (open_qty != 0 && close_qty == 0)
         {
@@ -168,7 +170,7 @@ void regression_t::bar_interval_checkpoint_logic()
             action_type = "REVERSE_LONG";
         }
     }
-    else if (current_px > param.market_px+symbol_.ticksize && signal_value <= -param.take && param.position > 0)
+    else if (current_px > param.market_px + symbol_.ticksize && signal_value <= -param.take && param.position > 0)
     {
         open_qty = 0;
         close_qty = -param.position;
@@ -211,10 +213,10 @@ void regression_t::bar_interval_checkpoint_logic()
         action_type = "FLAT_SHORT";
     }
 
-    PLOUTUS_LOGW("{} [bar_interval_logic] {} exch_time {} pos/neg {}/{} signal_val {} take {} prev_x {} current_px {} " 
-        "bid {}@{} ask {}@{} {} SIGNAL do {} open_qty {} close_qty {} prev_pos {}",
-        LOG_, symbol_.contract, nano_to_string(exch_time_), top_pos, top_neg, signal_value, param.take, param.market_px, 
-        current_px, bid_qty, bid, ask_qty, ask, signal_type, action_type, open_qty, close_qty, param.position);
+    PLOUTUS_LOGW("{} [bar_interval_logic] {} exch_time {} pos/neg {}/{} signal_val {} take {} "
+        "prev_x {} current_px {} bid {}@{} ask {}@{} {} SIGNAL do {} open_qty {} close_qty {} prev_pos {}",
+        LOG_, symbol_.contract, nano_to_string(exch_time_), top_pos, top_neg, signal_value, param.take, 
+        param.market_px, current_px, bid_qty, bid, ask_qty, ask, signal_type, action_type, open_qty, close_qty, param.position);
 
     if (close_qty != 0)
     {

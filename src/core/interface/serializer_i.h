@@ -13,60 +13,60 @@
 
 namespace ploutus
 {
-    	namespace i
-    	{
+    namespace i
+    {
         class serializable_i;
-        		class serializer_i
-        		{
+        class serializer_i
+        {
             public:
-            serializer_i & prepare();
-            template <typename V>
-            serializer_i & emit(const V & v)
-            {
-                do_emit(v);
-                return *this;
-            }
-            serializer_i & commit();
-            virtual ~serializer_i();
+                serializer_i& prepare();
+                template <typename V>
+                serializer_i& emit(const V& v)
+                {
+                    do_emit(v);
+                    return *this;
+                }
+                serializer_i& commit();
+                virtual ~serializer_i();
 
-            		private:
-            virtual void do_prepare();
-            virtual void do_emit(const int64_t &) = 0;
-            virtual void do_emit(const double &) = 0;
-            virtual void do_emit(const std::string &) = 0;
-            virtual void do_emit(const uint64_t &) = 0;
-            void do_emit(const serializable_i &);
-            virtual void do_commit();
+            private:
+                virtual void do_prepare();
+                virtual void do_commit();
+                void do_emit(const serializable_i&);
+                virtual void do_emit(const double&) = 0;
+                virtual void do_emit(const int64_t&) = 0;
+                virtual void do_emit(const uint64_t&) = 0;
+                virtual void do_emit(const std::string&) = 0;
         };
 
         class deserializer_i
         {
             public:
-            deserializer_i & refresh();
-            template <typename V>
-            deserializer_i & absorb(V & v)
-            {
-                if (!is_end())
+                deserializer_i& refresh();
+                template <typename V>
+                deserializer_i& absorb(V& v)
                 {
-                    do_absorb(v);
+                    if (!is_end())
+                    {
+                        do_absorb(v);
+                    }
+                    return *this;
                 }
-                return *this;
-            }
 
-            deserializer_i & finish();
-            virtual bool is_end();
-            virtual ~deserializer_i();
+                virtual bool is_end();
+                deserializer_i& finish();
+                virtual ~deserializer_i();
 
             private:
-            virtual void do_finish();
-            virtual void do_refresh();
-            virtual void do_absorb(int64_t &) = 0;
-            virtual void do_absorb(double &) = 0;
-            virtual void do_absorb(std::string &) = 0;
-            virtual void do_absorb(uint64_t &) = 0;
-            void do_absorb(serializable_i & v);
+                virtual void do_finish();
+                virtual void do_refresh();
+                void do_absorb(serializable_i& v);
+                virtual void do_absorb(double&) = 0;
+                virtual void do_absorb(int64_t&) = 0;
+                virtual void do_absorb(uint64_t&) = 0;
+                virtual void do_absorb(std::string&) = 0;
         };
-    	}
+    }
 }
 
 #endif

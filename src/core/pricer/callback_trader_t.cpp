@@ -60,16 +60,20 @@ void callback_trader_t::recv(const msg_t& msg)
             static_cast<const order_result_t*>(msg.buf)->SerializeToString(&data);
             break;
 
+        case msg_t::POS_STS:
+            static_cast<const query_position_t*>(msg.buf)->SerializeToString(&data);
+            break;
+
         case msg_t::DEPTH_STS:
             static_cast<const query_depth_result*>(msg.buf)->SerializeToString(&data);
             break;
 
-        case msg_t::INSTR_STS:
-            static_cast<const query_instrument_result*>(msg.buf)->SerializeToString(&data);
-            break;
-
         case msg_t::PLCORD_STS:
             static_cast<const query_placeorder_t*>(msg.buf)->SerializeToString(&data);
+            break;
+
+        case msg_t::INSTR_STS:
+            static_cast<const query_instrument_result*>(msg.buf)->SerializeToString(&data);
             break;
 
         case msg_t::COMIS_STS:
@@ -78,10 +82,6 @@ void callback_trader_t::recv(const msg_t& msg)
 
         case msg_t::CUSCAP_STS:
             static_cast<const query_customercapital_t*>(msg.buf)->SerializeToString(&data);
-            break;
-
-        case msg_t::POS_STS:
-            static_cast<const query_position_t*>(msg.buf)->SerializeToString(&data);
             break;
 
         default:

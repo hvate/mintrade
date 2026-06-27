@@ -34,11 +34,11 @@ void regression_t::init_volume_bar_param(const std::string& strategy, volume_bar
     {
         param.night_volume = strategy_parser_t::get_uint64_param(strategy, "night_volume");
     }
-    param.volume_thresh = strategy_parser_t::get_double_param(strategy, "volume_thresh");
     param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");
-    param.take_profit = strategy_parser_t::get_double_param(strategy, "take_profit");
-    param.flat_time = str2nano(strategy_parser_t::get_string_param(strategy, "flat_time"));
     param.max_trades = strategy_parser_t::get_uint64_param(strategy, "max_trades");
+    param.take_profit = strategy_parser_t::get_double_param(strategy, "take_profit");
+    param.volume_thresh = strategy_parser_t::get_double_param(strategy, "volume_thresh");
+    param.flat_time = str2nano(strategy_parser_t::get_string_param(strategy, "flat_time"));
     param.start_px = NAN;
     param.end_px = NAN;
     

@@ -9,6 +9,7 @@
 
 #include <math.h>
 #include <atomic>
+#include <map>
 #include <sstream>
 #include <unordered_map>
 
@@ -278,6 +279,26 @@ namespace
                  
             }
 
+            int ReqQryPosition(CX1FtdcQryPositionField *field)
+            {
+                return phost_->ReqQryPosition(field);
+            }
+
+            int ReqQryCustomerCapital(CX1FtdcQryCapitalField *field)
+            {
+                return phost_->ReqQryCustomerCapital(field);
+            }
+
+            int ReqQryExchangeInstrument(CX1FtdcQryExchangeInstrumentField *field)
+            {
+                return phost_->ReqQryExchangeInstrument(field);
+            }
+
+            int ReqQryOrderInfo(CX1FtdcQryOrderField *field)
+            {
+                return phost_->ReqQryOrderInfo(field);
+            }
+
         private:
             CX1FtdcTraderApi * phost_;
             CX1FtdcTraderSpi * spi_;
@@ -305,13 +326,293 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
    public:
       exchange_imp_t(const std::string & ip, const std::string & broker, const std::string & user, const std::string & password)
           : _imp_t(ip, broker, user, password, X1_PrivateFlow_Req_Resume, new td_api_t, false),
-            local_id_(1)
+            local_id_(1),
+            account_(user)
       {
       }
       using _imp_t::send;
       using _imp_t::run;
 
    private:
+      static int x1_query_request_id(int fallback, CX1FtdcRspErrorField *error_info)
+      {
+          if (error_info && error_info->RequestID != 0)
+          {
+              return error_info->RequestID;
+          }
+          return fallback;
+      }
+
+      static int x1_position_sign(TX1FtdcBuySellTypeType buy_sell)
+      {
+          return buy_sell == X1_FTDC_SPD_SELL ? -1 : 1;
+      }
+
+      static bool x1_order_done(TX1FtdcOrderAnswerStatusType status)
+      {
+          switch (status)
+          {
+              case X1_FTDC_SPD_IN_QUEUE:
+              case X1_FTDC_SPD_PARTIAL:
+              case X1_FTDC_SPD_IN_CANCELING:
+              case X1_FTDC_SPD_TRIGGERED:
+                  return false;
+              default:
+                  return true;
+          }
+      }
+
+      virtual void OnRspQryPosition(CX1FtdcRspPositionField *pPositionInfoRtn, CX1FtdcRspErrorField *pErrorInfo, bool bIsLast) override final
+      {
+          const int request_id = pPositionInfoRtn ? pPositionInfoRtn->RequestID : x1_query_request_id(-1, pErrorInfo);
+          auto position_data = find_pending_position(request_id);
+          if (!position_data)
+          {
+              PLOUTUS_LOGW("[X1TD] QryPosition unknown request_id={}", request_id);
+              if (bIsLast && pErrorInfo && pErrorInfo->ErrorID != 0)
+              {
+                  fail_query_rsp(request_id, pErrorInfo->ErrorID);
+              }
+              return;
+          }
+
+          if (pPositionInfoRtn && pPositionInfoRtn->PositionAmount != 0)
+          {
+              const int flag = x1_position_sign(pPositionInfoRtn->BuySellType);
+              auto p = position_data->add_info();
+              p->set_contract(pPositionInfoRtn->InstrumentID);
+              p->set_position(flag * pPositionInfoRtn->PositionAmount);
+              p->set_todayposition(flag * pPositionInfoRtn->TodayAmount);
+              p->set_ydposition(flag * pPositionInfoRtn->LastAmount);
+              p->set_positioncost(pPositionInfoRtn->PositionAvgPrice * pPositionInfoRtn->PositionAmount);
+              p->set_opencost(pPositionInfoRtn->OpenAvgPrice);
+              p->set_positionprofit(pPositionInfoRtn->ProfitLoss);
+              p->set_usemargin(pPositionInfoRtn->Margin);
+          }
+
+          if (!bIsLast)
+          {
+              return;
+          }
+
+          position_data = take_pending_position(request_id);
+          if (pErrorInfo && pErrorInfo->ErrorID != 0)
+          {
+              PLOUTUS_LOGW("[X1TD] QryPosition ErrorID={} {}", pErrorInfo->ErrorID, pErrorInfo->ErrorMsg);
+              fail_query_rsp(request_id, pErrorInfo->ErrorID);
+              return;
+          }
+
+          position_data->set_succeed(true);
+          std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+          q->type = query_result_impt_t::POSITION;
+          q->position = position_data;
+          q->id = std::to_string(request_id);
+          OnRtnQueryResult(q);
+      }
+
+      virtual void OnRspCustomerCapital(CX1FtdcRspCapitalField *pCapitalInfoRtn, CX1FtdcRspErrorField *pErrorInfo, bool bIsLast) override final
+      {
+          const int request_id = pCapitalInfoRtn ? pCapitalInfoRtn->RequestID : x1_query_request_id(-1, pErrorInfo);
+          auto customercapital_data = find_pending_customercapital(request_id);
+          if (!customercapital_data)
+          {
+              PLOUTUS_LOGW("[X1TD] QryCustomerCapital unknown request_id={}", request_id);
+              if (bIsLast && pErrorInfo && pErrorInfo->ErrorID != 0)
+              {
+                  fail_query_rsp(request_id, pErrorInfo->ErrorID);
+              }
+              return;
+          }
+
+          if (pCapitalInfoRtn)
+          {
+              auto data = customercapital_data->add_info();
+              data->set_availablecapital(pCapitalInfoRtn->Available);
+              data->set_frozoncapital(pCapitalInfoRtn->FrozenMargin);
+              data->set_frozonmargin(pCapitalInfoRtn->FrozenMargin);
+              data->set_marketvalue(pCapitalInfoRtn->Margin);
+          }
+
+          if (!bIsLast)
+          {
+              return;
+          }
+
+          customercapital_data = take_pending_customercapital(request_id);
+          if (pErrorInfo && pErrorInfo->ErrorID != 0)
+          {
+              PLOUTUS_LOGW("[X1TD] QryCustomerCapital ErrorID={} {}", pErrorInfo->ErrorID, pErrorInfo->ErrorMsg);
+              fail_query_rsp(request_id, pErrorInfo->ErrorID);
+              return;
+          }
+
+          customercapital_data->set_succeed(true);
+          std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+          q->type = query_result_impt_t::CUSTOMERCAPITAL;
+          q->customercapital = customercapital_data;
+          q->id = std::to_string(request_id);
+          OnRtnQueryResult(q);
+      }
+
+      virtual void OnRspQryExchangeInstrument(CX1FtdcRspExchangeInstrumentField *pInstrumentData, CX1FtdcRspErrorField *pErrorInfo, bool bIsLast) override final
+      {
+          const int request_id = pInstrumentData ? pInstrumentData->RequestID : x1_query_request_id(-1, pErrorInfo);
+          auto instr_data = find_pending_instr(request_id);
+          if (!instr_data)
+          {
+              PLOUTUS_LOGW("[X1TD] QryExchangeInstrument unknown request_id={}", request_id);
+              if (bIsLast && pErrorInfo && pErrorInfo->ErrorID != 0)
+              {
+                  fail_query_rsp(request_id, pErrorInfo->ErrorID);
+              }
+              return;
+          }
+
+          if (pInstrumentData && pInstrumentData->InstrumentID[0] != '\0')
+          {
+              auto data = instr_data->add_data();
+              data->set_contract(pInstrumentData->InstrumentID);
+              data->set_volumemultiple(pInstrumentData->ContractMultiplier);
+              data->set_pricetick(pInstrumentData->MinPriceFluctuation);
+          }
+
+          if (!bIsLast)
+          {
+              return;
+          }
+
+          instr_data = take_pending_instr(request_id);
+          if (pErrorInfo && pErrorInfo->ErrorID != 0)
+          {
+              PLOUTUS_LOGW("[X1TD] QryExchangeInstrument ErrorID={} {}", pErrorInfo->ErrorID, pErrorInfo->ErrorMsg);
+              fail_query_rsp(request_id, pErrorInfo->ErrorID);
+              return;
+          }
+
+          std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+          q->type = query_result_impt_t::INSTRU;
+          q->instru = instr_data;
+          q->id = std::to_string(request_id);
+          OnRtnQueryResult(q);
+      }
+
+      virtual void OnRspQryOrderInfo(CX1FtdcRspOrderField *pRtnOrderData, CX1FtdcRspErrorField *pErrorInfo, bool bIsLast) override final
+      {
+          const int request_id = pRtnOrderData ? pRtnOrderData->RequestID : x1_query_request_id(-1, pErrorInfo);
+          auto placeorder_data = find_pending_placeorder(request_id);
+          if (!placeorder_data)
+          {
+              PLOUTUS_LOGW("[X1TD] QryOrderInfo unknown request_id={}", request_id);
+              if (bIsLast && pErrorInfo && pErrorInfo->ErrorID != 0)
+              {
+                  fail_query_rsp(request_id, pErrorInfo->ErrorID);
+              }
+              return;
+          }
+
+          if (pRtnOrderData)
+          {
+              const int sign = x1_position_sign(pRtnOrderData->BuySellType);
+              auto data = placeorder_data->add_info();
+              data->set_contract(pRtnOrderData->InstrumentID);
+              data->set_target_px(pRtnOrderData->InsertPrice);
+              data->set_target_vo(sign * static_cast<int64_t>(pRtnOrderData->OrderAmount));
+              data->set_filled_volume(sign * static_cast<int64_t>(pRtnOrderData->MatchedAmount));
+              const int64_t remain = static_cast<int64_t>(pRtnOrderData->OrderAmount)
+                  - static_cast<int64_t>(pRtnOrderData->MatchedAmount)
+                  - static_cast<int64_t>(pRtnOrderData->CancelAmount);
+              data->set_remain_volume(sign * remain);
+              data->set_cancel_volume(sign * static_cast<int64_t>(pRtnOrderData->CancelAmount));
+              data->set_local_id(pRtnOrderData->LocalOrderID);
+              data->set_exchange_id(std::to_string(pRtnOrderData->X1OrderID));
+              data->set_done(x1_order_done(pRtnOrderData->OrderStatus));
+          }
+
+          if (!bIsLast)
+          {
+              return;
+          }
+
+          placeorder_data = take_pending_placeorder(request_id);
+          if (pErrorInfo && pErrorInfo->ErrorID != 0)
+          {
+              PLOUTUS_LOGW("[X1TD] QryOrderInfo ErrorID={} {}", pErrorInfo->ErrorID, pErrorInfo->ErrorMsg);
+              fail_query_rsp(request_id, pErrorInfo->ErrorID);
+              return;
+          }
+
+          std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+          q->type = query_result_impt_t::PLACEORDER;
+          q->placeorder = placeorder_data;
+          q->id = std::to_string(request_id);
+          OnRtnQueryResult(q);
+      }
+
+      virtual int do_query_action_with_id(query_order_t & query, td_api_t *api, int id) override final
+      {
+          if (query.kind() == query_order_t::POSITION)
+          {
+              put_pending_position(id, std::make_shared<query_position_t>());
+              CX1FtdcQryPositionField req{};
+              req.RequestID = id;
+              strcpy_s(req.AccountID, account_.c_str());
+              if (!query.contract().empty())
+              {
+                  strcpy_s(req.InstrumentID, query.contract().c_str());
+              }
+              req.InstrumentType = X1FTDC_INSTRUMENT_TYPE_COMM;
+              return api->ReqQryPosition(&req);
+          }
+          if (query.kind() == query_order_t::CUSTOMERCAPITAL)
+          {
+              put_pending_customercapital(id, std::make_shared<query_customercapital_t>());
+              CX1FtdcQryCapitalField req{};
+              req.RequestID = id;
+              strcpy_s(req.AccountID, account_.c_str());
+              return api->ReqQryCustomerCapital(&req);
+          }
+          if (query.kind() == query_order_t::INSTR)
+          {
+              put_pending_instr(id, std::make_shared<query_instrument_result>());
+              CX1FtdcQryExchangeInstrumentField req{};
+              req.RequestID = id;
+              strcpy_s(req.AccountID, account_.c_str());
+              req.InstrumentType = X1FTDC_INSTRUMENT_TYPE_COMM;
+              return api->ReqQryExchangeInstrument(&req);
+          }
+          if (query.kind() == query_order_t::PLACEORDER)
+          {
+              put_pending_placeorder(id, std::make_shared<query_placeorder_t>());
+              CX1FtdcQryOrderField req{};
+              req.RequestID = id;
+              strcpy_s(req.AccountID, account_.c_str());
+              req.InstrumentType = X1FTDC_INSTRUMENT_TYPE_COMM;
+              if (!query.contract().empty())
+              {
+                  strcpy_s(req.InstrumentID, query.contract().c_str());
+              }
+              return api->ReqQryOrderInfo(&req);
+          }
+          if (query.kind() == query_order_t::COMMISS)
+          {
+              PLOUTUS_LOGW("[X1TD] COMMISS query is not supported (X1 TraderApi has no commission-rate query)");
+              return -1;
+          }
+          if (query.kind() == query_order_t::DEPTH)
+          {
+              PLOUTUS_LOGW("[X1TD] DEPTH query is not supported on Td; use mkt.Md.XSPEED / XSPEED_L2");
+              return -1;
+          }
+          PLOUTUS_LOGW("[X1TD] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
+          return -1;
+      }
+
+      virtual void clear_pending_query_context(int request_id) override
+      {
+          erase_pending_query(request_id);
+      }
+
       static std::string _to_hexstr(uint64_t num)
       {
           std::stringstream stream;
@@ -442,6 +743,127 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
       std::unordered_map<long, std::string> id_contract;
       std::mutex mutex_;
       std::atomic<long> local_id_;
+      std::string account_;
+
+      std::map<int, std::shared_ptr<query_position_t>> pending_position_;
+      std::map<int, std::shared_ptr<query_placeorder_t>> pending_placeorder_;
+      std::map<int, std::shared_ptr<query_instrument_result>> pending_instr_;
+      std::map<int, std::shared_ptr<query_customercapital_t>> pending_customercapital_;
+
+      void erase_pending_query(int id)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          pending_position_.erase(id);
+          pending_placeorder_.erase(id);
+          pending_instr_.erase(id);
+          pending_customercapital_.erase(id);
+      }
+
+      void put_pending_position(int id, std::shared_ptr<query_position_t> buf)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          pending_position_[id] = std::move(buf);
+      }
+
+      void put_pending_placeorder(int id, std::shared_ptr<query_placeorder_t> buf)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          pending_placeorder_[id] = std::move(buf);
+      }
+
+      void put_pending_instr(int id, std::shared_ptr<query_instrument_result> buf)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          pending_instr_[id] = std::move(buf);
+      }
+
+      void put_pending_customercapital(int id, std::shared_ptr<query_customercapital_t> buf)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          pending_customercapital_[id] = std::move(buf);
+      }
+
+      std::shared_ptr<query_position_t> find_pending_position(int id)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          auto it = pending_position_.find(id);
+          return it == pending_position_.end() ? nullptr : it->second;
+      }
+
+      std::shared_ptr<query_placeorder_t> find_pending_placeorder(int id)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          auto it = pending_placeorder_.find(id);
+          return it == pending_placeorder_.end() ? nullptr : it->second;
+      }
+
+      std::shared_ptr<query_instrument_result> find_pending_instr(int id)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          auto it = pending_instr_.find(id);
+          return it == pending_instr_.end() ? nullptr : it->second;
+      }
+
+      std::shared_ptr<query_customercapital_t> find_pending_customercapital(int id)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          auto it = pending_customercapital_.find(id);
+          return it == pending_customercapital_.end() ? nullptr : it->second;
+      }
+
+      std::shared_ptr<query_position_t> take_pending_position(int id)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          auto it = pending_position_.find(id);
+          if (it == pending_position_.end())
+          {
+              return nullptr;
+          }
+          auto buf = it->second;
+          pending_position_.erase(it);
+          return buf;
+      }
+
+      std::shared_ptr<query_placeorder_t> take_pending_placeorder(int id)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          auto it = pending_placeorder_.find(id);
+          if (it == pending_placeorder_.end())
+          {
+              return nullptr;
+          }
+          auto buf = it->second;
+          pending_placeorder_.erase(it);
+          return buf;
+      }
+
+      std::shared_ptr<query_instrument_result> take_pending_instr(int id)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          auto it = pending_instr_.find(id);
+          if (it == pending_instr_.end())
+          {
+              return nullptr;
+          }
+          auto buf = it->second;
+          pending_instr_.erase(it);
+          return buf;
+      }
+
+      std::shared_ptr<query_customercapital_t> take_pending_customercapital(int id)
+      {
+          std::unique_lock<std::mutex> lock(query_mutex_);
+          auto it = pending_customercapital_.find(id);
+          if (it == pending_customercapital_.end())
+          {
+              return nullptr;
+          }
+          auto buf = it->second;
+          pending_customercapital_.erase(it);
+          return buf;
+      }
+
+      std::mutex query_mutex_;
 };
 
 void x1td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)

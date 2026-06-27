@@ -75,9 +75,9 @@
 |------|------|-------------------|---------|---------|----|----|----------|------------|-------------|----------------|
 | **ctp** | 期货 | `CTP` | 0 | 0 | ✅ | ✅ | L5 | Pos·Cap·Comm·Depth·Instr·Ord | `test_ctp.py`；C++: `demo_ctp_live` (`--connect`) | ON |
 | **ustp** | 期货 | `USTP` | 1 | 1 | ✅ | ✅ | L5 | Pos | `ustp.py`；C++: `demo_ustp_md_dump` | ON |
-| **dfitc** | 期货 | `DFITC` | 2, 3 | 2 (X1) | ✅×2 | ✅ | L5 / L2 五档 | — | `dfitc.py`（XSPEED）；C++: `demo_dfitc_md_dump`；L2: `demo_md_l2_dump` (`dfitc_l2`) | ON（需三套 SDK） |
+| **dfitc** | 期货 | `DFITC` | 2, 3 | 2 (X1) | ✅×2 | ✅ | L5 / L2 五档 | Pos·Cap·Instr·Ord | `dfitc.py`（XSPEED）；C++: `demo_dfitc_md_dump`；L2: `demo_md_l2_dump` (`dfitc_l2`) | ON（需三套 SDK） |
 | **rem** | 期货+证券 | `REM` | 4 | 3 | ✅ | ✅ | L5 | Pos·Cap·Comm·Instr·Ord | Py: `rem.py`, `rem_md_depth.py`, `rem_trade.py`；C++: `demo_rem_md_dump`, `demo_rem_td_query` | ON |
-| **xtp** | 证券 | `XTP` | 5 | 4 | ✅ | ✅ | L5 | — | `xtp.py`, `xtp_trade.py`；C++: `demo_xtp_md_dump` | ON |
+| **xtp** | 证券 | `XTP` | 5 | 4 | ✅ | ✅ | L5 | Pos·Cap·Ord | `xtp.py`, `xtp_trade.py`；C++: `demo_xtp_md_dump` | ON |
 | **oes** | 证券 · L2 专用 | `OES` | 6 | — | ✅ | — | **L2pb** | — | `oes.py`；C++: `demo_oes_md_dump` / `demo_md_l2_dump` (`oes`) | ON |
 | **sipui** | 证券 · L2 专用 | `SIPUI` | 7 | — | ✅ | — | **L2pb** | — | `sipui.py`；C++: `demo_md_l2_dump` (`sipui`) | ON |
 | **remd** | 证券 · L2 专用 | `REMD` | 8 | — | ✅ | — | **L2pb** | — | `remd.py`；C++: `demo_md_l2_dump` (`remd`) | ON |
@@ -120,9 +120,9 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 |-----------|------------|:--------:|:--------:|:-----------:|:----------:|:----------:|:--------:|------|
 | **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；见 `ctp/td_exchange_t.cpp` |
 | **USTP** | `USTP` (1) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 Pos；可按 `contract` 过滤 |
-| **DFITC X1** | `X1TD` (2) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 厂商 API 有 Qry，适配器未接 |
+| **DFITC X1** | `X1TD` (2) | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | Comm/Depth 无 X1 API；Comm 见 REM/CTP |
 | **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `DEPTH` 不支持（用 `Md.REM`）；未实现 kind 返回 -1 并打 WARN |
-| **XTP** | `XTP` (4) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 未实现 `do_query_*` |
+| **XTP** | `XTP` (4) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | Comm/Instr/Depth 无 Td API（Instr 用 `Md.XTP` QueryAllTickers；Depth 用 Md 订阅） |
 | **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交 |
 
 **示例脚本**（需可用 TD + 账号）：[`query_position_real.py`](../src/examples/python/query_position_real.py)（Pos）、[`query_contract.py`](../src/examples/python/query_contract.py)（Comm）、[`get_position_config.py`](../src/examples/python/get_position_config.py)（Comm + Pos）。**REM 专用**：C++ [`demo_rem_td_query`](../src/examples/cpp/demo_rem_td_query.cpp)（Pos·Instr·Comm 落盘/打印；`PLOUTUS_BUILD_REM=ON`）；Python [`rem_trade.py`](../src/examples/python/rem_trade.py) 为 Md+Td 报单示例（非 query）。调用链、流控与 `nullptr` 行为见 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。

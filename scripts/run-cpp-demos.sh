@@ -5,7 +5,7 @@
 #   bash scripts/run-cpp-demos.sh [group]
 #   PLOUTUS_CPP_DEMO_GROUP=core bash scripts/run-cpp-demos.sh
 #
-# Groups (24 offline demos + optional middleware / CTP when built):
+# Groups (25 offline demos + optional middleware / CTP when built):
 #   core      — all replay-safe demos (default; no CTP / RabbitMQ / ZMQ)
 #   backtest  — quick smoke: 3 factor / regression demos only
 #   replay    — generate / verify / dump tick & market_update
@@ -24,8 +24,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "${ROOT}"
 
-export PLOUTUS_CONFIG_DIR="${PLOUTUS_CONFIG_DIR:-${ROOT}/src/examples/python}"
-export PLOUTUS_REPLAY_DIR="${PLOUTUS_REPLAY_DIR:-${PLOUTUS_CONFIG_DIR}/replayed_futures}"
+export PLOUTUS_CONFIG_DIR="${PLOUTUS_CONFIG_DIR:-${ROOT}/config}"
+export PLOUTUS_REPLAY_DIR="${PLOUTUS_REPLAY_DIR:-${ROOT}/src/examples/python/replayed_futures}"
 export PLOUTUS_TRADING_DAY="${PLOUTUS_TRADING_DAY:-20161111}"
 export PLOUTUS_CONTRACT="${PLOUTUS_CONTRACT:-rb1705}"
 
@@ -73,6 +73,7 @@ DEMO_pricer=(
     demo_td_console_orders
     demo_regression_construct
     demo_pricer_order_handler
+    demo_place_order
     demo_strategy_dry_run
 )
 
@@ -98,6 +99,7 @@ DEMO_core=(
     demo_td_console_orders
     demo_regression_construct
     demo_pricer_order_handler
+    demo_place_order
     demo_strategy_dry_run
     demo_historical_tick_replay
     demo_market_update_backtest
@@ -109,7 +111,7 @@ usage() {
 Usage: bash scripts/run-cpp-demos.sh [group]
 
 Groups:
-  core        all 24 offline demos (default)
+  core        all 25 offline demos (default)
   backtest    3 factor / regression demos (quick smoke)
   replay      tick / market_update generate & dump
   signal      Signal Server + conf browse
@@ -129,7 +131,7 @@ EOF
 list_groups() {
     echo "Groups and demos (offline total: ${#DEMO_core[@]}):"
     for g in backtest replay signal query bridge pricer core; do
-        local -n arr="DEMO_${g}"
+        eval "local arr=(\"\${DEMO_${g}[@]}\")"
         echo ""
         echo "  ${g} (${#arr[@]}):"
         printf '    %s\n' "${arr[@]}"
@@ -192,11 +194,12 @@ run_demo() {
     fi
     echo ""
     echo ">>> ${name}"
-    (cd "${ROOT}" && "${DEMO_DIR}/${name}")
+    (cd "${ROOT}" && bash scripts/run-ploutus.sh "${DEMO_DIR}/${name}")
 }
 
 run_demo_list() {
-    local -n demos="$1"
+    local demos_var="$1"
+    eval "local demos=(\"\${${demos_var}[@]}\")"
     local need_mu=0
     for d in "${demos[@]}"; do
         case "${d}" in

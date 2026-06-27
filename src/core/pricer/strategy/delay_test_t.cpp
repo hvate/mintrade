@@ -26,7 +26,7 @@ using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::unsubscription_t;
 using ploutus::protobuf::subscription_result_t;
 
-static const char * const _LOG = "[delay_test_t]";
+static const char* const _LOG = "[delay_test_t]";
 
 /** 解析 ticksize；|up_down_tick|<10 时重置为 ±10 并打 WARN。 */
 delay_test_t::delay_test_t(std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server, std::string symbol, int delay, int interval, int total_ticks, int up_down_tick)
@@ -42,7 +42,7 @@ delay_test_t::delay_test_t(std::shared_ptr<sender_i> trade_server, std::shared_p
 {
     if (std::abs(up_down_tick_) < 10)
     {
-        up_down_tick_ = (up_down_tick>0 ? 10 : -10);
+        up_down_tick_ = (up_down_tick > 0 ? 10 : -10);
         PLOUTUS_LOGW("{} reset up_down_tick {}", _LOG, up_down_tick_);
     }
     
@@ -96,19 +96,18 @@ void delay_test_t::stop_test()
         return;
     }
 
-    int num_orders = int(order_response_times_.size());
-    
     double total = 0;
     double total_sq = 0;
     double max_delay = 0;
     double current_delay;
     double min_delay = 999999999;
+    int num_orders = int(order_response_times_.size());
 
     for (int i = 0; i < num_orders; i++)
     {
         current_delay = double(order_response_times_[i] - place_order_times_[i]);
-        max_delay = double(max_delay>current_delay ? max_delay:current_delay);
-        min_delay = double(min_delay<current_delay ? min_delay:current_delay);
+        max_delay = double(max_delay > current_delay ? max_delay:current_delay);
+        min_delay = double(min_delay < current_delay ? min_delay:current_delay);
         total += current_delay;
         total_sq += current_delay*current_delay;
         PLOUTUS_LOGD("i {} 1 {} 2 {} cur {} max {} min {} total {}", i, order_response_times_[i], place_order_times_[i], current_delay, max_delay, min_delay, total);
@@ -124,7 +123,7 @@ void delay_test_t::recv(const msg_t& msg)
 {
     if (msg.type == msg_t::ACK_MKT)
     {
-        const subscription_result_t ack_mkt = *static_cast<const subscription_result_t *>(msg.buf);
+        const subscription_result_t ack_mkt = *static_cast<const subscription_result_t*>(msg.buf);
         if (ack_mkt.is_accept())
         {
             PLOUTUS_LOGI("{} subscribe market data {} successfully", _LOG, ack_mkt.name());
@@ -137,35 +136,17 @@ void delay_test_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::PUB_MKT)
     {
-        const market_data_t md = *static_cast<const market_data_t *>(msg.buf);
+        const market_data_t md = *static_cast<const market_data_t*>(msg.buf);
         auto time_exchange = calendar_time_t::from_nano_since_epoch(md.timestamps().exchange());
         double target_price = md.lastprice() + up_down_tick_*ticksize_;
-        PLOUTUS_LOGD(
-                "{} "
-                "[marketdata]"
-                "timestamp_exchange: {} "
-                "lastprice: {} "
-                "volume: {} "
-                "bidprice1: {} "
-                "bidvolume1: {} "
-                "askprice1: {} "
-                "askvolume1: {} "
-                "max_price: {} "
-                "min_price: {} "
-                "target_price: {}"
-                "side: {}",
-                _LOG,
-                std::string(time_exchange),
-                md.lastprice(),
-                md.volume(),
-                md.bid(0).price(),
-                md.bid(0).volume(),
-                md.ask(0).price(),
-                md.ask(0).volume(),
-                md.has_max_price() ? md.max_price():0.0,
-                md.has_min_price() ? md.min_price():0.0,
-                target_price,
-                up_down_tick_ > 0 ? "SELL" : "BUY");
+
+        PLOUTUS_LOGD("{} [marketdata]timestamp_exchange: {} lastprice: {} "
+            "volume: {} bidprice1: {} bidvolume1: {} askprice1: {} "
+            "askvolume1: {} max_price: {} min_price: {} target_price: {} side: {}",
+            _LOG, std::string(time_exchange), md.lastprice(), md.volume(), md.bid(0).price(),
+            md.bid(0).volume(), md.ask(0).price(), md.ask(0).volume(), md.has_max_price() ? md.max_price() : 0.0,
+            md.has_min_price() ? md.min_price() : 0.0, target_price, up_down_tick_ > 0 ? "SELL" : "BUY");
+
         // 模拟策略在收到行情后的处理延迟（毫秒）
         if (delay_ > 0)
         {
@@ -210,16 +191,16 @@ void delay_test_t::place_order(double price)
     auto new_order = std::shared_ptr<place_order_t> (new place_order_t);
     uint64_t now = calendar_time_t::local_time().nano_since_epoch();
     new_order->set_timestamp(now);
-    new_order->set_contract(contract_);
     new_order->set_price(price);
     new_order->set_volume(volume);
+    new_order->set_contract(contract_);
     new_order->set_time_condition(place_order_t::IOC);
+
     msg_t msg = {msg_t::PLC_ORD, &(*new_order)};
 
     place_order_times_.push_back(now);
     PLOUTUS_LOGD("{} update place_order_times {}", _LOG, now);
-    PLOUTUS_LOGD("{} [place_order] contract {} side {} targetPrice {} tragetQty {}",
-        _LOG, contract_, volume > 0 ? "BUY":"SELL", std::to_string(price), std::to_string(volume));
+    PLOUTUS_LOGD("{} [place_order] contract {} side {} targetPrice {} tragetQty {}", _LOG, contract_, volume > 0 ? "BUY":"SELL", std::to_string(price), std::to_string(volume));
     trade_server_->send(msg, shared_from_this());
 }
 
@@ -234,9 +215,9 @@ void delay_test_t::order_update(const order_result_t order_result)
         PLOUTUS_LOGC("{} delay {}us", _LOG, double(order_response_times_.back()-place_order_times_.back())/1000);
     }
     
+    std::string side = "";
     std::string type = "type:";
     std::string symbol = "symbol:" + order_result.contract();
-    std::string side = "";
     if (order_result.has_volume())
     {
         side =  order_result.volume() > 0 ? "side:BUY" : "side:SELL";
@@ -247,6 +228,7 @@ void delay_test_t::order_update(const order_result_t order_result)
     {
         filledprice = "filledPrice:" + std::to_string(order_result.price());
     }
+
     std::string targetprice  = "";
     if (order_result.has_price())
     {

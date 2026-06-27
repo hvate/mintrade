@@ -385,6 +385,7 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
     }
 
     assert(pricer_type != "");
+    setup_order_chain();
     init_trade_symbol(strategy_name, symbol_);
     stat_.size = strategy_parser_t::get_uint64_param(strategy_name, "size");
     init_risk(strategy_name, risk_, symbol_, stat_.size);

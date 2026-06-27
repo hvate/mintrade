@@ -190,7 +190,6 @@ void bridge_marketdata_t::add_strategy(const std::string& strategy)
 
 uint64_t bridge_marketdata_t::run()
 {
-    uint64_t count = 0;
     std::string contract;
     std::vector<std::shared_ptr<ploutus::i::receptor_i>> receptors;
 
@@ -221,7 +220,6 @@ uint64_t bridge_marketdata_t::run()
     for (auto s : strats_)
     {
         s->show_pnl();
-        count += s->get_count();
     }
-    return count;
+    return get_lastupdate();
 }

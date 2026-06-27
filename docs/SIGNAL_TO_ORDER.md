@@ -1,7 +1,7 @@
 # 因子如何变成下单指令
 
 > **权威范围**：ploutus **策略执行层**如何把 Signal Server 算出的因子组合成交易决策，以及**下单价格**、**手数**从何而来。以默认示例 `regression.smoke`（`NEXT_TICK_MR`）为主；全链路阶段划分见 [E2E_PIPELINE.md](E2E_PIPELINE.md)。  
-> **前置阅读**：因子怎么算见 [signal/README.md](../src/core/signal/README.md)；`pricer_type` 列表见 [pricer/strategy/README.md](../src/core/pricer/strategy/README.md)。
+> **前置阅读**：因子怎么算见 [signal/README.md](../src/core/signal/README.md)；**全部 `pricer_type`** 见 [PRICER_TYPE.md](PRICER_TYPE.md)；实现文件索引见 [pricer/strategy/README.md](../src/core/pricer/strategy/README.md)。
 
 ---
 
@@ -42,7 +42,7 @@ flowchart LR
     Td -->|"ORD_STS"| OH
 ```
 
-下面以 `regression.smoke`（`NEXT_TICK_MR`）为主说明。示例配置见 [`strategy_info.conf`](../src/examples/python/strategy_info.conf)。
+下面以 `regression.smoke`（`NEXT_TICK_MR`）为主说明。其它 `pricer_type` 的路由与决策差异见 [PRICER_TYPE.md](PRICER_TYPE.md)。示例配置见 [`strategy_info.conf`](../src/examples/python/strategy_info.conf)。
 
 ---
 
@@ -76,7 +76,7 @@ flowchart LR
 
 代码入口：`regression_t::recv`（[`regression_t.cpp`](../src/core/pricer/strategy/regression_t.cpp)）。
 
-**要点**：因子在 `PUB_SIG` 更新，下单决策在下一个 `PUB_MKT` 做（「下一 tick 均值回归」的含义）。
+**要点**：因子在 `PUB_SIG` 更新，下单决策在下一个 `PUB_MKT` 做（「下一 tick 均值回归」的含义）。其它 `pricer_type` 可能在同 tick、checkpoint 或 bar 收束时决策，见 [PRICER_TYPE.md](PRICER_TYPE.md)。
 
 ### 1.3 `take_md_logic` → `prepare_take_order`（NEXT_TICK_MR）
 
@@ -121,37 +121,76 @@ tgt_px = signal_value × ticksize + signal.mid_px
 | 有多头且 `tgt_px < sell_low_take_px` | **平多**（卖出当前持仓） |
 | 有空头且 `tgt_px > buy_low_take_px` | **平空**（买入回补） |
 
-**`NEXT_TICK_MR_BIG_SIG`**：在上面基础上还要参考 `bigsig`（大信号方向），开仓更严、平仓更宽。
-
-**`BAR_INTERVAL`（简述）**：走 [`regression_t_bar_interval_logic.cpp`](../src/core/pricer/strategy/regression_t_bar_interval_logic.cpp)，按 K 线时间间隔/checkpoint 交易，通常配合 `losswin_handler` 做挂单止盈止损，逻辑和 `NEXT_TICK_MR` 的「tick 抢单」不同。全链路阶段 2 的 K 线说明见 [E2E_PIPELINE.md §阶段 2](E2E_PIPELINE.md#阶段-2k-线策略侧非-signal-server)。
+**`NEXT_TICK_MR_BIG_SIG`**：在上面基础上还要参考 `bigsig`（大信号方向），开仓更严、平仓更宽。详见 [PRICER_TYPE.md §3.3](PRICER_TYPE.md#33-next_tick_mr_big_sig)。
 
 ### 1.4 bigsig（大信号，可选）
 
 `regression.smoke` 配置了固定阈值：`big_sig_pos=1.0`，`big_sig_neg=-1.0`。  
-当 `signal_value` 超过阈值时，记录一次「大信号」方向，供 `NEXT_TICK_MR_BIG_SIG` 模式过滤假信号。
+当 `signal_value` 超过阈值时，记录一次「大信号」方向，供 `NEXT_TICK_MR_BIG_SIG` 等模式过滤或触发。使用 bigsig 的类型见 [PRICER_TYPE.md](PRICER_TYPE.md)。
 
 ---
 
 ## 2. 下单价格怎么定
 
-**决策阶段只比较 `tgt_px` 和阈值，不直接当下单价。** 真正发单价格在 `order_handler_t`（[`order_handler_t.cpp`](../src/core/pricer/strategy/order_handler_t.cpp)），由 **`exec_mode`** 决定：
+**决策阶段只比较 `tgt_px` 和阈值，不直接当下单价。** 真正发单价格在 `order_handler_t`（[`order_handler_t.cpp`](../src/core/pricer/strategy/order_handler_t.cpp)），由 **`exec_mode`**（[`strategy_info.conf`](../src/examples/python/strategy_info.conf) 字段，枚举见 [`regression_stat_t.h`](../src/core/pricer/strategy/regression_stat_t.h)）决定。
 
-| exec_mode | 行为 | 价格来源 |
-|-----------|------|---------|
-| **`LIMIT`**（smart limit） | 吃单式限价 IOC | 买：卖一 + 2×tick；卖：买一 - 2×tick |
-| **`AG_LIMIT`** | 激进限价 IOC | 买：卖一（量大则 +1 tick）；卖：买一（量大则 -1 tick） |
-| **`MARKET`** | 市价 IOC | 同上 +2 tick，确保成交 |
-| **`GFD_LIMIT`** | 挂单直到成交或取消 | 买：买一价；卖：卖一价 |
+### 2.1 策略执行模式，不是柜台「订单类型」菜单
 
-`regression.smoke` 默认 **`GFD_LIMIT`**：在己方盘口挂单（买挂买一、卖挂卖一），属于 **make（挂单）**；前三种 IOC 属于 **take（吃单）**。
+`exec_mode` 是 **ploutus 策略层** 的发单方式，控制 `regression_t::take_trading_logic`（[`regression_t_take_logic.cpp`](../src/core/pricer/strategy/regression_t_take_logic.cpp)）调用 `order_handler_t` 的哪条分支。**四种模式最终都走 `place_limit_order()`**，区别在 **`time_condition`（IOC / GFD）** 和 **定价规则**，并非交易所原生「市价单 / 限价单」菜单名称。
 
-相关参数都在 `strategy_info.conf`（字段说明见 [CONFIG.md](CONFIG.md)）：
+路由关系：
+
+| exec_mode | order_handler 方法 | time_condition |
+|-----------|---------------------|----------------|
+| `LIMIT` | `smart_limit_order` | IOC |
+| `AG_LIMIT` | `aggressive_limit_order` | IOC |
+| `MARKET` | `smart_market_order` | IOC |
+| `GFD_LIMIT` | `gfd_limit_order` | GFD |
+
+### 2.2 四种 exec_mode 对比
+
+| exec_mode | 时效 | 风格 | 定价（买 / 卖） | 说明 |
+|-----------|------|------|-----------------|------|
+| **`LIMIT`** | IOC | take（吃单） | 卖一 + 2 tick / 买一 − 2 tick | `_pick_price()` 穿透价，未成交部分当 tick 结束撤掉 |
+| **`AG_LIMIT`** | IOC | take（吃单） | 卖一 / 买一（见下） | 贴对手价；量大时再多穿 1 tick |
+| **`MARKET`** | IOC | take（吃单） | 卖一 + 2 tick / 买一 − 2 tick | **与 `LIMIT` 共用 `_pick_price()`**，并非交易所原生市价单 |
+| **`GFD_LIMIT`** | GFD | make（挂单） | 买一 / 卖一 | 被动挂单直至成交或撤单 |
+
+**定价细节（代码）**：
+
+- **`LIMIT` / `MARKET`**：共用 `_pick_price()`——买 `ask[0] + 2×ticksize`，卖 `bid[0] − 2×ticksize`（注释：IOC 限价穿透价）。两者仅日志 tag 不同（`smart_limit_order` vs `smart_market_order`），**当前实现价格完全一致**。
+- **`AG_LIMIT`**：默认买 `ask[0]`、卖 `bid[0]`；当 `abs(volume)` 大于对手档量 **或** 大于启发式 `(av×av)/bv`（买）/ `(bv×bv)/av`（卖）时，买价 +1 tick、卖价 −1 tick，便于大单穿透。
+- **`GFD_LIMIT`**：买挂 `bid[0]`，卖挂 `ask[0]`，在己方盘口排队。
+
+### 2.3 与 take 决策的交互差异
+
+除定价外，`exec_mode` 还影响 **`take_md_logic` 是否在挂单未了结时继续算信号**（[`regression_t_take_logic.cpp`](../src/core/pricer/strategy/regression_t_take_logic.cpp)）：
+
+| exec_mode | `theo_position ≠ 0` 时 | 换向 / 平仓 |
+|-----------|------------------------|-------------|
+| `LIMIT` / `AG_LIMIT` / `MARKET` | **跳过** take 逻辑，等 IOC 回报结束 | IOC 当 tick 内了结，`theo_position` 应很快归零 |
+| `GFD_LIMIT` | **继续** take 逻辑，允许场上有未成交挂单 | `prepare_take_order` 输出 `cancel ≠ 0`（方向与 `theo_position` 相反）时，`take_trading_logic` 先 **`cancel_all_orders()`** 再挂新单 |
+
+`theo_position` 由 `position_monitor_t` 维护（见 §3.3）：发单即计入预期持仓，成交/撤单后修正。
+
+### 2.4 怎么选 exec_mode（简要）
+
+| 场景 | 建议 |
+|------|------|
+| 示例 / 低冲击、愿意排队 | **`GFD_LIMIT`**（`regression.smoke` 默认） |
+| 信号触发后要尽快成交、可接受略穿价 | **`LIMIT`** 或 **`MARKET`**（二者现价相同，任选其一） |
+| 贴对手价吃单、大单需多穿 1 tick | **`AG_LIMIT`** |
+| 需要交易所原生市价单语义 | **当前代码不支持**；`MARKET` 仍是 IOC 限价 |
+
+相关参数都在 `strategy_info.conf`（字段说明见 [CONFIG.md § strategy_info.conf](CONFIG.md#strategy_infoconf)）：
 
 - `take` / `low_take`：开仓/平仓信号阈值（tick）
-- `exec_mode`：发单方式
+- `exec_mode`：上述四种之一（`GFD_LIMIT`、`LIMIT`、`AG_LIMIT`、`MARKET`）
 - `soft_alert` / `hard_alert`：接近涨跌停时暂停交易（× ticksize 换算成价格距离）
 
 **中间价、ticksize、bid/ask** 来自实时行情 `market_data_t`；`get_mid_px` 定义在 [`utils.h`](../src/core/pricer/strategy/utils.h)。
+
+> **注意**：`exec_mode` 主要作用于 **take 系**（`NEXT_TICK_MR`、`SAME_TICK_TAKER` 等）的 `take_trading_logic`。SWING、TOP、BAR_*、VOLUME_* 等类型在各自 `*_logic.cpp` 中直接调用 `smart_market_order` / `place_limit_order` / `losswin_handler`，见 [PRICER_TYPE.md](PRICER_TYPE.md) 各节。
 
 ---
 
@@ -280,11 +319,12 @@ volume = 1 - 0 = 1 手
 | **全链路阶段 1–7** | [E2E_PIPELINE.md](E2E_PIPELINE.md) |
 | **因子计算与 PUB_SIG** | [signal/README.md](../src/core/signal/README.md) |
 | **因子学习问答（可选）** | [SIGNAL_LEARNING.md](SIGNAL_LEARNING.md) |
-| **pricer_type 完整列表** | [pricer/strategy/README.md](../src/core/pricer/strategy/README.md) |
+| **全部 pricer_type 决策与配置** | [PRICER_TYPE.md](PRICER_TYPE.md) |
+| **pricer_type 实现文件索引** | [pricer/strategy/README.md](../src/core/pricer/strategy/README.md) |
 | **四类 JSON 配置** | [CONFIG.md](CONFIG.md) |
 | **Trade Server、拒单** | [TRADE_SERVER.md](TRADE_SERVER.md) |
 | **通信模型** | [SENDER_RECEPTOR.md](SENDER_RECEPTOR.md) |
 | **smoke 单测** | [tests/README.md](../tests/README.md)（`[regression]` 标签） |
 | **文档总索引** | [docs/README.md](README.md) |
 
-**建议阅读顺序**：[E2E_PIPELINE.md](E2E_PIPELINE.md) → **本文** → [pricer/strategy/README.md](../src/core/pricer/strategy/README.md) → [TRADE_SERVER.md](TRADE_SERVER.md)。
+**建议阅读顺序**：[E2E_PIPELINE.md](E2E_PIPELINE.md) → **本文（smoke 示例 + exec_mode）** → [PRICER_TYPE.md](PRICER_TYPE.md) → [TRADE_SERVER.md](TRADE_SERVER.md).

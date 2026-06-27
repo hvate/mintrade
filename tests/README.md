@@ -2,7 +2,7 @@
 
 > **本文件是单元测试的权威说明**（`build-ut`、`ploutus_ut`、Catch2 标签、目录布局、regression/bridge fixture）。根 [README.md](../README.md) 与 [scripts/README.md](../scripts/README.md) 仅保留摘要；构建命令见 scripts/README。
 
-Catch2 v1.x（默认 pin **1.12.2**）单元测试，可执行目标 **`ut`**，CTest 注册名 **`ploutus_ut`**（标签 `unit`）。
+Catch2 v1.x（默认 pin **1.12.2**）单元测试，可执行目标 **`ut`**，CTest 注册名 **`ploutus_ut`**（标签 `unit`）。Catch2 语法与入门教程见 [docs/CATCH2.md](../docs/CATCH2.md)。
 
 ---
 
@@ -42,7 +42,8 @@ cd build && ctest --output-on-failure -R ploutus_ut
 ./ut "[regression]"          # 8：策略 regression_t（4）+ bridge regression_t（4）
 ./ut "[bridge]"              # 4：bridge::regression_t
 ./ut "[trade_server]"        # trade_server_t（mkt.Ts）
-./ut "[smoke]"               # regression + bridge 冒烟子集
+./ut "[smoke]"               # regression + bridge + delay_test 冒烟子集
+./ut "[delay_test]"          # delay_test_t 延迟探针冒烟（2 例）
 ./ut "[regression][risk]"    # Ts 零 max_size 拒单链
 ./ut "[adapter][ctp]"         # CTP 深度 tick 映射（需 CTP SDK 已编入）
 ./ut "[adapter][rem]"         # REM EES tick 映射（需 REM SDK 已编入）
@@ -66,7 +67,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`position_manager_test.cpp`、`self_trader_test.cpp`、`td_fake.*` | TD 抽象、`trade_server_t`、持仓、自成交 |
 | `md/` | `md_test.cpp`、`md_fake.*` | 行情适配与 fake |
 | `signal/` | `ss_test.cpp`、`bv_test.cpp` | Signal Server、BV 因子 |
-| `strategy/` | `order_handler_test.cpp`、`losswin_handler_test.cpp`、`position_monitor_test.cpp`、`regression_smoke_test.cpp`、`regression_fixture.h`、`td_fake.*` | 策略执行层、`regression_t` 冒烟 |
+| `strategy/` | `order_handler_test.cpp`、`losswin_handler_test.cpp`、`position_monitor_test.cpp`、`regression_smoke_test.cpp`、`delay_test_smoke_test.cpp`、`regression_fixture.h`、`td_fake.*` | 策略执行层、`regression_t` / `delay_test_t` 冒烟 |
 | `bridge/` | `bridge_regression_smoke_test.cpp` | `bridge::regression_t` 回测包装 |
 | `utils/` | `*_parser_test.cpp` | `symbol` / `signal` / `strategy` / `risk` JSON 解析 |
 | `middleware/` | `amqp/*`、`zmq/*`（条件编入） | 仅当对应 `amqp_svr` / `zmq_svr` 目标存在时链接 |
@@ -82,6 +83,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | 标签 | 典型文件 | 说明 |
 |------|----------|------|
 | `[regression]` `[smoke]` | `strategy/regression_smoke_test.cpp` | 策略层 `regression_t` |
+| `[delay_test]` `[smoke]` | `strategy/delay_test_smoke_test.cpp` | 联调工具 `delay_test_t` |
 | `[regression][risk]` | 同上 | `init_conf_zero_risk` + Ts 拒单 |
 | `[bridge]` `[regression]` | `bridge/bridge_regression_smoke_test.cpp` | 回测 bridge 包装 |
 | `[trade_server]` | `trade/trade_server_test.cpp` | `trade_server_t` |
@@ -113,13 +115,17 @@ cd build && ctest --output-on-failure -R ploutus_ut
 
 策略冒烟辅助函数（`regression_smoke_test.cpp`）：`drive_take_tick` 先 `PUB_SIG` 再 `PUB_MKT`（**md 时间戳须晚于 signal**，以便 `update_cmpl_signal` 复制组合信号），触发 `NEXT_TICK_MR` 下单路径。
 
-### `strategy/regression_smoke_test.cpp`（4 例）
+### `strategy/regression_smoke_test.cpp`（10 例）
 
 | 用例 | 标签 | 验证要点 |
 |------|------|----------|
 | `regression_t smoke construct` | `[regression][smoke]` | `new_strategy("regression.smoke", …)`；合约 `rb1705`；初始 PnL≈0、未 stop |
 | `regression_t symbol params from conf` | `[regression][smoke]` | `symbol_parser` ticksize/multiplier/contract 与 fake conf 一致 |
 | `regression_t start and strong signal can place order` | `[regression][smoke]` | `start()` + 强信号 tick → `fake_td_t` 收到 `place_order`，`volume > 0` |
+| `regression_t stop cancels pending GFD for NEXT_TICK_MR` | `[regression][stop]` | `stop()` 后 fake TD 收到撤单 |
+| `regression_t stop skips cancel for BAR_INTERVAL` | `[regression][stop]` | `stop()` 后 **无** 撤单 |
+| `regression_t stop skips cancel for NEXT_TICK_TOP` | `[regression][stop]` | 同 BAR，`NEXT_TICK_TOP` 不撤 pending GFD |
+| `regression_t SAME_TICK_TAKER …`（3 例） | `[regression][same_tick]` | 同 tick 下单 / md 晚于 signal 不下 / FILLED 回报 |
 | `regression_t trade_server zero max_size rejects order` | `[regression][risk]` | `init_conf_zero_risk()` + `trade_server_t` → 驱动 tick 后 **无** 下单入队 |
 
 ```bash
@@ -133,10 +139,21 @@ cd build-ut/ploutus && ./ut "[regression]"
 | `bridge regression_t smoke construct` | `[bridge][regression][smoke]` | 构造、`pnl`、`is_stop`、`spit()` 初始为空 |
 | `bridge regression_t feed tick and signal without crash` | `[bridge][regression][smoke]` | 序列化 `PUB_MKT` / `PUB_SIG` `feed`，不崩溃 |
 | `bridge regression_t ord sts feed` | `[bridge][regression][smoke]` | `ORD_STS`（FILLED）`feed` |
-| `bridge regression_t strong signal may emit place order` | `[bridge][regression]` | 强信号 + 双 tick `feed`；`spit()` 可能为空（md/信号链未完备时仅保证不 stop） |
+| `bridge regression_t strong signal may emit place order` | `[bridge][regression]` | 强信号 + 双 tick `feed`；`spit()` 解析 `place_order_t`（`rb1705`、`volume>0`、`price≈bid`） |
 
 ```bash
 cd build-ut/ploutus && ./ut "[bridge]"
+```
+
+### `strategy/delay_test_smoke_test.cpp`（2 例）
+
+| 用例 | 标签 | 验证要点 |
+|------|------|----------|
+| `delay_test_t smoke construct` | `[delay_test][smoke]` | `new_delay_tester` + `subscribe_symbol` → Ss 回 `ACK_MKT`，不崩溃 |
+| `delay_test_t pub mkt places ioc order` | `[delay_test][smoke]` | `PUB_MKT` 驱动 IOC 卖单（`volume=-1`、`contract=rb1705`、`price=last+10*ticksize`）；`total_ticks_` 耗尽后再 tick 触发 `stop_test`，无二次下单 |
+
+```bash
+cd build-ut/ploutus && ./ut "[delay_test]"
 ```
 
 ---
@@ -207,6 +224,7 @@ cd build-ut/ploutus && ./ut "[trade_server]"
 
 ## 相关文档
 
+- [docs/CATCH2.md](../docs/CATCH2.md) — Catch2 学习指南（语法、fixture、学习路径）
 - [docs/README.md](../docs/README.md) — `docs/` 分类索引
 - [CONTRIBUTING.md](../docs/CONTRIBUTING.md) — 贡献者测试流程
 - [LEARNING.md](../docs/LEARNING.md) Phase 8 — 何时为新适配器补单测

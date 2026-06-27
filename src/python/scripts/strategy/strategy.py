@@ -2,10 +2,11 @@
 2026 Hvate
 All rights reserved.
 '''
-from ploutus import *
-from config import *
-from listener import *
-from trading_hours import *
+
+from ploutus import log
+from listener import MarketListener, OrderListener
+from trading_hours import nano2str
+
 import numpy as np
 from enum import Enum
 
@@ -47,8 +48,7 @@ class Strategy(object):
         pass
     
     def on_ack_market(self, ack):
-        log.info(self.log + "subscribe contract " + ack.name + \
-                 " successfully" if ack.is_accept else " failed")
+        log.info(self.log + "subscribe contract " + ack.name + " successfully" if ack.is_accept else " failed")
         self.mkt_ready = ack.is_accept
         self.update_trading_status()
     
@@ -71,24 +71,24 @@ class Strategy(object):
 
     def update_trading_status(self):
         old_stat = self.trading_status
-        if self.trading_status==TradingStat.INIT:
+        if self.trading_status == TradingStat.INIT:
             if self.param_ready and self.mkt_ready:
-                self.trading_status=TradingStat.READY
+                self.trading_status = TradingStat.READY
 
-        if self.trading_status==TradingStat.READY:
+        if self.trading_status == TradingStat.READY:
             if self.started:
                 self.trading_status=TradingStat.TRADING
 
-        if self.trading_status==TradingStat.TRADING:
+        if self.trading_status == TradingStat.TRADING:
             if not self.started:
-                self.trading_status=TradingStat.STOPPED
+                self.trading_status = TradingStat.STOPPED
 
-        if self.trading_status==TradingStat.STOPPED:
+        if self.trading_status == TradingStat.STOPPED:
             if self.started:
-                self.trading_status=TradingStat.TRADING
+                self.trading_status = TradingStat.TRADING
                 
-        if (old_stat!=self.trading_status):
-            log.warn(self.log+"[update_trading_status] "+str(old_stat)+"->"+str(self.trading_status))
+        if (old_stat != self.trading_status):
+            log.warn(self.log + "[update_trading_status] " + str(old_stat) + "->" + str(self.trading_status))
     
     def update_time_status(self, market_data):
         md_time = market_data.timestamps.exchange
@@ -100,24 +100,22 @@ class Strategy(object):
         else:
             self.time_status = TimeStat.AFTER_CLOSE
                 
-        if (old_stat!=self.time_status):
-            log.warn(self.log+"[update_time_status] timestamp "+ \
-                     nano2str(md_time) + " " + \
-                     str(old_stat)+"->"+str(self.time_status))
+        if (old_stat != self.time_status):
+            log.warn(self.log + "[update_time_status] timestamp " + nano2str(md_time) + " " + str(old_stat) + "->" + str(self.time_status))
 
     def update_mkt_status(self, market_data):
-        if self.time_status!=TimeStat.TRADING_HOUR:
+        if self.time_status != TimeStat.TRADING_HOUR:
             return
         old_stat = self.mkt_status
-        valid_md = (market_data.bid[0].price>0 and \
-                    market_data.bid[0].volume>0 and \
-                    market_data.ask[0].price>0 and \
-                    market_data.ask[0].volume>0)
-        mid_px = (market_data.bid[0].price+market_data.ask[0].price)/2
-        hard_alert = (mid_px > market_data.max_price - self.config.hard_alert*self.config.symbol.ticksize or \
-                      mid_px < market_data.min_price + self.config.hard_alert*self.config.symbol.ticksize)
-        soft_alert = (mid_px > market_data.max_price - self.config.soft_alert*self.config.symbol.ticksize or \
-                      mid_px < market_data.min_price + self.config.soft_alert*self.config.symbol.ticksize)
+        valid_md = (market_data.bid[0].price > 0 and \
+                    market_data.bid[0].volume > 0 and \
+                    market_data.ask[0].price > 0 and \
+                    market_data.ask[0].volume > 0)
+        mid_px = (market_data.bid[0].price + market_data.ask[0].price) / 2
+        hard_alert = (mid_px > market_data.max_price - self.config.hard_alert * self.config.symbol.ticksize or \
+                      mid_px < market_data.min_price + self.config.hard_alert * self.config.symbol.ticksize)
+        soft_alert = (mid_px > market_data.max_price - self.config.soft_alert * self.config.symbol.ticksize or \
+                      mid_px < market_data.min_price + self.config.soft_alert * self.config.symbol.ticksize)
 
         if not valid_md:
             self.mkt_status = MarketStat.HIT_LIMIT
@@ -127,10 +125,9 @@ class Strategy(object):
             self.mkt_status = MarketStat.SOFT_ALERT
         else:
             self.mkt_status = MarketStat.NORMAL
-        if (old_stat!=self.mkt_status):
-            log.warn(self.log+"[update_mkt_status] "+str(old_stat)+"->"+str(self.mkt_status))
+        if (old_stat != self.mkt_status):
+            log.warn(self.log + "[update_mkt_status] " + str(old_stat) + "->" + str(self.mkt_status))
                      
-    
     def start(self):
         self.started = True
         self.update_trading_status()

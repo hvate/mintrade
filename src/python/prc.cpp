@@ -13,7 +13,6 @@
 #include "ploutus/pricer/strategy/delay_test_t.h"
 #include "ploutus/pricer/strategy/model_dumper_t.h"
 #include "ploutus/pricer/strategy/signal_dumper_t.h"
-#include "ploutus/pricer/strategy/test_place_order_t.h"
 
 using namespace ploutus::i;
 using namespace ploutus::pricer;
@@ -26,7 +25,6 @@ using ploutus::pricer::strategy::regression_t;
 using ploutus::pricer::strategy::delay_test_t;
 using ploutus::pricer::strategy::model_dumper_t;
 using ploutus::pricer::strategy::signal_dumper_t;
-using ploutus::pricer::strategy::test_place_order_t;
 
 extern "C"
 {
@@ -300,19 +298,6 @@ extern "C"
 
         auto tester = std::dynamic_pointer_cast<delay_test_t>(*(static_cast<std::shared_ptr<receptor_i> *>(strat)));
         tester->subscribe_symbol(symbol);
-        return strat;
-    }
-
-    C_MOD_API void * new_test_place_order(void * ts, void * ss, const char * strategy_name)
-    {
-        assert(ts);
-        auto t_server = *(static_cast<std::shared_ptr<sender_i> *>(ts));
-        auto s_server = *(static_cast<std::shared_ptr<sender_i> *>(ss));
-        auto strat = new std::shared_ptr<receptor_i>;
-        *strat = test_place_order_t::new_test_place_order(t_server, s_server);
-
-        auto strategy = std::dynamic_pointer_cast<test_place_order_t>(*(static_cast<std::shared_ptr<receptor_i> *>(strat)));
-        strategy->init(strategy_name);
         return strat;
     }
 

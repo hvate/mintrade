@@ -29,6 +29,7 @@ set(_ploutus_cpp_demos
     demo_regression_construct
     demo_pricer_order_handler
     demo_strategy_dry_run
+    demo_place_order
 )
 
 foreach(_demo IN LISTS _ploutus_cpp_demos)

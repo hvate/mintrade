@@ -36,8 +36,8 @@ set(_ploutus_cpp_srcs
     pricer/callback_trader_t.cpp
     pricer/tick_t.cpp
     pricer/strategy/regression_t.cpp
-    pricer/strategy/test_place_order_t.cpp
     pricer/strategy/delay_test_t.cpp
+    pricer/strategy/test_place_order_t.cpp
     pricer/strategy/signal_dumper_t.cpp
     pricer/strategy/model_dumper_t.cpp
     pricer/strategy/position_monitor_t.cpp

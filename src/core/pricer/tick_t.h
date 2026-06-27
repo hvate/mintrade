@@ -40,10 +40,10 @@ namespace ploutus
                 virtual entry_ptr_t new_entry() const override;
         };
 
-        class oitick_t: public db::entry_i
+        class oitick_t : public db::entry_i
         {
             public:
-                oitick_t(const time::calendar_time_t & time = time::calendar_time_t(), const double& price = 0, const uint64_t& volume = 0, const double& bid_price = 0, const uint64_t& bid_volume = 0, const double& ask_price = 0, const uint64_t& ask_volume = 0, const uint64_t& open_interest = 0);
+                oitick_t(const time::calendar_time_t& time = time::calendar_time_t(), const double& price = 0, const uint64_t& volume = 0, const double& bid_price = 0, const uint64_t& bid_volume = 0, const double& ask_price = 0, const uint64_t& ask_volume = 0, const uint64_t& open_interest = 0);
                 oitick_t(const oitick_t&) = default;
                 oitick_t& operator = (const oitick_t&) = default;
                 friend bool operator == (const oitick_t& t1, const oitick_t& t2);

@@ -175,6 +175,31 @@ namespace fake
                         "rb_tv_TYPE_5s": 0.3
                     }
                 },
+                "regression.stop.top": {
+                    "pricer_type": "NEXT_TICK_TOP",
+                    "trade_symbol": "rb",
+                    "size": 1,
+                    "max_loss": 3000.0,
+                    "unrealized_max_loss": 1000.0,
+                    "freeze_seconds": 300,
+                    "take": 0.8,
+                    "model_type": "delta",
+                    "stime": "09:00:00",
+                    "etime": "15:00:00",
+                    "trading_hours": ["09:00-10:15", "10:15-10:30", "13:30-15:00"],
+                    "exec_mode": "GFD_LIMIT",
+                    "adjust": [0],
+                    "stop_loss": 5,
+                    "take_profit": 10,
+                    "top_size": 3,
+                    "sample_stime": "09:30:00",
+                    "sample_etime": "09:30:10",
+                    "flat_time": "15:00:00",
+                    "signals": {
+                        "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5,
+                        "rb_tv_TYPE_5s": 0.3
+                    }
+                },
                 "regression.stop.bar": {
                     "pricer_type": "BAR_INTERVAL",
                     "trade_symbol": "rb",
@@ -183,14 +208,15 @@ namespace fake
                     "unrealized_max_loss": 1000.0,
                     "freeze_seconds": 300,
                     "take": 0.8,
+                    "model_type": "delta",
                     "stime": "09:00:00",
                     "etime": "15:00:00",
                     "trading_hours": ["09:00-10:15", "10:15-10:30", "13:30-15:00"],
                     "exec_mode": "GFD_LIMIT",
-                    "adjust": [0, 1, 2, 3, 4],
+                    "adjust": [0],
                     "stop_loss": 5,
                     "take_profit": 10,
-                    "top_size": 3,
+                    "top_size": 1,
                     "checkpoints": ["09:30:15"],
                     "flat_time": "15:00:00",
                     "signals": {

@@ -1,10 +1,12 @@
+#!/usr/bin/env python2
+# -*- coding: utf-8 -*-
 import sys
 import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
-from ploutus import *
+from ploutus import mkt, db, prc, log
 
 # make sure you have all parameters right.
 md = mkt.Md(

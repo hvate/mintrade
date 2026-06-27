@@ -54,9 +54,9 @@ public:
 
     virtual int do_authenticate() override
     {
-        PLOUTUS_LOGI("{} Authentication starting", _TDLOG);
+        PLOUTUS_LOGI("Authentication starting");
         static const char *version = phost_->GetApiVersion();
-        PLOUTUS_LOGI("{} CTP API version: {}", _TDLOG, version);
+        PLOUTUS_LOGI("CTP API version: {}", version);
 
         CThostFtdcReqAuthenticateField field;
         memset(&field, 0, sizeof(field));
@@ -65,39 +65,34 @@ public:
         strcpy_s(field.UserProductInfo, "YYKJTRADER");
         strcpy_s(field.AppID, appid_.c_str());
         strcpy_s(field.AuthCode, authcode_.c_str());
-        PLOUTUS_LOGI("{} Authentication started", _TDLOG);
+        PLOUTUS_LOGI("Authentication started");
         return phost_->ReqAuthenticate(&field, 10000);
     }
 
     void OnRspAuthenticate(CThostFtdcRspAuthenticateField* pRspAuthenticateField, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
     {
-        PLOUTUS_LOGI("{} OnRspAuthenticate", _TDLOG);
+        PLOUTUS_LOGI("OnRspAuthenticate");
         if (pRspInfo != NULL && pRspInfo->ErrorID == 0)
         {
-            PLOUTUS_LOGI("{} Authentication succeed", _TDLOG);
+            PLOUTUS_LOGI("Authentication succeed");
             set_loginreq_field(login_);
             phost_->ReqUserLogin(&login_, next_request_id());
         }
         else
         {
-            PLOUTUS_LOGE("{} Authentication failed, ErrorID={}, ErrMsg={}",
-                _TDLOG,
-                pRspInfo ? pRspInfo->ErrorID : -1,
-                pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
+            PLOUTUS_LOGE("Authentication failed, ErrorID={}", pRspInfo ? pRspInfo->ErrorID : -1);
             complete_login_attempt(false);
         }
     }
 
     virtual void OnFrontDisconnected(int nReason) override final
     {
-        PLOUTUS_LOGW("{} CTP Server disconnected - login (broker & user): {} & {} - reason: {}",
-            _TDLOG, login_.BrokerID, login_.UserID, nReason);
+        PLOUTUS_LOGW("CTP Server disconnected - login (broker & user): {} & {} - reason: {}", login_.BrokerID, login_.UserID, nReason);
     }
 
     virtual void OnHeartBeatWarning(int nTimeLapse) override final
     {
-        PLOUTUS_LOGW("{} CTP heartbeat out of time - login (broker & user): {} & {} - TimeLapse: {}",
-            _TDLOG, login_.BrokerID, login_.UserID, nTimeLapse);
+        PLOUTUS_LOGW("CTP heartbeat out of time - login (broker & user): {} & {} - TimeLapse: {}", login_.BrokerID, login_.UserID, nTimeLapse);
     }
 
     virtual void OnRspError(CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast) override final
@@ -114,13 +109,15 @@ public:
 
     virtual void OnRspQryDepthMarketData(CThostFtdcDepthMarketDataField* pDepthMarketData, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast) override final
     {
-        PLOUTUS_LOGD("[CTP]OnRspQryDepthMarketData back");
+        PLOUTUS_LOGD("OnRspQryDepthMarketData back");
         auto depth_data = find_pending_depth(nRequestID);
         if (!depth_data)
         {
-            PLOUTUS_LOGW("[CTP] QryDepthMarketData unknown request_id={}", nRequestID);
+            PLOUTUS_LOGW("QryDepthMarketData unknown request_id={}", nRequestID);
             if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
+            {
                 fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+            }
             return;
         }
         if(pDepthMarketData)
@@ -251,6 +248,7 @@ public:
                 fail_query_rsp(nRequestID, pRspInfo->ErrorID);
             return;
         }
+
         if(pInv && !(pInv->YdPosition == 0 && pInv->TodayPosition == 0 && pInv->Position == 0))
         {
             int flag = 1;
@@ -357,9 +355,12 @@ public:
         {
             PLOUTUS_LOGW("[CTP] QryOrder unknown request_id={}", nRequestID);
             if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
+            {
                 fail_query_rsp(nRequestID, pRspInfo->ErrorID);
+            }
             return;
         }
+
         if(pOrder)
         {
             PLOUTUS_LOGD("CThostFtdcOrderField:Contract {} OrderSysId {} OrderStatus {} OrderSubmitStatus " 
@@ -426,6 +427,7 @@ private:
             strcpy_s(order.InstrumentID, query.contract().c_str());
             return api->ReqQryDepthMarketData(&order, id);
         }
+
         if(query.kind() == query_order_t::INSTR)
         {
             put_pending_instr(id, std::make_shared<query_instrument_result>());
@@ -436,6 +438,7 @@ private:
             strcpy_s(order.ProductID, "");
             return api->ReqQryInstrument(&order, id);
         }
+
         if(query.kind() == query_order_t::COMMISS)
         {
             auto buf = std::make_shared<query_commission_result>();
@@ -447,6 +450,7 @@ private:
             strcpy_s(order.InstrumentID, query.contract().c_str());
             return api->ReqQryInstrumentCommissionRate(&order, id);
         }
+
         if(query.kind() == query_order_t::POSITION)
         {
             put_pending_position(id, std::make_shared<query_position_t>());
@@ -456,6 +460,7 @@ private:
             strcpy_s(order.BrokerID, broker_.c_str());
             return api->ReqQryInvestorPosition(&order, id);
         }
+
         if(query.kind() == query_order_t::CUSTOMERCAPITAL)
         {
             put_pending_customercapital(id, std::make_shared<query_customercapital_t>());
@@ -465,6 +470,7 @@ private:
             strcpy_s(order.BrokerID, broker_.c_str());
             return api->ReqQryTradingAccount(&order, id);
         }
+
         if(query.kind() == query_order_t::PLACEORDER)
         {
             put_pending_placeorder(id, std::make_shared<query_placeorder_t>());
@@ -588,76 +594,29 @@ private:
             result.set_remain_volume(0);
         }
         */
-        PLOUTUS_LOGD(
-                "Receive place_order response:"
-                "CThostFtdcRspInfoField("
-                "{} {} {} {} {} {} {} {} {} {}" 
-                "{} {} {} {} {} {} {} {} {} {}" 
-                "{} {} {}) " 
-                "& CThostFtdcRspInfoField(ErrorID={}).",
-                order.BrokerID,
-                order.InvestorID,
-                order.InstrumentID,
-                order.OrderRef,
-                order.UserID,
-                order.OrderPriceType,
-                order.Direction,
-                order.CombOffsetFlag[0],
-                order.CombHedgeFlag[0],
-                order.LimitPrice,
-                order.VolumeTotalOriginal,
-                order.TimeCondition,
-                order.GTDDate,
-                order.VolumeCondition,
-                order.MinVolume,
-                order.ContingentCondition,
-                order.StopPrice,
-                order.ForceCloseReason,
-                order.IsAutoSuspend,
-                order.BusinessUnit,
-                order.RequestID,
-                order.UserForceClose,
-                order.IsSwapOrder,
-                resp.ErrorID);
+        PLOUTUS_LOGD("Receive place_order response: CThostFtdcRspInfoField({} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}" 
+            "{} {} {}) & CThostFtdcRspInfoField(ErrorID={}).",
+            order.BrokerID, order.InvestorID, order.InstrumentID, order.OrderRef, order.UserID, order.OrderPriceType, order.Direction, 
+            order.CombOffsetFlag[0], order.CombHedgeFlag[0], order.LimitPrice, order.VolumeTotalOriginal, order.TimeCondition, 
+            order.GTDDate, order.VolumeCondition, order.MinVolume, order.ContingentCondition, order.StopPrice, order.ForceCloseReason, 
+            order.IsAutoSuspend, order.BusinessUnit, order.RequestID, order.UserForceClose, order.IsSwapOrder, resp.ErrorID);
         return true;
     }
 
     virtual bool do_td2proto_result(const CThostFtdcTradeField& trade, order_result_t& result) override final
     {
-        PLOUTUS_LOGD(
-                "Receive trade_result response:"
-                "CThostFtdcTradeField("
-                "{} {} {} {} {} {} {} {} {} {}" 
-                "{} {} {} {} {} {} {} {} {} {}" 
-                "{} {}) ",
-                trade.ExchangeID,
-                trade.TradeID,
-                trade.Direction,
-                trade.OrderSysID,
-                trade.ParticipantID,
-                trade.ClientID,
-                trade.TradingRole,
-                trade.ExchangeInstID,
-                trade.OffsetFlag,
-                trade.HedgeFlag,
-                trade.Price,
-                trade.Volume,
-                trade.TradeDate,
-                trade.TradeTime,
-                trade.TradeType,
-                trade.PriceSource,
-                trade.TraderID,
-                trade.OrderLocalID,
-                trade.ClearingPartID,
-                trade.BusinessUnit,
-                trade.SequenceNo,
-                trade.TradeSource);
+        PLOUTUS_LOGD("Receive trade_result response: CThostFtdcTradeField({} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}) ",
+            trade.ExchangeID, trade.TradeID, trade.Direction, trade.OrderSysID, trade.ParticipantID, trade.ClientID, trade.TradingRole,
+            trade.ExchangeInstID, trade.OffsetFlag, trade.HedgeFlag, trade.Price, trade.Volume, trade.TradeDate, trade.TradeTime, trade.TradeType,
+            trade.PriceSource, trade.TraderID, trade.OrderLocalID, trade.ClearingPartID, trade.BusinessUnit, trade.SequenceNo, trade.TradeSource);
+
         int64_t current = trade.Direction == THOST_FTDC_D_Buy ? trade.Volume : -trade.Volume;
-        result.set_price(trade.Price);
         result.set_volume(current);
-        result.set_filled_volume(result.filled_volume()+current);
-        result.set_remain_volume(result.remain_volume()-current);
+        result.set_price(trade.Price);
         result.set_status(order_result_t::PARTIAL);
+        result.set_filled_volume(result.filled_volume() + current);
+        result.set_remain_volume(result.remain_volume() - current);
+
         if(result.remain_volume() != 0)
         {
             return true;

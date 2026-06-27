@@ -1,4 +1,5 @@
-
+#!/usr/bin/env python2
+# -*- coding: utf-8 -*-
 import os
 import sys
 import time
@@ -6,7 +7,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
-from ploutus import *
+from ploutus import mkt, db, prc
 
 md = mkt.AmqMd(
       host="localhost",

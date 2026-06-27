@@ -12,7 +12,6 @@
 #include "utils.h"
 #include "regression_t.h"
 
-
 using namespace ploutus::pricer::strategy;
 using ploutus::time::nano_to_string;
 using ploutus::protobuf::place_order_t;
@@ -20,17 +19,13 @@ using ploutus::protobuf::place_order_t;
 /** PUB_MKT：校验通过后 detach 异步 fast_trading_logic（不阻塞 md 线程）。 */
 void regression_t::fast_md_logic()
 {
-    auto position = order_handler_->get_position();
     uint64_t md_time = md_->timestamps.exchange;
+    auto position = order_handler_->get_position();
     //conditions that we don't do any trades
     if (stat_.trading_status != regression_stat_t::TRADING || stat_.time_status != regression_stat_t::TRADING_HOUR || stat_.mkt_status != regression_stat_t::NORMAL)
     {
-        PLOUTUS_LOGD("{} contract {} timestamp {} "
-                          "skip trade logic trade {} mkt {} time {}",
-                          LOG_, md_->contract, nano_to_string(md_time),
-                          int(stat_.trading_status),
-                          int(stat_.mkt_status),
-                          int(stat_.time_status));
+        PLOUTUS_LOGD("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}",
+            LOG_, md_->contract, nano_to_string(md_time), int(stat_.trading_status), int(stat_.mkt_status), int(stat_.time_status));
 
         if (stat_.trading_status == regression_stat_t::STOPPED && position.current_position == 0 && position.theo_position == 0)
         {
@@ -51,6 +46,7 @@ void regression_t::fast_md_logic()
         PLOUTUS_LOGE("{} contract {} timestamp {} skip trade logic due to theo pos {} last_order_time {}", LOG_, md_->contract, nano_to_string(md_time), position.theo_position, nano_to_string(order_handler_->get_last_order_time()));
         return;
     }
+
     if (exch_time_ <= order_handler_->get_last_order_time())
     {
         PLOUTUS_LOGE("{} contract {} timestamp {} skip trade logic due to last_order_time {} ", LOG_, md_->contract, nano_to_string(md_time), nano_to_string(order_handler_->get_last_order_time()));
@@ -93,8 +89,8 @@ void regression_t::fast_trading_logic(std::string LOG_, regression_stat_t stat_,
     double cover_px = floor((tgt_px - param.low_take*symbol_.ticksize)/symbol_.ticksize)*symbol_.ticksize;
     double sell_px  = ceil((tgt_px  + param.low_take*symbol_.ticksize)/symbol_.ticksize)*symbol_.ticksize;
 
-    bool allow_buy   = (curr_pos < max_size && bigsig->bigsig_value >= 0);
-    bool allow_short = (curr_pos >-max_size && bigsig->bigsig_value <= 0);
+    bool allow_buy   = (curr_pos <  max_size && bigsig->bigsig_value >= 0);
+    bool allow_short = (curr_pos > -max_size && bigsig->bigsig_value <= 0);
     bool allow_cover = (curr_pos < 0);
     bool allow_sell  = (curr_pos > 0);
     bool force_cover = (bigsig->bigsig_value > 0);
@@ -137,19 +133,16 @@ void regression_t::fast_trading_logic(std::string LOG_, regression_stat_t stat_,
         strategy->order_handler_->place_limit_order(md_time, s_vol, short_px, place_order_t::IOC);
     }
 
-    PLOUTUS_LOGI("[fast_trading_logic] px_time {} mid_px {} "
-                   "sig_time {} raw_val {} sig_val {} big_sig {} big_time {} "
-                   "tgt_px {} take {} low_take {} "
-                   "buy_px {} short_px {} cover_px {} sell_px {} "
-                   "allow_buy {} allow_short {} allow_cover {} allow_sell {} "
-                   "c_vol {} b_vol {} s_vol {}",
-                   nano_to_string(md_time), get_mid_px(md_),
-                   nano_to_string(signal->lastupdate), signal->raw_value, signal->signal_value,
-                   bigsig->bigsig_value, nano_to_string(bigsig->bigsig_time),
-                   tgt_px, param.take, param.low_take,
-                   buy_px, short_px,cover_px, sell_px,
-                   allow_buy, allow_short, allow_cover, allow_sell,
-                   c_vol, b_vol, s_vol);
+    PLOUTUS_LOGI("[fast_trading_logic] px_time {} mid_px {} sig_time {} raw_val {} sig_val {} big_sig {} big_time {} "
+        "tgt_px {} take {} low_take {} buy_px {} short_px {} cover_px {} sell_px {} "
+        "allow_buy {} allow_short {} allow_cover {} allow_sell {} c_vol {} b_vol {} s_vol {}",
+        nano_to_string(md_time), get_mid_px(md_),
+        nano_to_string(signal->lastupdate), signal->raw_value, signal->signal_value,
+        bigsig->bigsig_value, nano_to_string(bigsig->bigsig_time),
+        tgt_px, param.take, param.low_take,
+        buy_px, short_px,cover_px, sell_px,
+        allow_buy, allow_short, allow_cover, allow_sell,
+        c_vol, b_vol, s_vol);
 }
 
 void regression_t::fast_result_logic(int64_t filled_volume, double filled_price)

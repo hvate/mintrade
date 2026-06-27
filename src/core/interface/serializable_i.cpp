@@ -7,14 +7,14 @@
 
 using namespace ploutus::i;
 
-void serializable_i::do_serialize(serializer_i & srlz) const
+void serializable_i::do_serialize(serializer_i& srlz) const
 {
     srlz.prepare()
         .emit(*this)
         .commit();
 }
 
-void serializable_i::do_deserialize(deserializer_i & drlz)
+void serializable_i::do_deserialize(deserializer_i& drlz)
 {
     drlz.refresh()
         .absorb(*this)

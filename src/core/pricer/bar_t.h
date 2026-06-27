@@ -52,8 +52,10 @@ namespace ploutus
                 virtual void do_absorb(i::deserializer_i& d) override;
 
             private:
-                double open_, close_;
-                double high_, low_;
+                double   open_; 
+                double   high_;
+                double   low_;
+                double   close_;
                 uint64_t volume_;
         };
 
@@ -69,8 +71,10 @@ namespace ploutus
                 virtual void do_absorb(i::deserializer_i& d) override;
 
             private:
-                double open_, close_;
-                double high_, low_;
+                double   open_;
+                double   high_; 
+                double   low_;
+                double   close_;
                 uint64_t volume_;
                 uint64_t oi_;
         };

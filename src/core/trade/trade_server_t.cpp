@@ -28,11 +28,9 @@ using ploutus::protobuf::query_order_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::query_position_t;
+using ploutus::protobuf::query_customercapital_t;
 using ploutus::protobuf::order_result_op_t;
 using ploutus::protobuf::batch_place_order_t;
-using ploutus::protobuf::query_customercapital_t;
-
-using std::chrono::seconds;
 
 namespace
 {
@@ -129,12 +127,15 @@ void trade_server_t::init_query()
     query.set_kind(query_order_t::POSITION);
     msg_t msg = {msg_t::QUE_ORD, &query};
     td_->send(msg, shared_from_this());
+}
 
-    std::this_thread::sleep_for(seconds(1));
-
+void trade_server_t::send_init_customer_capital_query()
+{
     PLOUTUS_LOGI("init_query send msg=QUE_ORD kind=CUSTOMERCAPITAL");
+    auto query = protobuf::query_order_t();
+    query.set_contract("");
     query.set_kind(query_order_t::CUSTOMERCAPITAL);
-    msg = {msg_t::QUE_ORD, &query};
+    msg_t msg = {msg_t::QUE_ORD, &query};
     td_->send(msg, shared_from_this());
 }
 
@@ -294,14 +295,22 @@ void trade_server_t::recv(const protobuf::msg_t& msg)
             PLOUTUS_LOGD("recv msg=POS_STS duplicate ignored");
             return;
         }
+
         auto& position = *static_cast<const query_position_t*>(msg.buf);
         if (position.has_succeed() && !position.succeed())
         {
             PLOUTUS_LOGE("recv msg=POS_STS query failed");
-            return;
         }
-        PLOUTUS_LOGI("recv msg=POS_STS entries={}", position.info_size());
-        sm_->on_position(position);
+        else
+        {
+            PLOUTUS_LOGI("recv msg=POS_STS entries={}", position.info_size());
+            sm_->on_position(position);
+        }
+
+        if (init_query_awaiting_capital_.exchange(false))
+        {
+            send_init_customer_capital_query();
+        }
     }
     else if (msg.type == protobuf::msg_t::CUSCAP_STS)
     {
@@ -311,6 +320,7 @@ void trade_server_t::recv(const protobuf::msg_t& msg)
             PLOUTUS_LOGD("recv msg=CUSCAP_STS duplicate ignored");
             return;
         }
+        
         auto& capital = *static_cast<const query_customercapital_t*>(msg.buf);
         if (capital.has_succeed() && !capital.succeed())
         {

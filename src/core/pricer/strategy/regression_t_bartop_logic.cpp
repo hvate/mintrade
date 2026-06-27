@@ -122,10 +122,10 @@ void regression_t::bartop_trading_logic()
         return;
     }
 
-    double prev_high = bar_data_.at(bar_data_.size()-2).high_px;
-    double prev_low  = bar_data_.at(bar_data_.size()-2).low_px;
-    double mid_px = (bid+ask)/2;
     double hl_ratio = NAN;
+    double mid_px = (bid + ask) / 2;
+    double prev_low  = bar_data_.at(bar_data_.size()-2).low_px;
+    double prev_high = bar_data_.at(bar_data_.size()-2).high_px;
 
     if (mid_px > prev_high)
     {
@@ -137,11 +137,11 @@ void regression_t::bartop_trading_logic()
     }
     else if (prev_high > prev_low)
     {
-        hl_ratio = (mid_px - prev_low)/(prev_high - prev_low);
+        hl_ratio = (mid_px - prev_low) / (prev_high - prev_low);
     }
             
     //long
-    if(std::abs(param.prev_pos/param.prev_neg)-1 > std::abs(param.take))
+    if(std::abs(param.prev_pos / param.prev_neg)-1 > std::abs(param.take))
     {
         if ((param.hl_ratio >= 0 && hl_ratio > param.hl_ratio) || (param.hl_ratio <= 0 && hl_ratio < std::abs(param.hl_ratio)))
         {
@@ -156,6 +156,7 @@ void regression_t::bartop_trading_logic()
             target_qty = (reverse_take ? stat_.size : -stat_.size);
         }
     }
+
     int64_t trade_qty = target_qty - current_qty;
     double trade_px = trade_qty > 0 ? ask : bid;
     if (trade_qty != 0)
@@ -177,6 +178,7 @@ void regression_t::bartop_check_limit()
     auto& param = param_.data.bartop;
     auto position = order_handler_->get_position();
     int64_t curr_pos = position.current_position;
+
     if (curr_pos == 0)
     {
         return;
@@ -184,8 +186,8 @@ void regression_t::bartop_check_limit()
     double bid = md_->bid[0].price;
     double ask = md_->ask[0].price;
     double theo_u_pnl = position.theo_u_pnl;
-    double take_profit = abs(curr_pos) * symbol_.ticksize * symbol_.multiplier * param.take_profit;
     double stop_loss   =-abs(curr_pos) * symbol_.ticksize * symbol_.multiplier * param.stop_loss;
+    double take_profit = abs(curr_pos) * symbol_.ticksize * symbol_.multiplier * param.take_profit;
         
     if (theo_u_pnl >= take_profit || theo_u_pnl <= stop_loss)
     {

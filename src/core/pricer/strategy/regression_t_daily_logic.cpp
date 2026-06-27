@@ -15,6 +15,8 @@
 
 using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
+using ploutus::time::clock_nano_to_string;
+using ploutus::time::clock_nano_to_string;
 using namespace ploutus::pricer::strategy;
 
 /** 按 capital/multiplier/fund_bias 计算目标手数（日频仓位 sizing）。 */
@@ -49,11 +51,11 @@ static int64_t _get_target_qty(double px_enter, double capital, double multiplie
 void regression_t::daily_plain_md_logic()
 {
     daily_param_t& param = param_.data.daily;
-    double last_px = md_->lastprice;
     double bid = md_->bid[0].price;
     double ask = md_->ask[0].price;
-    double px_high = md_->highest_price;
+    double last_px = md_->lastprice;
     double px_low = md_->lowest_price;
+    double px_high = md_->highest_price;
     uint64_t md_time = uint64_t(md_->timestamps.exchange);
     
     PLOUTUS_LOGD("{} [DAILY_PLAIN_debug] exch_time {} md_time {} high {} low {} last {} done {} ex_in_day {} md_in_day {} is_day {}",
@@ -96,7 +98,7 @@ void regression_t::daily_plain_md_logic()
     if (nano_in_day(exch_time_) >= nano_in_day(param.exec_time) && trading_hours_.is_day_session(exch_time_))
     {
         PLOUTUS_LOGW("{} [DAILY_PLAIN] md_time {} {} {}", LOG_, nano_to_string(exch_time_),
-            nano_to_string(nano_in_day(exch_time_)), nano_to_string(nano_in_day(param.exec_time)));
+            clock_nano_to_string(exch_time_), clock_nano_to_string(param.exec_time));
         daily_plain_trading_logic();
         param.done = true;
         print_param(param);
@@ -154,13 +156,14 @@ void regression_t::daily_plain_calc_score()
     uint64_t volume = md_->volume;
     double last_px = md_->lastprice;
     double px_open = md_->open_price;
-    double px_high = md_->highest_price;
     double px_low = md_->lowest_price;
+    double px_high = md_->highest_price;
 
     if (std::isnan(px_open) || std::isnan(px_high) || std::isnan(px_low))
     {
         PLOUTUS_LOGE("{} [DAILY_PLAIN] cannot find open_px", LOG_);
     }
+
     double ma5_ratio1 = last_px/param.ma5 -1;
     double ma5_ratio = (ma5_ratio1 > 0 ? -std::log(ma5_ratio1)/10 : std::log(-ma5_ratio1)/10);
 

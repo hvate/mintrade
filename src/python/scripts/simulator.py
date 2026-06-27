@@ -39,7 +39,6 @@ class SimMd(object):
         del_simmd.argtypes = [c_void_p]
         del_simmd(self._as_parameter_)
                                             
-        
 class TdPats(SimTd):
     def __init__(self, md):
         new_td_pats = c_mod.new_td_pats
@@ -58,8 +57,7 @@ class TdMarket(SimTd):
         td_market_reset = c_mod.td_market_reset
         td_market_reset.restype = c_bool
         td_market_reset.argtypes = [c_void_p]
-        return td_market_reset(
-            self._as_parameter_)
+        return td_market_reset(self._as_parameter_)
                                         
 class MdReplayer(SimMd):
     def __init__(self, files):
@@ -75,5 +73,4 @@ class MdReplayer(SimMd):
         md_replayer_run = c_mod.md_replayer_run
         md_replayer_run.restype = c_size_t
         md_replayer_run.argtypes = [c_void_p, c_size_t]
-
         return md_replayer_run(self._as_parameter_, int(steps))

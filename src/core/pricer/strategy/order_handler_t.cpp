@@ -157,11 +157,9 @@ void order_handler_t::recv(const msg_t& msg)
         return;
     }
 
-    assert(market_data_);
-    assert(msg.type == msg_t::ORD_STS);
-    uint64_t timestamp = market_data_->timestamps.exchange;
-    auto result = *static_cast<const order_result_t *>(msg.buf);
+    auto timestamp = market_data_->timestamps.exchange.load();
     std::string last_md_time = nano_to_string(timestamp);
+    auto result = *static_cast<const order_result_t*>(msg.buf);
     int target_volume = result.remain_volume() + result.filled_volume() + result.cancel_volume();
     std::string side = target_volume > 0 ? "BUY" : "SELL";
 
@@ -182,16 +180,11 @@ void order_handler_t::recv(const msg_t& msg)
     }
     else if (result.status() == order_result_t::ACCEPT)
     {
-        PLOUTUS_LOGI("{} [receive order response]: orderNum: {} type: {} symbol: {} side: {} target_px: {} targetQty: {} {} {} {} md_timestamp: {}",
-                tag_, order_number_, "ACCEPT",
-                result.contract(),
-                side,
-                result.target_px(),
-                target_volume,
-                result.remain_volume(),
-                result.filled_volume(),
-                result.cancel_volume(),
-                last_md_time);
+        PLOUTUS_LOGI("{} [receive order response]: orderNum: {} type: {} " 
+            "symbol: {} side: {} target_px: {} targetQty: {} {} {} {} md_timestamp: {}",
+            tag_, order_number_, "ACCEPT", result.contract(), side, result.target_px(), 
+            target_volume, result.remain_volume(), result.filled_volume(), result.cancel_volume(), last_md_time);
+
         add_order(result);
         if (!only_chain_traded_)
         {
@@ -332,25 +325,14 @@ void order_handler_t::log()
     std::unique_lock<std::recursive_mutex> lock(mutex_);
     for (auto& it : bid_orders_)
     {
-        PLOUTUS_LOGI("[bid_orders]: "
-                       "contract {} local_id {} exchange_id {} price {} volume {} stat {}",
-                       contract_,
-                       it.second.local_id,
-                       it.second.exchange_id,
-                       it.second.price,
-                       it.second.volume,
-                       it.second.stat);
+        PLOUTUS_LOGI("[bid_orders]: contract {} local_id {} exchange_id {} price {} volume {} stat {}",
+            contract_, it.second.local_id, it.second.exchange_id, it.second.price, it.second.volume, it.second.stat);
     }
+
     for (auto& it : ask_orders_)
     {
-        PLOUTUS_LOGI("[ask_orders]: "
-                       "contract {} local_id {} exchange_id {} price {} volume {} stat {}",
-                       contract_,
-                       it.second.local_id,
-                       it.second.exchange_id,
-                       it.second.price,
-                       it.second.volume,
-                       it.second.stat);
+        PLOUTUS_LOGI("[ask_orders]: contract {} local_id {} exchange_id {} price {} volume {} stat {}",
+            contract_, it.second.local_id, it.second.exchange_id, it.second.price, it.second.volume, it.second.stat);
     }
 }
 
@@ -458,22 +440,10 @@ void order_handler_t::smart_market_order(uint64_t timestamp, int64_t volume)
 {
     auto adjust_price = _pick_price(volume, market_data_, ticksize_);
     //TODA check max/min 
-    PLOUTUS_LOGI(
-        "[smart_order_market]: "
-        "orderNum: {} "
-        "symbol: {} "
-        "side: {} "
-        "mktPrice: {} "
-        "adjustPrice: {} "
-        "tragetQty: {} "
-        "md_timestamp: {}",
-        order_number_,
-        contract_,
-        (volume > 0 ? "BUY":"SELL"),
-        _pick_price(volume, market_data_, ticksize_),
-        adjust_price,
-        volume,
-        nano_to_string(timestamp));
+    PLOUTUS_LOGI("[smart_order_market]: orderNum: {} symbol: {} "
+        "side: {} mktPrice: {} adjustPrice: {} tragetQty: {} md_timestamp: {}",
+        order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), 
+        get_mid_px(market_data_), adjust_price, volume, nano_to_string(timestamp));
 
     place_limit_order(timestamp, volume, adjust_price, place_order_t::IOC);
 }
@@ -482,20 +452,9 @@ void order_handler_t::smart_market_order(uint64_t timestamp, int64_t volume)
 void order_handler_t::smart_limit_order(uint64_t timestamp, int64_t volume)
 {
     auto price = _pick_price(volume, market_data_, ticksize_);
-    PLOUTUS_LOGI(
-        "[smart_limit_order]: "
-        "orderNum: {} "
-        "symbol: {} "
-        "side: {} "
-        "targetPrice: {} "
-        "tragetQty: {} "
-        "md_timestamp: {}",
-        order_number_,
-        contract_,
-        (volume > 0 ? "BUY":"SELL"),
-        price,
-        volume,
-        nano_to_string(timestamp));
+    PLOUTUS_LOGI("[smart_limit_order]: orderNum: {} "
+        "symbol: {} side: {} targetPrice: {} tragetQty: {} md_timestamp: {}",
+        order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), price, volume, nano_to_string(timestamp));
 
     place_limit_order(timestamp, volume, price, place_order_t::IOC);
 }
@@ -511,26 +470,15 @@ void order_handler_t::aggressive_limit_order(uint64_t timestamp, int64_t volume)
     int av = md->ask[0].volume;
     double bp = md->bid[0].price;
     double ap = md->ask[0].price;
-    bool one_more_tick_sell = (abs(volume) > bv || abs(volume)>(bv * bv)/av);
-    bool one_more_tick_buy  = (abs(volume) > av || abs(volume)>(av * av)/bv);
+    bool one_more_tick_sell = (abs(volume) > bv || abs(volume) > (bv * bv) / av);
+    bool one_more_tick_buy  = (abs(volume) > av || abs(volume) > (av * av) / bv);
     double adjust_price = (volume > 0) ? ((one_more_tick_buy) ? ap+ticksize_ : ap) : ((one_more_tick_sell) ? bp-ticksize_ : bp);
 
-    PLOUTUS_LOGI(
-        "[aggresive_limit_order]: "
-        "orderNum: {} "
-        "symbol: {} "
-        "side: {} "
-        "mktPrice: {} "
-        "adjustPrice: {} "
-        "tragetQty: {} "
-        "md_timestamp: {}",
-        order_number_,
-        contract_,
-        (volume > 0 ? "BUY":"SELL"),
-        _pick_price(volume, market_data_, ticksize_),
-        adjust_price,
-        volume,
-        nano_to_string(timestamp));
+    PLOUTUS_LOGI("[aggresive_limit_order]: orderNum: {} symbol: {} "
+        "side: {} mktPrice: {} adjustPrice: {} tragetQty: {} md_timestamp: {}",
+        order_number_, contract_,(volume > 0 ? "BUY" : "SELL"),
+        _pick_price(volume, market_data_, ticksize_), adjust_price,
+        volume, nano_to_string(timestamp));
 
     place_limit_order(timestamp, volume, adjust_price, place_order_t::IOC);
 }

@@ -1,11 +1,10 @@
 '''
-Ping Xu 2018
-All rights reserved.                                                                                                                                                                                              
+2026 Hvate
+All rights reserved.
 '''
 import sys
 import json
-from ploutus import *
-
+from ploutus import conf
 
 class Env(object):
     def __init__(self, strat_conf, symbol_conf, risk_conf):

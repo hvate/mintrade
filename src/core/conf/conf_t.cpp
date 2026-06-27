@@ -7,6 +7,7 @@
 #include "ploutus/log/logger_t.h"
 
 #include <boost/filesystem.hpp>
+#include <fstream>
 
 using namespace ploutus::conf;
 namespace fs = boost::filesystem;
@@ -33,13 +34,18 @@ bool conf_t::merge(const std::string& name, const std::wstring& file)
 {
     std::unique_lock<std::mutex> lock(_mutex);
     std::shared_ptr<conf_t> conf(new conf_t(file));
-
-    if (_name2conf.find(name) != _name2conf.end())
+    if (!conf->loaded_ok_)
     {
-        _name2conf[name] = conf;
         return false;
     }
-    _name2conf[name]->merge(*conf);
+
+    auto it = _name2conf.find(name);
+    if (it == _name2conf.end())
+    {
+        _name2conf[name] = conf;
+        return true;
+    }
+    it->second->merge(*conf);
     return true;
 }
 
@@ -100,20 +106,33 @@ conf_t::~conf_t()
 }
 
 conf_t::conf_t()
+    : loaded_ok_(true)
 {
 }
 
 conf_t::conf_t(const std::wstring& file)
+    : loaded_ok_(false)
 {
     Json::Reader reader;
-    std::ifstream ifs(fs::path(file).string(), std::ifstream::in);
-    reader.parse(ifs, root_);
+    const std::string path = fs::path(file).string();
+    std::ifstream ifs(path, std::ifstream::in);
+    if (!ifs.is_open())
+    {
+        PLOUTUS_LOGW("Failed to open configuration file: {}", path);
+        return;
+    }
+    if (!reader.parse(ifs, root_))
+    {
+        PLOUTUS_LOGW("Failed to parse configuration file: {}", path);
+        root_ = Json::Value(Json::objectValue);
+        return;
+    }
+    loaded_ok_ = true;
 }
 
 void conf_t::dump(const std::wstring& file)
 {
     Json::StyledWriter writer;
     std::ofstream ofs(fs::path(file).string(), std::ofstream::out | std::ofstream::trunc);
-    writer.write(root_);
+    ofs << writer.write(root_);
 }
-

@@ -299,6 +299,7 @@ namespace ploutus
                     VOLUME_BAR = 11,
                     INTRADAY_VOLUME = 12
                 } pricer_type;
+
                 enum
                 {
                     INIT           = 0,
@@ -307,6 +308,7 @@ namespace ploutus
                     PSEUDO_TRADING = 3,
                     STOPPED        = 4,
                 } trading_status;
+
                 enum
                 {
                     BEFORE_OPEN = 0,
@@ -314,6 +316,7 @@ namespace ploutus
                     CLOSE_TIME = 2,
                     AFTER_CLOSE = 3
                 } time_status;
+
                 enum
                 {
                     NORMAL = 0,
@@ -322,6 +325,7 @@ namespace ploutus
                     HIT_LIMIT = 3,
                     NO_MAX_MIN = 4
                 } mkt_status;
+
                 enum
                 {
                     LIMIT = 0,
@@ -329,6 +333,7 @@ namespace ploutus
                     MARKET = 2,
                     GFD_LIMIT = 3
                 } exec_mode;
+
                 uint64_t resume_time = 0L;     // 暂停后恢复交易的 exchange 时间（纳秒）
                 uint64_t freeze_seconds;       // freeze() 持续秒数；0 表示未冻结
                 uint64_t flat_seconds;         // stop 前平仓等待秒数

@@ -1,12 +1,10 @@
 '''
-2018 
-Ping Xu 
+2026 Hvate
 All rights reserved.
 '''
 import sys
 import json
-from ploutus import *
-from env import *
+from ploutus import log
 
 class Symbol(object):
     def __init__(self, symbol, d):

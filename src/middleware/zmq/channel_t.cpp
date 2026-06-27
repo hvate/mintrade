@@ -14,6 +14,9 @@
 #include <vector>
 #include <cstring>
 #include <cassert>
+#include <chrono>
+#include <thread>
+#include <cerrno>
 
 using namespace zmq;
 using ploutus::endian::native_to_little_inplace;
@@ -94,9 +97,38 @@ void channel_t::send(const msg_t& msg, const void* buf, size_t len, bool more)
     send(buf, len, more);
 }
 
+/** 发送单帧；EAGAIN（HWM/非阻塞）重试一次，仍失败则 LOGW 并丢弃；其它错误 LOGE，不 exit。 */
+static bool _send_frame(void* sock, const void* buf, size_t len, int flags)
+{
+    int res = zmq_send(sock, buf, len, flags);
+    if (res >= 0)
+    {
+        return true;
+    }
+
+    int err = zmq_errno();
+    if (err == EAGAIN)
+    {
+        std::this_thread::sleep_for(std::chrono::microseconds(500));
+        res = zmq_send(sock, buf, len, flags);
+        if (res >= 0)
+        {
+            return true;
+        }
+        err = zmq_errno();
+        PLOUTUS_LOGW("zmq::channel_t::send: message dropped (EAGAIN/HWM, len={}, more={}): {}",
+                     len, (flags & ZMQ_SNDMORE) != 0, zmq_strerror(err));
+        return false;
+    }
+
+    PLOUTUS_LOGE("zmq::channel_t::send failed (len={}, more={}): {}",
+                 len, (flags & ZMQ_SNDMORE) != 0, zmq_strerror(err));
+    return false;
+}
+
 void channel_t::send(const void* buf, size_t len, bool more)
 {
-    zmq_send(sock_, buf, len, more ? ZMQ_SNDMORE : 0);
+    _send_frame(sock_, buf, len, more ? ZMQ_SNDMORE : 0);
 }
 
 void channel_t::on_recv(const msg_t&, const void *, size_t)

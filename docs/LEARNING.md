@@ -69,7 +69,7 @@
    - `src/adapters/` — 各柜台
    - `src/middleware/` — RabbitMQ (amqp) / ZeroMQ (zmq) 行情中继
    - `src/python/scripts/` — Python 源码（构建后复制到 `build/ploutus/`）
-   - `src/examples/python/` — Python 示例脚本；`src/examples/cpp/` — C++ 回测 demo（**36** 个 `demo_*` 源文件）
+   - `src/examples/python/` — Python 示例脚本；`src/examples/cpp/` — C++ 回测 demo（**38** 个可执行 `demo_*`）
    - `tests/` — Catch2 单测（`time/`、`core/`、`trade/`、`md/`、`signal/`、`strategy/`、`bridge/`、`utils/`、`middleware/`；见 [tests/README.md](../tests/README.md)）
    - `libs/` — 静态库 `.a`
    - `build/ploutus/` — **运行时包**（勿与源码混淆）
@@ -117,7 +117,7 @@
    ```
    [`trade_server.py`](../src/examples/python/trade_server.py)：`TdRander` + `MdReplayer` + Trade Server / Signal Server + `prc.Strategy(...)`；示例 conf 见 [CONFIG.md](CONFIG.md)（`signals.conf`、`symbol_list.conf`、`strategy.conf` / `strategy_info.conf`、`risk.conf`）。
 5. **稍深**：[`test_pricerx.py`](../src/examples/python/test_pricerx.py)（`PricerX` 订阅/下单）；[`test_trade_server_replay.py`](../src/examples/python/test_trade_server_replay.py)（回放 + Strategy 骨架）。
-6. 所有示例在 import `ploutus` 前调用 [`ploutus_env.setup()`](../src/examples/python/ploutus_env.py)。Python 侧 API 已统一 **`snake_case`**（如 `query_contract.py`、`get_contract_query_config.py` 中的 `QueryDumper` 方法），勿沿用旧 camelCase 名。
+6. 所有示例在 import `ploutus` 前调用 [`ploutus_env.setup()`](../src/examples/python/ploutus_env.py)。Python 侧 API 已统一 **`snake_case`**（如 [`query_contract.py`](../src/examples/python/query_contract.py) 中的 `QueryDumper` 方法），勿沿用旧 camelCase 名。
 7. **中间件（可选）**：[`amqsvr.py`](../src/examples/python/amqsvr.py) / [`amqmd.py`](../src/examples/python/amqmd.py)（CTP → RabbitMQ，见 [AMQP.md](AMQP.md)）；[`zmqsvr.py`](../src/examples/python/zmqsvr.py) / [`zmqmd.py`](../src/examples/python/zmqmd.py)（CTP → ZMQ）。需全量或 `build-minimal.sh` 构建；纯回放/回测可用 [`build-replay.sh`](../scripts/build-replay.sh) 跳过中间件。
 8. **带因子回测（可选）**：[`run_factor_replay.py`](../src/examples/python/run_factor_replay.py)（路径 A）；或 [`dump_market_update.py`](../src/examples/python/dump_market_update.py) → [`run_factor_backtest.py`](../src/examples/python/run_factor_backtest.py)（路径 B，见 [BACKTEST.md](BACKTEST.md)）。
 9. **Signal Server 专项（可选，由浅入深）** — 与 Phase 2 §4 呼应，见 [signal/README.md](../src/core/signal/README.md) §16；算法细节见 [algorithm/README.md](../src/core/signal/algorithm/README.md)：
@@ -321,7 +321,7 @@
 
 - **`regression_t` / bridge 深度用例**（可选）：基线已在 CI；可再补多 conf fixture、更长录播、`spit()` payload 断言。
 
-**长期按需**：Python 3（[PYTHON_MIGRATION.md](PYTHON_MIGRATION.md)）、柜台 SDK 升级（[ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md)）、Ts `SUB_STR`/`ACK_STR`、RPM 进 CI（[packaging/README.md](../packaging/README.md)）。
+**长期按需**：Python 3（[PYTHON_MIGRATION.md](PYTHON_MIGRATION.md)）、柜台 SDK 升级（[ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md)）、Ts `SUB_STR`/`ACK_STR`。RPM 打包烟测已在 CI（[packaging/README.md](../packaging/README.md)、[TODO.md](../TODO.md) §近期完成）。
 
 ---
 

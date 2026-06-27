@@ -99,12 +99,11 @@ void regression_t::volume_bar_md_logic()
     //checkpoint logic
     if (stat_.time_status == regression_stat_t::TRADING_HOUR && md_->volume > param.current_volume + param.night_volume*param.volume_thresh && param.max_trades > 0)
     {
-        PLOUTUS_LOGW("{} [volume_bar_checkpoint] exch_time {} "
-                       "current_volume {} prev_volume {} "
-                       "night_volume {} volume_thresh {} remain_trades {}",
-                       LOG_, nano_to_string(md_time),
-                       md_->volume, param.current_volume,
-                       param.night_volume, param.volume_thresh, param.max_trades);
+        PLOUTUS_LOGW("{} [volume_bar_checkpoint] exch_time {} current_volume {} prev_volume {} "
+            "night_volume {} volume_thresh {} remain_trades {}",
+            LOG_, nano_to_string(md_time),
+            md_->volume, param.current_volume,
+            param.night_volume, param.volume_thresh, param.max_trades);
         
         param.max_trades -= 1;
         param.end_px = (md_->bid[0].price + md_->ask[0].price)/2;
@@ -132,24 +131,27 @@ void regression_t::volume_bar_checkpoint_logic()
     {
         mean_signal = get_mean_signal(sample_signals_, param.mean_take, param.pos_signal, param.neg_signal, LOG_);
     }
+
     if ((param.trade_logic&volume_bar_param_t::Px) != 0)
     {
         px_signal = get_px_signal(param.start_px, param.end_px, param.px_take, LOG_);
     }
+
     if ((param.trade_logic&volume_bar_param_t::TopStd) != 0)
     {
         std_signal = get_std_signal(sample_signals_, param.topstd_take, param.pos_signal, param.neg_signal, 0, 0, true, true, LOG_);
     }
-    int64_t signal = mean_signal + px_signal + std_signal;
         
     int64_t open_qty = 0;
     int64_t close_qty = 0;
     std::string signal_type = "NO";
     std::string action_type = "NOTHING";
+    int64_t signal = mean_signal + px_signal + std_signal;
+
     if (signal > 0)
     {
-        open_qty = (param.position>0 ? 0: stat_.size);
-        close_qty = (param.position<0 ? -param.position : 0);
+        open_qty = (param.position > 0 ? 0 : stat_.size);
+        close_qty = (param.position < 0 ? -param.position : 0);
         signal_type = "LONG";
         if (open_qty != 0 && close_qty == 0)
         {
@@ -162,8 +164,8 @@ void regression_t::volume_bar_checkpoint_logic()
     }
     else if (signal < 0)
     {
-        open_qty = (param.position<0 ? 0 : -stat_.size);
-        close_qty = (param.position>0 ? -param.position : 0);
+        open_qty = (param.position < 0 ? 0 : -stat_.size);
+        close_qty = (param.position > 0 ? -param.position : 0);
         signal_type = "SHORT";
         if (open_qty != 0 && close_qty == 0)
         {
@@ -191,6 +193,7 @@ void regression_t::volume_bar_checkpoint_logic()
     {
         losswin_handler_->place_adjust_orders(exch_time_, open_qty, open_qty > 0 ? ask : bid, param.take_profit, param.stop_loss, symbol_.ticksize, param.adjust, losswin_order_id_, LOG_);
     }
+
     param.position = param.position + close_qty + open_qty;
     if (param.position != 0)
     {

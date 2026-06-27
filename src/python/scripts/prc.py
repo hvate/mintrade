@@ -52,7 +52,6 @@ td_console_flat_order = c_mod.td_console_flat_order
 td_console_flat_order.restype = None
 td_console_flat_order.argtypes = [c_void_p]
 
-
 td_console_add_contract = c_mod.td_console_add_contract
 td_console_add_contract.restype = None
 td_console_add_contract.argtypes = [c_void_p, c_char_p, c_char_p,c_int]
@@ -76,10 +75,6 @@ new_tick_dumper.argtypes = [c_void_p, c_void_p, c_char_p, c_int]
 new_cond_trader = c_mod.new_cond_trader
 new_cond_trader.restype = c_void_p
 new_cond_trader.argtypes = [c_void_p, c_void_p, c_char_p, c_char_p, c_uint64, c_char_p, c_char_p]
-
-new_test_place_order = c_mod.new_test_place_order
-new_test_place_order.restype = c_void_p
-new_test_place_order.argtypes = [c_void_p, c_void_p]
 
 new_strategy = c_mod.new_strategy
 new_strategy.restype = c_void_p
@@ -175,7 +170,7 @@ class ModelDumper(Pricer):
             str.encode(filename.strip()))
 
 class SignalDumper(Pricer):
-    def __init__(self, ss, filename, stime="09:00:00", etime="15:00:00"):
+    def __init__(self, ss, filename, stime = "09:00:00", etime = "15:00:00"):
         self._as_parameter_ = new_signal_dumper(
             ss,
             stime,
@@ -196,18 +191,13 @@ class DelayTester(Pricer):
             int(total),
             int(per))
         
-class PlaceOrderTester(Pricer):
-    def __init__(self, ts, ss, strategy_name):
-        self._as_parameter_ = new_test_place_order(ts,
-                                                   ss,
-                                                   str.encode(strategy_name.strip()))
-        
 class Strategy(Pricer):
     def __init__(self, strategy_name, tradingday, ts, ss):
         self._as_parameter_ = new_strategy(
-                strategy_name,
-                tradingday,
-                ts, ss)
+            strategy_name,
+            tradingday,
+            ts, 
+            ss)
         
     def start(self):
         start_strategy(self._as_parameter_)
@@ -234,12 +224,14 @@ class Strategy(Pricer):
         show_strategy_param(self._as_parameter_)
 
     def set_max_loss(self, max_loss):
-        set_strategy_max_loss(self._as_parameter_,
-                              float(max_loss))
+        set_strategy_max_loss(
+            self._as_parameter_,
+            float(max_loss))
 
     def set_trade_size(self, trade_size):
-        set_strategy_trade_size(self._as_parameter_,
-                                int(trade_size))
+        set_strategy_trade_size(
+            self._as_parameter_,
+            int(trade_size))
         
 class Tcon(Pricer):
     IOC = 0
@@ -278,7 +270,7 @@ class Tcon(Pricer):
                 int(direction),
                 int(oper))
 
-    def test_place_order(self, instr, price, volume, thread_num=20, oper=NORMAL):
+    def test_place_order(self, instr, price, volume, thread_num = 20, oper = NORMAL):
         td_test_place_order = c_mod.td_test_place_order
         td_test_place_order.restype = None
         td_test_place_order.argtypes = [c_void_p, c_char_p, c_double, c_uint64, c_int32, c_int32, c_int, c_int]
@@ -337,7 +329,7 @@ class Tcon(Pricer):
             float(filled_price),
             4)
 
-    def cancel_order(self, id=0, sysid=''):
+    def cancel_order(self, id = 0, sysid = ''):
         td_console_cancel_order(
                 self._as_parameter_,
                 int(id),
@@ -549,12 +541,8 @@ class QueryDumper(Pricer):
             db,
             filename)
 
-    def query_comission(self, instr):
-        query_dumper_query(self._as_parameter_, self.QUERY_ORDER_COMMISS, str.encode(instr))
-
     def query_commission(self, instr):
-        """snake_case alias for query_comission."""
-        return self.query_comission(instr)
+        query_dumper_query(self._as_parameter_, self.QUERY_ORDER_COMMISS, str.encode(instr))
 
     def query_depth(self):
         query_dumper_query(self._as_parameter_, self.QUERY_ORDER_DEPTH, "")

@@ -123,12 +123,8 @@ public:
         }
 
         auto& instr = subscription.name();
-        std::vector<uint8_t> filvec;
         auto size = instr.size();
         assert(size <= UINT8_MAX);
-        filvec.resize(size + 1);
-        filvec[0] = size;
-        memcpy(&filvec[1], instr.c_str(), size);
         pusher_->send(msg_t::SUBSCRIBE_REQ, instr.c_str(), instr.length());
     }
 

@@ -1,6 +1,7 @@
 # Build ploutus on CentOS 7 (matches scripts/bootstrap-centos7.sh + build-centos7.sh).
 # Full build: scripts/build-centos7.sh (ZMQ/AMQP ON, gxmd/gxl2p/ustpl2/dcel2/oescap OFF on EL7).
 # Fast CTP-only: scripts/build-minimal.sh. Replay (no middleware): scripts/build-replay.sh.
+# C++ demo smoke: incremental PLOUTUS_BUILD_CPP_EXAMPLES=ON + scripts/run-cpp-demos.sh backtest.
 # Vendor SDKs under src/adapters/*/lib/ are optional: CMake skips adapters when .so are missing.
 # Note: broker_t.cpp / signal_tester_t.cpp under src/core/ are not in ploutus_core (see src/core/README.md).
 name: CI
@@ -46,6 +47,43 @@ jobs:
         run: |
           test -f build/ploutus/libc_mod.so
           ls -la build/ploutus/libc_mod.so
+
+      - name: RPM smoke (bdist_rpm, no vendor SDK)
+        run: |
+          source /opt/rh/devtoolset-10/enable
+          export PLOUTUS_TOOLSET_ROOT=/opt/rh/devtoolset-10
+          bash scripts/build-rpm-smoke.sh
+
+      - name: Upload RPM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ploutus-rpm-centos7
+          path: build/dist/*.rpm
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: RPM install verify (import smoke)
+        continue-on-error: true
+        run: |
+          source /opt/rh/devtoolset-10/enable
+          export PLOUTUS_TOOLSET_ROOT=/opt/rh/devtoolset-10
+          bash scripts/verify-rpm-install.sh
+
+      - name: C++ demo smoke (backtest group)
+        run: |
+          source /opt/rh/devtoolset-10/enable
+          export PLOUTUS_TOOLSET_ROOT=/opt/rh/devtoolset-10
+          cd build
+          cmake .. -DPLOUTUS_BUILD_CPP_EXAMPLES=ON
+          cmake --build . --target \
+            demo_historical_tick_replay \
+            demo_market_update_backtest \
+            demo_live_trading_system \
+            -j"$(nproc)"
+          cd ..
+          export PLOUTUS_CONFIG_DIR="${PWD}/config"
+          export PLOUTUS_REPLAY_DIR="${PWD}/src/examples/python/replayed_futures"
+          bash scripts/run-cpp-demos.sh backtest
 
       - name: Python smoke (libc_mod load)
         run: |

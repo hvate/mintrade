@@ -47,7 +47,7 @@ void regression_t::top_md_logic()
     // 2. after param.flat_time (15:00) AND before night time since we may receive previous night data
     if ((stat_.time_status == regression_stat_t::TRADING_HOUR  && nano_in_day(md_time) >= nano_in_day(param.flat_time)) || stat_.time_status == regression_stat_t::CLOSE_TIME)
     {
-        if (position.current_position !=0 || position.theo_position != 0)
+        if (position.current_position != 0 || position.theo_position != 0)
         {
             PLOUTUS_LOGW("{} timestamps {} force to close pos {} theo {}", LOG_, nano_to_string(md_time), position.current_position, position.theo_position);
             for (auto id : losswin_order_id_)
@@ -122,7 +122,7 @@ void regression_t::top_md_logic()
 
         if (period_volume > param.volume_reverse_ratio*param.base_volume)
         {
-            if (position.current_position!=0 || position.theo_position!=0)
+            if (position.current_position != 0 || position.theo_position != 0)
             {
                 for (auto id : losswin_order_id_)
                 {
@@ -151,7 +151,7 @@ void regression_t::top_sum_logic()
     auto& param = param_.data.top;
     double bid = md_->bid[0].price;
     double ask = md_->ask[0].price;
-    double px_etime = (bid+ask)/2;
+    double px_etime = (bid + ask)/2;
     int64_t bid_qty = md_->bid[0].volume;
     int64_t ask_qty = md_->ask[0].volume;
     uint64_t md_time = md_->timestamps.exchange;
@@ -170,7 +170,7 @@ void regression_t::top_sum_logic()
 
     if (target_qty != 0)
     {
-        losswin_handler_->place_adjust_orders(exch_time_, target_qty, target_qty>0? ask : bid, param.take_profit, param.stop_loss, symbol_.ticksize, param.adjust, losswin_order_id_, LOG_);
+        losswin_handler_->place_adjust_orders(exch_time_, target_qty, target_qty > 0 ? ask : bid, param.take_profit, param.stop_loss, symbol_.ticksize, param.adjust, losswin_order_id_, LOG_);
     }
     else
     {
@@ -184,15 +184,15 @@ void regression_t::top_std_logic()
     auto& param = param_.data.top;
     double bid = md_->bid[0].price;
     double ask = md_->ask[0].price;
-    double px_etime = (bid+ask)/2;
+    double px_etime = (bid + ask)/2;
     int64_t bid_qty = md_->bid[0].volume;
     int64_t ask_qty = md_->ask[0].volume;
     uint64_t md_time = md_->timestamps.exchange;
-    bool up_trend = (!param.px_move || px_etime>param.px_stime);
-    bool down_trend = (!param.px_move || px_etime<param.px_stime);
+    bool up_trend = (!param.px_move || px_etime > param.px_stime);
+    bool down_trend = (!param.px_move || px_etime < param.px_stime);
     
-    int64_t std_signal = get_std_signal(sample_signals_, param.take, param.pos_signal, param.neg_signal, param.pos_thresh, param.neg_thresh, up_trend, down_trend, LOG_);
     int64_t target_qty = 0;
+    int64_t std_signal = get_std_signal(sample_signals_, param.take, param.pos_signal, param.neg_signal, param.pos_thresh, param.neg_thresh, up_trend, down_trend, LOG_);
     if (std_signal > 0)
     {
         target_qty = stat_.size;
@@ -201,7 +201,8 @@ void regression_t::top_std_logic()
     {
         target_qty = -stat_.size;
     }
-    PLOUTUS_LOGW("{} [TOP_std_logic] {} exch_time {} up_trend/down_trend {}/{} bid {}@{} ask {}@{} {} SIGNAL", LOG_, symbol_.contract, nano_to_string(exch_time_), up_trend, down_trend, bid_qty, bid, ask_qty, ask, (target_qty == 0? "NO" : (target_qty > 0) ? "LONG": "SHORT"));
+    PLOUTUS_LOGW("{} [TOP_std_logic] {} exch_time {} up_trend/down_trend {}/{} bid {}@{} ask {}@{} {} SIGNAL", LOG_, symbol_.contract, 
+        nano_to_string(exch_time_), up_trend, down_trend, bid_qty, bid, ask_qty, ask, (target_qty == 0 ? "NO" : (target_qty > 0) ? "LONG" : "SHORT"));
 
     if (target_qty != 0)
     {
@@ -219,15 +220,15 @@ void regression_t::top_open_logic()
     auto& param = param_.data.top;
     double bid = md_->bid[0].price;
     double ask = md_->ask[0].price;
-    double px_etime = (bid+ask)/2;
+    double px_etime = (bid + ask)/2;
     int64_t bid_qty = md_->bid[0].volume;
     int64_t ask_qty = md_->ask[0].volume;
     uint64_t md_time = md_->timestamps.exchange;
-    bool up_trend = (!param.px_move || px_etime>param.px_stime);
-    bool down_trend = (!param.px_move || px_etime<param.px_stime);
+    bool up_trend = (!param.px_move || px_etime > param.px_stime);
+    bool down_trend = (!param.px_move || px_etime < param.px_stime);
         
-    int64_t top_signal = get_top_signal(sample_signals_, param.take, param.pos_signal, param.neg_signal, param.pos_thresh, param.neg_thresh, up_trend, down_trend, LOG_);
     int64_t target_qty = 0;
+    int64_t top_signal = get_top_signal(sample_signals_, param.take, param.pos_signal, param.neg_signal, param.pos_thresh, param.neg_thresh, up_trend, down_trend, LOG_);
     if (top_signal > 0)
     {
         target_qty = stat_.size;
@@ -237,7 +238,8 @@ void regression_t::top_open_logic()
         target_qty = -stat_.size;
     }
 
-    PLOUTUS_LOGW("{} [TOP_open_logic] {} exch_time {} up_trend/down_trend {}/{} bid {}@{} ask {}@{} {} SIGNAL", LOG_, symbol_.contract, nano_to_string(exch_time_), up_trend, down_trend, bid_qty, bid, ask_qty, ask, (target_qty==0? "NO" : (target_qty>0)?"LONG":"SHORT"));
+    PLOUTUS_LOGW("{} [TOP_open_logic] {} exch_time {} up_trend/down_trend {}/{} bid {}@{} ask {}@{} {} SIGNAL", LOG_, 
+        symbol_.contract, nano_to_string(exch_time_), up_trend, down_trend, bid_qty, bid, ask_qty, ask, (target_qty == 0 ? "NO" : (target_qty > 0) ? "LONG" : "SHORT"));
 
     if (target_qty != 0)
     {

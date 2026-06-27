@@ -1,5 +1,6 @@
 
-/* 2016 Ping Xu
+/*
+ * 2026 Hvate
  * All rights reserved.
  *
  * position_manage_t 实现 — get_direction 区分开平，check_max_size/check_margin 拒单，on_result 更新在途量。

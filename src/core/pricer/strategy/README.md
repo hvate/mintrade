@@ -15,7 +15,7 @@ Python 入口为 `prc.Strategy(name, day, ts, ss)`，对应 C++ `regression_t::n
 | 持仓与风控 | `position_monitor_t` 跟踪成交、滑点、PnL；`regression_t` 内 `risk_param_t` 控 max_loss |
 | 订阅封装 | `subscriber_t` 向 Ss 发 `SUB_SYM` / `SUB_SIG`（`is_local=true`） |
 | 研究落盘 | `signal_dumper_t`、`model_dumper_t` 订阅因子/行情写入 journal |
-| 联调工具 | `delay_test_t`、`test_place_order_t` 测延迟与下单路径 |
+| 联调工具 | `delay_test_t` 测延迟；`test_place_order_t` 下单 smoke（`demo_place_order`） |
 
 命名空间：`ploutus::pricer::strategy`。公共头通过 [`include/ploutus/pricer/strategy/`](../../../include/ploutus/) symlink 发布（若已运行 `scripts/create-include-symlinks.sh`）。
 
@@ -80,7 +80,8 @@ sequenceDiagram
 | `signal_dumper_t` | `signal_dumper_t.*` | 按时段落盘 tick + 因子（`market_update` 研究） |
 | `model_dumper_t` | `model_dumper_t.*` | 按 model 名落盘行情与信号快照 |
 | `delay_test_t` | `delay_test_t.*` | 固定间隔压测下单延迟 |
-| `test_place_order_t` | `test_place_order_t.*` | 读策略配置做简单下单联调 |
+| `delay_test_t` | `delay_test_t.*` | 延迟与报单路径压测 |
+| （demo） | `demo_place_order` | 读策略配置做简单下单 smoke（`test_place_order_t`） |
 
 **状态与参数头文件**（无独立 `.cpp` 或仅内联）：
 
@@ -154,7 +155,8 @@ strat.set_trade_size(1)
 | `strat.start()` | `start_strategy` |
 | `strat.stop()` / `freeze()` / `unfreeze()` | `stop_strategy` / `freeze_strategy` / `unfreeze_strategy` |
 | `strat.show_*()` | `show_strategy_status` 等 |
-| `prc.PlaceOrderTester(ts, ss, name)` | `new_test_place_order` |
+| `prc.DelayTester(...)` | `new_delay_tester` |
+| C++ `demo_place_order` | `test_place_order_t`（`ploutus_core`） |
 | `prc.DelayTester(...)` | `new_delay_tester` |
 | `prc.SignalDumper` / `prc.ModelDumper` | 对应 dumper 工厂 |
 
@@ -186,7 +188,7 @@ src/core/pricer/strategy/
 ├── position_monitor_t.*
 ├── subscriber_t.*
 ├── signal_dumper_t.* / model_dumper_t.*
-├── delay_test_t.* / test_place_order_t.*
+├── test_place_order_t.* / delay_test_t.*
 ├── regression_stat_t.h / market_stat_t.h / strategy_stat_t.h
 ├── utils.h / signal_logic.h
 └── README.md                                  # 本文件

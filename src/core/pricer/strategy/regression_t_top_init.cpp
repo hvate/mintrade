@@ -16,7 +16,6 @@
 
 using namespace ploutus::pricer::strategy;
 using ploutus::utils::strategy_parser_t;
-
 using ploutus::time::str2nano;
 
 /** 解析 TOP 策略 conf；trade_logic 缺省时 standardized=true→Std，否则 Top。 */

@@ -7,6 +7,7 @@
  * 供 signal_logic.h、regression_t 各 md_logic 使用：中间价、加权价、
  * 正负样本统计、固定周期 bar 滚动更新等。
  */
+
 #ifndef __PLOUTUS_PRICER_STRATEGY_UTILS__
 #define __PLOUTUS_PRICER_STRATEGY_UTILS__
 
@@ -15,10 +16,10 @@
 #include "ploutus/log/logger_t.h"
 #include "ploutus/signal/market_data_t.h"
 
-#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
+#include <algorithm>
 
 namespace ploutus
 {
@@ -122,6 +123,7 @@ namespace ploutus
                 {
                     pos_mean = total_pos/pos_size;
                 }
+
                 if (neg_size == 0)
                 {
                     PLOUTUS_LOGE("{} [get_mean_sample] NO neg signal", tag);
@@ -149,7 +151,7 @@ namespace ploutus
                 }
                 std::sort(samples.begin(), samples.end());
                 PLOUTUS_LOGW("{} [get_top_sample] sample_size {} top_size {} max {} min {}",
-                tag, size, top_size, samples.at(size-1), samples.at(0));
+                    tag, size, top_size, samples.at(size-1), samples.at(0));
 
                 for (uint64_t i = 0; i < top_size;i++)
                 {
@@ -157,9 +159,8 @@ namespace ploutus
                     top_neg += samples.at(i);
                     if (samples.at(size-1-i) < 0 || samples.at(i) > 0)
                     {
-                        PLOUTUS_LOGE("{} [get_top_sample] not enough pos/neg sample "
-                        "top_size {} top_pos {} top_neg {}",
-                        tag, top_size, samples.at(size-1-i), samples.at(i));
+                        PLOUTUS_LOGE("{} [get_top_sample] not enough pos/neg sample top_size {} top_pos {} top_neg {}",
+                            tag, top_size, samples.at(size-1-i), samples.at(i));
                         return;
                     }
                     PLOUTUS_LOGD("{} [get_top_sample] top {} pos {} neg {}", tag, i+1, samples.at(size-1-i), samples.at(i));
@@ -177,16 +178,17 @@ namespace ploutus
                 int64_t sample_size = samples.size();
                 if (sample_size <= 50*int64_t(top_size))
                 {
-                    PLOUTUS_LOGE("{} [get_top_sample] not enough sample size {} top_size {}", tag, sample_size, top_size);
+                    PLOUTUS_LOGE("{} [get_top_sample] not enough sample size {} top_size {}", 
+                        tag, sample_size, top_size);
                     return;
                 }
                 
+                double pos_sum = 0.0;
+                double neg_sum = 0.0;
+                int64_t pos_count = 0;
+                int64_t neg_count = 0;
                 std::vector<double> pos_signal;
                 std::vector<double> neg_signal;
-                double pos_sum = 0.0;
-                int64_t pos_count = 0;
-                double neg_sum = 0.0;
-                int64_t neg_count = 0;
 
                 for (auto& sig_val : samples)
                 {
@@ -204,11 +206,11 @@ namespace ploutus
                         neg_signal.push_back(sig_val);
                     }
                 }
+
                 if (pos_count < int64_t(top_size)*50 || neg_count < int64_t(top_size)*50)
                 {
-                    PLOUTUS_LOGE("{} [get_top_sample] not enough pos/neg sample "
-                    "top_size {} pos_count {} neg_count {}",
-                    tag, top_size, pos_count, neg_count);
+                    PLOUTUS_LOGE("{} [get_top_sample] not enough pos/neg sample top_size {} pos_count {} neg_count {}",
+                        tag, top_size, pos_count, neg_count);
                     return;
                 }
                 double pos_mean = pos_sum/pos_count;
@@ -226,11 +228,12 @@ namespace ploutus
                 {
                     sum += (neg_val-neg_mean)*(neg_val-neg_mean);
                 }
+
                 double neg_std = std::sqrt(sum/(neg_signal.size()-1));
-                PLOUTUS_LOGE("{} [get_top_sample_std] sample_size {} pos_count {} pos_mean {} pos_std {} "
-                "neg_count {} neg_mean {} neg_std {}",
-                tag, samples.size(), pos_count, pos_mean, pos_std,
-                neg_count, neg_mean, neg_std);
+                PLOUTUS_LOGE("{} [get_top_sample_std] sample_size {} pos_count {}" 
+                    "pos_mean {} pos_std {} neg_count {} neg_mean {} neg_std {}",
+                    tag, samples.size(), pos_count, pos_mean, pos_std, neg_count, neg_mean, neg_std);
+
                 std::sort(pos_signal.begin(), pos_signal.end());
                 std::sort(neg_signal.begin(), neg_signal.end());
 
@@ -241,11 +244,8 @@ namespace ploutus
                     top_pos += (raw_pos-pos_mean)/pos_std;
                     double raw_neg = neg_signal.at(i);
                     top_neg += (raw_neg-neg_mean)/neg_std;
-                    PLOUTUS_LOGD("{} [get_top_sample_std] top {} "
-                    "pos {} {} neg {} {}",
-                    tag, i+1,
-                    raw_pos, (raw_pos-pos_mean)/pos_std,
-                    raw_neg, (raw_neg-neg_mean)/neg_std);
+                    PLOUTUS_LOGD("{} [get_top_sample_std] top {} pos {} {} neg {} {}",
+                        tag, i+1, raw_pos, (raw_pos-pos_mean)/pos_std, raw_neg, (raw_neg-neg_mean)/neg_std);
                 }
                 top_pos = top_pos / double(top_size);
                 top_neg = top_neg / double(top_size);

@@ -12,7 +12,7 @@ using ploutus::i::deserializer_i;
 using ploutus::time::calendar_time_t;
 
 bar_t::bar_t(const calendar_time_t& time, const double& price, const uint64_t& volume)
-    : entry_i(time), open_(price), close_(price), high_(price), low_(price), volume_(volume)
+    : entry_i(time), open_(price), high_(price), low_(price), close_(price), volume_(volume)
 {
 }
 
@@ -43,7 +43,7 @@ void bar_t::do_absorb(deserializer_i& drlz)
 }
 
 oibar_t::oibar_t(const calendar_time_t& time, const double& open, const double& high, const double& low, const double& close, const uint64_t& volume, const uint64_t& oi)
-    : entry_i(time), open_(open), close_(close), high_(high), low_(low), volume_(volume), oi_(oi)
+    : entry_i(time), open_(open), high_(high), low_(low), close_(close), volume_(volume), oi_(oi)
 {
 }
 

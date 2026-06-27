@@ -413,7 +413,7 @@ uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_bre
     }
     PLOUTUS_LOGW("after run: bridge regression_fast run {} updates", count);
     core_->show_pnl();
-    return core_->get_count();
+    return core_->get_lastupdate();
 }
 
 void regression_fast_t::check_stat()

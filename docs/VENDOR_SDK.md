@@ -203,10 +203,9 @@ SDK 缺失时 CMake **跳过整适配器**，对应 `type` 在 `switch` 中走 `
 
 | 脚本 | 作用 |
 |------|------|
-| [`query_contract.py`](../src/examples/python/query_contract.py) | 按 `instrs.txt` 查 **COMMISS**，落盘 `output_contract` |
+| [`query_contract.py`](../src/examples/python/query_contract.py) | 按 `instrs.txt` 批量查 **COMMISS**，落盘 `output_contract` |
 | [`query_position_real.py`](../src/examples/python/query_position_real.py) | 查 **POSITION**（`QueryDumper.query_position()`） |
 | [`get_position_config.py`](../src/examples/python/get_position_config.py) | 单合约 COMMISS + 全量 POSITION |
-| [`get_contract_query_config.py`](../src/examples/python/get_contract_query_config.py) | 批量 COMMISS 写 conf |
 
 最小用法（**CTP 已构建且 SDK 在树内**）：
 

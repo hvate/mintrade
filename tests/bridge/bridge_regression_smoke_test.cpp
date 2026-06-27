@@ -89,9 +89,14 @@ TEST_CASE("bridge regression_t strong signal may emit place order", "[bridge][re
     feed_pb_sig(bridge, "rb_bv_DIFF_LINEAR_SHIFT_1s", 100.0, t_sig);
     feed_pb_sig(bridge, "rb_tv_TYPE_5s", 100.0, t_sig);
     feed_pb_md(bridge, "rb1705", 3200.0, 3210.0, t_md);
-    feed_pb_md(bridge, "rb1705", 3201.0, 3211.0, t_md + 1000000000ULL);
 
-    // Bridge td shim records serialized place_order when Ts path fires; may stay empty if md/signal chain incomplete.
-    (void)bridge.spit();
+    const std::string payload = bridge.spit();
+    REQUIRE_FALSE(payload.empty());
+
+    place_order_t place;
+    REQUIRE(place.ParseFromString(payload));
+    REQUIRE(place.contract() == "rb1705");
+    REQUIRE(place.volume() > 0);
+    REQUIRE(place.price() == Approx(3200.0));
     REQUIRE_FALSE(bridge.is_stop());
 }

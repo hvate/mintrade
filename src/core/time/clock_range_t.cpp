@@ -5,12 +5,29 @@
 
 #include "utils.h"
 #include "clock_range_t.h"
-
-#include <assert.h>
+#include "ploutus/log/logger_t.h"
 
 using namespace ploutus::time;
 using ploutus::time::str2nano;
 using ploutus::time::nano_in_day;
+using ploutus::time::clock_nano_to_string;
+
+static const char* const _LOG = "[CLOCK_RANGE]: ";
+
+static bool try_set_range(uint64_t& start, uint64_t& end,
+                          const std::string& start_str, const std::string& end_str)
+{
+    const uint64_t start_n = str2nano(start_str);
+    const uint64_t end_n   = str2nano(end_str);
+    if (nano_in_day(start_n) > nano_in_day(end_n))
+    {
+        PLOUTUS_LOGW("{} start {} is after end {}", _LOG, start_str, end_str);
+        return false;
+    }
+    start = start_n;
+    end   = end_n;
+    return true;
+}
 
 bool clock_range_t::is_within(uint64_t nanos)
 {
@@ -29,19 +46,29 @@ bool clock_range_t::is_before(uint64_t nanos)
 
 void clock_range_t::set_range(const std::string& start, const std::string& end)
 {
-    start_ = str2nano(start);
-    end_ = str2nano(end);
+    try_set_range(start_, end_, start, end);
+}
+
+void clock_range_t::set_range(uint64_t start, uint64_t end)
+{
+    if (nano_in_day(start) > nano_in_day(end))
+    {
+        PLOUTUS_LOGW("{} start {} is after end {}", _LOG, clock_nano_to_string(start), clock_nano_to_string(end));
+        return;
+    }
+    start_ = start;
+    end_   = end;
 }
 
 clock_range_t::clock_range_t(const std::string& start, const std::string& end)
-    : start_(str2nano(start)), end_(str2nano(end))
+    : start_(0), end_(0)
 {
-    assert(nano_in_day(start_) <= nano_in_day(end_));
+    try_set_range(start_, end_, start, end);
 }
 
 clock_range_t::clock_range_t(const std::string& start_end)
-    : start_(str2nano(start_end.substr(0, start_end.find("-")))),
-      end_(str2nano(start_end.substr(start_end.find("-")+1)))
+    : start_(0), end_(0)
 {
-    assert(nano_in_day(start_) <= nano_in_day(end_));
+    const auto dash = start_end.find("-");
+    try_set_range(start_, end_, start_end.substr(0, dash), start_end.substr(dash + 1));
 }

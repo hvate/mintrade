@@ -32,16 +32,17 @@ void regression_t::init_volume_reverse_param(const std::string& strategy, volume
            && strategy_parser_t::has_param(strategy, "flat_time")
            && strategy_parser_t::has_param(strategy, "trade_logic")
            && strategy_parser_t::has_param(strategy, "one_reverse"));
-    param.mean_take = strategy_parser_t::get_double_param(strategy, "mean_take");
+
+    param.base_volume = 0L;
     param.px_take = strategy_parser_t::get_double_param(strategy, "px_take");
     param.std_take = strategy_parser_t::get_double_param(strategy, "std_take");
     param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");
+    param.mean_take = strategy_parser_t::get_double_param(strategy, "mean_take");
     param.take_profit = strategy_parser_t::get_double_param(strategy, "take_profit");
-    param.base_volume_time = str2nano(strategy_parser_t::get_string_param(strategy, "base_volume_time"));
-    param.flat_time = str2nano(strategy_parser_t::get_string_param(strategy, "flat_time"));
-    param.base_volume = 0L;
     param.volume_thresh = strategy_parser_t::get_double_param(strategy, "volume_thresh");
+    param.flat_time = str2nano(strategy_parser_t::get_string_param(strategy, "flat_time"));
     param.one_reverse = (strategy_parser_t::get_string_param(strategy, "one_reverse") == "true");
+    param.base_volume_time = str2nano(strategy_parser_t::get_string_param(strategy, "base_volume_time"));
     param.done = false;
 
     std::vector<double> adjust_inputs = strategy_parser_t::get_double_vec_param(strategy, "adjust");

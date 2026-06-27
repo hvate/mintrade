@@ -26,7 +26,7 @@
 | **因子与策略** | 7 → 8 → 9 → 10 | [signal/README](../src/core/signal/README.md) → [algorithm/README](../src/core/signal/algorithm/README.md) → [SIGNAL_LEARNING](SIGNAL_LEARNING.md)（可选）→ [SIGNAL_TO_ORDER](SIGNAL_TO_ORDER.md) |
 | **配置与交易服务** | 11 → 12 | [CONFIG](CONFIG.md) → [TRADE_SERVER](TRADE_SERVER.md) |
 | **动手与回测** | 13 → 14 → 15 | [examples/README](../src/examples/README.md) → [BACKTEST](BACKTEST.md) → [CI_REPLAY](CI_REPLAY.md) |
-| **贡献与排错** | 16 → 17 | [CONTRIBUTING](CONTRIBUTING.md) + [tests/README](../tests/README.md) → [TROUBLESHOOTING](TROUBLESHOOTING.md) |
+| **贡献与排错** | 16 → 17 | [CONTRIBUTING](CONTRIBUTING.md) + [CATCH2](CATCH2.md) / [tests/README](../tests/README.md) → [TROUBLESHOOTING](TROUBLESHOOTING.md) |
 
 完整分阶段任务（Phase 0–8、每日节奏）见 [LEARNING.md](LEARNING.md)。
 
@@ -68,6 +68,7 @@
 | 序 | 文档 | 说明 |
 |----|------|------|
 | 10 | [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md) | **因子 → 下单**：`exec_mode` 定价、手数、`PLC_ORD` 链；`regression.smoke` 数字例 |
+| — | [PRICER_TYPE.md](PRICER_TYPE.md) | **全部 13 种 `pricer_type`**：路由、触发时机、决策逻辑与配置 |
 | — | [src/core/pricer/strategy/README.md](../src/core/pricer/strategy/README.md) | **`regression_t`**：`pricer_type`、`order_handler_t`、C++ demo 索引 |
 | — | [src/core/pricer/README.md](../src/core/pricer/README.md) | Pricer 层：TickDumper、CondTrader 等工具类 |
 | 11 | [CONFIG.md](CONFIG.md) | **四类 JSON 配置**：`signals` / `symbol` / `strategy` / `risk` 字段与交叉引用 |
@@ -110,10 +111,11 @@
 |----|------|------|
 | 20 | [CONTRIBUTING.md](CONTRIBUTING.md) | 构建预设、C++17 上限、新增/升级适配器、单测入口 |
 | 21 | [NAMING.md](NAMING.md) | C++ 命名：`*_t`、`*_i`、snake_case、公共头包含约定 |
+| — | [CATCH2.md](CATCH2.md) | **Catch2 入门教程**：v1.12.2 语法、fixture、学习路径（运维见 tests/README） |
 | — | [scripts/README.md](../scripts/README.md) | `build-*.sh`、`run-ploutus.sh`、环境变量（构建权威） |
 | — | [tests/README.md](../tests/README.md) | 单测：`build-ut`、`ploutus_ut`、Catch2 标签 |
 | — | [src/examples/README.md](../src/examples/README.md) | Python 联调脚本索引（39 个） |
-| — | [src/examples/cpp/README.md](../src/examples/cpp/README.md) | C++ `demo_*` 索引（**36** 个源文件；`run-cpp-demos.sh` core 组 **24** 个离线 demo） |
+| — | [src/examples/cpp/README.md](../src/examples/cpp/README.md) | C++ `demo_*` 索引（**38** 个可执行；`run-cpp-demos.sh` core 组 **25** 个离线 demo） |
 
 ---
 

@@ -398,7 +398,7 @@ cd build/ploutus
 
 ### C++（CTP 上游）
 
-须 **`PLOUTUS_CTP_CONFIG`**（JSON，见 [`ctp_config.example.json`](../src/examples/cpp/ctp_config.example.json)）或 **`PLOUTUS_CTP_MD_*`** 环境变量（均须 `export`）。
+须 **`PLOUTUS_CTP_CONFIG`**（JSON，见 [`ctp_config.example.json`](../config/ctp_config.example.json)）或 **`PLOUTUS_CTP_MD_*`** 环境变量（均须 `export`）。
 
 **仓库根目录**：
 

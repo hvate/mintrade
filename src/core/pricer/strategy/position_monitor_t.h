@@ -44,7 +44,7 @@ namespace ploutus
                         /** 已实现 + 未实现 − 实际手续费。 */
                         double get_total_pnl() const
                         {
-                            return realized_pnl + unrealized_pnl -total_commission;
+                            return realized_pnl + unrealized_pnl - total_commission;
                         }
 
                         /** 理论 PnL 减理论手续费。 */

@@ -23,36 +23,36 @@ namespace ploutus
             struct market_stat_t
             {
                 uint64_t lastupdate;  /// 交易所时间戳
-                double lastprice;
-                double bidprice1;
-                double askprice1;
-                double mid_px;        /// 买卖中间价或单边价
-                int bidvolume1;
-                int askvolume1;
+                double   lastprice;
+                double   bidprice1;
+                double   askprice1;
+                double   mid_px;      /// 买卖中间价或单边价
+                int      bidvolume1;
+                int      askvolume1;
             };
 
             /** 固定周期 K 线（bar_interval / volume_bar 等逻辑使用）。 */
             struct bar_t
             {
-                uint64_t stime;   ///  bar 起始（日内纳秒）
-                uint64_t etime;   ///  bar 结束
-                double open_px;
-                double high_px;
-                double low_px;
-                double last_px;
-                uint64_t svolume; ///  bar 起始累计成交量
-                uint64_t evolume; ///  bar 结束累计成交量
+                uint64_t stime;     ///  bar 起始（日内纳秒）
+                uint64_t etime;     ///  bar 结束
+                double   open_px;
+                double   high_px;
+                double   low_px;
+                double   last_px;
+                uint64_t svolume;   ///  bar 起始累计成交量
+                uint64_t evolume;   ///  bar 结束累计成交量
             };
 
             /** 因子快照：与行情对齐后的 signal 值及中间价。 */
             struct signal_stat_t
             {
-                uint64_t lastupdate;  /// 对齐键：交易所时间或 local_time（见 signal_logic）
-                uint64_t md_time;     /// 对应行情 exchange 时间
-                uint64_t local_time;  /// 本地接收时间
-                double signal_value;  /// 加权/合成因子
-                double raw_value;     /// 原始因子
-                double mid_px;        /// 因子时刻中间价
+                uint64_t lastupdate;    /// 对齐键：交易所时间或 local_time（见 signal_logic）
+                uint64_t md_time;       /// 对应行情 exchange 时间
+                uint64_t local_time;    /// 本地接收时间
+                double   signal_value;  /// 加权/合成因子
+                double   raw_value;     /// 原始因子
+                double   mid_px;        /// 因子时刻中间价
             };
 
             /** 大单（bigsig）事件：与 signal 同 tick 或滞后更新。 */
@@ -60,9 +60,9 @@ namespace ploutus
             {
                 uint64_t md_time;
                 uint64_t bigsig_time;
-                double bigsig_value;
-                double bigsig_px;
-                bool valid;
+                double   bigsig_value;
+                double   bigsig_px;
+                bool     valid;
             };
         }
     }

@@ -143,7 +143,7 @@ CTP 五档扩展在适配器里完成：
 | 配置 | 用途 |
 |------|------|
 | `symbol_list.conf` | 合约代码、tick size、乘数等（Md 与 Ss 共用） |
-| CTP 连接 JSON | 示例 `src/examples/cpp/ctp_config.json`（**勿提交真实密码**） |
+| CTP 连接 JSON | 模板 [`config/ctp_config.example.json`](../config/ctp_config.example.json)（复制为本地 `ctp_config.json`，经 `PLOUTUS_CTP_CONFIG` 加载；**勿提交真实密码**） |
 
 | Demo / 脚本 | 说明 |
 |-------------|------|
@@ -500,7 +500,7 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | **回测路径 A/B、bridge** | [BACKTEST.md](BACKTEST.md) |
 | **ZMQ / AMQP** | [ZMQ.md](ZMQ.md)、[AMQP.md](AMQP.md) |
 | **柜台能力矩阵** | [ADAPTERS.md](ADAPTERS.md) |
-| **C++ demo 36 个索引** | [cpp/README.md](../src/examples/cpp/README.md) |
+| **C++ demo 38 个索引** | [cpp/README.md](../src/examples/cpp/README.md) |
 | **Python 示例** | [examples/README.md](../src/examples/README.md) |
 | **学习路径 Phase 0–8** | [LEARNING.md](LEARNING.md) |
 | **排错（拒单、构建）** | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |

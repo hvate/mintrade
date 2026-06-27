@@ -38,6 +38,7 @@ class CallbackTrader(Callback):
     QUERY_ORDER_POSITION = 3
     QUERY_ORDER_PLACEORDER = 4 #(wei tuo cha xun)
     QUERY_ORDER_CUSTOMERCAPITAL = 5 #(ke hu zi jin)
+
     def __init__(self, td):
         if not isinstance(td, Market) and not isinstance(td, SimTd):
             raise ArgumentError()
@@ -70,7 +71,7 @@ class CallbackTrader(Callback):
             int(logical_id),
             int(direction))
 
-    def batch_place_order(self, n, contract_list, price_list, volume_list, is_open_list, is_ioc_list, is_etf_list, logical_id_list=[]):
+    def batch_place_order(self, n, contract_list, price_list, volume_list, is_open_list, is_ioc_list, is_etf_list, logical_id_list = []):
         cb_trader_batch_place_order = c_mod.cb_trader_batch_place_order
         cb_trader_batch_place_order.restype = None
         cb_trader_batch_place_order.argtypes = [c_void_p, c_int, POINTER(c_char_p), POINTER(c_double), POINTER(c_int64), POINTER(c_bool), POINTER(c_bool), POINTER(c_bool), POINTER(c_int32)]
@@ -89,9 +90,7 @@ class CallbackTrader(Callback):
         cb_trader_cancel_order = c_mod.cb_trader_cancel_order
         cb_trader_cancel_order.restype = None
         cb_trader_cancel_order.argtypes = [c_void_p, c_uint64]
-        cb_trader_cancel_order(
-            self._as_parameter_,
-            local_id)
+        cb_trader_cancel_order(self._as_parameter_, local_id)
 
     # have to firstly query_placeorder() before use cancel_order_external()
     # since cancel_order_external depends on query order results
@@ -99,35 +98,22 @@ class CallbackTrader(Callback):
         cb_trader_cancel_order_external = c_mod.cb_trader_cancel_order_external
         cb_trader_cancel_order_external.restype = None
         cb_trader_cancel_order_external.argtypes = [c_void_p, c_char_p]
-        cb_trader_cancel_order_external(
-            self._as_parameter_,
-            str.encode(exch_id.strip()))
+        cb_trader_cancel_order_external(self._as_parameter_, str.encode(exch_id.strip()))
 
     def query_commission(self, instr):
-        cb_trader_query_order(
-            self._as_parameter_,
-            str.encode(instr),
-            self.QUERY_ORDER_COMMISS)
+        cb_trader_query_order(self._as_parameter_, str.encode(instr), self.QUERY_ORDER_COMMISS)
 
     def query_depth(self):
-        cb_trader_query_order(
-            self._as_parameter_,
-            "",
-            self.QUERY_ORDER_DEPTH)
+        cb_trader_query_order(self._as_parameter_, "", self.QUERY_ORDER_DEPTH)
 
     def query_instrument(self):
-        cb_trader_query_order(
-            self._as_parameter_,
-            "",
-            self.QUERY_ORDER_INSTR)
+        cb_trader_query_order(self._as_parameter_, "", self.QUERY_ORDER_INSTR)
 
     def query_position(self):
-        cb_trader_query_order(
-            self._as_parameter_,"", self.QUERY_ORDER_POSITION)
+        cb_trader_query_order(self._as_parameter_,"", self.QUERY_ORDER_POSITION)
 
     def query_placeorder(self):
-        cb_trader_query_order(
-            self._as_parameter_,"", self.QUERY_ORDER_PLACEORDER)
+        cb_trader_query_order(self._as_parameter_,"", self.QUERY_ORDER_PLACEORDER)
 
     def query_customercapital(self):
         cb_trader_query_order(

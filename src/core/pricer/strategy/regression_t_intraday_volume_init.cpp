@@ -22,15 +22,15 @@ using ploutus::utils::strategy_parser_t;
 void regression_t::init_intraday_volume_param(const std::string& strategy, intraday_volume_param_t& param)
 {
     assert(strategy_parser_t::has_param(strategy, "volume_thresholds") && strategy_parser_t::has_param(strategy, "flat_time") && strategy_parser_t::has_param(strategy, "stops_sizes") && strategy_parser_t::has_param(strategy, "terminate"));
-
     param.terminate = strategy_parser_t::get_uint64_param(strategy, "terminate");
     std::map<std::string, double> stop2size = strategy_parser_t::get_map_param(strategy, "stops_sizes");
-    assert(stop2size.size()>0 && stop2size.size()<=5);
+
+    assert(stop2size.size() > 0 && stop2size.size() <= 5);
     for (unsigned i = 0; i < 5; i++)
     {
-        param.take_profit[i] = 10000;
-        param.stop_loss[i] = 10000;
         param.size[i] = 0;
+        param.stop_loss[i] = 10000;
+        param.take_profit[i] = 10000;
     }
 
     unsigned int i = 0;
@@ -47,6 +47,7 @@ void regression_t::init_intraday_volume_param(const std::string& strategy, intra
     {
         param.open_volume = strategy_parser_t::get_uint64_param(strategy, "open_volume");
     }
+
     param.base_volume = 0;
     if (strategy_parser_t::has_param(strategy, "base_volume"))
     {

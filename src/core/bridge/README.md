@@ -184,7 +184,7 @@ bridge/regression_fast_t.cpp
 | 产物 | 说明 |
 |------|------|
 | `libc_mod.so` | `src/python/backtest.cpp` 导出 bridge 符号 |
-| `cpp_demos`（**36** 个 `demo_*` 源文件） | 含 `demo_bridge_marketdata`、`demo_bridge_regression_feed`、`demo_market_update_backtest`；见 [src/examples/cpp/README.md](../../../src/examples/cpp/README.md) |
+| `cpp_demos`（**38** 个 `demo_*` 源文件） | 含 `demo_bridge_marketdata`、`demo_bridge_regression_feed`、`demo_market_update_backtest`；见 [src/examples/cpp/README.md](../../../src/examples/cpp/README.md) |
 
 回测常用：
 
@@ -242,7 +242,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py
 build/ploutus/demo_market_update_backtest
 ```
 
-更多环境变量与 **36** 个 demo 索引：[src/examples/cpp/README.md](../../../src/examples/cpp/README.md)。
+更多环境变量与 **38** 个 demo 索引：[src/examples/cpp/README.md](../../../src/examples/cpp/README.md)。
 
 ### C++（单测：`bridge::regression_t`）
 
@@ -271,7 +271,7 @@ double pnl = bridge.get_pnl();
 | [LEARNING.md — Phase 5](../../../docs/LEARNING.md#phase-5bridge--回测) | bridge 阅读顺序与动手练习 |
 | [LEARNING.md — Phase 6](../../../docs/LEARNING.md#phase-6单测与扩展) | 单测与 `build-ut` |
 | [src/examples/README.md](../../../src/examples/README.md) | Python/C++ 示例总索引 |
-| [src/examples/cpp/README.md](../../../src/examples/cpp/README.md) | **36** 个 `demo_*` 对照表（含 bridge 三例） |
+| [src/examples/cpp/README.md](../../../src/examples/cpp/README.md) | **38** 个 `demo_*` 对照表（含 bridge 三例） |
 | [signal/README.md](../signal/README.md) | Signal Server 本地订阅、`PUB_SIG` 脉冲语义 |
 | [signal/algorithm/README.md](../signal/algorithm/README.md) | 因子 `var` 算法（bridge 路径 B 预录因子） |
 | [pricer/strategy/README.md](../pricer/strategy/README.md) | `regression_t` 策略架构 |

@@ -100,10 +100,10 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 
 | 脚本 | 作用 |
 |------|------|
-| [`run-cpp-demos.sh`](run-cpp-demos.sh) | 若无 `demo_*` 则 `build-replay.sh`；按 **分组** 串行跑 C++ demo（默认 `core` = 24 个离线；`backtest` = 3 个快烟；`list` 查看全部分组） |
+| [`run-cpp-demos.sh`](run-cpp-demos.sh) | 若无 `demo_*` 则 `build-replay.sh`；按 **分组** 串行跑 C++ demo（默认 `core` = 25 个离线；`backtest` = 3 个快烟；`list` 查看全部分组） |
 
 ```bash
-bash scripts/run-cpp-demos.sh              # 默认 core：24 个离线 demo
+bash scripts/run-cpp-demos.sh              # 默认 core：25 个离线 demo
 bash scripts/run-cpp-demos.sh backtest     # 快烟：3 个因子 / regression demo
 bash scripts/run-cpp-demos.sh list         # 打印分组与 demo 名
 ```
@@ -146,8 +146,11 @@ sudo bash scripts/fix-libpcap-soname.sh
 
 1. `bootstrap-centos7.sh`
 2. `build-centos7.sh`
-3. `run-ploutus.sh` 加载 `libc_mod.so` 冒烟
-4. 独立 `build-ut/` + `ctest -R ploutus_ut`
+3. `build-rpm-smoke.sh` → 上传 `build/dist/*.rpm` → `verify-rpm-install.sh`（`continue-on-error`）
+4. 增量 `-DPLOUTUS_BUILD_CPP_EXAMPLES=ON` + `run-cpp-demos.sh backtest`（3 个离线因子 demo）
+5. `run-ploutus.sh` 加载 `libc_mod.so` 冒烟
+6. Replay smoke（generate → verify → MdReplayer，见 [CI_REPLAY.md](../docs/CI_REPLAY.md)）
+7. 独立 `build-ut/` + `ctest -R ploutus_ut`
 
 本地对齐 CI 单测：见 **[tests/README.md](../tests/README.md)** §快速开始（`bash thirdparty/fetch-vendor.sh --catch-only` → 独立 `build-ut/` → `ctest -R ploutus_ut`）。
 

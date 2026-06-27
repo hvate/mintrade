@@ -36,7 +36,8 @@ namespace ploutus
                 to.local_time = from.local_time;
                 to.signal_value = from.signal_value;
                 PLOUTUS_LOGD("{} [copy_signal] signal_time {} md_time {} local_time {} signal_val {} raw_val {} mid_px {} ", 
-                tag, ploutus::time::nano_to_string(to.lastupdate), ploutus::time::nano_to_string(to.md_time), ploutus::time::nano_to_string(to.local_time), to.signal_value, to.raw_value, to.mid_px);
+                    tag, ploutus::time::nano_to_string(to.lastupdate), ploutus::time::nano_to_string(to.md_time), 
+                    ploutus::time::nano_to_string(to.local_time), to.signal_value, to.raw_value, to.mid_px);
             }
             
             /**

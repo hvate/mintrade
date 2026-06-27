@@ -35,17 +35,32 @@ namespace ploutus
 
                 friend bool operator <(const calendar_time_t& t1, const calendar_time_t& t2)
                 {
-                    return t1 < t2;
+                    return t1.tp_ < t2.tp_;
                 }
 
                 friend bool operator >(const calendar_time_t& t1, const calendar_time_t& t2)
                 {
-                    return t1 < t2;
+                    return t1.tp_ > t2.tp_;
                 }
 
                 friend bool operator ==(const calendar_time_t& t1, const calendar_time_t& t2)
                 {
-                    return t1 == t2;
+                    return t1.tp_ == t2.tp_;
+                }
+
+                friend bool operator !=(const calendar_time_t& t1, const calendar_time_t& t2)
+                {
+                    return t1.tp_ != t2.tp_;
+                }
+
+                friend bool operator <=(const calendar_time_t& t1, const calendar_time_t& t2)
+                {
+                    return t1.tp_ <= t2.tp_;
+                }
+
+                friend bool operator >=(const calendar_time_t& t1, const calendar_time_t& t2)
+                {
+                    return t1.tp_ >= t2.tp_;
                 }
 
             private:

@@ -14,6 +14,7 @@
  * 配置：strategy_info.conf（exec_mode、signal、bigsig、risk 等）
  * 详见 docs/SIGNAL_TO_ORDER.md、docs/E2E_PIPELINE.md。
  */
+
 #ifndef __PLOUTUS_PRICER_STRATEGY_REGRESSION_T__
 #define __PLOUTUS_PRICER_STRATEGY_REGRESSION_T__
 
@@ -127,42 +128,48 @@ namespace ploutus
                     void init_trade_symbol(const std::string& strategy, symbol_info_t& symbol);
                     /** 初始化 risk_：max_size、max_loss、per-contract 限额。 */
                     void init_risk(const std::string& strategy, risk_param_t& param, const symbol_info_t& symbol, const uint64_t size);
+
                     /** 解析 signals.conf 系数，subscribe_signal，填充 signals_ / sig2coeff_。 */
                     void init_signal(const std::string& strategy);
-                    void init_signal_param(const std::string& strategy, signal_param_t& param);
-                    void init_bigsig_param(const std::string& strategy, bigsig_param_t& param);
+                    void init_top_param(const std::string& strategy, top_param_t& param);
+                    void init_take_param(const std::string& strategy, take_param_t& param);
                     void init_daily_param(const std::string& strategy, daily_param_t& param);
                     void init_swing_param(const std::string& strategy, swing_param_t& param);
+                    void init_bartop_param(const std::string& strategy, bartop_param_t& param);
+                    void init_signal_param(const std::string& strategy, signal_param_t& param);
+                    void init_bigsig_param(const std::string& strategy, bigsig_param_t& param);
                     void init_bar_interval_param(const std::string& strategy, bar_interval_param_t& param);
                     void init_volume_reverse_param(const std::string& strategy, volume_reverse_param_t& param);
-                    void init_top_param(const std::string& strategy, top_param_t& param);
-                    void init_bartop_param(const std::string& strategy, bartop_param_t& param);
-                    void init_take_param(const std::string& strategy, take_param_t& param);
+
                     /** 更新 stat_.status；返回是否允许继续交易。 */
                     bool update_status(int status);
                     /** 消费 PUB_SIG 更新 sample_signals_；@return 最新 exchange 时间。 */
                     uint64_t update_signal(signal_param_t& signal_param, bool& updated);
                     /** 根据 signal 统计更新 bigsig 阈值/状态。 */
-                    void update_bigsig(bigsig_param_t& bigsig_param, const signal_stat_t& signal);
                     void update_mkt_status();
                     void update_time_status();
                     void update_trading_status();
+                    void update_bigsig(bigsig_param_t& bigsig_param, const signal_stat_t& signal);
                     //TAKE regression_t_take_logic
                     /** TAKE 模式：每 tick 行情决策入口（same_tick / prepare_take_order）。 */
                     void take_md_logic();
                     void same_tick_md_logic();
-                    void same_tick_signal_logic();
                     void take_trading_logic();
+                    void same_tick_signal_logic();
+
                     /** 计算目标成交量 tgt_vol 与需撤量 cancel_vol，供 smart_* 发单。 */
                     void prepare_take_order(int64_t& tgt_vol, int64_t& cancel_vol);
                     /** ORD_STS 终态回调：更新 stat_ 与持仓逻辑。 */
                     void take_result_logic(int64_t volume, double price);
+
                     //FAST regression_t_fast_logic
                     void fast_md_logic();
+
                     /** FAST 静态交易逻辑：可在独立线程调用 strategy 发单。 */
-                    static void fast_trading_logic(std::string LOG, regression_stat_t stat, symbol_info_t symbol, take_param_t param, signal_stat_t * signal, bigsig_stat_t * bigsig, ploutus::signal::market_data_t * md, std::shared_ptr<regression_t> strategy);
-                    void fast_result_logic(int64_t volume, double price);
                     void fast_signal_logic();
+                    void fast_result_logic(int64_t volume, double price);
+                    static void fast_trading_logic(std::string LOG, regression_stat_t stat, symbol_info_t symbol, take_param_t param, signal_stat_t* signal, bigsig_stat_t* bigsig, ploutus::signal::market_data_t* md, std::shared_ptr<regression_t> strategy);
+
                     //PATS regression_t_pats_logic
                     void pats_md_logic();
                     void pats_trading_logic();
@@ -171,56 +178,66 @@ namespace ploutus
                     void swing_md_logic();
                     void swing_trading_logic();
                     void swing_result_logic(int64_t volume, double price);
+
                     //BAR_INTERVAL regression_t_bar_interval_logic
                     void bar_interval_md_logic();
+
                     /** 到达 bar 边界时 checkpoint（换 bar、记 PnL）。 */
+                    void bar_interval_log_pnl();
                     void bar_interval_checkpoint_logic();
                     void bar_interval_result_logic(int64_t volume, double price);
-                    void bar_interval_log_pnl();
+
                     //VOLUME_REVERSE regression_t_volume_reverse
+                    void volume_reverse_log_pnl();
                     void volume_reverse_md_logic();
                     void volume_reverse_checkpoint_logic();
                     void volume_reverse_result_logic(int64_t volume, double price);
-                    void volume_reverse_log_pnl();
+
                     //VOLUME_BAR
-                    void init_volume_bar_param(const std::string& strategy, volume_bar_param_t& param);
+                    void volume_bar_log_pnl();
                     void volume_bar_md_logic();
                     void volume_bar_checkpoint_logic();
                     void volume_bar_result_logic(int64_t volume, double price);
-                    void volume_bar_log_pnl();
+                    void init_volume_bar_param(const std::string& strategy, volume_bar_param_t& param);
+
                     //TOP regression_t_top_logic
                     void top_md_logic();
-                    void top_open_logic();
                     void top_std_logic();
                     void top_sum_logic();
+                    void top_open_logic();
                     void top_result_logic(int64_t volume, double price);
+
                     //DAILY regression_t_daily_plain_logic
                     void daily_plain_md_logic();
-                    void daily_plain_trading_logic();
                     void daily_plain_calc_score();
+                    void daily_plain_trading_logic();
                     void daily_plain_result_logic(int64_t volume, double price);
+
                     //BARTOP
                     void bartop_md_logic();
-                    void bartop_trading_logic();
                     void bartop_check_limit();
+                    void bartop_trading_logic();
                     void bartop_result_logic(int64_t volume, double price);
+
                     //INTRADAY_VOLUME
-                    void init_intraday_volume_param(const std::string& strategy, intraday_volume_param_t& param);
                     void intraday_volume_md_logic();
                     void intraday_volume_result_logic(int64_t volume, double price);
+                    void init_intraday_volume_param(const std::string& strategy, intraday_volume_param_t& param);
+
                     //pirnt info
                     void show_symbol();
-                    void print_bigsig_param(const bigsig_param_t& param);
-                    void print_signal_param(const signal_param_t& param);
-                    void print_param(const daily_param_t& param);
-                    void print_param(const swing_param_t& param);
-                    void print_param(const bar_interval_param_t& param);
-                    void print_param(const volume_reverse_param_t& param);
-                    void print_param(const volume_bar_param_t& param);
                     void print_param(const top_param_t& param);
                     void print_param(const take_param_t& param);
-                    void print_param(const bartop_param_t& param, uint64_t barsize);
+                    void print_param(const daily_param_t& param);
+                    void print_param(const swing_param_t& param);
+                    void print_param(const volume_bar_param_t& param);
+                    void print_param(const bar_interval_param_t& param);
+                    void print_bigsig_param(const bigsig_param_t& param);
+                    void print_signal_param(const signal_param_t& param);
+                    void print_param(const volume_reverse_param_t& param);
                     void print_param(const intraday_volume_param_t& param);
+                    void print_param(const bartop_param_t& param, uint64_t barsize);
+
                     /** stop/kill 路径：撤单并 flatten 至 0 持仓。 */
                     void close_all_position();
                     /** 行情/因子/交易时段均就绪且未 stop。 */

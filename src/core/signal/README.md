@@ -477,7 +477,7 @@ signal/algorithm/*.cpp
 | 产物 | 说明 |
 |------|------|
 | `libc_mod.so` | `src/python/mkt.cpp` 导出 `new_signal_server` → `mkt.Ss` |
-| `cpp_demos`（**31** 个 `demo_*`） | 含 `demo_signal_*` 三例、`demo_list_signals_conf`、`demo_dump_market_update`、`demo_bar_factor`；见 [src/examples/cpp/README.md](../../../src/examples/cpp/README.md) |
+| `cpp_demos`（**38** 个 `demo_*`） | 含 `demo_signal_*` 三例、`demo_list_signals_conf`、`demo_dump_market_update`、`demo_bar_factor`；见 [src/examples/cpp/README.md](../../../src/examples/cpp/README.md) |
 
 ```bash
 bash scripts/build-replay.sh          # 核心 + CTP，默认 OFF ZMQ/AMQP；开启 C++ 示例
@@ -563,7 +563,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/print_market_update_fact
 | [LEARNING.md — Phase 3 §9](../../../docs/LEARNING.md#phase-3跑通一个-example推荐路径) | Signal 七步动手顺序 |
 | [LEARNING.md — Phase 4](../../../docs/LEARNING.md#phase-4策略层-pricer--regression) | pricer 层、`demo_bar_factor` |
 | [src/examples/README.md](../../../src/examples/README.md) | Python/C++ 示例总索引 |
-| [src/examples/cpp/README.md](../../../src/examples/cpp/README.md) | **31** 个 `demo_*` 对照表 |
+| [src/examples/cpp/README.md](../../../src/examples/cpp/README.md) | **38** 个 `demo_*` 对照表 |
 | [bridge/README.md](../bridge/README.md) | bridge `ss_t` 与本地订阅语义 |
 | [pricer/strategy/README.md](../pricer/strategy/README.md) | `regression_t`、`subscriber_t` 本地订阅 |
 | [pricer/README.md](../pricer/README.md) | tick/bar、`SignalDumper`、与 Signal Server 连接 |

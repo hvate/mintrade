@@ -14,7 +14,6 @@
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 
-
 using namespace ploutus::exchange;
 
 using ploutus::i::sender_i;

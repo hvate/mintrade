@@ -18,8 +18,8 @@
  * 详见 demo_zmqsvr.cpp、demo_zmqsvr_ctp.cpp、mkt.cpp::new_zmq_svr。
  */
 
-#ifndef __ZMP_MD_AMQP_T__
-#define __ZMP_MD_AMQP_T__
+#ifndef __ZMQ_MD_SERVER_T__
+#define __ZMQ_MD_SERVER_T__
 
 #include "ploutus/interface/sender_i.h"
 

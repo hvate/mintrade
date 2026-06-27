@@ -2,10 +2,13 @@ set(_ut_srcs
     main.cpp
     time/time_test.cpp
     time/clock_range_test.cpp
+    time/trading_hours_test.cpp
+    time/utils_test.cpp
     core/lf_test.cpp
     core/closure_test.cpp
     core/self_check_test.cpp
     core/logger_test.cpp
+    conf/conf_test.cpp
     trade/td_fake.cpp
     md/md_fake.cpp
     trade/td_test.cpp
@@ -23,7 +26,9 @@ set(_ut_srcs
     strategy/order_handler_test.cpp
     strategy/losswin_handler_test.cpp
     strategy/regression_smoke_test.cpp
+    strategy/delay_test_smoke_test.cpp
     strategy/td_fake.cpp
+    adapters/td_query_mapping_test.cpp
     bridge/bridge_regression_smoke_test.cpp
     fix/market_data_request_test.cpp
 )
@@ -38,6 +43,7 @@ if(TARGET zmq_svr)
     list(APPEND _ut_srcs
         middleware/zmq/msg_t_test.cpp
         middleware/zmq/md_routing_test.cpp
+        middleware/zmq/channel_send_test.cpp
     )
 endif()
 if(TARGET ctp)

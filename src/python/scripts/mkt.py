@@ -11,7 +11,6 @@ from ctypes import *
 from . import log
 from .simulator import SimMd, SimTd, TdPats, TdMarket, MdReplayer
 
-
 def _require_handle(handle, what):
     if not handle:
         raise RuntimeError(
@@ -30,7 +29,7 @@ class Market(object):
         del_market(handle)
 
 class Ss(Market):
-    def __init__(self, md, multithread=True):
+    def __init__(self, md, multithread = True):
         if not isinstance(md, Market) and not isinstance(md, SimMd):
             raise ArgumentError()
         new_signal_server = c_mod.new_signal_server
@@ -82,7 +81,8 @@ class Td(Market):
     X1TD = 2
     REM = 3
     XTP = 4
-    def __init__(self, ip, broker, user, password, product='', auth='', location='', investor='', appid='', authcode='', type=CTP):
+
+    def __init__(self, ip, broker, user, password, product = '', auth = '', location = '', investor = '', appid = '', authcode = '', type = CTP):
         new_td = c_mod.new_td
         new_td.restype = c_void_p
         new_td.argtypes = [c_char_p, c_char_p, c_char_p, c_char_p, c_char_p, c_char_p, c_char_p, c_char_p, c_char_p, c_char_p, c_uint8]
@@ -114,7 +114,8 @@ class Md(Market):
     DCEL2 = 11
     OESCAP = 12
     USTPL2 = 13
-    def __init__(self, ip, broker='', user='', password='', location='', type=CTP):
+
+    def __init__(self, ip, broker = '', user = '', password = '', location = '', type = CTP):
         new_md = c_mod.new_md
         new_md.restype = c_void_p
         new_md.argtypes = [c_char_p, c_char_p, c_char_p, c_char_p, c_char_p, c_uint8]
@@ -128,11 +129,10 @@ class Md(Market):
         _require_handle(self._as_parameter_, 'Md(type=%s)' % type)
 
 class TdRander(Market):
-    def __init__(self, seed=0, pass_rate=1):
+    def __init__(self, seed = 0, pass_rate = 1):
         new_td_rander = c_mod.new_td_rander
         new_td_rander.restype = c_void_p
         new_td_rander.argtypes = [c_uint, c_double]
-
         self._as_parameter_ = new_td_rander(
             int(seed),
             float(pass_rate))

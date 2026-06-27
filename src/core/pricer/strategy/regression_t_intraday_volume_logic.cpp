@@ -115,7 +115,7 @@ void regression_t::intraday_volume_md_logic()
         param.base_volume,
         param.volume_thresh[param.stage-1]);
 
-    if (param.stage > 1 && param.end_volume-param.start_volume > param.volume_thresh[param.stage-1]*param.base_volume && param.oi_close > param.oi_open && param.px_close != param.px_open)
+    if (param.stage > 1 && param.end_volume - param.start_volume > param.volume_thresh[param.stage-1] * param.base_volume && param.oi_close > param.oi_open && param.px_close != param.px_open)
     {
         double bid = md_->bid[0].price;
         double ask = md_->ask[0].price;
@@ -130,20 +130,20 @@ void regression_t::intraday_volume_md_logic()
             
         for (unsigned i = 0; i < 5; i++)
         {
-            if (param.size[i]==0)
+            if (param.size[i] == 0)
             {
                 continue;
             }
             int64_t target_qty = (param.px_close > param.px_open ? param.size[i] : -param.size[i]);
             double target_px = (target_qty > 0 ? bid : ask);
-            double profit_px = (target_qty > 0 ? std::min(symbol_.max_price, target_px+symbol_.ticksize*param.take_profit[i]) : std::max(symbol_.min_price, target_px-symbol_.ticksize*param.take_profit[i]));
-            double loss_px = (target_qty > 0 ? std::max(symbol_.min_price, target_px-symbol_.ticksize*param.stop_loss[i]) : std::min(symbol_.max_price, target_px+symbol_.ticksize*param.stop_loss[i]));
+            double profit_px = (target_qty > 0 ? std::min(symbol_.max_price, target_px+symbol_.ticksize * param.take_profit[i]) : std::max(symbol_.min_price, target_px-symbol_.ticksize * param.take_profit[i]));
+            double loss_px = (target_qty > 0 ? std::max(symbol_.min_price, target_px-symbol_.ticksize * param.stop_loss[i]) : std::min(symbol_.max_price, target_px+symbol_.ticksize * param.stop_loss[i]));
 
             PLOUTUS_LOGW("{} [INTRADAY_VOLUME] {} exch_time {} bid {}@{} ask {}@{} {} SIGNAL "
                 "{}@{} profit_px {} loss_px {}",
                 LOG_, symbol_.contract, nano_to_string(md_time),
                 bid_qty, bid, ask_qty, ask,
-                (target_qty == 0 ? "NO" : (target_qty>0) ? "LONG":"SHORT"),
+                (target_qty == 0 ? "NO" : (target_qty > 0) ? "LONG":"SHORT"),
                 target_qty, target_px, profit_px, loss_px);
                 
             uint64_t order_id = losswin_handler_->place_limit_order(md_time, target_qty, target_px, profit_px, loss_px);

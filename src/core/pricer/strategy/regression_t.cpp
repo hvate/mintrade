@@ -21,10 +21,10 @@ using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
 using ploutus::signal::signal_t;
 using ploutus::time::nano_to_string;
+using ploutus::time::clock_nano_to_string;
 using ploutus::signal::market_data_t;
 using ploutus::trade::trade_server_t;
 using ploutus::protobuf::order_result_t;
-
 
 regression_t::regression_t(const std::string& strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
     : subscriber_t(signal_server),
@@ -120,7 +120,6 @@ std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& stra
 {
     auto strategy = std::shared_ptr<regression_t>(new regression_t(strategy_name, trade_server, signal_server));
     strategy->init(strategy_name, tradingday);
-    strategy->setup_order_chain();
     if (auto ts = std::dynamic_pointer_cast<trade_server_t>(trade_server))
     {
         ts->register_strategy(strategy_name, strategy->order_handler_);
@@ -180,6 +179,7 @@ void regression_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::PUB_MKT)
     {
+        stat_.count += 1;
         uint64_t md_time = uint64_t(md_->timestamps.exchange);
         PLOUTUS_LOGD("{} recv PUB_MKT msg contract {} timestamp {}", LOG_, md_->contract, nano_to_string(md_time));
 
@@ -263,10 +263,12 @@ void regression_t::recv(const msg_t& msg)
             exch_time_ = lastupdate;
             update_time_status();
         }
+
         if (stat_.use_bigsig && updated)
         {
             update_bigsig(param_.bigsig_param, param_.signal_param.cmpl_signal);
         }
+
         if (stat_.pricer_type == regression_stat_t::EARLY_NEXT_TICK_MR)
         {
             fast_signal_logic();
@@ -542,20 +544,22 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
             last = it->time;
             updated_signals = "";
         }
+
         if (it->local_time > last_local)
         {
             last_local = it->local_time;
         }
+
         if (it->time == last)
         {
             updated_signals += (updated_signals == "" ? "" : ", ") + it->name + ": " + std::to_string(double(it->value));
         }
-        val += sig2coeff_[it->name]*double(it->value);
-        all_signals += (all_signals == "" ? "" : ", ") + it->name + ": " + std::to_string(sig2coeff_[it->name]*double(it->value));
+        val += sig2coeff_[it->name] * double(it->value);
+        all_signals += (all_signals == "" ? "" : ", ") + it->name + ": " + std::to_string(sig2coeff_[it->name] * double(it->value));
     }
-    PLOUTUS_LOGD("{} [received_signal] md_time {} local_time {} signal_lastupdate {} last_local {} signals: {{{}}} [signals] signal_val {} {{{}}}",
-        LOG_, nano_to_string(md_time), nano_to_string(last_local), nano_to_string(last), nano_to_string(last_local), 
-        updated_signals, val, all_signals);
+    PLOUTUS_LOGD("{} [received_signal] md_time {} local_time {} " 
+        "signal_lastupdate {} last_local {} signals: {{{}}} [signals] signal_val {} {{{}}}",
+        LOG_, nano_to_string(md_time), nano_to_string(last_local), nano_to_string(last), nano_to_string(last_local), updated_signals, val, all_signals);
 
     updated = update_cmpl_signal(last, last_local, last_signal, cmpl_signal, signal_param.use_exch_time, LOG_);
 
@@ -577,10 +581,10 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
     }
 
     last_signal.lastupdate = last;
-    last_signal.md_time = md_->timestamps.exchange;
     last_signal.local_time = last_local;
     last_signal.mid_px = get_mid_px(md_);
-    last_signal.signal_value = (signal_param.is_delta_model ? val : ((exp(val/1000.0)-1)*last_signal.mid_px) / symbol_.ticksize);
+    last_signal.md_time = md_->timestamps.exchange;
+    last_signal.signal_value = (signal_param.is_delta_model ? val : ((exp(val/1000.0)-1) * last_signal.mid_px) / symbol_.ticksize);
     last_signal.raw_value = val;
 
     PLOUTUS_LOGD("{} [last_signal] lastupdate{} md_time {} local_time {} signal_val {} raw_val {} mid_px {}",
@@ -602,12 +606,12 @@ void regression_t::update_bigsig(bigsig_param_t& param, const signal_stat_t& sig
             param.pos_thr = param.pos_mult * std::abs(sample_signals_.at(param.sample_size-1));
             param.neg_thr = param.neg_mult * std::abs(sample_signals_.at(0));
 
-            PLOUTUS_LOGE("{} [bigsig] signal_lastupdate {} md_time {} bigsig_pos {} bigsig_neg {} "
-                    "pos_raw {} pos_mult {} neg_raw {} neg_mult {} px_last {}",
-                    LOG_, nano_to_string(signal.lastupdate), nano_to_string(signal.md_time),
-                    param.pos_thr, param.neg_thr,
-                    sample_signals_.at(param.sample_size-1), param.pos_mult,
-                    sample_signals_.at(0), param.neg_mult, signal.mid_px);
+            PLOUTUS_LOGE("{} [bigsig] signal_lastupdate {} md_time {} bigsig_pos {} " 
+                "bigsig_neg {} pos_raw {} pos_mult {} neg_raw {} neg_mult {} px_last {}",
+                LOG_, nano_to_string(signal.lastupdate), nano_to_string(signal.md_time),
+                param.pos_thr, param.neg_thr,
+                sample_signals_.at(param.sample_size-1), param.pos_mult,
+                sample_signals_.at(0), param.neg_mult, signal.mid_px);
             param.is_ready = true;
         }
     }
@@ -621,12 +625,11 @@ void regression_t::update_bigsig(bigsig_param_t& param, const signal_stat_t& sig
     if (signal_value > param.pos_thr || signal_value < -param.neg_thr)
     {
         bigsig.valid = (param.valid_check == 0 ? true : (signal_value * bigsig.bigsig_value > 0 && signal.lastupdate < bigsig.bigsig_time+param.valid_check*1000000000));
-        PLOUTUS_LOGI("{} [bigsig_update] valid_check {} "
-                       "signal_value {} signal_lastupdate {} "
-                       "bigsig_value {} bigsig_time {} bigsig_valid {}",
-                       LOG_, param.valid_check,
-                       signal_value, nano_to_string(signal.lastupdate),
-                       bigsig.bigsig_value, nano_to_string(bigsig.bigsig_time), bigsig.valid);
+        PLOUTUS_LOGI("{} [bigsig_update] valid_check {} signal_value {} "
+            "signal_lastupdate {} bigsig_value {} bigsig_time {} bigsig_valid {}",
+            LOG_, param.valid_check, signal_value, nano_to_string(signal.lastupdate),
+            bigsig.bigsig_value, nano_to_string(bigsig.bigsig_time), bigsig.valid);
+
         bigsig.bigsig_value = signal_value;
         bigsig.md_time = signal.md_time;
         bigsig.bigsig_time = signal.lastupdate;
@@ -662,12 +665,10 @@ void regression_t::show_status()
 void regression_t::show_symbol()
 {
     PLOUTUS_LOGC(
-        "{} [symbol_info] symbol {} contract {} "
-        "max_price {} min_price {} ticksize {} multiplier {} "
-        "soft_alert {} hard_alert {} max_min_ready {} ",
-        LOG_, symbol_.symbol, symbol_.contract,
-        symbol_.max_price, symbol_.min_price, symbol_.ticksize, symbol_.multiplier,
-        symbol_.soft_alert, symbol_.hard_alert, symbol_.max_min_ready);
+        "{} [symbol_info] symbol {} contract {} max_price {} min_price {} "
+        "ticksize {} multiplier {} soft_alert {} hard_alert {} max_min_ready {} ",
+        LOG_, symbol_.symbol, symbol_.contract,symbol_.max_price, symbol_.min_price, 
+        symbol_.ticksize, symbol_.multiplier, symbol_.soft_alert, symbol_.hard_alert, symbol_.max_min_ready);
 }
 
 void regression_t::show_position()
@@ -731,32 +732,20 @@ void regression_t::print_param(const bar_interval_param_t& param)
 {
     PLOUTUS_LOGI("{} [bar_interval_param] take {} standardized {} adjust {} {} {} {} {} "
         "stop_loss {} take_profit {} top_size {} checkpoints {} {} {} {} {} {} {} {} {} {} pos_thresh {} neg_thresh {}",
-        LOG_, param.take, param.standardized,
-        param.adjust[0], param.adjust[1],
-        param.adjust[2], param.adjust[3], param.adjust[4],
-        param.stop_loss, param.take_profit,
-        param.top_size,
-        nano_to_string(param.checkpoints[0]),
-        nano_to_string(param.checkpoints[1]),
-        nano_to_string(param.checkpoints[2]),
-        nano_to_string(param.checkpoints[3]),
-        nano_to_string(param.checkpoints[4]),
-        nano_to_string(param.checkpoints[5]),
-        nano_to_string(param.checkpoints[6]),
-        nano_to_string(param.checkpoints[7]),
-        nano_to_string(param.checkpoints[8]),
-        nano_to_string(param.checkpoints[9]),
-        param.pos_thresh, param.neg_thresh);
+        LOG_, param.take, param.standardized, param.adjust[0], param.adjust[1],
+        param.adjust[2], param.adjust[3], param.adjust[4], param.stop_loss, param.take_profit,
+        param.top_size, nano_to_string(param.checkpoints[0]), nano_to_string(param.checkpoints[1]),
+        nano_to_string(param.checkpoints[2]), nano_to_string(param.checkpoints[3]), nano_to_string(param.checkpoints[4]),
+        nano_to_string(param.checkpoints[5]), nano_to_string(param.checkpoints[6]), nano_to_string(param.checkpoints[7]),
+        nano_to_string(param.checkpoints[8]), nano_to_string(param.checkpoints[9]), param.pos_thresh, param.neg_thresh);
 }
 
 void regression_t::print_param(const volume_reverse_param_t& param)
 {
     PLOUTUS_LOGI(
         "{} [volume_reverse_param] mean_take {} px_take {} std_take {} "
-        "adjust {} {} {} {} {} "
-        "stop_loss {} take_profit {} "
-        "checkpoints {} {} {} {} {} {} {} {} {} {} "
-        "base_volume_time {} volume_thresh {} trade_logic {}",
+        "adjust {} {} {} {} {} stop_loss {} take_profit {} checkpoints {} " 
+        "{} {} {} {} {} {} {} {} {} base_volume_time {} volume_thresh {} trade_logic {}",
         LOG_, param.mean_take, param.px_take, param.std_take,
         param.adjust[0], param.adjust[1],
         param.adjust[2], param.adjust[3], param.adjust[4],
@@ -777,45 +766,29 @@ void regression_t::print_param(const volume_reverse_param_t& param)
 
 void regression_t::print_param(const volume_bar_param_t& param)
 {
-    PLOUTUS_LOGI(
-        "{} [volume_bar_param] mean_take {} px_take {} "
-        "top_take {} topstd_take {} "
-        "adjust {} {} {} {} {} "
-        "stop_loss {} take_profit {} max_trades {} "
-        "night_volume {} volume_thresh {} trade_logic {}",
-        LOG_, param.mean_take, param.px_take,
-        param.top_take, param.topstd_take,
-        param.adjust[0], param.adjust[1],
-        param.adjust[2], param.adjust[3], param.adjust[4],
-        param.stop_loss, param.take_profit, param.max_trades,
+    PLOUTUS_LOGI("{} [volume_bar_param] mean_take {} px_take {} "
+        "top_take {} topstd_take {} adjust {} {} {} {} {} stop_loss {} " 
+        "take_profit {} max_trades {} night_volume {} volume_thresh {} trade_logic {}",
+        LOG_, param.mean_take, param.px_take, param.top_take, param.topstd_take,
+        param.adjust[0], param.adjust[1], param.adjust[2], param.adjust[3], 
+        param.adjust[4], param.stop_loss, param.take_profit, param.max_trades,
         param.night_volume, param.volume_thresh, param.trade_logic);
 }
 
 void regression_t::print_param(const top_param_t& param)
 {
-    PLOUTUS_LOGI(
-        "{} [top_param] take {} trade_logic {} px_move {} "
-        "adjust {} {} {} {} {} "
-        "stop_loss {} take_profit {} "
-        "top_size {} sample_stime {} sample_etime {} flat_time {} "
-        "pos_thresh {} neg_thresh {} "
-        "volume_reverse_ratio {} "
-        "check_points_flatten {} {} {} {} {}",
+    PLOUTUS_LOGI("{} [top_param] take {} trade_logic {} px_move {} "
+        "adjust {} {} {} {} {} stop_loss {} take_profit {} top_size {} "
+        "sample_stime {} sample_etime {} flat_time {} pos_thresh {} " 
+        "neg_thresh {} volume_reverse_ratio {} check_points_flatten {} {} {} {} {}",
         LOG_, param.take, param.trade_logic, param.px_move,
-        param.adjust[0], param.adjust[1],
-        param.adjust[2], param.adjust[3], param.adjust[4],
-        param.stop_loss, param.take_profit,
-        param.top_size,
-        nano_to_string(param.sample_stime),
-        nano_to_string(param.sample_etime),
-        nano_to_string(param.flat_time),
-        param.pos_thresh, param.neg_thresh,
-        param.volume_reverse_ratio,
-        nano_to_string(param.check_points_flatten[0]),
-        nano_to_string(param.check_points_flatten[1]),
-        nano_to_string(param.check_points_flatten[2]),
-        nano_to_string(param.check_points_flatten[3]),
-        nano_to_string(param.check_points_flatten[4]));
+        param.adjust[0], param.adjust[1], param.adjust[2], param.adjust[3], 
+        param.adjust[4], param.stop_loss, param.take_profit, param.top_size,
+        nano_to_string(param.sample_stime), nano_to_string(param.sample_etime),
+        nano_to_string(param.flat_time), param.pos_thresh, param.neg_thresh,
+        param.volume_reverse_ratio, nano_to_string(param.check_points_flatten[0]),
+        nano_to_string(param.check_points_flatten[1]), nano_to_string(param.check_points_flatten[2]),
+        nano_to_string(param.check_points_flatten[3]), nano_to_string(param.check_points_flatten[4]));
 }
 
 void regression_t::print_param(const bartop_param_t& param, uint64_t barsize)
@@ -826,45 +799,18 @@ void regression_t::print_param(const bartop_param_t& param, uint64_t barsize)
 
 void regression_t::print_param(const intraday_volume_param_t& param)
 {
-    PLOUTUS_LOGI(
-        "{}[intraday_volume_param] "
-        "open_volume_time {} open_volume {} "
-        "base_volume_time {} base_volume {} "
-        "stop_loss {} {} {} {} {} "
-        "take_profit {} {} {} {} {} "
-        "size {} {} {} {} {} "
-        "check_points {} {} {} {} {} "
-        "volume_thresh {} {} {} {} {} "
-        "terminate {}",
-        LOG_,
-        nano_to_string(param.open_volume_time), param.open_volume,
-        nano_to_string(param.base_volume_time), param.base_volume,
-        param.stop_loss[0],
-        param.stop_loss[1],
-        param.stop_loss[2],
-        param.stop_loss[3],
-        param.stop_loss[4],
-        param.take_profit[0],
-        param.take_profit[1],
-        param.take_profit[2],
-        param.take_profit[3],
-        param.take_profit[4],
-        param.size[0],
-        param.size[1],
-        param.size[2],
-        param.size[3],
-        param.size[4],
-        nano_to_string(param.check_points[0]),
-        nano_to_string(param.check_points[1]),
-        nano_to_string(param.check_points[2]),
-        nano_to_string(param.check_points[3]),
-        nano_to_string(param.check_points[4]),
-        param.volume_thresh[0],
-        param.volume_thresh[1],
-        param.volume_thresh[2],
-        param.volume_thresh[3],
-        param.volume_thresh[4],
-        param.terminate);
+    PLOUTUS_LOGI("{}[intraday_volume_param] open_volume_time {} "
+        "open_volume {} base_volume_time {} base_volume {} stop_loss {} " 
+        "{} {} {} {} take_profit {} {} {} {} {} size {} {} {} {} {} "
+        "check_points {} {} {} {} {} volume_thresh {} {} {} {} {} terminate {}",
+        LOG_, nano_to_string(param.open_volume_time), param.open_volume,
+        nano_to_string(param.base_volume_time), param.base_volume, param.stop_loss[0],
+        param.stop_loss[1], param.stop_loss[2], param.stop_loss[3], param.stop_loss[4],
+        param.take_profit[0], param.take_profit[1], param.take_profit[2], param.take_profit[3],
+        param.take_profit[4], param.size[0], param.size[1], param.size[2], param.size[3], param.size[4],
+        nano_to_string(param.check_points[0]), nano_to_string(param.check_points[1]), nano_to_string(param.check_points[2]),
+        nano_to_string(param.check_points[3]), nano_to_string(param.check_points[4]), param.volume_thresh[0], param.volume_thresh[1],
+        param.volume_thresh[2], param.volume_thresh[3], param.volume_thresh[4], param.terminate);
 }
 
 void regression_t::show_param()
@@ -990,8 +936,8 @@ bool regression_t::is_stop()
 
 void regression_t::print_md()
 {
-    PLOUTUS_LOGI("{} [marketdata] contract {} timestamp {} open {} high {} low {} last {} "
-        "volume {} bid {}@{} ask {}@{}",
+    PLOUTUS_LOGI("{} [marketdata] contract {} timestamp {} "
+        "open {} high {} low {} last {} volume {} bid {}@{} ask {}@{}",
         LOG_, md_->contract, nano_to_string(uint64_t(md_->timestamps.exchange)),
         double(md_->open_price), double(md_->highest_price), double(md_->lowest_price), double(md_->lastprice),
         md_->volume.load(), md_->bid[0].volume.load(), double(md_->bid[0].price), md_->ask[0].volume.load(), double(md_->ask[0].price));

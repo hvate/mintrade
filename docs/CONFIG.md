@@ -274,7 +274,7 @@ JSON **对象**：顶层 **键 = 策略名**（如 `regression.smoke`），传�
 | 字段 | 必填 | 说明 |
 |------|------|------|
 | `pricer_type` | 是 | 策略逻辑类型（见下表） |
-| `trade_symbol` | 是 | `symbol_list.conf` 中的 **port 名** |
+| `trade_symbol` | 是 | `symbol_list.conf` 中的 **port 名(品种名)** |
 | `size` | 是 | 报单手数 |
 | `exec_mode` | 是 | `GFD_LIMIT`、`LIMIT`、`AG_LIMIT`、`MARKET` |
 | `signals` | 是* | `signal_name → 系数`；键须存在于 `signals.conf` |

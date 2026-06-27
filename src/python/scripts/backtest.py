@@ -1,7 +1,6 @@
 '''
-Copyright 2017 YanYun Tech Co., Ltd.
+2026 Hvate
 All rights reserved.
-2017 Ping Xu
 '''
 from ctypes import *
 from .c_mod import c_mod

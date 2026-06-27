@@ -1,3 +1,5 @@
+#!/usr/bin/env python2
+# -*- coding: utf-8 -*-
 import os
 import sys
 import time
@@ -7,7 +9,7 @@ import argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
-from ploutus import *
+from ploutus import mkt, db, prc, log
 
 if __name__ == "__main__":
     PARSER = argparse.ArgumentParser()
@@ -19,25 +21,38 @@ if __name__ == "__main__":
     ARGS = PARSER.parse_args()
 
     log.reset('',log.VERBOSE)
+
     td = mkt.Td(
-        ip="tcp://180.166.12.243:41205",
-        broker="4020",
-        user="20053",
-        password="123456Aa",
-        location="zce",
-        type=mkt.Td.CTP)
+        #ip = "tcp://180.166.12.243:41205",
+        #broker = "4020",
+        #user = "20053",
+        #password = "123456Aa",
+        ip = "tcp://182.254.243.31:30001",
+        broker = "9999",
+        user = "193423",
+        password = "120120120@hq",
+        location = "cffex",
+        appid = "simnow_client_test",
+        authcode = "0000000000000000",
+        location = "zce",
+        type = mkt.Td.CTP)
+
     db = db.FileSysDb(ARGS.opDir)
+
     # query commission for one contract, then position (same API as query_contract.py / query_position.py)
     qdContract = prc.QueryDumper(td, db, ARGS.ctOpFile)
     qdContract.query_comission(ARGS.contract)
     time.sleep(3)
+
     qdPosition = prc.QueryDumper(td, db, ARGS.posOpFile)
     qdPosition.query_position()
     time.sleep(2)
+
     # QueryDumper skips failed queries (succeed=false); verify file exists before treating empty info as flat.
     f = open(ARGS.opDir + "/" + ARGS.posOpFile,"r")
     js = json.load(f)
     f.close()
+
     dyds = dict()
     dydl = dict()
 
@@ -72,5 +87,5 @@ if __name__ == "__main__":
     newJson["long_today"] = dict()
     json_dic1 = json.dumps(newJson)
     f = open(ARGS.opDir + "/" + ARGS.newcfOp,"w")
-    f.write(json_dic1+"\n")
+    f.write(json_dic1 + "\n")
     f.close()

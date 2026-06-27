@@ -7,10 +7,10 @@
 详见 src/core/signal/README.md §4。
 """
 
+from __future__ import print_function
 import os
 import sys
 import json
-from __future__ import print_function
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
@@ -24,11 +24,9 @@ _SUPPORTED_VAR = frozenset(
     ("bv", "rel", "return", "tv", "vi", "wd", "dv", "ov", "do", "ts", "bd", "bo")
 )
 
-
 def _load_json(path):
     with open(path, "rb") as f:
         return json.load(f)
-
 
 def _symbol_ports(symbol_conf):
     """symbol_list.conf 顶层键为 port（如 rb）。"""
@@ -36,15 +34,13 @@ def _symbol_ports(symbol_conf):
         return set()
     return set(symbol_conf.keys())
 
-
 def _contract_for_port(symbol_conf, port):
     entry = symbol_conf.get(port)
     if not entry or not isinstance(entry, dict):
         return None
     return entry.get("contract")
 
-
-def main():
+def check():
     signal_path = ploutus_env.config_path("signals.conf")
     symbol_path = ploutus_env.config_path("symbol_list.conf")
 
@@ -61,6 +57,8 @@ def main():
     signals = _load_json(signal_path)
     symbols = _load_json(symbol_path)
     ports = _symbol_ports(symbols)
+
+    print("ports :", ports)
 
     if not isinstance(signals, dict):
         print("ERROR: signals.conf must be a JSON object", file=sys.stderr)
@@ -127,4 +125,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    check()

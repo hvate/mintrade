@@ -61,14 +61,14 @@ namespace ploutus
                 else if (min > 99) min = 99;
                 if (sec < 0) sec = 0;
                 else if (sec > 99) sec = 99;
-                buf[0] = static_cast<char>('0' + hour / 10);
-                buf[1] = static_cast<char>('0' + hour % 10);
+                buf[0] = static_cast<char>('0' + hour/10);
+                buf[1] = static_cast<char>('0' + hour%10);
                 buf[2] = ':';
-                buf[3] = static_cast<char>('0' + min / 10);
-                buf[4] = static_cast<char>('0' + min % 10);
+                buf[3] = static_cast<char>('0' + min/10);
+                buf[4] = static_cast<char>('0' + min%10);
                 buf[5] = ':';
-                buf[6] = static_cast<char>('0' + sec / 10);
-                buf[7] = static_cast<char>('0' + sec % 10);
+                buf[6] = static_cast<char>('0' + sec/10);
+                buf[7] = static_cast<char>('0' + sec%10);
                 buf[8] = '\0';
             }
 

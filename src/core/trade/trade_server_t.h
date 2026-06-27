@@ -48,6 +48,8 @@ namespace ploutus
 
                 /** 启动时向 Td 发 QUE_POS/QUE_CUSCAP 等初始查询。 */
                 void init_query();
+                /** init_query 链：POS_STS 后发送 CUSTOMERCAPITAL 查询。 */
+                void send_init_customer_capital_query();
                 /** 重载 position_manage 配置。 */
                 void reload_config();
                 /** 向 Td 查询持仓并刷新 pm_。 */
@@ -86,6 +88,7 @@ namespace ploutus
                 std::shared_ptr<i::sender_i> td_;                                         // 真实/仿真柜台 sender；PLC_ORD/ABT_ORD 出口
                 std::atomic<bool> query_pos_{false};                                      // init_query 已发 QUE_POS，等待 POS_STS
                 std::atomic<bool> query_cap_{false};                                      // init_query 已发 QUE_CUSCAP，等待 CUSCAP_STS
+                std::atomic<bool> init_query_awaiting_capital_{false};                    // POS_STS 后链式发送 CUSTOMERCAPITAL
                 std::map<uint64_t, uint64_t> idmap_;                                      // 策略 local_id → Td local_id（NEW 时 map_id 写入）
                 std::map<uint64_t, uint64_t> ridmap_;                                     // Td local_id → 策略 local_id（ORD_STS 改写 id 用）
                 std::shared_ptr<position_manage_t> pm_;                                   // 风控链首端：持仓/保证金/开平方向

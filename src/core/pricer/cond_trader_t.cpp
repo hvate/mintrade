@@ -149,7 +149,7 @@ void cond_trader_t::do_deduce_upper_low()
 }
 
 cond_trader_t::cond_trader_t(std::shared_ptr<ploutus::i::sender_i> trader, const std::string& instr, const path& trade_file, const bool to_buy) 
-    : done_(true), trader_(trader), mode_(to_buy ? BUY_BIT | LESS_BIT: 0)
+    : done_(true), trader_(trader), mode_(to_buy ? BUY_BIT | LESS_BIT : 0)
 {
     csv_t csv(trade_file);
     while (const auto row = csv.next_row())
@@ -181,10 +181,7 @@ cond_trader_t::cond_trader_t(std::shared_ptr<ploutus::i::sender_i> trader, const
 }
 
 cond_trader_t::cond_trader_t(std::shared_ptr<ploutus::i::sender_i> trader, const std::string& instr, const std::string& price_cond, const uint64_t& volume, const std::string& trade_price, const std::string& mode)
-    : volume_(volume),
-      done_(false),
-      trader_(trader),
-      mode_(0)
+    : volume_(volume), done_(false), trader_(trader), mode_(0)
 {
     do_parse_price_cond(price_cond);
     if (trade_price.empty())
@@ -207,10 +204,11 @@ cond_trader_t::cond_trader_t(std::shared_ptr<ploutus::i::sender_i> trader, const
 void cond_trader_t::do_trade()
 {
     done_.store(true);
-    order_.set_timestamp(calendar_time_t::local_time().nano_since_epoch());
     order_.set_price(trade_price_);
     order_.set_volume((mode_ & BUY_BIT) ? volume_ : -volume_);
+    order_.set_timestamp(calendar_time_t::local_time().nano_since_epoch());
     order_.set_direction((mode_ & BUY_BIT) ? place_order_t::OPEN : place_order_t::CLOSE_TODAY);
+
     msg_t msg = { msg_t::PLC_ORD, &order_ };
     trader_->send(msg, shared_from_this());
 }
@@ -280,11 +278,11 @@ void cond_trader_t::recv(const msg_t& msg)
 
     if (!done_.load())
     {
-        const market_data_t & md = *static_cast<const market_data_t *>(msg.buf);
+        const market_data_t& md = *static_cast<const market_data_t*>(msg.buf);
         double price = md.lastprice();
         if (mode_ & LIMIT_BIT)
         {
-            trade_price_ = (mode_ & BUY_BIT) ? price * 1.1 : price *0.9;
+            trade_price_ = (mode_ & BUY_BIT) ? price*1.1 : price*0.9;
             mode_ &= ~LIMIT_BIT;
         }
 
@@ -294,3 +292,5 @@ void cond_trader_t::recv(const msg_t& msg)
         }
     }
 }
+
+

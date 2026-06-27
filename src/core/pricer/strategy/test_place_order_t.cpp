@@ -29,7 +29,11 @@ using ploutus::protobuf::subscription_result_t;
 static const char * const _LOG = "[place_order_test]";
 
 test_place_order_t::test_place_order_t(std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
-    : signal_server_(signal_server), trade_server_(trade_server)
+    : count_(0), 
+      max_price_(0.0), 
+      min_price_(0.0),
+      signal_server_(signal_server),
+      trade_server_(std::move(trade_server))
 {
 }
 
@@ -68,7 +72,7 @@ void test_place_order_t::recv(const msg_t& msg)
 {
     if (msg.type == msg_t::ACK_MKT)
     {
-        const subscription_result_t ack_mkt = *static_cast<const subscription_result_t *>(msg.buf);
+        const subscription_result_t ack_mkt = *static_cast<const subscription_result_t*>(msg.buf);
         if (ack_mkt.is_accept())
         {
             PLOUTUS_LOGI("{} subscribe market data {} successfully", _LOG, ack_mkt.name());
@@ -81,7 +85,7 @@ void test_place_order_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::PUB_MKT)
     {
-        const market_data_t md = *static_cast<const market_data_t *>(msg.buf);
+        const market_data_t md = *static_cast<const market_data_t*>(msg.buf);
         auto time_exchange = calendar_time_t::from_nano_since_epoch(md.timestamps().exchange());
         auto time_strategy = calendar_time_t::local_time();
         PLOUTUS_LOGD("{} [marketdata] timestamp_exchange: {} timestamp_strategy: {} lastprice: {} volume: {} bidprice1: {} bidvolume1: {} askprice1: {} askvolume1: {}",

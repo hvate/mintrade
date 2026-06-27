@@ -2,7 +2,9 @@
 2026 Hvate
 All rights reserved.
 '''
-from ploutus import *
+
+from ploutus import log, prc
+from config import Config
 
 class State(object):
     def __init__(self, config):
@@ -38,7 +40,6 @@ class Strategy(prc.PricerX):
 
     def start():
         return
-
 
 class Intraday_volume(Strategy):
     def __init__(self):

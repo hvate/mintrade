@@ -1,3 +1,5 @@
+#!/usr/bin/env python2
+# -*- coding: utf-8 -*-
 import os
 import sys
 
@@ -16,6 +18,8 @@ class Rem(prc.PricerX):
         print "response:", response
         #if response.HasField('local_id'):
         #    self._local_id = response.local_id
+        if isinstance(response, prc.query_position_t) and not prc.query_result_failed(response):
+            self.query_customercapital()
 
     def get_id(self):
         return self._local_id
@@ -46,9 +50,9 @@ if __name__ == "__main__":
     #local_id = test.get_id()
     #time.sleep(2)
     #test.cancel_order(local_id)
-    #test.query_position()
+
+    test.query_position()
 
     while True:
-        #test.query_customercapital()
-        #test.query_position()
         time.sleep(3)
+        test.query_position()

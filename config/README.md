@@ -13,6 +13,6 @@ Template files for ploutus demos (moved from `src/examples/python/` and `src/exa
 | `instrs.example.txt` | `instrs.txt` | Middleware MD subscription list |
 | `ploutus.json`, `template.json` | — | Legacy ploutus runtime JSON reference templates |
 
-**Runtime files** (local copies, not listed in CONFIG.md 总览): `signals.conf`, `symbol_list.conf`, `strategy_info.conf`, `strategy.conf`, `risk.conf`, `ctp_config.json`, `instrs.txt`, `all_vars_list.conf`, `fixtures/`.
+**Runtime files** (local copies, not listed in CONFIG.md 总览): `signals.conf`, `symbol_list.conf`, `strategy_info.conf`, `strategy.conf`, `risk.conf`, `ctp_config.json`, `instrs.txt`, `all_vars_list.conf`.
 
 Documentation index: [docs/README.md](../docs/README.md).

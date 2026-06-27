@@ -64,22 +64,34 @@ void drive_bar_interval_tick(regression_t& strategy,
 
 void drive_bar_interval_checkpoint(regression_t& strategy, regression_ss_fake_t& ss)
 {
-    const uint64_t sample_times[] = {
-        session_exchange_ns(9, 30, 1),
-        session_exchange_ns(9, 30, 5),
-        session_exchange_ns(9, 30, 10),
-    };
-    const double sample_values[] = {40.0, 80.0, 120.0};
-
-    for (size_t i = 0; i < sizeof(sample_times) / sizeof(sample_times[0]); ++i)
+    const uint64_t sample_start = session_exchange_ns(9, 30, 0);
+    for (int i = 0; i < 52; ++i)
     {
-        drive_bar_interval_tick(strategy, ss, sample_times[i], sample_times[i] + 1000000ULL,
-                                sample_values[i], 3200.0, 3210.0);
+        const uint64_t signal_ns = sample_start + static_cast<uint64_t>(i) * 1000000ULL;
+        const double signal_value = (i % 2 == 0) ? 100.0 : -50.0;
+        drive_bar_interval_tick(strategy, ss, signal_ns, signal_ns + 1000000ULL,
+                                signal_value, 3200.0, 3210.0);
     }
 
     const uint64_t checkpoint_md = session_exchange_ns(9, 30, 15);
     drive_bar_interval_tick(strategy, ss, checkpoint_md, checkpoint_md + 1000000ULL,
                             120.0, 3230.0, 3240.0);
+}
+
+void drive_top_checkpoint(regression_t& strategy, regression_ss_fake_t& ss)
+{
+    const uint64_t sample_start = session_exchange_ns(9, 30, 0);
+    for (int i = 0; i < 252; ++i)
+    {
+        const uint64_t signal_ns = sample_start + static_cast<uint64_t>(i) * 1000000ULL;
+        const double signal_value = (i % 2 == 0) ? 100.0 : -50.0;
+        drive_bar_interval_tick(strategy, ss, signal_ns, signal_ns + 1000000ULL,
+                                signal_value, 3200.0, 3210.0);
+    }
+
+    const uint64_t open_md = session_exchange_ns(9, 30, 10) + 1000000ULL;
+    drive_bar_interval_tick(strategy, ss, open_md, open_md + 1000000ULL,
+                            100.0, 3230.0, 3240.0);
 }
 
 void drive_same_tick(regression_t& strategy,
@@ -186,6 +198,26 @@ TEST_CASE("regression_t stop skips cancel for BAR_INTERVAL", "[regression][stop]
     REQUIRE_FALSE(td->dequeue(cancel));
 }
 
+TEST_CASE("regression_t stop skips cancel for NEXT_TICK_TOP", "[regression][stop]")
+{
+    config_t::init_conf();
+    auto td = std::make_shared<fake_td_t>();
+    auto ss = std::make_shared<regression_ss_fake_t>();
+    auto strategy = regression_t::new_strategy("regression.stop.top", "20161111", td, ss);
+    strategy->start();
+
+    drive_top_checkpoint(*strategy, *ss);
+
+    place_order_t place;
+    REQUIRE(td->dequeue(place));
+    REQUIRE(place.volume() > 0);
+
+    strategy->stop();
+
+    cancel_order_t cancel;
+    REQUIRE_FALSE(td->dequeue(cancel));
+}
+
 TEST_CASE("regression_t SAME_TICK_TAKER places when signal and md share timestamp", "[regression][same_tick]")
 {
     config_t::init_conf();
@@ -235,6 +267,27 @@ TEST_CASE("regression_t SAME_TICK_TAKER handles filled ORD_STS", "[regression][s
 
     td->on_order(0, static_cast<int>(order_result_t::FILLED), place.volume(), true);
     REQUIRE_FALSE(strategy->is_stop());
+}
+
+TEST_CASE("regression_t PUB_MKT updates lastupdate and count", "[regression][smoke]")
+{
+    config_t::init_conf();
+    auto td = std::make_shared<fake_td_t>();
+    auto ss = std::make_shared<regression_ss_fake_t>();
+    auto strategy = make_smoke_strategy(td, ss);
+    strategy->start();
+
+    const uint64_t t_sig = session_exchange_ns(9, 30, 0);
+    const uint64_t t_md = t_sig + 1000000000ULL;
+    drive_take_tick(*strategy, *ss, t_sig, t_md, 100.0);
+
+    REQUIRE(strategy->get_lastupdate() == t_md);
+    REQUIRE(strategy->get_count() == 1);
+
+    const uint64_t t_md2 = t_md + 500000000ULL;
+    drive_take_tick(*strategy, *ss, t_sig, t_md2, 100.0);
+    REQUIRE(strategy->get_lastupdate() == t_md2);
+    REQUIRE(strategy->get_count() == 2);
 }
 
 TEST_CASE("regression_t trade_server zero max_size rejects order", "[regression][risk]")

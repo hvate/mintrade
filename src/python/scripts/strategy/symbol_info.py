@@ -5,7 +5,7 @@ All rights reserved.
 
 import sys
 import json
-from ploutus import *
+from ploutus import log
 
 class Config(object):
     def __init__(self, strat_name, d):

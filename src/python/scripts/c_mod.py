@@ -22,7 +22,6 @@ def _load_windows_dlls():
     ):
         ctypes.CDLL(os.path.join(_dirname, name + ".dll"))
 
-
 def _library_path():
     if platform.system() == "Linux":
         name = "lib" + _lib + ".so"

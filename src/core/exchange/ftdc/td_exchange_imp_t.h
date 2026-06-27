@@ -41,8 +41,6 @@ struct function_first_param<R (C::*)(T, Args...) const> {
     using type = T;
 };
 
-static const char* const _TDLOG = "[TD]: ";
-
 namespace ploutus
 {
     namespace exchange
@@ -182,10 +180,10 @@ namespace ploutus
                         do_find_order_and_result(local_id, receptor, result);
                         if (result)
                         {
-                            PLOUTUS_LOGD("{} [handle_report] handle internal report local_id {}", _TDLOG, local_id);
+                            PLOUTUS_LOGD("[handle_report] handle internal report local_id {}", local_id);
                             if (!receptor)
                             {
-                                PLOUTUS_LOGW("{} [handle_report] receptor expired local_id {}", _TDLOG, local_id);
+                                PLOUTUS_LOGW("[handle_report] receptor expired local_id {}", local_id);
                                 if (result->done())
                                 {
                                     do_erase_order_and_result(local_id);
@@ -203,10 +201,10 @@ namespace ploutus
 
                             if (!result->done())
                             {
-                                PLOUTUS_LOGD("{} [handle_report] Order {} is not done yet.", _TDLOG, local_id);
+                                PLOUTUS_LOGD("[handle_report] Order {} is not done yet.", local_id);
                                 return;
                             }
-                            PLOUTUS_LOGD("{} [handle_report] Order {} is done for {}", _TDLOG, local_id,
+                            PLOUTUS_LOGD("[handle_report] Order {} is done for {}", local_id,
                             result->status() == order_result_t::REJECT ? "rejected." : (result->status() == order_result_t::CANCEL ? "canceled." : "filled."));
                             do_erase_order_and_result(local_id);
                             return;
@@ -222,12 +220,12 @@ namespace ploutus
                         do_find_external_receptor(exch_id, receptor);
                         if (!receptor)
                         {
-                            PLOUTUS_LOGW("{} [handle_report] Order {}/{} is not known.", _TDLOG, local_id, exch_id);
+                            PLOUTUS_LOGW("[handle_report] Order {}/{} is not known.", local_id, exch_id);
                             return;
                         }
 
                         result.reset(new order_result_t);
-                        PLOUTUS_LOGD("{} [handle_report] handle external report {}/{}", _TDLOG, local_id, exch_id);
+                        PLOUTUS_LOGD("[handle_report] handle external report {}/{}", local_id, exch_id);
 
                         get_result_from_td(r.data.order, *result);
                         result->set_timestamp(r.time);
@@ -236,10 +234,10 @@ namespace ploutus
 
                         if (!result->done())
                         {
-                            PLOUTUS_LOGD("{} [handle_report] Order {}/{} is not done yet.", _TDLOG, local_id, exch_id);
+                            PLOUTUS_LOGD("[handle_report] Order {}/{} is not done yet.", local_id, exch_id);
                             return;
                         }
-                        PLOUTUS_LOGI("{} [handle_report] Order {}/{} is done for {}", _TDLOG, local_id, exch_id,
+                        PLOUTUS_LOGI("[handle_report] Order {}/{} is done for {}", local_id, exch_id,
                         result->status() == order_result_t::REJECT ? "rejected." : (result->status() == order_result_t::CANCEL ? "canceled." : "filled."));
                         do_erase_external_receptor(exch_id);
                     }
@@ -249,7 +247,7 @@ namespace ploutus
                     {
                         if (!pInputAction || !pRspInfo)
                         {
-                            PLOUTUS_LOGE("{} OnRspOrderAction: null pInputAction or pRspInfo requestID={}", _TDLOG, nRequestID);
+                            PLOUTUS_LOGE("OnRspOrderAction: null pInputAction or pRspInfo requestID={}",  nRequestID);
                             return;
                         }
 
@@ -261,8 +259,7 @@ namespace ploutus
 
                         if (pRspInfo->ErrorID != 0) 
                         {
-                            PLOUTUS_LOGI("{} Error code {} Error msg {}",
-                            _TDLOG, pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                            PLOUTUS_LOGI("Error code {} Error msg {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
                         }
                         else 
                         {
@@ -274,7 +271,7 @@ namespace ploutus
                     {
                         if (!pInputOrder || !pRspInfo)
                         {
-                            PLOUTUS_LOGE("{} OnRspOrderInsert: null pInputOrder or pRspInfo requestID={}", _TDLOG, nRequestID);
+                            PLOUTUS_LOGE("OnRspOrderInsert: null pInputOrder or pRspInfo requestID={}", nRequestID);
                             return;
                         }
                         auto now = calendar_time_t::local_time().nano_since_epoch();
@@ -285,7 +282,7 @@ namespace ploutus
                     {
                         if (!pTrade)
                         {
-                            PLOUTUS_LOGW("{} OnRtnTrade: null pTrade", _TDLOG);
+                            PLOUTUS_LOGW("OnRtnTrade: null pTrade");
                             return;
                         }
                         auto now = calendar_time_t::local_time().nano_since_epoch();
@@ -296,7 +293,7 @@ namespace ploutus
                     {
                         if (!pOrder)
                         {
-                            PLOUTUS_LOGW("{} OnRtnOrder: null pOrder", _TDLOG);
+                            PLOUTUS_LOGW("OnRtnOrder: null pOrder");
                             return;
                         }
                         handle(report_t(*pOrder));
@@ -304,7 +301,7 @@ namespace ploutus
 
                     virtual void OnFrontConnected() override
                     {
-                        PLOUTUS_LOGI("{} Server is connected - login (broker & user): {} & {}", _TDLOG, login_.BrokerID, login_.UserID);
+                        PLOUTUS_LOGI("Server is connected - login (broker & user): {} & {}", login_.BrokerID, login_.UserID);
                         if (needs_authenticate())
                         {
                             do_authenticate();
@@ -322,12 +319,12 @@ namespace ploutus
                         if (ok && pRspUserLogin)
                         {
                             login_rsp_ = *pRspUserLogin;
-                            PLOUTUS_LOGI("{} Loggin succeeds.", _TDLOG);
+                            PLOUTUS_LOGI("Loggin succeeds.");
                         }
                         else
                         {
-                            PLOUTUS_LOGE("{} Loggin Failed: Error Code -{} Error Message -{} ",
-                            _TDLOG, pRspInfo ? pRspInfo->ErrorID : -1, pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
+                            PLOUTUS_LOGE("Loggin Failed: Error Code -{} Error Message -{} ",
+                                pRspInfo ? pRspInfo->ErrorID : -1, pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
                         }
                         cmd_success_.store(ok);
                         login_finished_.store(true);
@@ -398,7 +395,7 @@ namespace ploutus
                         }
                         else
                         {
-                            PLOUTUS_LOGE("{} OnRtnQueryResult: unknown query type {}", _TDLOG, static_cast<int>(data->type));
+                            PLOUTUS_LOGE("OnRtnQueryResult: unknown query type {}", static_cast<int>(data->type));
                         }
                         que2receptor_.erase(data->id);
                         que2result_.erase(data->id);
@@ -509,7 +506,7 @@ namespace ploutus
                                 receptor->recv(rsp);
                                 phost_->ReqOrderInsert(&order, next_request_id());
                             }
-                            PLOUTUS_LOGD("{} [place_order] Order {} placed: at price of {} and volume of {}", _TDLOG, id, place_order.price(), place_order.volume());
+                            PLOUTUS_LOGD("[place_order] Order {} placed: at price of {} and volume of {}", id, place_order.price(), place_order.volume());
                         }
                         else if (req.type == msg_t::BAT_PLC_ORD)
                         {
@@ -527,8 +524,8 @@ namespace ploutus
                                 PLOUTUS_LOGD("[wind td] batch debug 3 {}", place_order.contract());
                                 PLOUTUS_LOGD("[wind td] batch debug 4 {}", place_order.price());
                                 PLOUTUS_LOGD("[wind td] batch debug 5 {}", place_order.volume());
+
                                 std::shared_ptr<td_input_order_field_t> order(new td_input_order_field_t);
-                                //memset(order, 0, sizeof(*order));
                                 order_traits<td_input_order_field_t>::from_login(*order, login_);
                                 std::shared_ptr<order_result_t> result(new order_result_t);
                                 result->set_contract(place_order.contract());
@@ -560,7 +557,7 @@ namespace ploutus
                                     //phost_->ReqOrderInsert(&order, request_id_++);
                                 }
                                 phost_order_list.push_back(order);
-                                PLOUTUS_LOGD("{} [place_order] Order {} placed: at price of {} and volume of {}", _TDLOG, id, place_order.price(), place_order.volume());
+                                PLOUTUS_LOGD("[place_order] Order {} placed: at price of {} and volume of {}", id, place_order.price(), place_order.volume());
                             }
                             do_batch_place_order_action(phost_order_list, phost_);
                         }
@@ -568,12 +565,12 @@ namespace ploutus
                         {
                             td_input_order_action_t action;
                             memset(&action, 0, sizeof(action));
-                            cancel_order_t& cancel_order = *static_cast<cancel_order_t *>(req.buf);
+                            cancel_order_t& cancel_order = *static_cast<cancel_order_t*>(req.buf);
 
                             order_traits<td_input_order_action_t>::from_login(action, login_);
                             if (cancel_order.exchange_id() == "")
                             {
-                                PLOUTUS_LOGW("{} [external_cancel] CANNOT cancel empty exch_id", _TDLOG);
+                                PLOUTUS_LOGW("[external_cancel] CANNOT cancel empty exch_id");
                                 return;
                             }
                             auto exch_id = do_format_exch_id(cancel_order.exchange_id());
@@ -585,12 +582,12 @@ namespace ploutus
                             {
                                 // cancel an order in existing map
                                 // receptor should be in map
-                                PLOUTUS_LOGD("{} [external_cancel] reconnect exch_id {} local_id {}", _TDLOG, exch_id, result->local_id());
+                                PLOUTUS_LOGD("[external_cancel] reconnect exch_id {} local_id {}", exch_id, result->local_id());
                                 cancel_order.set_local_id(result->local_id());
                             }
                             else
                             {
-                                PLOUTUS_LOGD("{} [external_cancel] add external receptor {}", _TDLOG, exch_id);
+                                PLOUTUS_LOGD("[external_cancel] add external receptor {}", exch_id);
                                 do_add_external_receptor(exch_id, receptor);
                             }
 
@@ -599,7 +596,7 @@ namespace ploutus
                                 do_proto2td_action(login_rsp_, cancel_order, action);
                                 phost_->ReqOrderAction(&action, next_request_id());
                             }
-                            PLOUTUS_LOGD("{} [exteranl_cancel] cancel placed exch_id {}.", _TDLOG, exch_id);
+                            PLOUTUS_LOGD("[exteranl_cancel] cancel placed exch_id {}", exch_id);
                         }
                         else if (req.type == msg_t::ABT_ORD)
                         {
@@ -616,7 +613,7 @@ namespace ploutus
                             }
                             else
                             {
-                                PLOUTUS_LOGE("{} [cancel_order] CANNOT find local_id {}", _TDLOG, cancel_order.local_id());
+                                PLOUTUS_LOGE("[cancel_order] CANNOT find local_id {}", cancel_order.local_id());
                                 return;
                             }
 
@@ -625,7 +622,7 @@ namespace ploutus
                                 do_proto2td_action(login_rsp_, cancel_order, action);
                                 phost_->ReqOrderAction(&action, next_request_id());
                             }
-                            PLOUTUS_LOGD("{} [cancel_order] cancel placed local_id {}.", _TDLOG, cancel_order.local_id());
+                            PLOUTUS_LOGD("[cancel_order] cancel placed local_id {}.", cancel_order.local_id());
                         }
                         else if (req.type == msg_t::QUE_ORD)
                         {
@@ -650,7 +647,7 @@ namespace ploutus
                         }
                         else
                         {
-                            PLOUTUS_LOGE("{} send: unknown msg type {}", _TDLOG, static_cast<int>(req.type));
+                            PLOUTUS_LOGE("send: unknown msg type {}", static_cast<int>(req.type));
                         }
                     }
                     
@@ -772,15 +769,15 @@ namespace ploutus
                         switch (r.type)
                         {
                             case report_t::PLACE:
-                            return do_get_td_place_id(r.data.placed.order);
+                                return do_get_td_place_id(r.data.placed.order);
                             case report_t::TRADE:
-                            return do_get_td_trade_id(r.data.traded);
+                                return do_get_td_trade_id(r.data.traded);
                             case report_t::ORDER:
-                            return do_get_td_order_id(r.data.order);
+                                return do_get_td_order_id(r.data.order);
                             case report_t::ACTION:
-                            return do_get_td_order_id(r.data.action.action);
+                                return do_get_td_order_id(r.data.action.action);
                             default:
-                            PLOUTUS_LOGE("{} do_get_td_id: unknown report type {}", _TDLOG, static_cast<int>(r.type));
+                                PLOUTUS_LOGE("do_get_td_id: unknown report type {}", static_cast<int>(r.type));
                         }
                         return std::string();
                     }
@@ -790,32 +787,32 @@ namespace ploutus
                         switch (r.type)
                         {
                             case report_t::PLACE:
-                            if (r.data.placed.resp.ErrorID != 0)
-                            {
-                                result.set_status(order_result_t::REJECT);
-                                result.set_cancel(result.remain_volume());
-                                result.set_cancel_volume(result.remain_volume());
-                                result.set_remain_volume(0);
-                                result.set_done(true);
-                            }
-                            else
-                            {
-                                result.set_status(order_result_t::ACCEPT);
-                            }
-                            return do_td2proto_result(r.data.placed.order, r.data.placed.resp, result);
+                                if (r.data.placed.resp.ErrorID != 0)
+                                {
+                                    result.set_status(order_result_t::REJECT);
+                                    result.set_cancel(result.remain_volume());
+                                    result.set_cancel_volume(result.remain_volume());
+                                    result.set_remain_volume(0);
+                                    result.set_done(true);
+                                }
+                                else
+                                {
+                                    result.set_status(order_result_t::ACCEPT);
+                                }
+                                return do_td2proto_result(r.data.placed.order, r.data.placed.resp, result);
 
                             case report_t::TRADE:
-                            return do_td2proto_result(r.data.traded, result);
+                                return do_td2proto_result(r.data.traded, result);
 
                             case report_t::ORDER:
-                            return do_td2proto_result(r.data.order, result);
+                                return do_td2proto_result(r.data.order, result);
 
                             case report_t::ACTION:
-                            return do_td2proto_result(r.data.action.action, r.data.action.resp, result);
+                                return do_td2proto_result(r.data.action.action, r.data.action.resp, result);
 
                             default:
-                            PLOUTUS_LOGE("{} do_td2proto_result: unknown report type {}", _TDLOG, static_cast<int>(r.type));
-                            return false;
+                                PLOUTUS_LOGE("do_td2proto_result: unknown report type {}", static_cast<int>(r.type));
+                                return false;
                         }
                     }
                     /**
@@ -824,7 +821,7 @@ namespace ploutus
                     uint64_t do_add_order_and_result(const std::string& id, const std::shared_ptr<receptor_i>& receptor, const std::shared_ptr<order_result_t>& result)
                     {
                         std::unique_lock<std::mutex> lock(mutex_);
-                        PLOUTUS_LOGD("[td] adding to map with external id = {}", id);
+                        PLOUTUS_LOGD("Adding to map with external id = {}", id);
                         ord2result_[id] = result;
                         ord2receptor_[id] = receptor;
                         auto num_id = parse_order_ref_id(id);
@@ -862,7 +859,7 @@ namespace ploutus
                             }
                             else
                             {
-                                PLOUTUS_LOGE("{} [find_order] receptor exists but no result local_id={}", _TDLOG, id);
+                                PLOUTUS_LOGE("[find_order] receptor exists but no result local_id={}", id);
                                 return;
                             }
                         }
@@ -942,37 +939,43 @@ namespace ploutus
                         switch (query.kind())
                         {
                             case query_order_t::DEPTH:
-                            data->type = query_result_impt_t::DEPTH;
-                            data->depth.reset(new query_depth_result);
-                            data->depth->set_id(data->id);
-                            break;
+                                data->type = query_result_impt_t::DEPTH;
+                                data->depth.reset(new query_depth_result);
+                                data->depth->set_id(data->id);
+                                break;
+
                             case query_order_t::INSTR:
-                            data->type = query_result_impt_t::INSTRU;
-                            data->instru.reset(new query_instrument_result);
-                            break;
+                                data->type = query_result_impt_t::INSTRU;
+                                data->instru.reset(new query_instrument_result);
+                                break;
+
                             case query_order_t::COMMISS:
-                            data->type = query_result_impt_t::COMMISS;
-                            data->commission.reset(new query_commission_result);
-                            data->commission->set_contract(query.contract());
-                            data->commission->set_succeed(false);
-                            break;
+                                data->type = query_result_impt_t::COMMISS;
+                                data->commission.reset(new query_commission_result);
+                                data->commission->set_contract(query.contract());
+                                data->commission->set_succeed(false);
+                                break;
+
                             case query_order_t::POSITION:
-                            data->type = query_result_impt_t::POSITION;
-                            data->position.reset(new query_position_t);
-                            data->position->set_succeed(false);
-                            break;
+                                data->type = query_result_impt_t::POSITION;
+                                data->position.reset(new query_position_t);
+                                data->position->set_succeed(false);
+                                break;
+
                             case query_order_t::PLACEORDER:
-                            data->type = query_result_impt_t::PLACEORDER;
-                            data->placeorder.reset(new query_placeorder_t);
-                            break;
+                                data->type = query_result_impt_t::PLACEORDER;
+                                data->placeorder.reset(new query_placeorder_t);
+                                break;
+
                             case query_order_t::CUSTOMERCAPITAL:
-                            data->type = query_result_impt_t::CUSTOMERCAPITAL;
-                            data->customercapital.reset(new query_customercapital_t);
-                            data->customercapital->set_succeed(false);
-                            break;
+                                data->type = query_result_impt_t::CUSTOMERCAPITAL;
+                                data->customercapital.reset(new query_customercapital_t);
+                                data->customercapital->set_succeed(false);
+                                break;
+
                             default:
                             {
-                                PLOUTUS_LOGW("{} fail_query_send: unsupported query kind {} id={}", _TDLOG, static_cast<int>(query.kind()), id);
+                                PLOUTUS_LOGW("fail_query_send: unsupported query kind {} id={}", static_cast<int>(query.kind()), id);
                                 std::unique_lock<std::mutex> lock(mutex_);
                                 que2receptor_.erase(data->id);
                                 que2result_.erase(data->id);
@@ -981,7 +984,7 @@ namespace ploutus
                             }
                         }
 
-                        PLOUTUS_LOGE("{} query send failed kind={} id={} error={}", _TDLOG, static_cast<int>(query.kind()), id, error_code);
+                        PLOUTUS_LOGE("query send failed kind={} id={} error={}", static_cast<int>(query.kind()), id, error_code);
                         OnRtnQueryResult(data);
                     }
 
@@ -995,7 +998,7 @@ namespace ploutus
                             auto it = que2query_.find(id);
                             if (it == que2query_.end())
                             {
-                                PLOUTUS_LOGW("{} fail_query_rsp: unknown request_id={}", _TDLOG, request_id);
+                                PLOUTUS_LOGW("fail_query_rsp: unknown request_id={}", request_id);
                                 return;
                             }
                             query = it->second;
@@ -1040,12 +1043,12 @@ namespace ploutus
                     std::condition_variable cmd_cv_;           // 同步等待 OnRsp* 回调
                     std::atomic<bool> cmd_success_;
                     std::atomic<bool> login_finished_;
-                    std::map<uint64_t,std::string> id2ord_;    // 本地 local_id → 柜台 OrderRef/ExchangeID
+                    std::map<uint64_t, std::string> id2ord_;         // 本地 local_id → 柜台 OrderRef/ExchangeID
                     std::map<std::string,query_order_t> que2query_;  // 查询 id → 原始请求
                     std::map<std::string,std::weak_ptr<receptor_i>> ord2receptor_;  // OrderRef → 策略 receptor（weak）
                     std::map<std::string,std::weak_ptr<receptor_i>> ext2receptor_;  // ExchangeID → receptor（回报路由）
+                    std::map<std::string,std::shared_ptr<receptor_i>> que2receptor_;    // 查询请求 id → receptor
                     std::map<std::string,std::shared_ptr<order_result_t>> ord2result_;  // OrderRef → 在途回报快照
-                    std::map<std::string,std::shared_ptr<receptor_i>> que2receptor_;  // 查询请求 id → receptor
                     std::map<std::string,std::shared_ptr<query_result_impt_t>> que2result_;  // 查询 id → 结果缓冲
             };
         }
