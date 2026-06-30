@@ -5,7 +5,6 @@
  * wd_t — Weighted Deviation 因子：价格相对盘口量加权均价的偏离。
  * signals.conf var=wd。详见 README §4.6。
  */
-
 #ifndef __PLOUTUS_SIGNAL_WD_T__
 #define __PLOUTUS_SIGNAL_WD_T__
 

@@ -46,11 +46,21 @@ bool order_manage_t::post_place_order(place_order_t& order, order_result_t& resu
     if (!success)
     {
         std::unique_lock<std::mutex> lock(mutex_);
-        auto id = result.local_id();
-        id2state_[id].order_results.push_back(result);
-        id2state_[id].done = result.done();
+        id2state_.erase(result.local_id());
     }
     return success;
+}
+
+std::size_t order_manage_t::tracked_order_count() const
+{
+    std::unique_lock<std::mutex> lock(mutex_);
+    return id2state_.size();
+}
+
+bool order_manage_t::has_tracked_order(const uint64_t local_id) const
+{
+    std::unique_lock<std::mutex> lock(mutex_);
+    return id2state_.find(local_id) != id2state_.end();
 }
 
 void order_manage_t::pre_on_result(order_result_t& result)
@@ -63,10 +73,11 @@ void order_manage_t::pre_on_result(order_result_t& result)
         PLOUTUS_LOGW("[pre_on_result] {} contract {} is already done!", _LOG, id);
     }
 
-    if (result.has_price() && result.has_volume())
+    if (result.filled_volume() > 0 && result.has_price() && result.has_volume())
     {
         state.avg_filled_price = (state.avg_filled_price * state.filled_volume + result.volume() * result.price()) / result.filled_volume();
     }
+
     state.cancel_volume = result.cancel_volume();
     state.filled_volume = result.filled_volume();
     state.remain_volume = result.remain_volume();

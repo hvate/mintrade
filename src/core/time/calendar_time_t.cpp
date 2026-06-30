@@ -28,7 +28,7 @@ namespace
         return std::tuple<uint32_t, uint32_t, uint32_t>(y + (m <= 2), m, d);
     }
     typedef duration<int, ratio_multiply<hours::period, ratio<24>>> days;
-}
+} // namespace
 
 static const uint64_t kNanoPerSec = 1000000000;
 

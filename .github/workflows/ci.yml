@@ -30,6 +30,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: C++ format check (vendor SDK excluded)
+        run: python3 scripts/check-cpp-format.py
+
       - name: Install build dependencies
         run: bash scripts/bootstrap-centos7.sh
 

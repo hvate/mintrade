@@ -61,6 +61,7 @@ namespace
             to.set_max_price(from.data.RiseLimit);
             to.set_min_price(from.data.FallLimit);
             if (to.ask_size() > 1) to.clear_ask();
+
             if (to.bid_size() > 1) to.clear_bid();
             auto bid=to.bid_size() > 0 ? to.mutable_bid(0) : to.add_bid();
             bid->set_price(from.data.BuyPriceOne);
@@ -174,11 +175,13 @@ namespace
                 {
                     ip = ip.substr(6);
                 }
+
                 auto pos = ip.find(':');
                 if (pos != std::string::npos)
                 {
                     port = ip.substr(pos + 1);
                 }
+
                 ip = ip.substr(0, pos);
                 udp_addr_ = ip;
                 udp_port_ = stoi(port);
@@ -235,9 +238,9 @@ namespace
         L2DFITC_MARKET_DATA,
         rsp_info_t,
         converL2DFITC> _imp_t;
-}
+} // namespace
 
-class md_exchange_t::exchange_imp_t: private _imp_t
+class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
         exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 

@@ -27,7 +27,6 @@
 #include <ploutus/signal/signal_server_t.h>
 #include <ploutus/trade/trade_server_t.h>
 
-
 #include <iomanip>
 
 using namespace ploutus;
@@ -42,35 +41,34 @@ using ploutus::i::sender_i;
 
 namespace
 {
+    std::string td_sim_mode()
+    {
+        return getenv_or("PLOUTUS_TD_SIM", "rander");
+    }
 
-std::string td_sim_mode()
-{
-    return getenv_or("PLOUTUS_TD_SIM", "rander");
-}
-
-void print_signal_summary(const std::shared_ptr<regression_t> & strat)
-{
-    const double pos = strat->get_pos_signal();
-    const double neg = strat->get_neg_signal();
-    std::cout << "pos_signal     : ";
-    if (std::isnan(pos))
+    void print_signal_summary(const std::shared_ptr<regression_t> & strat)
     {
-        std::cout << "n/a (strategy pricer_type may not expose aggregate signals)\n";
+        const double pos = strat->get_pos_signal();
+        const double neg = strat->get_neg_signal();
+        std::cout << "pos_signal     : ";
+        if (std::isnan(pos))
+        {
+            std::cout << "n/a (strategy pricer_type may not expose aggregate signals)\n";
+        }
+        else
+        {
+            std::cout << pos << "\n";
+        }
+        std::cout << "neg_signal     : ";
+        if (std::isnan(neg))
+        {
+            std::cout << "n/a\n";
+        }
+        else
+        {
+            std::cout << neg << "\n";
+        }
     }
-    else
-    {
-        std::cout << pos << "\n";
-    }
-    std::cout << "neg_signal     : ";
-    if (std::isnan(neg))
-    {
-        std::cout << "n/a\n";
-    }
-    else
-    {
-        std::cout << neg << "\n";
-    }
-}
 
 } // namespace
 

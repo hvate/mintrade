@@ -17,7 +17,6 @@
  * 对外 send() 不可调用：服务端角色不由外部 SUB_MKT 驱动，订阅由 PULL 触发；误调 PLOUTUS_LOGE + std::terminate。
  * 详见 demo_zmqsvr.cpp、demo_zmqsvr_ctp.cpp、mkt.cpp::new_zmq_svr。
  */
-
 #ifndef __ZMQ_MD_SERVER_T__
 #define __ZMQ_MD_SERVER_T__
 

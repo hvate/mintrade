@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — oes 行情 adapter，订阅/接收 tick 并发布 market_data。
  */
-
 #pragma once
 
 #include "ploutus/log/logger_t.h"

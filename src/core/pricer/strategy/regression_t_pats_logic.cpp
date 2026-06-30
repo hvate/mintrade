@@ -64,6 +64,7 @@ void regression_t::pats_md_logic()
     {
         update_bigsig(param_.bigsig_param, cmpl_signal);
     }
+
     pats_trading_logic();
 }
 
@@ -146,6 +147,7 @@ void regression_t::pats_trading_logic()
     {
         order_handler_->gfd_limit_order(exch_time_, -1, curr_ask);
     }
+
     order_handler_->log();
 }
 

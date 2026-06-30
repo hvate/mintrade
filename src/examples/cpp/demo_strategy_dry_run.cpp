@@ -33,55 +33,55 @@ using ploutus::trade::trade_server_t;
 
 namespace
 {
-
-/** Logs place orders; responds NEW+REJECT so the strategy does not hang. */
-class td_dry_run_t final : public sender_i
-{
-public:
-    void send(msg_t & req, std::shared_ptr<receptor_i> receptor) override
+    /** Logs place orders; responds NEW+REJECT so the strategy does not hang. */
+    class td_dry_run_t final : public sender_i
     {
-        if (req.type == msg_t::QUE_ORD || req.type == msg_t::ABT_ORD)
-        {
-            std::cout << "[dry-run] ignore msg type=" << req.type << "\n";
-            return;
-        }
-        if (req.type == msg_t::PLC_ORD)
-        {
-            const auto & o = *static_cast<const place_order_t *>(req.buf);
-            std::cout << "[dry-run] PLC_ORD contract=" << o.contract()
-                      << " price=" << o.price() << " vol=" << o.volume()
-                      << " dir=" << o.direction() << "\n";
-            emit_reject(o, receptor);
-            return;
-        }
-        std::cout << "[dry-run] unhandled msg type=" << req.type << "\n";
-    }
+        public:
+            void send(msg_t & req, std::shared_ptr<receptor_i> receptor) override
+            {
+                if (req.type == msg_t::QUE_ORD || req.type == msg_t::ABT_ORD)
+                {
+                    std::cout << "[dry-run] ignore msg type=" << req.type << "\n";
+                    return;
+                }
 
-private:
-    static void emit_reject(const place_order_t & proto_order, const std::shared_ptr<receptor_i> & receptor)
-    {
-        order_result_t result;
-        result.set_status(order_result_t::NEW);
-        result.set_contract(proto_order.contract());
-        result.set_direction(proto_order.direction());
-        result.set_logical_id(proto_order.logical_id());
-        result.set_remain_volume(proto_order.volume());
-        result.set_target_px(proto_order.price());
-        result.set_time_condition(proto_order.time_condition());
+                if (req.type == msg_t::PLC_ORD)
+                {
+                    const auto & o = *static_cast<const place_order_t *>(req.buf);
+                    std::cout << "[dry-run] PLC_ORD contract=" << o.contract()
+                              << " price=" << o.price() << " vol=" << o.volume()
+                              << " dir=" << o.direction() << "\n";
+                    emit_reject(o, receptor);
+                    return;
+                }
+                std::cout << "[dry-run] unhandled msg type=" << req.type << "\n";
+            }
 
-        const auto id = time::calendar_time_t::local_time().nano_since_epoch();
-        result.set_timestamp(id);
-        result.set_exchange_id("dry-run");
-        result.set_local_id(id);
-        result.set_done(false);
-        msg_t rsp = {msg_t::ORD_STS, &result};
-        receptor->recv(rsp);
+        private:
+            static void emit_reject(const place_order_t & proto_order, const std::shared_ptr<receptor_i> & receptor)
+            {
+                order_result_t result;
+                result.set_status(order_result_t::NEW);
+                result.set_contract(proto_order.contract());
+                result.set_direction(proto_order.direction());
+                result.set_logical_id(proto_order.logical_id());
+                result.set_remain_volume(proto_order.volume());
+                result.set_target_px(proto_order.price());
+                result.set_time_condition(proto_order.time_condition());
 
-        result.set_status(order_result_t::REJECT);
-        result.set_done(true);
-        receptor->recv(rsp);
-    }
-};
+                const auto id = time::calendar_time_t::local_time().nano_since_epoch();
+                result.set_timestamp(id);
+                result.set_exchange_id("dry-run");
+                result.set_local_id(id);
+                result.set_done(false);
+                msg_t rsp = {msg_t::ORD_STS, &result};
+                receptor->recv(rsp);
+
+                result.set_status(order_result_t::REJECT);
+                result.set_done(true);
+                receptor->recv(rsp);
+            }
+    };
 
 } // namespace
 

@@ -11,7 +11,6 @@
 #include "algorithm_i.h"
 #include "datum_t.h"
 
-
 namespace ploutus
 {
     namespace signal

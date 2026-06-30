@@ -8,7 +8,6 @@
  * 跟踪 target/profit/loss 关联单，recv(ORD_STS) 触发补单或 flatten。
  * 详见 order_handler_t.h 责任链说明、docs/SIGNAL_TO_ORDER.md。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_LOSSWIN_HANDLER_T__
 #define __PLOUTUS_PRICER_STRATEGY_LOSSWIN_HANDLER_T__
 
@@ -77,7 +76,6 @@ namespace ploutus
                     ~losswin_handler_t(void);
                     losswin_handler_t(const losswin_handler_t&) = delete;
                     losswin_handler_t& operator=(const losswin_handler_t&) = delete;
-
 
                     /** 经 order_handler 向 Ss 订阅 trade_symbol。 */
                     void subscribe();
@@ -158,6 +156,7 @@ namespace ploutus
                                 {
                                     return;
                                 }
+
                                 by_rid_.erase(it->second.rid);
                                 by_lid_.erase(it);
                             }
@@ -170,6 +169,7 @@ namespace ploutus
                                 {
                                     return;
                                 }
+
                                 fn(it->second);
                                 by_rid_[it->second.rid] = it->second.lid;
                             }
@@ -182,6 +182,7 @@ namespace ploutus
                                 {
                                     return;
                                 }
+
                                 modify_by_lid(rid_it->second, fn);
                             }
 

@@ -16,7 +16,6 @@
  *
  * 详见 demo_amqsvr.cpp、demo_amqsvr_ctp.cpp、mkt.cpp::new_amq_svr。
  */
-
 #ifndef __AMQP_MD_AMQP_T__
 #define __AMQP_MD_AMQP_T__
 

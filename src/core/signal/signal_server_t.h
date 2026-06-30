@@ -12,7 +12,6 @@
  *
  * 依赖 Md sender（md_）；详见 docs/SIGNAL_SERVER.md、docs/SENDER_RECEPTOR.md。
  */
-
 #ifndef __PLOUTUS_SIGNAL_SIGNAL_SERVER_T__
 #define __PLOUTUS_SIGNAL_SIGNAL_SERVER_T__
 

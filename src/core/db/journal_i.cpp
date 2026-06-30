@@ -32,4 +32,3 @@ bool journal_i::is_time_stale(const calendar_time_t& now, const calendar_time_t&
     return true;
 }
 
-

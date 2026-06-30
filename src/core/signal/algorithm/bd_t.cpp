@@ -40,7 +40,6 @@ double bd_t::get_val()
     }
 }
 
-
 //bd always has "shift" as post_func, so keep_extra is alawys 1
 bd_t::bd_t(pwr_func_t pwr, post_func_t post, int64_t seconds)
     : pwr_(pwr),

@@ -188,6 +188,7 @@ void regression_t::init_signal(const std::string& strategy)
             }
         }
     }
+
     PLOUTUS_LOGI("{} {} signals has been be subscribed related size {}", LOG_, sig2coeff_.size(), related.size());
 }
 
@@ -400,10 +401,12 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         init_signal_param(strategy_name, param_.signal_param);
         init_signal(strategy_name);
     }
+
     if (stat_.use_bigsig)
     {
         init_bigsig_param(strategy_name, param_.bigsig_param);
     }
+
     init_trading_hours(strategy_name, trading_hours_);
     exch_time_ = 0L;
 
@@ -429,5 +432,6 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
     {
         PLOUTUS_LOGE("{} UNKNOWN exec mode {}", LOG_, exec_mode);
     }
+
     show_status();
 }

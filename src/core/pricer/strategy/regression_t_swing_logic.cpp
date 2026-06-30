@@ -59,6 +59,7 @@ void regression_t::swing_md_logic()
     {
         update_bigsig(param_.bigsig_param, cmpl_signal);
     }
+
     swing_trading_logic();
     return;
 }

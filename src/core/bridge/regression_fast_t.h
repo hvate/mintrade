@@ -6,7 +6,6 @@
  *
  * 相比 bridge_marketdata_t 专注单策略、预置 ss_t 与统计接口（pnl、slippage、拒单数等）。
  */
-
 #ifndef __PLOUTUS_BRIDGE_REGRESSION_FAST_T__
 #define __PLOUTUS_BRIDGE_REGRESSION_FAST_T__
 

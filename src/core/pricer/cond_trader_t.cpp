@@ -173,6 +173,7 @@ cond_trader_t::cond_trader_t(std::shared_ptr<ploutus::i::sender_i> trader, const
         {
             do_parse_mode(row.as_string(4));
         }
+
         if (!know_trade_price)
         {
             do_deduce_upper_low();
@@ -236,6 +237,7 @@ void cond_trader_t::do_init(std::shared_ptr<ploutus::i::sender_i> monitor, std::
         pricer->do_trade();
         return;
     }
+
     _subscribe_pricer(monitor, instr, pricer);
 }
 
@@ -292,5 +294,4 @@ void cond_trader_t::recv(const msg_t& msg)
         }
     }
 }
-
 

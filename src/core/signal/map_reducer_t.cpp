@@ -28,7 +28,7 @@ namespace
 {
     typedef std::tuple<const market_data_t*, std::shared_ptr<receptor_i>, std::shared_ptr<std::promise<void>>> _context_t;
     typedef ploutus::utils::lf_thread_pool<_context_t> _thread_pool_t;
-}
+} // namespace
 
 class map_reducer_t::impl_t
 {
@@ -90,6 +90,7 @@ class map_reducer_t::impl_t
             {
                 more_rcv();
             }
+
             batchers_.insert(batcher);
             rcv2batcher_.insert(make_pair(rcv, batcher));
         }
@@ -108,6 +109,7 @@ class map_reducer_t::impl_t
                     it = rcv2batcher_.erase(it);
                     continue;
                 }
+
                 rcvs_.insert(it->first);
                 batchers_.insert(it->second);
                 ++it;
@@ -239,6 +241,7 @@ class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thre
             {
                 _thread_pool_t::spawn();
             }
+
             promises_.push_back(std::shared_ptr<std::promise<void>>(new std::promise<void>));
         }
 

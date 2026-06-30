@@ -16,7 +16,21 @@ alwaysApply: false
 
 ## 文件头（多行 `/* */`）
 
-说明四件事：
+**所有 `.h` / `.hpp` 必须以版权块开头**（**仅业务头文件**；vendor SDK 目录除外，见 [cpp-style.mdc](cpp-style.mdc)）：
+
+```cpp
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * class_name — 职责描述（一行起）。
+ */
+#ifndef ...
+```
+
+- `*/` 后**不要空行**，紧接 `#ifndef` / `#pragma once`。
+
+在此基础上说明四件事（核心类型可展开；简单头文件一行即可）：
 
 1. **职责**：这个文件/类解决什么问题。
 2. **链路位置**：在整条 pipeline 中的上下游（谁调用、谁消费）。

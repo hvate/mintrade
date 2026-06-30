@@ -77,4 +77,3 @@ void order_result_op_t::force_done()
     }
 }
 
-

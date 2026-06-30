@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * l2md_exchange_t — dfitc 行情 adapter，订阅/接收 tick 并发布 market_data。
  */
 #ifndef __DFITC_L2MD_EXCHANGE_T__
 #define __DFITC_L2MD_EXCHANGE_T__

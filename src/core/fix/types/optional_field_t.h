@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * optional_field_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_FIX_TYPES_OPTIONAL_FIELD_T__
 #define __PLOUTUS_FIX_TYPES_OPTIONAL_FIELD_T__
 

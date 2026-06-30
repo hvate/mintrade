@@ -13,7 +13,6 @@
 #include <mutex>
 #include <assert.h>
 
-using namespace mds;
 using namespace remd;
 using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::msg_t;
@@ -102,6 +101,7 @@ namespace mds
     };
 }
 
+using namespace mds;
 
 namespace ploutus
 {
@@ -138,6 +138,7 @@ namespace ploutus
                         to.set_turnover(from.SnapShot.Turnover);
                         to.set_prev_close_price(from.SnapShot.PrevClosePx);
                         if (to.bid_size() > 1) to.clear_bid();
+
                         if (to.ask_size() > 1) to.clear_ask();
                         for (int i = 0; i < 5; ++i)
                         {
@@ -158,6 +159,7 @@ namespace ploutus
                         to.set_turnover(from.SnapShot.Turnover);
                         to.set_prev_close_price(from.SnapShot.PrevClosePx);
                         if (to.bid_size() > 1) to.clear_bid();
+
                         if (to.ask_size() > 1) to.clear_ask();
                         to.mutable_l2_snapshot()->set_total_bid_qty(from.L2SnapShot.TotalBidQty);
                         to.mutable_l2_snapshot()->set_total_offer_qty(from.L2SnapShot.TotalOfferQty);
@@ -189,6 +191,7 @@ namespace ploutus
                         
                         auto best_order = to.l2_best_order();
                         if (best_order.bid_order_qty_size() > 1) best_order.clear_bid_order_qty();
+
                         if (best_order.offer_order_qty_size() > 1) best_order.clear_offer_order_qty();
                         for (int i = 0; i < 50; ++i) 
                         {
@@ -340,6 +343,7 @@ namespace
                         instr2total_volume_[instr] = total_volume;
                         return false;
                     }
+
                     PLOUTUS_LOGD("found twice {}", instr);
                     volume = total_volume - instr2total_volume_[instr];
                     instr2total_volume_[instr] = total_volume;
@@ -359,6 +363,7 @@ namespace
                         instr2total_value_[instr] = total_value;
                         return false;
                     }
+
                     PLOUTUS_LOGD("found twice {}", instr);
                     value = total_value - instr2total_value_[instr];
                     instr2total_value_[instr] = total_value;
@@ -555,6 +560,7 @@ namespace
                     md.L2BestOrder.BestOfferPrice = oq->nPrice / RATIO;
                     md.L2BestOrder.NoOfferOrders = oq->nOrders;
                 }
+
                 ftdc_write_yyyymmdd(md.TradingDay, oq->nTradingDay);
                 ftdc_write_yyyymmdd(md.ActionDay, oq->nActionDay);
                 auto time = oq->nTime;
@@ -689,12 +695,14 @@ namespace
                 {
                     ip = ip.substr(6);
                 }
+
                 auto pos = ip.find(':');
 
                 if (pos != std::string::npos)
                 {
                     port = ip.substr(pos + 1);
                 }
+
                 ip = ip.substr(0, pos);
                 tcp_addr_ = ip;
                 tcp_port_ = stoi(port);
@@ -713,6 +721,7 @@ namespace
                         start = 1;
                         list = &index_string;
                     }
+
                     if (list->empty())
                     {
                         *list = &ppInstrumentID[i][start];
@@ -721,6 +730,7 @@ namespace
                     *list += ";";
                     *list += &ppInstrumentID[i][start];
                 }
+
                 PLOUTUS_LOGI("stock_string: {}", stock_string);
                 PLOUTUS_LOGI("index_string: {}", index_string);
 
@@ -764,6 +774,7 @@ namespace
                         start = 1;
                         list = &index_string;
                     }
+
                     if (list->empty())
                     {
                         *list = &ppInstrumentID[i][start];
@@ -813,6 +824,7 @@ namespace
                 {
                     udp_port = ip.substr(pos + 1);
                 }
+
                 ip = ip.substr(0, pos);
                 int port = stoi(udp_port);
 
@@ -863,7 +875,7 @@ namespace
         mds_data_t,
         rsp_info_t,
         to_market_data_t<mds_data_t>> _imp_t;
-}
+} // namespace
 
 class md_exchange_t::exchange_imp_t : private _imp_t
 {

@@ -15,8 +15,6 @@
 #include <amqp/md_exchange_t.h>
 #include <ploutus/pricer/tick_dumper_t.h>
 
-
-
 using namespace ploutus;
 using namespace ploutus::examples;
 using ploutus::pricer::tick_dumper_t;

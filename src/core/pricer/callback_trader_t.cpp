@@ -12,7 +12,6 @@ using namespace ploutus::pricer;
 using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
 using ploutus::time::calendar_time_t;
-using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::query_order_t;
 using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::order_result_t;
@@ -23,10 +22,6 @@ using ploutus::protobuf::batch_place_order_t;
 using ploutus::protobuf::query_instrument_result;
 using ploutus::protobuf::query_commission_result;
 using ploutus::protobuf::query_customercapital_t;
-using ploutus::protobuf::place_order_t_direction_t;
-using ploutus::protobuf::place_order_t_time_condition_t;
-using ploutus::protobuf::place_order_t_operation_type_t;
-
 
 callback_trader_t::callback_trader_t(std::shared_ptr<sender_i> trader, void (*callback)(uint32_t, const char*, size_t))
     : trader_(trader),
@@ -87,6 +82,7 @@ void callback_trader_t::recv(const msg_t& msg)
         default:
             PLOUTUS_UNREACHABLE("callback_trader_t::recv: unexpected msg type {}", msg.type);
     }
+
     callback_(msg.type, data.c_str(), data.size());
     PLOUTUS_LOGD("[CALLBACK_TRADER] callback finished");
 }

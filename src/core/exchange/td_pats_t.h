@@ -6,7 +6,6 @@
  *
  * 用于需要 PATS 撮合语义的场景；接口与 td_sim_i 一致，供 bridge 替换 td_market_t。
  */
-
 #ifndef __PLOUTUS_EXCHANGE_TD_PATS_T__
 #define __PLOUTUS_EXCHANGE_TD_PATS_T__
 

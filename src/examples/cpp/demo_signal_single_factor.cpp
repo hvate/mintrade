@@ -38,87 +38,86 @@ using ploutus::utils::signal_parser_t;
 
 namespace
 {
-
-class single_factor_receptor_t final
-    : public receptor_i,
-      public std::enable_shared_from_this<single_factor_receptor_t>
-{
-    public:
-        single_factor_receptor_t(std::shared_ptr<sender_i> ss, std::string signal_name)
-            : ss_(std::move(ss)),
-              signal_name_(std::move(signal_name))
-        {
-        }
-
-        void subscribe(const std::shared_ptr<single_factor_receptor_t> & self)
-        {
-            subscription_signal_t sub_sig;
-            sub_sig.mutable_subscription()->set_name(signal_name_);
-            sub_sig.set_is_local(false);
-            msg_t msg{msg_t::SUB_SIG, &sub_sig};
-            ss_->send(msg, self);
-            std::cout << "SUB_SIG (remote): " << signal_name_ << "\n";
-
-            const auto port = signal_parser_t::get_port(signal_name_);
-            subscription_t sub_sym;
-            sub_sym.set_name(port);
-            sub_sym.set_is_local(false);
-            msg_t sym_msg{msg_t::SUB_SYM, &sub_sym};
-            ss_->send(sym_msg, self);
-            std::cout << "SUB_SYM (remote): " << port << "\n";
-        }
-
-        void recv(const msg_t & msg) override final
-        {
-            switch (msg.type)
+    class single_factor_receptor_t final
+        : public receptor_i,
+          public std::enable_shared_from_this<single_factor_receptor_t>
+    {
+        public:
+            single_factor_receptor_t(std::shared_ptr<sender_i> ss, std::string signal_name)
+                : ss_(std::move(ss)),
+                  signal_name_(std::move(signal_name))
             {
-                case msg_t::ACK_SIG:
+            }
+
+            void subscribe(const std::shared_ptr<single_factor_receptor_t> & self)
+            {
+                subscription_signal_t sub_sig;
+                sub_sig.mutable_subscription()->set_name(signal_name_);
+                sub_sig.set_is_local(false);
+                msg_t msg{msg_t::SUB_SIG, &sub_sig};
+                ss_->send(msg, self);
+                std::cout << "SUB_SIG (remote): " << signal_name_ << "\n";
+
+                const auto port = signal_parser_t::get_port(signal_name_);
+                subscription_t sub_sym;
+                sub_sym.set_name(port);
+                sub_sym.set_is_local(false);
+                msg_t sym_msg{msg_t::SUB_SYM, &sub_sym};
+                ss_->send(sym_msg, self);
+                std::cout << "SUB_SYM (remote): " << port << "\n";
+            }
+
+            void recv(const msg_t & msg) override final
+            {
+                switch (msg.type)
                 {
-                    const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
-                    std::cout << "ACK " << result.name()
-                              << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
-                    break;
-                }
-                case msg_t::ACK_MKT:
-                {
-                    const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
-                    std::cout << "ACK mkt " << result.name()
-                              << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
-                    break;
-                }
-                case msg_t::PUB_SIG:
-                {
-                    const auto & sig = *static_cast<const signal_t *>(msg.buf);
-                    if (sig.name() != signal_name_)
+                    case msg_t::ACK_SIG:
                     {
+                        const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
+                        std::cout << "ACK " << result.name()
+                                  << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
                         break;
                     }
-                    ++pub_count_;
-                    if (pub_count_ <= max_print_)
+                    case msg_t::ACK_MKT:
                     {
-                        std::cout << pub_count_ << "\t" << sig.value()
-                                  << "\t" << sig.contract()
-                                  << "\t" << sig.time() << "\n";
+                        const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
+                        std::cout << "ACK mkt " << result.name()
+                                  << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
+                        break;
                     }
-                    break;
+                    case msg_t::PUB_SIG:
+                    {
+                        const auto & sig = *static_cast<const signal_t *>(msg.buf);
+                        if (sig.name() != signal_name_)
+                        {
+                            break;
+                        }
+                        ++pub_count_;
+                        if (pub_count_ <= max_print_)
+                        {
+                            std::cout << pub_count_ << "\t" << sig.value()
+                                      << "\t" << sig.contract()
+                                      << "\t" << sig.time() << "\n";
+                        }
+                        break;
+                    }
+                    default:
+                        break;
                 }
-                default:
-                    break;
             }
-        }
 
-        std::size_t pub_count() const
-        {
-            return pub_count_;
-        }
+            std::size_t pub_count() const
+            {
+                return pub_count_;
+            }
 
-    private:
-        std::shared_ptr<sender_i> ss_;
-        std::string signal_name_;
-        std::size_t pub_count_{0};
-        const std::size_t max_print_ =
-            static_cast<std::size_t>(std::max(1L, std::atol(getenv_or("PLOUTUS_PRINT_MAX_ROWS", "15").c_str())));
-};
+        private:
+            std::shared_ptr<sender_i> ss_;
+            std::string signal_name_;
+            std::size_t pub_count_{0};
+            const std::size_t max_print_ =
+                static_cast<std::size_t>(std::max(1L, std::atol(getenv_or("PLOUTUS_PRINT_MAX_ROWS", "15").c_str())));
+    };
 
 } // namespace
 

@@ -8,7 +8,6 @@
  * 实现方包括 Md/Td 适配器、Signal Server、Trade Server、MdReplayer、Bridge 等。
  * 详见 docs/SENDER_RECEPTOR.md。
  */
-
 #ifndef __PLOUTUS_I_SENDER_I__
 #define __PLOUTUS_I_SENDER_I__
 

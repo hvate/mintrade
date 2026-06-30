@@ -7,7 +7,6 @@
  * update_cmpl_signal*：将 last 快照复制到 cmpl（完成态），供 take_md_logic 与行情同 tick 决策；
  * get_*_signal：基于样本窗口返回 -1/0/+1 方向。详见 utils.h 的样本统计辅助函数。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_SIGNAL_LOGIC__
 #define __PLOUTUS_PRICER_STRATEGY_SIGNAL_LOGIC__
 
@@ -110,6 +109,7 @@ namespace ploutus
                 {
                     signal_value = -std::abs(neg_mean)/std::abs(pos_mean)+1;
                 }
+
                 PLOUTUS_LOGW("{} [get_mean_signal] pos/neg {}/{} signal_value {} take {}", tag, pos_mean, neg_mean, signal_value, take);
 
                 if (signal_value > take)
@@ -157,6 +157,7 @@ namespace ploutus
                     PLOUTUS_LOGE("{} [get_stdsum_sgianl] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
                     return 0;
                 }
+
                 PLOUTUS_LOGW("{} [get_top_signal] top_pos/top_neg {}/{} take {} pos_thresh/neg_thresh {}/{} up/down {}/{}", tag, top_pos, top_neg, take, pos_thresh, neg_thresh, up_trend, down_trend);
 
                 if ((std::abs(top_pos/top_neg)-1 > take) && up_trend)
@@ -188,6 +189,7 @@ namespace ploutus
                     PLOUTUS_LOGE("{} [get_stdsum_sgianl] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
                     return 0;
                 }
+
                 PLOUTUS_LOGW("{} [get_stdsum_signal] top_pos/top_neg {}/{} take {}", tag, top_pos, top_neg, take);
 
                 if (top_pos+top_neg > take)
@@ -223,6 +225,7 @@ namespace ploutus
                 {
                     signal_value = -std::abs(top_neg)/std::abs(top_pos)+1;
                 }
+
                 PLOUTUS_LOGW("{} [get_std_signal] top_pos/top_neg {}/{} signal_value{} take {}", tag, top_pos, top_neg, signal_value, take);
 
                 if (signal_value > take && up_trend)

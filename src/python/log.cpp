@@ -27,6 +27,7 @@ extern "C"
         {
             file = "";
         }
+
         logger_t::reset(file, levels[level_index]);
     }
 

@@ -32,7 +32,6 @@ using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::subscription_signal_t;
 using ploutus::protobuf::unsubscription_result_t;
 
-
 static const char * const _LOG = "[SignalServer]: ";
 
 signal_server_t::signal_server_t(std::shared_ptr<i::sender_i> md, bool multthread)
@@ -231,6 +230,7 @@ std::set<std::shared_ptr<receptor_i>> signal_server_t::del_wrappers(const std::s
     {
         deleted_wrappers.insert(it->second);
     }
+
     recp2wrapper_.erase(range.first, range.second);
     return deleted_wrappers;
 }
@@ -243,6 +243,7 @@ std::set<std::shared_ptr<receptor_i>> signal_server_t::del_mcachers(const std::s
     {
         deleted_mcachers.insert(it->second);
     }
+
     recp2mcacher_.erase(range.first, range.second);
     return deleted_mcachers;
 }

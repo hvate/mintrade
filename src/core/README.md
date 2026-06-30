@@ -189,7 +189,7 @@ Python 侧：`mkt.Ss(md)` 封装对应 C++ 对象。
 | `self_trade_checker_t` | 自成交检查 |
 | `self_trader_t` / `order_handler_i` | 自成交与订单处理扩展点 |
 
-Python 侧：`mkt.Ts(td)`；策略通过 `register_strategy` 挂载 `receptor_i`。
+Python 侧：`mkt.Ts(td)`；策略通过 `send(..., receptor)` 登记 ORD 路由，`register_strategy` 仅名表查询（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §策略名表 vs 按单 receptor 路由）。**线程**：Ts 非线程安全，单 receptor 线程驱动 send/recv（见 [TRADE_SERVER.md §线程与并发](../../docs/TRADE_SERVER.md#线程与并发)）。
 
 ### `pricer/`
 
@@ -218,7 +218,7 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 | `bridge_marketdata_t` | 行情注入 |
 | `regression_t` / `regression_fast_t` / `regressionv3_t` | 不同回测实现变体 |
 
-架构与消息流见 **[bridge/README.md](bridge/README.md)**。Python：[`src/python/scripts/backtest.py`](../python/scripts/backtest.py)。
+架构与消息流见 **[bridge/README.md](bridge/README.md)**。Python：[`src/python/scripts/backtest.py`](../python/scripts/backtest.py)。C++ 单测 **`[bridge]`×14**（smoke/feed/v3/aggregate），见 [tests/README.md](../tests/README.md#regression--bridge-专节)。
 
 ### `db/`
 
@@ -402,7 +402,9 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 | [include/ploutus/README.md](../../include/ploutus/README.md) | 公共头 symlink 与 API 策略 |
 | [NAMING.md](../../docs/NAMING.md) | 命名与 include 规范 |
 | [CONTRIBUTING.md](../../docs/CONTRIBUTING.md) | 构建选项、单测、`build-ut` |
-| [tests/README.md](../tests/README.md) | 单测：`build-ut`、约 50 例、Catch2 标签 |
+| [tests/README.md](../tests/README.md) | 单测：`build-ut`、约 **~60** 例、Catch2 标签 |
+| [tests/README.md § 单测 C++ 格式规范](../tests/README.md#单测-c-格式规范) | 单测排版范本 |
+| [.cursor/rules/src-cpp-style.mdc](../../.cursor/rules/src-cpp-style.mdc) | **src/** C++ 排版（include、继承冒号、namespace） |
 | [TROUBLESHOOTING.md](../../docs/TROUBLESHOOTING.md) | 构建/运行排错 |
 | [scripts/README.md](../../scripts/README.md) | 构建/运行脚本 |
 | [PYTHON_MIGRATION.md](../../docs/PYTHON_MIGRATION.md) | Python 3 迁移（规划） |

@@ -22,16 +22,15 @@ using ploutus::signal::signal_server_t;
 
 namespace
 {
-
-std::string model_dump_file()
-{
-    const auto custom = getenv_or("PLOUTUS_MODEL_DUMP_FILE", "");
-    if (!custom.empty())
+    std::string model_dump_file()
     {
-        return custom;
+        const auto custom = getenv_or("PLOUTUS_MODEL_DUMP_FILE", "");
+        if (!custom.empty())
+        {
+            return custom;
+        }
+        return replay_dir() + "/" + trading_day() + ".model_dump";
     }
-    return replay_dir() + "/" + trading_day() + ".model_dump";
-}
 
 } // namespace
 

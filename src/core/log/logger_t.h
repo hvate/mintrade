@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * fmt — 本头文件类型与接口声明。
  */
-
 #ifndef __PLOUTUS_LOG_LOGGER_T__
 #define __PLOUTUS_LOG_LOGGER_T__
 

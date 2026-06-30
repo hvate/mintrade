@@ -149,6 +149,7 @@ namespace ploutus
                         to.set_turnover(from.SnapShot.Turnover);
                         to.set_prev_close_price(from.SnapShot.PrevClosePx);
                         if (to.bid_size() > 1) to.clear_bid();
+
                         if (to.ask_size() > 1) to.clear_ask();
 
                         for (int i = 0; i < 5; ++i)
@@ -170,6 +171,7 @@ namespace ploutus
                         to.set_turnover(from.SnapShot.Turnover);
                         to.set_prev_close_price(from.SnapShot.PrevClosePx);
                         if (to.bid_size() > 1) to.clear_bid();
+
                         if (to.ask_size() > 1) to.clear_ask();
                         to.mutable_l2_snapshot()->set_total_bid_qty(from.L2SnapShot.TotalBidQty);
                         to.mutable_l2_snapshot()->set_total_offer_qty(from.L2SnapShot.TotalOfferQty);
@@ -201,6 +203,7 @@ namespace ploutus
                         
                         auto best_order = to.l2_best_order();
                         if (best_order.bid_order_qty_size() > 1) best_order.clear_bid_order_qty();
+
                         if (best_order.offer_order_qty_size() > 1) best_order.clear_offer_order_qty();
                         for (int i = 0; i < 50; ++i) 
                         {
@@ -260,9 +263,6 @@ namespace ploutus
         }
     }
 }
-
-
-
 
 namespace
 {
@@ -330,12 +330,14 @@ namespace
                     {
                         return;
                     }
+
                     subscribe_rsps_.push_back(std::make_pair(instr, rsp));
                     instr2total_volume_[std::string(instr.InstrumentID)+".10"] = 0;
                     instr2total_value_[std::string(instr.InstrumentID)+".10"] = 0;
                     instr2total_volume_[std::string(instr.InstrumentID)+".20"] = 0;
                     instr2total_value_[std::string(instr.InstrumentID)+".20"] = 0;
                 }
+
                 cv_.notify_one();
             }
 
@@ -350,6 +352,7 @@ namespace
                         instr2total_volume_[instr] = total_volume;
                         return false;
                     }
+
                     PLOUTUS_LOGD("found twice {}", instr);
                     volume = total_volume - instr2total_volume_[instr];
                     instr2total_volume_[instr] = total_volume;
@@ -369,6 +372,7 @@ namespace
                         instr2total_value_[instr] = total_value;
                         return false;
                     }
+
                     PLOUTUS_LOGD("found twice {}", instr);
                     value = total_value - instr2total_value_[instr];
                     instr2total_value_[instr] = total_value;
@@ -399,6 +403,7 @@ namespace
                         {
                             return;
                         }
+
                         rsps.clear();
                         rsps.swap(subscribe_rsps_);
                     }
@@ -411,6 +416,7 @@ namespace
                     }
                 }
             }
+
             void market_data_worker()
             {
                 const int32_t TIMEOUT_MS = 5000;
@@ -454,6 +460,7 @@ namespace
                                     this,
                                     nullptr);
                         }
+
                         if (ret < 0)
                         {
                             PLOUTUS_LOGW("unexpected error code {}", ret);
@@ -507,6 +514,7 @@ namespace
                 md.SnapShot.TotalTurnover = total_value / RATIO;
                 std::string sub_instr = instr + ".10";
                 if (volume_process(sub_instr, total_volume, volume)) md.SnapShot.Volume = volume;
+
                 if (value_process(sub_instr, total_value, turnover)) md.SnapShot.Turnover = turnover / RATIO;
 
                 for (int i=0; i<=4; ++i)
@@ -516,6 +524,7 @@ namespace
                     md.SnapShot.OfferPrice[i] = root["body"]["sellSidePrices"][i].asInt64() / RATIO;
                     md.SnapShot.OfferOrderQty[i] = root["body"]["sellSideVolumes"][i].asInt64();
                 }
+
                 auto day = root["head"]["tradeDate"].asInt();
 
                 assert(day < 99999999);
@@ -615,6 +624,7 @@ namespace
                 md.SnapShot.TotalTurnover = total_value / RATIO;
                 std::string sub_instr = instr + ".20";
                 if (volume_process(sub_instr, total_volume, volume)) md.SnapShot.Volume = volume;
+
                 if (value_process(sub_instr, total_value, turnover)) md.SnapShot.Turnover = turnover / RATIO;
                 
                 md.L2SnapShot.TotalBidQty = root["body"]["TotalBidQty"].asInt64();
@@ -632,6 +642,7 @@ namespace
                     md.SnapShot.OfferNumberOfOrders[i] = root["body"]["offerNumberOfOrders"][i].asInt64();
                     md.SnapShot.OfferOrderQty[i] = root["body"]["offerOrderQty"][i].asInt64();
                 }
+
                 auto day = root["head"]["tradeDate"].asInt();
                 assert(day < 99999999);
                 ftdc_write_yyyymmdd(md.TradingDay, day);
@@ -685,6 +696,7 @@ namespace
                     md.L2BestOrder.BidOrderQty[i] = root["body"]["BestBidOrders"][i].asInt64();
                     md.L2BestOrder.OfferOrderQty[i] = root["body"]["BestOfferOrders"][i].asInt64();
                 }
+
                 auto day = root["head"]["tradeDate"].asInt();
 
                 assert(day < 99999999);
@@ -831,6 +843,7 @@ namespace
                                 pMsgHead->msgFlag, pMsgHead->msgId, pMsgHead->msgSize);
                         return EBADMSG;
                     }
+
                     std::string jsonStr(pStrMsg);
                     PLOUTUS_LOGD("stock msg: {}", jsonStr);
                     Json::Value root;
@@ -914,6 +927,7 @@ namespace
                     std::ofstream ofs(m_tmp_ini, std::ofstream::trunc);
                     ofs.write(MDS_INI_TEMPLATE, strlen(MDS_INI_TEMPLATE));
                 }
+
                 read_ini(m_tmp_ini, m_tree);
             }
 
@@ -957,6 +971,7 @@ namespace
                         start = 1;
                         list = &index_string;
                     }
+
                     if (list->empty())
                     {
                         *list = &ppInstrumentID[i][start];
@@ -965,6 +980,7 @@ namespace
                     *list += ", ";
                     *list += &ppInstrumentID[i][start];
                 }
+
                 PLOUTUS_LOGD("stock_string: {}", stock_string);
                 PLOUTUS_LOGD("index_string: {}", index_string);
                 bool result = true;
@@ -987,6 +1003,7 @@ namespace
                         : true;
                     PLOUTUS_LOGD("subscribe stock by string result: {}", result);
                 }
+
                 if (!index_string.empty())
                 {
                     result =
@@ -1002,6 +1019,7 @@ namespace
                         : result;
                     PLOUTUS_LOGD("subscribe index by string result: {}", result);
                 }
+
                 for (int i = 0; i < nCount; ++i)
                 {
                     instr_field_t instr;
@@ -1026,6 +1044,7 @@ namespace
                         start = 1;
                         list = &index_string;
                     }
+
                     if (list->empty())
                     {
                         *list = &ppInstrumentID[i][start];
@@ -1050,6 +1069,7 @@ namespace
                             | MDS_SUB_DATA_TYPE_L2_BEST_ORDERS)
                     : true;
                 }
+
                 if (!index_string.empty())
                 {
                     result = MdsApi_IsValidTcpChannel(&cli_.tcpChannel)
@@ -1064,6 +1084,7 @@ namespace
                             | MDS_SUB_DATA_TYPE_L2_SNAPSHOT)
                     : result;
                 }
+
                 if (result)
                 {
                     for (int i = 0; i < nCount; ++i)
@@ -1073,6 +1094,7 @@ namespace
                 }
                 return 0;
             }
+
             void Release()
             {
                 delete this;
@@ -1122,9 +1144,9 @@ namespace
         mds_data_t,
         rsp_info_t,
         to_market_data_t<mds_data_t>> _imp_t;
-}
+} // namespace
 
-class md_exchange_t::exchange_imp_t: private _imp_t
+class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
         exchange_imp_t(const std::string& ip, const std::string& user, const std::string& password, const size_t& thread) 

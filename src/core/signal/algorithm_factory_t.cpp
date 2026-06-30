@@ -65,6 +65,7 @@ namespace
         {
             weight = -vol_diff;
         }
+
         return std::make_pair(weight, std::abs(weight));
     }
 
@@ -78,6 +79,7 @@ namespace
         {
             return std::make_pair(0.0, 0.0);
         }
+
         return std::make_pair(lastprice, avg_px);
     }
 
@@ -138,6 +140,7 @@ namespace
         {
             return 0.0;
         }
+
         if (v < 1 && v >= 0)
         {
             return 0.0;
@@ -180,6 +183,7 @@ namespace
         {
             return 0.0;
         }
+
         return _sqrt(v1/v2);
     }
 
@@ -235,6 +239,7 @@ namespace
         {
             return _mid;
         }
+
         PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown field {} for signal {}", field, signal);
     }
 
@@ -254,6 +259,7 @@ namespace
         {
             return _diff;
         }
+
         PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown calc {} for signal {}", calc, signal);
     }
 
@@ -272,6 +278,7 @@ namespace
         {
             return _pxdiff;
         }
+
         PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown tv calc {} for signal {}", calc, signal);
     }
 
@@ -304,6 +311,7 @@ namespace
 	            return _linear_tv_pxdiff;
 	        }
         }
+
         PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown tv pwr/calc for signal {}", signal);
     }
 
@@ -341,6 +349,7 @@ namespace
         {
             return _linear;
         }
+
         PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown pwr {} for signal {}", pwr, signal);
     }
 
@@ -365,6 +374,7 @@ namespace
         {
             return _avg;
         }
+
         PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown mode {} for signal {}", mode, signal);
     }
     
@@ -376,7 +386,7 @@ namespace
     {
         return (signal_parser_t::get_mode(signal) == "SHIFT" ? 1 : 0);
     }
-}
+} // namespace
 
 /**
  * 按 var 分派 12 种因子算法；各分支从 signal_parser_t / symbol_parser_t 取参并注入上节函数对象。
@@ -501,5 +511,6 @@ std::shared_ptr<algorithm_i> algorithm_factory_t::create(const std::string& sign
                     signal_parser_t::get_len(signal),
                     symbol_parser_t::get_ticksize(signal_parser_t::get_port(signal))));
     }
+
     PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown var {} for signal {}", signal_parser_t::get_var(signal), signal);
 }

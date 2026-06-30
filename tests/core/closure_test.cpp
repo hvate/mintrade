@@ -1,6 +1,5 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::utils::closure_t.
  */
 
 #include <catch.hpp>
@@ -21,7 +20,8 @@ namespace
             }
     };
     typedef int8_t (*func_t)(void *, uint16_t);
-}
+
+} // namespace
 
 TEST_CASE("closure test", "[closure]")
 {
@@ -31,7 +31,7 @@ TEST_CASE("closure test", "[closure]")
             {&ffi_type_pointer, &ffi_type_uint16},
             [](ffi_cif*, void * ret, void **args, void *user)
             {
-                *(int8_t*)(ret) = 
+                *(int8_t*)(ret) =
                 ((functor_t*)(user))->func(
                         *(void**)(args[0]),
                         *(uint16_t*)(args[1]));

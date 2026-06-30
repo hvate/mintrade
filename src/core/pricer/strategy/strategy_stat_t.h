@@ -4,7 +4,6 @@
  *
  * strategy_stat_t — 策略级汇总统计（PnL、成交笔数、信号极值等），供回测报告与 show_status 输出。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_STRATEGY_STAT_T__
 #define __PLOUTUS_PRICER_STRATEGY_STRATEGY_STAT_T__
 

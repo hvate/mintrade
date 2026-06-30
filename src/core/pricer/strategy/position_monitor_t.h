@@ -8,7 +8,6 @@
  * regression_t 通过 order_handler 读取 current_position、theo_position 做风控与平仓决策。
  * 手续费支持 fixed（按手）与 proportional（按成交额×乘数）两种 commission_mode。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_POSITION_MONITOR_T__
 #define __PLOUTUS_PRICER_STRATEGY_POSITION_MONITOR_T__
 

@@ -25,25 +25,26 @@ using ploutus::protobuf::market_update_t;
 
 namespace
 {
-
-std::string format_signals(const market_update_t & upd)
-{
-    if (upd.signals_size() == 0)
+    std::string format_signals(const market_update_t & upd)
     {
-        return "(no signals)";
-    }
-    std::ostringstream oss;
-    for (int i = 0; i < upd.signals_size(); ++i)
-    {
-        if (i > 0)
+        if (upd.signals_size() == 0)
         {
-            oss << "  ";
+            return "(no signals)";
         }
-        const auto & sig = upd.signals(i);
-        oss << sig.name() << "=" << std::setprecision(6) << sig.value();
+        std::ostringstream oss;
+        for (int i = 0; i < upd.signals_size(); ++i)
+        {
+            if (i > 0)
+            {
+                oss << "  ";
+            }
+
+            const auto & sig = upd.signals(i);
+            oss << sig.name() << "=" << std::setprecision(6) << sig.value();
+        }
+
+        return oss.str();
     }
-    return oss.str();
-}
 
 } // namespace
 
@@ -86,6 +87,7 @@ int main(int argc, char ** argv)
         {
             break;
         }
+
         little_to_native_inplace(size);
         std::string payload(size, '\0');
         if (!in.read(&payload[0], size))

@@ -60,6 +60,7 @@ extern "C"
         {
             dir = static_cast<place_order_t::direction_t>(direction);
         }
+
         (*static_cast<std::shared_ptr<callback_pricer_t> *>(cb))->place_order(contract, price, volume, dir, is_ioc ? place_order_t::IOC : place_order_t::GFD, is_etf ? place_order_t::ETF : place_order_t::NORMAL, logical_id);
     }
 
@@ -75,6 +76,7 @@ extern "C"
             time_condition_list[static_cast<size_t>(i)] = is_ioc_list[i] ? place_order_t::IOC : place_order_t::GFD;
             type_list[static_cast<size_t>(i)] = is_etf_list[i] ? place_order_t::ETF : place_order_t::NORMAL;
         }
+
         (*static_cast<std::shared_ptr<callback_pricer_t> *>(cb))-> batch_place_order(n, contract_list, price_list, volume_list, direction_list.data(), time_condition_list.data(), type_list.data(), logical_id_list);
     }
 
@@ -180,7 +182,6 @@ extern "C"
         td_con->change_position(instr1, volume1, instr2, volume2);
     }
 
-
     C_MOD_API void td_console_place_losswin_order(void * con, const char * instr, int64_t volume, double target_price, double profit_px, double loss_px, double filledPrice, int type)
     {
         assert(con);
@@ -232,7 +233,6 @@ extern "C"
         auto td_con = std::dynamic_pointer_cast<td_console_t>(*(static_cast<std::shared_ptr<receptor_i> *>(con)));
         td_con->gfd_limit_order(instr, volume, price);
     }
-
 
     C_MOD_API void td_console_add_contract(void *con, const char * contract, const char * tag, int kind)
     {

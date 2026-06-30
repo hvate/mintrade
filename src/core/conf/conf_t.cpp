@@ -45,6 +45,7 @@ bool conf_t::merge(const std::string& name, const std::wstring& file)
         _name2conf[name] = conf;
         return true;
     }
+
     it->second->merge(*conf);
     return true;
 }
@@ -68,6 +69,7 @@ conf_t& conf_t::get(const std::string& name)
         static conf_t _dumb;
         return _dumb;
     }
+
     return *(it->second);
 }
 
@@ -121,6 +123,7 @@ conf_t::conf_t(const std::wstring& file)
         PLOUTUS_LOGW("Failed to open configuration file: {}", path);
         return;
     }
+
     if (!reader.parse(ifs, root_))
     {
         PLOUTUS_LOGW("Failed to parse configuration file: {}", path);

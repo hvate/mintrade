@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * storage_i — 抽象接口定义。
  */
-
 #ifndef __PLOUTUS_DB_STORAGE_I__
 #define __PLOUTUS_DB_STORAGE_I__
 

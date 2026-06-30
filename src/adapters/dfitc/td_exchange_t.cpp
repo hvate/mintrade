@@ -30,7 +30,7 @@ namespace
         char ErrorMsg[128];
     };
 
-    struct order_ex_t: public DFITCInsertOrderField
+    struct order_ex_t : public DFITCInsertOrderField
     {
         long spdOrderID;
     };
@@ -53,7 +53,7 @@ namespace
     {
         long localOrderID;
     };
-}
+} // namespace
 namespace ploutus
 {
     namespace exchange
@@ -154,7 +154,7 @@ namespace
             std::atomic<long> req_id_;
     };
 
-    class td_spi_t: public DFITCTraderSpi
+    class td_spi_t : public DFITCTraderSpi
     {
         public:
             virtual void OnFrontConnected() = 0;
@@ -271,7 +271,7 @@ namespace
     };
 
     typedef td_exchange_imp_t<td_api_t, td_spi_t, login_field_t, DFITCUserLoginInfoRtnField, order_ex_t, DFITCCancelOrderField, order_reject_t, trade_t, rsp_info_t> _imp_t;
-}
+} // namespace
 
 class td_exchange_t::exchange_imp_t : private _imp_t
 {
@@ -318,6 +318,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 std::unique_lock<std::mutex> lock(mutex_);
                 id_contract[to.localOrderID] = from.contract();
             }
+
             return _to_hexstr(to.localOrderID);
         }
 
@@ -349,6 +350,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 result.set_remain_volume(0);
                 return true;
             }
+
             result.set_exchange_id(std::to_string(order.spdOrderID));
             return true;
         }
@@ -377,6 +379,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 result.set_volume(0);
                 result.set_cancel(current);
             }
+
             result.set_remain_volume(result.remain_volume() - current);
           
             PLOUTUS_LOGD("[DFITCXSPEED]: current {} remain {} filled {} cancel {}", current, result.remain_volume(), result.filled_volume(), result.cancel_volume());
@@ -384,6 +387,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             {
                 return true;
             }
+
             result.set_done(true);
 
             if (result.filled_volume() == 0)

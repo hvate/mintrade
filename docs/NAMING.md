@@ -33,6 +33,23 @@
 
 ploutus 核心与适配器统一 **snake_case** 方法名；勿在同一模块混用 camelCase（如 ~~`reloadConfig`~~）。
 
+## C++ 排版（layout）
+
+命名之外，**继承冒号、include 分组、namespace 缩进**等与 [tests/README.md § 单测 C++ 格式规范](../tests/README.md#单测-c-格式规范) 一致。细则见 Cursor 规则 [`.cursor/rules/src-cpp-style.mdc`](../.cursor/rules/src-cpp-style.mdc)（范本 `src/core/pricer/strategy/regression_t.h`）；中文业务注释见 [`.cursor/rules/cpp-comments.mdc`](../.cursor/rules/cpp-comments.mdc)。
+
+| 项 | 约定 |
+|----|------|
+| 类继承 | `class foo_t : public bar_t`（冒号前有空格；`final : public` 同理） |
+| 类 / struct | 继承冒号前空格：`class foo_t : public bar_t` |
+| 访问说明符 | `public:` / `private:` 比类体 `{` 多 4 空格；成员再多 4 空格 |
+| `#include` | 同模块 `"..."` → 空行 → `<ploutus/...>` / `<protobuf/...>` → 空行 → 标准库 |
+| `namespace` | `{` 独占一行；嵌套每层 4 空格；`.cpp` 内 TU 局部 helper 用匿名 namespace |
+| 函数 / 方法定义 | 每个定义结束的 `}` 后空一行（`else`/`catch` 等续接除外） |
+| 相邻 `if` | 同级连续 `if` 之间空一行（`else if` 链除外） |
+| 多参数换行 | 续行与第一个参数对齐 |
+
+vendor SDK 头（`adapters/*/v*/include/` 等）与 **thirdparty/** 不在排版整改范围内。
+
 ## 变量与成员
 
 | 类别 | 风格 | 示例 |
@@ -77,3 +94,4 @@ ploutus 核心与适配器统一 **snake_case** 方法名；勿在同一模块�
 | **公共头文件** | [include/ploutus/README.md](../include/ploutus/README.md) |
 | **模块术语** | [MODULES.md](MODULES.md) |
 | **文档总索引** | [docs/README.md](README.md) |
+| **C++ 排版** | [.cursor/rules/src-cpp-style.mdc](../.cursor/rules/src-cpp-style.mdc) |

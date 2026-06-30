@@ -4,7 +4,6 @@
  *
  * FIX MarketDataRequest (MsgType=V) field accessors used by pricer/signal_tester_t.
  */
-
 #ifndef __PLOUTUS_FIX_MARKET_DATA_MARKET_DATA_REQUEST_T__
 #define __PLOUTUS_FIX_MARKET_DATA_MARKET_DATA_REQUEST_T__
 

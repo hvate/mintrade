@@ -4,7 +4,6 @@
  *
  * batcher_i — 因子批处理控制接口：start/stop 标记是否合并同 tick 多条 PUB_SIG（见 merger_t、pinger_t）。
  */
-
 #ifndef __PLOUTUS_SIGNAL_BATCHER_I__
 #define __PLOUTUS_SIGNAL_BATCHER_I__
 

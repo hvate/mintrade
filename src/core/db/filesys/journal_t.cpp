@@ -41,6 +41,7 @@ static inline std::set<std::string> _find_dates(const path& dir, const std::stri
         {
             continue;
         }
+
         dates.insert(leaf.substr(0, 8));
     }
     return dates;
@@ -62,6 +63,7 @@ static inline calendar_time_t _find_latest(const path& dir, journal_t::type_ptr_
     {
         entry->deserialize(reader);
     }
+
     return entry->get_time();
 }
 
@@ -103,6 +105,7 @@ std::vector<journal_t::entry_ptr_t> journal_t::tail(size_t n) const
         {
             to_skip = d_entries.size() - remain;
         }
+
         n_entries.insert(n_entries.begin(), d_entries.begin() + to_skip, d_entries.end());
     }
     return n_entries;

@@ -1,11 +1,12 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for book volume signal.
  */
 
 #include <ploutus/signal/algorithm_factory_t.h>
 #include <ploutus/signal/algorithm/bv_t.h>
 #include "config_fake.h"
+
+#include <catch.hpp>
 
 using namespace ploutus::signal;
 using namespace ploutus::protobuf;
@@ -17,7 +18,8 @@ using fake::config_t;
 namespace
 {
     int const nanos_per_milli = 1000000;
-}
+
+} // namespace
 
 static market_data_t _init_data()
 {
@@ -39,11 +41,9 @@ static market_data_t _init_data()
     return data;
 }
 
-
 TEST_CASE("bv_test", "[bv_test]")
 {
     config_t::init_conf();
-    
     auto bv_calc = algorithm_factory_t::create("rb_bv_DIFF_LINEAR_SHIFT_1s");
 
     REQUIRE(false == false);
@@ -52,7 +52,7 @@ TEST_CASE("bv_test", "[bv_test]")
     auto data = _init_data();
     bv_calc->process(data);
     REQUIRE(bv_calc->is_ready()==false);
-    
+
     data.mutable_timestamps()->set_exchange(1000000000 + 1000);
     bv_calc->process(data);
     REQUIRE(bv_calc->is_ready()==true);
@@ -62,5 +62,5 @@ TEST_CASE("bv_test", "[bv_test]")
     bv_calc->process(data);
     REQUIRE(bv_calc->is_ready()==true);
     REQUIRE(bv_calc->get_val()==0);
-    
+
 }

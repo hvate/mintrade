@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * string_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_FIX_TYPES_FIX_TYPES__
 #define __PLOUTUS_FIX_TYPES_FIX_TYPES__
 
@@ -81,6 +82,7 @@ namespace ploutus
                         value_ = value;
                         return *this;
                     }
+
                     const std::string& value() const { return value_; }
 
                 private:

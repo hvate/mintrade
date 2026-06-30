@@ -1,10 +1,11 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for trade td fake adapter.
  */
 
 #include "td_fake.h"
+
 #include <protobuf/order_t.pb.h>
+
 #include <catch.hpp>
 
 using namespace ploutus::i;
@@ -13,7 +14,7 @@ using namespace std;
 
 namespace
 {
-    class fake_receiver_t: public receptor_i
+    class fake_receiver_t : public receptor_i
     {
         public:
             virtual void recv(const msg_t & msg) override final
@@ -21,6 +22,7 @@ namespace
                 REQUIRE(msg.type == msg_t::ORD_STS);
                 result = *static_cast<const order_result_t*>(msg.buf);
             }
+
             const order_result_t & get_result()
             {
                 return result;
@@ -28,8 +30,8 @@ namespace
         private:
             order_result_t result;
     };
-}
 
+} // namespace
 
 TEST_CASE("td", "[td]")
 {

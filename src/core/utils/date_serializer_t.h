@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * date_serializer_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_UTILS_DATE_SERIALIZER_T__
 #define __PLOUTUS_UTILS_DATE_SERIALIZER_T__
 

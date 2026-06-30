@@ -25,42 +25,42 @@ using ploutus::utils::symbol_parser_t;
 
 namespace
 {
+    const char * const kSupportedVar[] = {
+        "bv", "rel", "return", "tv", "vi", "wd", "dv", "ov", "do", "ts", "bd", "bo"
+    };
 
-const char * const kSupportedVar[] = {
-    "bv", "rel", "return", "tv", "vi", "wd", "dv", "ov", "do", "ts", "bd", "bo"
-};
-
-bool is_supported_var(const std::string & var)
-{
-    for (const char * v : kSupportedVar)
+    bool is_supported_var(const std::string & var)
     {
-        if (var == v)
+        for (const char * v : kSupportedVar)
         {
-            return true;
+            if (var == v)
+            {
+                return true;
+            }
         }
+        return false;
     }
-    return false;
-}
 
-std::set<std::string> symbol_ports()
-{
-    std::set<std::string> ports;
-    const auto root = conf_t::json_t(conf_t::get("symbol"));
-    for (const auto & name : root.getMemberNames())
+    std::set<std::string> symbol_ports()
     {
-        ports.insert(name);
+        std::set<std::string> ports;
+        const auto root = conf_t::json_t(conf_t::get("symbol"));
+        for (const auto & name : root.getMemberNames())
+        {
+            ports.insert(name);
+        }
+        return ports;
     }
-    return ports;
-}
 
-std::string contract_for_port(const std::string & port)
-{
-    if (!symbol_parser_t::has_contract(port))
+    std::string contract_for_port(const std::string & port)
     {
-        return "";
+        if (!symbol_parser_t::has_contract(port))
+        {
+            return "";
+        }
+
+        return symbol_parser_t::get_contract(port);
     }
-    return symbol_parser_t::get_contract(port);
-}
 
 } // namespace
 
@@ -82,6 +82,7 @@ int main(int argc, char ** argv)
         std::cerr << "ERROR: missing signals.conf\n";
         return 1;
     }
+
     if (!boost::filesystem::exists(boost::filesystem::path(symbol_path)))
     {
         std::cerr << "ERROR: missing symbol_list.conf\n";
@@ -117,6 +118,7 @@ int main(int argc, char ** argv)
         {
             problems.push_back("missing field: port");
         }
+
         if (!spec.isMember("var"))
         {
             problems.push_back("missing field: var");
@@ -130,6 +132,7 @@ int main(int argc, char ** argv)
         {
             problems.push_back("unknown var=" + var);
         }
+
         if (!port.empty() && ports.count(port) == 0)
         {
             problems.push_back("port " + port + " not in symbol_list.conf");
@@ -138,6 +141,7 @@ int main(int argc, char ** argv)
         {
             problems.push_back("port " + port + " has no contract");
         }
+
         if (!dep.empty() && ports.count(dep) == 0)
         {
             problems.push_back("dep " + dep + " not in symbol_list.conf");
@@ -151,10 +155,12 @@ int main(int argc, char ** argv)
         {
             extra.push_back("len=" + std::to_string(spec["len"].asInt()) + "s");
         }
+
         if (spec.isMember("calc") && spec["calc"].isString())
         {
             extra.push_back("calc=" + spec["calc"].asString());
         }
+
         if (spec.isMember("mode") && spec["mode"].isString())
         {
             extra.push_back("mode=" + spec["mode"].asString());
@@ -172,6 +178,7 @@ int main(int argc, char ** argv)
         {
             std::cout << " dep=" << dep << "->" << (dep_contract.empty() ? "?" : dep_contract);
         }
+
         if (!extra.empty())
         {
             std::cout << "  (";

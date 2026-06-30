@@ -6,7 +6,6 @@
  *
  * 回测默认 Td；IOC/GFD 在 process_orders 中与最新行情价量匹配，回报 NEW/ACCEPT/FILLED/CANCEL。
  */
-
 #ifndef __PLOUTUS_EXCHANGE_TD_MARKET_T__
 #define __PLOUTUS_EXCHANGE_TD_MARKET_T__
 

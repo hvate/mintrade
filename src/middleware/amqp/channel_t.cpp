@@ -137,6 +137,7 @@ void channel_t::do_thread()
         {
             (*it).second->consume(msg_t(envelope.message));
         }
+
         amqp_destroy_envelope(&envelope);
     }
 }

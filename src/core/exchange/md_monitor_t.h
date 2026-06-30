@@ -6,7 +6,6 @@
  *
  * FTDC/bridge 行情路径使用；unregister 时收集无订阅者的合约供上层 UNS_SYM。
  */
-
 #ifndef __PLOUTUS_EXCHANGE_MONITOR_T__
 #define __PLOUTUS_EXCHANGE_MONITOR_T__
 

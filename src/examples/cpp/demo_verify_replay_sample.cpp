@@ -19,60 +19,63 @@ using ploutus::protobuf::market_data_t;
 
 namespace
 {
+    void print_tick(const char * label, const market_data_t & md)
+    {
+        std::cout << "--- " << label << " ---\n";
+        std::cout << "  contract: " << md.contract() << "\n";
+        std::cout << "  tradingday: " << md.tradingday() << "\n";
+        std::cout << "  lastprice: " << md.lastprice() << "\n";
+        std::cout << "  volume: " << md.volume() << "\n";
+        std::cout << "  total_volume: " << md.total_volume() << "\n";
+        if (md.has_timestamps())
+        {
+            std::cout << "  exchange_ts: " << md.timestamps().exchange() << "\n";
+            std::cout << "  dataserver_ts: " << md.timestamps().dataserver() << "\n";
+        }
 
-void print_tick(const char * label, const market_data_t & md)
-{
-    std::cout << "--- " << label << " ---\n";
-    std::cout << "  contract: " << md.contract() << "\n";
-    std::cout << "  tradingday: " << md.tradingday() << "\n";
-    std::cout << "  lastprice: " << md.lastprice() << "\n";
-    std::cout << "  volume: " << md.volume() << "\n";
-    std::cout << "  total_volume: " << md.total_volume() << "\n";
-    if (md.has_timestamps())
-    {
-        std::cout << "  exchange_ts: " << md.timestamps().exchange() << "\n";
-        std::cout << "  dataserver_ts: " << md.timestamps().dataserver() << "\n";
-    }
-    if (md.bid_size() > 0)
-    {
-        std::cout << "  best_bid: " << md.bid(0).price() << " " << md.bid(0).volume() << "\n";
-    }
-    if (md.ask_size() > 0)
-    {
-        std::cout << "  best_ask: " << md.ask(0).price() << " " << md.ask(0).volume() << "\n";
-    }
-}
+        if (md.bid_size() > 0)
+        {
+            std::cout << "  best_bid: " << md.bid(0).price() << " " << md.bid(0).volume() << "\n";
+        }
 
-std::vector<market_data_t> read_ticks(const std::string & path)
-{
-    std::ifstream in(path, std::ios::binary);
-    if (!in)
-    {
-        throw std::runtime_error("cannot open: " + path);
+        if (md.ask_size() > 0)
+        {
+            std::cout << "  best_ask: " << md.ask(0).price() << " " << md.ask(0).volume() << "\n";
+        }
     }
 
-    std::vector<market_data_t> ticks;
-    uint32_t size = 0;
-    while (in.read(reinterpret_cast<char *>(&size), sizeof(size)))
+    std::vector<market_data_t> read_ticks(const std::string & path)
     {
+        std::ifstream in(path, std::ios::binary);
         if (!in)
         {
-            throw std::runtime_error("truncated size header");
+            throw std::runtime_error("cannot open: " + path);
         }
-        std::string payload(size, '\0');
-        if (!in.read(&payload[0], static_cast<std::streamsize>(size)))
+
+        std::vector<market_data_t> ticks;
+        uint32_t size = 0;
+        while (in.read(reinterpret_cast<char *>(&size), sizeof(size)))
         {
-            throw std::runtime_error("truncated protobuf payload");
+            if (!in)
+            {
+                throw std::runtime_error("truncated size header");
+            }
+
+            std::string payload(size, '\0');
+            if (!in.read(&payload[0], static_cast<std::streamsize>(size)))
+            {
+                throw std::runtime_error("truncated protobuf payload");
+            }
+            market_data_t md;
+            if (!md.ParseFromString(payload))
+            {
+                throw std::runtime_error("protobuf parse failed");
+            }
+
+            ticks.push_back(md);
         }
-        market_data_t md;
-        if (!md.ParseFromString(payload))
-        {
-            throw std::runtime_error("protobuf parse failed");
-        }
-        ticks.push_back(md);
+        return ticks;
     }
-    return ticks;
-}
 
 } // namespace
 
@@ -98,6 +101,7 @@ int main(int argc, char ** argv)
         {
             return 0;
         }
+
         print_tick("first", ticks.front());
         if (ticks.size() > 1)
         {

@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * market_data_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_SIGNAL_MARKET_DATA_T__
 #define __PLOUTUS_SIGNAL_MARKET_DATA_T__
 

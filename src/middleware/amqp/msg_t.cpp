@@ -46,6 +46,7 @@ void msg_t::prop_t::set(const key_t & key, bool enabled, bool value)
     {
         amqp_prop_._flags |= AMQP_BASIC_DELIVERY_MODE_FLAG;
     }
+
     amqp_prop_.delivery_mode = (value ? 2 : 1);
 }
 

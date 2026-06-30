@@ -7,7 +7,6 @@
  * 在 Signal Server 内：SUB_SYM/SUB_SIG → recv → algorithm::process → 就绪后向下游 receptor 广播。
  * 支持多 receptor 扇出（add/del）；imp_t 管理依赖就绪状态机（kDepReady/kMktReady）。
  */
-
 #ifndef __PLOUTUS_SIGNAL_CALC_T__
 #define __PLOUTUS_SIGNAL_CALC_T__
 

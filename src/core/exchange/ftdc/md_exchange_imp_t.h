@@ -6,7 +6,6 @@
  *
  * md_traits 将 CTP 字段映射为 contract/bid/ask/成交量等；线程池异步 push 至各 SUB_SYM receptor。
  */
-
 #ifndef __PLOUTUS_EXCHANGE_FTDC_MD_EXCHANGE_IMP_T__
 #define __PLOUTUS_EXCHANGE_FTDC_MD_EXCHANGE_IMP_T__
 
@@ -93,6 +92,7 @@ namespace ploutus
                     {
                         return calendar_time_t::local_time().date_str();
                     }
+
                     return sizeof(data.ActionDay) == 8 ? std::string(data.ActionDay, data.ActionDay + 8) : std::string(data.ActionDay);
                 }
 
@@ -302,6 +302,7 @@ namespace ploutus
                                 register_receptor(it->first, it->second);
                             }
                         }
+
                         subscribing_.erase(range.first, range.second);
                     }
 
@@ -356,6 +357,7 @@ namespace ploutus
                             pRspInfo ? pRspInfo->ErrorID : -1, 
                             pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
                         }
+
                         cmd_cv_.notify_all();
                     }
 
@@ -395,6 +397,7 @@ namespace ploutus
                                 phost_->Release();
                                 phost_ = nullptr;
                             }
+
                             throw std::runtime_error("md_exchange_imp_t: login timeout");
                         }
 
@@ -405,6 +408,7 @@ namespace ploutus
                                 phost_->Release();
                                 phost_ = nullptr;
                             }
+
                             throw std::runtime_error("md_exchange_imp_t: login failed");
                         }
                     
@@ -426,6 +430,7 @@ namespace ploutus
                         if (phost_) {
                             phost_->Release();
                         }
+
                         thread_pool_t::kill_all();
                     }
 
@@ -473,6 +478,7 @@ namespace ploutus
                             subscribing_.insert(std::make_pair(instrmt, recptor));
                             return;
                         }
+
                         to_subscribe_.insert(std::make_pair(instrmt, recptor));
 
                         if (to_subscribe_.size() >= 30)
@@ -494,6 +500,7 @@ namespace ploutus
                                 complete = false;
                                 PLOUTUS_LOGW("The receptor cannot not be fully unsubscribed because it is waiting for some subscription response");
                             }
+
                             unused_contracts.erase(it->first);
                         }
 
@@ -504,6 +511,7 @@ namespace ploutus
                                 it = to_subscribe_.erase(it);
                                 continue;
                             }
+
                             unused_contracts.erase(it->first);
                         }
 
@@ -517,6 +525,7 @@ namespace ploutus
                                 PLOUTUS_LOGI("Send unsubscription of instrument: {}", instr.c_str());
                                 raw_instrs[i++] = const_cast<char *>(instr.c_str());
                             }
+
                             phost_->UnSubscribeMarketData(raw_instrs.get(), unused_contracts.size());
                         }
 
@@ -599,6 +608,7 @@ namespace ploutus
                                     to_subscribe_.erase(begin);
                                     size--;
                                 }
+
                                 PLOUTUS_LOGI("Send subscription of instrument size: {}", i);
                                 phost_->SubscribeMarketData(raw_instrs.get(), i);
                             }

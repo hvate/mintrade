@@ -1,12 +1,12 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for zmq channel send/receive.
  */
 
 #include <zmq/channel_t.h>
+
 #include <catch.hpp>
-#include <condition_variable>
 #include <chrono>
+#include <condition_variable>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -18,36 +18,37 @@ namespace
 {
     class capture_puller_t final : public channel_t
     {
-    public:
-        explicit capture_puller_t(const std::string& addr)
-            : channel_t(addr, PULLER, true)
-        {
-        }
+        public:
+            explicit capture_puller_t(const std::string& addr)
+                : channel_t(addr, PULLER, true)
+            {
+            }
 
-        void on_recv(const msg_t& msg, const void* buf, size_t len) override
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            last_msg = msg;
-            last_body.assign(static_cast<const char*>(buf), len);
-            received = true;
-            cv_.notify_one();
-        }
+            void on_recv(const msg_t& msg, const void* buf, size_t len) override
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                last_msg = msg;
+                last_body.assign(static_cast<const char*>(buf), len);
+                received = true;
+                cv_.notify_one();
+            }
 
-        bool wait_for_recv(std::chrono::milliseconds timeout = std::chrono::seconds(2))
-        {
-            std::unique_lock<std::mutex> lock(mutex_);
-            return cv_.wait_for(lock, timeout, [this] { return received; });
-        }
+            bool wait_for_recv(std::chrono::milliseconds timeout = std::chrono::seconds(2))
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                return cv_.wait_for(lock, timeout, [this] { return received; });
+            }
 
-        msg_t last_msg{msg_t::INVALID};
-        std::string last_body;
+            msg_t last_msg{msg_t::INVALID};
+            std::string last_body;
 
-    private:
-        std::mutex mutex_;
-        std::condition_variable cv_;
-        bool received{false};
+        private:
+            std::mutex mutex_;
+            std::condition_variable cv_;
+            bool received{false};
     };
-}
+
+} // namespace
 
 TEST_CASE("zmq channel send delivers framed tcp message", "[zmq][middleware]")
 {

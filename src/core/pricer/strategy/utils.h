@@ -7,7 +7,6 @@
  * 供 signal_logic.h、regression_t 各 md_logic 使用：中间价、加权价、
  * 正负样本统计、固定周期 bar 滚动更新等。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_UTILS__
 #define __PLOUTUS_PRICER_STRATEGY_UTILS__
 
@@ -65,6 +64,7 @@ namespace ploutus
                     {
                         break;
                     }
+
                     adjust[i] = inputs.at(i);
                 }
             }
@@ -79,6 +79,7 @@ namespace ploutus
                     {
                         break;
                     }
+
                     checkpoints[i] = ploutus::time::str2nano(inputs.at(i));
                 }
             }
@@ -149,6 +150,7 @@ namespace ploutus
                     PLOUTUS_LOGE("{} [get_top_sample] not enough sample size {} top_size {}", tag, size, top_size);
                     return;
                 }
+
                 std::sort(samples.begin(), samples.end());
                 PLOUTUS_LOGW("{} [get_top_sample] sample_size {} top_size {} max {} min {}",
                     tag, size, top_size, samples.at(size-1), samples.at(0));
@@ -163,8 +165,10 @@ namespace ploutus
                             tag, top_size, samples.at(size-1-i), samples.at(i));
                         return;
                     }
+
                     PLOUTUS_LOGD("{} [get_top_sample] top {} pos {} neg {}", tag, i+1, samples.at(size-1-i), samples.at(i));
                 }
+
                 top_pos = top_pos / double(top_size);
                 top_neg = top_neg / double(top_size);
             }
@@ -221,6 +225,7 @@ namespace ploutus
                 {
                     sum += (pos_val-pos_mean)*(pos_val-pos_mean);
                 }
+
                 double pos_std = std::sqrt(sum/(pos_signal.size()-1));
 
                 sum = 0.0;
@@ -247,6 +252,7 @@ namespace ploutus
                     PLOUTUS_LOGD("{} [get_top_sample_std] top {} pos {} {} neg {} {}",
                         tag, i+1, raw_pos, (raw_pos-pos_mean)/pos_std, raw_neg, (raw_neg-neg_mean)/neg_std);
                 }
+
                 top_pos = top_pos / double(top_size);
                 top_neg = top_neg / double(top_size);
             }
@@ -290,6 +296,7 @@ namespace ploutus
                 {
                     return false;
                 }
+
                 uint64_t last = (bar_data.empty() ? 0L : bar_data.back().etime);
                 //update current bar
                 if (md_time <= last)

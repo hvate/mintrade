@@ -18,7 +18,6 @@
  * Python/C++ 入口：mkt.cpp::new_zmq_md、demo_zmqmd.cpp。
  * 对比 amqp::md_exchange_t：ZMQ 用合约.类型 细粒度路由，AMQP 用合约名作 routing key。
  */
-
 #ifndef __ZMQ_MD_EXCHANGE_T__
 #define __ZMQ_MD_EXCHANGE_T__
 

@@ -34,6 +34,7 @@ void regression_t::init_volume_bar_param(const std::string& strategy, volume_bar
     {
         param.night_volume = strategy_parser_t::get_uint64_param(strategy, "night_volume");
     }
+
     param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");
     param.max_trades = strategy_parser_t::get_uint64_param(strategy, "max_trades");
     param.take_profit = strategy_parser_t::get_double_param(strategy, "take_profit");

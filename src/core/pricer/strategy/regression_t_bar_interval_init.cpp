@@ -33,6 +33,7 @@ void regression_t::init_bar_interval_param(const std::string& strategy, bar_inte
     {
         param.standardized = (strategy_parser_t::get_string_param(strategy, "standardized")=="true");
     }
+
     param.top_size = strategy_parser_t::get_uint64_param(strategy, "top_size");
     param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");
     param.take_profit = strategy_parser_t::get_double_param(strategy, "take_profit");
@@ -65,5 +66,4 @@ void regression_t::init_bar_interval_param(const std::string& strategy, bar_inte
     param.position = 0;
     param.market_px = NAN;
 }
-
 

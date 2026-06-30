@@ -5,7 +5,6 @@
  * vi_t — Volatility Index 因子：价格序列逐 tick 波动，可选 std 归一化。
  * signals.conf var=vi。详见 README §4.5。
  */
-
 #ifndef __PLOUTUS_SIGNAL_VI_T__
 #define __PLOUTUS_SIGNAL_VI_T__
 

@@ -56,7 +56,6 @@ void regression_t::take_md_logic()
         if (position.theo_position != 0)
         {
             order_handler_->cancel_all_orders();
-            
         }
         return;
     }
@@ -82,6 +81,7 @@ void regression_t::take_md_logic()
     {
         update_bigsig(param_.bigsig_param, cmpl_signal);
     }
+
     take_trading_logic();
     return;
 }
@@ -171,6 +171,7 @@ void regression_t::same_tick_signal_logic()
     {
         return;
     }
+
     update_bigsig(param_.bigsig_param, cmpl_signal);
     take_trading_logic();
 }
@@ -286,8 +287,9 @@ void regression_t::prepare_take_order(int64_t& volume, int64_t& cancel)
     {
         PLOUTUS_LOGE("{} [take_logic] wrong pricer_type {}", LOG_, int(stat_.pricer_type));
     }
-    auto position = order_handler_->get_position();
+
     int64_t max_size = stat_.size;
+    auto position = order_handler_->get_position();
     int64_t theo_pos = position.theo_position; //should be 0 when exec is IOC
     int64_t curr_pos = position.current_position;
     bool allow_buy  = (curr_pos + theo_pos < max_size);

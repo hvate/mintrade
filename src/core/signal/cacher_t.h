@@ -6,7 +6,6 @@
  *
  * 配合 pinger_t 在链路探测中携带最近因子值或行情快照；PUB_* 更新缓存字段后透传下游。
  */
-
 #ifndef __PLOUTUS_SIGNAL_CACHER_T__
 #define __PLOUTUS_SIGNAL_CACHER_T__
 

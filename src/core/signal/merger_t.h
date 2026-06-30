@@ -6,7 +6,6 @@
  *
  * 实现 batcher_i，start/stop 控制 merging_count_；ACK_SIG 直通，PUB_SIG 在批模式下挂到 cur_signal_->more。
  */
-
 #ifndef __PLOUTUS_SIGNAL_MERGER_T__
 #define __PLOUTUS_SIGNAL_MERGER_T__
 

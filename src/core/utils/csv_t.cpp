@@ -24,6 +24,7 @@ namespace
                 {
                     tokens.push_back(token);
                 }
+
                 token.clear();
             } 
             else 
@@ -76,6 +77,7 @@ std::string csv_t::row_t::as_string(size_t col) const
     {
         return std::string();
     }
+
     auto end = raw.find_last_not_of(WHITES);
     return raw.substr(beg, end - beg + 1);
 }
@@ -104,5 +106,6 @@ csv_t::row_t csv_t::next_row()
     {
         return row_t(line);
     }
+
     return row_t();
 }

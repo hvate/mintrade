@@ -16,7 +16,6 @@
  *
  * 详见 demo_zmqsvr.cpp、demo_zmqmd.cpp、tests/middleware/zmq/。
  */
-
 #ifndef __ZMQ_KEY_T__
 #define __ZMQ_KEY_T__
 

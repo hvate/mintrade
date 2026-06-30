@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * tick_dumper_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_PRICER_TICK_DUMPER_T__
 #define __PLOUTUS_PRICER_TICK_DUMPER_T__
 
@@ -40,6 +41,5 @@ namespace ploutus
         };
     }
 }
-
 
 #endif

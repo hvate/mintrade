@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_console_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_CONSOLE_TRADER_T__
 #define __PLOUTUS_CONSOLE_TRADER_T__
 

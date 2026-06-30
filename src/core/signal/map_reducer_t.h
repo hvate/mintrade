@@ -6,7 +6,6 @@
  *
  * multithread=true 时用线程池并行 process；管理 ACK_MKT 状态与 add/del receptor 生命周期。
  */
-
 #ifndef __PLOUTUS_SIGNAL_MAP_REDUCER_T__
 #define __PLOUTUS_SIGNAL_MAP_REDUCER_T__
 

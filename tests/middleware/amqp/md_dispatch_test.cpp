@@ -1,10 +1,12 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for AMQP md exchange dispatch routing.
  */
 
 #include <amqp/channel_t.h>
 #include <ploutus/exchange/md_monitor_t.h>
+
+#include <atomic>
+
 #include <catch.hpp>
 
 using namespace amqp;
@@ -17,35 +19,35 @@ namespace
 {
     class capture_receptor_t final : public receptor_i
     {
-    public:
-        void recv(const proto_msg_t& msg) override
-        {
-            REQUIRE(msg.type == proto_msg_t::PUB_MKT);
-            received = *static_cast<const market_data_t*>(msg.buf);
-            hit_count.fetch_add(1);
-        }
+        public:
+            void recv(const proto_msg_t& msg) override
+            {
+                REQUIRE(msg.type == proto_msg_t::PUB_MKT);
+                received = *static_cast<const market_data_t*>(msg.buf);
+                hit_count.fetch_add(1);
+            }
 
-        market_data_t received;
-        std::atomic<int> hit_count{0};
+            market_data_t received;
+            std::atomic<int> hit_count{0};
     };
 
     class amqp_md_dispatch_harness_t final : public md_monitor_t
     {
-    public:
-        using md_monitor_t::register_receptor;
-        using md_monitor_t::find_receptors;
+        public:
+            using md_monitor_t::register_receptor;
+            using md_monitor_t::find_receptors;
 
-        void consume_amqp_body(const void* content, size_t len)
-        {
-            std::string data(static_cast<const char*>(content), len);
-            std::shared_ptr<market_data_t> market_data(new market_data_t);
-            REQUIRE(market_data->ParseFromString(data));
-            for (auto receptor : find_receptors(market_data->contract()))
+            void consume_amqp_body(const void* content, size_t len)
             {
-                proto_msg_t msg = { proto_msg_t::PUB_MKT, market_data.get() };
-                receptor->recv(msg);
+                std::string data(static_cast<const char*>(content), len);
+                std::shared_ptr<market_data_t> market_data(new market_data_t);
+                REQUIRE(market_data->ParseFromString(data));
+                for (auto receptor : find_receptors(market_data->contract()))
+                {
+                    proto_msg_t msg = { proto_msg_t::PUB_MKT, market_data.get() };
+                    receptor->recv(msg);
+                }
             }
-        }
     };
 
     market_data_t make_market_data(const std::string& contract, double last_price)
@@ -65,7 +67,8 @@ namespace
         ask->set_volume(10);
         return md;
     }
-}
+
+} // namespace
 
 TEST_CASE("amqp channel exchange constants", "[amqp][middleware]")
 {

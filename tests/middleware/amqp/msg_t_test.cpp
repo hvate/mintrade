@@ -1,9 +1,9 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for AMQP msg_t.
  */
 
 #include <amqp/msg_t.h>
+
 #include <catch.hpp>
 #include <cstring>
 

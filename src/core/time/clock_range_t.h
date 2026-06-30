@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * clock_range_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_TIME_CLOCK_RANGE_T__
 #define __PLOUTUS_TIME_CLOCK_RANGE_T__
 
@@ -38,6 +39,7 @@ namespace ploutus
                 {
                     return end_;
                 }
+
                 void set_range(const std::string &start, const std::string &end);
                 void set_range(uint64_t start, uint64_t end);
 

@@ -19,5 +19,3 @@ db_t::storage_ptr_t db_t::do_new_storage(const std::string& instr)
     return storage_ptr_t(new storage_t(dir_ / path(instr)));
 }
 
-
-

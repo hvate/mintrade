@@ -7,7 +7,6 @@
  * 内部持有 market/trader sender，recv 处理 PUB_MKT/ORD_STS 并序列化至 callback。
  * 供 Python binding 或非 C++ 宿主调用。
  */
-
 #ifndef __PLOUTUS_PRICER_CALLBACK_PRICER_T__
 #define __PLOUTUS_PRICER_CALLBACK_PRICER_T__
 
@@ -21,6 +20,10 @@
 #include <string>
 #include <shared_mutex>
 
+using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::place_order_t_direction_t;
+using ploutus::protobuf::place_order_t_time_condition_t;
+using ploutus::protobuf::place_order_t_operation_type_t;
 
 namespace ploutus
 {
@@ -40,17 +43,19 @@ namespace ploutus
                     const std::string& contract,
                     double price,
                     int64_t volume,
-                    ploutus::protobuf::place_order_t_direction_t direction,
-                    ploutus::protobuf::place_order_t_time_condition_t time_condition, ploutus::protobuf::place_order_t_operation_type_t type = ploutus::protobuf::place_order_t::NORMAL, int logical_id = -1);
+                    place_order_t_direction_t direction,
+                    place_order_t_time_condition_t time_condition, 
+                    place_order_t_operation_type_t type =  place_order_t::NORMAL, 
+                    int logical_id = -1);
 
                 void batch_place_order(
                     int n,
                     const char* contract_list[],
                     double* price_list,
                     int64_t* volume_list,
-                    ploutus::protobuf::place_order_t_direction_t* direction_list,
-                    ploutus::protobuf::place_order_t_time_condition_t* time_condition_list,
-                    ploutus::protobuf::place_order_t_operation_type_t* type_list,
+                    place_order_t_direction_t* direction_list,
+                    place_order_t_time_condition_t* time_condition_list,
+                    place_order_t_operation_type_t* type_list,
                     int32_t* logical_id_list);
 
                 void unsubscribe();

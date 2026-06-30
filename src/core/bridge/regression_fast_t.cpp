@@ -47,11 +47,31 @@ class regression_fast_t::ss_t : public i::sender_i
             if (msg.type == msg_t::SUB_SYM)
             {
                 auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);
-                assert(sub_mkt.is_local());
                 PLOUTUS_LOGD("sub sym {}", sub_mkt.name());
-                assert(symbol_parser_t::has_contract(sub_mkt.name()));
-                auto contract = symbol_parser_t::get_contract(sub_mkt.name());
 
+                if (!sub_mkt.is_local())
+                {
+                    PLOUTUS_LOGW("[regression_fast_t] reject non-local symbol subscription {}", sub_mkt.name());
+                    market_data_t md;
+                    md.contract = sub_mkt.name();
+                    md.is_accept = false;
+                    msg_t ack = {msg_t::ACK_MKT, &md};
+                    receptor->recv(ack);
+                    return;
+                }
+
+                if (!symbol_parser_t::has_contract(sub_mkt.name()))
+                {
+                    PLOUTUS_LOGW("[regression_fast_t] reject invalid symbol subscription {}", sub_mkt.name());
+                    market_data_t md;
+                    md.contract = sub_mkt.name();
+                    md.is_accept = false;
+                    msg_t ack = {msg_t::ACK_MKT, &md};
+                    receptor->recv(ack);
+                    return;
+                }
+
+                auto contract = symbol_parser_t::get_contract(sub_mkt.name());
                 add_md(contract);
                 msg_t ack = {msg_t::ACK_MKT, &name2md_[contract]};
                 td_->recv(ack);
@@ -60,8 +80,19 @@ class regression_fast_t::ss_t : public i::sender_i
             else if (msg.type == msg_t::SUB_SIG)
             {
                 auto& sub_sig = *static_cast<subscription_signal_t*>(msg.buf);
-                assert(sub_sig.is_local());
                 PLOUTUS_LOGD("sub signal {}", sub_sig.subscription().name());
+
+                if (!sub_sig.is_local())
+                {
+                    PLOUTUS_LOGW("[regression_fast_t] reject non-local signal subscription {}", sub_sig.subscription().name());
+                    signal_t signal;
+                    signal.name = sub_sig.subscription().name();
+                    signal.is_accept = false;
+                    msg_t ack = {msg_t::ACK_SIG, &signal};
+                    receptor->recv(ack);
+                    return;
+                }
+
                 const auto& name = sub_sig.subscription().name();
                 add_signal(name);
                 msg_t ack = {msg_t::ACK_SIG, &name2signal_[name]};
@@ -115,6 +146,7 @@ class regression_fast_t::ss_t : public i::sender_i
             {
                 PLOUTUS_LOGD("subscribed symbol {}", it.first);
             }
+
             if (related_.size()>0)
             {
                 unsub_symbol = false;
@@ -213,6 +245,7 @@ class regression_fast_t::ss_t : public i::sender_i
                     sig_update = true;
                 }
             }
+
             buf_.push_back(market_update);
             return;
         }
@@ -368,11 +401,13 @@ uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_bre
                 td_->recv(msg_t{msg_t::PUB_MKT, nullptr});
                 core_->recv(msg_t{msg_t::PUB_MKT, nullptr});
             }
+
             if (sig_update && !ss_->unsub_signal)
             {
                 core_->recv(msg_t{msg_t::PUB_SIG, nullptr});
                 count++;
             }
+
             td_->process_orders();
             mkt_update = false;
             sig_update = false;
@@ -408,9 +443,11 @@ uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_bre
                 core_->recv(msg_t{msg_t::PUB_SIG, nullptr});
                 count ++;
             }
+
             td_->process_orders();
         }
     }
+
     PLOUTUS_LOGW("after run: bridge regression_fast run {} updates", count);
     core_->show_pnl();
     return core_->get_lastupdate();

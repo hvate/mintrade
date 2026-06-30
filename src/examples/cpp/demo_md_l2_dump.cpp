@@ -57,193 +57,197 @@ using ploutus::protobuf::db_t;
 
 namespace
 {
+    struct l2_md_config_t
+    {
+        std::string vendor;
+        std::string ip;
+        std::string broker;
+        std::string user;
+        std::string password;
+        std::string location;
+    };
 
-struct l2_md_config_t
-{
-    std::string vendor;
-    std::string ip;
-    std::string broker;
-    std::string user;
-    std::string password;
-    std::string location;
-};
+    inline std::string to_lower(std::string s)
+    {
+        std::transform(s.begin(), s.end(), s.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return s;
+    }
 
-inline std::string to_lower(std::string s)
-{
-    std::transform(s.begin(), s.end(), s.begin(),
-        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return s;
-}
-
-inline std::string normalize_vendor(std::string vendor)
-{
-    vendor = to_lower(std::move(vendor));
-    if (vendor == "ustp_l2")
+    inline std::string normalize_vendor(std::string vendor)
     {
-        return "ustpl2";
-    }
-    if (vendor == "gxl2")
-    {
-        return "gxmd";
-    }
-    if (vendor == "cffexl2")
-    {
-        return "gxl2p";
-    }
-    if (vendor == "xspeed_l2" || vendor == "dfitc-l2" || vendor == "dfitc_l2")
-    {
-        return "dfitc_l2";
-    }
-    return vendor;
-}
-
-inline void append_vendor_name(std::vector<std::string> & names, const char * name)
-{
-    names.push_back(name);
-}
-
-inline std::vector<std::string> compiled_l2_vendors()
-{
-    std::vector<std::string> names;
-#ifdef PLOUTUS_DEMO_L2_REMD
-    append_vendor_name(names, "remd");
-#endif
-#ifdef PLOUTUS_DEMO_L2_OES
-    append_vendor_name(names, "oes");
-#endif
-#ifdef PLOUTUS_DEMO_L2_SIPUI
-    append_vendor_name(names, "sipui");
-#endif
-#ifdef PLOUTUS_DEMO_L2_OESCAP
-    append_vendor_name(names, "oescap");
-#endif
-#ifdef PLOUTUS_DEMO_L2_USTPL2
-    append_vendor_name(names, "ustpl2");
-#endif
-#ifdef PLOUTUS_DEMO_L2_GXL2P
-    append_vendor_name(names, "gxl2p");
-#endif
-#ifdef PLOUTUS_DEMO_L2_DCEL2
-    append_vendor_name(names, "dcel2");
-#endif
-#ifdef PLOUTUS_DEMO_L2_GXMD
-    append_vendor_name(names, "gxmd");
-#endif
-#ifdef PLOUTUS_DEMO_L2_DFITC
-    append_vendor_name(names, "dfitc_l2");
-#endif
-    return names;
-}
-
-inline bool load_l2_md_config(l2_md_config_t & cfg, std::string & err)
-{
-    cfg.vendor = normalize_vendor(getenv_or("PLOUTUS_MD_L2_VENDOR", "remd"));
-    cfg.ip = getenv_or("PLOUTUS_MD_L2_IP", "");
-    cfg.broker = getenv_or("PLOUTUS_MD_L2_BROKER", "");
-    cfg.user = getenv_or("PLOUTUS_MD_L2_USER", "");
-    cfg.password = getenv_or("PLOUTUS_MD_L2_PASSWORD", "");
-    cfg.location = getenv_or("PLOUTUS_MD_L2_LOCATION", "");
-
-    if (cfg.ip.empty())
-    {
-        err = "PLOUTUS_MD_L2_IP is required (e.g. tcp://host:port)";
-        return false;
-    }
-    if (cfg.user.empty() || cfg.password.empty())
-    {
-        err = "PLOUTUS_MD_L2_USER and PLOUTUS_MD_L2_PASSWORD are required";
-        return false;
-    }
-    return true;
-}
-
-inline std::shared_ptr<sender_i> make_l2_md(const l2_md_config_t & cfg, std::string & err)
-{
-#ifdef PLOUTUS_DEMO_L2_REMD
-    if (cfg.vendor == "remd")
-    {
-        return std::make_shared<remd::md_exchange_t>(
-            cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
-    }
-#endif
-#ifdef PLOUTUS_DEMO_L2_OES
-    if (cfg.vendor == "oes")
-    {
-        return std::make_shared<oes::md_exchange_t>(cfg.ip, cfg.user, cfg.password);
-    }
-#endif
-#ifdef PLOUTUS_DEMO_L2_SIPUI
-    if (cfg.vendor == "sipui")
-    {
-        return std::make_shared<sipui::md_exchange_t>(cfg.ip, cfg.user, cfg.password);
-    }
-#endif
-#ifdef PLOUTUS_DEMO_L2_OESCAP
-    if (cfg.vendor == "oescap")
-    {
-        return std::make_shared<oescap::md_exchange_t>(
-            cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
-    }
-#endif
-#ifdef PLOUTUS_DEMO_L2_USTPL2
-    if (cfg.vendor == "ustpl2")
-    {
-        return std::make_shared<ustpl2::md_exchange_t>(
-            cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
-    }
-#endif
-#ifdef PLOUTUS_DEMO_L2_GXL2P
-    if (cfg.vendor == "gxl2p")
-    {
-        return std::make_shared<gxl2p::md_exchange_t>(
-            cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
-    }
-#endif
-#ifdef PLOUTUS_DEMO_L2_DCEL2
-    if (cfg.vendor == "dcel2")
-    {
-        return std::make_shared<dcel2::md_exchange_t>(
-            cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
-    }
-#endif
-#ifdef PLOUTUS_DEMO_L2_GXMD
-    if (cfg.vendor == "gxmd")
-    {
-        return std::make_shared<gxl2::md_exchange_t>(
-            cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
-    }
-#endif
-#ifdef PLOUTUS_DEMO_L2_DFITC
-    if (cfg.vendor == "dfitc_l2")
-    {
-        return std::make_shared<dfitc::l2md_exchange_t>(
-            cfg.ip, cfg.broker, cfg.user, cfg.password);
-    }
-#endif
-
-    const auto compiled = compiled_l2_vendors();
-    std::ostringstream oss;
-    oss << "unknown or unavailable PLOUTUS_MD_L2_VENDOR=" << cfg.vendor;
-    if (!compiled.empty())
-    {
-        oss << " (built: ";
-        for (size_t i = 0; i < compiled.size(); ++i)
+        vendor = to_lower(std::move(vendor));
+        if (vendor == "ustp_l2")
         {
-            if (i > 0)
-            {
-                oss << ", ";
-            }
-            oss << compiled[i];
+            return "ustpl2";
         }
-        oss << ")";
+
+        if (vendor == "gxl2")
+        {
+            return "gxmd";
+        }
+
+        if (vendor == "cffexl2")
+        {
+            return "gxl2p";
+        }
+
+        if (vendor == "xspeed_l2" || vendor == "dfitc-l2" || vendor == "dfitc_l2")
+        {
+            return "dfitc_l2";
+        }
+        return vendor;
     }
-    else
+
+    inline void append_vendor_name(std::vector<std::string> & names, const char * name)
     {
-        oss << " (no L2 adapters in this build; enable PLOUTUS_BUILD_REMD etc.)";
+        names.push_back(name);
     }
-    err = oss.str();
-    return {};
-}
+
+    inline std::vector<std::string> compiled_l2_vendors()
+    {
+        std::vector<std::string> names;
+    #ifdef PLOUTUS_DEMO_L2_REMD
+        append_vendor_name(names, "remd");
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_OES
+        append_vendor_name(names, "oes");
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_SIPUI
+        append_vendor_name(names, "sipui");
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_OESCAP
+        append_vendor_name(names, "oescap");
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_USTPL2
+        append_vendor_name(names, "ustpl2");
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_GXL2P
+        append_vendor_name(names, "gxl2p");
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_DCEL2
+        append_vendor_name(names, "dcel2");
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_GXMD
+        append_vendor_name(names, "gxmd");
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_DFITC
+        append_vendor_name(names, "dfitc_l2");
+    #endif
+        return names;
+    }
+
+    inline bool load_l2_md_config(l2_md_config_t & cfg, std::string & err)
+    {
+        cfg.vendor = normalize_vendor(getenv_or("PLOUTUS_MD_L2_VENDOR", "remd"));
+        cfg.ip = getenv_or("PLOUTUS_MD_L2_IP", "");
+        cfg.broker = getenv_or("PLOUTUS_MD_L2_BROKER", "");
+        cfg.user = getenv_or("PLOUTUS_MD_L2_USER", "");
+        cfg.password = getenv_or("PLOUTUS_MD_L2_PASSWORD", "");
+        cfg.location = getenv_or("PLOUTUS_MD_L2_LOCATION", "");
+
+        if (cfg.ip.empty())
+        {
+            err = "PLOUTUS_MD_L2_IP is required (e.g. tcp://host:port)";
+            return false;
+        }
+
+        if (cfg.user.empty() || cfg.password.empty())
+        {
+            err = "PLOUTUS_MD_L2_USER and PLOUTUS_MD_L2_PASSWORD are required";
+            return false;
+        }
+        return true;
+    }
+
+    inline std::shared_ptr<sender_i> make_l2_md(const l2_md_config_t & cfg, std::string & err)
+    {
+    #ifdef PLOUTUS_DEMO_L2_REMD
+        if (cfg.vendor == "remd")
+        {
+            return std::make_shared<remd::md_exchange_t>(
+                cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
+        }
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_OES
+        if (cfg.vendor == "oes")
+        {
+            return std::make_shared<oes::md_exchange_t>(cfg.ip, cfg.user, cfg.password);
+        }
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_SIPUI
+        if (cfg.vendor == "sipui")
+        {
+            return std::make_shared<sipui::md_exchange_t>(cfg.ip, cfg.user, cfg.password);
+        }
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_OESCAP
+        if (cfg.vendor == "oescap")
+        {
+            return std::make_shared<oescap::md_exchange_t>(
+                cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
+        }
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_USTPL2
+        if (cfg.vendor == "ustpl2")
+        {
+            return std::make_shared<ustpl2::md_exchange_t>(
+                cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
+        }
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_GXL2P
+        if (cfg.vendor == "gxl2p")
+        {
+            return std::make_shared<gxl2p::md_exchange_t>(
+                cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
+        }
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_DCEL2
+        if (cfg.vendor == "dcel2")
+        {
+            return std::make_shared<dcel2::md_exchange_t>(
+                cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
+        }
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_GXMD
+        if (cfg.vendor == "gxmd")
+        {
+            return std::make_shared<gxl2::md_exchange_t>(
+                cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
+        }
+    #endif
+    #ifdef PLOUTUS_DEMO_L2_DFITC
+        if (cfg.vendor == "dfitc_l2")
+        {
+            return std::make_shared<dfitc::l2md_exchange_t>(
+                cfg.ip, cfg.broker, cfg.user, cfg.password);
+        }
+    #endif
+
+        const auto compiled = compiled_l2_vendors();
+        std::ostringstream oss;
+        oss << "unknown or unavailable PLOUTUS_MD_L2_VENDOR=" << cfg.vendor;
+        if (!compiled.empty())
+        {
+            oss << " (built: ";
+            for (size_t i = 0; i < compiled.size(); ++i)
+            {
+                if (i > 0)
+                {
+                    oss << ", ";
+                }
+                oss << compiled[i];
+            }
+            oss << ")";
+        }
+        else
+        {
+            oss << " (no L2 adapters in this build; enable PLOUTUS_BUILD_REMD etc.)";
+        }
+
+        err = oss.str();
+        return {};
+    }
 
 } // namespace
 

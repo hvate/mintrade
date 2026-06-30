@@ -68,6 +68,7 @@ namespace
                 {
                     phost_->Logout(session_);
                 }
+
                 phost_->Release();
             }
 
@@ -110,6 +111,7 @@ namespace
                 {
                     port_ = stoi(ip_.substr(pos + 1));
                 }
+
                 ip_ = ip_.substr(0, pos);
             }
 
@@ -118,6 +120,7 @@ namespace
                 spi_ = pSpi;
                 phost_->RegisterSpi(pSpi);
             }
+
             int ReqUserLogin(login_field_t *pReqUserLoginField, int);
 
             int QueryPosition(const char *ticker, int request_id)
@@ -148,7 +151,7 @@ namespace
     {
     };
 
-    class td_spi_t: public TraderSpi
+    class td_spi_t : public TraderSpi
     {
         public:
             virtual void OnFrontConnected() = 0;
@@ -165,6 +168,7 @@ namespace
                 {
                     error_info = &noError;
                 }
+
                 OnRspOrderAction(cancel_info, error_info, 0, true);
             }
 
@@ -224,7 +228,7 @@ namespace
         XTPOrderInfo,
         XTPTradeReport,
         XTPRI> _imp_t;
-}
+} // namespace
 
 class td_exchange_t::exchange_imp_t : private _imp_t
 {
@@ -395,11 +399,13 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               const std::string &contract = query.contract();
               return api->QueryPosition(contract.empty() ? "" : contract.c_str(), id);
           }
+
           if (query.kind() == query_order_t::CUSTOMERCAPITAL)
           {
               put_pending_customercapital(id, std::make_shared<query_customercapital_t>());
               return api->QueryAsset(id);
           }
+
           if (query.kind() == query_order_t::PLACEORDER)
           {
               put_pending_placeorder(id, std::make_shared<query_placeorder_t>());
@@ -409,23 +415,28 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               {
                   strcpy(req.ticker, contract.c_str());
               }
+
               return api->QueryOrders(&req, id);
           }
+
           if (query.kind() == query_order_t::COMMISS)
           {
               PLOUTUS_LOGW("[XTP] COMMISS query is not supported on Td (no XTP TraderApi commission query)");
               return -1;
           }
+
           if (query.kind() == query_order_t::INSTR)
           {
               PLOUTUS_LOGW("[XTP] INSTR query is not supported on Td; use mkt.Md.XTP QueryAllTickers");
               return -1;
           }
+
           if (query.kind() == query_order_t::DEPTH)
           {
               PLOUTUS_LOGW("[XTP] DEPTH query is not supported on Td; use mkt.Md.XTP subscription");
               return -1;
           }
+
           PLOUTUS_LOGW("[XTP] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
           return -1;
       }
@@ -476,6 +487,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           result.set_exchange_id(std::to_string(order.order_xtp_id));
           return true;
       }
+
       virtual bool do_td2proto_result(const XTPTradeReport & trade, order_result_t & result) override final
       {
           return false;

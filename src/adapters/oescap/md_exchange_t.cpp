@@ -146,6 +146,7 @@ namespace ploutus
                         to.set_turnover(from.SnapShot.Turnover);
                         to.set_prev_close_price(from.SnapShot.PrevClosePx);
                         if (to.bid_size() > 1) to.clear_bid();
+
                         if (to.ask_size() > 1) to.clear_ask();
                         for (int i = 0; i < 5; ++i)
                         {
@@ -166,6 +167,7 @@ namespace ploutus
                         to.set_turnover(from.SnapShot.Turnover);
                         to.set_prev_close_price(from.SnapShot.PrevClosePx);
                         if (to.bid_size() > 1) to.clear_bid();
+
                         if (to.ask_size() > 1) to.clear_ask();
                         to.mutable_l2_snapshot()->set_total_bid_qty(from.L2SnapShot.TotalBidQty);
                         to.mutable_l2_snapshot()->set_total_offer_qty(from.L2SnapShot.TotalOfferQty);
@@ -197,6 +199,7 @@ namespace ploutus
                         
                         auto best_order = to.l2_best_order();
                         if (best_order.bid_order_qty_size() > 1) best_order.clear_bid_order_qty();
+
                         if (best_order.offer_order_qty_size() > 1) best_order.clear_offer_order_qty();
                         for (int i = 0; i < 50; ++i) 
                         {
@@ -329,6 +332,7 @@ namespace
                         instr2total_volume_[instr] = total_volume;
                         return false;
                     }
+
                     PLOUTUS_LOGD("found twice {}", instr);
                     volume = total_volume - instr2total_volume_[instr];
                     instr2total_volume_[instr] = total_volume;
@@ -348,6 +352,7 @@ namespace
                         instr2total_value_[instr] = total_value;
                         return false;
                     }
+
                     PLOUTUS_LOGD("found twice {}", instr);
                     value = total_value - instr2total_value_[instr];
                     instr2total_value_[instr] = total_value;
@@ -387,6 +392,7 @@ namespace
                 md.SnapShot.TotalTurnover = total_value / RATIO;
                 std::string sub_instr = instr + ".10";
                 if (volume_process(sub_instr, total_volume, volume)) md.SnapShot.Volume = volume;
+
                 if (value_process(sub_instr, total_value, turnover)) md.SnapShot.Turnover = turnover / RATIO;
                 for (int i=0; i<=4; ++i)
                 {
@@ -448,6 +454,7 @@ namespace
                 md.SnapShot.TotalTurnover = total_value / RATIO;
                 std::string sub_instr = instr + ".20";
                 if (volume_process(sub_instr, total_volume, volume)) md.SnapShot.Volume = volume;
+
                 if (value_process(sub_instr, total_value, turnover)) md.SnapShot.Turnover = turnover / RATIO;
                 
                 md.L2SnapShot.TotalBidQty = stock.TotalBidQty;
@@ -683,12 +690,14 @@ namespace
                     PLOUTUS_LOGE("empty data");
                     return;
                 }
+
                 MdsMktRspMsgBodyT* pRspMsg = static_cast<MdsMktRspMsgBodyT *>(pData->pRspBody);
                 //MdsMktDataSnapshotHeadT *pHeader = nullptr;
                 if(pData->pMsgHead->msgFlag != 0x50) {
                     PLOUTUS_LOGE("empty data");
                     return;
                 }
+
                 switch (pData->pMsgHead->msgId)
                 {
                     case MDS_MSGTYPE_MARKET_DATA_SNAPSHOT_FULL_REFRESH:
@@ -719,17 +728,21 @@ namespace
                 exchange_(exchange)
             {
             }
+
             ~_api_t()
             {
             }
+
             void Init()
             {
                 spi_->OnFrontConnected();
             }
+
             void RegisterSpi(_spi_i *pspi)
             {
                 spi_ = pspi;
             }
+
             void RegisterFront(char *pszFrontAddress)
             {
                 std::string ip = pszFrontAddress;
@@ -738,11 +751,13 @@ namespace
                 {
                     ip = ip.substr(6);
                 }
+
                 auto pos = ip.find(':');
                 if (pos != std::string::npos)
                 {
                     port = ip.substr(pos + 1);
                 }
+
                 ip = ip.substr(0, pos);
                 udp_addr_ = ip;
                 filter_port_ = port;
@@ -799,9 +814,9 @@ namespace
         mds_data_t,
         rsp_info_t,
         to_market_data_t<mds_data_t>> _imp_t;
-}
+} // namespace
 
-class md_exchange_t::exchange_imp_t: private _imp_t
+class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
         exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 

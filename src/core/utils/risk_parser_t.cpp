@@ -46,4 +46,3 @@ std::map<std::string, double> risk_parser_t::get_map_param(const std::string& pa
     return result;
 }
 
-

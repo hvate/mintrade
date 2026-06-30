@@ -1,10 +1,6 @@
-/* vim:set ft=c ts=2 sw=2 sts=2 et cindent: */
-
-#ifndef librabbitmq_examples_utils_h
-#define librabbitmq_examples_utils_h
-
 /*
- * 2026 Hvate — mintrade 适配层注释
+ * 2026 Hvate
+ * All rights reserved.
  *
  * utils — rabbitmq-c 示例工具：连接失败时 LOGE + exit，供 channel_t 构造与 RPC 校验。
  *
@@ -14,6 +10,8 @@
  *
  * amqp_dump / now_microseconds / microsleep 保留自上游示例，当前 middleware 未使用。
  */
+#ifndef librabbitmq_examples_utils_h
+#define librabbitmq_examples_utils_h
 
 #include <rabbitmq-c/amqp.h>
 #include <rabbitmq-c/framing.h>

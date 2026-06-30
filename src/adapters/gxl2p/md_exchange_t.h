@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — gxl2p 行情 adapter，订阅/接收 tick 并发布 market_data。
  */
-
 #pragma once
 
 #include <ploutus/interface/sender_i.h>
@@ -12,7 +13,7 @@
 
 namespace gxl2p
 {
-    class md_exchange_t final: public ploutus::i::sender_i
+    class md_exchange_t final : public ploutus::i::sender_i
     {
         public:
             md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& passwd, const std::string& exchange, const size_t& threads = 96);

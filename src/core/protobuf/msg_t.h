@@ -9,7 +9,6 @@
  *   - buf 通常为已解析的 C++ protobuf 对象地址，生命周期由发送方/栈帧管理
  *   - 类型码按子系统分段：MD 0x0xxx、TD 0x1xxx、SS 0x2xxx、TS 0x3xxx（预留）
  */
-
 #ifndef __PLOUTUS_PROTOBUF_MSG_T__
 #define __PLOUTUS_PROTOBUF_MSG_T__
 

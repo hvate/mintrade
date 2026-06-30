@@ -33,7 +33,6 @@
 #include "tzzzsmarket.h"
 #include "tnqmarket.h"
 
-
 using namespace sipui;
 using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::msg_t;
@@ -157,6 +156,7 @@ namespace ploutus
                         to.set_volume(from.SnapShot.Volume);
                         to.set_turnover(from.SnapShot.Turnover);
                         if (to.bid_size() > 1) to.clear_bid();
+
                         if (to.ask_size() > 1) to.clear_ask();
                         for (int i = 0; i < 5; ++i)
                         {
@@ -176,6 +176,7 @@ namespace ploutus
                         to.set_volume(from.SnapShot.Volume);
                         to.set_turnover(from.SnapShot.Turnover);
                         if (to.bid_size() > 1) to.clear_bid();
+
                         if (to.ask_size() > 1) to.clear_ask();
                         to.mutable_l2_snapshot()->set_total_bid_qty(from.L2SnapShot.TotalBidQty);
                         to.mutable_l2_snapshot()->set_total_offer_qty(from.L2SnapShot.TotalOfferQty);
@@ -207,6 +208,7 @@ namespace ploutus
                         
                         auto best_order = to.l2_best_order();
                         if (best_order.bid_order_qty_size() > 1) best_order.clear_bid_order_qty();
+
                         if (best_order.offer_order_qty_size() > 1) best_order.clear_offer_order_qty();
                         for (int i = 0; i < 50; ++i) 
                         {
@@ -327,6 +329,7 @@ namespace
                 s = sStr.substr(pos, pos1 - pos);
                 pos = pos1;
             }
+
             if (withEmpty)
             {
                 vt.push_back(s);
@@ -338,6 +341,7 @@ namespace
                     vt.push_back(s);
                 }
             }
+
             if (pos1 == std::string::npos)
             {
                 break;
@@ -370,6 +374,7 @@ namespace
         {
             return code;
         }
+
         std::string ret = to_upper(vtmp[0]) + "." + vtmp[1] + "." + to_upper(vtmp[2]);
         return ret;
     }
@@ -464,6 +469,7 @@ namespace
             _spi_i()
             {
             }
+
             virtual void OnFrontConnected() = 0;
             virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspSubMarketData(instr_field_t *pSpecificInstrument, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
@@ -488,6 +494,7 @@ namespace
                     instr2total_volume_[std::string(instr.InstrumentID)+".20"] = 0;
                     instr2total_value_[std::string(instr.InstrumentID)+".20"] = 0;
                 }
+
                 cv_.notify_one();
             }
 
@@ -502,6 +509,7 @@ namespace
                         instr2total_volume_[instr] = total_volume;
                         return false;
                     }
+
                     PLOUTUS_LOGD("found twice {}", instr);
                     volume = total_volume - instr2total_volume_[instr];
                     instr2total_volume_[instr] = total_volume;
@@ -521,6 +529,7 @@ namespace
                         instr2total_value_[instr] = total_value;
                         return false;
                     }
+
                     PLOUTUS_LOGD("found twice {}", instr);
                     value = total_value - instr2total_value_[instr];
                     instr2total_value_[instr] = total_value;
@@ -1340,6 +1349,7 @@ namespace
             //PLOUTUS_LOGD("[DoMsg] heart beat: {}.", sHeartBeat);
             return;
         }
+
         std::string sCode = std::string(ptag->Code);
         static int iOrderInc = 1;
         PLOUTUS_LOGD("[DoMsg] [{}], id={}, instr={}, len={}, type={}", iOrderInc++, ptag->SeqNum, sCode, ptag->MsgDataSize, ptag->MsgType);
@@ -1901,11 +1911,13 @@ namespace
                 {
                     ip = ip.substr(6);
                 }
+
                 auto pos = ip.find(':');
                 if (pos != std::string::npos) 
                 {
                     port = ip.substr(pos + 1);
                 }
+
                 ip = ip.substr(0, pos);
                 address_ = ip;
                 port_ = stoi(port);
@@ -1926,6 +1938,7 @@ namespace
                     {
                         start = 1;
                     }
+
                     auto code_exch = sepstr(&ppInstrumentID[i][start], ".");
                     assert(code_exch.size() == 2);
                     std::string tag = code_exch[1] + "." + code_exch[0] + ".";
@@ -1973,6 +1986,7 @@ namespace
                     {
                         start = 1;
                     }
+
                     auto code_exch = sepstr(&ppInstrumentID[i][start], ".");
                     assert(code_exch.size() == 2);
                     //string code = vec[0]
@@ -1987,10 +2001,12 @@ namespace
                         assert(start == 1);
                         tag += "ZK";
                     }
+
                     std::string sCode = safecode(tag);
                     PLOUTUS_LOGD("[SIPUI] unsubscribe code: {}", sCode);
                     memcpy(subTags[i].sTag, sCode.c_str(), sCode.length());
                 }
+
                 SIPRET result = UI_UnSubscribeTags(*handle_, subTags.data(), nCount);
                 if (result == SIPE_OK)
                 {
@@ -2043,9 +2059,9 @@ namespace
     }; // end class _api_t
 
     typedef md_exchange_imp_t<_api_t, _spi_i, login_field_t, loginrsp_field_t, instr_field_t, md_data_t, rsp_info_t, to_market_data_t<md_data_t>> _imp_t;
-}
+} // namespace
 
-class md_exchange_t::exchange_imp_t: private _imp_t
+class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
         exchange_imp_t(const std::string& ip, const std::string& user, const std::string& password, const size_t& thread) 

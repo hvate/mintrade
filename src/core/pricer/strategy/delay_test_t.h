@@ -8,7 +8,6 @@
  * 配置由调用方传入 symbol、delay(ms)、interval(tick 间隔)、total_ticks、up_down_tick（方向与偏离 last 的 tick 数）。
  * 用于压测 Ts/Td 链路与网络抖动，非生产策略。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_DELAY_TEST_T__
 #define __PLOUTUS_PRICER_STRATEGY_DELAY_TEST_T__
 

@@ -24,6 +24,7 @@ using namespace ploutus::pricer::strategy;
 using ploutus::i::sender_i;
 using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
+using ploutus::signal::market_data_t;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::cancel_order_t;
@@ -35,7 +36,13 @@ using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::unsubscription_t;
 
 /** 主构造函数：only_chain_traded_ 默认 true，与 regression 直连链一致。 */
-order_handler_t::order_handler_t(const std::string& contract, const std::string& strat_name, double ticksize, std::shared_ptr<position_monitor_t> position_monitor, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
+order_handler_t::order_handler_t(
+    const std::string& contract, 
+    const std::string& strat_name, 
+    double ticksize, 
+    std::shared_ptr<position_monitor_t> position_monitor, 
+    std::shared_ptr<sender_i> trade_server, 
+    std::shared_ptr<sender_i> signal_server)
     : ticksize_(ticksize),
       tag_("[order_handler " + strat_name + "]"),
       contract_(contract),
@@ -140,7 +147,7 @@ void order_handler_t::recv(const msg_t& msg)
 {
     if (msg.type == msg_t::ACK_MKT)
     {
-        market_data_ = static_cast<ploutus::signal::market_data_t *>(msg.buf);
+        market_data_ = static_cast<market_data_t*>(msg.buf);
         PLOUTUS_LOGI("{} ACK_MKT {}", tag_, market_data_->contract);
         return;
     }
@@ -151,7 +158,6 @@ void order_handler_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::PUB_MKT)
     {
-        assert(market_data_);
         position_monitor_->on_price_updated(get_mid_px(market_data_));
         position_monitor_->log(tag_+" [update_trading_status]: ");
         return;
@@ -215,6 +221,7 @@ void order_handler_t::recv(const msg_t& msg)
     {
         PLOUTUS_UNREACHABLE("order_handler_t: unexpected time_condition {}", static_cast<int>(result.time_condition()));
     }
+
     position_monitor_->on_price_updated(get_mid_px(market_data_));
     chain_recv(msg);
 }
@@ -290,6 +297,7 @@ void order_handler_t::cancel_limit_order(uint64_t local_id)
         PLOUTUS_LOGE("[cancel_order]: cannot find local_id {}", local_id);
         return;
     }
+
     PLOUTUS_LOGI("[cancel_order]: local_id {} exchange_id {} contract {} price {} volume {}", local_id, exchange_id, contract_, price, volume);
                    
     ++cancel_count_;

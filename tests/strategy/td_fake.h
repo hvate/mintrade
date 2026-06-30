@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_exchange_t — 单测用 fake 交易 adapter（strategy 命名空间）。
  */
 #ifndef __STR_FAKE_TD_EXCHANGE_T__
 #define __STR_FAKE_TD_EXCHANGE_T__
@@ -15,7 +17,7 @@ namespace strategy
 {
     namespace fake
     {
-        class td_exchange_t: public ploutus::i::sender_i
+        class td_exchange_t : public ploutus::i::sender_i
         {
             public:
                 td_exchange_t(bool auto_accept = true);
@@ -34,6 +36,7 @@ namespace strategy
                 std::unique_ptr<exchange_imp_t> impl_;
         };
     }
-}
+
+} // namespace strategy
 
 #endif

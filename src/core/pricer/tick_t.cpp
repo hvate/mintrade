@@ -112,6 +112,7 @@ std::string tick_type_t::tag() const
 {
     return "tick";
 }
+
 tick_type_t::entry_ptr_t tick_type_t::new_entry() const
 {
     return entry_ptr_t(new tick_t);

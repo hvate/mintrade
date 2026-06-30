@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — ctp 行情 adapter，订阅/接收 tick 并发布 market_data。
  */
-
 #ifndef __CTP_MD_EXCHANGE_T__
 #define __CTP_MD_EXCHANGE_T__
 

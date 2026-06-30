@@ -17,7 +17,6 @@ using ploutus::time::str2nano;
 using ploutus::utils::strategy_parser_t;
 using namespace ploutus::pricer::strategy;
 
-
 void regression_t::init_volume_reverse_param(const std::string& strategy, volume_reverse_param_t& param)
 {
     assert(strategy_parser_t::has_param(strategy, "mean_take")
@@ -76,5 +75,4 @@ void regression_t::init_volume_reverse_param(const std::string& strategy, volume
     param.start_volume = 0L;
     param.start_checkpoint = false;
 }
-
 

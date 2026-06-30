@@ -65,6 +65,7 @@ void regression_t::init_intraday_volume_param(const std::string& strategy, intra
     {
         param.open_volume_time = str2nano(strategy_parser_t::get_string_param(strategy, "open_volume_time"));
     }
+
     param.base_volume_time = str2nano("09:30:00");
     if (strategy_parser_t::has_param(strategy, "base_volume_time"))
     {

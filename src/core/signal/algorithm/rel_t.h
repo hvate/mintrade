@@ -5,7 +5,6 @@
  * rel_t — Relative 因子：主力合约与 dep 合约最新价的 beta 调整价差。
  * signals.conf var=rel，需 port/dep/beta。详见 README §4.3。
  */
-
 #ifndef __PLOUTUS_SIGNAL_REL_T_
 #define __PLOUTUS_SIGNAL_REL_T_
 

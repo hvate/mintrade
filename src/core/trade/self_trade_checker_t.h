@@ -6,7 +6,6 @@
  *
  * 装饰 order_handler_i，按合约维护 bid/ask 价位簿；pre_place_order 检测交叉，post_on_result 释放价位。
  */
-
 #ifndef __PLOUTUS_OMS_SELF_TRADE_CHECKER_T__
 #define __PLOUTUS_OMS_SELF_TRADE_CHECKER_T__
 

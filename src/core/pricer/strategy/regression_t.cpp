@@ -125,6 +125,7 @@ std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& stra
         ts->register_strategy(strategy_name, strategy->order_handler_);
         PLOUTUS_LOGI("[regression] new_strategy registered with trade_server name={}", strategy_name);
     }
+
     PLOUTUS_LOGI("[regression] new_strategy name={} tradingday={}", strategy_name, tradingday);
     return strategy;
 }
@@ -149,6 +150,7 @@ void regression_t::recv(const msg_t& msg)
             signal->time = 0L;
             signals_.push_back(signal);
         }
+
         update_trading_status();
         return;
     }
@@ -169,6 +171,7 @@ void regression_t::recv(const msg_t& msg)
             {
                 order_handler_->recv(msg);
             }
+
             update_trading_status();
         }
         else
@@ -200,6 +203,7 @@ void regression_t::recv(const msg_t& msg)
             exch_time_ = md_time;
             update_time_status();
         }
+
         update_mkt_status();
 
         if (stat_.pricer_type == regression_stat_t::NEXT_TICK_MR || stat_.pricer_type == regression_stat_t::NEXT_TICK_MR_BIG_SIG)
@@ -349,6 +353,7 @@ bool regression_t::update_status(int status)
     {
         return true;
     }
+
     //INIT->READY
     if (stat_.trading_status == regression_stat_t::INIT)
     {
@@ -359,6 +364,7 @@ bool regression_t::update_status(int status)
             return true;
         }
     }
+
     //READY->TRADING
     if (stat_.trading_status == regression_stat_t::READY)
     {
@@ -369,6 +375,7 @@ bool regression_t::update_status(int status)
             return true;
         }
     }
+
     //TRADING->STOPPED(max loss, stop())
     //TRADING->PSEUDO_TRADING(unrealized max loss)
     //TRADING->INIT(reset())
@@ -395,6 +402,7 @@ bool regression_t::update_status(int status)
             return true;
         }
     }
+
     //PSEUDO_TRADING->TRADING(resume time)
     //PSEUDO_TRADING->STOPPED(max loss, stop())
     //PSEUDO_TRADING->INIT(reset())
@@ -421,6 +429,7 @@ bool regression_t::update_status(int status)
             return true;
         }
     }
+
     //STOPPED->INIT(reset())
     if (stat_.trading_status == regression_stat_t::STOPPED)
     {
@@ -432,6 +441,7 @@ bool regression_t::update_status(int status)
             return true;
         }
     }
+
     PLOUTUS_LOGW("{} status:cannot switch from {} to {}", LOG_, int(stat_.trading_status), int(status));
     return false;
 }
@@ -513,12 +523,14 @@ void regression_t::close_all_position()
     {
         return;
     }
+
     PLOUTUS_LOGI("{} [calc_order] signal_val {} orderNum {} ", LOG_, NAN, order_handler_->get_order_number());
 
     if (stat_.use_bigsig)
     {
         PLOUTUS_LOGI("{} [bigsig] bigsig_value {} bigsig_time {}", LOG_, param_.bigsig_param.bigsig.bigsig_value, nano_to_string(param_.bigsig_param.bigsig.bigsig_time));
     }
+
     PLOUTUS_LOGW("{} [close_all_pos] mkt_time {} pos {}->{} px {}/{}", LOG_, nano_to_string(exch_time_), position.current_position, 0, md_->bid[0].price, md_->ask[0].price);
 
     order_handler_->smart_market_order(exch_time_, -position.current_position);
@@ -554,6 +566,7 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
         {
             updated_signals += (updated_signals == "" ? "" : ", ") + it->name + ": " + std::to_string(double(it->value));
         }
+
         val += sig2coeff_[it->name] * double(it->value);
         all_signals += (all_signals == "" ? "" : ", ") + it->name + ": " + std::to_string(sig2coeff_[it->name] * double(it->value));
     }
@@ -868,6 +881,7 @@ void regression_t::start()
     {
         update_status(regression_stat_t::TRADING);
     }
+
     PLOUTUS_LOGI("{} start trading_status={}", LOG_, int(stat_.trading_status));
 }
 
@@ -891,6 +905,7 @@ void regression_t::stop()
         order_handler_->cancel_all_orders();
         close_all_position();
     }
+
     PLOUTUS_LOGI("{} stop trading_status={} contract={}", LOG_, int(stat_.trading_status), symbol_.contract);
     PLOUTUS_LOGC("{} STOP strategy", LOG_);
 }

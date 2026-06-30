@@ -6,7 +6,6 @@
 #include "line_serializer_t.h"
 #include "ploutus/log/logger_t.h"
 
-
 using namespace ploutus::utils;
 using ploutus::os::ofstream;
 using ploutus::os::ifstream;
@@ -50,6 +49,7 @@ line_deserializer_t::line_deserializer_t(const path& f)
     {
         PLOUTUS_LOGE("[line_deserializer] failed to open {}: {} ({})", f.string(), std::strerror(errno), errno);
     }
+
     assert(ifs_);
     finish();
 }

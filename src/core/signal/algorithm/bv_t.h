@@ -5,7 +5,6 @@
  * bv_t — Book Volume 因子：买一/卖一挂单量经 calc/pwr 后写入时间窗口，mode 决定 SELF/SHIFT/AVG 输出。
  * signals.conf var=bv；tick 由盘口价差 sqrt((ask-bid)/ticksize) 估计。详见 README §4.1。
  */
-
 #ifndef __PLOUTUS_SIGNAL_BV_T__
 #define __PLOUTUS_SIGNAL_BV_T__
 

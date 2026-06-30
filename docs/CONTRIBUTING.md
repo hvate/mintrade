@@ -52,7 +52,7 @@ Production today uses **Python 2.7 + ctypes** → `libc_mod.so`. Planning notes 
 
 Catch2 v1.x header (default pin 1.12.2): `bash thirdparty/fetch-vendor.sh --catch-only`.
 
-Test sources live under **`tests/`** in module subdirectories. **Detailed 单测说明** (build-ut workflow, ~50 default cases, Catch2 tags, fixtures, filter examples): see **[`tests/README.md`](../tests/README.md)** — the authoritative doc for unit tests.
+Test sources live under **`tests/`** in module subdirectories. **Detailed 单测说明** (build-ut workflow, ~60 default cases, Catch2 tags, fixtures, filter examples): see **[`tests/README.md`](../tests/README.md)** — the authoritative doc for unit tests.
 
 **Note:** Some `src/core/*.cpp` files exist on disk but are **not** listed in `src/core/CMakeLists.txt` (`broker_t.cpp`, `signal_tester_t.cpp`). See [`src/core/README.md`](../src/core/README.md#未编入-ploutus_core-的源码).
 

@@ -21,14 +21,13 @@ using ploutus::protobuf::msg_t;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::unsubscription_result_t;
 
+using ploutus::os::ifstream;
 using ploutus::time::str2nano;
 using ploutus::time::nano_in_day;
 using ploutus::signal::market_data_t;
+using ploutus::trade::trade_server_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::exchange::md_monitor_t;
-
-using ploutus::os::ifstream;
-using ploutus::trade::trade_server_t;
 using ploutus::endian::little_to_native_inplace;
 
 static const uint64_t day_open = str2nano("09:00:00");
@@ -51,11 +50,31 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
             if (msg.type == msg_t::SUB_SYM)
             {
                 auto& sub_mkt = *static_cast<subscription_t *>(msg.buf);
-                assert(sub_mkt.is_local());
                 PLOUTUS_LOGD("sub sym {}", sub_mkt.name());
-                assert(symbol_parser_t::has_contract(sub_mkt.name()));
-                auto contract = symbol_parser_t::get_contract(sub_mkt.name());
 
+                if (!sub_mkt.is_local())
+                {
+                    PLOUTUS_LOGW("[bridge_marketdata_t] reject non-local symbol subscription {}", sub_mkt.name());
+                    market_data_t md;
+                    md.contract = sub_mkt.name();
+                    md.is_accept = false;
+                    msg_t ack = {msg_t::ACK_MKT, &md};
+                    receptor->recv(ack);
+                    return;
+                }
+
+                if (!symbol_parser_t::has_contract(sub_mkt.name()))
+                {
+                    PLOUTUS_LOGW("[bridge_marketdata_t] reject invalid symbol subscription {}", sub_mkt.name());
+                    market_data_t md;
+                    md.contract = sub_mkt.name();
+                    md.is_accept = false;
+                    msg_t ack = {msg_t::ACK_MKT, &md};
+                    receptor->recv(ack);
+                    return;
+                }
+
+                auto contract = symbol_parser_t::get_contract(sub_mkt.name());
                 add_md(contract);
                 msg_t ack = {msg_t::ACK_MKT, &contract2md_[contract]};
                 td_->recv(ack);
@@ -211,6 +230,7 @@ uint64_t bridge_marketdata_t::run()
         {
             receptor->recv(msg_t{msg_t::PUB_MKT, nullptr});
         }
+
         td_->process_orders();
         
         contract = "";
@@ -221,5 +241,6 @@ uint64_t bridge_marketdata_t::run()
     {
         s->show_pnl();
     }
+
     return get_lastupdate();
 }

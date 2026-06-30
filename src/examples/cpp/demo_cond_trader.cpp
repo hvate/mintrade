@@ -26,39 +26,39 @@ using ploutus::protobuf::place_order_t;
 
 namespace
 {
-
-class order_tap_t : public ploutus::i::sender_i
-{
-public:
-    explicit order_tap_t(std::shared_ptr<td_rander_t> inner)
-        : inner_(std::move(inner))
+    class order_tap_t : public ploutus::i::sender_i
     {
-    }
+        public:
+            explicit order_tap_t(std::shared_ptr<td_rander_t> inner)
+                : inner_(std::move(inner))
+            {
+            }
 
-    int orders_sent() const { return orders_sent_.load(); }
+            int orders_sent() const { return orders_sent_.load(); }
 
-    void send(msg_t & req, std::shared_ptr<ploutus::i::receptor_i> receptor) override
+            void send(msg_t & req, std::shared_ptr<ploutus::i::receptor_i> receptor) override
+            {
+                if (req.type == msg_t::PLC_ORD)
+                {
+                    orders_sent_.fetch_add(1);
+                    const auto * ord = static_cast<const place_order_t *>(req.buf);
+                    std::cout << "[cond_trader] PLC_ORD contract=" << ord->contract()
+                              << " price=" << ord->price()
+                              << " volume=" << ord->volume() << "\n";
+                }
+
+                inner_->send(req, receptor);
+            }
+
+        private:
+            std::shared_ptr<td_rander_t> inner_;
+            std::atomic<int> orders_sent_{0};
+    };
+
+    std::string cond_contract()
     {
-        if (req.type == msg_t::PLC_ORD)
-        {
-            orders_sent_.fetch_add(1);
-            const auto * ord = static_cast<const place_order_t *>(req.buf);
-            std::cout << "[cond_trader] PLC_ORD contract=" << ord->contract()
-                      << " price=" << ord->price()
-                      << " volume=" << ord->volume() << "\n";
-        }
-        inner_->send(req, receptor);
+        return getenv_or("PLOUTUS_COND_CONTRACT", "rb1705");
     }
-
-private:
-    std::shared_ptr<td_rander_t> inner_;
-    std::atomic<int> orders_sent_{0};
-};
-
-std::string cond_contract()
-{
-    return getenv_or("PLOUTUS_COND_CONTRACT", "rb1705");
-}
 
 } // namespace
 

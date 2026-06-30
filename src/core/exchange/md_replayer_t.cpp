@@ -131,6 +131,7 @@ size_t md_replayer_t::process_marketdata(size_t steps)
             }
             
         }
+
         nxt_ifs();
     }
     return done;

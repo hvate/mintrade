@@ -7,7 +7,6 @@
  * 从 signals.conf 解析 contract→signals 映射，connect 后发 SUB_SYM/SUB_SIG；
  * storage_t 持久化 tick 级因子值，print_stat 输出订阅与更新计数。用于因子校验与回测数据准备。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_SIGNAL_DUMPER_T__
 #define __PLOUTUS_PRICER_STRATEGY_SIGNAL_DUMPER_T__
 

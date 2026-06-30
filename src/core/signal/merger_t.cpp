@@ -84,6 +84,7 @@ void merger_t::stop()
     {
         return;
     }
+
     receptor_->recv(msg_t{msg_t::PUB_SIG, &signal_});
 }
 

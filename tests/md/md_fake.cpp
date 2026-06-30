@@ -1,9 +1,9 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Fake market data adapter for unit tests.
  */
 
 #include "md_fake.h"
+
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 
 using namespace std;
@@ -37,24 +37,29 @@ namespace
         double HighestPrice;
         double LowestPrice;
     };
+
     struct md_instr_field_t
     {
         char * InstrumentID;
     };
+
     struct md_rsp_field_t
     {
         int ErrorID;
         char ErrorMsg[20];
     };
+
     struct md_loginreq_field_t
     {
         char BrokerID[20];
         char UserID[20];
         char Password[20];
     };
+
     struct md_loginrsp_field_t
     {
     };
+
     class md_spi_t
     {
         public:
@@ -76,51 +81,59 @@ namespace
                     bool bIsLast) = 0;
             virtual void on_uns(char *ppInstrumentID[], int nCount) = 0;
     };
+
     class md_api_t
     {
-       public:
-          ~md_api_t()
-          {
-          }
-          int SubscribeMarketData(char *ppInstrumentID[], int nCount)
-          {
-              for (int i = 0; i < nCount; ++i)
-              {
-                  md_instr_field_t instr{ppInstrumentID[i]};
-                  md_rsp_field_t rsp{};
-                  spi_->OnRspSubMarketData(&instr, &rsp, 0, true);
-              }
-              return 0;
-          }
+        public:
+            ~md_api_t()
+            {
+            }
 
-          int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
-          {
-              spi_->on_uns(ppInstrumentID, nCount);
-              return 0;
-          }
-          void Release()
-          {
-             delete this;
-          }
-          void Init()
-          {
-              md_loginrsp_field_t rsp_login{};
-              md_rsp_field_t rsp{};
-              spi_->OnRspUserLogin(&rsp_login, &rsp, 0, true);
-          }
-          void RegisterFront(char *)
-          {
-          }
-          void RegisterSpi(md_spi_t *pSpi)
-          {
-              spi_ = pSpi;
-          }
-          int ReqUserLogin(md_loginreq_field_t *, int)
-          {
-              return 0;
-          }
-    private:
-        md_spi_t * spi_;
+            int SubscribeMarketData(char *ppInstrumentID[], int nCount)
+            {
+                for (int i = 0; i < nCount; ++i)
+                {
+                    md_instr_field_t instr{ppInstrumentID[i]};
+                    md_rsp_field_t rsp{};
+                    spi_->OnRspSubMarketData(&instr, &rsp, 0, true);
+                }
+                return 0;
+            }
+
+            int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+            {
+                spi_->on_uns(ppInstrumentID, nCount);
+                return 0;
+            }
+
+            void Release()
+            {
+                delete this;
+            }
+
+            void Init()
+            {
+                md_loginrsp_field_t rsp_login{};
+                md_rsp_field_t rsp{};
+                spi_->OnRspUserLogin(&rsp_login, &rsp, 0, true);
+            }
+
+            void RegisterFront(char *)
+            {
+            }
+
+            void RegisterSpi(md_spi_t *pSpi)
+            {
+                spi_ = pSpi;
+            }
+
+            int ReqUserLogin(md_loginreq_field_t *, int)
+            {
+                return 0;
+            }
+
+        private:
+            md_spi_t * spi_;
     };
 
     typedef md_exchange_imp_t<
@@ -132,52 +145,54 @@ namespace
         md_data_field_t,
         md_rsp_field_t,
         to_ex_market_data_t<md_data_field_t>> _imp_t;
-}
+} // namespace
 
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
-public:
-	exchange_imp_t()
-        : _imp_t(
-                "", "", "", "", 2,
-                vector<uint32_t>{}, vector<uint32_t>{},
-                [](){return new md_api_t;})
-	{
-	}
+    public:
+    	exchange_imp_t()
+            : _imp_t(
+                    "", "", "", "", 2,
+                    vector<uint32_t>{}, vector<uint32_t>{},
+                    [](){return new md_api_t;})
+    	{
+    	}
 
-    using _imp_t::send;
-    void on_data(const market_data_t & md)
-    {
-        md_data_field_t data;
-        strcpy_s(data.InstrumentID, md.contract().c_str());
-        auto time_str = string(calendar_time_t::from_nano_since_epoch(
-                    md.timestamps().exchange()));
-        auto date = time_str.substr(0,8);
-        auto time = time_str.substr(9);
-        strcpy_s(data.ActionDay, date.c_str());
-        strcpy_s(data.UpdateTime, time.c_str());
-        data.LastPrice = md.lastprice();
-        data.Volume = md.volume();
-        data.Turnover = md.turnover();
-        data.OpenInterest = md.openinterest();
-        data.BidPrice1 = md.bid(0).price();
-        data.BidVolume1 = md.bid(0).volume();
-        data.AskPrice1 = md.ask(0).price();
-        data.AskVolume1 = md.ask(0).volume();
-        data.UpperLimitPrice = md.max_price();
-        data.LowerLimitPrice = md.min_price();
-        OnRtnDepthMarketData(&data);
-    }
-    void on_uns(char *ppInstrumentID[], int nCount) override
-    {
-        uns_instrs_.assign(ppInstrumentID, ppInstrumentID + nCount);
-    }
-    std::vector<string> get_uns()
-    {
-        return uns_instrs_;
-    }
-private:
-    std::vector<string> uns_instrs_;
+        using _imp_t::send;
+        void on_data(const market_data_t & md)
+        {
+            md_data_field_t data;
+            strcpy_s(data.InstrumentID, md.contract().c_str());
+            auto time_str = string(calendar_time_t::from_nano_since_epoch(
+                        md.timestamps().exchange()));
+            auto date = time_str.substr(0,8);
+            auto time = time_str.substr(9);
+            strcpy_s(data.ActionDay, date.c_str());
+            strcpy_s(data.UpdateTime, time.c_str());
+            data.LastPrice = md.lastprice();
+            data.Volume = md.volume();
+            data.Turnover = md.turnover();
+            data.OpenInterest = md.openinterest();
+            data.BidPrice1 = md.bid(0).price();
+            data.BidVolume1 = md.bid(0).volume();
+            data.AskPrice1 = md.ask(0).price();
+            data.AskVolume1 = md.ask(0).volume();
+            data.UpperLimitPrice = md.max_price();
+            data.LowerLimitPrice = md.min_price();
+            OnRtnDepthMarketData(&data);
+        }
+
+        void on_uns(char *ppInstrumentID[], int nCount) override
+        {
+            uns_instrs_.assign(ppInstrumentID, ppInstrumentID + nCount);
+        }
+
+        std::vector<string> get_uns()
+        {
+            return uns_instrs_;
+        }
+    private:
+        std::vector<string> uns_instrs_;
 };
 
 void md_exchange_t::send(msg_t & req, shared_ptr<receptor_i> recptor)

@@ -6,7 +6,6 @@
  *
  * 内嵌 ss_t 实现 SUB_SYM/回放循环；继承 bridge_t，add_strategy 加载 regression_t。用于离线 Md 回测。
  */
-
 #ifndef __PLOUTUS_BRIDGE_BRIDGE_MARKETDATA_T__
 #define __PLOUTUS_BRIDGE_BRIDGE_MARKETDATA_T__
 

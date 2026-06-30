@@ -1,6 +1,5 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for FIX market data request.
  */
 
 #include <catch.hpp>

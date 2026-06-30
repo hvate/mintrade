@@ -168,9 +168,11 @@ void test_place_order_t::order_update(const order_result_t order_result)
                 PLOUTUS_LOGW("{} UNKNOWN order status {}", _LOG, int(order_result.status()));	  
                 return;
         }
+
         PLOUTUS_LOGD("{} [receive order response] {} {} {} {}", _LOG, type, symbol, side, filledprice);
         return;
     }
+
     if (order_result.status() == order_result_t::FILLED)
     {
         type += "FILLED";

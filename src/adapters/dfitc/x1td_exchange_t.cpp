@@ -32,7 +32,7 @@ namespace
         char ErrorMsg[128];
     };
 
-    struct order_ex_t: public CX1FtdcInsertOrderField
+    struct order_ex_t : public CX1FtdcInsertOrderField
     {
         long X1OrderID;
     };
@@ -55,7 +55,7 @@ namespace
     {
         long LocalOrderID;
     };
-}
+} // namespace
 
 namespace ploutus
 {
@@ -87,7 +87,7 @@ namespace ploutus
 
 namespace
 {
-    class td_spi_t: public CX1FtdcTraderSpi
+    class td_spi_t : public CX1FtdcTraderSpi
     {
         public:
             virtual void OnFrontConnected() = 0;
@@ -319,7 +319,7 @@ namespace
         order_reject_t,
         trade_t,
         rsp_info_t> _imp_t;
-}
+} // namespace
 
 class x1td_exchange_t::exchange_imp_t : private _imp_t
 {
@@ -564,6 +564,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
               req.InstrumentType = X1FTDC_INSTRUMENT_TYPE_COMM;
               return api->ReqQryPosition(&req);
           }
+
           if (query.kind() == query_order_t::CUSTOMERCAPITAL)
           {
               put_pending_customercapital(id, std::make_shared<query_customercapital_t>());
@@ -572,6 +573,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
               strcpy_s(req.AccountID, account_.c_str());
               return api->ReqQryCustomerCapital(&req);
           }
+
           if (query.kind() == query_order_t::INSTR)
           {
               put_pending_instr(id, std::make_shared<query_instrument_result>());
@@ -581,6 +583,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
               req.InstrumentType = X1FTDC_INSTRUMENT_TYPE_COMM;
               return api->ReqQryExchangeInstrument(&req);
           }
+
           if (query.kind() == query_order_t::PLACEORDER)
           {
               put_pending_placeorder(id, std::make_shared<query_placeorder_t>());
@@ -592,18 +595,22 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
               {
                   strcpy_s(req.InstrumentID, query.contract().c_str());
               }
+
               return api->ReqQryOrderInfo(&req);
           }
+
           if (query.kind() == query_order_t::COMMISS)
           {
               PLOUTUS_LOGW("[X1TD] COMMISS query is not supported (X1 TraderApi has no commission-rate query)");
               return -1;
           }
+
           if (query.kind() == query_order_t::DEPTH)
           {
               PLOUTUS_LOGW("[X1TD] DEPTH query is not supported on Td; use mkt.Md.XSPEED / XSPEED_L2");
               return -1;
           }
+
           PLOUTUS_LOGW("[X1TD] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
           return -1;
       }
@@ -647,6 +654,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
               std::unique_lock<std::mutex> lock(mutex_);
               id_contract[to.LocalOrderID] = from.contract();
           }
+
           return _to_hexstr(to.LocalOrderID);
       }
 
@@ -678,6 +686,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
               result.set_remain_volume(0);
               return true;
           }
+
           result.set_exchange_id(std::to_string(order.X1OrderID));
           return true;
       }
@@ -706,6 +715,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
               result.set_volume(0);
               result.set_cancel(current);
           }
+
           result.set_remain_volume(result.remain_volume() - current);
           PLOUTUS_LOGD("[DFITCX1]: current {} remain {} filled {} cancel {}", current, result.remain_volume(), result.filled_volume(), result.cancel_volume());
 
@@ -713,6 +723,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
           {
               return true;
           }
+
           result.set_done(true);
 
           if (result.filled_volume() == 0)

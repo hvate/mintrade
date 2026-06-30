@@ -20,8 +20,6 @@
 #include <ploutus/signal/signal_server_t.h>
 #include <ploutus/trade/trade_server_t.h>
 
-
-
 using namespace ploutus;
 using namespace ploutus::examples;
 using ploutus::exchange::md_replayer_t;

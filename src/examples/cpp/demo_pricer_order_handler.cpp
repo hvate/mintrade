@@ -27,11 +27,10 @@ using ploutus::trade::trade_server_t;
 
 namespace
 {
-
-size_t replay_max_ticks()
-{
-    return static_cast<size_t>(std::atol(getenv_or("PLOUTUS_REPLAY_MAX_TICKS", "50").c_str()));
-}
+    size_t replay_max_ticks()
+    {
+        return static_cast<size_t>(std::atol(getenv_or("PLOUTUS_REPLAY_MAX_TICKS", "50").c_str()));
+    }
 
 } // namespace
 

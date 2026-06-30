@@ -111,6 +111,7 @@
 |----|------|------|
 | 20 | [CONTRIBUTING.md](CONTRIBUTING.md) | 构建预设、C++17 上限、新增/升级适配器、单测入口 |
 | 21 | [NAMING.md](NAMING.md) | C++ 命名：`*_t`、`*_i`、snake_case、公共头包含约定 |
+| — | [CPP_STYLE.md](CPP_STYLE.md) | **C++ 排版与注释**：版权头、namespace、继承冒号；vendor SDK 排除范围 |
 | — | [CATCH2.md](CATCH2.md) | **Catch2 入门教程**：v1.12.2 语法、fixture、学习路径（运维见 tests/README） |
 | — | [scripts/README.md](../scripts/README.md) | `build-*.sh`、`run-ploutus.sh`、环境变量（构建权威） |
 | — | [tests/README.md](../tests/README.md) | 单测：`build-ut`、`ploutus_ut`、Catch2 标签 |

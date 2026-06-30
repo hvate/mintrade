@@ -1,7 +1,7 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Fake trade adapter for unit tests.
  */
+
 #include "td_fake.h"
 #include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
 
@@ -9,129 +9,138 @@ using namespace ploutus::exchange::ftdc;
 using namespace fake;
 using namespace std;
 
-
 namespace
 {
-    struct req_login_t
-    {
-        char BrokerID[20];
-        char UserID[20];
-        char Password[20];
-    };
-    struct rsp_login_t
-    {
-    };
-    struct rsp_t
-    {
-        int ErrorID;
-        char ErrorMsg[20];
-    };
-    struct order_t
-    {
-        char BrokerID[20];
-        char InvestorID[20];
-        char UserID[20];
-        uint64_t UserOrderLocalID;
-    };
-    struct action_t
-    {
-        char BrokerID[20];
-        char InvestorID[20];
-        char UserID[20];
-        uint64_t UserOrderLocalID;
-        char OrderSysID[20];
-    };
-    struct order_status_t
-    {
-        uint64_t UserOrderLocalID;
-        int Status;
-        uint64_t VolumeTraded;
-        bool Done;
-    };
-    struct trade_t
-    {
-        uint64_t UserOrderLocalID;
-        uint64_t TradeVolume;
-        double TradePrice;
-    };
-    class spi_t
-    {
-        public:
-            virtual ~spi_t()
-            {
-            }
-            virtual void OnFrontConnected() = 0;
-            virtual void OnRspUserLogin(
-                    rsp_login_t *pRspUserLogin,
-                    rsp_t *pRspInfo,
-                    int,
-                    bool) = 0;
-            virtual void OnRspOrderAction(
-                    action_t *,
-                    rsp_t *pRspInfo,
-                    int,
-                    bool) = 0;
-            virtual void OnRspOrderInsert(
-                    order_t *order,
-                    rsp_t *pRspInfo,
-                    int,
-                    bool) = 0;
-            virtual void OnRtnTrade(trade_t *) = 0;
-            virtual void OnRtnOrder(order_status_t *) = 0;
-    };
-    class api_t
-    {
-        public:
-            void ReqUserLogin(req_login_t *, int)
-            {
-            }
-            void RegisterSpi(spi_t * spi)
-            {
-                spi_ = spi;
-            }
-            void RegisterFront(char *)
-            {
-            }
-            void SubscribePrivateTopic(int)
-            {
-            }
-            void SubscribePublicTopic(int)
-            {
-            }
-            void ReqOrderInsert(order_t * order, int)
-            {
-                rsp_t rsp = {};
-                spi_->OnRspOrderInsert(order, &rsp, 0, false);
-            }
-            void ReqOrderAction(action_t *act, int)
-            {
-                rsp_t rsp = {};
-                spi_->OnRspOrderAction(act, &rsp, 0, false);
-            }
-            void Init()
-            {
-                rsp_login_t rsp_login = {};
-                rsp_t rsp = {};
-                spi_->OnRspUserLogin(&rsp_login, &rsp, 0, false);
-            }
-            void Release()
-            {
-                delete this;
-            }
-        private:
-            spi_t * spi_;
-    };
-   typedef td_exchange_imp_t<
-      api_t,
-      spi_t,
-      req_login_t,
-      rsp_login_t,
-      order_t,
-      action_t,
-      order_status_t,
-      trade_t,
-      rsp_t> _imp_t;
-}
+     struct req_login_t
+     {
+         char BrokerID[20];
+         char UserID[20];
+         char Password[20];
+     };
+     struct rsp_login_t
+     {
+     };
+     struct rsp_t
+     {
+         int ErrorID;
+         char ErrorMsg[20];
+     };
+     struct order_t
+     {
+         char BrokerID[20];
+         char InvestorID[20];
+         char UserID[20];
+         uint64_t UserOrderLocalID;
+     };
+     struct action_t
+     {
+         char BrokerID[20];
+         char InvestorID[20];
+         char UserID[20];
+         uint64_t UserOrderLocalID;
+         char OrderSysID[20];
+     };
+     struct order_status_t
+     {
+         uint64_t UserOrderLocalID;
+         int Status;
+         uint64_t VolumeTraded;
+         bool Done;
+     };
+     struct trade_t
+     {
+         uint64_t UserOrderLocalID;
+         uint64_t TradeVolume;
+         double TradePrice;
+     };
+     class spi_t
+     {
+         public:
+             virtual ~spi_t()
+             {
+             }
+
+             virtual void OnFrontConnected() = 0;
+             virtual void OnRspUserLogin(
+                     rsp_login_t *pRspUserLogin,
+                     rsp_t *pRspInfo,
+                     int,
+                     bool) = 0;
+             virtual void OnRspOrderAction(
+                     action_t *,
+                     rsp_t *pRspInfo,
+                     int,
+                     bool) = 0;
+             virtual void OnRspOrderInsert(
+                     order_t *order,
+                     rsp_t *pRspInfo,
+                     int,
+                     bool) = 0;
+             virtual void OnRtnTrade(trade_t *) = 0;
+             virtual void OnRtnOrder(order_status_t *) = 0;
+     };
+     class api_t
+     {
+         public:
+             void ReqUserLogin(req_login_t *, int)
+             {
+             }
+
+             void RegisterSpi(spi_t * spi)
+             {
+                 spi_ = spi;
+             }
+
+             void RegisterFront(char *)
+             {
+             }
+
+             void SubscribePrivateTopic(int)
+             {
+             }
+
+             void SubscribePublicTopic(int)
+             {
+             }
+
+             void ReqOrderInsert(order_t * order, int)
+             {
+                 rsp_t rsp = {};
+                 spi_->OnRspOrderInsert(order, &rsp, 0, false);
+             }
+
+             void ReqOrderAction(action_t *act, int)
+             {
+                 rsp_t rsp = {};
+                 spi_->OnRspOrderAction(act, &rsp, 0, false);
+             }
+
+             void Init()
+             {
+                 rsp_login_t rsp_login = {};
+                 rsp_t rsp = {};
+                 spi_->OnRspUserLogin(&rsp_login, &rsp, 0, false);
+             }
+
+             void Release()
+             {
+                 delete this;
+             }
+         private:
+             spi_t * spi_;
+     };
+    typedef td_exchange_imp_t<
+       api_t,
+       spi_t,
+       req_login_t,
+       rsp_login_t,
+       order_t,
+       action_t,
+       order_status_t,
+       trade_t,
+       rsp_t> _imp_t;
+
+} // namespace
 
 class td_exchange_t::exchange_imp_t : private _imp_t
 {
@@ -140,6 +149,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
          : _imp_t("", "", "", "", 0, new api_t, false)
       {
       }
+
       void on_order(uint64_t id, int status, uint64_t volume, bool done)
       {
           order_status_t order =
@@ -151,6 +161,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           };
           OnRtnOrder(&order);
       }
+
       void on_trade(uint64_t id, uint64_t volume, double price)
       {
           trade_t trade =

@@ -1,9 +1,6 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::log::logger_t.
  */
-
-#include <catch.hpp>
 
 #include <cstdio>
 #include <fstream>
@@ -11,6 +8,8 @@
 #include <string>
 
 #include <ploutus/log/logger_t.h>
+
+#include <catch.hpp>
 
 using namespace ploutus::log;
 

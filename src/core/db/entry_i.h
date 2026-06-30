@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * entry_i — 抽象接口定义。
  */
-
 #ifndef __PLOUTUS_DB_ENTRY_I__
 #define __PLOUTUS_DB_ENTRY_I__
 
@@ -25,6 +26,7 @@ namespace ploutus
                 {
                     return e1.time_ == e2.time_;
                 }
+
                 virtual ~entry_i() { }
 
             private:

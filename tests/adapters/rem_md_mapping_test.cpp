@@ -1,6 +1,5 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for REM market data mapping.
  */
 
 #include <catch.hpp>
@@ -20,44 +19,43 @@ using ploutus::time::calendar_time_t;
 
 namespace
 {
-
-void fill_rem_depth(EESMarketDepthQuoteData& from)
-{
-    adapter_test::zero_struct(from);
-    std::strncpy(from.TradingDay, "20161111", sizeof(from.TradingDay) - 1);
-    std::strncpy(from.InstrumentID, "rb1705", sizeof(from.InstrumentID) - 1);
-    std::strncpy(from.UpdateTime, "10:15:30", sizeof(from.UpdateTime) - 1);
-    from.UpdateMillisec = 250;
-    from.LastPrice = 3210.0;
-    from.Volume = 500;
-    from.Turnover = 1605000.0;
-    from.OpenInterest = 120000.0;
-    from.UpperLimitPrice = 3400.0;
-    from.LowerLimitPrice = 3000.0;
-    from.OpenPrice = 3200.0;
-    from.HighestPrice = 3220.0;
-    from.LowestPrice = 3190.0;
-    from.BidPrice1 = 3209.0;
-    from.BidVolume1 = 8;
-    from.AskPrice1 = 3211.0;
-    from.AskVolume1 = 9;
-    from.BidPrice2 = 3208.0;
-    from.BidVolume2 = 7;
-    from.AskPrice2 = 3212.0;
-    from.AskVolume2 = 6;
-    from.BidPrice3 = 3207.0;
-    from.BidVolume3 = 5;
-    from.AskPrice3 = 3213.0;
-    from.AskVolume3 = 4;
-    from.BidPrice4 = 3206.0;
-    from.BidVolume4 = 3;
-    from.AskPrice4 = 3214.0;
-    from.AskVolume4 = 2;
-    from.BidPrice5 = 3205.0;
-    from.BidVolume5 = 1;
-    from.AskPrice5 = 3215.0;
-    from.AskVolume5 = 1;
-}
+    void fill_rem_depth(EESMarketDepthQuoteData& from)
+    {
+        adapter_test::zero_struct(from);
+        std::strncpy(from.TradingDay, "20161111", sizeof(from.TradingDay) - 1);
+        std::strncpy(from.InstrumentID, "rb1705", sizeof(from.InstrumentID) - 1);
+        std::strncpy(from.UpdateTime, "10:15:30", sizeof(from.UpdateTime) - 1);
+        from.UpdateMillisec = 250;
+        from.LastPrice = 3210.0;
+        from.Volume = 500;
+        from.Turnover = 1605000.0;
+        from.OpenInterest = 120000.0;
+        from.UpperLimitPrice = 3400.0;
+        from.LowerLimitPrice = 3000.0;
+        from.OpenPrice = 3200.0;
+        from.HighestPrice = 3220.0;
+        from.LowestPrice = 3190.0;
+        from.BidPrice1 = 3209.0;
+        from.BidVolume1 = 8;
+        from.AskPrice1 = 3211.0;
+        from.AskVolume1 = 9;
+        from.BidPrice2 = 3208.0;
+        from.BidVolume2 = 7;
+        from.AskPrice2 = 3212.0;
+        from.AskVolume2 = 6;
+        from.BidPrice3 = 3207.0;
+        from.BidVolume3 = 5;
+        from.AskPrice3 = 3213.0;
+        from.AskVolume3 = 4;
+        from.BidPrice4 = 3206.0;
+        from.BidVolume4 = 3;
+        from.AskPrice4 = 3214.0;
+        from.AskVolume4 = 2;
+        from.BidPrice5 = 3205.0;
+        from.BidVolume5 = 1;
+        from.AskPrice5 = 3215.0;
+        from.AskVolume5 = 1;
+    }
 
 } // namespace
 

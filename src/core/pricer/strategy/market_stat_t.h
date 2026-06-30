@@ -7,7 +7,6 @@
  * 由 regression_t 与各 *\_md_logic 维护，供 take/top/swing 等分支读取；
  * 时间戳均为纳秒（exchange 或 local，见各字段注释）。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_MARKET_STAT_T__
 #define __PLOUTUS_PRICER_STRATEGY_MARKET_STAT_T__
 

@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * obj_pool — 本头文件类型与接口声明。
  */
-
 #ifndef __PLOUTUS_UTILS_OBJ_POOL_T__
 #define __PLOUTUS_UTILS_OBJ_POOL_T__
 

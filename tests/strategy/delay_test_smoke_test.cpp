@@ -23,44 +23,42 @@ using fake_td_t = strategy::fake::td_exchange_t;
 
 namespace
 {
-
-class delay_test_ss_fake_t final : public sender_i
-{
-public:
-    void send(msg_t& msg, std::shared_ptr<receptor_i> receptor) override
+    class delay_test_ss_fake_t final : public sender_i
     {
-        if (msg.type == msg_t::SUB_SYM)
-        {
-            auto& sub = *static_cast<subscription_t*>(msg.buf);
-            subscription_result_t result;
-            result.set_name(sub.name());
-            result.set_is_accept(true);
-            receptor->recv(msg_t{msg_t::ACK_MKT, &result});
-        }
-        else if (msg.type == msg_t::UNS_SYM)
-        {
-            // stop_test unsubscribe; no-op for smoke
-        }
-        else
-        {
-            throw std::runtime_error("unexpected msg in delay_test_ss_fake_t");
-        }
-    }
-};
+        public:
+            void send(msg_t& msg, std::shared_ptr<receptor_i> receptor) override
+            {
+                if (msg.type == msg_t::SUB_SYM)
+                {
+                    auto& sub = *static_cast<subscription_t*>(msg.buf);
+                    subscription_result_t result;
+                    result.set_name(sub.name());
+                    result.set_is_accept(true);
+                    receptor->recv(msg_t{msg_t::ACK_MKT, &result});
+                }
+                else if (msg.type == msg_t::UNS_SYM)
+                {
+                    // stop_test unsubscribe; no-op for smoke
+                }
+                else
+                {
+                    throw std::runtime_error("unexpected msg in delay_test_ss_fake_t");
+                }
+            }
+    };
 
-void drive_pub_mkt(delay_test_t& tester, double bid, double ask, uint64_t exchange_ns)
-{
-    market_data_t md;
-    fill_pb_md(md, ploutus::utils::symbol_parser_t::get_contract("rb"), bid, ask, exchange_ns);
-    tester.recv(msg_t{msg_t::PUB_MKT, &md});
-}
+    void drive_pub_mkt(delay_test_t& tester, double bid, double ask, uint64_t exchange_ns)
+    {
+        market_data_t md;
+        fill_pb_md(md, ploutus::utils::symbol_parser_t::get_contract("rb"), bid, ask, exchange_ns);
+        tester.recv(msg_t{msg_t::PUB_MKT, &md});
+    }
 
 } // namespace
 
 TEST_CASE("delay_test_t smoke construct", "[delay_test][smoke]")
 {
     config_t::init_conf();
-
     auto td = std::make_shared<fake_td_t>();
     auto ss = std::make_shared<delay_test_ss_fake_t>();
     auto tester = delay_test_t::new_delay_tester(td, ss, "rb", 0, 1, 1, 10);
@@ -72,7 +70,6 @@ TEST_CASE("delay_test_t smoke construct", "[delay_test][smoke]")
 TEST_CASE("delay_test_t pub mkt places ioc order", "[delay_test][smoke]")
 {
     config_t::init_conf();
-
     auto td = std::make_shared<fake_td_t>();
     auto ss = std::make_shared<delay_test_ss_fake_t>();
     auto tester = delay_test_t::new_delay_tester(td, ss, "rb", 0, 1, 1, 10);

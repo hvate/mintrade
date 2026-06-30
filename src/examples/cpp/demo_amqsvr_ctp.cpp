@@ -29,9 +29,7 @@
 #include <boost/filesystem.hpp>
 #include <amqp/md_server_t.h>
 
-
 #include "md_exchange_t.h"
-
 
 using namespace ploutus;
 using namespace ploutus::examples;

@@ -134,6 +134,7 @@ void regression_t::intraday_volume_md_logic()
             {
                 continue;
             }
+
             int64_t target_qty = (param.px_close > param.px_open ? param.size[i] : -param.size[i]);
             double target_px = (target_qty > 0 ? bid : ask);
             double profit_px = (target_qty > 0 ? std::min(symbol_.max_price, target_px+symbol_.ticksize * param.take_profit[i]) : std::max(symbol_.min_price, target_px-symbol_.ticksize * param.take_profit[i]));
@@ -165,5 +166,4 @@ void regression_t::intraday_volume_result_logic(int64_t filled_volume, double fi
 {
     update_trading_status();
 }
-
 

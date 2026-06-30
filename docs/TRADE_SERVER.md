@@ -2,7 +2,7 @@
 
 > **权威范围**：Trade Server 下单/撤单链、`local_id` 映射、风控与查询。全链路阶段见 [E2E_PIPELINE.md](E2E_PIPELINE.md)；因子→发单细节见 [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)。
 
-**Trade Server（Ts）** 是策略与 **Td** 之间的中间层：分配策略 **local_id**、风控链、回报 id 映射、查询转发。C++：[`trade_server_t.cpp`](../src/core/trade/trade_server_t.cpp)；Python：`mkt.Ts(td)`。全链路阶段 5–7 概览见 [E2E_PIPELINE.md](E2E_PIPELINE.md)；因子→发单见 [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)。
+**Trade Server（Ts）** 是策略与 **Trader（Td）** 之间的中间层：分配策略 **local_id**、风控链、回报 id 映射、查询转发。C++：[`trade_server_t.cpp`](../src/core/trade/trade_server_t.cpp)；Python：`mkt.Ts(td)`。全链路阶段 5–7 概览见 [E2E_PIPELINE.md](E2E_PIPELINE.md)；因子→发单见 [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)。
 
 ---
 
@@ -56,8 +56,8 @@ flowchart LR
 | 入站 `msg_t` | 行为 |
 |--------------|------|
 | **`ORD_STS`** | `status==NEW`：建立 **Td id → 策略 id** 映射后 **不** 上报策略；其它状态：映射为策略 id，`sm_->on_result`；`done==true` 时清理映射与缓存 |
-| **`POS_STS`** | **仅首次** 有效：`sm_->on_position`；重复 **忽略** |
-| **`CUSCAP_STS`** | **仅首次** 有效：`sm_->on_capital`；重复 **忽略** |
+| **`POS_STS`** | 成功应用后占槽：成功时 `sm_->on_position`（conf 已灌仓则跳过叠加，见 P0-5）；若 `init_query_awaiting_capital_` 为 true 则链式发 CUSTOMERCAPITAL 查询；`succeed=false` **不占槽**（可重试）；已成功后的重复回报 **忽略** |
+| **`CUSCAP_STS`** | 成功应用后占槽：`sm_->on_capital`（**`total_margin>0` 时 conf 为准，跳过覆盖**，见 P1-3）；`succeed=false` **不占槽**（可重试）；已成功后的重复回报 **忽略** |
 | 其它 | `unexpected msg` 警告 |
 
 `avg_filled_px`：Td 回报常为 0，Ts 合并时 **保留** 策略侧已有均价。
@@ -79,10 +79,11 @@ flowchart LR
 
 真实 Td 构造 `mkt.Ts(td)` 时 Python **自动**调用 `trade_server_init_query()`（**`TdRander` 跳过**）：
 
-1. `QUE_ORD` kind=`POSITION` → sleep 1s  
-2. `QUE_ORD` kind=`CUSTOMERCAPITAL`
+1. `init_query()` 重置 `query_pos_`/`query_cap_`，置 `init_query_awaiting_capital_`，发 `QUE_ORD` kind=`POSITION`
+2. Td 回报 `POS_STS` → Ts `recv`：首次有效时若查询成功则 `sm_->on_position`（**conf 已灌仓则跳过叠加**，见 P0-5）；若 flag 仍为 true 则清 flag 并链式发 `QUE_ORD` kind=`CUSTOMERCAPITAL`
+3. Td 回报 `CUSCAP_STS` → `sm_->on_capital`（**`total_margin>0` 时 conf 为准，不覆盖 `remain_margin`**，见 P1-3）
 
-Ts 作为 Td 的 receptor 收 `POS_STS` / `CUSCAP_STS`，灌入 `strategy_manager_t`。**仅处理各类型第一次**；仿真 Td 通常无查询响应。
+回报驱动串行，**无固定 sleep**。POS_STS 失败（`succeed=false`）仍链式发资金查询，但不调用 `on_position`，且**不占槽**（可重试）。各类型在**成功应用后**占槽；重复成功回报忽略。`reload_position()` 与再次 `init_query()` 重置占槽 flag，允许重查灌账。仿真 Td 通常无查询响应。
 
 柜台支持见 [VENDOR_SDK.md § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
@@ -110,6 +111,62 @@ ts.reset_margin(0)
 | `reset_margin(diff)` | `reset_margin` | 调整剩余保证金 |
 
 策略注册（C++）：`register_strategy(name, receptor)` — 由 `prc.Strategy` / regression 内部绑定，Python 一般不直接调。
+
+---
+
+## 策略名表 vs 按单 receptor 路由
+
+Ts 存在两条与策略 receptor 相关的路径，**容易混淆**：
+
+| 机制 | 写入 | 读取 / 用途 |
+|------|------|-------------|
+| **名表** `register_strategy(name, receptor)` | `strat_name2strat_` | `get_strategy(name)` 按名查询 receptor；**不参与** PLC_ORD 路由 |
+| **按单路由** `send(msg, receptor)` | `sm_->add(local_id, receptor)` | `recv(ORD_STS)` → `sm_->on_result` → `post_on_result` 按 **local_id** 回传 |
+
+**ORD 路由权威**始终是 `send` 传入的 `receptor`：`PLC_ORD` / `BAT_PLC_ORD` 在 `place_order` **风控通过之后**、`td_->send` 之前调用 `sm_->add(local_id, receptor)`；拒单路径不登记 receptor。后续 ACCEPT/FILLED/… 均回到该 receptor。`register_strategy` 仅登记「策略名 → receptor」供查询或多策略注册（如 regression `new_strategy` 绑定 `order_handler_`），**不会**改写按单路由。
+
+若已调用 `register_strategy` 且 `send` 使用的 `receptor` 与名表中任一登记项的 `shared_ptr` 均不一致，Ts 会打 **WARN**（`warn_if_unregistered_receptor`），但路由仍按 `send` 的 receptor 执行。典型误用：`register(A, receptor_a)` 却 `send(PLC_ORD, receptor_b)` — 回报到 **B**，并可能 WARN。
+
+单测：`trade_server_test.cpp` — `register vs send receptor mismatch`。
+
+---
+
+## 线程与并发
+
+`trade_server_t` **不是**线程安全的：禁止多线程并发对同一实例调用 `send` / `recv`。
+
+### 设计模型：单 receptor 线程
+
+典型部署中，**一条策略 receptor 线程**（或 Td 回调所在的同一线程）串行驱动 Ts：
+
+| 方向 | 调用方 | 说明 |
+|------|--------|------|
+| 上行 | 策略 `send(PLC_ORD / ABT_ORD / …)` | 发单、撤单、查询 |
+| 下行 | Td `recv(ORD_STS / POS_STS / …)` | 柜台回报进入 Ts，再路由至策略 receptor |
+
+`mkt.Ts(td)` + `prc.Strategy` 回放/实盘均符合此模型：策略与 Td 回报在同一线程或 **同步回调链** 上顺序执行，而非线程池并行。
+
+### `mutex_` 的真实用途
+
+`trade_server_t` 持有 `std::recursive_mutex mutex_`，保护 `pending_stack_`、`idmap_`、`ridmap_`、`id2result_` 等可变状态。
+
+该锁是为 **同线程嵌套可重入** 而设（例如 `send` 路径内同步触发 `recv`，或装饰器链内嵌套调用），**不是**为跨线程并发访问。多线程同时 `send`/`recv` 仍会导致数据竞争与未定义行为。
+
+### `thread_local` 与 P0-1 收尾
+
+| 项 | 说明 |
+|----|------|
+| **`pending_stack_`（P0-1 已修复）** | 原 `thread_local` id 映射状态已改为成员 `pending_stack_`（`pending_map_ctx_t` 栈），由 `mutex_` 保护；支持 BAT/单笔嵌套与顺序 NEW 映射。 |
+| **`g_processing_volume_committed`** | `position_manage_t` 内 `thread_local bool`，标记本线程装饰器链中 `add_processing_volume` 是否已提交；`post_place_order(..., false)` 失败回滚时读取。**仅在同线程装饰器链内有效**，与 Ts 单线程模型一致。 |
+
+### 若需多线程
+
+当前 **不** 计划将 Ts 全面线程安全化。若未来需从多线程访问：
+
+1. 将全部可变状态（含 `strategy_manager_t` 路由表、风控链状态）纳入统一锁或单写者队列；或
+2. 在外层用 **单线程消息队列** 将 send/recv 派发到 receptor 线程（推荐，与现有 `sender_i` / `receptor_i` 模型一致）。
+
+文档与头文件注释见 [`trade_server_t.h`](../include/ploutus/trade/trade_server_t.h) 文件头与类注释。
 
 ---
 
@@ -145,8 +202,8 @@ md.run()
 | 现象 | 检查 |
 |------|------|
 | `EXCEED_MAX_POS` | `max_size` / `default_max_size` 为 0 或未配置 port |
-| 保证金不足 | `total_margin`、`margin` map |
-| 自成交 | `self_trade_checker_t` |
+| 保证金不足 | `total_margin`、`margin` map；`total_margin>0` 时以 conf 为准，CUSCAP_STS 不覆盖 |
+| 自成交 | `self_trade_checker_t`：GFD/IOC 均在 `pre_place_order` 占位（`add`），`post_place_order(false)` 或 `pre_on_result`（`done`）释放 |
 
 详见 [CONFIG.md](CONFIG.md) 与 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。
 

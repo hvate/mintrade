@@ -7,7 +7,6 @@
  * 继承 subscriber_t，在交易时段内将 PUB_MKT/PUB_SIG 快照序列化到 protobuf storage；
  * run() 阻塞至 clock_range_ 结束。用于回归模型特征落盘，不参与实盘交易。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_MODEL_DUMPER_T__
 #define __PLOUTUS_PRICER_STRATEGY_MODEL_DUMPER_T__
 

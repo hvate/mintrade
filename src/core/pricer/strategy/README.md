@@ -267,13 +267,13 @@ JSON 对象：**顶层键 = 策略名**（与 `prc.Strategy` 第一个参数一�
 
 | 文件 | 标签 / 覆盖 |
 |------|-------------|
-| `regression_smoke_test.cpp` | **`[regression]`×4**（含 `[smoke]`×3、`[risk]`×1）：`regression_fixture.h` + `config_fake`（`init_conf` / **`init_conf_zero_risk`**）；构造、symbol、强信号下单、Ts 零 `max_size` 拒单 |
+| `regression_smoke_test.cpp` | **`[regression]`×11**（含 `[smoke]`×4、`[stop]`×3、`[same_tick]`×3、`[risk]`×1）：`regression_fixture.h` + `config_fake`；构造、symbol、强信号下单、stop 条件、SAME_TICK_TAKER、Ts 零 `max_size` 拒单 |
 | `order_handler_test.cpp` | `[order_handler]`：挂单、撤单、持仓更新（`td_fake` / `md_fake`） |
 | `losswin_handler_test.cpp` | `[losswin]`：止盈止损链与 `order_handler_t` 协作 |
 | `position_monitor_test.cpp` | PnL、滑点、commission 计算 |
 | `td_fake.h` / `td_fake.cpp` | 策略测试用假 TD |
 
-Bridge 层：**[`bridge_regression_smoke_test.cpp`](../../tests/bridge/bridge_regression_smoke_test.cpp)**（**`[bridge]`×4**，均带 `[regression]`；`feed` tick/信号/`ORD_STS`）。
+Bridge 层：**[`tests/bridge/`](../../tests/bridge/)**（**`[bridge]`×14**：smoke 4 + feed 5 + v3 2 + aggregate 3；其中 9 例带 `[regression]`）。
 
 `trade_server_t` 用例在 [`trade/trade_server_test.cpp`](../../tests/trade/trade_server_test.cpp)（**`[trade_server]`×5**）。
 
@@ -281,13 +281,14 @@ Bridge 层：**[`bridge_regression_smoke_test.cpp`](../../tests/bridge/bridge_re
 
 ```bash
 ctest -R ploutus_ut -V
-./ut "[regression]"       # 8（策略 4 + bridge 4）
-./ut "[bridge]"           # 4
+./ut "[regression]"       # 20（策略 11 + bridge 9）
+./ut "[bridge]"           # 14
+./ut "[bridge][regression][feed]"
 ./ut "[trade_server]"     # 5
 ./ut "[order_handler]"    # 或其他模块标签
 ```
 
-全量约 **50** 例（不含 `[hide]` 性能用例），以 `./ut --list-tests` 为准。
+全量约 **~60** 例（不含 `[hide]` 性能用例），以 `./ut --list-tests` 为准。
 
 ---
 

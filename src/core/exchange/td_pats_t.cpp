@@ -10,7 +10,6 @@
 #include "ploutus/log/logger_t.h"
 #include "protobuf/subscription_t.pb.h"
 
-
 using namespace ploutus::exchange;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::place_order_t;

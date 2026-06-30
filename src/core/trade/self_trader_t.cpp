@@ -6,6 +6,7 @@
  */
 
 #include "self_trader_t.h"
+#include "ploutus/log/logger_t.h"
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/protobuf/order_result_op_t.h"
@@ -56,7 +57,38 @@ void self_trader_t::send(protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> re
 {
     if (msg.type == protobuf::msg_t::ABT_ORD)
     {
+        const auto cancel = *static_cast<cancel_order_t*>(msg.buf);
+        const auto lid = cancel.local_id();
+        std::unique_lock<std::mutex> lock(mutex_);
 
+        const auto waiting_it = std::find(waiting_lids_.begin(), waiting_lids_.end(), lid);
+        if (waiting_it != waiting_lids_.end())
+        {
+            cancel_local_no_lock(lid, receptor);
+            return;
+        }
+
+        const auto ts_it = lid2tsid_.find(lid);
+        if (ts_it != lid2tsid_.end())
+        {
+            cancel_order_t ts_cancel;
+            ts_cancel.set_local_id(ts_it->second);
+            const auto record_it = lid2record_.find(lid);
+            if (record_it != lid2record_.end())
+            {
+                ts_cancel.set_exchange_id(record_it->second.result.exchange_id());
+            }
+            else
+            {
+                ts_cancel.set_exchange_id(cancel.exchange_id());
+            }
+
+            msg_t ts_msg = {msg_t::ABT_ORD, &ts_cancel};
+            ts_->send(ts_msg, shared_from_this());
+            return;
+        }
+
+        reject_cancel_no_lock(lid, receptor);
     }
     else if (msg.type == protobuf::msg_t::PLC_ORD)
     {
@@ -75,7 +107,7 @@ void self_trader_t::recv(const protobuf::msg_t& msg)
 {
     if (msg.type == msg_t::ACK_MKT)
     {
-        market_data_ = static_cast<ploutus::signal::market_data_t *>(msg.buf);
+        market_data_ = static_cast<ploutus::signal::market_data_t*>(msg.buf);
         return;
     }
     else if (msg.type == msg_t::PUB_MKT)
@@ -103,24 +135,31 @@ void self_trader_t::handle_new(const order_result_t& result)
 {
     if (result.done())
     {
+        pending_forward_lids_.erase(
+            std::remove(pending_forward_lids_.begin(), pending_forward_lids_.end(), lid_),
+            pending_forward_lids_.end());
         lid_ = INVALID_LID;
         return;
     }
-    auto rid = result.local_id();
-    lid2rid_[lid_] = rid;
-    rid2lid_[rid] = lid_;
+
+    bind_ts_id_no_lock(lid_, result.local_id());
+    if (!result.exchange_id().empty())
+    {
+        lid2record_[lid_].result.set_exchange_id(result.exchange_id());
+    }
 }
 
 void self_trader_t::relay_result(const order_result_t& result)
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    auto rid = result.local_id();
-    if (rid2lid_.find(rid) == rid2lid_.end())
+    const auto ts_id = result.local_id();
+    const auto ts_it = tsid2lid_.find(ts_id);
+    if (ts_it == tsid2lid_.end())
     {
-       return;
+        return;
     }
 
-    auto lid = rid2lid_[rid];
+    const auto lid = ts_it->second;
     auto& record = lid2record_[lid];
     if (record.result.target_vo() == record.order.volume())
     {
@@ -142,16 +181,23 @@ void self_trader_t::relay_result(const order_result_t& result)
                 update_result_no_lock(record, result.volume(), result.price());
                 break;
         }
+
         if (result.done())
         {
             force_done_no_lock(record);
         }
     }
+
     report_result_no_lock(record);
     if (result.done())
     {
-        rid2lid_.erase(rid);
+        tsid2lid_.erase(ts_id);
+        lid2tsid_.erase(lid);
+        rid2lid_.erase(ts_id);
         lid2rid_.erase(lid);
+        pending_forward_lids_.erase(
+            std::remove(pending_forward_lids_.begin(), pending_forward_lids_.end(), lid),
+            pending_forward_lids_.end());
     }
 }
 
@@ -166,8 +212,69 @@ void self_trader_t::report_result_no_lock(record_t& record)
 
 void self_trader_t::place_order_no_lock(record_t& record)
 {
-   msg_t msg = {msg_t::PLC_ORD, &record.order};
-   ts_->send(msg, shared_from_this());
+    pending_forward_lids_.push_back(lid_);
+    msg_t msg = {msg_t::PLC_ORD, &record.order};
+    ts_->send(msg, shared_from_this());
+}
+
+void self_trader_t::bind_ts_id_no_lock(lid_t lid, lid_t ts_id)
+{
+    lid2tsid_[lid] = ts_id;
+    tsid2lid_[ts_id] = lid;
+    lid2rid_[lid] = ts_id;
+    rid2lid_[ts_id] = lid;
+    pending_forward_lids_.erase(
+        std::remove(pending_forward_lids_.begin(), pending_forward_lids_.end(), lid),
+        pending_forward_lids_.end());
+}
+
+void self_trader_t::cancel_local_no_lock(lid_t lid, std::shared_ptr<i::receptor_i> receptor)
+{
+    const auto record_it = lid2record_.find(lid);
+    if (record_it == lid2record_.end() || record_it->second.result.done())
+    {
+        reject_cancel_no_lock(lid, receptor);
+        return;
+    }
+
+    auto& record = record_it->second;
+    force_done_no_lock(record);
+    report_result_no_lock(record);
+    waiting_lids_.erase(
+        std::remove(waiting_lids_.begin(), waiting_lids_.end(), lid),
+        waiting_lids_.end());
+    pending_forward_lids_.erase(
+        std::remove(pending_forward_lids_.begin(), pending_forward_lids_.end(), lid),
+        pending_forward_lids_.end());
+}
+
+void self_trader_t::reject_cancel_no_lock(lid_t lid, std::shared_ptr<i::receptor_i> receptor)
+{
+    PLOUTUS_LOGW("self_trader cancel rejected local_id={}", lid);
+
+    order_result_op_t reject_result;
+    const auto record_it = lid2record_.find(lid);
+    if (record_it != lid2record_.end())
+    {
+        reject_result = static_cast<order_result_op_t&>(record_it->second.result);
+    }
+    else
+    {
+        reject_result.set_local_id(lid);
+        reject_result.set_contract("");
+        reject_result.set_direction(place_order_t::OPEN);
+        reject_result.set_time_condition(place_order_t::IOC);
+        reject_result.set_remain_volume(0);
+        reject_result.set_filled_volume(0);
+        reject_result.set_cancel_volume(0);
+        reject_result.set_target_px(0.0);
+        reject_result.set_target_vo(0);
+    }
+
+    reject_result.set_local_id(lid);
+    reject_result.set_status(order_result_t::REJECT);
+    reject_result.set_done(true);
+    receptor->recv(msg_t{msg_t::ORD_STS, &reject_result});
 }
 
 void self_trader_t::place_orders_before(uint64_t now)
@@ -260,6 +367,7 @@ void self_trader_t::trade_no_lock(record_t& record, int64_t volume, double price
     {
         accept_result_no_lock(record);
     }
+
     update_result_no_lock(record, volume, price);
     report_result_no_lock(record);
 }
@@ -277,10 +385,10 @@ void self_trader_t::match_trade(std::vector<uint64_t>& buy_lids, std::vector<uin
             break;
         }
 
+        int64_t volume = 0;
         const auto buy_volume = buy_record.order.volume();
         const auto sell_volume = sell_record.order.volume();
         const auto mid_price  = (buy_record.order.price() + sell_record.order.price()) / 2;
-        int64_t volume = 0;
         if (buy_record.order.volume() >= -sell_record.order.volume())
         {
             volume = -sell_volume;
@@ -292,6 +400,7 @@ void self_trader_t::match_trade(std::vector<uint64_t>& buy_lids, std::vector<uin
             volume = buy_volume;
             ++bit;
         }
+
         buy_record.order.set_volume(buy_volume - volume);
         sell_record.order.set_volume(sell_volume + volume);
         trade_no_lock(buy_record, volume, mid_price);

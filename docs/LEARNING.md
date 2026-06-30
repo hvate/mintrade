@@ -211,7 +211,7 @@
 | 2 | `bash scripts/run-ploutus.sh python2 src/examples/python/replay.py` | 确认录播可读（Phase 3 复习） |
 | 3 | `bash scripts/run-ploutus.sh python2 src/examples/python/test_trade_server_replay.py` | 回放 + `Strategy` 骨架 + 示例 conf |
 | 4 | Python REPL：`from ploutus import backtest, mkt` | 确认 `backtest` 子模块可 import（需已构建 `libc_mod.so`） |
-| 5 | `cd build-ut/ploutus && ./ut "[bridge]"` 或 `ctest … -R ploutus_ut` | C++：[`bridge_regression_smoke_test.cpp`](../tests/bridge/bridge_regression_smoke_test.cpp)（4 例）；全量约 50 例见 [tests/README.md](../tests/README.md) |
+| 5 | `cd build-ut/ploutus && ./ut "[bridge]"` 或 `ctest … -R ploutus_ut` | C++：[`tests/bridge/`](../tests/bridge/)（**14** 例：smoke/feed/v3/aggregate）；全量约 **~60** 例见 [tests/README.md](../tests/README.md) |
 
 `trade_server.py` / `trade_server_v2.py` 走 **Trade Server + Signal Server + Strategy** 实盘/仿真服务链；bridge 走 **录播文件 + td_sim** 统计链，二者不要混为同一 API。
 
@@ -243,8 +243,8 @@
 
 **目标**：改代码时有测试抓手；加柜台知道改哪里。
 
-1. 贡献流程：[CONTRIBUTING.md](CONTRIBUTING.md)；**单测权威说明**：[tests/README.md](../tests/README.md)（`build-ut`、约 **50** 例 `ploutus_ut`、Catch2 标签、regression/bridge/trade_server 专节、CI 对齐）。
-2. 单测（Catch2 v1.x，独立 `build-ut/` 与 CI 一致；默认约 **50** 个 `TEST_CASE`，不含 `[hide]` 性能用例）：
+1. 贡献流程：[CONTRIBUTING.md](CONTRIBUTING.md)；**单测权威说明**：[tests/README.md](../tests/README.md)（`build-ut`、约 **~60** 例 `ploutus_ut`、Catch2 标签、regression/bridge/trade_server 专节、CI 对齐）。
+2. 单测（Catch2 v1.x，独立 `build-ut/` 与 CI 一致；默认约 **~60** 个 `TEST_CASE`，不含 `[hide]` 性能用例）：
    ```bash
    bash thirdparty/fetch-vendor.sh --catch-only
    rm -rf build-ut && mkdir -p build-ut && cd build-ut
@@ -255,15 +255,18 @@
    ```
 3. 按标签局部调试（在 `build-ut/ploutus/` 下）：
    ```bash
-   ./ut "[regression]"           # 8：strategy（4）+ bridge（4）
-   ./ut "[bridge]"               # 4
+   ./ut "[regression]"           # 20：strategy（11）+ bridge（9）
+   ./ut "[bridge]"               # 14
+   ./ut "[bridge][regression][feed]"   # bridge feed 5 例
+   ./ut "[bridge][regressionv3]"       # regressionv3 2 例
+   ./ut "[bridge][aggregate]"          # bridge_t 聚合 3 例
    ./ut "[trade_server]"         # 5：trade/trade_server_test.cpp
    ./ut "[regression][risk]"     # Trade Server 零 max_size 拒单（见 CONFIG risk.conf）
    ```
 4. 共享 fixture：`config_fake.h`（`init_conf()` / **`init_conf_zero_risk()`**）、[`strategy/regression_fixture.h`](../tests/strategy/regression_fixture.h)（假 Signal Server、录播 tick 填充）；行为对照 [TRADE_SERVER.md](TRADE_SERVER.md)、[BACKTEST.md](BACKTEST.md) §13。
 5. 现有测试样例（按子目录，勿在 `tests/` 根目录找 `*_test.cpp`）：
    - `tests/time/`、`core/`、`trade/`（含 **`trade_server_test.cpp`**）、`md/`、`signal/`
-   - `tests/strategy/`（**`regression_smoke_test.cpp`** + `order_handler` 等）、`bridge/bridge_regression_smoke_test.cpp`
+   - `tests/strategy/`（**`regression_smoke_test.cpp`** + `order_handler` 等）、`tests/bridge/`（smoke/feed/v3/aggregate 共 **14** 例）
    - `tests/utils/*_parser_test.cpp`、`middleware/amqp/*`、`middleware/zmq/*`（中间件目标启用时）
 6. **新增适配器**：[ADAPTERS.md](ADAPTERS.md) + `src/adapters/<vendor>/` + `cmake/PloutusAdapter.cmake` + `PLOUTUS_BUILD_*`；SDK 放置 [VENDOR_SDK.md](VENDOR_SDK.md)，升级 [ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md)。
 7. **录播 CI 冒烟**（非 ut）：[CI_REPLAY.md](CI_REPLAY.md)（`generate_replay_sample` → `MdReplayer`）。
@@ -315,7 +318,7 @@
 
 ## 6. 下一步（对照 TODO.md）
 
-**文档与测试基线已齐**（2026-06 审计后）：[CONFIG.md](CONFIG.md)、[PROTOBUF.md](PROTOBUF.md)、[ADAPTERS.md](ADAPTERS.md)、[TRADE_SERVER.md](TRADE_SERVER.md)、[VENDOR_SDK.md](VENDOR_SDK.md)（含 query_t）、[CI_REPLAY.md](CI_REPLAY.md)、[BACKTEST.md](BACKTEST.md)、[TROUBLESHOOTING.md](TROUBLESHOOTING.md)、[scripts/README.md](../scripts/README.md)、[tests/README.md](../tests/README.md)；单测默认约 **50** 例（`ploutus_ut`），含 regression（8）/ bridge（4）/ trade_server（5）基线。
+**文档与测试基线已齐**（2026-06 审计后）：[CONFIG.md](CONFIG.md)、[PROTOBUF.md](PROTOBUF.md)、[ADAPTERS.md](ADAPTERS.md)、[TRADE_SERVER.md](TRADE_SERVER.md)、[VENDOR_SDK.md](VENDOR_SDK.md)（含 query_t）、[CI_REPLAY.md](CI_REPLAY.md)、[BACKTEST.md](BACKTEST.md)、[TROUBLESHOOTING.md](TROUBLESHOOTING.md)、[scripts/README.md](../scripts/README.md)、[tests/README.md](../tests/README.md)；单测默认约 **~60** 例（`ploutus_ut`），含 regression（**20**）/ bridge（**14**）/ trade_server（5）基线。
 
 **仍开放的进阶练手**（[TODO.md](../TODO.md) §短期可做）：
 

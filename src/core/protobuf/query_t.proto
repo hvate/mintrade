@@ -9,17 +9,17 @@ package ploutus.protobuf;
 
 message query_order_t 
 {
-  enum type_t 
-  {
-    DEPTH = 0;
-    INSTR = 1;
-    COMMISS = 2;
-    POSITION = 3;
-    PLACEORDER = 4;
-    CUSTOMERCAPITAL = 5;
-  }
-  required string contract = 1;
-  required type_t kind = 2;
+    enum type_t 
+    {
+        DEPTH = 0;
+        INSTR = 1;
+        COMMISS = 2;
+        POSITION = 3;
+        PLACEORDER = 4;
+        CUSTOMERCAPITAL = 5;
+    }
+    required string contract = 1;
+    required type_t kind = 2;
 }
 
 message query_depth_result
@@ -61,75 +61,75 @@ message query_instrument_result
 
 message query_commission_result 
 {
-   required string contract = 1;
-   required bool succeed = 2;
-   optional double CloseRatioByMoney = 3;
-   optional double CloseRatioByVolume = 4;
-   optional double CloseTodayRatioByMoney = 5;
-   optional double CloseTodayRatioByVolume = 6;
-   optional double openRatioByMoney = 7;
-   optional double OpenRatioByVolume = 8;
+    required string contract = 1;
+    required bool succeed = 2;
+    optional double CloseRatioByMoney = 3;
+    optional double CloseRatioByVolume = 4;
+    optional double CloseTodayRatioByMoney = 5;
+    optional double CloseTodayRatioByVolume = 6;
+    optional double openRatioByMoney = 7;
+    optional double OpenRatioByVolume = 8;
 }
 
 message query_position_t
 {
-  message info_t
-  {
-    optional string contract = 1;
-    optional sfixed64 YdPosition = 2;
-    optional double PositionCost = 3;
-    optional double OpenCost = 4;
-    optional sfixed64 TodayPosition = 5;
-    optional sfixed64 Position = 6;
-    optional sfixed64 OpenVolume = 7;
-    optional sfixed64 CloseVolume = 8;
-    optional double OpenAmount = 9;
-    optional double CloseAmount = 10;
-    optional double CloseProfit = 11;
-    optional double PositionProfit = 12;
-    optional double CloseProfitByTrade = 13;
-    optional double CloseProfitByDate = 14;
-    optional double MarginRateByMoney = 15;
-    optional double MarginRateByVolume = 16;
-    optional double UseMargin = 17;
-    optional double FrozonCapital = 18;
-    optional double FrozonMargin = 19;
-    optional double FrozonCommission = 20;
-    optional double SettlementPrice = 21;
-  }
-  repeated info_t info = 1;
-  optional bool succeed = 2;
+    message info_t
+    {
+        optional string contract = 1;
+        optional sfixed64 YdPosition = 2;
+        optional double PositionCost = 3;
+        optional double OpenCost = 4;
+        optional sfixed64 TodayPosition = 5;
+        optional sfixed64 Position = 6;
+        optional sfixed64 OpenVolume = 7;
+        optional sfixed64 CloseVolume = 8;
+        optional double OpenAmount = 9;
+        optional double CloseAmount = 10;
+        optional double CloseProfit = 11;
+        optional double PositionProfit = 12;
+        optional double CloseProfitByTrade = 13;
+        optional double CloseProfitByDate = 14;
+        optional double MarginRateByMoney = 15;
+        optional double MarginRateByVolume = 16;
+        optional double UseMargin = 17;
+        optional double FrozonCapital = 18;
+        optional double FrozonMargin = 19;
+        optional double FrozonCommission = 20;
+        optional double SettlementPrice = 21;
+    }
+    repeated info_t info = 1;
+    optional bool succeed = 2;
 }
 
 message query_placeorder_t
 {
-  message info_t
-  {
-    optional fixed64 local_id = 1;
-    required string contract = 2;
-    required string exchange_id = 3 [default = ''];
-    optional double target_px = 4;
-    optional sfixed64 target_vo = 5;
-    optional sfixed64 remain_volume = 6;
-    optional sfixed64 filled_volume = 7;
-    optional sfixed64 cancel_volume = 8;
-    optional double avg_filled_px = 9;
-    optional bool done = 10 [default = false];
-  }
-  repeated info_t info = 1;
+    message info_t
+    {
+        optional fixed64 local_id = 1;
+        required string contract = 2;
+        required string exchange_id = 3 [default = ''];
+        optional double target_px = 4;
+        optional sfixed64 target_vo = 5;
+        optional sfixed64 remain_volume = 6;
+        optional sfixed64 filled_volume = 7;
+        optional sfixed64 cancel_volume = 8;
+        optional double avg_filled_px = 9;
+        optional bool done = 10 [default = false];
+    }
+    repeated info_t info = 1;
 }
 
 message query_customercapital_t 
 {
-  message info_t
-  {
-    optional double availableCapital = 1;
-    optional double frozonCapital = 2;
-    optional double frozonMargin = 3;
-    optional double frozonCommission = 4;
-    optional double marketValue = 5;
-  }
-  repeated info_t info = 1;
-  optional bool succeed = 2;
+    message info_t
+    {
+        optional double availableCapital = 1;
+        optional double frozonCapital = 2;
+        optional double frozonMargin = 3;
+        optional double frozonCommission = 4;
+        optional double marketValue = 5;
+    }
+    repeated info_t info = 1;
+    optional bool succeed = 2;
 }
 

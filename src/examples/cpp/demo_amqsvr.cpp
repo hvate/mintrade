@@ -20,19 +20,18 @@ using ploutus::exchange::md_replayer_t;
 
 namespace
 {
-
-std::vector<boost::filesystem::path> replay_files(const std::string & tick_file, int passes)
-{
-    const int n = passes > 0 ? passes : 10000;
-    std::vector<boost::filesystem::path> files;
-    files.reserve(static_cast<size_t>(n));
-    const boost::filesystem::path path(tick_file);
-    for (int i = 0; i < n; ++i)
+    std::vector<boost::filesystem::path> replay_files(const std::string & tick_file, int passes)
     {
-        files.push_back(path);
+        const int n = passes > 0 ? passes : 10000;
+        std::vector<boost::filesystem::path> files;
+        files.reserve(static_cast<size_t>(n));
+        const boost::filesystem::path path(tick_file);
+        for (int i = 0; i < n; ++i)
+        {
+            files.push_back(path);
+        }
+        return files;
     }
-    return files;
-}
 
 } // namespace
 

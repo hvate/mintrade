@@ -7,7 +7,6 @@
  * Trade Server 链末端装饰器：pre_place_order 将策略 shared_ptr 登记到 strategies_[local_id]，
  * post_on_result 按 id 查找并 recv 回报。单 Ts 进程承载多 regression 实例。
  */
-
 #ifndef __PLOUTUS_OMS_STRATEGY_MANAGER_T__
 #define __PLOUTUS_OMS_STRATEGY_MANAGER_T__
 
@@ -36,8 +35,11 @@ namespace ploutus
                 /** 工厂：包装内层 order_handler 链末端，负责 ORD_STS 路由。 */
                 static std::shared_ptr<strategy_manager_t> new_strategy_manager(const std::shared_ptr<order_handler_i>& handler);
 
-                /** 显式登记 local_id → strategy（place_order 路径也会自动 add）。 */
+                /** 显式登记 local_id → strategy（Ts 在 place_order 通过后 add）。 */
                 void add(const uint64_t id, const std::shared_ptr<i::receptor_i>& strategy);
+
+                /** 单测：strategies_ 是否仍登记该 local_id。 */
+                bool has_receptor_for_test(const uint64_t id);
 
             private:
                 /** 终态回报后从 strategies_ 移除，避免 id 泄漏。 */

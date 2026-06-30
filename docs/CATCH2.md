@@ -143,7 +143,7 @@ TEST_CASE("parser edge cases", "[parser]")
 | `md/` | 行情 fake 与适配 | `md_test.cpp` |
 | `signal/` | Signal Server、BV 因子 | `ss_test.cpp` |
 | `strategy/` | 策略执行、regression 冒烟 | `regression_smoke_test.cpp` |
-| `bridge/` | 回测 bridge 包装 | `bridge_regression_smoke_test.cpp` |
+| `bridge/` | 回测 bridge 包装 | `bridge_regression_smoke_test.cpp` 等 4 个源文件（**14** 例） |
 | `utils/` | JSON 配置解析 | `symbol_parser_test.cpp` |
 | `middleware/` | ZMQ/AMQP（条件编入） | `zmq/msg_t_test.cpp` |
 | `adapters/` | CTP/REM tick 映射（条件编入） | `ctp_md_mapping_test.cpp` |
@@ -244,7 +244,7 @@ cd build-ut/ploutus && ./ut "[my_module]"
 | 2 | [`tests/utils/symbol_parser_test.cpp`](../tests/utils/symbol_parser_test.cpp) | 解析器、多 `SECTION`、配置字符串 |
 | 3 | [`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp) | `config_fake` + 内联 `recording_td_t` + 标签 `[trade_server]` |
 | 4 | [`tests/strategy/regression_smoke_test.cpp`](../tests/strategy/regression_smoke_test.cpp) | `regression_fixture`、驱动 tick、`fake_td_t::dequeue` |
-| 5 | [`tests/bridge/bridge_regression_smoke_test.cpp`](../tests/bridge/bridge_regression_smoke_test.cpp) | bridge 与 strategy 两套 `regression_t` 的区别 |
+| 5 | [`tests/bridge/`](../tests/bridge/) | bridge 与 strategy 两套 `regression_t` 的区别（**14** 例） |
 | 6 | [`tests/strategy/delay_test_smoke_test.cpp`](../tests/strategy/delay_test_smoke_test.cpp) | 自定义 `sender_i` fake、IOC 订单断言 |
 
 **两套 regression 勿混淆**：

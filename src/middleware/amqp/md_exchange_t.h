@@ -16,7 +16,6 @@
  * Python/C++ 入口：mkt.cpp::new_amq_md、demo_amqmd.cpp。
  * 对比 zmq::md_exchange_t：AMQP 以合约名作 routing key，不拆 L2 子类型后缀。
  */
-
 #ifndef __AMQP_MD_EXCHANGE_T__
 #define __AMQP_MD_EXCHANGE_T__
 

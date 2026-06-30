@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * container_monitor — 本头文件类型与接口声明。
  */
 #ifndef __PLOUTUS_UTILS_CONTAINER_MONITOR_T__
 #define __PLOUTUS_UTILS_CONTAINER_MONITOR_T__
@@ -39,8 +41,10 @@ namespace ploutus
                         {
                             notfull_c_.wait(lock);
                         }
+
                         container_.push_front(v);
                     }
+
                     notempty_c_.notify_one();
                 }
 
@@ -53,9 +57,11 @@ namespace ploutus
                         {
                             notempty_c_.wait(lock);
                         }
+
                         v = container_.front();
                         container_.pop_front();
                     }
+
                     notfull_c_.notify_one();
                     return v;
                 }

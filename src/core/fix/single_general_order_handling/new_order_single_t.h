@@ -4,7 +4,6 @@
  *
  * FIX NewOrderSingle (MsgType=D) field accessors used by pricer/broker_t.
  */
-
 #ifndef __PLOUTUS_FIX_SINGLE_GENERAL_ORDER_HANDLING_NEW_ORDER_SINGLE_T__
 #define __PLOUTUS_FIX_SINGLE_GENERAL_ORDER_HANDLING_NEW_ORDER_SINGLE_T__
 

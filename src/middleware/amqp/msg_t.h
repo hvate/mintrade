@@ -13,7 +13,6 @@
  *
  * 详见 channel_t.h、tests/middleware/amqp/msg_t_test.cpp。
  */
-
 #ifndef __AMQP_MSG_T__
 #define __AMQP_MSG_T__
 

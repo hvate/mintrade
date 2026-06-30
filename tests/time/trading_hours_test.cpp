@@ -1,6 +1,5 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::time::trading_hours_t.
  */
 
 #include <ploutus/time/trading_hours_t.h>
@@ -17,7 +16,8 @@ namespace
     {
         return calendar_time_t(ts).nano_since_epoch();
     }
-}
+
+} // namespace
 
 TEST_CASE("trading_hours day/night session classification", "[trading_hours]")
 {

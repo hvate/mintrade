@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * utils — 本头文件类型与接口声明。
  */
-
 #ifndef __PLOUTUS_PROTOBUF_UTILS__
 #define __PLOUTUS_PROTOBUF_UTILS__
 

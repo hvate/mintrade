@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * timer_abs_tag — 本头文件类型与接口声明。
  */
-
 #ifndef __PLOUTUS_OS_TIMER_T__
 #define __PLOUTUS_OS_TIMER_T__
 

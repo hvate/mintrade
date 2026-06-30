@@ -1,14 +1,13 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::time::clock_range_t.
  */
 
 #include <ploutus/time/clock_range_t.h>
 #include <ploutus/time/calendar_time_t.h>
 
-#include <numeric>
-#include <iostream>
 #include <catch.hpp>
+#include <iostream>
+#include <numeric>
 
 using namespace ploutus::time;
 
@@ -30,11 +29,12 @@ namespace
             perf[i] = cur - last;
             last = cur;
         }
+
         max = *std::max_element(perf.begin(), perf.end());
         avg = std::accumulate(perf.begin(), perf.end(), 0.0) / perf.size();
     }
-}
 
+} // namespace
 
 TEST_CASE("clock_range_test", "[clock_range_t]")
 {

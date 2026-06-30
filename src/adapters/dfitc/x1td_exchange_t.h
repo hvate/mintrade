@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * x1td_exchange_t — dfitc 交易 adapter，报单/撤单/查询转发至柜台。
  */
-
 #ifndef __DFITC_X1TD_EXCHANGE_T__
 #define __DFITC_X1TD_EXCHANGE_T__
 

@@ -99,69 +99,73 @@ namespace
     class md_spi_t;
     class md_api_t
     {
-       public:
-          md_api_t(const std::string & exchange, uint8_t clientid)
-             : exchange_(exchange == "sh" ? XTP_EXCHANGE_SH : XTP_EXCHANGE_SZ),
-               phost_(QuoteApi::CreateQuoteApi(clientid, ".", XTP_LOG_LEVEL_ERROR))
-          {
-          }
-          ~md_api_t()
-          {
-              phost_->Logout();
-              phost_->Release();
-          }
-          int SubscribeMarketData(char *ppInstrumentID[], int nCount)
-          {
-             return phost_->SubscribeMarketData(ppInstrumentID, nCount, exchange_);
-          }
-
-          int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
-          {
-             return phost_->UnSubscribeMarketData(ppInstrumentID, nCount, exchange_);
-          }
-
-          void Release()
-          {
-             delete this;
-          }
-
-          void Init();
-          void RegisterFront(char *pszFrontAddress)
-          {
-              ip_ = pszFrontAddress;
-              if (ip_.substr(0, 6) == "tcp://")
+           public:
+              md_api_t(const std::string & exchange, uint8_t clientid)
+                 : exchange_(exchange == "sh" ? XTP_EXCHANGE_SH : XTP_EXCHANGE_SZ),
+                   phost_(QuoteApi::CreateQuoteApi(clientid, ".", XTP_LOG_LEVEL_ERROR))
               {
-                  ip_ = ip_.substr(6);
               }
-              port_ = 6001;
-              auto pos = ip_.find(':');
-              if (pos != std::string::npos)
+
+              ~md_api_t()
               {
-                  port_ = stoi(ip_.substr(pos + 1));
+                  phost_->Logout();
+                  phost_->Release();
               }
-              ip_ = ip_.substr(0, pos);
-          }
 
-          void RegisterSpi(QuoteSpi *pSpi)
-          {
-              spi_ = pSpi;
-              phost_->RegisterSpi(pSpi);
-          }
-          int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID);
+              int SubscribeMarketData(char *ppInstrumentID[], int nCount)
+              {
+                 return phost_->SubscribeMarketData(ppInstrumentID, nCount, exchange_);
+              }
 
-    private:
-        XTP_EXCHANGE_TYPE exchange_;
-        QuoteApi * phost_;
-        QuoteSpi * spi_;
-        std::string ip_;
-        int port_;
+              int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+              {
+                 return phost_->UnSubscribeMarketData(ppInstrumentID, nCount, exchange_);
+              }
+
+              void Release()
+              {
+                 delete this;
+              }
+
+              void Init();
+              void RegisterFront(char *pszFrontAddress)
+              {
+                  ip_ = pszFrontAddress;
+                  if (ip_.substr(0, 6) == "tcp://")
+                  {
+                      ip_ = ip_.substr(6);
+                  }
+                  port_ = 6001;
+                  auto pos = ip_.find(':');
+                  if (pos != std::string::npos)
+                  {
+                      port_ = stoi(ip_.substr(pos + 1));
+                  }
+
+                  ip_ = ip_.substr(0, pos);
+              }
+
+              void RegisterSpi(QuoteSpi *pSpi)
+              {
+                  spi_ = pSpi;
+                  phost_->RegisterSpi(pSpi);
+              }
+
+              int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID);
+
+        private:
+            XTP_EXCHANGE_TYPE exchange_;
+            QuoteApi * phost_;
+            QuoteSpi * spi_;
+            std::string ip_;
+            int port_;
     };
 
     struct loginrsp_field_t
     {
     };
 
-    class md_spi_t: public QuoteSpi
+    class md_spi_t : public QuoteSpi
     {
         public:
             virtual void OnRspSubMarketData(XTPST *pSpecificInstrument, XTPRI *pRspInfo, int nRequestID, bool bIsLast) = 0;
@@ -175,6 +179,7 @@ namespace
                 {
                     error_info = &noError;
                 }
+
                 OnRspSubMarketData(ticker, error_info, 0, is_last);
             };
 
@@ -199,17 +204,17 @@ namespace
         return result;
     }
     typedef md_exchange_imp_t<md_api_t, md_spi_t, login_field_t, loginrsp_field_t, XTPST, XTPMD, XTPRI, to_market_data_t<XTPMD>> _imp_t;
-}
+} // namespace
 
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
-public:
-	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& threads)
-        : _imp_t(ip, broker, user, password, threads, std::vector<uint32_t>{}, std::vector<uint32_t>{}, [broker, exchange]() { return new md_api_t(exchange, stoi(broker)); })
-	{
-	}
+    public:
+    	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& threads)
+            : _imp_t(ip, broker, user, password, threads, std::vector<uint32_t>{}, std::vector<uint32_t>{}, [broker, exchange]() { return new md_api_t(exchange, stoi(broker)); })
+    	{
+    	}
 
-    using _imp_t::send;
+        using _imp_t::send;
 };
 
 void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)

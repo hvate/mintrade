@@ -23,47 +23,46 @@ using ploutus::protobuf::signal_t;
 
 namespace
 {
+    uint64_t session_exchange_ns(int hour, int minute, int second = 0)
+    {
+        return static_cast<uint64_t>(hour * 3600 + minute * 60 + second) * 1000000000ULL;
+    }
 
-uint64_t session_exchange_ns(int hour, int minute, int second = 0)
-{
-    return static_cast<uint64_t>(hour * 3600 + minute * 60 + second) * 1000000000ULL;
-}
+    void feed_pb_md(regression_t & bridge,
+                    const std::string & contract,
+                    double bid,
+                    double ask,
+                    uint64_t exchange_ns)
+    {
+        market_data_t md;
+        md.set_contract(contract);
+        md.mutable_timestamps()->set_exchange(exchange_ns);
+        md.mutable_timestamps()->set_dataserver(exchange_ns + 1000000ULL);
+        md.set_lastprice((bid + ask) * 0.5);
+        md.set_volume(10);
+        md.set_max_price(ask + 500.0);
+        md.set_min_price(bid - 500.0);
+        auto * b = md.add_bid();
+        b->set_price(bid);
+        b->set_volume(10);
+        auto * a = md.add_ask();
+        a->set_price(ask);
+        a->set_volume(10);
+        bridge.feed(msg_t::PUB_MKT, md.SerializeAsString());
+    }
 
-void feed_pb_md(regression_t & bridge,
-                const std::string & contract,
-                double bid,
-                double ask,
-                uint64_t exchange_ns)
-{
-    market_data_t md;
-    md.set_contract(contract);
-    md.mutable_timestamps()->set_exchange(exchange_ns);
-    md.mutable_timestamps()->set_dataserver(exchange_ns + 1000000ULL);
-    md.set_lastprice((bid + ask) * 0.5);
-    md.set_volume(10);
-    md.set_max_price(ask + 500.0);
-    md.set_min_price(bid - 500.0);
-    auto * b = md.add_bid();
-    b->set_price(bid);
-    b->set_volume(10);
-    auto * a = md.add_ask();
-    a->set_price(ask);
-    a->set_volume(10);
-    bridge.feed(msg_t::PUB_MKT, md.SerializeAsString());
-}
-
-void feed_pb_sig(regression_t & bridge,
-                 const std::string & name,
-                 double value,
-                 uint64_t time)
-{
-    signal_t sig;
-    sig.set_name(name);
-    sig.set_value(value);
-    sig.set_time(time);
-    sig.set_is_ready(true);
-    bridge.feed(msg_t::PUB_SIG, sig.SerializeAsString());
-}
+    void feed_pb_sig(regression_t & bridge,
+                     const std::string & name,
+                     double value,
+                     uint64_t time)
+    {
+        signal_t sig;
+        sig.set_name(name);
+        sig.set_value(value);
+        sig.set_time(time);
+        sig.set_is_ready(true);
+        bridge.feed(msg_t::PUB_SIG, sig.SerializeAsString());
+    }
 
 } // namespace
 

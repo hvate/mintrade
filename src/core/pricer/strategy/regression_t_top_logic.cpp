@@ -55,6 +55,7 @@ void regression_t::top_md_logic()
                 losswin_handler_->stop_order(id);
             }
         }
+
         PLOUTUS_LOGW("{} STOPPED", LOG_);
         stat_.trading_status = regression_stat_t::STOPPED;
         return;
@@ -85,6 +86,7 @@ void regression_t::top_md_logic()
             param.px_stime = (md_->bid[0].price + md_->ask[0].price)/2;
             PLOUTUS_LOGD("{} [initialized_px_stime] md_time {} px {}", LOG_, nano_to_string(md_time), param.px_stime);
         }
+
         if (!std::isnan(cmpl_signal.signal_value))
         {
             PLOUTUS_LOGD("{} [debug_signal] signal_time {} md_time {} signal_val {} raw_val {} mid_px {} ", LOG_, nano_to_string(cmpl_signal.lastupdate), nano_to_string(cmpl_signal.md_time), cmpl_signal.signal_value, cmpl_signal.raw_value, cmpl_signal.mid_px);
@@ -166,6 +168,7 @@ void regression_t::top_sum_logic()
     {
         target_qty = -stat_.size;
     }
+
     PLOUTUS_LOGW("{} [TOP_sum_logic] {} exch_time {} bid {}@{} ask {}@{} {} SIGNAL", LOG_, symbol_.contract, nano_to_string(exch_time_), bid_qty, bid, ask_qty, ask, (target_qty == 0 ? "NO" : (target_qty > 0) ? "LONG" : "SHORT"));
 
     if (target_qty != 0)

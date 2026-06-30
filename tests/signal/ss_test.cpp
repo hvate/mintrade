@@ -1,6 +1,5 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for signal server.
  */
 
 #include "config_fake.h"
@@ -10,6 +9,8 @@
 #include "signal/signal_t.h"
 #include "signal/market_data_t.h"
 #include <thread>
+
+#include <catch.hpp>
 
 using namespace ploutus::i;
 using namespace ploutus::protobuf;
@@ -23,7 +24,7 @@ using md_t = ploutus::signal::market_data_t;
 
 namespace
 {
-    class fake_receiver_t: public receptor_i
+    class fake_receiver_t : public receptor_i
     {
         public:
             virtual void recv(const msg_t & msg) override final
@@ -38,6 +39,7 @@ namespace
                     {
                         return;
                     }
+
                     data = *static_cast<const market_data_t *>(msg.buf);
                 }
                 else if (msg.type == msg_t::ACK_SIG)
@@ -65,6 +67,7 @@ namespace
                 is_recv = true;
                 return;
             }
+
             const subscription_result_t & get_result()
             {
                 return result;
@@ -74,10 +77,12 @@ namespace
             {
                 return signal_storage_;
             }
+
             const market_data_t & get_data()
             {
                 return data;
             }
+
             bool wait_recv(uint32_t timeout)
             {
                 uint32_t time = 0;
@@ -92,6 +97,7 @@ namespace
                 }
                 return is_recv;
             }
+
             void clear_recv()
             {
                 is_recv = false;
@@ -116,13 +122,14 @@ namespace
             const ss_t * signal_ptr_ = nullptr;
             std::atomic<bool> is_recv;
     };
-    class fake_receiver2_t: public receptor_i
+    class fake_receiver2_t : public receptor_i
     {
         public:
             fake_receiver2_t(shared_ptr<fake_receiver_t> rcv):
                 rcv_(rcv)
             {
             }
+
             virtual void recv(const msg_t & msg) override final
             {
                 if (msg.type == msg_t::ACK_MKT)
@@ -167,7 +174,8 @@ namespace
             shared_ptr<fake_receiver_t> rcv_;
             const md_t * md;
     };
-}
+
+} // namespace
 
 static void validate(const market_data_t & d1, const market_data_t & d2)
 {
@@ -216,7 +224,6 @@ static market_data_t _init_data()
 TEST_CASE("ss", "[ss]")
 {
     config_t::init_conf();
-    
     using fake_md_t = fake::md_exchange_t;
     auto md = shared_ptr<fake_md_t>(new fake_md_t);
     auto ss = signal_server_t::new_signal_server(md);
@@ -270,6 +277,7 @@ TEST_CASE("ss", "[ss]")
         REQUIRE(!rc2->wait_recv(1));
         REQUIRE(!rc->wait_recv(1));
     }
+
     SECTION("test sub/uns signals")
     {
         auto rc1 = shared_ptr<fake_receiver_t>(new fake_receiver_t);

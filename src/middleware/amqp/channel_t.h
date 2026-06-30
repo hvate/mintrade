@@ -15,7 +15,6 @@
  *
  * 内置 exchange 常量：AMQ_DIRECT（控制面）、AMQ_TOPIC（行情面）。
  */
-
 #ifndef __AMQP_CHANNEL_T__
 #define __AMQP_CHANNEL_T__
 

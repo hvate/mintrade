@@ -88,6 +88,7 @@ void model_dumper_t::run()
                 subscribed[signal.first] = true;
             }
         }
+
         PLOUTUS_LOGI("subscribe symbol {} ", symbol);
 
         if (subscribed.find(symbol)==subscribed.end())
@@ -95,8 +96,10 @@ void model_dumper_t::run()
             subscribe_symbol(symbol, shared_from_this());
             subscribed[symbol] = true;
         }
+
         PLOUTUS_LOGW("model {} has {} signals symbol {} contract {} ticksize {}", model, signals.size(), symbol, model2contract_[model], model2ticksize_[model]);
     }
+
     PLOUTUS_LOGW("model dumper find {} models and subscribed {} signals and symbols", models.size(), subscribed.size());
 }
 
@@ -175,10 +178,12 @@ void model_dumper_t::update_signals(const std::string& model)
             last = signals_[it]->time;
             updated_signals = "";
         }
+
         if (signals_[it]->time == last)
         {
             updated_signals += (updated_signals==""?"":", ") + signals_[it]->name + ": " + std::to_string(double(signals_[it]->value));
         }
+
         val += coeff[signals_[it]->name] * double(signals_[it]->value);
         all_signals += (all_signals == "" ? "" : ", ") + signals_[it]->name + ": " + std::to_string(coeff[signals_[it]->name]*double(signals_[it]->value));
     }
@@ -255,6 +260,7 @@ void model_dumper_t::update_md(const std::string& model)
         PLOUTUS_LOGD("[mkt_data] copy_signal here");
         copy_signal(last_signals_[model], cmpl_signals_[model]);
     }
+
     PLOUTUS_LOGD("[mkt_data] write signals here");
     signal_update_t update;
     update.set_model(model);
@@ -272,5 +278,4 @@ void model_dumper_t::update_md(const std::string& model)
                       update.lastprice());
     storage_->append(update);
 }
-
 

@@ -7,7 +7,6 @@
  * 装饰 order_handler_i：pre_place_order 拒单或改写 direction（BUY/SELL/SHORT/COVER）；
  * on_position/on_capital 同步柜台持仓与资金。config 来自 trade_server 配置段。
  */
-
 #ifndef __PLOUTUS_OMS_POSITION_MANAGE_T__
 #define __PLOUTUS_OMS_POSITION_MANAGE_T__
 
@@ -52,7 +51,7 @@ namespace ploutus
                 /** 从配置文件重载 config_t。 */
                 void reload_config();
 
-                /** 触发 QUE_POS 并重置 positions_。 */
+                /** 从 risk.conf 重载 positions_（赋值，conf 为准）。 */
                 void reload_position();
 
                 /** 手动调整 remain_margin（测试/对账）。 */
@@ -75,7 +74,7 @@ namespace ploutus
                 virtual void pre_on_result(protobuf::order_result_t& result) override;
                 virtual void post_on_result(protobuf::order_result_t& result) override;
 
-                /** POS_STS 同步柜台持仓至 positions_。 */
+                /** POS_STS 同步柜台持仓至 positions_；conf 已灌仓时跳过（conf 为准）。 */
                 virtual void on_position(const protobuf::query_position_t& pos) override;
 
                 /** CUSCAP_STS 更新 remain_margin。 */
@@ -101,8 +100,9 @@ namespace ploutus
                 {
                     public:
                         position_t()
-                         : bought_yesterday{0}, shorten_yesterday{0}, bought{0}, shorten{0}, buying{0}, shorting{0}, selling_yesterday{0}, 
-                           covering_yesterday{0}, selling{0}, covering{0}, max_pos{0}, margin_cost{0}, margin_price{0}, already_open{false}
+                         : bought_yesterday{0}, shorten_yesterday{0}, bought{0}, shorten{0}, 
+                           buying{0}, shorting{0}, selling_yesterday{0}, covering_yesterday{0}, 
+                           selling{0}, covering{0}, max_pos{0}, margin_cost{0}, margin_price{0}, already_open{false}
                         {
                         }
 
@@ -127,7 +127,9 @@ namespace ploutus
                 std::mutex mutex_;
                 config_t config_;                              // reload_config 从 trade_server 配置段加载
                 bool allow_close_today_;                       // true 允许平今；false 强制平昨
-                std::map<std::string, position_t> positions_;  // 合约 → 持仓账本；POS_STS 与回报同步
+                bool positions_from_conf_{false};              // risk.conf 已灌仓时 POS_STS 不再 +=
+                bool capital_from_conf_{false};                // total_margin>0 时 CUSCAP_STS 不再覆盖
+                std::map<std::string, position_t> positions_;  // 合约 → 持仓账本；conf 与回报同步
         };
     }
 }

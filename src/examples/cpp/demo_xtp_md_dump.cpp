@@ -24,46 +24,48 @@ using ploutus::protobuf::db_t;
 
 namespace
 {
+    struct xtp_md_config_t
+    {
+        std::string ip;
+        std::string broker;
+        std::string user;
+        std::string password;
+        std::string location;
+    };
 
-struct xtp_md_config_t
-{
-    std::string ip;
-    std::string broker;
-    std::string user;
-    std::string password;
-    std::string location;
-};
+    inline bool load_xtp_md_config(xtp_md_config_t & cfg, std::string & err)
+    {
+        cfg.ip = getenv_or("PLOUTUS_XTP_MD_IP", "");
+        cfg.broker = getenv_or("PLOUTUS_XTP_MD_BROKER", "");
+        cfg.user = getenv_or("PLOUTUS_XTP_MD_USER", "");
+        cfg.password = getenv_or("PLOUTUS_XTP_MD_PASSWORD", "");
+        cfg.location = getenv_or("PLOUTUS_XTP_MD_LOCATION", "sh");
 
-inline bool load_xtp_md_config(xtp_md_config_t & cfg, std::string & err)
-{
-    cfg.ip = getenv_or("PLOUTUS_XTP_MD_IP", "");
-    cfg.broker = getenv_or("PLOUTUS_XTP_MD_BROKER", "");
-    cfg.user = getenv_or("PLOUTUS_XTP_MD_USER", "");
-    cfg.password = getenv_or("PLOUTUS_XTP_MD_PASSWORD", "");
-    cfg.location = getenv_or("PLOUTUS_XTP_MD_LOCATION", "sh");
+        if (cfg.ip.empty())
+        {
+            err = "PLOUTUS_XTP_MD_IP is required (e.g. tcp://host:port)";
+            return false;
+        }
 
-    if (cfg.ip.empty())
-    {
-        err = "PLOUTUS_XTP_MD_IP is required (e.g. tcp://host:port)";
-        return false;
+        if (cfg.broker.empty())
+        {
+            err = "PLOUTUS_XTP_MD_BROKER is required (XTP client id)";
+            return false;
+        }
+
+        if (cfg.user.empty() || cfg.password.empty())
+        {
+            err = "PLOUTUS_XTP_MD_USER and PLOUTUS_XTP_MD_PASSWORD are required";
+            return false;
+        }
+
+        if (cfg.location != "sh" && cfg.location != "sz")
+        {
+            err = "PLOUTUS_XTP_MD_LOCATION must be sh or sz";
+            return false;
+        }
+        return true;
     }
-    if (cfg.broker.empty())
-    {
-        err = "PLOUTUS_XTP_MD_BROKER is required (XTP client id)";
-        return false;
-    }
-    if (cfg.user.empty() || cfg.password.empty())
-    {
-        err = "PLOUTUS_XTP_MD_USER and PLOUTUS_XTP_MD_PASSWORD are required";
-        return false;
-    }
-    if (cfg.location != "sh" && cfg.location != "sz")
-    {
-        err = "PLOUTUS_XTP_MD_LOCATION must be sh or sz";
-        return false;
-    }
-    return true;
-}
 
 } // namespace
 

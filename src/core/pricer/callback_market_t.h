@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * callback_market_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_PRICER_CALLBACK_MARKET_T__
 #define __PLOUTUS_PRICER_CALLBACK_MARKET_T__
 

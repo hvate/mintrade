@@ -102,65 +102,70 @@ namespace
 
     class md_api_t
     {
-       private:
-          md_api_t()
-             : phost_(DFITCMdApi::CreateDFITCMdApi()),
-               req_id_(0)
-          {
-          }
+           private:
+              md_api_t()
+                 : phost_(DFITCMdApi::CreateDFITCMdApi()),
+                   req_id_(0)
+              {
+              }
 
-       public:
-          static md_api_t * CreateFtdcMdApi()
-          {
-             return new md_api_t;
-          }
+           public:
+              static md_api_t * CreateFtdcMdApi()
+              {
+                 return new md_api_t;
+              }
 
-          ~md_api_t()
-          {
-             phost_->Release();
-          }
+              ~md_api_t()
+              {
+                 phost_->Release();
+              }
 
-          int SubscribeMarketData(char *ppInstrumentID[], int nCount)
-          {
-             return phost_->SubscribeMarketData(ppInstrumentID, nCount, req_id_++);
-          }
+              int SubscribeMarketData(char *ppInstrumentID[], int nCount)
+              {
+                 return phost_->SubscribeMarketData(ppInstrumentID, nCount, req_id_++);
+              }
 
-          int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
-          {
-             return phost_->UnSubscribeMarketData(ppInstrumentID, nCount, req_id_++);
-          }
-          void Release()
-          {
-              delete this;
-          }
-          void Init()
-          {
-             phost_->Init(front_addr_, spi_);
-          }
-          void RegisterFront(char *pszFrontAddress)
-          {
-              front_addr_ = pszFrontAddress;
-          }
-          void RegisterSpi(DFITCMdSpi *pSpi)
-          {
-              spi_ = pSpi;
-          }
-          int ReqUserLogin(login_field_t *pReqUserLoginField, int)
-          {
-              DFITCUserLoginField login = {};
-              login.lRequestID = req_id_++;
-              strcpy_s(login.accountID, pReqUserLoginField->UserID);
-              strcpy_s(login.passwd, pReqUserLoginField->Password);
-              return phost_->ReqUserLogin(&login);
-          }
-    private:
-        DFITCMdApi * phost_;
-        DFITCMdSpi * spi_;
-        char * front_addr_;
-        std::atomic<long> req_id_;
+              int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+              {
+                 return phost_->UnSubscribeMarketData(ppInstrumentID, nCount, req_id_++);
+              }
+
+              void Release()
+              {
+                  delete this;
+              }
+
+              void Init()
+              {
+                 phost_->Init(front_addr_, spi_);
+              }
+
+              void RegisterFront(char *pszFrontAddress)
+              {
+                  front_addr_ = pszFrontAddress;
+              }
+
+              void RegisterSpi(DFITCMdSpi *pSpi)
+              {
+                  spi_ = pSpi;
+              }
+
+              int ReqUserLogin(login_field_t *pReqUserLoginField, int)
+              {
+                  DFITCUserLoginField login = {};
+                  login.lRequestID = req_id_++;
+                  strcpy_s(login.accountID, pReqUserLoginField->UserID);
+                  strcpy_s(login.passwd, pReqUserLoginField->Password);
+                  return phost_->ReqUserLogin(&login);
+              }
+        private:
+            DFITCMdApi * phost_;
+            DFITCMdSpi * spi_;
+            char * front_addr_;
+            std::atomic<long> req_id_;
     };
 
-    class md_spi_t: public DFITCMdSpi
+    class md_spi_t : public DFITCMdSpi
     {
         virtual void OnRtnDepthMarketData(XSPEED_MARKET_DATA * pDepthMarketData) = 0;
         virtual void OnRspUserLogin(DFITCUserLoginInfoRtnField *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
@@ -174,6 +179,7 @@ namespace
                 rsp.ErrorID = pRspInfo->nErrorID;
                 strcpy(rsp.ErrorMsg, pRspInfo->errorMsg);
             }
+
             OnRspSubMarketData(pSpecificInstrument, &rsp, 0, true);
         }
 
@@ -193,6 +199,7 @@ namespace
                 rsp.ErrorID = pRspInfo->nErrorID;
                 strcpy(rsp.ErrorMsg, pRspInfo->errorMsg);
             }
+
             OnRspUserLogin(pRspUserLogin, &rsp, 0, true);
         }
     };
@@ -207,17 +214,17 @@ namespace
         rsp_info_t,
         converXSPEED> _imp_t;
 
-}
+} // namespace
 
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
-public:
-	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
-        : _imp_t(ip, broker, user, password, threads)
-	{
-	}
+    public:
+    	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
+            : _imp_t(ip, broker, user, password, threads)
+    	{
+    	}
 
-    using _imp_t::send;
+        using _imp_t::send;
 };
 
 void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)

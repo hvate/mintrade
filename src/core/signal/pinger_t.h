@@ -4,7 +4,6 @@
  *
  * pinger_t — 批结束时向 receptor 发送空 PUB_SIG 刷新（触发 cacher 下发缓存快照）。
  */
-
 #ifndef __PLOUTUS_SIGNAL_PINGER_T__
 #define __PLOUTUS_SIGNAL_PINGER_T__
 

@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * conf_t — 全局 JSON 配置 registry（add/reset/merge/get by name）。
  */
-
 #ifndef __PLOUTUS_CONF_CONF_T__
 #define __PLOUTUS_CONF_CONF_T__
 

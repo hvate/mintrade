@@ -30,6 +30,7 @@ namespace ploutus
                 {
                     return calendar_time_t::local_time().date_str();
                 }
+
                 static std::string to_time(const CUstpFtdcDepthMarketData & data)
                 {
                     std::ostringstream oss;
@@ -180,6 +181,7 @@ namespace
                 {
                     port = ip.substr(pos + 1);
                 }
+
                 ip = ip.substr(0, pos);
                 udp_addr_ = ip;
                 udp_port_ = stoi(port);
@@ -236,9 +238,9 @@ namespace
         CUstpFtdcDepthMarketData,
         rsp_info_t,
         to_l5_market_data_t<CUstpFtdcDepthMarketData>> _imp_t;
-}
+} // namespace
 
-class md_exchange_t::exchange_imp_t: private _imp_t
+class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
         exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 

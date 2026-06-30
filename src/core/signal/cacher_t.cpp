@@ -108,6 +108,7 @@ void md_cacher_t::recv(const msg_t& msg)
                 md_.ask[i].price = md.ask(i).price();
                 md_.ask[i].volume = md.ask(i).volume();
             }
+
             md_.max_price = md.max_price();
             md_.min_price = md.min_price();
             md_.open_price = md.open_price();

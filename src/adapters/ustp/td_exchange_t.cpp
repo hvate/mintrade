@@ -26,7 +26,7 @@ namespace
       CUstpFtdcOrderField,
       CUstpFtdcTradeField,
       CUstpFtdcRspInfoField> _imp_t;
-}
+} // namespace
 
 class td_exchange_t::exchange_imp_t : private _imp_t
 {
@@ -49,6 +49,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               {
                   flag = -1;
               }
+
               auto bid = position_data->add_info();
               bid->set_contract(pInv->InstrumentID);
               bid->set_ydposition(flag * pInv->YdPosition);
@@ -209,6 +210,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               {
                   result.set_status(order_result_t::REJECT);
               }
+
               result.set_cancel(result.remain_volume());
               result.set_cancel_volume(
                       result.cancel_volume() + result.remain_volume());

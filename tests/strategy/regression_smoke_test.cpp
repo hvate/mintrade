@@ -24,95 +24,93 @@ using fake_td_t = strategy::fake::td_exchange_t;
 
 namespace
 {
-
-std::shared_ptr<regression_t> make_smoke_strategy(
-    const std::shared_ptr<sender_i>& td,
-    const std::shared_ptr<regression_ss_fake_t>& ss)
-{
-    return regression_t::new_strategy("regression.smoke", "20161111", td, ss);
-}
-
-void drive_take_tick(regression_t& strategy,
-                     regression_ss_fake_t& ss,
-                     uint64_t signal_ns,
-                     uint64_t md_ns,
-                     double signal_value)
-{
-    ss.set_signal("rb_bv_DIFF_LINEAR_SHIFT_1s", signal_value, signal_ns);
-    ss.set_signal("rb_tv_TYPE_5s", signal_value, signal_ns);
-    strategy.recv(msg_t{msg_t::PUB_SIG, nullptr});
-
-    ss.update_md("rb", 3200.0, 3210.0, md_ns);
-    strategy.recv(msg_t{msg_t::PUB_MKT, nullptr});
-}
-
-void drive_bar_interval_tick(regression_t& strategy,
-                             regression_ss_fake_t& ss,
-                             uint64_t signal_ns,
-                             uint64_t md_ns,
-                             double signal_value,
-                             double bid,
-                             double ask)
-{
-    ss.set_signal("rb_bv_DIFF_LINEAR_SHIFT_1s", signal_value, signal_ns);
-    ss.set_signal("rb_tv_TYPE_5s", signal_value, signal_ns);
-    strategy.recv(msg_t{msg_t::PUB_SIG, nullptr});
-
-    ss.update_md("rb", bid, ask, md_ns);
-    strategy.recv(msg_t{msg_t::PUB_MKT, nullptr});
-}
-
-void drive_bar_interval_checkpoint(regression_t& strategy, regression_ss_fake_t& ss)
-{
-    const uint64_t sample_start = session_exchange_ns(9, 30, 0);
-    for (int i = 0; i < 52; ++i)
+    std::shared_ptr<regression_t> make_smoke_strategy(
+        const std::shared_ptr<sender_i>& td,
+        const std::shared_ptr<regression_ss_fake_t>& ss)
     {
-        const uint64_t signal_ns = sample_start + static_cast<uint64_t>(i) * 1000000ULL;
-        const double signal_value = (i % 2 == 0) ? 100.0 : -50.0;
-        drive_bar_interval_tick(strategy, ss, signal_ns, signal_ns + 1000000ULL,
-                                signal_value, 3200.0, 3210.0);
+        return regression_t::new_strategy("regression.smoke", "20161111", td, ss);
     }
 
-    const uint64_t checkpoint_md = session_exchange_ns(9, 30, 15);
-    drive_bar_interval_tick(strategy, ss, checkpoint_md, checkpoint_md + 1000000ULL,
-                            120.0, 3230.0, 3240.0);
-}
-
-void drive_top_checkpoint(regression_t& strategy, regression_ss_fake_t& ss)
-{
-    const uint64_t sample_start = session_exchange_ns(9, 30, 0);
-    for (int i = 0; i < 252; ++i)
+    void drive_take_tick(regression_t& strategy,
+                         regression_ss_fake_t& ss,
+                         uint64_t signal_ns,
+                         uint64_t md_ns,
+                         double signal_value)
     {
-        const uint64_t signal_ns = sample_start + static_cast<uint64_t>(i) * 1000000ULL;
-        const double signal_value = (i % 2 == 0) ? 100.0 : -50.0;
-        drive_bar_interval_tick(strategy, ss, signal_ns, signal_ns + 1000000ULL,
-                                signal_value, 3200.0, 3210.0);
+        ss.set_signal("rb_bv_DIFF_LINEAR_SHIFT_1s", signal_value, signal_ns);
+        ss.set_signal("rb_tv_TYPE_5s", signal_value, signal_ns);
+        strategy.recv(msg_t{msg_t::PUB_SIG, nullptr});
+
+        ss.update_md("rb", 3200.0, 3210.0, md_ns);
+        strategy.recv(msg_t{msg_t::PUB_MKT, nullptr});
     }
 
-    const uint64_t open_md = session_exchange_ns(9, 30, 10) + 1000000ULL;
-    drive_bar_interval_tick(strategy, ss, open_md, open_md + 1000000ULL,
-                            100.0, 3230.0, 3240.0);
-}
+    void drive_bar_interval_tick(regression_t& strategy,
+                                 regression_ss_fake_t& ss,
+                                 uint64_t signal_ns,
+                                 uint64_t md_ns,
+                                 double signal_value,
+                                 double bid,
+                                 double ask)
+    {
+        ss.set_signal("rb_bv_DIFF_LINEAR_SHIFT_1s", signal_value, signal_ns);
+        ss.set_signal("rb_tv_TYPE_5s", signal_value, signal_ns);
+        strategy.recv(msg_t{msg_t::PUB_SIG, nullptr});
 
-void drive_same_tick(regression_t& strategy,
-                     regression_ss_fake_t& ss,
-                     uint64_t exchange_ns,
-                     double signal_value)
-{
-    ss.set_signal("rb_bv_DIFF_LINEAR_SHIFT_1s", signal_value, exchange_ns);
-    ss.set_signal("rb_tv_TYPE_5s", signal_value, exchange_ns);
-    strategy.recv(msg_t{msg_t::PUB_SIG, nullptr});
+        ss.update_md("rb", bid, ask, md_ns);
+        strategy.recv(msg_t{msg_t::PUB_MKT, nullptr});
+    }
 
-    ss.update_md("rb", 3200.0, 3210.0, exchange_ns);
-    strategy.recv(msg_t{msg_t::PUB_MKT, nullptr});
-}
+    void drive_bar_interval_checkpoint(regression_t& strategy, regression_ss_fake_t& ss)
+    {
+        const uint64_t sample_start = session_exchange_ns(9, 30, 0);
+        for (int i = 0; i < 52; ++i)
+        {
+            const uint64_t signal_ns = sample_start + static_cast<uint64_t>(i) * 1000000ULL;
+            const double signal_value = (i % 2 == 0) ? 100.0 : -50.0;
+            drive_bar_interval_tick(strategy, ss, signal_ns, signal_ns + 1000000ULL,
+                                    signal_value, 3200.0, 3210.0);
+        }
+
+        const uint64_t checkpoint_md = session_exchange_ns(9, 30, 15);
+        drive_bar_interval_tick(strategy, ss, checkpoint_md, checkpoint_md + 1000000ULL,
+                                120.0, 3230.0, 3240.0);
+    }
+
+    void drive_top_checkpoint(regression_t& strategy, regression_ss_fake_t& ss)
+    {
+        const uint64_t sample_start = session_exchange_ns(9, 30, 0);
+        for (int i = 0; i < 252; ++i)
+        {
+            const uint64_t signal_ns = sample_start + static_cast<uint64_t>(i) * 1000000ULL;
+            const double signal_value = (i % 2 == 0) ? 100.0 : -50.0;
+            drive_bar_interval_tick(strategy, ss, signal_ns, signal_ns + 1000000ULL,
+                                    signal_value, 3200.0, 3210.0);
+        }
+
+        const uint64_t open_md = session_exchange_ns(9, 30, 10) + 1000000ULL;
+        drive_bar_interval_tick(strategy, ss, open_md, open_md + 1000000ULL,
+                                100.0, 3230.0, 3240.0);
+    }
+
+    void drive_same_tick(regression_t& strategy,
+                         regression_ss_fake_t& ss,
+                         uint64_t exchange_ns,
+                         double signal_value)
+    {
+        ss.set_signal("rb_bv_DIFF_LINEAR_SHIFT_1s", signal_value, exchange_ns);
+        ss.set_signal("rb_tv_TYPE_5s", signal_value, exchange_ns);
+        strategy.recv(msg_t{msg_t::PUB_SIG, nullptr});
+
+        ss.update_md("rb", 3200.0, 3210.0, exchange_ns);
+        strategy.recv(msg_t{msg_t::PUB_MKT, nullptr});
+    }
 
 } // namespace
 
 TEST_CASE("regression_t smoke construct", "[regression][smoke]")
 {
     config_t::init_conf();
-
     auto td = std::make_shared<fake_td_t>();
     auto ss = std::make_shared<regression_ss_fake_t>();
     auto strategy = make_smoke_strategy(td, ss);

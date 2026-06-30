@@ -20,62 +20,61 @@
 
 namespace ploutus
 {
-namespace examples
-{
-
-using ploutus::i::receptor_i;
-using ploutus::i::sender_i;
-using ploutus::protobuf::msg_t;
-using ploutus::protobuf::query_commission_result;
-using ploutus::protobuf::query_order_t;
-using ploutus::protobuf::query_position_t;
-
-/** 模拟柜台：仅处理 QUE_ORD，回 COMIS_STS / POS_STS。 */
-class query_mock_td_t final : public sender_i
-{
-public:
-    void send(msg_t & req, std::shared_ptr<receptor_i> receptor) override
+    namespace examples
     {
-        if (req.type != msg_t::QUE_ORD)
-        {
-            std::cout << "[mock-td] ignore msg type=" << req.type << "\n";
-            return;
-        }
+    using ploutus::i::receptor_i;
+    using ploutus::i::sender_i;
+    using ploutus::protobuf::msg_t;
+    using ploutus::protobuf::query_commission_result;
+    using ploutus::protobuf::query_order_t;
+    using ploutus::protobuf::query_position_t;
 
-        const auto & query = *static_cast<const query_order_t *>(req.buf);
-        if (query.kind() == query_order_t::COMMISS)
-        {
-            query_commission_result result;
-            result.set_contract(query.contract());
-            result.set_succeed(true);
-            result.set_closeratiobymoney(0.0001);
-            result.set_openratiobymoney(0.0001);
-            msg_t rsp{msg_t::COMIS_STS, &result};
-            receptor->recv(rsp);
-            std::cout << "[mock-td] COMIS_STS contract=" << query.contract() << "\n";
-            return;
-        }
+    /** 模拟柜台：仅处理 QUE_ORD，回 COMIS_STS / POS_STS。 */
+    class query_mock_td_t final : public sender_i
+    {
+        public:
+            void send(msg_t & req, std::shared_ptr<receptor_i> receptor) override
+            {
+                if (req.type != msg_t::QUE_ORD)
+                {
+                    std::cout << "[mock-td] ignore msg type=" << req.type << "\n";
+                    return;
+                }
 
-        if (query.kind() == query_order_t::POSITION)
-        {
-            query_position_t result;
-            auto * info = result.add_info();
-            info->set_contract("rb1705");
-            info->set_position(2);
-            info->set_ydposition(1);
-            info->set_todayposition(1);
-            info->set_positionprofit(120.5);
-            msg_t rsp{msg_t::POS_STS, &result};
-            receptor->recv(rsp);
-            std::cout << "[mock-td] POS_STS rows=" << result.info_size() << "\n";
-            return;
-        }
+                const auto & query = *static_cast<const query_order_t *>(req.buf);
+                if (query.kind() == query_order_t::COMMISS)
+                {
+                    query_commission_result result;
+                    result.set_contract(query.contract());
+                    result.set_succeed(true);
+                    result.set_closeratiobymoney(0.0001);
+                    result.set_openratiobymoney(0.0001);
+                    msg_t rsp{msg_t::COMIS_STS, &result};
+                    receptor->recv(rsp);
+                    std::cout << "[mock-td] COMIS_STS contract=" << query.contract() << "\n";
+                    return;
+                }
 
-        std::cout << "[mock-td] unsupported query kind=" << query.kind() << "\n";
-    }
-};
+                if (query.kind() == query_order_t::POSITION)
+                {
+                    query_position_t result;
+                    auto * info = result.add_info();
+                    info->set_contract("rb1705");
+                    info->set_position(2);
+                    info->set_ydposition(1);
+                    info->set_todayposition(1);
+                    info->set_positionprofit(120.5);
+                    msg_t rsp{msg_t::POS_STS, &result};
+                    receptor->recv(rsp);
+                    std::cout << "[mock-td] POS_STS rows=" << result.info_size() << "\n";
+                    return;
+                }
 
-} // namespace examples
+                std::cout << "[mock-td] unsupported query kind=" << query.kind() << "\n";
+            }
+    };
+
+    } // namespace examples
 } // namespace ploutus
 
 #endif

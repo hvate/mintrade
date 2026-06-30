@@ -1,9 +1,9 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for strategy position_monitor_t.
  */
 
 #include "pricer/strategy/position_monitor_t.h"
+
 #include <catch.hpp>
 
 using namespace ploutus::pricer::strategy;
@@ -78,8 +78,9 @@ TEST_CASE("strategy position_monitor test", "[strat_position]")
         REQUIRE(pm.get_position().theo_r_pnl == (30-25)*20*3 + (40-25)*20*3);
         pm.log("10");
     }
+
     SECTION("unfixed commission")
     {
-        
+
     }
 }

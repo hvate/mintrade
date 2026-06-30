@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * time_duration — 本头文件类型与接口声明。
  */
-
 #ifndef __PLOUTUS_TIME_DURATION_T__
 #define __PLOUTUS_TIME_DURATION_T__
 
@@ -183,6 +184,7 @@ namespace ploutus
                     frac *= 10;
                 }
             }
+
             return time_duration(hour, minute, second, frac);
         }
 
@@ -200,6 +202,7 @@ namespace ploutus
             {
                 oss << '0';
             }
+
             oss << d.seconds();
 
             const auto frac = d.fractional_seconds();
@@ -207,6 +210,7 @@ namespace ploutus
             {
                 oss << '.' << frac;
             }
+
             return oss.str();
         }
 

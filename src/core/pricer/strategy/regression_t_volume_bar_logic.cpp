@@ -47,6 +47,7 @@ void regression_t::volume_bar_md_logic()
                 losswin_handler_->stop_order(id);
             }
         }
+
         PLOUTUS_LOGW("{} STOPPED", LOG_);
         stat_.trading_status = regression_stat_t::STOPPED;
         return;

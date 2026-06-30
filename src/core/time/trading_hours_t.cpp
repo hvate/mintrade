@@ -50,6 +50,7 @@ static void expand_trading_hours_envelope(clock_range_t& envelope,
         env_start = std::min(env_start, nano_in_day(range.get_start()));
         env_end   = std::max(env_end,   nano_in_day(range.get_end()));
     }
+
     for (const auto& range : night_session)
     {
         env_start = std::min(env_start, nano_in_day(range.get_start()));
@@ -63,6 +64,7 @@ static void expand_trading_hours_envelope(clock_range_t& envelope,
             clock_nano_to_string(orig_start), clock_nano_to_string(orig_end),
             clock_nano_to_string(env_start), clock_nano_to_string(env_end));
     }
+
     envelope.set_range(env_start, env_end);
 }
 
@@ -95,6 +97,7 @@ void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, 
     {
         force_flat_time_.push_back(str2nano(flat_time));
     }
+
     expand_trading_hours_envelope(trading_hours_, day_session_, night_session_, stime, etime);
     log();
 }
@@ -121,6 +124,7 @@ void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, 
         // use close time as force close time
         force_flat_time_.push_back(str2nano(start_end.substr(start_end.find("-")+1)));
     }
+
     expand_trading_hours_envelope(trading_hours_, day_session_, night_session_, stime, etime);
     log();
 }
@@ -146,6 +150,7 @@ void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, 
             night_session_.push_back(clock_range_t(start_end));
         }
     }
+
     expand_trading_hours_envelope(trading_hours_, day_session_, night_session_, stime, etime);
     log();
 }
@@ -173,6 +178,7 @@ bool trading_hours_t::is_trading_hour(uint64_t nano)
             return true;
         }
     }
+
     PLOUTUS_LOGD("{} timestamp {} is NOT in trading hours", _LOG, nano_to_string(nano));
     return false;
 }
@@ -205,7 +211,6 @@ uint64_t trading_hours_t::get_stime()
 {
     return trading_hours_.get_start();
 }
-
 
 uint64_t trading_hours_t::get_etime()
 {

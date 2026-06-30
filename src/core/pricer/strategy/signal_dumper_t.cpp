@@ -23,7 +23,6 @@ using ploutus::utils::signal_parser_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::protobuf::market_update_t;
 
-
 signal_dumper_t::signal_dumper_t(std::shared_ptr<sender_i> signal_server, const std::string& stime, const std::string& etime, const std::string& output_filename)
     : subscriber_t(signal_server),
       count_(0)
@@ -93,6 +92,7 @@ void signal_dumper_t::run()
             subscribe_symbol(signal_parser_t::get_dep(it), shared_from_this());
         }
     }
+
     PLOUTUS_LOGI("subscribe {} signals and {} symbols", n_signal, contract2signals_.size());
 }
 
@@ -106,6 +106,7 @@ void signal_dumper_t::recv(const msg_t& msg)
             signal->time = 0L;
             signals_[signal->name] = signal;
         }
+
         PLOUTUS_LOGI("subscribed signal {} {} total {}", signal->name, signal->is_accept ? " successfully" : " failed", signals_.size());
         return;
     }
@@ -183,6 +184,7 @@ void signal_dumper_t::update_signals()
     {
         ptr_md->set_min_price(md->min_price);
     }
+
     auto ask = ptr_md->add_ask();
     ask->set_price(md->ask[0].price);
     ask->set_volume(md->ask[0].volume);

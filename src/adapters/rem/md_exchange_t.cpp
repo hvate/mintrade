@@ -26,72 +26,74 @@ namespace
     class md_spi_t;
     class md_api_t
     {
-       public:
-          md_api_t(const std::string & exchange)
-             : exchange_(exchange == "sh" ? EQS_SH_STOCK : EQS_FUTURE), phost_(CreateEESQuoteApi())
-          {
-          }
-
-          ~md_api_t()
-          {
-              phost_->DisConnServer();
-              DestroyEESQuoteApi(phost_);
-          }
-
-          int SubscribeMarketData(char *ppInstrumentID[], int nCount)
-          {
-              for (int i = 0; i < nCount; ++i)
+           public:
+              md_api_t(const std::string & exchange)
+                 : exchange_(exchange == "sh" ? EQS_SH_STOCK : EQS_FUTURE), phost_(CreateEESQuoteApi())
               {
-                  phost_->RegisterSymbol(exchange_, ppInstrumentID[i]);
-              }
-              return 0;
-          }
-
-          int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
-          {
-              for (int i = 0; i < nCount; ++i)
-              {
-                  phost_->UnregisterSymbol(exchange_, ppInstrumentID[i]);
-              }
-              return 0;
-          }
-
-          void Release()
-          {
-             delete this;
-          }
-
-          void Init();
-          void RegisterFront(char *pszFrontAddress)
-          {
-              std::string ip = pszFrontAddress;
-              if (ip.substr(0, 6) == "tcp://")
-              {
-                  ip = ip.substr(6);
               }
 
-              uint16_t port = 40006;
-              auto pos = ip.find(':');
-              if (pos != std::string::npos)
+              ~md_api_t()
               {
-                  port = stoi(ip.substr(pos + 1));
+                  phost_->DisConnServer();
+                  DestroyEESQuoteApi(phost_);
               }
-              ip = ip.substr(0, pos);
-              strcpy(tcp_.m_eqsIp, ip.c_str());
-              tcp_.m_eqsPort = port;
-          }
 
-          void RegisterSpi(EESQuoteEvent *pSpi)
-          {
-              spi_ = pSpi;
-          }
-          int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID);
+              int SubscribeMarketData(char *ppInstrumentID[], int nCount)
+              {
+                  for (int i = 0; i < nCount; ++i)
+                  {
+                      phost_->RegisterSymbol(exchange_, ppInstrumentID[i]);
+                  }
+                  return 0;
+              }
 
-    private:
-        EesEqsIntrumentType exchange_;
-        EESQuoteApi * phost_;
-        EESQuoteEvent * spi_;
-        EqsTcpInfo tcp_;
+              int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+              {
+                  for (int i = 0; i < nCount; ++i)
+                  {
+                      phost_->UnregisterSymbol(exchange_, ppInstrumentID[i]);
+                  }
+                  return 0;
+              }
+
+              void Release()
+              {
+                 delete this;
+              }
+
+              void Init();
+              void RegisterFront(char *pszFrontAddress)
+              {
+                  std::string ip = pszFrontAddress;
+                  if (ip.substr(0, 6) == "tcp://")
+                  {
+                      ip = ip.substr(6);
+                  }
+
+                  uint16_t port = 40006;
+                  auto pos = ip.find(':');
+                  if (pos != std::string::npos)
+                  {
+                      port = stoi(ip.substr(pos + 1));
+                  }
+
+                  ip = ip.substr(0, pos);
+                  strcpy(tcp_.m_eqsIp, ip.c_str());
+                  tcp_.m_eqsPort = port;
+              }
+
+              void RegisterSpi(EESQuoteEvent *pSpi)
+              {
+                  spi_ = pSpi;
+              }
+
+              int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID);
+
+        private:
+            EesEqsIntrumentType exchange_;
+            EESQuoteApi * phost_;
+            EESQuoteEvent * spi_;
+            EqsTcpInfo tcp_;
     };
 
     struct loginrsp_field_t
@@ -109,7 +111,7 @@ namespace
         char ErrorMsg[128];
     };
 
-    class md_spi_t: public EESQuoteEvent
+    class md_spi_t : public EESQuoteEvent
     {
         public:
             virtual void OnFrontConnected() = 0;
@@ -143,6 +145,7 @@ namespace
                 {
                     PLOUTUS_LOGE("Rem Loggin Failed: Error Message - {}", pReason);
                 }
+
                 OnRspUserLogin(&loginrsp, &rsp, 0, true);
             }
     };
@@ -171,17 +174,17 @@ namespace
         EESMarketDepthQuoteData,
         rsp_info_t,
         to_l5_market_data_t<EESMarketDepthQuoteData>> _imp_t;
-}
+} // namespace
 
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
-public:
-	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& threads)
-        : _imp_t(ip, broker, user, password, threads, std::vector<uint32_t>{}, std::vector<uint32_t>{}, [exchange]() { return new md_api_t(exchange); })
-	{
-	}
+    public:
+    	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& threads)
+            : _imp_t(ip, broker, user, password, threads, std::vector<uint32_t>{}, std::vector<uint32_t>{}, [exchange]() { return new md_api_t(exchange); })
+    	{
+    	}
 
-    using _imp_t::send;
+        using _imp_t::send;
 };
 
 void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)

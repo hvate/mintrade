@@ -21,7 +21,6 @@
  *
  * 详见 algorithm/README.md §1.2、§2.2，datum_t.h（keep_extra / mode 与窗口语义）。
  */
-
 #ifndef __PLOUTUS_SIGNAL_ALGORITHM_FACTORY_T__
 #define __PLOUTUS_SIGNAL_ALGORITHM_FACTORY_T__
 

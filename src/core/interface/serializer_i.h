@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * serializable_i — 抽象接口定义。
  */
-
 #ifndef __PLOUTUS_I_SERIALIZER_I__
 #define __PLOUTUS_I_SERIALIZER_I__
 
@@ -26,6 +27,7 @@ namespace ploutus
                     do_emit(v);
                     return *this;
                 }
+
                 serializer_i& commit();
                 virtual ~serializer_i();
 

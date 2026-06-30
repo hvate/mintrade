@@ -21,7 +21,6 @@ using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::unsubscription_t;
 using ploutus::protobuf::subscription_signal_t;
 
-
 subscriber_t::subscriber_t(std::shared_ptr<sender_i> signal_server)
     : signal_server_(signal_server)
 {

@@ -1,11 +1,12 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ZMQ md routing and subscription encoding.
  */
 
 #include <zmq/msg_t.h>
+
 #include <ploutus/exchange/md_monitor_t.h>
 #include <protobuf/subscription_t.pb.h>
+
 #include <catch.hpp>
 #include <atomic>
 
@@ -41,55 +42,60 @@ namespace
         {
             return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_SNAPSHOT));
         }
+
         if (market_data.has_l2_best_order())
         {
             return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_BEST_ORDER));
         }
+
         if (market_data.has_l2_order())
         {
             return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_ORDER));
         }
+
         if (market_data.has_l2_trade())
         {
             return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_TRADE));
         }
+
         return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L1_SNAPSHOT));
     }
 
     class capture_receptor_t final : public receptor_i
     {
-    public:
-        void recv(const proto_msg_t& msg) override
-        {
-            REQUIRE(msg.type == proto_msg_t::PUB_MKT);
-            received = *static_cast<const market_data_t*>(msg.buf);
-            hit_count.fetch_add(1);
-        }
+        public:
+            void recv(const proto_msg_t& msg) override
+            {
+                REQUIRE(msg.type == proto_msg_t::PUB_MKT);
+                received = *static_cast<const market_data_t*>(msg.buf);
+                hit_count.fetch_add(1);
+            }
 
-        market_data_t received;
-        std::atomic<int> hit_count{0};
+            market_data_t received;
+            std::atomic<int> hit_count{0};
     };
 
     class zmq_md_dispatch_harness_t final : public md_monitor_t
     {
-    public:
-        using md_monitor_t::register_receptor;
-        using md_monitor_t::find_receptors;
+        public:
+            using md_monitor_t::register_receptor;
+            using md_monitor_t::find_receptors;
 
-        void on_market_data(const void* buf, size_t len)
-        {
-            std::shared_ptr<market_data_t> market_data(new market_data_t);
-            std::string str(static_cast<const char*>(buf), len);
-            REQUIRE(market_data->ParseFromString(str));
-
-            const std::string instr = instr_from_market_data(*market_data);
-            for (auto receptor : find_receptors(instr))
+            void on_market_data(const void* buf, size_t len)
             {
-                proto_msg_t msg = { proto_msg_t::PUB_MKT, market_data.get() };
-                receptor->recv(msg);
+                std::shared_ptr<market_data_t> market_data(new market_data_t);
+                std::string str(static_cast<const char*>(buf), len);
+                REQUIRE(market_data->ParseFromString(str));
+
+                const std::string instr = instr_from_market_data(*market_data);
+                for (auto receptor : find_receptors(instr))
+                {
+                    proto_msg_t msg = { proto_msg_t::PUB_MKT, market_data.get() };
+                    receptor->recv(msg);
+                }
             }
-        }
     };
+
     market_data_t make_market_data(const std::string& contract, double last_price)
     {
         market_data_t md;
@@ -107,7 +113,8 @@ namespace
         ask->set_volume(10);
         return md;
     }
-}
+
+} // namespace
 
 TEST_CASE("zmq subscription encodes L2_DATA_ALL into four instrument keys", "[zmq][middleware]")
 {

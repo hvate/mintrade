@@ -1,15 +1,16 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for strategy losswin_handler_t.
  */
 
+#include "md/md_fake.h"
 #include "pricer/strategy/losswin_handler_t.h"
 #include "pricer/strategy/order_handler_t.h"
-#include <ploutus/signal/market_data_t.h>
-#include <ploutus/protobuf/msg_t.h>
 #include "td_fake.h"
-#include "md/md_fake.h"
+
+#include <ploutus/protobuf/msg_t.h>
+#include <ploutus/signal/market_data_t.h>
 #include <protobuf/order_t.pb.h>
+
 #include <catch.hpp>
 #include <memory>
 #include <queue>
@@ -24,12 +25,13 @@ using fake_md_t = fake::md_exchange_t;
 
 namespace
 {
-    class rejecter_t: public fake_td_t
+    class rejecter_t : public fake_td_t
     {
         public:
             rejecter_t(): fake_td_t{false}
             {
             }
+
             void send(msg_t & msg, shared_ptr<receptor_i> receptor)
             {
                 if (reject_next_ && msg.type == msg_t::PLC_ORD)
@@ -42,8 +44,10 @@ namespace
                     reject_next_ = false;
                     return;
                 }
+
                 fake_td_t::send(msg, receptor);
             }
+
             void reject_next()
             {
                 reject_next_ = true;
@@ -51,7 +55,8 @@ namespace
         private:
             bool reject_next_ = false;
     };
-    class test_t: public receptor_i
+
+    class test_t : public receptor_i
     {
         public:
             virtual void recv(const ploutus::protobuf::msg_t & msg) override
@@ -75,8 +80,8 @@ namespace
         private:
             queue<order_result_t> results_;
     };
-}
 
+} // namespace
 
 TEST_CASE("losswin handler test", "[losswin]")
 {
@@ -251,6 +256,7 @@ TEST_CASE("losswin handler test", "[losswin]")
             REQUIRE(!td->dequeue(abort));
             REQUIRE(!td->dequeue(place));
         }
+
         SECTION("simple profit partial done")
         {
             id = losswin->place_limit_order(0, 10, 10, 20, 5);
@@ -315,6 +321,7 @@ TEST_CASE("losswin handler test", "[losswin]")
             td->on_order(id + 5, order_result_t::FILLED, -1, true);
         }
     }
+
     SECTION("place win order")
     {
         auto id = losswin->place_win_order(0, 10, 10, 20, 5);
@@ -332,6 +339,7 @@ TEST_CASE("losswin handler test", "[losswin]")
         REQUIRE(!td->dequeue(abort));
         REQUIRE(!td->dequeue(place));
     }
+
     SECTION("place loss order")
     {
         auto id = losswin->place_loss_order(0, 10, 10, 5);
@@ -364,7 +372,7 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
             "c",
             "c log",
             2,
-            pm, 
+            pm,
             td,
             fake_md);
     auto losswin = make_shared<losswin_handler_t>(poh, 2);
@@ -519,6 +527,7 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
         td->on_order(id + 5, order_result_t::ACCEPT, 0, false);
         td->on_order(id + 5, order_result_t::FILLED, -1, true);
     }
+
     SECTION("place win order")
     {
         td->reject_next();
@@ -541,6 +550,7 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
         REQUIRE(!td->dequeue(abort));
         REQUIRE(!td->dequeue(place));
     }
+
     SECTION("place win order & stop")
     {
         td->reject_next();
@@ -554,6 +564,7 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
         REQUIRE(!test->dequeue(result));
         REQUIRE(!td->dequeue(place));
     }
+
     SECTION("place loss order")
     {
         td->reject_next();

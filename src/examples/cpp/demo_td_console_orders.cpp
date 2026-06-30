@@ -12,7 +12,6 @@
 #include <ploutus/exchange/td_console_t.h>
 #include <ploutus/exchange/td_rander_t.h>
 
-
 using namespace ploutus;
 using namespace ploutus::examples;
 using ploutus::exchange::td_console_t;

@@ -116,6 +116,7 @@ namespace amqp
                   }
                   break;
         }
+
         exit(1);
     }
 
@@ -131,6 +132,7 @@ namespace amqp
                 {
                     offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " :");
                 }
+
                 offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " %02X", chs[i]);
             }
 
@@ -140,6 +142,7 @@ namespace amqp
                 {
                     offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " :");
                 }
+
                 offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), "   ");
             }
 
@@ -156,6 +159,7 @@ namespace amqp
                 }
             }
         }
+
         PLOUTUS_LOGD("{}", buf);
     }
 
@@ -210,6 +214,7 @@ namespace amqp
             count++;
             chs[numinrow++] = ch;
         }
+
         dump_row(count, numinrow, chs);
 
         if (numinrow != 0) 

@@ -31,7 +31,6 @@ data_analyzer_t::~data_analyzer_t()
 {
 }
 
-
 bool data_analyzer_t::reset(const std::string& filename, const std::string& stime, const std::string& etime)
 {
     PLOUTUS_LOGD("{} is loading {}", _LOG, filename);
@@ -108,6 +107,7 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
         }
         prev_mkt_data_[md.contract()] = md;
     }
+
     PLOUTUS_LOGD("{} good_contract {} bad_contract {}", _LOG, good_contract_.size(), bad_contract_.size());
 
     for (auto it : stat_)

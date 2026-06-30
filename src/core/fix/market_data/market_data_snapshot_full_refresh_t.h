@@ -4,7 +4,6 @@
  *
  * FIX MarketDataSnapshotFullRefresh (MsgType=W) field accessors.
  */
-
 #ifndef __PLOUTUS_FIX_MARKET_DATA_MARKET_DATA_SNAPSHOT_FULL_REFRESH_T__
 #define __PLOUTUS_FIX_MARKET_DATA_MARKET_DATA_SNAPSHOT_FULL_REFRESH_T__
 

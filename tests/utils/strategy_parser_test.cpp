@@ -1,11 +1,13 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::utils::strategy_parser_t.
  */
+
+#include "config_fake.h"
 
 #include <ploutus/time/calendar_time_t.h>
 #include <ploutus/utils/strategy_parser_t.h>
-#include "config_fake.h"
+
+#include <catch.hpp>
 #include <numeric>
 
 using namespace ploutus::time;
@@ -15,31 +17,30 @@ using fake::config_t;
 
 namespace
 {
-
-void profile(uint64_t & max, double & avg)
-{
-    config_t::init_conf();
-    
-    vector<uint64_t> perf;
-    perf.resize(100000);
-    auto nano = calendar_time_t("20160212T13:45:02.111").nano_since_epoch();
-    for (size_t i = 0; i < perf.size(); ++i)
+    void profile(uint64_t & max, double & avg)
     {
-        auto last = calendar_time_t::local_time().nano_since_epoch();
-        auto cur = calendar_time_t::local_time().nano_since_epoch();
-        perf[i] = cur - last;
-        last = cur;
+        config_t::init_conf();
+
+        vector<uint64_t> perf;
+        perf.resize(100000);
+        auto nano = calendar_time_t("20160212T13:45:02.111").nano_since_epoch();
+        for (size_t i = 0; i < perf.size(); ++i)
+        {
+            auto last = calendar_time_t::local_time().nano_since_epoch();
+            auto cur = calendar_time_t::local_time().nano_since_epoch();
+            perf[i] = cur - last;
+            last = cur;
+        }
+
+        max = *std::max_element(perf.begin(), perf.end());
+        avg = std::accumulate(perf.begin(), perf.end(), 0.0) / perf.size();
     }
-    max = *std::max_element(perf.begin(), perf.end());
-    avg = std::accumulate(perf.begin(), perf.end(), 0.0) / perf.size();
-}
-}
+
+} // namespace
 
 TEST_CASE("strategy_parser test", "[strategy_parser]")
 {
     config_t::init_conf();
-    
-
     REQUIRE(strategy_parser_t::get_int_param("rb.1", "freeze_seconds") == 300);
     REQUIRE(strategy_parser_t::get_string_param("rb.1", "trade_symbol") == "rb");
 

@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * dist_thread_pool — 本头文件类型与接口声明。
  */
  
 #ifndef __PLOUTUS_UTILS_DIST_THREAD_POOL_T__
@@ -25,7 +27,7 @@ namespace ploutus
         class dist_thread_pool
         {
             private:
-                class thread_t: public lf_thread_pool<task_T>
+                class thread_t : public lf_thread_pool<task_T>
                 {
                     public:
                         thread_t(dist_thread_pool* pool) 
@@ -89,8 +91,10 @@ namespace ploutus
                     {
                         thread->kill_all();
                     }
+
                     threads_.clear();
                 }
+
                 virtual ~dist_thread_pool() { }
                 virtual void handle_task(task_T t) = 0;
 

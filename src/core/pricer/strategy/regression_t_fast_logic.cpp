@@ -52,6 +52,7 @@ void regression_t::fast_md_logic()
         PLOUTUS_LOGE("{} contract {} timestamp {} skip trade logic due to last_order_time {} ", LOG_, md_->contract, nano_to_string(md_time), nano_to_string(order_handler_->get_last_order_time()));
         return;
     }
+
     std::thread (fast_trading_logic, LOG_, stat_, symbol_, param_.data.take, &param_.signal_param.last_signal, &param_.bigsig_param.bigsig, md_, shared_from_this()).detach();
     return;
 }
@@ -73,6 +74,7 @@ void regression_t::fast_trading_logic(std::string LOG_, regression_stat_t stat_,
         PLOUTUS_LOGE("{} nano sleep system call failed \n");
         return;
     }
+
     PLOUTUS_LOGI("{} after sleep md_timestamps{} signal_timestamps {} sig_val {}", LOG_, nano_to_string(md_time), nano_to_string(signal->lastupdate), signal->signal_value);
 
     if (std::isnan(signal->signal_value))

@@ -234,6 +234,7 @@ void regression_t::daily_plain_result_logic(int64_t filled_volume, double filled
     {
         param.px_enter = filled_price;
     }
+
     print_param(param);
 }
 

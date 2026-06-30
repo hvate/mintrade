@@ -133,6 +133,9 @@ sudo bash scripts/fix-libpcap-soname.sh
 
 | 脚本 | 作用 |
 |------|------|
+| [`format-cpp.py`](format-cpp.py) | **批量应用** C++ 排版（版权头、继承冒号、namespace、函数/if 空行等）；**跳过** vendor SDK（见 [`cpp_format_common.py`](cpp_format_common.py)） |
+| [`check-cpp-format.py`](check-cpp-format.py) | CI / 本地检查，有问题 exit 1 |
+| [`audit-cpp-format.py`](audit-cpp-format.py) | 同上，输出详细违规列表 |
 | [`check-unused-includes.py`](check-unused-includes.py) | 扫描 C++ 未使用 `#include` |
 | [`apply-unused-includes.py`](apply-unused-includes.py) | 批量移除未使用 include（慎用，需 review） |
 
@@ -145,7 +148,8 @@ sudo bash scripts/fix-libpcap-soname.sh
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) 大致等价于：
 
 1. `bootstrap-centos7.sh`
-2. `build-centos7.sh`
+2. **`check-cpp-format.py`**（vendor SDK 已排除）
+3. `build-centos7.sh`
 3. `build-rpm-smoke.sh` → 上传 `build/dist/*.rpm` → `verify-rpm-install.sh`（`continue-on-error`）
 4. 增量 `-DPLOUTUS_BUILD_CPP_EXAMPLES=ON` + `run-cpp-demos.sh backtest`（3 个离线因子 demo）
 5. `run-ploutus.sh` 加载 `libc_mod.so` 冒烟

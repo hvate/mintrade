@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * csv_t — 本模块核心类型声明。
  */
 #ifndef __PLOUTUS_UTILS_CSV_T__
 #define __PLOUTUS_UTILS_CSV_T__

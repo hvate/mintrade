@@ -112,6 +112,7 @@ void delay_test_t::stop_test()
         total_sq += current_delay*current_delay;
         PLOUTUS_LOGD("i {} 1 {} 2 {} cur {} max {} min {} total {}", i, order_response_times_[i], place_order_times_[i], current_delay, max_delay, min_delay, total);
     }
+
     double std = std::sqrt(total_sq / (num_orders-1));
     PLOUTUS_LOGC("{} order has been placed", place_order_times_.size());
     PLOUTUS_LOGC("avg {}us std {}us max {}us min {}us", total / (1000 * place_order_times_.size()), std / 1000, max_delay / 1000, min_delay / 1000);
@@ -259,9 +260,11 @@ void delay_test_t::order_update(const order_result_t order_result)
                 PLOUTUS_LOGW("{} UNKNOWN order status {}", _LOG, int(order_result.status()));	  
                 return;
         }
+
         PLOUTUS_LOGD("{} [receive order response] {} {} {} {}", _LOG, type, symbol, side, filledprice);
         return;
     }
+
     if (order_result.status() == order_result_t::FILLED)
     {
         type += "FILLED";

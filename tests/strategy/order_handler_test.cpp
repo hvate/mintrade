@@ -1,14 +1,15 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for strategy order_handler_t.
  */
 
-#include "pricer/strategy/order_handler_t.h"
-#include <ploutus/signal/market_data_t.h>
-#include <ploutus/protobuf/msg_t.h>
-#include "td_fake.h"
 #include "md/md_fake.h"
+#include "pricer/strategy/order_handler_t.h"
+#include "td_fake.h"
+
+#include <ploutus/protobuf/msg_t.h>
+#include <ploutus/signal/market_data_t.h>
 #include <protobuf/order_t.pb.h>
+
 #include <catch.hpp>
 #include <memory>
 
@@ -31,7 +32,7 @@ TEST_CASE("order_handler_t test", "[order_handler]")
                 "c",
                 "c log",
                 2,
-                pm, 
+                pm,
                 td,
                 fake_md);
         order_handler_t &oh = *poh;

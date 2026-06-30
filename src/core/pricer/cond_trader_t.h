@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * cond_trader_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_PRICER_COND_TRADER_T__
 #define __PLOUTUS_PRICER_COND_TRADER_T__
 

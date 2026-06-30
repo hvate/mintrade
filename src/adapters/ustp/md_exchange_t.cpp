@@ -15,61 +15,61 @@ namespace
 {
     class md_api_t
     {
-       private:
-          md_api_t()
-             : phost_(CUstpFtdcMduserApi::CreateFtdcMduserApi())
-          {
-          }
+           private:
+              md_api_t()
+                 : phost_(CUstpFtdcMduserApi::CreateFtdcMduserApi())
+              {
+              }
 
-       public:
-          static md_api_t * CreateFtdcMdApi()
-          {
-             return new md_api_t;
-          }
+           public:
+              static md_api_t * CreateFtdcMdApi()
+              {
+                 return new md_api_t;
+              }
 
-          ~md_api_t()
-          {
-             phost_->Release();
-          }
+              ~md_api_t()
+              {
+                 phost_->Release();
+              }
 
-          int SubscribeMarketData(char *ppInstrumentID[], int nCount)
-          {
-             return phost_->SubMarketData(ppInstrumentID, nCount);
-          }
+              int SubscribeMarketData(char *ppInstrumentID[], int nCount)
+              {
+                 return phost_->SubMarketData(ppInstrumentID, nCount);
+              }
 
-          int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
-          {
-             return phost_->UnSubMarketData(ppInstrumentID, nCount);
-          }
+              int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+              {
+                 return phost_->UnSubMarketData(ppInstrumentID, nCount);
+              }
 
-          void Release()
-          {
-             delete this;
-          }
+              void Release()
+              {
+                 delete this;
+              }
 
-          void Init()
-          {
-             phost_->Init();
-          }
+              void Init()
+              {
+                 phost_->Init();
+              }
 
-          void RegisterFront(char *pszFrontAddress)
-          {
-              phost_->SubscribeMarketDataTopic(21001, USTP_TERT_QUICK);
-              phost_->RegisterFront(pszFrontAddress);
-          }
+              void RegisterFront(char *pszFrontAddress)
+              {
+                  phost_->SubscribeMarketDataTopic(21001, USTP_TERT_QUICK);
+                  phost_->RegisterFront(pszFrontAddress);
+              }
 
-          void RegisterSpi(CUstpFtdcMduserSpi *pSpi)
-          {
-              phost_->RegisterSpi(pSpi);
-          }
+              void RegisterSpi(CUstpFtdcMduserSpi *pSpi)
+              {
+                  phost_->RegisterSpi(pSpi);
+              }
 
-          int ReqUserLogin(CUstpFtdcReqUserLoginField *pReqUserLoginField, int nRequestID)
-          {
-             return phost_->ReqUserLogin(pReqUserLoginField, nRequestID);
-          }
+              int ReqUserLogin(CUstpFtdcReqUserLoginField *pReqUserLoginField, int nRequestID)
+              {
+                 return phost_->ReqUserLogin(pReqUserLoginField, nRequestID);
+              }
 
-    private:
-        CUstpFtdcMduserApi * phost_;
+        private:
+            CUstpFtdcMduserApi * phost_;
     };
 
     typedef md_exchange_imp_t<
@@ -81,17 +81,17 @@ namespace
         CUstpFtdcDepthMarketDataField,
         CUstpFtdcRspInfoField,
         to_ex_market_data_t<CUstpFtdcDepthMarketDataField>> _imp_t;
-}
+} // namespace
 
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
-public:
-	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t & threads)
-        : _imp_t(ip, broker, user, password, threads)
-	{
-	}
+    public:
+    	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t & threads)
+            : _imp_t(ip, broker, user, password, threads)
+    	{
+    	}
 
-    using _imp_t::send;
+        using _imp_t::send;
 };
 
 void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)

@@ -6,7 +6,6 @@
  *
  * 与 pricer::regression_t 不同，本类通过 spit/feed 字符串协议交互，不连真实 Ts/Ss 进程。
  */
-
 #ifndef __PLOUTUS_BRIDGE_REGRESSION_T__
 #define __PLOUTUS_BRIDGE_REGRESSION_T__
 

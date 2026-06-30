@@ -16,7 +16,6 @@ using ploutus::protobuf::query_depth_result;
 using ploutus::protobuf::query_instrument_result;
 using ploutus::protobuf::query_commission_result;
 
-
 query_dumper_t::query_dumper_t(std::shared_ptr<i::sender_i> sender, db_ptr_t db, const std::string& filename) 
     : db_(db)
 {
@@ -79,6 +78,7 @@ void query_dumper_t::recv(const protobuf::msg_t& msg)
             PLOUTUS_LOGW("[query_dumper] position query failed, skip append");
             return;
         }
+
         storage_->append(qd);
     }
     else

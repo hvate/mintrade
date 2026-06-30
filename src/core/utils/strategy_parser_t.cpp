@@ -54,6 +54,7 @@ double strategy_parser_t::get_double_param(const std::string& strategy, const st
             return _get_strategy_json(it)[param].asDouble();
         }
     }
+
     PLOUTUS_LOGE("[strategy_parser] CANNOT find {} in {}", param, strategy);
     return NAN;
 }
@@ -76,6 +77,7 @@ int strategy_parser_t::get_int_param(const std::string& strategy, const std::str
             return _get_strategy_json(it)[param].asInt();
         }
     }
+
     assert(_get_strategy_json(strategy).isMember(param));
     return 0;
 }
@@ -98,6 +100,7 @@ uint64_t strategy_parser_t::get_uint64_param(const std::string& strategy, const 
             return _get_strategy_json(it)[param].asUInt64();
         }
     }
+
     assert(_get_strategy_json(strategy).isMember(param));
     return 0L;
 }
@@ -120,6 +123,7 @@ std::string strategy_parser_t::get_string_param(const std::string& strategy, con
             return _get_strategy_json(it)[param].asString();
         }
     }
+
     assert(_get_strategy_json(strategy).isMember(param));
     return "";
 }
@@ -253,5 +257,4 @@ std::map<std::string, double> strategy_parser_t::get_map_param(const std::string
     }
     return result;
 }
-
 

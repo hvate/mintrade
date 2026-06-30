@@ -1,0 +1,154 @@
+---
+description: tests/ 目录 C++ 单测代码格式（以 bridge_regression_smoke_test.cpp 为范本）
+globs: tests/**/*.{cpp,h,hpp}
+alwaysApply: false
+---
+
+# 单元测试 C++ 格式规范
+
+**范本文件**：`tests/bridge/bridge_regression_smoke_test.cpp`
+
+新增或修改 `tests/` 下 `.cpp` / `.h` 时，与范本保持一致。
+
+## 文件头
+
+```cpp
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * md_exchange_t — 单测用 fake 行情 adapter。
+ */
+#ifndef ...
+```
+
+- 所有 `.h` / `.hpp` 必须有**版权头**（`2026 Hvate` + `All rights reserved.`）和**一行类/文件职责描述**（主要 `class` / `struct` 做什么）。
+- `*/` 后**不要空行**，紧接 `#ifndef` / `#define`。
+- 批量维护脚本：`scripts/add-header-comments.py`。
+
+## `#include` 分组
+
+1. `"..."` 本地/同树头（`config_fake.h`、`regression_fixture.h`、`td_fake.h` 等）
+2. 空行
+3. `<ploutus/...>`、`<protobuf/...>`、`<zmq/...>`、`<amqp/...>` 等项目头
+4. 空行
+5. `<catch.hpp>` 与标准库（`<memory>`、`<vector>` 等）
+
+## `using`
+
+- 放在 include 块之后、`namespace` / `TEST_CASE` 之前。
+- 每个 `using namespace` / `using alias` 单独一行。
+
+## 匿名 namespace（文件内 helper / fake）
+
+```cpp
+namespace
+{
+    void feed_pb_md(regression_t& bridge,
+                    const std::string& contract,
+                    double bid,
+                    double ask,
+                    uint64_t exchange_ns)
+    {
+        ...
+    }
+
+} // namespace
+```
+
+- `{` 后**不要**空行；内部统一 **4 空格**缩进。
+- 结尾必须是 `} // namespace`（带注释）。
+- 多参数换行时，续行与第一个参数对齐。
+- 文件级 helper / 仅本 TU 使用的 fake 类放匿名 namespace，不要散在 `TEST_CASE` 前。
+
+## 具名 namespace（`fake`、`regression_test`、`adapter_test` 等）
+
+- 规则同匿名 namespace：`{` 后**不要**空行、4 空格缩进、`} // namespace foo` 收尾。
+
+## 类与继承
+
+```cpp
+// ✅
+class fake_receiver_t : public receptor_i
+{
+    public:
+        virtual void recv(const msg_t & msg) override final;
+
+// ❌
+class fake_receiver_t: public receptor_i
+{
+public:
+    virtual void recv(const msg_t & msg) override final;
+```
+
+- 继承冒号前加空格：` : public` / ` : private`。
+- `public:` / `private:` / `protected:` 比类体开括号 `{` **多缩进一级**（4 空格）；成员再比访问说明符多一级。
+- 范本：[`md/md_fake.h`](md/md_fake.h)、[`strategy/td_fake.h`](../strategy/td_fake.h)。
+
+## 成员 / 自由函数定义
+
+```cpp
+            virtual void recv(const msg_t & msg) override final
+            {
+                ...
+            }
+
+            const subscription_result_t & get_result()
+            {
+                return result;
+            }
+
+        private:
+            subscription_result_t result;
+```
+
+- 每个成员函数或自由函数定义结束的 `}` 后**空一行**，再写下一个函数或 `public:` / `private:` / `protected:`。
+- **不要**在 `else` / `catch` / `case` / `default` 等控制流续接的 `}` 后插入空行。
+- 范本：[`md/md_test.cpp`](md/md_test.cpp) 中 `fake_receiver_t`。
+
+## 相邻 `if` 语句
+
+```cpp
+        if (market_data.bid_size() > 5)
+        {
+            return market_data.contract() + "." + std::to_string(...);
+        }
+
+        if (market_data.has_l2_best_order())
+        {
+            return market_data.contract() + "." + std::to_string(...);
+        }
+```
+
+- 同级连续 `if` 块之间**空一行**（含单行 `if (...) stmt;`）。
+- **不要**在 `if` / `else if` / `else` 链内插入空行。
+- 范本：[`middleware/zmq/md_routing_test.cpp`](middleware/zmq/md_routing_test.cpp) 中 `instr_from_market_data`。
+
+## `TEST_CASE`
+
+```cpp
+TEST_CASE("bridge regression_t smoke construct", "[bridge][regression][smoke]")
+{
+    config_t::init_conf();
+    regression_t bridge("regression.smoke");
+    ...
+}
+```
+
+- `config_t::init_conf()` / `init_conf_zero_risk()` 后**不要**空行。
+- 标签格式：`"[模块][子场景]"`，必要时加 `[smoke]`、`[hide]`。
+
+## 共享 fixture
+
+- regression / bridge 冒烟：`tests/strategy/regression_fixture.h`
+- 内存配置：`tests/config_fake.h` 的 `init_conf()`，避免仓库外绝对路径
+
+## 不要改
+
+- **第三方 SDK**（不参与本规范）：`thirdparty/**`、`src/adapters/*/v*/include/**`、`x1v*/include/**`、`l2v*/include/**`、`sipui_*/**` — 见 [cpp-style.mdc](cpp-style.mdc)
+- `tests/fakeit.hpp`（第三方 Catch mock）
+- 已有正确格式的范本：`regression_smoke_test.cpp`、`delay_test_smoke_test.cpp`、`regression_fixture.h`
+
+## 相关
+
+- `src/` 业务代码排版：[src-cpp-style.mdc](src-cpp-style.mdc)（继承冒号等规则与本文件一致）

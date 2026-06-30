@@ -25,34 +25,34 @@ using ploutus::protobuf::db_t;
 
 namespace
 {
-
-struct dfitc_md_config_t
-{
-    std::string ip;
-    std::string broker;
-    std::string user;
-    std::string password;
-};
-
-inline bool load_dfitc_md_config(dfitc_md_config_t & cfg, std::string & err)
-{
-    cfg.ip = getenv_or("PLOUTUS_DFITC_MD_IP", "");
-    cfg.broker = getenv_or("PLOUTUS_DFITC_MD_BROKER", "");
-    cfg.user = getenv_or("PLOUTUS_DFITC_MD_USER", "");
-    cfg.password = getenv_or("PLOUTUS_DFITC_MD_PASSWORD", "");
-
-    if (cfg.ip.empty())
+    struct dfitc_md_config_t
     {
-        err = "PLOUTUS_DFITC_MD_IP is required (e.g. tcp://host:port)";
-        return false;
-    }
-    if (cfg.user.empty() || cfg.password.empty())
+        std::string ip;
+        std::string broker;
+        std::string user;
+        std::string password;
+    };
+
+    inline bool load_dfitc_md_config(dfitc_md_config_t & cfg, std::string & err)
     {
-        err = "PLOUTUS_DFITC_MD_USER and PLOUTUS_DFITC_MD_PASSWORD are required";
-        return false;
+        cfg.ip = getenv_or("PLOUTUS_DFITC_MD_IP", "");
+        cfg.broker = getenv_or("PLOUTUS_DFITC_MD_BROKER", "");
+        cfg.user = getenv_or("PLOUTUS_DFITC_MD_USER", "");
+        cfg.password = getenv_or("PLOUTUS_DFITC_MD_PASSWORD", "");
+
+        if (cfg.ip.empty())
+        {
+            err = "PLOUTUS_DFITC_MD_IP is required (e.g. tcp://host:port)";
+            return false;
+        }
+
+        if (cfg.user.empty() || cfg.password.empty())
+        {
+            err = "PLOUTUS_DFITC_MD_USER and PLOUTUS_DFITC_MD_PASSWORD are required";
+            return false;
+        }
+        return true;
     }
-    return true;
-}
 
 } // namespace
 

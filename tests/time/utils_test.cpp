@@ -1,6 +1,5 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::time time utilities.
  */
 
 #include <ploutus/time/utils.h>

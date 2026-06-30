@@ -7,7 +7,6 @@
  * receptor_chain_i  ：强引用链，适合长期持有的下游（如 order_handler → regression）。
  * receptor_wchain_i ：weak_ptr 链，避免 sender/receptor 循环引用（如 Trade Server 侧策略注册）。
  */
-
 #ifndef __PLOUTUS_I_RECEPTOR_I__
 #define __PLOUTUS_I_RECEPTOR_I__
 

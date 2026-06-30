@@ -76,6 +76,7 @@ channel_t::~channel_t()
     {
         zmq_close(sock_);
     }
+
     zmq_ctx_destroy(ctx_);
 }
 
@@ -115,6 +116,7 @@ static bool _send_frame(void* sock, const void* buf, size_t len, int flags)
         {
             return true;
         }
+
         err = zmq_errno();
         PLOUTUS_LOGW("zmq::channel_t::send: message dropped (EAGAIN/HWM, len={}, more={}): {}",
                      len, (flags & ZMQ_SNDMORE) != 0, zmq_strerror(err));
@@ -191,6 +193,7 @@ void channel_t::do_thread()
         on_recv(static_cast<msg_t>(head), &buf_[sizeof(head)], size - sizeof(head));
         size = do_recv();
     }
+
     zmq_close(sock_);
     sock_ = nullptr;
 }

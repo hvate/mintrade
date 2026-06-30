@@ -1,11 +1,13 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::utils::signal_parser_t.
  */
 
 #include "config_fake.h"
+
 #include <ploutus/time/calendar_time_t.h>
 #include <ploutus/utils/signal_parser_t.h>
+
+#include <catch.hpp>
 
 using namespace std;
 using namespace ploutus::time;
@@ -21,6 +23,6 @@ TEST_CASE("signal_parser test", "[signal_parser]")
     REQUIRE(signal_parser_t::get_port("rb_bv_RATIO_LOG_SHIFT_5s")=="rb");
     REQUIRE(signal_parser_t::get_pwr("rb_bv_RATIO_LOG_SHIFT_5s")=="LOG");
     REQUIRE(signal_parser_t::get_mode("rb_bv_RATIO_LOG_SHIFT_5s")=="SHIFT");
- 
+
 }
 

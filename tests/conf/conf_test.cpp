@@ -1,16 +1,14 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::conf::conf_t.
  */
 
-#include <catch.hpp>
+#include "conf/conf_t.h"
 
+#include <boost/filesystem.hpp>
 #include <fstream>
 #include <string>
 
-#include <boost/filesystem.hpp>
-
-#include "conf/conf_t.h"
+#include <catch.hpp>
 
 using namespace ploutus::conf;
 namespace fs = boost::filesystem;
@@ -24,6 +22,7 @@ namespace
             std::ofstream ofs(path);
             ofs << json;
         }
+
         return std::wstring(path.begin(), path.end());
     }
 
@@ -36,7 +35,8 @@ namespace
     {
         std::remove(fs::path(wpath).string().c_str());
     }
-}
+
+} // namespace
 
 TEST_CASE("conf reset and get", "[conf]")
 {

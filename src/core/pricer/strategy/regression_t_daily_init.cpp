@@ -53,10 +53,9 @@ void regression_t::init_daily_param(const std::string & strategy, daily_param_t 
     {
         param.stop_loss = NAN;
     }
+
     param.fund_bias = strategy_parser_t::get_int_param(strategy, "fund_bias");
     param.exec_time = str2nano("14:59:55");
     param.done = false;
 }
-
-
 

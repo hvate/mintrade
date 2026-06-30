@@ -1,6 +1,5 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for CTP td order ref mapping.
  */
 
 #include <catch.hpp>

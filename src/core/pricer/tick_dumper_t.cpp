@@ -52,6 +52,7 @@ void tick_dumper_t::recv(const protobuf::msg_t& msg)
         storage_ = db_->get_storage(date);
         date_ = date;
     }
+
     storage_->append(md);
 }
 

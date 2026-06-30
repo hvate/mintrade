@@ -1,5 +1,10 @@
 #pragma once
-
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * ini_file — OES 风格 INI 配置文件读取。
+ */
 #include <fstream>
 #include <map>
 #include <optional>
@@ -35,11 +40,13 @@ namespace oes
                         section = line.substr(1, line.size() - 2);
                         continue;
                     }
+
                     const auto pos = line.find('=');
                     if (pos == std::string::npos) 
                     {
                         continue;
                     }
+
                     auto key = line.substr(0, pos);
                     auto value = line.substr(pos + 1);
                     trim(key);
@@ -67,6 +74,7 @@ namespace oes
                             oss << original << '\n';
                             continue;
                         }
+
                         const auto pos = line.find('=');
                         if (pos != std::string::npos) 
                         {
@@ -101,6 +109,7 @@ namespace oes
                         }
                     }
                 }
+
                 std::ofstream ofs(path_str, std::ios::trunc);
                 ofs << oss.str();
             }
@@ -144,6 +153,7 @@ namespace oes
                     s.clear();
                     return;
                 }
+
                 const auto end = s.find_last_not_of(" \t\r\n");
                 s = s.substr(start, end - start + 1);
             }

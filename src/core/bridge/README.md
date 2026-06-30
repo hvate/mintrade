@@ -143,7 +143,7 @@ sequenceDiagram
 | `PUB_SIG` | 更新 `ss_t` 信号 map（含 `more` 链）→ `core_->recv(PUB_SIG, nullptr)` |
 | `ORD_STS` | 反序列化 `order_result_t` → `core_->recv` |
 
-内嵌 `td_t` 在收到 `PLC_ORD` 时立即回 `ORD_STS NEW` 并序列化订单到 `spit()` 缓冲区。
+内嵌 `td_t` 在收到 `PLC_ORD` 时回 `ORD_STS NEW`（字段来自 `place_order`），并序列化订单到 `spit()` 缓冲区。`IOC` 单在同次 `send` 内继续发 `ACCEPT`→`FILLED`；`GFD` 单入队，在随后 `feed(PUB_MKT)` 驱动策略后调用 `process_pending()` 撮合（对齐 `td_market_t` 的 tick 末 `process_orders` 时序）。`feed(ORD_STS)` 仍可手动注入回报。
 
 ---
 
@@ -262,10 +262,18 @@ double pnl = bridge.get_pnl();
 
 ## 8. 测试与相关文档
 
+| 文件 | 例数 | 标签 |
+|------|------|------|
+| [`bridge_regression_smoke_test.cpp`](../../tests/bridge/bridge_regression_smoke_test.cpp) | 4 | `[bridge][regression][smoke]` / `[bridge][regression]` |
+| [`bridge_regression_feed_test.cpp`](../../tests/bridge/bridge_regression_feed_test.cpp) | 5 | `[bridge][regression][feed]` |
+| [`bridge_regressionv3_smoke_test.cpp`](../../tests/bridge/bridge_regressionv3_smoke_test.cpp) | 2 | `[bridge][regressionv3][smoke]` |
+| [`bridge_t_aggregate_test.cpp`](../../tests/bridge/bridge_t_aggregate_test.cpp) | 3 | `[bridge][aggregate]` |
+
+**合计 `[bridge]`×14**。权威说明：[tests/README.md](../../tests/README.md)（`build-ut`、全量约 **~60** 例 `ploutus_ut`、Catch2 标签专节）。
+
 | 资源 | 说明 |
 |------|------|
-| [`tests/bridge/bridge_regression_smoke_test.cpp`](../../tests/bridge/bridge_regression_smoke_test.cpp) | 4 例 Catch2：`[bridge]` / `[regression]` 标签 |
-| [`tests/README.md`](../../tests/README.md) | `./ut "[bridge]"`；全量约 **50** 例 `ploutus_ut` |
+| [`tests/README.md`](../../tests/README.md) | `./ut "[bridge]"`（14 例）；`./ut "[regression]"`（策略 11 + bridge 9 = 20） |
 | [BACKTEST.md](../../../docs/BACKTEST.md) | 路径 A/B、录播格式、`RegressionFast` 工作流（权威，勿复制全文） |
 | [MODULES.md](../../../docs/MODULES.md) | 模块术语表 |
 | [LEARNING.md — Phase 5](../../../docs/LEARNING.md#phase-5bridge--回测) | bridge 阅读顺序与动手练习 |
@@ -278,12 +286,14 @@ double pnl = bridge.get_pnl();
 | [src/core/README.md](../README.md) | ploutus 核心总览（`bridge/` 节） |
 | [CONTRIBUTING.md](../../../docs/CONTRIBUTING.md) | Minimal / Replay 构建选项 |
 
-**单测覆盖：** 构造与初始 PnL、`feed` 不崩溃、`ORD_STS` 路径、强信号下 `spit()` 行为（与 signal 侧 `ss_test` 等互补，非重复）。
+**单测覆盖：** 构造与初始 PnL、`feed`/`spit`/`ORD_STS`、弱信号与链式 `signal.more`、`regressionv3_t` 统计委托、`bridge_t` PnL/lastupdate 聚合（与 signal 侧 `ss_test` 等互补，非重复）。
 
 ```bash
-cd build-ut/ploutus && ./ut "[bridge]"
-# 策略 + bridge 合计 8 例：
-./ut "[regression]"
+cd build-ut/ploutus && ./ut "[bridge]"              # 14：smoke 4 + feed 5 + v3 2 + aggregate 3
+./ut "[bridge][regression][feed]"   # feed 专项 5 例
+./ut "[bridge][regressionv3]"       # v3 2 例
+./ut "[bridge][aggregate]"          # bridge_t 聚合 3 例
+./ut "[regression]"                 # 策略 11 + bridge 9 = 20
 ```
 
 ---

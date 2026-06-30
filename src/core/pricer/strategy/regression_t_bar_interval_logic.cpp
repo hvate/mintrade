@@ -47,6 +47,7 @@ void regression_t::bar_interval_md_logic()
                 losswin_handler_->stop_order(id);
             }
         }
+
         PLOUTUS_LOGW("{} STOPPED", LOG_);
         stat_.trading_status = regression_stat_t::STOPPED;
         return;
@@ -249,6 +250,7 @@ void regression_t::bar_interval_checkpoint_logic()
             {
                 target_px = (open_qty > 0 ? ask : bid);
             }
+
             double profit_px = (open_qty > 0 ? target_px + symbol_.ticksize*param.take_profit : target_px - symbol_.ticksize*param.take_profit);
             double loss_px = (open_qty > 0 ? target_px - symbol_.ticksize*param.stop_loss : target_px + symbol_.ticksize*param.stop_loss);
 
@@ -261,6 +263,7 @@ void regression_t::bar_interval_checkpoint_logic()
             {
                 id = losswin_handler_->place_market_order(exch_time_, open_qty, profit_px, loss_px);
             }
+
             losswin_order_id_.push_back(id);
 
             PLOUTUS_LOGW("{} [bar_interval_logic] exch_time {} adjust {} local_id {} {}@{} profit {} loss {}",

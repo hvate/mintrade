@@ -48,6 +48,7 @@ extern "C"
         {
             dir = static_cast<place_order_t::direction_t>(direction);
         }
+
         (*static_cast<std::shared_ptr<callback_trader_t> *>(cb))->place_order(contract, price, volume, dir, is_ioc ? place_order_t::IOC : place_order_t::GFD, is_etf ? place_order_t::ETF : place_order_t::NORMAL, logical_id);
     }
 
@@ -62,6 +63,7 @@ extern "C"
             time_condition_list[static_cast<size_t>(i)] = is_ioc_list[i] ? place_order_t::IOC : place_order_t::GFD;
             type_list[static_cast<size_t>(i)] = is_etf_list[i] ? place_order_t::ETF : place_order_t::NORMAL;
         }
+
         (*static_cast<std::shared_ptr<callback_trader_t> *>(cb))->batch_place_order(n, contract_list, price_list, volume_list, direction_list.data(), time_condition_list.data(), type_list.data(), logical_id_list);
     }
 

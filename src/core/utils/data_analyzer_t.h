@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * trade_stat_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_UTILS_DATA_ANALYZER_
 #define __PLOUTUS_UTILS_DATA_ANALYZER_
 

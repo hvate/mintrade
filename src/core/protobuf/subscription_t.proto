@@ -9,31 +9,31 @@ package ploutus.protobuf;
 
 message subscription_t 
 {
-  required string name = 1;
-  optional int32 data_type = 2[default = 1];
-  optional bool is_local = 3[default = false];
+    required string name = 1;
+    optional int32 data_type = 2[default = 1];
+    optional bool is_local = 3[default = false];
 }
 
 message subscription_result_t 
 {
-  required string name = 1;
-  required bool is_accept = 2;
+    required string name = 1;
+    required bool is_accept = 2;
 }
 
 message unsubscription_t 
 {
-  optional string name = 1;
+    optional string name = 1;
 }
   
 message unsubscription_result_t 
 {
-  optional string name = 1;
-  required bool is_complete = 2;
+    optional string name = 1;
+    required bool is_complete = 2;
 }
 
 message subscription_signal_t 
 {
-  required subscription_t subscription = 1;
-  optional bool is_local = 2[default = false];
+    required subscription_t subscription = 1;
+    optional bool is_local = 2[default = false];
 }
     

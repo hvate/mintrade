@@ -14,7 +14,6 @@
  * 配置：strategy_info.conf（exec_mode、signal、bigsig、risk 等）
  * 详见 docs/SIGNAL_TO_ORDER.md、docs/E2E_PIPELINE.md。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_REGRESSION_T__
 #define __PLOUTUS_PRICER_STRATEGY_REGRESSION_T__
 

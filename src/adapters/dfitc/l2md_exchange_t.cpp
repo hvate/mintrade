@@ -100,68 +100,68 @@ namespace
 
     class md_api_t
     {
-       private:
-          md_api_t()
-             : phost_(DFITCL2Api::CreateDFITCMdApi()),
-               req_id_(0)
-          {
-          }
+           private:
+              md_api_t()
+                 : phost_(DFITCL2Api::CreateDFITCMdApi()),
+                   req_id_(0)
+              {
+              }
 
-       public:
-          static md_api_t * CreateFtdcMdApi()
-          {
-             return new md_api_t;
-          }
+           public:
+              static md_api_t * CreateFtdcMdApi()
+              {
+                 return new md_api_t;
+              }
 
-          ~md_api_t()
-          {
-              DFITCL2Api::DestoryDFITCMdApi(phost_);
-          }
+              ~md_api_t()
+              {
+                  DFITCL2Api::DestoryDFITCMdApi(phost_);
+              }
 
-          int SubscribeMarketData(char *ppInstrumentID[], int nCount);
+              int SubscribeMarketData(char *ppInstrumentID[], int nCount);
 
-          int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
-          {
-             return phost_->UnSubscribeMarketData(ppInstrumentID, nCount);
-          }
+              int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+              {
+                 return phost_->UnSubscribeMarketData(ppInstrumentID, nCount);
+              }
 
-          void Release()
-          {
-              delete this;
-          }
+              void Release()
+              {
+                  delete this;
+              }
 
-          void Init()
-          {
-             phost_->Connect(front_addr_, spi_, front_addr_[0] == 't');
-          }
+              void Init()
+              {
+                 phost_->Connect(front_addr_, spi_, front_addr_[0] == 't');
+              }
 
-          void RegisterFront(char *pszFrontAddress)
-          {
-              front_addr_ = pszFrontAddress;
-          }
+              void RegisterFront(char *pszFrontAddress)
+              {
+                  front_addr_ = pszFrontAddress;
+              }
 
-          void RegisterSpi(DFITCL2Spi *pSpi)
-          {
-              spi_ = pSpi;
-          }
+              void RegisterSpi(DFITCL2Spi *pSpi)
+              {
+                  spi_ = pSpi;
+              }
 
-          int ReqUserLogin(login_field_t *pReqUserLoginField, int)
-          {
-              DFITCUserLoginField login = {};
-              login.lRequestID = req_id_++;
-              strcpy_s(login.accountID, pReqUserLoginField->UserID);
-              strcpy_s(login.passwd, pReqUserLoginField->Password);
-              return phost_->ReqUserLogin(&login);
-          }
+              int ReqUserLogin(login_field_t *pReqUserLoginField, int)
+              {
+                  DFITCUserLoginField login = {};
+                  login.lRequestID = req_id_++;
+                  strcpy_s(login.accountID, pReqUserLoginField->UserID);
+                  strcpy_s(login.passwd, pReqUserLoginField->Password);
+                  return phost_->ReqUserLogin(&login);
+              }
 
-    private:
-        DFITCL2Api * phost_;
-        DFITCL2Spi * spi_;
-        char * front_addr_;
-        std::atomic<long> req_id_;
+        private:
+            DFITCL2Api * phost_;
+            DFITCL2Spi * spi_;
+            char * front_addr_;
+            std::atomic<long> req_id_;
     };
 
-    class md_spi_t: public DFITCL2Spi
+    class md_spi_t : public DFITCL2Spi
     {
         public:
             virtual void OnFrontConnected() = 0;
@@ -193,6 +193,7 @@ namespace
                     {
                         break;
                     }
+
                     std::this_thread::sleep_for(std::chrono::milliseconds(200));
                 }
 
@@ -224,6 +225,7 @@ namespace
                 {
                     pRspInfo = &noError;
                 }
+
                 OnRspUserLogin(&rsp, pRspInfo, 0, true);
             }
 
@@ -251,17 +253,17 @@ namespace
     }
 
     typedef md_exchange_imp_t<md_api_t, md_spi_t, login_field_t, login_rsp_t, instrument_t, L2DFITC_MARKET_DATA, struct ErrorRtnField, converL2DFITC> _imp_t;
-}
+} // namespace
 
 class l2md_exchange_t::exchange_imp_t : private _imp_t
 {
-public:
-	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
-        : _imp_t(ip, broker, user, password, threads)
-	{
-	}
+    public:
+    	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
+            : _imp_t(ip, broker, user, password, threads)
+    	{
+    	}
 
-    using _imp_t::send;
+        using _imp_t::send;
 };
 
 void l2md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)

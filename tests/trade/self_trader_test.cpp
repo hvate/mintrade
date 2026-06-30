@@ -1,12 +1,11 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::trade::self_trader_t.
  */
-
 
 #include <ploutus/trade/self_trader_t.h>
 
 #include <catch.hpp>
+
 #include "fakeit.hpp"
 
 using namespace ploutus;
@@ -16,22 +15,24 @@ using namespace ploutus::signal;
 using namespace std;
 using namespace fakeit;
 
-
-static place_order_t new_place_order(
-    uint64_t timestamp,
-    int64_t volume,
-    double price,
-    place_order_t::time_condition_t time_cond)
+namespace
 {
-    place_order_t new_order;
-    new_order.set_timestamp(timestamp);
-    new_order.set_contract("");
-    new_order.set_price(price);
-    new_order.set_volume(volume);
-    new_order.set_time_condition(time_cond);
-    new_order.set_market_order(true);
-    return new_order;
-}
+    static place_order_t new_place_order(
+        uint64_t timestamp,
+        int64_t volume,
+        double price,
+        place_order_t::time_condition_t time_cond)
+    {
+        place_order_t new_order;
+        new_order.set_timestamp(timestamp);
+        new_order.set_contract("");
+        new_order.set_price(price);
+        new_order.set_volume(volume);
+        new_order.set_time_condition(time_cond);
+        new_order.set_market_order(true);
+        return new_order;
+    }
+} // namespace
 
 TEST_CASE("self trader test", "[selftrade]")
 {
@@ -114,6 +115,7 @@ TEST_CASE("self trader test", "[selftrade]")
             Verify(Method(mock_trader, send)).Exactly(3);
             Verify(Method(mock_receptor, recv)).Once();
         }
+
         SECTION ("order is correctly newed.")
         {
             When(Method(mock_trader, send)).Do(
@@ -142,6 +144,7 @@ TEST_CASE("self trader test", "[selftrade]")
                 result.set_price(9.9);
                 result.set_volume(5);
             }
+
             SECTION ("order is rejected.!")
             {
                 result.set_status(order_result_t::REJECT);
@@ -169,6 +172,7 @@ TEST_CASE("self trader test", "[selftrade]")
             Verify(Method(mock_trader, send)).Once();
         }
     }
+
     SECTION ("single full self trade: same price")
     {
         uint64_t time = 10;
@@ -316,6 +320,7 @@ TEST_CASE("self trader test", "[selftrade]")
         Verify(Method(mock_receptor, recv)).Exactly(7);
         Verify(Method(mock_trader, send)).Once();
     }
+
     SECTION ("single partial self trade: diff price")
     {
         uint64_t time = 10;
@@ -467,6 +472,7 @@ TEST_CASE("self trader test", "[selftrade]")
                 Verify(Method(mock_receptor, recv)).Exactly(6);
             }
         }
+
         SECTION ("correctly new the partial order.")
         {
             When(Method(mock_trader, send)).Do(
@@ -541,6 +547,7 @@ TEST_CASE("self trader test", "[selftrade]")
                         });
                 self_trader->recv(msg);
             }
+
             SECTION ("accept partial order")
             {
                 result.set_status(order_result_t::ACCEPT);
@@ -581,6 +588,7 @@ TEST_CASE("self trader test", "[selftrade]")
                                 REQUIRE(r.avg_filled_px() == 9.5);
                             });
                 }
+
                 SECTION ("partially complete partial order")
                 {
                     result.set_price(8);
@@ -615,12 +623,125 @@ TEST_CASE("self trader test", "[selftrade]")
                                 REQUIRE(r.avg_filled_px() == (3 * 8 + 10 * 5)/8.0);
                             });
                 }
+
                 self_trader->recv(msg);
             }
+
             Verify(Method(mock_receptor, recv)).Exactly(7);
             Verify(Method(mock_trader, send)).Twice();
         }
     }
+
+    SECTION ("cancel waiting GFD order")
+    {
+        uint64_t time = 20;
+        double price = 10;
+        int64_t volume = 10;
+        auto new_order = new_place_order(time, volume, price, place_order_t::GFD);
+        msg_t msg = {msg_t::PLC_ORD, &new_order};
+        order_result_t result;
+        When(Method(mock_receptor, recv)).Do(
+                [&](const msg_t & resp)
+                {
+                    REQUIRE(resp.type == msg_t::ORD_STS);
+                    result = *static_cast<order_result_t*>(resp.buf);
+                    REQUIRE(result.local_id() == 0);
+                    REQUIRE(result.status() == order_result_t::NEW);
+                    REQUIRE(result.done() == false);
+                    REQUIRE(result.time_condition() == place_order_t::GFD);
+                });
+        self_trader->send(msg, receptor);
+        Verify(Method(mock_trader, send)).Never();
+        Verify(Method(mock_receptor, recv)).Once();
+
+        cancel_order_t cancel;
+        cancel.set_local_id(0);
+        msg_t abt = {msg_t::ABT_ORD, &cancel};
+        When(Method(mock_receptor, recv)).Do(
+                [&](const msg_t & resp)
+                {
+                    REQUIRE(resp.type == msg_t::ORD_STS);
+                    auto r = *static_cast<order_result_t*>(resp.buf);
+                    REQUIRE(r.local_id() == 0);
+                    REQUIRE(r.status() == order_result_t::CANCEL);
+                    REQUIRE(r.done() == true);
+                    REQUIRE(r.cancel_volume() == volume);
+                });
+        self_trader->send(abt, receptor);
+        Verify(Method(mock_trader, send)).Never();
+        Verify(Method(mock_receptor, recv)).Exactly(2);
+    }
+
+    SECTION ("cancel forwarded order")
+    {
+        uint64_t time = 10;
+        double price = 10;
+        double volume = 10;
+        auto new_order = new_place_order(time, volume, price, place_order_t::GFD);
+        msg_t msg = {msg_t::PLC_ORD, &new_order};
+        order_result_t result;
+        When(Method(mock_receptor, recv)).Do(
+                [&](const msg_t & resp)
+                {
+                    REQUIRE(resp.type == msg_t::ORD_STS);
+                    result = *static_cast<order_result_t*>(resp.buf);
+                    REQUIRE(result.local_id() == 0);
+                    REQUIRE(result.status() == order_result_t::NEW);
+                });
+        self_trader->send(msg, receptor);
+
+        const uint64_t ts_local_id = 100;
+        When(Method(mock_trader, send)).Do(
+              [&](const msg_t & resp, shared_ptr<i::receptor_i> recv_receptor)
+              {
+                    REQUIRE(resp.type == msg_t::PLC_ORD);
+                    REQUIRE(recv_receptor == self_trader);
+                    result.set_local_id(ts_local_id);
+                    result.set_status(order_result_t::NEW);
+                    result.set_done(false);
+                    result.set_exchange_id("EXCH001");
+                    msg_t ord_msg{msg_t::ORD_STS, &result};
+                    self_trader->recv(ord_msg);
+              });
+        md.timestamps.exchange = 11;
+        self_trader->recv(mkt);
+        Verify(Method(mock_trader, send)).Once();
+
+        cancel_order_t cancel;
+        cancel.set_local_id(0);
+        msg_t abt = {msg_t::ABT_ORD, &cancel};
+        When(Method(mock_trader, send)).Do(
+              [&](const msg_t & resp, shared_ptr<i::receptor_i> recv_receptor)
+              {
+                    REQUIRE(resp.type == msg_t::ABT_ORD);
+                    auto& ts_cancel = *static_cast<cancel_order_t*>(resp.buf);
+                    REQUIRE(ts_cancel.local_id() == ts_local_id);
+                    REQUIRE(ts_cancel.exchange_id() == "EXCH001");
+                    REQUIRE(recv_receptor == self_trader);
+              });
+        self_trader->send(abt, receptor);
+        Verify(Method(mock_trader, send)).Exactly(2);
+    }
+
+    SECTION ("reject cancel for unknown local id")
+    {
+        cancel_order_t cancel;
+        cancel.set_local_id(999);
+        msg_t abt = {msg_t::ABT_ORD, &cancel};
+        When(Method(mock_receptor, recv)).Do(
+                [&](const msg_t & resp)
+                {
+                    REQUIRE(resp.type == msg_t::ORD_STS);
+                    auto r = *static_cast<order_result_t*>(resp.buf);
+                    REQUIRE(r.local_id() == 999);
+                    REQUIRE(r.status() == order_result_t::REJECT);
+                    REQUIRE(r.done() == true);
+                });
+        self_trader->send(abt, receptor);
+        Verify(Method(mock_trader, send)).Never();
+        Verify(Method(mock_receptor, recv)).Once();
+    }
+
     SECTION ("multiple partial self trade: diff price")
     {
         uint64_t order_cnt  = 0;
@@ -647,6 +768,7 @@ TEST_CASE("self trader test", "[selftrade]")
             Verify(Method(mock_trader, send)).Never();
             Verify(Method(mock_receptor, recv)).Exactly(order_cnt);
         }
+
         for (int64_t volume = 8; volume <= 11; ++volume)
         {
             double price = volume;

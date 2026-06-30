@@ -1,9 +1,9 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ZMQ msg_t.
  */
 
 #include <zmq/msg_t.h>
+
 #include <catch.hpp>
 
 using namespace zmq;

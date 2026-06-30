@@ -11,7 +11,6 @@
  *
  * 对比 amqp/utils.h：AMQP 侧用 die_on_amqp_error + PLOUTUS_LOGE，本模块直接 fprintf+exit。
  */
-
 #ifndef __ZMQ_DIE_H__
 #define __ZMQ_DIE_H__
 

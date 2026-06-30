@@ -1,58 +1,69 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::utils::lf_thread_pool.
  */
 
-#include <atomic>
-#include <catch.hpp>
 #include <ploutus/utils/lf_thread_pool.h>
+
+#include <atomic>
+#include <chrono>
+#include <thread>
+
+#include <catch.hpp>
 
 using ploutus::utils::lf_thread_pool;
 
 namespace
-{		
+{
     class lf_thread_pool_fake : public lf_thread_pool<int>
     {
-    public:
-        lf_thread_pool_fake()
-        {
-            start_all(2);
-        }
-        virtual void handle_task(int t) final
-        {
-            REQUIRE(i_ == t);
-        }
-        void set(int i)
-        {
-            i_ = i;
-        }
-        ~lf_thread_pool_fake()
-        {
-            kill_all();
-        }
-    private:
-        int i_;
+        public:
+            lf_thread_pool_fake()
+            {
+                start_all(2);
+            }
 
+            virtual void handle_task(int t) final
+            {
+                REQUIRE(i_ == t);
+            }
+
+            void set(int i)
+            {
+                i_ = i;
+            }
+
+            ~lf_thread_pool_fake()
+            {
+                kill_all();
+            }
+
+        private:
+            int i_;
     };
+
     class lf_thread_pool_sum : public lf_thread_pool<int>
     {
-    public:
-        lf_thread_pool_sum()
-        {
-            start_all(2);
-        }
-        virtual void handle_task(int i) final
-        {
-            std::this_thread::sleep_for(std::chrono::seconds(1));
-            sum_ += i;
-        }
-        std::atomic_int sum_;
-        ~lf_thread_pool_sum()
-        {
-            kill_all();
-        }
+        public:
+            lf_thread_pool_sum()
+            {
+                start_all(2);
+            }
+
+            virtual void handle_task(int i) final
+            {
+                std::this_thread::sleep_for(std::chrono::seconds(1));
+                sum_ += i;
+            }
+
+            std::atomic_int sum_;
+
+            ~lf_thread_pool_sum()
+            {
+                kill_all();
+            }
     };
-}
+
+} // namespace
 
 TEST_CASE("lf_simple", "[lf]")
 {

@@ -11,7 +11,6 @@
 #include "algorithm_i.h"
 #include "datum_t.h"
 
-
 namespace ploutus
 {
     namespace signal
@@ -19,7 +18,7 @@ namespace ploutus
         namespace algorithm
         {
             /** Open Interest vs Volume：短窗 OI 差 / 长窗 volume 差。 */
-            class ov_t final: public algorithm_i
+            class ov_t final : public algorithm_i
             {
                 public:
                     /**

@@ -8,7 +8,6 @@
 #include "self_trade_checker_t.h"
 #include "ploutus/log/logger_t.h"
 
-
 using namespace ploutus::trade;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
@@ -84,6 +83,7 @@ class singler_checker_t
                 {
                     return true;
                 }
+
                 auto it = m_sells.begin();
                 return price < (*it).first;
             }
@@ -93,6 +93,7 @@ class singler_checker_t
                 {
                     return true;
                 }
+
                 auto rit = m_buys.rbegin();
                 return price > (*rit).first;
             }
@@ -109,16 +110,9 @@ class self_trade_checker_t::impl_t
     public:
         bool pre_place_order(protobuf::place_order_t& order, protobuf::order_result_t& result)
         {
-            bool ret = false;
             auto& checker = get_checker(order.contract());
-            if (order.time_condition() == place_order_t::GFD)
-            {
-                ret = checker.add(order.price(), order.volume());
-            }
-            else
-            {
-                ret = checker.check(order.price(), order.volume());
-            }
+            const bool ret = checker.add(order.price(), order.volume());
+
             if (!ret)
             {
                 result.set_done(true);
@@ -133,17 +127,14 @@ class self_trade_checker_t::impl_t
             if (!success)
             {
                 auto& checker = get_checker(order.contract());
-                if (order.time_condition() == place_order_t::GFD)
-                {
-                    checker.remove(order.price(), order.volume());
-                }
+                checker.remove(order.price(), order.volume());
             }
             return success;
         }
 
-        void pre_on_result(protobuf::order_result_t & result)
+        void pre_on_result(protobuf::order_result_t& result)
         {
-            if (result.done() && result.time_condition() == place_order_t::GFD)
+            if (result.done())
             {
                 auto& checker = get_checker(result.contract());
                 checker.remove(result.target_px(), result.target_vo());

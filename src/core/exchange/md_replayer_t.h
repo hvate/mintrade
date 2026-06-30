@@ -27,7 +27,6 @@ namespace ploutus
 {
     namespace exchange
     {
-
         /**
         * 历史行情 sender：send(SUB_MKT) 入队订阅，run 时按时间序 emit PUB_MKT。
         * 继承 md_monitor_t 做合约/文件切换监控。

@@ -35,4 +35,3 @@ void regression_t::init_take_param(const std::string& strategy, take_param_t& pa
     }
 }
 
-

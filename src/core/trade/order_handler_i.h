@@ -6,7 +6,6 @@
  *
  * 各风控模块（order_manage、position_manage、self_trade_checker、strategy_manager）继承并串联。
  */
-
 #ifndef __PLOUTUS_OMS_ORDER_HANDLER_I__
 #define __PLOUTUS_OMS_ORDER_HANDLER_I__
 

@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * journal_i — 抽象接口定义。
  */
-
 #ifndef __PLOUTUS_DB_JOURNAL_I__
 #define __PLOUTUS_DB_JOURNAL_I__
 

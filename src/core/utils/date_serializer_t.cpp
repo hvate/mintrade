@@ -49,12 +49,15 @@ void date_serializer_t::do_emit(const std::string& v)
             cur_date_ = v;
             writer_.reset(new line_serializer_t(dir_ / (cur_date_ + post_fix_)));
         }
+
         writer_->prepare();
         next_str_is_date_ = false;
         return;
     }
+
     writer_->emit(v);
 }
+
 void date_serializer_t::do_commit()
 {
     writer_->commit();
@@ -96,6 +99,7 @@ void date_deserializer_t::do_absorb(std::string& v)
         next_str_is_date_ = false;
         return;
     }
+
     reader_.absorb(v);
 }
 

@@ -319,7 +319,7 @@ JSON **对象**；[`position_manage_t::reload_config`](../src/core/trade/positio
 
 | 字段 | 必填 | 类型 | 说明 |
 |------|------|------|------|
-| `total_margin` | 是 | number | 账户总保证金（`remain_margin`） |
+| `total_margin` | 是 | number | 账户总保证金（`remain_margin` 初值）。**>0** 时 conf 为准，`CUSCAP_STS` 不覆盖；**=0** 时由柜台 `availablecapital` 赋值 |
 | `default_max_size` | 否 | int | 单合约默认最大持仓；缺省 **0** |
 | `default_max_net_size` | 否 | int | 默认最大净持仓；缺省 **0** |
 | `max_size` | 否 | map | **port → 最大持仓**（经 `symbol_parser` 转 contract） |

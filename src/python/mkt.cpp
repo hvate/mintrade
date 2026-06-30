@@ -200,6 +200,7 @@ extern "C"
             PLOUTUS_LOGE("new_amq_svr: market handle is null");
             return nullptr;
         }
+
         auto market = *(static_cast<std::shared_ptr<sender_i> *>(md));
         return new std::shared_ptr<ploutus::i::sender_i>(new amqp::md_server_t(host, port, user, password, market));
     }
@@ -218,6 +219,7 @@ extern "C"
             PLOUTUS_LOGE("new_zmq_svr: market handle is null");
             return nullptr;
         }
+
         auto market = *(static_cast<std::shared_ptr<sender_i> *>(md));
         return new std::shared_ptr<ploutus::i::sender_i>(new zmq::md_server_t(svr_addr, pub_addr, market));
     }

@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * utils — 本头文件类型与接口声明。
  */
-
 #ifndef __PLOUTUS_TIME_UTILS__
 #define __PLOUTUS_TIME_UTILS__
 
@@ -48,6 +49,7 @@ namespace ploutus
             {
                 return 0;
             }
+
             const auto first_colon = str.find(":");
             const auto hours = std::stoull(str.substr(0, first_colon));
             const auto mins_secs = str.substr(first_colon + 1);
@@ -65,6 +67,7 @@ namespace ploutus
                 mins = std::stoull(mins_secs.substr(0, second_colon));
                 secs = std::stoull(mins_secs.substr(second_colon + 1));
             }
+
             return nano_in_day(((hours * 60 + mins) * 60 + secs) * sec_to_nano);
         }
 
@@ -99,6 +102,7 @@ namespace ploutus
                     static_cast<unsigned long long>(secs),
                     static_cast<unsigned long long>(subsec / 1000));
             }
+
             return std::string(buf, static_cast<size_t>(len));
         }
     }

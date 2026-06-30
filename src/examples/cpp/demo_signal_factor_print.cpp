@@ -38,115 +38,116 @@ using ploutus::utils::signal_parser_t;
 
 namespace
 {
-
-void print_signal_chain(const signal_t & root, std::size_t & pub_count, const std::size_t max_print)
-{
-    const signal_t * cur = &root;
-    while (cur != nullptr)
+    void print_signal_chain(const signal_t & root, std::size_t & pub_count, const std::size_t max_print)
     {
-        if (pub_count < max_print)
+        const signal_t * cur = &root;
+        while (cur != nullptr)
         {
-            std::cout << "  [PUB_SIG] " << cur->name() << " value=" << cur->value()
-                      << " contract=" << cur->contract()
-                      << " time=" << cur->time() << "\n";
+            if (pub_count < max_print)
+            {
+                std::cout << "  [PUB_SIG] " << cur->name() << " value=" << cur->value()
+                          << " contract=" << cur->contract()
+                          << " time=" << cur->time() << "\n";
+            }
+            ++pub_count;
+            if (!cur->has_more())
+            {
+                break;
+            }
+
+            cur = &cur->more();
         }
-        ++pub_count;
-        if (!cur->has_more())
-        {
-            break;
-        }
-        cur = &cur->more();
     }
-}
 
-class factor_print_receptor_t final
-    : public receptor_i,
-      public std::enable_shared_from_this<factor_print_receptor_t>
-{
-    public:
-        explicit factor_print_receptor_t(std::shared_ptr<sender_i> ss)
-            : ss_(std::move(ss))
-        {
-        }
-
-        void subscribe_all(const std::shared_ptr<factor_print_receptor_t> & self)
-        {
-            std::set<std::string> ports;
-            const auto names = signal_parser_t::get_all_signals();
-            std::cout << "signals in conf: " << names.size() << "\n";
-
-            for (const auto & name : names)
+    class factor_print_receptor_t final
+        : public receptor_i,
+          public std::enable_shared_from_this<factor_print_receptor_t>
+    {
+        public:
+            explicit factor_print_receptor_t(std::shared_ptr<sender_i> ss)
+                : ss_(std::move(ss))
             {
-                if (!signal_parser_t::is_valid(name))
-                {
-                    std::cout << "  skip invalid: " << name << "\n";
-                    continue;
-                }
-                ports.insert(signal_parser_t::get_port(name));
-                if (signal_parser_t::has_dep(name))
-                {
-                    ports.insert(signal_parser_t::get_dep(name));
-                }
-
-                subscription_signal_t sub_sig;
-                sub_sig.mutable_subscription()->set_name(name);
-                sub_sig.set_is_local(false);
-                msg_t msg{msg_t::SUB_SIG, &sub_sig};
-                ss_->send(msg, self);
-                std::cout << "  SUB_SIG (remote): " << name << "\n";
             }
 
-            for (const auto & port : ports)
+            void subscribe_all(const std::shared_ptr<factor_print_receptor_t> & self)
             {
-                subscription_t sub_sym;
-                sub_sym.set_name(port);
-                sub_sym.set_is_local(false);
-                msg_t msg{msg_t::SUB_SYM, &sub_sym};
-                ss_->send(msg, self);
-                std::cout << "  SUB_SYM (remote): " << port << "\n";
-            }
-        }
+                std::set<std::string> ports;
+                const auto names = signal_parser_t::get_all_signals();
+                std::cout << "signals in conf: " << names.size() << "\n";
 
-        void recv(const msg_t & msg) override final
-        {
-            switch (msg.type)
+                for (const auto & name : names)
+                {
+                    if (!signal_parser_t::is_valid(name))
+                    {
+                        std::cout << "  skip invalid: " << name << "\n";
+                        continue;
+                    }
+
+                    ports.insert(signal_parser_t::get_port(name));
+                    if (signal_parser_t::has_dep(name))
+                    {
+                        ports.insert(signal_parser_t::get_dep(name));
+                    }
+
+                    subscription_signal_t sub_sig;
+                    sub_sig.mutable_subscription()->set_name(name);
+                    sub_sig.set_is_local(false);
+                    msg_t msg{msg_t::SUB_SIG, &sub_sig};
+                    ss_->send(msg, self);
+                    std::cout << "  SUB_SIG (remote): " << name << "\n";
+                }
+
+                for (const auto & port : ports)
+                {
+                    subscription_t sub_sym;
+                    sub_sym.set_name(port);
+                    sub_sym.set_is_local(false);
+                    msg_t msg{msg_t::SUB_SYM, &sub_sym};
+                    ss_->send(msg, self);
+                    std::cout << "  SUB_SYM (remote): " << port << "\n";
+                }
+            }
+
+            void recv(const msg_t & msg) override final
             {
-                case msg_t::ACK_SIG:
+                switch (msg.type)
                 {
-                    const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
-                    std::cout << "[ACK_SIG] " << result.name()
-                              << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
-                    break;
+                    case msg_t::ACK_SIG:
+                    {
+                        const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
+                        std::cout << "[ACK_SIG] " << result.name()
+                                  << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
+                        break;
+                    }
+                    case msg_t::ACK_MKT:
+                    {
+                        const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
+                        std::cout << "[ACK_MKT] " << result.name()
+                                  << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
+                        break;
+                    }
+                    case msg_t::PUB_SIG:
+                    {
+                        const auto & root = *static_cast<const signal_t *>(msg.buf);
+                        print_signal_chain(root, pub_count_, max_print_);
+                        break;
+                    }
+                    default:
+                        break;
                 }
-                case msg_t::ACK_MKT:
-                {
-                    const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
-                    std::cout << "[ACK_MKT] " << result.name()
-                              << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
-                    break;
-                }
-                case msg_t::PUB_SIG:
-                {
-                    const auto & root = *static_cast<const signal_t *>(msg.buf);
-                    print_signal_chain(root, pub_count_, max_print_);
-                    break;
-                }
-                default:
-                    break;
             }
-        }
 
-        std::size_t pub_count() const
-        {
-            return pub_count_;
-        }
+            std::size_t pub_count() const
+            {
+                return pub_count_;
+            }
 
-    private:
-        std::shared_ptr<sender_i> ss_;
-        std::size_t pub_count_{0};
-        const std::size_t max_print_ =
-            static_cast<std::size_t>(std::max(1L, std::atol(getenv_or("PLOUTUS_PRINT_MAX_ROWS", "30").c_str())));
-};
+        private:
+            std::shared_ptr<sender_i> ss_;
+            std::size_t pub_count_{0};
+            const std::size_t max_print_ =
+                static_cast<std::size_t>(std::max(1L, std::atol(getenv_or("PLOUTUS_PRINT_MAX_ROWS", "30").c_str())));
+    };
 
 } // namespace
 

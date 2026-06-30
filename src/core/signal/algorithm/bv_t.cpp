@@ -53,4 +53,3 @@ double bv_t::get_val()
     }
 }
 
-

@@ -43,122 +43,123 @@ using ploutus::utils::signal_parser_t;
 
 namespace
 {
-
-class local_sub_receptor_t final
-    : public receptor_i,
-      public std::enable_shared_from_this<local_sub_receptor_t>
-{
-    public:
-        explicit local_sub_receptor_t(std::shared_ptr<sender_i> ss)
-            : ss_(std::move(ss))
-        {
-        }
-
-        void subscribe_all(const std::shared_ptr<local_sub_receptor_t> & self)
-        {
-            std::set<std::string> ports;
-            const auto names = signal_parser_t::get_all_signals();
-            std::cout << "signals in conf: " << names.size() << " (local SUB_SIG)\n";
-
-            for (const auto & name : names)
+    class local_sub_receptor_t final
+        : public receptor_i,
+          public std::enable_shared_from_this<local_sub_receptor_t>
+    {
+        public:
+            explicit local_sub_receptor_t(std::shared_ptr<sender_i> ss)
+                : ss_(std::move(ss))
             {
-                if (!signal_parser_t::is_valid(name))
-                {
-                    std::cout << "  skip invalid: " << name << "\n";
-                    continue;
-                }
-                ports.insert(signal_parser_t::get_port(name));
-
-                subscription_signal_t sub_sig;
-                sub_sig.mutable_subscription()->set_name(name);
-                sub_sig.set_is_local(true);
-                msg_t msg{msg_t::SUB_SIG, &sub_sig};
-                ss_->send(msg, self);
-                std::cout << "  SUB_SIG (local): " << name << "\n";
             }
 
-            for (const auto & port : ports)
+            void subscribe_all(const std::shared_ptr<local_sub_receptor_t> & self)
             {
-                subscription_t sub_sym;
-                sub_sym.set_name(port);
-                sub_sym.set_is_local(true);
-                msg_t msg{msg_t::SUB_SYM, &sub_sym};
-                ss_->send(msg, self);
-                std::cout << "  SUB_SYM (local): " << port << "\n";
-            }
-        }
+                std::set<std::string> ports;
+                const auto names = signal_parser_t::get_all_signals();
+                std::cout << "signals in conf: " << names.size() << " (local SUB_SIG)\n";
 
-        void recv(const msg_t & msg) override final
-        {
-            switch (msg.type)
+                for (const auto & name : names)
+                {
+                    if (!signal_parser_t::is_valid(name))
+                    {
+                        std::cout << "  skip invalid: " << name << "\n";
+                        continue;
+                    }
+
+                    ports.insert(signal_parser_t::get_port(name));
+
+                    subscription_signal_t sub_sig;
+                    sub_sig.mutable_subscription()->set_name(name);
+                    sub_sig.set_is_local(true);
+                    msg_t msg{msg_t::SUB_SIG, &sub_sig};
+                    ss_->send(msg, self);
+                    std::cout << "  SUB_SIG (local): " << name << "\n";
+                }
+
+                for (const auto & port : ports)
+                {
+                    subscription_t sub_sym;
+                    sub_sym.set_name(port);
+                    sub_sym.set_is_local(true);
+                    msg_t msg{msg_t::SUB_SYM, &sub_sym};
+                    ss_->send(msg, self);
+                    std::cout << "  SUB_SYM (local): " << port << "\n";
+                }
+            }
+
+            void recv(const msg_t & msg) override final
             {
-                case msg_t::ACK_SIG:
+                switch (msg.type)
                 {
-                    const auto & ack = *static_cast<const signal_t *>(msg.buf);
-                    caches_[ack.name] = &ack;
-                    std::cout << "[ACK_SIG local] " << ack.name
-                              << " accept=" << (ack.is_accept ? "yes" : "no")
-                              << " (cache ptr registered)\n";
-                    break;
-                }
-                case msg_t::ACK_MKT:
-                {
-                    const auto & md = *static_cast<const market_data_t *>(msg.buf);
-                    std::cout << "[ACK_MKT local] " << md.contract
-                              << " accept=" << (md.is_accept ? "yes" : "no") << "\n";
-                    break;
-                }
-                case msg_t::PUB_SIG:
-                {
-                    if (msg.buf != nullptr)
+                    case msg_t::ACK_SIG:
                     {
-                        std::cout << "[PUB_SIG] unexpected non-null buf in local mode\n";
+                        const auto & ack = *static_cast<const signal_t *>(msg.buf);
+                        caches_[ack.name] = &ack;
+                        std::cout << "[ACK_SIG local] " << ack.name
+                                  << " accept=" << (ack.is_accept ? "yes" : "no")
+                                  << " (cache ptr registered)\n";
                         break;
                     }
-                    ++pulse_count_;
-                    if (pulse_count_ > max_print_)
+                    case msg_t::ACK_MKT:
                     {
+                        const auto & md = *static_cast<const market_data_t *>(msg.buf);
+                        std::cout << "[ACK_MKT local] " << md.contract
+                                  << " accept=" << (md.is_accept ? "yes" : "no") << "\n";
                         break;
                     }
-                    std::cout << "  [PUB_SIG pulse] tick batch #" << pulse_count_ << ":\n";
-                    for (const auto & entry : caches_)
+                    case msg_t::PUB_SIG:
                     {
-                        const signal_t * sig = entry.second;
-                        if (sig == nullptr || std::isnan(sig->value.load()))
+                        if (msg.buf != nullptr)
                         {
-                            continue;
+                            std::cout << "[PUB_SIG] unexpected non-null buf in local mode\n";
+                            break;
                         }
-                        std::cout << "    " << sig->name << " value=" << sig->value.load()
-                                  << " contract=" << sig->contract
-                                  << " time=" << sig->time.load() << "\n";
-                    }
-                    break;
-                }
-                case msg_t::PUB_MKT:
-                {
-                    if (msg.buf == nullptr)
-                    {
+                        ++pulse_count_;
+                        if (pulse_count_ > max_print_)
+                        {
+                            break;
+                        }
+                        std::cout << "  [PUB_SIG pulse] tick batch #" << pulse_count_ << ":\n";
+                        for (const auto & entry : caches_)
+                        {
+                            const signal_t * sig = entry.second;
+                            if (sig == nullptr || std::isnan(sig->value.load()))
+                            {
+                                continue;
+                            }
+
+                            std::cout << "    " << sig->name << " value=" << sig->value.load()
+                                      << " contract=" << sig->contract
+                                      << " time=" << sig->time.load() << "\n";
+                        }
                         break;
                     }
-                    break;
+                    case msg_t::PUB_MKT:
+                    {
+                        if (msg.buf == nullptr)
+                        {
+                            break;
+                        }
+                        break;
+                    }
+                    default:
+                        break;
                 }
-                default:
-                    break;
             }
-        }
 
-        std::size_t pulse_count() const
-        {
-            return pulse_count_;
-        }
+            std::size_t pulse_count() const
+            {
+                return pulse_count_;
+            }
 
-    private:
-        std::shared_ptr<sender_i> ss_;
-        std::map<std::string, const signal_t *> caches_;
-        std::size_t pulse_count_{0};
-        const std::size_t max_print_ =
-            static_cast<std::size_t>(std::max(1L, std::atol(getenv_or("PLOUTUS_PRINT_MAX_ROWS", "20").c_str())));
-};
+        private:
+            std::shared_ptr<sender_i> ss_;
+            std::map<std::string, const signal_t *> caches_;
+            std::size_t pulse_count_{0};
+            const std::size_t max_print_ =
+                static_cast<std::size_t>(std::max(1L, std::atol(getenv_or("PLOUTUS_PRINT_MAX_ROWS", "20").c_str())));
+    };
 
 } // namespace
 

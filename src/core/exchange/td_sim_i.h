@@ -6,7 +6,6 @@
  *
  * 回测与 bridge 使用具体子类（td_market_t、td_pats_t 等）撮合；md_server_ 推送 PUB_MKT 驱动 process_orders。
  */
-
 #ifndef __PLOUTUS_EXCHANGE_TD_SIM_I__
 #define __PLOUTUS_EXCHANGE_TD_SIM_I__
 

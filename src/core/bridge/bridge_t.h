@@ -8,7 +8,6 @@
  * run 驱动 Md 回放直至结束，汇总 get_total_pnl 等统计。
  * 详见 docs/BACKTEST.md。
  */
-
 #ifndef __PLOUTUS_BRIDGE_BRIDGE_T__
 #define __PLOUTUS_BRIDGE_BRIDGE_T__
 

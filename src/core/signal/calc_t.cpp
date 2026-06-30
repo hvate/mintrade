@@ -92,6 +92,7 @@ class calc_t::imp_t
                 result.set_is_accept(true);
                 receptor->recv(ack);
             }
+
             receptors_.push_back(receptor);
         }
 

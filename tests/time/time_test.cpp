@@ -1,72 +1,77 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::time::calendar_time_t.
  */
 
 #include "db/entry_i.h"
+
 #include <ploutus/time/calendar_time_t.h>
 
-#include <numeric>
-#include <iostream>
 #include <catch.hpp>
+#include <iostream>
+#include <numeric>
 
 using ploutus::db::entry_i;
 using namespace ploutus::time;
 
-struct test_entry_t : entry_i
+namespace
 {
-    using entry_i::entry_i;
-    void do_emit(ploutus::i::serializer_i&) const override {}
-    void do_absorb(ploutus::i::deserializer_i&) override {}
-};
-
-
-template<typename TIME>
-void profile_time(uint64_t & max, double & avg)
-{
-    auto last = TIME::local_time().nano_since_epoch();
-    std::vector<uint64_t> perf(100000);
-    for (size_t i = 0; i < perf.size(); ++i)
+    struct test_entry_t : entry_i
     {
-        auto cur = TIME::local_time().nano_since_epoch();
-        perf[i] = cur - last;
-        last = cur;
-    }
-    max = *std::max_element(perf.begin(), perf.end());
-    avg = std::accumulate(perf.begin(), perf.end(), 0.0) / perf.size();
-}
+        using entry_i::entry_i;
+        void do_emit(ploutus::i::serializer_i&) const override {}
+        void do_absorb(ploutus::i::deserializer_i&) override {}
+    };
 
-template<typename TIME>
-void profile_from_nano(uint64_t & max, double & avg)
-{
-    std::vector<uint64_t> perf(100000);
-    for (size_t i = 0; i < perf.size(); ++i)
+    template<typename TIME>
+    void profile_time(uint64_t & max, double & avg)
     {
-        auto last = calendar_time_t::local_time().nano_since_epoch();
-        TIME::from_nano_since_epoch(111111111);
-        auto cur = calendar_time_t::local_time().nano_since_epoch();
-        perf[i] = cur - last;
-        last = cur;
-    }
-    max = *std::max_element(perf.begin(), perf.end());
-    avg = std::accumulate(perf.begin(), perf.end(), 0.0) / perf.size();
-}
+        auto last = TIME::local_time().nano_since_epoch();
+        std::vector<uint64_t> perf(100000);
+        for (size_t i = 0; i < perf.size(); ++i)
+        {
+            auto cur = TIME::local_time().nano_since_epoch();
+            perf[i] = cur - last;
+            last = cur;
+        }
 
-template<typename TIME>
-void profile_string(uint64_t & max, double & avg)
-{
-    std::vector<uint64_t> perf(100000);
-    for (size_t i = 0; i < perf.size(); ++i)
-    {
-        auto last = calendar_time_t::local_time().nano_since_epoch();
-        std::string(TIME::local_time());
-        auto cur = calendar_time_t::local_time().nano_since_epoch();
-        perf[i] = cur - last;
-        last = cur;
+        max = *std::max_element(perf.begin(), perf.end());
+        avg = std::accumulate(perf.begin(), perf.end(), 0.0) / perf.size();
     }
-    max = *std::max_element(perf.begin(), perf.end());
-    avg = std::accumulate(perf.begin(), perf.end(), 0.0) / perf.size();
-}
+
+    template<typename TIME>
+    void profile_from_nano(uint64_t & max, double & avg)
+    {
+        std::vector<uint64_t> perf(100000);
+        for (size_t i = 0; i < perf.size(); ++i)
+        {
+            auto last = calendar_time_t::local_time().nano_since_epoch();
+            TIME::from_nano_since_epoch(111111111);
+            auto cur = calendar_time_t::local_time().nano_since_epoch();
+            perf[i] = cur - last;
+            last = cur;
+        }
+
+        max = *std::max_element(perf.begin(), perf.end());
+        avg = std::accumulate(perf.begin(), perf.end(), 0.0) / perf.size();
+    }
+
+    template<typename TIME>
+    void profile_string(uint64_t & max, double & avg)
+    {
+        std::vector<uint64_t> perf(100000);
+        for (size_t i = 0; i < perf.size(); ++i)
+        {
+            auto last = calendar_time_t::local_time().nano_since_epoch();
+            std::string(TIME::local_time());
+            auto cur = calendar_time_t::local_time().nano_since_epoch();
+            perf[i] = cur - last;
+            last = cur;
+        }
+
+        max = *std::max_element(perf.begin(), perf.end());
+        avg = std::accumulate(perf.begin(), perf.end(), 0.0) / perf.size();
+    }
+} // namespace
 
 TEST_CASE("calendar_time_t test", "[calendar]")
 {
@@ -79,18 +84,21 @@ TEST_CASE("calendar_time_t test", "[calendar]")
         REQUIRE(time.nano_since_epoch() == time2.nano_since_epoch());
         REQUIRE(roundtrip.nano_since_epoch() == time.nano_since_epoch());
     }
+
     SECTION("string function section")
     {
         REQUIRE(std::string(time) == "20170302T23:40:00.456000");
         REQUIRE(time.date_str() == "20170302");
         REQUIRE(time.time_str() == "23:40:00.456000");
     }
+
     SECTION("local_time section")
     {
         auto t1 = calendar_time_t::local_time().nano_since_epoch();
         auto t2 = calendar_time_t::local_time().nano_since_epoch();
         REQUIRE(t1 <= t2);
     }
+
     SECTION("comparison operators section")
     {
         calendar_time_t t_a("20170302T23:40:00.456");
@@ -115,6 +123,7 @@ TEST_CASE("calendar_time_t test", "[calendar]")
 
         REQUIRE(t_a == roundtrip);
     }
+
     SECTION("entry_i time equality section")
     {
         using ploutus::db::entry_i;

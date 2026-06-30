@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * closure_t — 本模块核心类型声明。
  */
-
 #include <ffi.h>
 #include <vector>
 #include <memory>

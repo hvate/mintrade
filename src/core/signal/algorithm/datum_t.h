@@ -19,7 +19,6 @@
  *
  * 详见同目录 README.md §2.1、algorithm_factory_t.cpp::_get_keep_extra / _get_post。
  */
-
 #ifndef __PLOUTUS_SIGNAL_DATUM_T__
 #define __PLOUTUS_SIGNAL_DATUM_T__
 
@@ -188,6 +187,7 @@ namespace ploutus
                             auto diff = val_func_(d) - mean;
                             sum += diff * diff;
                         }
+
                         return (sum / (get_size()-1));
                     }
 
@@ -262,6 +262,7 @@ namespace ploutus
                     void check_ready()
                     {
                         if (is_ready()) return;
+
                         if ((back().time - front().time) >= nanos_)
                         {
                             ready_ = true;

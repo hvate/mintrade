@@ -8,7 +8,6 @@
  * calc_func_t / pwr_func_t / post_func_t 等由 algorithm_factory_t 按 signals.conf 注入。
  * 详见同目录 README.md。
  */
-
 #ifndef __PLOUTUS_SIGNAL_ALGORITHM_ALGORITHM_I__
 #define __PLOUTUS_SIGNAL_ALGORITHM_ALGORITHM_I__
 

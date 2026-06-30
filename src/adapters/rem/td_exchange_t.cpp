@@ -21,7 +21,7 @@ namespace ploutus
     {
         namespace ftdc
         {
-            struct order_ex_t: public EES_EnterOrderField
+            struct order_ex_t : public EES_EnterOrderField
             {
                 EES_MarketOrderId m_MarketOrderId;
             };
@@ -213,6 +213,7 @@ namespace
                 {
                     *port = stoi(ip.substr(pos + 1));
                 }
+
                 ip = ip.substr(0, pos);
             }
     };
@@ -241,7 +242,7 @@ namespace
         };
     };
 
-    class td_spi_t: public EESTraderEvent
+    class td_spi_t : public EESTraderEvent
     {
         public:
             virtual void OnRspOrderAction(
@@ -270,6 +271,7 @@ namespace
                     PLOUTUS_LOGD("[REM] OnOrderAccept here is not this id {} {}",pAccept->m_UserID, login_id);
                     return;
                 }
+
                 std::unique_lock<std::mutex> lock(mutex_);
                 token_id.insert(std::unordered_map<EES_MarketToken,int>::value_type(pAccept->m_MarketOrderToken,login_id));
                 PLOUTUS_LOGD("[REM] OnOrderAccept clientToken: {} "
@@ -448,6 +450,7 @@ namespace
                     PLOUTUS_LOGD("[REM] OnCxlOrderReject here is not this id {} {} {}", pReject->m_MarketOrderToken, pReject->m_ReasonCode, pReject->m_ReasonText);
                     return;
                 }
+
                 PLOUTUS_LOGD("[REM] OnCxlOrderReject");
                 rsp_info_t rsp{-1, "rejected"};
                 OnRspOrderAction(nullptr, &rsp, 0, true);
@@ -495,7 +498,7 @@ namespace
         EES_OrderMarketRejectField,
         trade_t,
         rsp_info_t> _imp_t;
-}
+} // namespace
 
 class td_exchange_t::exchange_imp_t : private _imp_t
 {
@@ -515,6 +518,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               {
                   flag = -1;
               }
+
               auto bid = position_data->add_info();
               bid->set_contract(pInv->m_Symbol);
               bid->set_ydposition(flag * int(pInv->m_OvnQty));
@@ -577,6 +581,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 data->set_frozoncapital(0);
                 data->set_marketvalue(0);
             }
+
             std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
             q->type = query_result_impt_t::CUSTOMERCAPITAL;
             q->customercapital = customercapital_data;
@@ -591,6 +596,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               PLOUTUS_LOGW("[REM] OnQuerySymbol without pending INSTR query");
               return;
           }
+
           if (pSymbol && std::string(pSymbol->m_symbol) != "")
           {
               auto data = instr_data_->add_data();
@@ -601,6 +607,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               data->set_expiredate(rem_uint_date(pSymbol->m_ExpireDate));
               data->set_startdelivdate(rem_uint_date(pSymbol->m_StartDelivDate));
           }
+
           if (bFinish)
           {
               std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
@@ -618,6 +625,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               PLOUTUS_LOGW("[REM] OnQueryTradeOrder without pending PLACEORDER query");
               return;
           }
+
           if (pQueryOrder && std::string(pQueryOrder->m_symbol) != "" && std::string(pQueryOrder->m_account) == account_)
           {
               const int sign = rem_order_sign(pQueryOrder->m_SideType);
@@ -647,6 +655,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               data->set_exchange_id(pQueryOrder->m_MarketOrderId);
               data->set_done(closed);
           }
+
           if (bFinish)
           {
               std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
@@ -664,34 +673,40 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               position_data.reset(new query_position_t);
               return api->QueryAccountPosition(account_.c_str(), id);
           }
+
           if (query.kind() == query_order_t::COMMISS)
           {
               commiss_data.first = query.contract();
               commiss_data.second.reset(new query_commission_result);
               return api->QueryAccountTradeFee(account_.c_str());
           }
+
           if (query.kind() == query_order_t::CUSTOMERCAPITAL)
           {
               customercapital_data.reset(new query_customercapital_t);
               return api->QueryAccountBP(account_.c_str(), id);
           }
+
           if (query.kind() == query_order_t::INSTR)
           {
               instr_data_.reset(new query_instrument_result);
               instr_query_id_ = id;
               return api->QuerySymbolList();
           }
+
           if (query.kind() == query_order_t::PLACEORDER)
           {
               placeorder_data_.reset(new query_placeorder_t);
               placeorder_query_id_ = id;
               return api->QueryAccountOrder(account_.c_str());
           }
+
           if (query.kind() == query_order_t::DEPTH)
           {
               PLOUTUS_LOGW("[REM] DEPTH query is not supported on Td; use Md subscription (mkt.Md.REM for L5 depth, mkt.Md.REMD for L2)");
               return -1;
           }
+
           PLOUTUS_LOGW("[REM] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
           return -1;
       }
@@ -726,6 +741,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           {
               to.m_Side = 2;
           }
+
           strcpy(to.m_Symbol, from.contract().c_str());
           id_ = (id_ == 0 ? api_->ReqMaxToken() : id_) + 1;
           to.m_ClientOrderToken = id_;
@@ -752,6 +768,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               std::unique_lock<std::mutex> lock(mutex_);
               client2market_[order.m_ClientOrderToken] = order.m_CustomField;
           }
+
           return std::to_string(order.m_ClientOrderToken);
       }
 
@@ -802,6 +819,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               result.set_volume(0);
               result.set_cancel(current);
           }
+
           result.set_remain_volume(result.remain_volume() - current);
           
           PLOUTUS_LOGD("[REM]: current {} remain {} filled {} cancel {}", current, result.remain_volume(), result.filled_volume(), result.cancel_volume());

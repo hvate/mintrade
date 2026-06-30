@@ -7,7 +7,6 @@
  * 装饰 order_handler_i 链：pre_place_order 建 state_t，post_on_result 合并 FILLED/PARTIAL/CANCEL，
  * done 标记终态。供 strategy_manager 与 position_manage 查询在途单。详见 docs/TRADE_SERVER.md。
  */
-
 #ifndef __PLOUTUS_OMS_ORDER_MANAGE_T__
 #define __PLOUTUS_OMS_ORDER_MANAGE_T__
 
@@ -34,6 +33,10 @@ namespace ploutus
                 ~order_manage_t(void);
                 order_manage_t(const order_manage_t&) = delete;
                 order_manage_t& operator = (const order_manage_t&) = delete;
+
+                /** id2state_ 条目数；拒单回滚后不含已 erase 的 local_id。 */
+                std::size_t tracked_order_count() const;
+                bool has_tracked_order(const uint64_t local_id) const;
 
             private:
                 /** 合并回报前钩子：按 id 查找 state，追加 order_results。 */
@@ -66,7 +69,7 @@ namespace ploutus
                 };
 
             private:
-                std::mutex mutex_;
+                mutable std::mutex mutex_;
                 std::map<uint64_t, state_t> id2state_;  // Ts local_id → 在途/终态委托状态机
         };
     }

@@ -22,8 +22,10 @@ bool order_handler_i::place_order(protobuf::place_order_t& order, protobuf::orde
 {
     if (!pre_place_order(order, result))
     {
+        post_place_order(order, result, false);
         return false;
     }
+
     return post_place_order(order, result, (decoratee_ ? decoratee_->place_order(order, result) : true));  // decoratee_ --> strategy_manager
 }
 
@@ -34,6 +36,7 @@ void order_handler_i::on_result(protobuf::order_result_t& result)
     {
         decoratee_->on_result(result);
     }
+
     post_on_result(result);
 }
 

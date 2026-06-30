@@ -46,6 +46,7 @@ std::shared_ptr<losswin_handler_t> losswin_handler_t::get_losswin(const std::str
     {
         return losswin;
     }
+
     auto losswin = std::make_shared<losswin_handler_t>(order_handler);
     _map[key] = losswin;
     return losswin;
@@ -88,6 +89,7 @@ void losswin_handler_t::place_adjust_orders(uint64_t timestamp, int64_t volume, 
         {
             entry_px = (volume > 0 ? target_px - adjust_tick * ticksize : target_px + adjust_tick * ticksize);
         }
+
         double profit_px = (volume > 0 ? target_px + ticksize * take_profit : target_px - ticksize * take_profit);
         double loss_px = (volume > 0 ? target_px - ticksize * stop_loss : target_px + ticksize * stop_loss);
 
@@ -100,6 +102,7 @@ void losswin_handler_t::place_adjust_orders(uint64_t timestamp, int64_t volume, 
         {
             id = place_market_order(timestamp, volume, profit_px, loss_px);
         }
+
         order_id.push_back(id);
         PLOUTUS_LOGI("{} exch_time {} adjust {} local_id {} {}@{} profit {} loss {}", tag, nano_to_string(timestamp), adjust_tick, id, volume, entry_px, profit_px, loss_px);
     }
@@ -121,6 +124,7 @@ uint64_t losswin_handler_t::place_market_order(uint64_t timestamp, int64_t volum
         new_record_.loss_px = loss_px;
         lid = new_record_.lid;
     }
+
     order_handler_->smart_market_order(timestamp, volume);
     return lid;
 }
@@ -141,6 +145,7 @@ uint64_t losswin_handler_t::place_limit_order(uint64_t timestamp, int64_t volume
         new_record_.loss_px = loss_px;
         lid = new_record_.lid;
     }
+
     order_handler_->gfd_limit_order(timestamp, volume, target_px);
     return lid;
 }
@@ -206,6 +211,7 @@ void losswin_handler_t::stop_order(uint64_t local_id)
     {
         return;
     }
+
     stop_order_nolock(local_id);
 }
 
@@ -356,6 +362,7 @@ void losswin_handler_t::handle_market()
             PLOUTUS_LOGI("term_flat_ {} after + to_flat {} ", term_flat_, flat_volume);
             remove_order(local_id);
         }
+
         to_flats_.clear();
         place_terminate();
         return;
@@ -481,6 +488,7 @@ void losswin_handler_t::handle_new_order(const order_result_t& result)
         {
             records_.by_lid().erase(it);
         }
+
         records_.insert(new_record_);
     }
 }
@@ -522,6 +530,7 @@ bool losswin_handler_t::handle_base_order(const order_result_t& result, order_re
         }
         ret = true;
     }
+
     records_.by_rid().modify(last_it, [&local_result](record_t & r) { r.result = local_result; });
     return ret;
 }
@@ -569,6 +578,7 @@ void losswin_handler_t::remove_order(uint64_t local_id)
         profits_.erase(id);
         flats_.erase(id);
     }
+
     records_.by_lid().erase(local_id);
 }
 
@@ -681,6 +691,7 @@ bool losswin_handler_t::handle_result(const order_result_t& result, order_result
         {
             return true;
         }
+
         local_id = local_result.local_id();
         base_order = true;
     }
@@ -752,5 +763,4 @@ void losswin_handler_t::recv(const msg_t& msg)
         chain_recv(local_message);
     }
 }
-
 

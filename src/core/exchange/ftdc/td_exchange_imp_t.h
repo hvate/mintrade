@@ -7,7 +7,6 @@
  * 模板参数绑定各券商 td_*_field 结构；report_handle_t 将 OnRtnOrder/OnRtnTrade 转为 order_result_t，
  * 经 trade_server 责任链回策略。与 md_exchange_imp_t 配对接入实盘/仿真柜台。
  */
-
 #ifndef __PLOUTUS_EXCHANGE_FTDC_TD_EXCHANGE_IMP_T__
 #define __PLOUTUS_EXCHANGE_FTDC_TD_EXCHANGE_IMP_T__
 
@@ -71,6 +70,7 @@ namespace ploutus
                 {
                     return 0;
                 }
+
                 return std::stoull(order_ref.substr(start), nullptr, 10);
             }
 
@@ -195,6 +195,7 @@ namespace ploutus
                             {
                                 return;
                             }
+
                             result->set_timestamp(r.time);
                             msg_t rsp = { msg_t::ORD_STS, result.get() };
                             receptor->recv(rsp);
@@ -274,6 +275,7 @@ namespace ploutus
                             PLOUTUS_LOGE("OnRspOrderInsert: null pInputOrder or pRspInfo requestID={}", nRequestID);
                             return;
                         }
+
                         auto now = calendar_time_t::local_time().nano_since_epoch();
                         handle(report_t(*pInputOrder, *pRspInfo, now));
                     }
@@ -285,6 +287,7 @@ namespace ploutus
                             PLOUTUS_LOGW("OnRtnTrade: null pTrade");
                             return;
                         }
+
                         auto now = calendar_time_t::local_time().nano_since_epoch();
                         handle(report_t(*pTrade, now));
                     }
@@ -296,6 +299,7 @@ namespace ploutus
                             PLOUTUS_LOGW("OnRtnOrder: null pOrder");
                             return;
                         }
+
                         handle(report_t(*pOrder));
                     }
 
@@ -326,6 +330,7 @@ namespace ploutus
                             PLOUTUS_LOGE("Loggin Failed: Error Code -{} Error Message -{} ",
                                 pRspInfo ? pRspInfo->ErrorID : -1, pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
                         }
+
                         cmd_success_.store(ok);
                         login_finished_.store(true);
                         cmd_cv_.notify_all();
@@ -397,6 +402,7 @@ namespace ploutus
                         {
                             PLOUTUS_LOGE("OnRtnQueryResult: unknown query type {}", static_cast<int>(data->type));
                         }
+
                         que2receptor_.erase(data->id);
                         que2result_.erase(data->id);
                         que2query_.erase(data->id);
@@ -420,6 +426,7 @@ namespace ploutus
                                 phost_->Release();
                                 phost_ = nullptr;
                             }
+
                             throw std::runtime_error("td_exchange_imp_t: login timeout");
                         }
 
@@ -430,6 +437,7 @@ namespace ploutus
                                 phost_->Release();
                                 phost_ = nullptr;
                             }
+
                             throw std::runtime_error("td_exchange_imp_t: login failed");
                         }
                     }
@@ -473,10 +481,10 @@ namespace ploutus
                         {
                             td_input_order_field_t order;
                             memset(&order, 0, sizeof(order));
+                            order_traits<td_input_order_field_t>::from_login(order, login_);
                             place_order_t& place_order = *static_cast<place_order_t*>(req.buf);
 
-                            order_traits<td_input_order_field_t>::from_login(order, login_);
-                            std::shared_ptr<order_result_t> result(new order_result_t);
+                            auto result = std::make_shared<order_result_t>();
                             result->set_contract(place_order.contract());
                             result->set_status(order_result_t::NEW);
                             result->set_done(false);
@@ -506,6 +514,7 @@ namespace ploutus
                                 receptor->recv(rsp);
                                 phost_->ReqOrderInsert(&order, next_request_id());
                             }
+
                             PLOUTUS_LOGD("[place_order] Order {} placed: at price of {} and volume of {}", id, place_order.price(), place_order.volume());
                         }
                         else if (req.type == msg_t::BAT_PLC_ORD)
@@ -520,10 +529,10 @@ namespace ploutus
                             for (int i = 0; i < order_count; ++i) 
                             {
                                 place_order_t place_order = batch_place_order.order_list(i);
-                                PLOUTUS_LOGD("[wind td] batch debug 2 {}", place_order.timestamp());
-                                PLOUTUS_LOGD("[wind td] batch debug 3 {}", place_order.contract());
-                                PLOUTUS_LOGD("[wind td] batch debug 4 {}", place_order.price());
-                                PLOUTUS_LOGD("[wind td] batch debug 5 {}", place_order.volume());
+                                PLOUTUS_LOGD("[wind td] batch debug 2 {}", place_order.price());
+                                PLOUTUS_LOGD("[wind td] batch debug 3 {}", place_order.volume());
+                                PLOUTUS_LOGD("[wind td] batch debug 4 {}", place_order.contract());
+                                PLOUTUS_LOGD("[wind td] batch debug 5 {}", place_order.timestamp());
 
                                 std::shared_ptr<td_input_order_field_t> order(new td_input_order_field_t);
                                 order_traits<td_input_order_field_t>::from_login(*order, login_);
@@ -545,6 +554,7 @@ namespace ploutus
                                 {
                                     result->set_logical_id(place_order.logical_id());
                                 }
+
                                 msg_t rsp = { msg_t::ORD_STS, result.get()};
                                 std::string id;
                                 {
@@ -556,9 +566,11 @@ namespace ploutus
                                     receptor->recv(rsp);
                                     //phost_->ReqOrderInsert(&order, request_id_++);
                                 }
+
                                 phost_order_list.push_back(order);
                                 PLOUTUS_LOGD("[place_order] Order {} placed: at price of {} and volume of {}", id, place_order.price(), place_order.volume());
                             }
+
                             do_batch_place_order_action(phost_order_list, phost_);
                         }
                         else if (req.type == msg_t::EXT_ABT)
@@ -573,6 +585,7 @@ namespace ploutus
                                 PLOUTUS_LOGW("[external_cancel] CANNOT cancel empty exch_id");
                                 return;
                             }
+
                             auto exch_id = do_format_exch_id(cancel_order.exchange_id());
                             cancel_order.set_exchange_id(exch_id);
 
@@ -596,6 +609,7 @@ namespace ploutus
                                 do_proto2td_action(login_rsp_, cancel_order, action);
                                 phost_->ReqOrderAction(&action, next_request_id());
                             }
+
                             PLOUTUS_LOGD("[exteranl_cancel] cancel placed exch_id {}", exch_id);
                         }
                         else if (req.type == msg_t::ABT_ORD)
@@ -622,22 +636,23 @@ namespace ploutus
                                 do_proto2td_action(login_rsp_, cancel_order, action);
                                 phost_->ReqOrderAction(&action, next_request_id());
                             }
+
                             PLOUTUS_LOGD("[cancel_order] cancel placed local_id {}.", cancel_order.local_id());
                         }
                         else if (req.type == msg_t::QUE_ORD)
                         {
                             query_order_t& query_order = *static_cast<query_order_t*>(req.buf);
-                            std::shared_ptr<query_result_impt_t> result(new query_result_impt_t);
-                            const int tmp_id = next_request_id();
-                            result->id = std::to_string(tmp_id);
+                            auto result = std::make_shared<query_result_impt_t>();
+                            const int req_id = next_request_id();
+                            result->id = std::to_string(req_id);
                             que2receptor_[result->id] = receptor;
                             que2result_[result->id] = result;
                             que2query_[result->id] = query_order;
 
-                            const int send_rc = do_query_action_with_id(query_order, phost_, tmp_id);
+                            const int send_rc = do_query_action_with_id(query_order, phost_, req_id);
                             if (send_rc != 0)
                             {
-                                fail_query_send(query_order, tmp_id, send_rc);
+                                fail_query_send(query_order, req_id, send_rc);
                             }
                         }
                         else if (req.type == msg_t::MONEY_TRANS_ORD)
@@ -701,7 +716,7 @@ namespace ploutus
 
                     virtual std::string do_query_action(query_order_t& from, td_api_t* to)
                     {
-                        return "";
+                        return std::string("");
                     }
 
                     virtual void do_money_trans_action(money_transfer_t& money_trans_order, td_api_t* to)
@@ -731,7 +746,7 @@ namespace ploutus
 
                     virtual std::string do_get_td_order_id(const td_input_order_action_t& action)
                     {
-                        return "";
+                        return std::string("");
                     }
 
                     virtual bool do_td2proto_result(const td_trade_field_t& trade, order_result_t& result) = 0;
@@ -914,6 +929,7 @@ namespace ploutus
                         {
                             receptor = (*it).second;
                         }
+
                         auto it2 = que2result_.find(result->id);
                         if(it2 != que2result_.end())
                         {
@@ -933,7 +949,7 @@ namespace ploutus
                     void fail_query_send(const query_order_t& query, int id, int error_code)
                     {
                         clear_pending_query_context(id);
-                        std::shared_ptr<query_result_impt_t> data(new query_result_impt_t);
+                        auto data = std::make_shared<query_result_impt_t>();
                         data->id = std::to_string(id);
 
                         switch (query.kind())
@@ -1003,6 +1019,7 @@ namespace ploutus
                             }
                             query = it->second;
                         }
+
                         fail_query_send(query, request_id, error_code);
                     }
 

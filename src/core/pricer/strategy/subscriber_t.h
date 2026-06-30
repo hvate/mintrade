@@ -6,7 +6,6 @@
  *
  * regression_t 公有继承；signal_server_ 为 weak_ptr，避免与 Ss 循环引用。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_SUBSCRIBER_T__
 #define __PLOUTUS_PRICER_STRATEGY_SUBSCRIBER_T__
 

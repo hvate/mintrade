@@ -16,6 +16,7 @@ set(_ut_srcs
     trade/position_manager_test.cpp
     trade/self_trader_test.cpp
     trade/trade_server_test.cpp
+    trade/order_handler_chain_test.cpp
     signal/ss_test.cpp
     utils/strategy_parser_test.cpp
     utils/symbol_parser_test.cpp
@@ -30,6 +31,9 @@ set(_ut_srcs
     strategy/td_fake.cpp
     adapters/td_query_mapping_test.cpp
     bridge/bridge_regression_smoke_test.cpp
+    bridge/bridge_regression_feed_test.cpp
+    bridge/bridge_regressionv3_smoke_test.cpp
+    bridge/bridge_t_aggregate_test.cpp
     fix/market_data_request_test.cpp
 )
 

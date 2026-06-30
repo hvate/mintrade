@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * utc_timestamp_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_FIX_TYPES_UTC_TIMESTAMP_T__
 #define __PLOUTUS_FIX_TYPES_UTC_TIMESTAMP_T__
 

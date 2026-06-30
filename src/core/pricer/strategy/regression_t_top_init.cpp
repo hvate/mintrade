@@ -74,6 +74,7 @@ void regression_t::init_top_param(const std::string& strategy, top_param_t& para
         check_points_flatten = strategy_parser_t::get_str_vec_param(strategy, "check_points_flatten");
         param.volume_reverse_ratio = strategy_parser_t::get_double_param(strategy, "volume_reverse_ratio");
     }
+
     init_checkpoints(param.check_points_flatten, check_points_flatten);
         
     param.px_move = false;
@@ -81,6 +82,7 @@ void regression_t::init_top_param(const std::string& strategy, top_param_t& para
     {
         param.px_move = (strategy_parser_t::get_string_param(strategy, "px_move")=="true");
     }
+
     param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");
     param.take_profit = strategy_parser_t::get_double_param(strategy, "take_profit");
     param.top_size = strategy_parser_t::get_uint64_param(strategy, "top_size");
@@ -95,6 +97,7 @@ void regression_t::init_top_param(const std::string& strategy, top_param_t& para
     {
         param.pos_thresh = 0.0001;
     }
+
     if (strategy_parser_t::has_param(strategy, "neg_thresh"))
     {
         param.neg_thresh = strategy_parser_t::get_double_param(strategy, "neg_thresh");
@@ -103,6 +106,7 @@ void regression_t::init_top_param(const std::string& strategy, top_param_t& para
     {
         param.neg_thresh = -0.0001;
     }
+
     std::vector<double> adjust_inputs = strategy_parser_t::get_double_vec_param(strategy, "adjust");
     init_adjust(param.adjust, adjust_inputs);
     param.done = false;
@@ -113,6 +117,4 @@ void regression_t::init_top_param(const std::string& strategy, top_param_t& para
     param.base_volume = 0L;
     param.start_checkpoint = false;
 }
-
-
 

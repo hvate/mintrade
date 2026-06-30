@@ -12,6 +12,6 @@ package ploutus.protobuf;
 
 message market_update_t 
 {
-  required market_data_t market_data = 1;
-  repeated signal_t signals = 2;
+    required market_data_t market_data = 1;
+    repeated signal_t signals = 2;
 }

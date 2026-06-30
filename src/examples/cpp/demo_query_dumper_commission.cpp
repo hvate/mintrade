@@ -25,16 +25,15 @@ using ploutus::protobuf::db_t;
 
 namespace
 {
+    std::string query_out_dir()
+    {
+        return getenv_or("PLOUTUS_QUERY_OUT_DIR", replay_dir() + "/query_out");
+    }
 
-std::string query_out_dir()
-{
-    return getenv_or("PLOUTUS_QUERY_OUT_DIR", replay_dir() + "/query_out");
-}
-
-std::string output_file()
-{
-    return getenv_or("PLOUTUS_QUERY_OUTPUT", "output_contract");
-}
+    std::string output_file()
+    {
+        return getenv_or("PLOUTUS_QUERY_OUTPUT", "output_contract");
+    }
 
 } // namespace
 

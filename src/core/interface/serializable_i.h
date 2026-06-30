@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * serializable_i — 抽象接口定义。
  */
-
 #ifndef __PLOUTUS_I_SERIALIZABLE_I__
 #define __PLOUTUS_I_SERIALIZABLE_I__
 

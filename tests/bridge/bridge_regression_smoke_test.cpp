@@ -6,9 +6,9 @@
 #include "regression_fixture.h"
 #include "bridge/regression_t.h"
 
-#include <protobuf/market_data_t.pb.h>
 #include <protobuf/order_t.pb.h>
 #include <protobuf/signal_t.pb.h>
+#include <protobuf/market_data_t.pb.h>
 
 #include <catch.hpp>
 
@@ -19,27 +19,26 @@ using fake::config_t;
 
 namespace
 {
+    void feed_pb_md(regression_t& bridge,
+                    const std::string& contract,
+                    double bid,
+                    double ask,
+                    uint64_t exchange_ns)
+    {
+        market_data_t md;
+        fill_pb_md(md, contract, bid, ask, exchange_ns);
+        bridge.feed(msg_t::PUB_MKT, md.SerializeAsString());
+    }
 
-void feed_pb_md(regression_t& bridge,
-                const std::string& contract,
-                double bid,
-                double ask,
-                uint64_t exchange_ns)
-{
-    market_data_t md;
-    fill_pb_md(md, contract, bid, ask, exchange_ns);
-    bridge.feed(msg_t::PUB_MKT, md.SerializeAsString());
-}
-
-void feed_pb_sig(regression_t& bridge,
-                 const std::string& name,
-                 double value,
-                 uint64_t time)
-{
-    signal_t sig;
-    fill_pb_signal(sig, name, value, time);
-    bridge.feed(msg_t::PUB_SIG, sig.SerializeAsString());
-}
+    void feed_pb_sig(regression_t& bridge,
+                     const std::string& name,
+                     double value,
+                     uint64_t time)
+    {
+        signal_t sig;
+        fill_pb_signal(sig, name, value, time);
+        bridge.feed(msg_t::PUB_SIG, sig.SerializeAsString());
+    }
 
 } // namespace
 

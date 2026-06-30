@@ -6,7 +6,6 @@
  *
  * 与 strategy_stat_t（持久化统计）分离；各 exec_mode 的 param_ 存在 regression_t::param_t 联合体中。
  */
-
 #ifndef __PLOUTUS_PRICER_STRATEGY_REGRESSION_STAT_T__
 #define __PLOUTUS_PRICER_STRATEGY_REGRESSION_STAT_T__
 

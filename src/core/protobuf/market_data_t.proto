@@ -9,100 +9,100 @@ package ploutus.protobuf;
 
 message market_data_t 
 {
-  message timestamps_t 
-  {
-    required fixed64 exchange = 1 [default = 0];
-    required fixed64 dataserver = 2 [default = 0];
-  }
+    message timestamps_t 
+    {
+        required fixed64 exchange = 1 [default = 0];
+        required fixed64 dataserver = 2 [default = 0];
+    }
 
-  message price_volume_t 
-  {
-    required double price = 1;
-    required sfixed64 volume = 2;
-    optional sfixed64 orders = 3 [default = 0];
-  }
+    message price_volume_t 
+    {
+        required double price = 1;
+        required sfixed64 volume = 2;
+        optional sfixed64 orders = 3 [default = 0];
+    }
 
-  message l2_snapshot_t 
-  {
-    optional sfixed64 total_bid_qty = 1;
-    optional sfixed64 total_offer_qty = 2;
-    optional sfixed64 weighted_avg_bidprice = 3;
-    optional sfixed64 weighted_avg_offerprice = 4;
-    optional sfixed32 bidprice_level = 5;
-    optional sfixed32 offerprice_level = 6;
-  }
+    message l2_snapshot_t 
+    {
+      optional sfixed64 total_bid_qty = 1;
+      optional sfixed64 total_offer_qty = 2;
+      optional sfixed64 weighted_avg_bidprice = 3;
+      optional sfixed64 weighted_avg_offerprice = 4;
+      optional sfixed32 bidprice_level = 5;
+      optional sfixed32 offerprice_level = 6;
+    }
 
-  message l2_best_order_t 
-  {
-    required sfixed32 no_bid_orders = 1;
-    required sfixed32 no_offer_orders = 2;
-    required double best_bid_price = 3;
-    optional double best_offer_price = 4;
-    repeated sfixed64 bid_order_qty = 5;
-    repeated sfixed64 offer_order_qty = 6;
-  }
+    message l2_best_order_t 
+    {
+      required sfixed32 no_bid_orders = 1;
+      required sfixed32 no_offer_orders = 2;
+      required double best_bid_price = 3;
+      optional double best_offer_price = 4;
+      repeated sfixed64 bid_order_qty = 5;
+      repeated sfixed64 offer_order_qty = 6;
+    }
 
-  message l2_order_t 
-  {
-    required double price = 1;
-    required sfixed64 order_qty = 2;
-    optional bytes side = 3;
-    optional bytes order_type = 4; 
-    optional sfixed64 seq_num = 5;
-  }
+    message l2_order_t 
+    {
+      required double price = 1;
+      required sfixed64 order_qty = 2;
+      optional bytes side = 3;
+      optional bytes order_type = 4; 
+      optional sfixed64 seq_num = 5;
+    }
 
-  message l2_trade_t 
-  {
-    required double trade_price = 1;
-    required sfixed64 trade_qty = 2;
-    required double trade_money = 3;
-    optional bytes exec_type = 4;
-    optional sfixed64 seq_num = 5;
-    optional sfixed64 bid_seq_num = 6;
-    optional sfixed64 offer_seq_num = 7;
-  }
-  required string contract = 1;
-  required timestamps_t timestamps = 2;
-  required double lastprice = 3 [default = 0];
-  required sfixed64 volume = 4 [default = 0];
-  optional double turnover = 5 [default = 0];
-  optional sfixed64 total_volume = 6 [default = 0];
-  optional double total_turnover = 7 [default = 0];
-  optional sfixed64 openinterest = 8 [default = 0];
-  repeated price_volume_t bid = 9;
-  repeated price_volume_t ask = 10;
-  optional double max_price = 11 [default = 0]; // limit up px
-  optional double min_price = 12 [default = 0]; // limit down px
-  optional string tradingday = 13;
-  optional double open_price = 14 [default = 0];
-  optional double highest_price = 15 [default = 0]; // the highest px today
-  optional double lowest_price = 16 [default = 0]; // the lowest px today
-  optional double prev_close_price = 17 [default = 0];
-  optional l2_snapshot_t l2_snapshot = 18;
-  optional l2_best_order_t l2_best_order = 19;
-  optional l2_order_t l2_order = 20;
-  optional l2_trade_t l2_trade = 21;
+    message l2_trade_t 
+    {
+      required double trade_price = 1;
+      required sfixed64 trade_qty = 2;
+      required double trade_money = 3;
+      optional bytes exec_type = 4;
+      optional sfixed64 seq_num = 5;
+      optional sfixed64 bid_seq_num = 6;
+      optional sfixed64 offer_seq_num = 7;
+    }
+    required string contract = 1;
+    required timestamps_t timestamps = 2;
+    required double lastprice = 3 [default = 0];
+    required sfixed64 volume = 4 [default = 0];
+    optional double turnover = 5 [default = 0];
+    optional sfixed64 total_volume = 6 [default = 0];
+    optional double total_turnover = 7 [default = 0];
+    optional sfixed64 openinterest = 8 [default = 0];
+    repeated price_volume_t bid = 9;
+    repeated price_volume_t ask = 10;
+    optional double max_price = 11 [default = 0]; // limit up px
+    optional double min_price = 12 [default = 0]; // limit down px
+    optional string tradingday = 13;
+    optional double open_price = 14 [default = 0];
+    optional double highest_price = 15 [default = 0]; // the highest px today
+    optional double lowest_price = 16 [default = 0]; // the lowest px today
+    optional double prev_close_price = 17 [default = 0];
+    optional l2_snapshot_t l2_snapshot = 18;
+    optional l2_best_order_t l2_best_order = 19;
+    optional l2_order_t l2_order = 20;
+    optional l2_trade_t l2_trade = 21;
 }
 
 message legacy_market_data_t 
 {
-  message timestamps_t 
-  {
-    required uint64 exchange = 1;
-    required uint64 dataserver = 2;
-  }
+    message timestamps_t 
+    {
+      required uint64 exchange = 1;
+      required uint64 dataserver = 2;
+    }
 
-  message price_volume_t 
-  {
-    required sfixed64 price = 1;
-    required sfixed64 volume = 2;
-  }
-  required string symbol = 1;
-  required timestamps_t timestamps = 2;
-  required sfixed64 lastprice = 3;
-  required sfixed64 volume = 4;
-  optional sfixed64 turnover = 5 [default = 0];
-  optional sfixed64 openinterest = 6 [default = 0];
-  repeated price_volume_t bid = 7;
-  repeated price_volume_t ask = 8;
+    message price_volume_t 
+    {
+      required sfixed64 price = 1;
+      required sfixed64 volume = 2;
+    }
+    required string symbol = 1;
+    required timestamps_t timestamps = 2;
+    required sfixed64 lastprice = 3;
+    required sfixed64 volume = 4;
+    optional sfixed64 turnover = 5 [default = 0];
+    optional sfixed64 openinterest = 6 [default = 0];
+    repeated price_volume_t bid = 7;
+    repeated price_volume_t ask = 8;
 }

@@ -112,6 +112,7 @@ void td_console_t::recv(const msg_t& msg)
                     }
                 }
             }
+
             if(tmp)
             {
                 flat_ = false;
@@ -165,6 +166,7 @@ void td_console_t::recv(const msg_t& msg)
                     }
                 }
             }
+
             if(tmp)
             {
                 change_ = false;
@@ -322,6 +324,7 @@ void td_console_t::multithread_place_order(const std::string& contract, double p
     {
         multithread.push_back(std::thread(&td_console_t::place_order,this, contract, price, volume, time_condition, direction, oper));
     }
+
     std::for_each(multithread.begin(), multithread.end(), [](std::thread & t){t.join();});
 }
 
@@ -452,6 +455,7 @@ void td_console_t::place_losswin_limit_order(std::string contract, int64_t volum
     {
         return;
     } 
+
     it->second->place_limit_order(calendar_time_t::local_time().nano_since_epoch(), volume, target_price, profit_px, loss_px);
 }
 
@@ -464,6 +468,7 @@ void td_console_t::place_losswin_market_order(std::string contract, int64_t volu
     {
         return;
     } 
+
     it->second->place_market_order(calendar_time_t::local_time().nano_since_epoch(), volume, profit_px, loss_px);
 }
 
@@ -476,6 +481,7 @@ void td_console_t::place_losswin_win_order(std::string contract, int64_t volume,
     {
         return;
     } 
+
     it->second->place_win_order(calendar_time_t::local_time().nano_since_epoch(), volume, filled_price, profit_px, loss_px);
 }
 
@@ -488,5 +494,6 @@ void td_console_t::place_losswin_loss_order(std::string contract, int64_t volume
     {
         return;
     } 
+
     it->second->place_loss_order(calendar_time_t::local_time().nano_since_epoch(), volume, filled_price, loss_px);
 }

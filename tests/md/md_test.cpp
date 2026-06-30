@@ -1,15 +1,15 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for market data fake adapter.
  */
 
 #include "md_fake.h"
 #include "time/calendar_time_t.h"
+
 #include <protobuf/subscription_t.pb.h>
 
+#include <catch.hpp>
 #include <atomic>
 #include <thread>
-#include <catch.hpp>
 
 using namespace std;
 using namespace ploutus::i;
@@ -18,7 +18,7 @@ using namespace ploutus::protobuf;
 
 namespace
 {
-    class fake_receiver_t: public receptor_i
+    class fake_receiver_t : public receptor_i
     {
         public:
             virtual void recv(const msg_t & msg) override final
@@ -38,16 +38,20 @@ namespace
                 {
                     return;
                 }
+
                 REQUIRE(false);
             }
+
             const subscription_result_t & get_result()
             {
                 return result;
             }
+
             const market_data_t & get_data()
             {
                 return data;
             }
+
             bool wait_recv(uint32_t timeout)
             {
                 uint32_t time = 0;
@@ -62,16 +66,19 @@ namespace
                 }
                 return true;
             }
+
             void clear_recv()
             {
                 is_recv = false;
             }
+
         private:
             subscription_result_t result;
             market_data_t data;
             std::atomic<bool> is_recv;
     };
-}
+
+} // namespace
 
 static void _validate(const market_data_t & d1, const market_data_t & d2)
 {

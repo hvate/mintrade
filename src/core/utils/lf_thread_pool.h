@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * lf_thread_pool — 本头文件类型与接口声明。
  */
-
 #ifndef __PLOUTUS_UTILS_LF_THREAD_POOL_T__
 #define __PLOUTUS_UTILS_LF_THREAD_POOL_T__
 
@@ -81,6 +82,7 @@ namespace ploutus
                         assert(false && "lf_thread_pool::kill: thread id not found in threads_");
                         return;
                     }
+
                     (*it)->join();
                     threads_.erase(it);
                 }
@@ -115,6 +117,7 @@ namespace ploutus
                         }
                     }
                 }
+
                 virtual ~lf_thread_pool() { }
                 virtual void handle_task(task_T t) = 0;
 

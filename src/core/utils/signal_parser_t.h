@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * signal_parser_t — 解析相关配置/输入文本。
  */
-
 #ifndef __PLOUTUS_UTILS_SIGNAL_PARSER_T__
 #define __PLOUTUS_UTILS_SIGNAL_PARSER_T__
 

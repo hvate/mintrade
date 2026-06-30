@@ -21,7 +21,7 @@ namespace ploutus
         namespace algorithm
         {
             /** Time Skew：价格变化相对买卖量 skew 的归一化指标，维护 skew_ 状态。 */
-            class ts_t final: public algorithm_i
+            class ts_t final : public algorithm_i
             {
                 public:
                     /**

@@ -35,7 +35,7 @@ namespace
         PLOUTUS_LOGI("The random seed for random td is {}", seed);
         return seed;
     }
-}
+} // namespace
 
 td_rander_t::td_rander_t(unsigned int seed, double pass)
     : pass_(pass), engine_(_gen_non_zero_seed(seed)), dist_(0, 1)
@@ -95,6 +95,7 @@ void td_rander_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
         result.set_status(order_result_t::REJECT);
         result.set_done(true);
     }
+
     receptor->recv(rsp);
 
     if (result.done())
@@ -116,6 +117,7 @@ void td_rander_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
         result.set_remain_volume(0);
         result.set_status(order_result_t::CANCEL);
     }
+
     result.set_done(true);
     receptor->recv(rsp);
 }

@@ -5,7 +5,6 @@
  * ret_t — Return 因子：lastprice 或 mid 在 len 秒窗口内的收益率（SHIFT 语义，keep_extra=1）。
  * signals.conf var=return，field 选 LAST/MID。详见 README §4.4。
  */
-
 #ifndef __PLOUTUS_SIGNAL_RET_T__
 #define __PLOUTUS_SIGNAL_RET_T__
 

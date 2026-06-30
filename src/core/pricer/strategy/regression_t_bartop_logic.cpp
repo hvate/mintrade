@@ -79,6 +79,7 @@ void regression_t::bartop_md_logic()
         {
             sample_signals_.push_back(cmpl_signal.signal_value);
         }
+
         bartop_check_limit();
     }
 }
@@ -110,6 +111,7 @@ void regression_t::bartop_trading_logic()
         param.prev_neg += sample_signals_.at(i);
         PLOUTUS_LOGD("{} [BARTOP_open_logic] top {} pos {} neg {}", LOG_, i+1, sample_signals_.at(size-1-i), sample_signals_.at(i)); 
     }
+
     param.prev_pos = param.prev_pos / double(param.top_size);
     param.prev_neg = param.prev_neg / double(param.top_size);
 

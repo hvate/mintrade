@@ -20,8 +20,8 @@ using ploutus::protobuf::query_position_t;
 using ploutus::protobuf::query_customercapital_t;
 using ploutus::protobuf::place_order_t_direction_t;
 
-
-static const char * const _LOG = "[PositionManager]: ";
+static const char* const _LOG = "[PositionManager]: ";
+thread_local bool g_processing_volume_committed = false;
 
 position_manage_t::position_manage_t(const std::shared_ptr<order_handler_i>& handler, bool allow_close_today)
     : order_handler_i(handler), allow_close_today_(allow_close_today)
@@ -49,6 +49,12 @@ void position_manage_t::reset_margin(long diff)
 void position_manage_t::reload_config()
 {
     config_.remain_margin = risk_parser_t::get_double_param("total_margin");
+    capital_from_conf_ = config_.remain_margin > 0;
+    if (capital_from_conf_)
+    {
+        PLOUTUS_LOGI("{} capital from conf; CUSCAP_STS will not apply to remain_margin (conf 为准)", _LOG);
+    }
+
     config_.default_max_size = risk_parser_t::get_int_param("default_max_size");
     config_.default_max_net_size = risk_parser_t::get_int_param("default_max_net_size");
     PLOUTUS_LOGI("{} Initializing: allow_close_today {} remain_margin {} default_max_net_size {} default_max_size {}", 
@@ -79,6 +85,17 @@ void position_manage_t::reload_config()
     }
 }
 
+namespace
+{
+    bool has_conf_position_maps()
+    {
+        return !risk_parser_t::get_map_param("long_yesterday").empty()
+            || !risk_parser_t::get_map_param("short_yesterday").empty()
+            || !risk_parser_t::get_map_param("long_today").empty()
+            || !risk_parser_t::get_map_param("short_today").empty();
+    }
+} // namespace
+
 void position_manage_t::reload_position()
 {
     for (auto it : risk_parser_t::get_map_param("short_today"))
@@ -108,6 +125,7 @@ void position_manage_t::reload_position()
         assert(it.second <= 0);
         positions_[it.first].shorten_yesterday = it.second;
     }
+
     PLOUTUS_LOGI("{} Existing positions", _LOG);
 
     for (auto it : positions_)
@@ -115,10 +133,17 @@ void position_manage_t::reload_position()
         PLOUTUS_LOGI("{} contract {} bought_yesterday {} bought {} shorten_yesterday {} shorten {} buying {} shorting {} selling {} covering {} ",
             _LOG, it.first, it.second.bought_yesterday, it.second.bought, it.second.shorten_yesterday, it.second.shorten, it.second.buying, it.second.shorting, it.second.selling, it.second.covering);
     }
+
+    positions_from_conf_ = has_conf_position_maps();
+    if (positions_from_conf_)
+    {
+        PLOUTUS_LOGI("{} positions from conf; POS_STS will not add to ledger (conf 为准)", _LOG);
+    }
 }
 
 bool position_manage_t::pre_place_order(place_order_t& order, order_result_t& result)
 {
+    g_processing_volume_committed = false;
     auto price = order.price();
     auto volume = order.volume();
     auto& contract = order.contract();
@@ -141,18 +166,21 @@ bool position_manage_t::pre_place_order(place_order_t& order, order_result_t& re
         PLOUTUS_LOGI("{} [pre_place_order] contract {} volume {} exceed max margin", _LOG, order.contract(), order.volume());
         return false;
     }
+
     order.set_direction(direction);
     add_processing_volume(contract, direction, volume);
+    g_processing_volume_committed = true;
     PLOUTUS_LOGD("{} [pre_place_order] direct {} contract {} volume {}", _LOG, direction, contract, volume);
     return true;
 }
 
 bool position_manage_t::post_place_order(place_order_t& order, order_result_t&, const bool success)
 {
-    if (!success)
+    if (!success && g_processing_volume_committed)
     {
         std::unique_lock<std::mutex> lock(mutex_);
         add_processing_volume(order.contract(), order.direction(), order.volume(), true);
+        g_processing_volume_committed = false;
     }
     return success;
 }
@@ -251,6 +279,7 @@ void position_manage_t::pre_on_result(protobuf::order_result_t& result)
         result.set_cancel(result.cancel_volume());
         result.set_price(result.avg_filled_px());
     }
+
     print_positions(result.contract());
 }
 
@@ -287,6 +316,7 @@ bool position_manage_t::check_margin(const std::string& contract, const int64_t 
         total_cost += val.second.margin_cost;
         PLOUTUS_LOGI("{} [check_margin] {} margin cost {}", _LOG, val.first, val.second.margin_cost);
     }
+
     PLOUTUS_LOGI("{} [check_margin] contract {}, volume {}, buy {}, shortt {}, max_pos {}, margin {}, cost_pos {}, price {}, cost_margin {}", _LOG, contract, volume, buy, shortt, pos.max_pos, config_.remain_margin, cost_pos, price, total_cost);
     return config_.remain_margin > total_cost;
 }
@@ -441,6 +471,7 @@ void position_manage_t::get_direction(const std::string& contract, const int64_t
             PLOUTUS_LOGI("{} margin sufficient, mode 3, close td {}", _LOG, contract);
         }
     }
+
     PLOUTUS_LOGI("{} mode {}, {}, direction {}", _LOG, config_.contract2closeOrder[contract], contract, direction);
     if (direction == place_order_t::OPEN)
     {
@@ -535,11 +566,17 @@ void position_manage_t::add_processing_volume(const std::string& contract, place
 
 void position_manage_t::on_position(const protobuf::query_position_t& pos)
 {
+    if (positions_from_conf_)
+    {
+        PLOUTUS_LOGI("{} [onpos] skip POS_STS apply: positions from conf (conf 为准)", _LOG);
+        return;
+    }
+
     for (int i = 0; i < pos.info_size(); ++i)
     {
         auto info = pos.info(i);
         std::string contract = info.contract();
-        position_t & position = positions_[contract];
+        position_t& position = positions_[contract];
         if (info.ydposition() > 0)
         {
             position.bought_yesterday += info.ydposition();
@@ -550,6 +587,7 @@ void position_manage_t::on_position(const protobuf::query_position_t& pos)
             position.shorten_yesterday += info.ydposition();
             PLOUTUS_LOGI("{} [onpos] {} shorten_yesterday : {}", _LOG, contract, position.shorten_yesterday);
         }
+
         if (info.todayposition() > 0)
         {
             position.bought += info.todayposition();
@@ -567,11 +605,18 @@ void position_manage_t::on_position(const protobuf::query_position_t& pos)
 
 void position_manage_t::on_capital(const protobuf::query_customercapital_t& cap)
 {
+    if (capital_from_conf_)
+    {
+        PLOUTUS_LOGI("{} [oncap] skip CUSCAP_STS apply: capital from conf (conf 为准)", _LOG);
+        return;
+    }
+
     if (cap.info_size() == 0)
     {
         PLOUTUS_LOGE("{} [oncap] query capital return 0", _LOG);
         return;
     }
-    config_.remain_margin += cap.info(0).availablecapital();
+
+    config_.remain_margin = cap.info(0).availablecapital();
     PLOUTUS_LOGI("{} [oncap] remain_margin {}", _LOG, config_.remain_margin);
 }

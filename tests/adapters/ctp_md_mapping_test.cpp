@@ -1,18 +1,17 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for CTP market data mapping.
  */
-
-#include <catch.hpp>
-
-#include <cstdio>
-#include <cstring>
 
 #include "adapter_mapping_fixture.h"
 #include "md_mapping_t.h"
 
-#include "ploutus/exchange/ftdc/md_exchange_imp_t.h"
-#include "ploutus/time/calendar_time_t.h"
+#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
+#include <ploutus/time/calendar_time_t.h>
+
+#include <cstdio>
+#include <cstring>
+
+#include <catch.hpp>
 
 using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::market_data_t;
@@ -20,45 +19,44 @@ using ploutus::time::calendar_time_t;
 
 namespace
 {
-
-void fill_ctp_depth(CThostFtdcDepthMarketDataField& from)
-{
-    adapter_test::zero_struct(from);
-    std::strncpy(from.InstrumentID, "rb1705", sizeof(from.InstrumentID) - 1);
-    std::snprintf(from.TradingDay, sizeof(from.TradingDay), "%s", "20161111");
-    std::snprintf(from.ActionDay, sizeof(from.ActionDay), "%s", "20161111");
-    std::snprintf(from.UpdateTime, sizeof(from.UpdateTime), "%s", "09:30:00");
-    from.UpdateMillisec = 500;
-    from.LastPrice = 3200.5;
-    from.Volume = 12345;
-    from.Turnover = 9876543.0;
-    from.OpenInterest = 456789.0;
-    from.UpperLimitPrice = 3500.0;
-    from.LowerLimitPrice = 2900.0;
-    from.OpenPrice = 3190.0;
-    from.HighestPrice = 3210.0;
-    from.LowestPrice = 3180.0;
-    from.BidPrice1 = 3200.0;
-    from.BidVolume1 = 10;
-    from.AskPrice1 = 3201.0;
-    from.AskVolume1 = 11;
-    from.BidPrice2 = 3199.0;
-    from.BidVolume2 = 20;
-    from.AskPrice2 = 3202.0;
-    from.AskVolume2 = 21;
-    from.BidPrice3 = 3198.0;
-    from.BidVolume3 = 30;
-    from.AskPrice3 = 3203.0;
-    from.AskVolume3 = 31;
-    from.BidPrice4 = 3197.0;
-    from.BidVolume4 = 40;
-    from.AskPrice4 = 3204.0;
-    from.AskVolume4 = 41;
-    from.BidPrice5 = 3196.0;
-    from.BidVolume5 = 50;
-    from.AskPrice5 = 3205.0;
-    from.AskVolume5 = 51;
-}
+    void fill_ctp_depth(CThostFtdcDepthMarketDataField& from)
+    {
+        adapter_test::zero_struct(from);
+        std::strncpy(from.InstrumentID, "rb1705", sizeof(from.InstrumentID) - 1);
+        std::snprintf(from.TradingDay, sizeof(from.TradingDay), "%s", "20161111");
+        std::snprintf(from.ActionDay, sizeof(from.ActionDay), "%s", "20161111");
+        std::snprintf(from.UpdateTime, sizeof(from.UpdateTime), "%s", "09:30:00");
+        from.UpdateMillisec = 500;
+        from.LastPrice = 3200.5;
+        from.Volume = 12345;
+        from.Turnover = 9876543.0;
+        from.OpenInterest = 456789.0;
+        from.UpperLimitPrice = 3500.0;
+        from.LowerLimitPrice = 2900.0;
+        from.OpenPrice = 3190.0;
+        from.HighestPrice = 3210.0;
+        from.LowestPrice = 3180.0;
+        from.BidPrice1 = 3200.0;
+        from.BidVolume1 = 10;
+        from.AskPrice1 = 3201.0;
+        from.AskVolume1 = 11;
+        from.BidPrice2 = 3199.0;
+        from.BidVolume2 = 20;
+        from.AskPrice2 = 3202.0;
+        from.AskVolume2 = 21;
+        from.BidPrice3 = 3198.0;
+        from.BidVolume3 = 30;
+        from.AskPrice3 = 3203.0;
+        from.AskVolume3 = 31;
+        from.BidPrice4 = 3197.0;
+        from.BidVolume4 = 40;
+        from.AskPrice4 = 3204.0;
+        from.AskVolume4 = 41;
+        from.BidPrice5 = 3196.0;
+        from.BidVolume5 = 50;
+        from.AskPrice5 = 3205.0;
+        from.AskVolume5 = 51;
+    }
 
 } // namespace
 

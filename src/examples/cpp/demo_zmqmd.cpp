@@ -33,51 +33,52 @@ using ploutus::protobuf::subscription_t;
 
 namespace
 {
-
-/** TickDumper that keys FileSysDb paths on trading_day(), not md.tradingday(). */
-class tick_dumper_day_t final : public i::receptor_i
-{
-public:
-    using db_ptr_t = std::shared_ptr<db_t>;
-    using storage_ptr_t = std::shared_ptr<protobuf::storage_t>;
-
-    static std::shared_ptr<tick_dumper_day_t> new_tick_dumper(
-        std::shared_ptr<i::sender_i> sender, db_ptr_t db, const std::string & instr, int level)
+    /** TickDumper that keys FileSysDb paths on trading_day(), not md.tradingday(). */
+    class tick_dumper_day_t final : public i::receptor_i
     {
-        subscription_t subscription;
-        subscription.set_name(instr);
-        subscription.set_data_type(level);
-        subscription.set_is_local(false);
+        public:
+            using db_ptr_t = std::shared_ptr<db_t>;
+            using storage_ptr_t = std::shared_ptr<protobuf::storage_t>;
 
-        msg_t msg = {msg_t::SUB_MKT, &subscription};
-        auto dumper = std::shared_ptr<tick_dumper_day_t>(new tick_dumper_day_t(db));
-        sender->send(msg, dumper);
-        return dumper;
-    }
+            static std::shared_ptr<tick_dumper_day_t> new_tick_dumper(
+                std::shared_ptr<i::sender_i> sender, db_ptr_t db, const std::string & instr, int level)
+            {
+                subscription_t subscription;
+                subscription.set_name(instr);
+                subscription.set_data_type(level);
+                subscription.set_is_local(false);
 
-    void recv(const msg_t & msg) override final
-    {
-        if (msg.type != msg_t::PUB_MKT)
-        {
-            return;
-        }
-        const market_data_t & md = *static_cast<const market_data_t *>(msg.buf);
-        const auto date = trading_day();
-        if (date != date_)
-        {
-            storage_ = db_->get_storage(date);
-            date_ = date;
-        }
-        storage_->append(md);
-    }
+                msg_t msg = {msg_t::SUB_MKT, &subscription};
+                auto dumper = std::shared_ptr<tick_dumper_day_t>(new tick_dumper_day_t(db));
+                sender->send(msg, dumper);
+                return dumper;
+            }
 
-private:
-    explicit tick_dumper_day_t(db_ptr_t db) : db_(std::move(db)) {}
+            void recv(const msg_t & msg) override final
+            {
+                if (msg.type != msg_t::PUB_MKT)
+                {
+                    return;
+                }
 
-    db_ptr_t db_;
-    std::string date_;
-    storage_ptr_t storage_;
-};
+                const market_data_t & md = *static_cast<const market_data_t *>(msg.buf);
+                const auto date = trading_day();
+                if (date != date_)
+                {
+                    storage_ = db_->get_storage(date);
+                    date_ = date;
+                }
+
+                storage_->append(md);
+            }
+
+        private:
+            explicit tick_dumper_day_t(db_ptr_t db) : db_(std::move(db)) {}
+
+            db_ptr_t db_;
+            std::string date_;
+            storage_ptr_t storage_;
+    };
 
 } // namespace
 

@@ -54,7 +54,7 @@
 - [x] **移除 `compat/ploutus`**：整目录删除；endian/duration/fmt 等内联或迁至 `utils/`、`time/`、spdlog/fmt、Boost
 - [x] **`tests/` 重组**：按 `time/`、`core/`、`trade/`、`md/`、`signal/`、`strategy/`、`bridge/`、`utils/`、`middleware/` 分子目录；[tests/README.md](tests/README.md)
 - [x] **根 `README.md` 新人阅读顺序**：MODULES → core/README → [pricer/README](src/core/pricer/README.md) → signal/README → pricer/strategy/README → LEARNING → examples/README → BACKTEST
-- [x] **`trade_server_t` 单元测试**：`tests/trade/trade_server_test.cpp`（下单 id 映射、撤单 remapping、风控拒单、QUE_ORD 转发、POS/CUSCAP 去重）
+- [x] **`trade_server_t` 单元测试**：`tests/trade/trade_server_test.cpp`（下单 id 映射、撤单 remapping、风控拒单、QUE_ORD 转发、POS/CUSCAP 去重等；2026-06 扩至 **19** 例，见 [`tests/README.md`](tests/README.md)）
 - [x] **`VENDOR_SDK.md` QUERY 说明**：各柜台 `query_t` / 持仓资金查询差异、工厂 `nullptr` 行为与示例配置（§「查询（query_t）与持仓 / 资金」）
 - [x] **REM 深度 `remd` 适配器 TODO**：`src/adapters/remd/md_exchange_t.cpp` 内原 L623 附近 `//TODO` 已清除；`SystemHandle` 等系统消息分支已实现
 - [x] **CONFIG.md / PROTOBUF.md**：四类 JSON 配置专篇 + `msg_t`/Protobuf 协议；README / LEARNING / BACKTEST / MODULES 交叉链接；文档表补 `ZMQ.md`
@@ -62,7 +62,7 @@
 - [x] **TRADE_SERVER.md**：`trade_server_t` / `mkt.Ts` 专篇（id 映射、风控、init_query）
 - [x] **CI 回放 smoke**：[`CI_REPLAY.md`](docs/CI_REPLAY.md) + `ci.yml` Replay smoke 步骤（generate → verify → MdReplayer）
 - [x] **ADAPTERS.md + md_l2_template.py**：L2/深度柜台能力矩阵、Python type 表、最小 TickDumper 模板
-- [x] **tests/README.md 单测说明**：`ploutus_ut`、Catch2 标签（`[regression]`×14、`[regression][stop]`×3、`[regression][same_tick]`×3、`[bridge]`×4、`[trade_server]`×5、`[adapter][ctp|rem]`、`[fix][market_data]`、`[logger]` 等）；与 CI 对齐
+- [x] **tests/README.md 单测说明**：`ploutus_ut`、Catch2 标签（`[regression]`×14、`[regression][stop]`×3、`[regression][same_tick]`×3、`[bridge]`×4、`[trade_server]`×19、`[order_handler_chain]`×5、`[adapter][ctp|rem]`、`[fix][market_data]`、`[logger]` 等）；与 CI 对齐
 - [x] **LEARNING.md C++ demo 优先重组**：Phase 0–8（demo 主线 → 源码 → bridge/Python → 单测）；交叉链接见各专篇
 - [x] **ZMQ.md 详版扩充**：架构与双通道、地址与消息流、Python/C++ API、双终端 runbook、ZMQ vs AMQP、排错（原简要版已扩展）
 - [x] **已移除 adapter 文档与实现对齐**：[`ADAPTERS.md`](docs/ADAPTERS.md) §「已移除适配器」与 `src/python/mkt.cpp` `fail_md`/`fail_td`；README / VENDOR_SDK 修正 assert 误述
@@ -131,6 +131,26 @@
 - [x] **柜台 TD 查询补齐（XTP / DFITC X1）**：[`ADAPTERS.md`](docs/ADAPTERS.md) 矩阵 — **XTP** Pos·Cap·Ord、**DFITC X1** Pos·Cap·Instr·Ord；无 Td API 项（XTP Comm/Instr 等）标 ❌
 - [x] **`delay_test_t` 冒烟单测**：[`tests/strategy/delay_test_smoke_test.cpp`](tests/strategy/delay_test_smoke_test.cpp) — `[delay_test][smoke]` fake Ts/Ss，构造 + PUB_MKT 发 IOC + stop_test 不崩溃
 - [x] **`time/` 模块修复与单测**：`calendar_time_t` 比较运算符 + `[calendar]` 用例；`set_trading_hours` 重入时清空 day/night/force_flat；Python/C++ 对齐（`in_trading_hour` envelope、`in_force_close`、`nano_in_day`）；`clock_nano_to_string` + `regression_t` 日志格式化；`is_day()` 简化；`clock_range_t` `set_range`/`nano_in_day` 校验与构造一致性；Python `ClockRange` 与 C++ 对齐；envelope 自动扩展覆盖全部 session；新增/扩展 `[trading_hours]`、`[clock_range_t]`、`[utils]` 单测
+- [x] **C++ 头文件规范（版权 + 描述）**：`src/`、`tests/` 业务 `.h`/`.hpp` 统一 `2026 Hvate` + `All rights reserved.` + 类/文件职责描述；`*/` 后**不**空行，紧接 `#ifndef`；脚本 [`scripts/add-header-comments.py`](scripts/add-header-comments.py)、[`scripts/format-header-blank.py`](scripts/format-header-blank.py)
+- [x] **C++ 排版规范固化**：继承冒号 ` : public`、访问说明符缩进、匿名/嵌套 `namespace`（`{` 后无空行、`} // namespace`）、函数/`if` 空行等；规则 [`.cursor/rules/cpp-style.mdc`](.cursor/rules/cpp-style.mdc)、[`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)、[`AGENTS.md`](AGENTS.md)；范本 [`tests/bridge/bridge_regression_smoke_test.cpp`](tests/bridge/bridge_regression_smoke_test.cpp)、[`tests/md/md_fake.h`](tests/md/md_fake.h)
+- [x] **C++ 格式化脚本与 CI**：[`scripts/format-cpp.py`](scripts/format-cpp.py) 批量应用；[`scripts/check-cpp-format.py`](scripts/check-cpp-format.py) / [`scripts/audit-cpp-format.py`](scripts/audit-cpp-format.py) 审计；共享排除 [`scripts/cpp_format_common.py`](scripts/cpp_format_common.py)（**第三方 SDK 不管**：`thirdparty/**`、`adapters/*/v*/include/**`、`sipui_*/**`、`fakeit.hpp`）；CI 增 `check-cpp-format.py` 步骤
+- [x] **格式化脚本缺陷修复**：`format-inherit-colon.py` 误把基类名拆到下一行 → 新增 [`format-fix-inherit-dup.py`](scripts/format-fix-inherit-dup.py) 全库清理；`class`/`struct` 声明行与 `{` 缩进不一致 → [`format-fix-class-brace-indent.py`](scripts/format-fix-class-brace-indent.py)（约 **126** 处）；[`tests/strategy/delay_test_smoke_test.cpp`](tests/strategy/delay_test_smoke_test.cpp) 等单测对齐范本
+- [x] **`remd` 构建修复**：[`src/adapters/remd/md_exchange_t.cpp`](src/adapters/remd/md_exchange_t.cpp) — `using namespace mds;` 移至 `namespace mds { … }` 块之后，消除命名空间遮蔽
+- [x] **`bridge` 单测扩充**：在原有 smoke **4** 例基础上新增 [`bridge_regression_feed_test.cpp`](tests/bridge/bridge_regression_feed_test.cpp)（弱信号/`spit` 消费/链式 `signal.more`/仅行情/ORD_STS）、[`bridge_regressionv3_smoke_test.cpp`](tests/bridge/bridge_regressionv3_smoke_test.cpp)（外接 Ss+`td_sim` 委托）、[`bridge_t_aggregate_test.cpp`](tests/bridge/bridge_t_aggregate_test.cpp)（PnL/lastupdate 聚合）；`[bridge]` 标签共 **14** 例
+- [x] `trade` id 映射（BAT/单笔嵌套）— send 前后 push/pop 调用栈，`recv(NEW)` 消费栈顶
+- [x] `trade` 装饰器链 pre 失败回滚 — pre 失败调 `post(false)`；`order_manage` 拒单 erase `id2state_`
+- [x] `trade` `ABT_ORD` 未映射拒识 — `rget_id` 用 `find`；无映射 WARN + REJECT 策略，不转发 Td
+- [x] `trade` `self_trader_t` 撤单 — waiting 本地 cancel；已转发 Ts 映射后 ABT；未知 id REJECT
+- [x] `trade` conf 为准持仓灌仓 — `positions_from_conf_` 时跳过 `on_position` +=
+- [x] `trade` `post_on_result` null 防护 — `get` 用 `find`；无 receptor 打 WARN 跳过 recv
+- [x] `trade` `init_query` POS→资金链 — `init_query` 置 flag；`POS_STS` 成功链式 `CUSTOMERCAPITAL`
+- [x] `trade` 查询槽位可重试 — 失败不占 `query_pos_`/`query_cap_`；reload/init 重置槽位
+- [x] `trade` `on_capital` conf 为准 — `capital_from_conf_` 跳过 CUSCAP；否则赋值非 +=
+- [x] `trade` IOC/GFD 自成交占位 — IOC 与 GFD 统一 add/remove 至 done 或 `post(false)`
+- [x] `trade` 均价除零防护 — `filled_volume>0` 才更新 `avg_filled_price`
+- [x] `trade` Ts 单线程契约文档 — 头文件与 [`TRADE_SERVER.md`](docs/TRADE_SERVER.md) 声明非线程安全、单 receptor 线程
+- [x] `trade` `register_strategy` vs `send` — 文档明确路由以 send receptor 为准；不一致 WARN
+- [x] `trade` `sm_->add` 时机 — `place_order` 成功后再 add，拒单不登记 receptor
 
 ## 短期可做
 
@@ -153,17 +173,18 @@
 
 - [ ] **高 GLIBCXX 适配器（gxmd/gxl2p/ustpl2/dcel2/oescap）**：CentOS 7 默认 OFF 已落地；迁移 EL8+ 或独立镜像后再评估默认开启与 CI 矩阵
 
-- [ ] **regression / bridge 深度用例（可选）**：多 conf fixture、录播样本集成测 — 按需扩展
+- [ ] **regression / bridge 深度用例（可选）**：多 conf fixture、录播样本集成测（`bridge_marketdata_t` / `regression_fast_t` 需录播文件 fixture）— 按需扩展
 
 ---
 
 ## 备注
 
 - **CentOS 7 高 GLIBCXX 适配器**：默认 OFF 已落地（见「近期完成」）；需 gxmd/gxl2p 等时 `-DPLOUTUS_BUILD_*=ON`
-- **CI 流水线**：`ci.yml` — build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
+- **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
 - **C++ demo**：`src/examples/cpp/` **38** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/OES/DFITC/L2 Md dump）；离线 **25** 个（`run-cpp-demos.sh core`）；`test_place_order_t` 在 `ploutus_core`
-- **单测**：`ploutus_ut` 约 **~50** 用例（随 CTP/REM/ZMQ/AMQP 条件编入增减）；策略 `[regression]` **10** + bridge **4**（`[regression]` 标签共 **14**）；[`tests/README.md`](tests/README.md)
+- **单测**：`ploutus_ut` 约 **~60** 用例（随 CTP/REM/ZMQ/AMQP 条件编入增减）；策略 `[regression]` **11** + bridge 中带 `[regression]` **9**（`[regression]` 标签共 **20**、`[bridge]` **14**）；[`tests/README.md`](tests/README.md)
+- **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 - **示例覆盖率**：13 适配器最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
 - **文档入口**：**[docs/README.md](docs/README.md)**（`docs/` 分类索引与阅读顺序）；新人最短路径见该页 §推荐阅读路径；分阶段任务 [LEARNING.md](docs/LEARNING.md)；单测 [tests/README.md](tests/README.md)；排错 [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
@@ -227,12 +248,16 @@ ctest --output-on-failure -R ploutus_ut
 cd ploutus
 ./ut --list-tags
 ./ut "[smoke]"                 # regression + bridge 冒烟子集
-./ut "[regression]"              # 策略 10 + bridge 4（共 14）
+./ut "[regression]"              # 策略 11 + bridge 9（共 20）
 ./ut "[regression][stop]"        # stop()：MR 撤单 / BAR·TOP 不撤
 ./ut "[regression][same_tick]"   # SAME_TICK_TAKER 同 tick / 下一 tick 不触发
 ./ut "[regression][risk]"        # Ts 零 max_size 拒单
-./ut "[bridge]"                  # bridge::regression_t（4）
-./ut "[trade_server]"            # trade_server_t（5）
+./ut "[bridge]"                  # bridge 模块（14：smoke 4 + feed 5 + v3 2 + aggregate 3）
+./ut "[bridge][regression]"      # bridge::regression_t feed/spit 等
+./ut "[bridge][regressionv3]"    # regressionv3_t + td_sim 委托
+./ut "[bridge][aggregate]"       # bridge_t PnL/lastupdate 聚合
+./ut "[trade_server]"            # trade_server_t（19）
+./ut "[order_handler_chain]"     # 装饰器链回滚 / IOC 自成交（5）
 ./ut "[logger][core]"            # logger 单测
 ./ut "[fix][market_data]"        # FIX market_data 头
 ./ut "[adapter]"                 # CTP/REM 映射 smoke（需 SDK 已编入）

@@ -19,8 +19,6 @@
 #include <ploutus/exchange/md_replayer_t.h>
 #include <ploutus/exchange/td_market_t.h>
 
-
-
 using namespace ploutus;
 using namespace ploutus::examples;
 using ploutus::bridge::regression_fast_t;
@@ -49,6 +47,7 @@ int main(int argc, char ** argv)
                   << "  bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py\n";
         return 1;
     }
+
     if (!boost::filesystem::exists(boost::filesystem::path(tick_file)))
     {
         std::cerr << "Missing tick file for TdMarket price feed: " << tick_file << "\n";

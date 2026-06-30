@@ -14,8 +14,6 @@
 #include <ploutus/exchange/td_rander_t.h>
 #include <ploutus/pricer/callback_pricer_t.h>
 
-
-
 using namespace ploutus;
 using namespace ploutus::examples;
 using ploutus::exchange::md_replayer_t;
@@ -29,45 +27,44 @@ using ploutus::protobuf::subscription_result_t;
 
 namespace
 {
-
-void on_response(uint32_t type, const char * data, size_t size)
-{
-    std::string payload(data, size);
-    switch (type)
+    void on_response(uint32_t type, const char * data, size_t size)
     {
-        case msg_t::PUB_MKT:
+        std::string payload(data, size);
+        switch (type)
         {
-            market_data_t md;
-            if (md.ParseFromString(payload))
+            case msg_t::PUB_MKT:
             {
-                std::cout << "[PUB_MKT] " << md.contract() << " last=" << md.lastprice() << "\n";
+                market_data_t md;
+                if (md.ParseFromString(payload))
+                {
+                    std::cout << "[PUB_MKT] " << md.contract() << " last=" << md.lastprice() << "\n";
+                }
+                break;
             }
-            break;
-        }
-        case msg_t::ACK_MKT:
-        {
-            subscription_result_t result;
-            if (result.ParseFromString(payload))
+            case msg_t::ACK_MKT:
             {
-                std::cout << "[ACK_MKT] accept=" << result.is_accept() << "\n";
+                subscription_result_t result;
+                if (result.ParseFromString(payload))
+                {
+                    std::cout << "[ACK_MKT] accept=" << result.is_accept() << "\n";
+                }
+                break;
             }
-            break;
-        }
-        case msg_t::ORD_STS:
-        {
-            order_result_t result;
-            if (result.ParseFromString(payload))
+            case msg_t::ORD_STS:
             {
-                std::cout << "[ORD_STS] contract=" << result.contract()
-                          << " status=" << result.status() << "\n";
+                order_result_t result;
+                if (result.ParseFromString(payload))
+                {
+                    std::cout << "[ORD_STS] contract=" << result.contract()
+                              << " status=" << result.status() << "\n";
+                }
+                break;
             }
-            break;
+            default:
+                std::cout << "[msg type=" << type << "] bytes=" << size << "\n";
+                break;
         }
-        default:
-            std::cout << "[msg type=" << type << "] bytes=" << size << "\n";
-            break;
     }
-}
 
 } // namespace
 

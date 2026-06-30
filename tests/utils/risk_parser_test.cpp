@@ -1,10 +1,12 @@
 /*
- * 2026 Hvate
- * All rights reserved.
+ * Unit tests for ploutus::utils::risk_parser_t.
  */
 
 #include "config_fake.h"
+
 #include <ploutus/utils/risk_parser_t.h>
+
+#include <catch.hpp>
 
 using namespace std;
 using namespace ploutus::utils;

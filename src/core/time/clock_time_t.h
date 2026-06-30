@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * clock_time_t — 本模块核心类型声明。
  */
-
 #ifndef __PLOUTUS_TIME_CLOCK_TIME_T__
 #define __PLOUTUS_TIME_CLOCK_TIME_T__
 

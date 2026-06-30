@@ -19,69 +19,70 @@ using namespace ploutus::log;
 
 namespace
 {
-    constexpr size_t kAsyncQueueSize = 8192;
-    constexpr size_t kAsyncThreadCount = 1;
+        constexpr size_t kAsyncQueueSize = 8192;
+        constexpr size_t kAsyncThreadCount = 1;
 
-    bool is_stdout_tty()
-    {
-#ifdef _WIN32
-        return ::_isatty(_fileno(stdout)) != 0;
-#else
-        return ::isatty(STDOUT_FILENO) != 0;
-#endif
-    }
-
-    bool env_truthy(const char* value)
-    {
-        return value[0] == '1' || std::strcmp(value, "true") == 0 || std::strcmp(value, "yes") == 0;
-    }
-
-    bool env_falsy(const char* value)
-    {
-        return value[0] == '0' || std::strcmp(value, "false") == 0 || std::strcmp(value, "no") == 0;
-    }
-
-    spdlog::color_mode log_color_mode()
-    {
-        const char* no_color = std::getenv("NO_COLOR");
-        if (no_color != nullptr && no_color[0] != '\0')
-            return spdlog::color_mode::never;
-
-        const char* ploutus_color = std::getenv("PLOUTUS_LOG_COLOR");
-        if (ploutus_color != nullptr && ploutus_color[0] != '\0')
+        bool is_stdout_tty()
         {
-            if (env_truthy(ploutus_color))
-                return spdlog::color_mode::always;
-            if (env_falsy(ploutus_color))
+    #ifdef _WIN32
+            return ::_isatty(_fileno(stdout)) != 0;
+    #else
+            return ::isatty(STDOUT_FILENO) != 0;
+    #endif
+        }
+
+        bool env_truthy(const char* value)
+        {
+            return value[0] == '1' || std::strcmp(value, "true") == 0 || std::strcmp(value, "yes") == 0;
+        }
+
+        bool env_falsy(const char* value)
+        {
+            return value[0] == '0' || std::strcmp(value, "false") == 0 || std::strcmp(value, "no") == 0;
+        }
+
+        spdlog::color_mode log_color_mode()
+        {
+            const char* no_color = std::getenv("NO_COLOR");
+            if (no_color != nullptr && no_color[0] != '\0')
                 return spdlog::color_mode::never;
+
+            const char* ploutus_color = std::getenv("PLOUTUS_LOG_COLOR");
+            if (ploutus_color != nullptr && ploutus_color[0] != '\0')
+            {
+                if (env_truthy(ploutus_color))
+                    return spdlog::color_mode::always;
+
+                if (env_falsy(ploutus_color))
+                    return spdlog::color_mode::never;
+            }
+
+            if (is_stdout_tty())
+                return spdlog::color_mode::automatic;
+            return spdlog::color_mode::never;
         }
 
-        if (is_stdout_tty())
-            return spdlog::color_mode::automatic;
-        return spdlog::color_mode::never;
-    }
-
-    void ensure_async_thread_pool()
-    {
-        static bool initialized = false;
-        if (!initialized)
+        void ensure_async_thread_pool()
         {
-            spdlog::init_thread_pool(kAsyncQueueSize, kAsyncThreadCount);
-            spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%l] [thread %t] [%s %!:%#] %v");
-            initialized = true;
+            static bool initialized = false;
+            if (!initialized)
+            {
+                spdlog::init_thread_pool(kAsyncQueueSize, kAsyncThreadCount);
+                spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%l] [thread %t] [%s %!:%#] %v");
+                initialized = true;
+            }
         }
-    }
 
-    std::shared_ptr<spdlog::logger> make_async_stdout_logger(const char* name)
-    {
-        return spdlog::create_async<spdlog::sinks::stdout_color_sink_mt>(name, log_color_mode());
-    }
+        std::shared_ptr<spdlog::logger> make_async_stdout_logger(const char* name)
+        {
+            return spdlog::create_async<spdlog::sinks::stdout_color_sink_mt>(name, log_color_mode());
+        }
 
-    std::shared_ptr<spdlog::logger> make_async_file_logger(const char* name, const std::string& file)
-    {
-        return spdlog::create_async<spdlog::sinks::basic_file_sink_mt>(name, file);
-    }
-}
+        std::shared_ptr<spdlog::logger> make_async_file_logger(const char* name, const std::string& file)
+        {
+            return spdlog::create_async<spdlog::sinks::basic_file_sink_mt>(name, file);
+        }
+} // namespace
 
 logger_t logger_t::_logger;
 
