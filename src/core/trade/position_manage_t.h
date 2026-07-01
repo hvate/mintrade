@@ -40,6 +40,8 @@ namespace ploutus
                     std::map<std::string, double> contract2max_size;      // 合约 → 单边持仓上限
                     std::map<std::string, double> contract2margin;        // 合约 → 每手保证金系数
                     std::map<std::string, double> contract2closeOrder;    // 合约 → 平仓挂单限额
+                    std::map<std::string, double> contract2max_price;     // 合约 → 涨停价
+                    std::map<std::string, double> contract2min_price;     // 合约 → 跌停价
                 };
 
             public:
@@ -56,6 +58,10 @@ namespace ploutus
 
                 /** 手动调整 remain_margin（测试/对账）。 */
                 void reset_margin(long diff);
+
+                /** 运行时更新涨跌停价（如 MD 推送）；覆盖 symbol_list 中的静态值。 */
+                void update_price_limits(const std::string& contract, double max_price, double min_price);
+
                 void print_positions(const std::string& contract);
 
             private:
@@ -82,6 +88,7 @@ namespace ploutus
 
                 bool check_max_size(const std::string& contract, const int64_t volume);
                 bool check_margin(const std::string& contract, const int64_t volume, const double price);
+                bool check_price_limit(const std::string& contract, double price) const;
 
                 /** 更新 buying/shorting/selling/covering 在途量；is_undo 时回滚。 */
                 void add_processing_volume(const std::string& contract, protobuf::place_order_t_direction_t direction, const int64_t volume, const bool is_undo = false);

@@ -11,7 +11,7 @@
 
 Python 脚本、示例 conf 与默认录播目录均在 **`src/examples/python/`**。`src/examples/replayed_futures` 为指向 `examples/python/replayed_futures` 的兼容符号链接；旧路径 `src/examples/<script>.py` 已迁移，请改用 `src/examples/python/<script>.py`。
 
-上述示例**不是**完整自动化测试（C++ 单测约 **~60** 例在 [`tests/`](../tests/)，见 [tests/README.md](../tests/README.md)），也**不能**替代 [LEARNING.md](../../docs/LEARNING.md)、[MODULES.md](../../docs/MODULES.md) 与根目录 README。
+上述示例**不是**完整自动化测试（C++ 单测约 **~77** 例在 [`tests/`](../tests/)，见 [tests/README.md](../tests/README.md)），也**不能**替代 [LEARNING.md](../../docs/LEARNING.md)、[MODULES.md](../../docs/MODULES.md) 与根目录 README。
 
 > 模块中文名与目录对照见 **[MODULES.md](../../docs/MODULES.md)**（如 `pricer/` = 策略与 Research 层，`mkt` = 行情与交易接入）。
 
@@ -274,7 +274,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 | `src/python/scripts/strategy/` | 纯 Python 策略子包 | **无** |
 | `src/python/scripts/symbol_info_process.py` | 合约信息运维 | **无** |
 | `src/python/scripts/simulator.py` | 仿真 Md/Td | **无** |
-| `tests/` | C++ 单元测试 | **不重叠**（约 **~60** 例；见 [tests/README.md](../tests/README.md)） |
+| `tests/` | C++ 单元测试 | **不重叠**（约 **~77** 例；见 [tests/README.md](../tests/README.md)） |
 
 ---
 

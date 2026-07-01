@@ -91,7 +91,11 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[bridge]` `[regression]` | `bridge/bridge_regression_smoke_test.cpp`、`bridge/bridge_regression_feed_test.cpp` | 回测 bridge 包装（smoke + feed） |
 | `[bridge]` `[regressionv3]` | `bridge/bridge_regressionv3_smoke_test.cpp` | 外接 Ss + `td_sim` |
 | `[bridge]` `[aggregate]` | `bridge/bridge_t_aggregate_test.cpp` | `bridge_t` 多策略 PnL/lastupdate 聚合 |
-| `[trade_server]` | `trade/trade_server_test.cpp` | `trade_server_t` |
+| `[trade_server]` | `trade/trade_server_test.cpp` | `trade_server_t`（**23** 例） |
+| `[position_manage]` | `trade/position_manager_test.cpp` | `position_manage_t` 直连：max_size、限价、保证金、`on_result` 账本、内层失败回滚（**7** 例） |
+| `[order_handler_chain]` | `trade/order_handler_chain_test.cpp` | 装饰器链：拒单回滚、限价、`update_price_limits`、GFD/IOC 自成交（**10** 例） |
+| `[strategy_manager]` | `trade/order_handler_chain_test.cpp` | IOC PARTIAL/done 回报转发（**2** 例） |
+| `[selftrade]` | `trade/self_trader_test.cpp` | `self_trader_t` 本地/Ts 边界 |
 | `[td]` `[md]` `[ss]` | `trade/`、`md/`、`signal/` | 柜台与行情、Ss |
 | `[order_handler]` `[losswin]` | `strategy/` | 订单与止盈止损 |
 | `[logger]` | `core/logger_test.cpp` | `logger_t` 文件 sink |
@@ -198,23 +202,26 @@ cd build-ut/ploutus && ./ut "[delay_test]"
 
 ---
 
-## `trade_server_test.cpp`（19 例）
+## `trade_server_test.cpp`（23 例）
 
-针对 [`trade_server_t`](../src/core/trade/trade_server_t.cpp)（Python `mkt.Ts`），配合 `config_fake.h`、`trade/td_fake` 与文件内 `recording_td_t`。覆盖 P0/P1 修复（id 映射、撤单拒识、批量子单、conf 持仓/资金、init_query 链、查询槽位、`register_strategy` vs `send` receptor 等）：
+针对 [`trade_server_t`](../src/core/trade/trade_server_t.cpp)（Python `mkt.Ts`），配合 `config_fake.h`、`trade/td_fake` 与文件内 `recording_td_t`。覆盖 P0/P1 修复（id 映射、撤单拒识、批量子单、conf 持仓/资金、init_query 链、查询槽位、`register_strategy` vs `send` receptor、`EXT_ABT` 透传等）：
 
 | 区域 | 验证要点 |
 |------|----------|
 | 下单 / id 映射 | 策略 id 与 TD id 分离；BAT 顺序映射；批处理中嵌套单笔 PLC_ORD |
-| 撤单 / 拒单 | 策略 id → TD remapping；未映射 local_id 拒识；max_size 拒单不转发 TD；批量子单拒单不 orphan receptor |
+| 撤单 / 拒单 | 策略 id → TD remapping；未映射 local_id → `REJECT`+`done`；max_size 拒单不转发 TD；批量子单拒单不 orphan receptor |
+| **`EXT_ABT`** | 按 `exchange_id` 原样转发 Td（不查 idmap）；已有映射时 `local_id` 仍为策略侧值；`receptor` 透传 |
 | 查询 | `QUE_ORD` 转发；`init_query` POS→CUSCAP 链；失败 POS/CUSCAP 可重试；`reload_position` 重置槽位 |
 | 持仓 / 资金 | conf 灌仓后 POS_STS 不 double；`total_margin>0` 时 CUSCAP 不覆盖 conf；`total_margin==0` 赋值 |
 | 路由 / 边界 | `register` vs `send` receptor 不一致时回报到 send receptor；无 pending 时 NEW 不映射 |
 
-另见 [`order_handler_chain_test.cpp`](trade/order_handler_chain_test.cpp)（**5** 例：`[order_handler_chain]` + `[order_manage]` 装饰器回滚与 IOC 自成交）。
+另见 [`order_handler_chain_test.cpp`](trade/order_handler_chain_test.cpp)（**10** 例 `[order_handler_chain]` + **2** 例 `[strategy_manager]` + **1** 例 `[order_manage]`：装饰器回滚、限价、`update_price_limits`、IOC/GFD 自成交、IOC PARTIAL 转发）。
 
 ```bash
 cd build-ut/ploutus && ./ut "[trade_server]"
 cd build-ut/ploutus && ./ut "[order_handler_chain]"
+cd build-ut/ploutus && ./ut "[strategy_manager]"
+cd build-ut/ploutus && ./ut "[selftrade]"
 ```
 
 ---
@@ -276,13 +283,15 @@ cd build-ut/ploutus && ./ut "[order_handler_chain]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（CI 全开 ZMQ/AMQP，不含 `[hide]`） | **~60** |
-| 含 `[hide][perf]` 等性能用例 | **~63** |
-| 无中间件（未开 ZMQ/AMQP） | **~47** |
+| 默认 `ploutus_ut`（CI 全开 ZMQ/AMQP，不含 `[hide]`） | **~77** |
+| 含 `[hide][perf]` 等性能用例 | **~80** |
+| 无中间件（未开 ZMQ/AMQP） | **~64** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **20** |
 | `./ut "[bridge]"` | **14** |
-| `./ut "[trade_server]"` | **19** |
-| `./ut "[order_handler_chain]"` | **5** |
+| `./ut "[trade_server]"` | **23** |
+| `./ut "[position_manage]"` | **7** |
+| `./ut "[order_handler_chain]"` | **10** |
+| `./ut "[strategy_manager]"` | **2** |
 | 其中策略 `[regression]` 仅 | **11** |
 | 其中 bridge `[regression]` 仅 | **9** |
 

@@ -139,7 +139,8 @@ static std::string _status_name(const order_result_t& result, const std::string&
  * AKU_MKT：退订确认，仅日志。
  * PUB_MKT：用 mid 价刷新 position_monitor_ 浮动盈亏。
  * ORD_STS（需已 ACK_MKT）：
- *   · NEW：拒单则 on_order_rejected；only_chain_traded_==false 时转发 losswin
+ *   · NEW：非终态时 only_chain_traded_==false 转发 losswin
+ *   · REJECT：风控/柜台拒单，on_order_rejected 后 chain_recv
  *   · ACCEPT：add_order 写入挂单表（local_id 为 Ts 在 PLC_ORD 时分配的策略 id）
  *   · 终态：done 时 order_number_++、remove_order；按 IOC/GFD 分支 on_trade_done；必 chain_recv
  */
@@ -173,15 +174,30 @@ void order_handler_t::recv(const msg_t& msg)
     {
         if (result.done())
         {
-            PLOUTUS_LOGW("{} [order is rejected in NEW]: orderNum: {} reason: {}, px: {}, qty: {} md time: {}", 
+            PLOUTUS_LOGW("{} [order rejected in NEW]: orderNum: {} reason: {}, px: {}, qty: {} md time: {}",
                 tag_, order_number_, result.reason(), result.target_px(), result.target_vo(), last_md_time);
             position_monitor_->on_order_rejected(result.remain_volume());
+            order_number_++;
+            position_monitor_->on_price_updated(get_mid_px(market_data_));
+            chain_recv(msg);
         }
-
-        if (!only_chain_traded_)
+        else if (!only_chain_traded_)
         {
             chain_recv(msg);
         }
+        return;
+    }
+    else if (result.status() == order_result_t::REJECT)
+    {
+        PLOUTUS_LOGW("{} [order rejected]: orderNum: {} reason: {}, px: {}, qty: {} md time: {}",
+            tag_, order_number_, result.reason(), result.target_px(), result.target_vo(), last_md_time);
+        position_monitor_->on_order_rejected(result.remain_volume());
+        if (result.done())
+        {
+            order_number_++;
+        }
+        position_monitor_->on_price_updated(get_mid_px(market_data_));
+        chain_recv(msg);
         return;
     }
     else if (result.status() == order_result_t::ACCEPT)

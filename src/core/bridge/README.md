@@ -269,7 +269,7 @@ double pnl = bridge.get_pnl();
 | [`bridge_regressionv3_smoke_test.cpp`](../../tests/bridge/bridge_regressionv3_smoke_test.cpp) | 2 | `[bridge][regressionv3][smoke]` |
 | [`bridge_t_aggregate_test.cpp`](../../tests/bridge/bridge_t_aggregate_test.cpp) | 3 | `[bridge][aggregate]` |
 
-**合计 `[bridge]`×14**。权威说明：[tests/README.md](../../tests/README.md)（`build-ut`、全量约 **~60** 例 `ploutus_ut`、Catch2 标签专节）。
+**合计 `[bridge]`×14**。权威说明：[tests/README.md](../../tests/README.md)（`build-ut`、全量约 **~77** 例 `ploutus_ut`、Catch2 标签专节）。
 
 | 资源 | 说明 |
 |------|------|

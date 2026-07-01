@@ -56,3 +56,7 @@ dist/
 # --- Logs / temp ---
 *.log
 /tmp/
+
+# --- Local runtime config (broker credentials; copy from *.example.*) ---
+/config/ploutus.json
+/config/template.json

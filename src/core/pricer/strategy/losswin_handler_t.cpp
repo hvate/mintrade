@@ -673,9 +673,34 @@ void losswin_handler_t::check_and_flat_order(uint64_t local_id)
     }
 }
 
+static bool is_risk_control_reject(const order_result_t& result)
+{
+    if (result.status() != order_result_t::REJECT || !result.done())
+    {
+        return false;
+    }
+
+    switch (result.reason())
+    {
+        case order_result_t::EXCEED_MARGIN:
+        case order_result_t::EXCEED_MAX_POS:
+        case order_result_t::SELF_TRADE:
+        case order_result_t::EXCEED_PRICE_LIMIT:
+            return true;
+        default:
+            return false;
+    }
+}
+
 bool losswin_handler_t::handle_result(const order_result_t& result, order_result_t& local_result)
 {
     if (result.status() == order_result_t::NEW)
+    {
+        handle_new_order(result);
+        return false;
+    }
+
+    if (is_risk_control_reject(result))
     {
         handle_new_order(result);
         return false;

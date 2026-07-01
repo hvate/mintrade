@@ -258,7 +258,7 @@ namespace ploutus
                     ploutus::time::trading_hours_t trading_hours_;         // 交易时段判定；freeze/stop 与 bar 边界
                     std::vector<ploutus::signal::signal_t*> signals_;      // SUB_SIG 绑定的因子指针；PUB_SIG 更新 value
                     std::map<std::string, double> sig2coeff_;              // 因子名 → regression 加权系数（signals.conf）
-                    std::vector<double> sample_signals_;                     // 与 signals_ 对齐的最近样本值缓存
+                    std::vector<double> sample_signals_;                   // 与 signals_ 对齐的最近样本值缓存
                     std::vector<uint64_t> losswin_order_id_;               // losswin bracket 主单 local_id；log_summary 用
                     ploutus::signal::market_data_t* md_;                   // ACK_MKT 绑定；各 *_md_logic 读盘口
                     std::vector<bar_t> bar_data_;                          // BAR_INTERVAL/VOLUME_BAR 等模式的 K 线缓冲

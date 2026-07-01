@@ -173,9 +173,9 @@ C++ 落盘示例：[`query_dumper_t`](../src/core/pricer/query_dumper_t.cpp)（�
 |-----------|-------------------|------------|-------------------|-----------|---------|---------|--------------|------|
 | **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；见 `ctp/td_exchange_t.cpp` |
 | **USTP** | `USTP` (1) | ✅（可按 `contract` 过滤） | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 `POSITION` |
-| **DFITC X1** | `X1TD` (2) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 厂商 API 有 Qry，适配器未接 |
+| **DFITC X1** | `X1TD` (2) | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | Comm/Depth 无 X1 API；Comm 见 REM/CTP |
 | **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `DEPTH` 不支持（用 `Md.REM`）；未实现 kind 返回 -1 并打 WARN |
-| **XTP** | `XTP` (4) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 未实现 `do_query_*` |
+| **XTP** | `XTP` (4) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | Comm/Instr/Depth 无 Td API（Instr 用 `Md.XTP` QueryAllTickers；Depth 用 Md 订阅） |
 | **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交，无查询 |
 
 **仅 Md、无 TD 的适配器**（OES、SIPUI、REMD、GXMD 等）：不参与 `QUE_ORD`；持仓/资金需连对应 **Td** 或使用 CTP/REM/USTP。
@@ -231,7 +231,7 @@ qd.query_comission("rb1705")   # kind=COMMISS，需 CTP/REM
 | 现象 | 原因 | 处理 |
 |------|------|------|
 | `Md/Td adapter not built or unknown type` | 未编适配器或 type 错误（含旧版 22–30 等已废弃整数） | `-DPLOUTUS_BUILD_CTP=ON` + SDK 齐备；核对 [ADAPTERS.md § type 速查](ADAPTERS.md#python-工厂-type-速查) 中的 `mkt.Md.*` / `mkt.Td.*` 常量 |
-| 查询无响应 / 进程 abort | XTP/X1TD 等未实现 query；REM 上用了不支持的 kind | 对照上表；CTP 上先试 `POSITION` / `COMMISS` |
+| 查询无响应 / 进程 abort | USTP 仅 Pos；TdRander 无 query；REM/XTP 上用了不支持的 kind（如 REM `DEPTH`、XTP `COMMISS`） | 对照上表；CTP 上先试 `POSITION` / `COMMISS` |
 | `Ts` 启动后持仓仍为 0 | `init_query` 仅应用**第一次** `POS_STS`/`CUSCAP_STS`；或查询失败 | 看 TD 日志；手动 `QueryDumper.query_position()` |
 | `QueryDumper` 无资金文件 | `recv` 未处理 `CUSCAP_STS` | 用 callback 类或扩展 dumper；或读 TD 日志 |
 | Python 示例 segfault | `Td` 为 `nullptr` 仍继续用 | 构建 CTP；或改用 `TdRander` 仅测下单 |

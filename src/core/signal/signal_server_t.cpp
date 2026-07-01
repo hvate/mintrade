@@ -32,7 +32,7 @@ using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::subscription_signal_t;
 using ploutus::protobuf::unsubscription_result_t;
 
-static const char * const _LOG = "[SignalServer]: ";
+static const char* const _LOG = "[SignalServer]: ";
 
 signal_server_t::signal_server_t(std::shared_ptr<i::sender_i> md, bool multthread)
     : multthread_(multthread), md_(md)

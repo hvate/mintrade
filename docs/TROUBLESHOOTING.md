@@ -155,7 +155,7 @@ export PYTHONPATH="$(pwd)/build/ploutus:${PYTHONPATH}"
 
 ### 查询无响应 / REM 上 abort
 
-各 TD 对 `query_order_t.kind` 支持不同；**CTP 最全**，XTP/X1 未实现 query。见 [VENDOR_SDK.md § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
+各 TD 对 `query_order_t.kind` 支持不同；**CTP 最全**；**XTP** / **DFITC X1** 已实现 Pos·Cap·Ord（及 X1 Instr），Comm/Depth 等须换柜台或 Md。见 [VENDOR_SDK.md § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
 ### Ts 启动后持仓仍为 0
 
@@ -234,7 +234,7 @@ cmake --build . --target ut
 ctest --output-on-failure -R ploutus_ut
 ```
 
-默认约 **~60** 个用例（不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（20）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（5）。
+默认约 **~77** 个用例（不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（20）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（23）、`./ut "[position_manage]"`（7）、`./ut "[order_handler_chain]"`（10）。
 
 完整说明（`regression_fixture.h`、`config_fake::init_conf_zero_risk`、目录布局）：[tests/README.md](../tests/README.md)。
 

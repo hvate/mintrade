@@ -275,7 +275,7 @@ JSON 对象：**顶层键 = 策略名**（与 `prc.Strategy` 第一个参数一�
 
 Bridge 层：**[`tests/bridge/`](../../tests/bridge/)**（**`[bridge]`×14**：smoke 4 + feed 5 + v3 2 + aggregate 3；其中 9 例带 `[regression]`）。
 
-`trade_server_t` 用例在 [`trade/trade_server_test.cpp`](../../tests/trade/trade_server_test.cpp)（**`[trade_server]`×5**）。
+`trade_server_t` 用例在 [`trade/trade_server_test.cpp`](../../tests/trade/trade_server_test.cpp)（**`[trade_server]`×23**）；装饰器链/限价/IOC 见 [`order_handler_chain_test.cpp`](../../tests/trade/order_handler_chain_test.cpp)（**`[order_handler_chain]`×10**、`[strategy_manager]`×2）。
 
 运行（需 `-DPLOUTUS_BUILD_TESTS=ON`，在 `build-ut/ploutus/` 或 `build/ploutus/` 下）：
 
@@ -284,11 +284,12 @@ ctest -R ploutus_ut -V
 ./ut "[regression]"       # 20（策略 11 + bridge 9）
 ./ut "[bridge]"           # 14
 ./ut "[bridge][regression][feed]"
-./ut "[trade_server]"     # 5
+./ut "[trade_server]"     # 23
+./ut "[order_handler_chain]"  # 10
 ./ut "[order_handler]"    # 或其他模块标签
 ```
 
-全量约 **~60** 例（不含 `[hide]` 性能用例），以 `./ut --list-tests` 为准。
+全量约 **~77** 例（不含 `[hide]` 性能用例），以 `./ut --list-tests` 为准。
 
 ---
 

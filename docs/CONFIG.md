@@ -35,23 +35,21 @@ cp config/ctp_config.example.json /path/to/my_ctp.json   # export PLOUTUS_CTP_CO
 
 | 模式 | 文件 | 建议 |
 |------|------|------|
-| **可提交 Git 的模板** | `*.example.conf`、`*.example.json`、`template.json` | 保留占位符（`YOUR_*`）；`_meta` 块仅供阅读，**生产 JSON 须删除** |
-| **本地运行时** | `signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`risk.conf`、`ctp_config.json` | 含真实合约/限额/凭证；建议 **不提交** 或仅提交脱敏小样 |
+| **可提交 Git 的模板** | `*.example.conf`、`*.example.json` | 保留占位符（`YOUR_*`）；`_meta` 块仅供阅读，**生产 JSON 须删除** |
+| **本地运行时** | `signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`risk.conf`、`ctp_config.json`、`ploutus.json`、`template.json` | 含真实合约/限额/凭证；根 [`.gitignore`](../.gitignore) **已忽略** `ctp_config.json` / `ploutus.json` / `template.json` |
 | **演示 stub** | `strategy.conf` 内 `rb.1` / `rb.test` | 缺 `trading_hours` 等字段，**勿作生产模板** |
 
-### `.gitignore` 建议
+### `.gitignore`（凭证 JSON）
 
-根目录 [`.gitignore`](../.gitignore) 当前未忽略 `config/`。若本地填入 SimNow/券商凭证，建议在 **仓库根** `.gitignore` 追加：
+根目录 [`.gitignore`](../.gitignore) 已忽略下列本地运行时副本（模板 [`ctp_config.example.json`](../config/ctp_config.example.json) 仍跟踪）：
 
 ```gitignore
-# 本地运行时配置（含凭证 / 真实限额）
 /config/ctp_config.json
-/config/risk.conf
-/config/symbol_list.conf
-# 或整目录私有副本：/config/local/
+/config/ploutus.json
+/config/template.json
 ```
 
-模板文件（`*.example.*`）与演示用 `signals.conf` / `strategy_info.conf` 可继续跟踪；**切勿**将含真实 `user`/`password` 的 `ctp_config.json` 推送到远程。
+若历史上已提交含真实 `user`/`password` 的文件，须 `git rm --cached` 后轮换口令；`risk.conf` / `symbol_list.conf` 等可按需自行追加忽略规则。
 
 ---
 
@@ -240,9 +238,9 @@ JSON **对象**：顶层 **键 = port 名**（如 `rb`）。解析器：[`symbol
 | `commission` | 是 | 手续费率或固定费（见 `mode`） |
 | `mode` | 是 | `percentage`（费率 × 名义）或 `fixed`（费率 × 成交量） |
 | `symbol` | 否 | 品种代码（**解析器不读**；常与 port 相同，便于人工阅读） |
-| `max_price` / `min_price` | 否 | 涨跌停；缺省 **NaN**；策略设 `has_max_min` 时建议填写 |
+| `max_price` / `min_price` | 否 | 涨跌停；缺省 **NaN**；策略设 `has_max_min` 时建议填写；**Trade Server** `position_manage_t::check_price_limit` 在二者均有效时拒单（`EXCEED_PRICE_LIMIT`） |
 
-**使用者**：Ss 订阅、`regression` 换算 tick/乘数、`position_manage` 持仓与保证金、`td_console` 手续费 PnL。
+**使用者**：Ss 订阅、`regression` 换算 tick/乘数、`position_manage` 持仓/保证金/限价风控、`td_console` 手续费 PnL。
 
 ### 仓库示例
 
@@ -401,7 +399,7 @@ export PLOUTUS_CONFIG_DIR=config
 ./build/ploutus/demo_ctp_live    # 或 demo_zmqsvr_ctp、demo_amqsvr_ctp
 ```
 
-[`ctp_config.example.json`](../config/ctp_config.example.json) 为可提交模板；[`ctp_config.json`](../config/ctp_config.json) 为已填凭证的运行时副本 — **加入 `.gitignore`，勿推送远程**。
+[`ctp_config.example.json`](../config/ctp_config.example.json) 为可提交模板；本地 `ctp_config.json` 副本由 [`.gitignore`](../.gitignore) 忽略，勿推送远程。
 
 ---
 

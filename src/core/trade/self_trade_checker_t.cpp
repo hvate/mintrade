@@ -55,6 +55,7 @@ class singler_checker_t
                     return;
                 }
                 m_buys[price] -= volume;
+
                 if (m_buys[price] == 0)
                 {
                     m_buys.erase(price);
@@ -67,6 +68,7 @@ class singler_checker_t
                     return;
                 }
                 m_sells[price] -= volume;
+
                 if (m_sells[price] == 0)
                 {
                     m_sells.erase(price);

@@ -183,11 +183,11 @@ Python 侧：`mkt.Ss(md)` 封装对应 C++ 对象。
 
 | 组件 | 说明 |
 |------|------|
-| `trade_server_t` | 同时实现 `sender_i` 与 `receptor_i`；单测 [`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp) |
-| `strategy_manager_t` | 策略与订单管理链 |
-| `order_manage_t` / `position_manage_t` | 订单表、持仓 |
-| `self_trade_checker_t` | 自成交检查 |
-| `self_trader_t` / `order_handler_i` | 自成交与订单处理扩展点 |
+| `trade_server_t` | 同时实现 `sender_i` 与 `receptor_i`；单测 [`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp)（**23** 例） |
+| `strategy_manager_t` | 策略 receptor 路由；GFD/IOC **含 PARTIAL** 中间态均 `post_on_result` 转发 |
+| `order_manage_t` / `position_manage_t` | 订单表、持仓；`check_price_limit` + `EXCEED_PRICE_LIMIT`（`symbol_list.conf`） |
+| `self_trade_checker_t` | 自成交检查（拒单 `REJECT`+`done`） |
+| `self_trader_t` | 自成交压测：**本地 waiting 不经 Ts 风控**；转发 Ts 后走完整链（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §self_trader_t） |
 
 Python 侧：`mkt.Ts(td)`；策略通过 `send(..., receptor)` 登记 ORD 路由，`register_strategy` 仅名表查询（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §策略名表 vs 按单 receptor 路由）。**线程**：Ts 非线程安全，单 receptor 线程驱动 send/recv（见 [TRADE_SERVER.md §线程与并发](../../docs/TRADE_SERVER.md#线程与并发)）。
 
@@ -402,7 +402,7 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 | [include/ploutus/README.md](../../include/ploutus/README.md) | 公共头 symlink 与 API 策略 |
 | [NAMING.md](../../docs/NAMING.md) | 命名与 include 规范 |
 | [CONTRIBUTING.md](../../docs/CONTRIBUTING.md) | 构建选项、单测、`build-ut` |
-| [tests/README.md](../tests/README.md) | 单测：`build-ut`、约 **~60** 例、Catch2 标签 |
+| [tests/README.md](../tests/README.md) | 单测：`build-ut`、约 **~77** 例、Catch2 标签 |
 | [tests/README.md § 单测 C++ 格式规范](../tests/README.md#单测-c-格式规范) | 单测排版范本 |
 | [.cursor/rules/src-cpp-style.mdc](../../.cursor/rules/src-cpp-style.mdc) | **src/** C++ 排版（include、继承冒号、namespace） |
 | [TROUBLESHOOTING.md](../../docs/TROUBLESHOOTING.md) | 构建/运行排错 |

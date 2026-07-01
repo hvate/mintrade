@@ -15,7 +15,6 @@ using ploutus::protobuf::market_data_t;
 
 namespace
 {
-    //TODO: TradingDay is not available in htjs
     struct md_data_field_t
     {
         char ActionDay[20];
@@ -161,13 +160,15 @@ class md_exchange_t::exchange_imp_t : private _imp_t
         using _imp_t::send;
         void on_data(const market_data_t & md)
         {
-            md_data_field_t data;
+            md_data_field_t data{};
             strcpy_s(data.InstrumentID, md.contract().c_str());
             auto time_str = string(calendar_time_t::from_nano_since_epoch(
                         md.timestamps().exchange()));
             auto date = time_str.substr(0,8);
             auto time = time_str.substr(9);
             strcpy_s(data.ActionDay, date.c_str());
+            auto trade_day = md.tradingday().empty() ? date : md.tradingday();
+            strcpy_s(data.TradingDay, trade_day.c_str());
             strcpy_s(data.UpdateTime, time.c_str());
             data.LastPrice = md.lastprice();
             data.Volume = md.volume();

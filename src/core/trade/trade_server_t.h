@@ -65,6 +65,8 @@ namespace ploutus
                 /** 向 Td 查询持仓并刷新 pm_。 */
                 void reload_position();
                 void reset_margin(long);
+                /** 运行时更新合约涨跌停价（转发至 position_manage_t）。 */
+                void update_price_limits(const std::string& contract, double max_price, double min_price);
                 /** 打印 pm_ 中指定 contract 的持仓账本。 */
                 void print_positions(const std::string& contract);
                 /** Td 下行：ORD_STS 映射 id 并转发策略；查询类更新 pm_。 */

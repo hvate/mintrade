@@ -48,7 +48,7 @@ namespace ploutus
             * 生命周期（典型 NEXT_TICK_MR tick）：
             *   1. regression 在 PUB_MKT 后调用 smart_limit_order / gfd_limit_order
             *   2. place_limit_order → position_monitor_::on_order_placed → trade_server_::send(PLC_ORD)
-            *   3. Ts 分配 local_id（纳秒时间戳），风控通过后转发 Td；拒单则 ORD_STS/NEW+done
+            *   3. Ts 分配 local_id（纳秒时间戳），风控通过后转发 Td；拒单则 ORD_STS/REJECT+done
             *   4. recv(ORD_STS)：ACCEPT 写入 bid_orders_/ask_orders_；终态更新持仓并 chain_recv
             *
             * 示例（买入 1 手 GFD @3200）：

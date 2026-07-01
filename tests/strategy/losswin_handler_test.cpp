@@ -37,6 +37,7 @@ namespace
                 if (reject_next_ && msg.type == msg_t::PLC_ORD)
                 {
                     order_result_t result;
+                    result.set_status(order_result_t::REJECT);
                     result.set_done(true);
                     result.set_reason(order_result_t::SELF_TRADE);
                     msg_t rsp = { msg_t::ORD_STS, &result };

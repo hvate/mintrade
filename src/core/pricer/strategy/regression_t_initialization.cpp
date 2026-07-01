@@ -254,8 +254,7 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
     assert(strategy_parser_t::has_param(strategy_name, "freeze_seconds"));
     stat_.resume_time = 0L;
     stat_.freeze_seconds = strategy_parser_t::get_uint64_param(strategy_name, "freeze_seconds");
-    PLOUTUS_LOGI("{} resume time, {} freeze seconds {}",
-                   LOG_, stat_.resume_time, stat_.freeze_seconds);
+    PLOUTUS_LOGI("{} resume time, {} freeze seconds {}", LOG_, stat_.resume_time, stat_.freeze_seconds);
     */
 
     assert(strategy_parser_t::has_param(strategy_name, "pricer_type"));

@@ -86,17 +86,11 @@ void strategy_manager_t::post_on_result(protobuf::order_result_t& result)
         receptor->recv(msg_t{msg_t::ORD_STS, &result});
     };
 
-    // time_condition:0 IOC, 1 GFD
-    if (result.time_condition() == protobuf::place_order_t::GFD)
+    // time_condition:0 IOC, 1 GFD — 含 PARTIAL 等中间态，与 GFD 一致转发策略
+    if (result.time_condition() == protobuf::place_order_t::GFD
+        || result.time_condition() == protobuf::place_order_t::IOC)
     {
         forward_ord_sts();
-    }
-    else if (result.time_condition() == protobuf::place_order_t::IOC)
-    {
-        if (result.done() || result.status() == protobuf::order_result_t::ACCEPT)
-        {
-            forward_ord_sts();
-        }
     }
 
     if (result.done())

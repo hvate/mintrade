@@ -151,7 +151,6 @@ bool trade_server_t::consume_pending_new_id(uint64_t& to_id)
     {
         to_id = top.single_id;
     }
-
     return true;
 }
 
@@ -193,7 +192,6 @@ void trade_server_t::warn_if_unregistered_receptor(std::shared_ptr<receptor_i> r
             return;
         }
     }
-
     PLOUTUS_LOGW("send uses receptor not matching any register_strategy entry; routing uses per-send receptor only");
 }
 
@@ -207,7 +205,7 @@ void trade_server_t::init_query()
     query.set_contract("");
     query.set_kind(query_order_t::POSITION);
     msg_t msg = {msg_t::QUE_ORD, &query};
-    td_->send(msg, shared_from_this());
+    td_->send(msg, std::shared_from_this());
 }
 
 void trade_server_t::send_init_customer_capital_query()
@@ -217,7 +215,7 @@ void trade_server_t::send_init_customer_capital_query()
     query.set_contract("");
     query.set_kind(query_order_t::CUSTOMERCAPITAL);
     msg_t msg = {msg_t::QUE_ORD, &query};
-    td_->send(msg, shared_from_this());
+    td_->send(msg, std::shared_from_this());
 }
 
 /**
@@ -293,6 +291,7 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
         if (!sm_->place_order(place_order, order_result))
         {
             assert(order_result.done());
+            assert(order_result.status() == order_result_t::REJECT);
             assert(order_result.reason() != order_result_t::NO_ERROR);
             PLOUTUS_LOGW("place rejected local_id={} contract={} reason={}", id, place_order.contract(), order_result.reason());
             receptor->recv(msg_t{msg_t::ORD_STS, &order_result});
@@ -545,5 +544,10 @@ void trade_server_t::print_positions(const std::string& contract)
 void trade_server_t::reset_margin(long diff)
 {
     pm_->reset_margin(diff);
+}
+
+void trade_server_t::update_price_limits(const std::string& contract, double max_price, double min_price)
+{
+    pm_->update_price_limits(contract, max_price, min_price);
 }
 

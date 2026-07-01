@@ -47,6 +47,10 @@ namespace
             uint64_t last_td_local_id() const { return last_td_local_id_; }
             uint64_t last_cancel_local_id() const { return last_cancel_local_id_; }
             bool cancel_seen() const { return cancel_seen_; }
+            bool ext_abt_seen() const { return ext_abt_seen_; }
+            const string& last_ext_abt_exchange_id() const { return last_ext_abt_exchange_id_; }
+            uint64_t last_ext_abt_local_id() const { return last_ext_abt_local_id_; }
+            shared_ptr<receptor_i> last_ext_abt_receptor() const { return last_ext_abt_receptor_; }
             bool query_forwarded() const { return query_forwarded_; }
             shared_ptr<receptor_i> last_query_receptor() const { return last_query_receptor_; }
             const vector<query_order_t::type_t>& query_kinds() const { return query_kinds_; }
@@ -83,6 +87,16 @@ namespace
                     return;
                 }
 
+                if (req.type == msg_t::EXT_ABT)
+                {
+                    ext_abt_seen_ = true;
+                    auto* cancel = static_cast<cancel_order_t*>(req.buf);
+                    last_ext_abt_exchange_id_ = cancel->exchange_id();
+                    last_ext_abt_local_id_ = cancel->local_id();
+                    last_ext_abt_receptor_ = receptor;
+                    return;
+                }
+
                 if (req.type == msg_t::QUE_ORD)
                 {
                     query_forwarded_ = true;
@@ -97,6 +111,10 @@ namespace
             uint64_t last_td_local_id_ = 0;
             uint64_t last_cancel_local_id_ = 0;
             bool cancel_seen_ = false;
+            bool ext_abt_seen_ = false;
+            string last_ext_abt_exchange_id_;
+            uint64_t last_ext_abt_local_id_ = 0;
+            shared_ptr<receptor_i> last_ext_abt_receptor_;
             bool query_forwarded_ = false;
             shared_ptr<receptor_i> last_query_receptor_;
             vector<query_order_t::type_t> query_kinds_;
@@ -297,6 +315,7 @@ TEST_CASE("trade_server rejects order before forwarding to td", "[trade][trade_s
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
+    REQUIRE(strat->results().back().status() == order_result_t::REJECT);
     REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MAX_POS);
     REQUIRE_FALSE(td->cancel_seen());
     REQUIRE(td->last_td_local_id() == 0);
@@ -345,6 +364,7 @@ TEST_CASE("trade_server batch partial reject does not orphan rejected receptors"
     ts->send(msg, strat);
 
     REQUIRE(strat->results().size() == 2);
+    REQUIRE(strat->results()[0].status() == order_result_t::REJECT);
     REQUIRE(strat->results()[0].reason() == order_result_t::EXCEED_MAX_POS);
     REQUIRE(strat->results()[0].done());
     REQUIRE(strat->results()[1].status() == order_result_t::ACCEPT);
@@ -387,6 +407,77 @@ TEST_CASE("trade_server rejects cancel for unmapped strategy local id", "[trade]
     REQUIRE(strat->results().back().local_id() == 999999);
     REQUIRE(strat->results().back().status() == order_result_t::REJECT);
     REQUIRE(strat->results().back().done());
+}
+
+TEST_CASE("trade_server EXT_ABT forwards cancel by exchange_id to td", "[trade][trade_server]")
+{
+    config_t::init_conf();
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+
+    cancel_order_t cancel;
+    cancel.set_local_id(static_cast<uint64_t>(-1));
+    cancel.set_exchange_id("EX123456");
+    msg_t ext_abt = {msg_t::EXT_ABT, &cancel};
+    ts->send(ext_abt, strat);
+
+    REQUIRE(td->ext_abt_seen());
+    REQUIRE_FALSE(td->cancel_seen());
+    REQUIRE(td->last_ext_abt_exchange_id() == "EX123456");
+    REQUIRE(td->last_ext_abt_local_id() == static_cast<uint64_t>(-1));
+    REQUIRE(strat->results().empty());
+}
+
+TEST_CASE("trade_server EXT_ABT does not remap local id when mapping exists", "[trade][trade_server]")
+{
+    config_t::init_conf();
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+
+    auto order = make_order("rb1705", 5, 3200.0);
+    msg_t plc = {msg_t::PLC_ORD, &order};
+    ts->send(plc, strat);
+
+    REQUIRE(strat->results().size() == 1);
+    const auto strategy_local_id = strat->results().back().local_id();
+    const auto td_local_id = td->last_td_local_id();
+    REQUIRE(strategy_local_id != td_local_id);
+
+    cancel_order_t cancel;
+    cancel.set_local_id(strategy_local_id);
+    cancel.set_exchange_id("EX789");
+    msg_t ext_abt = {msg_t::EXT_ABT, &cancel};
+    ts->send(ext_abt, strat);
+
+    REQUIRE(td->ext_abt_seen());
+    REQUIRE_FALSE(td->cancel_seen());
+    REQUIRE(td->last_ext_abt_local_id() == strategy_local_id);
+    REQUIRE(td->last_ext_abt_local_id() != td_local_id);
+    REQUIRE(td->last_ext_abt_exchange_id() == "EX789");
+    REQUIRE(strat->results().size() == 1);
+}
+
+TEST_CASE("trade_server EXT_ABT forwards without id mapping and passes caller receptor", "[trade][trade_server]")
+{
+    config_t::init_conf();
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+
+    cancel_order_t cancel;
+    cancel.set_local_id(888888);
+    cancel.set_exchange_id("EX_UNMAPPED");
+    msg_t ext_abt = {msg_t::EXT_ABT, &cancel};
+    ts->send(ext_abt, strat);
+
+    REQUIRE(td->ext_abt_seen());
+    REQUIRE_FALSE(td->cancel_seen());
+    REQUIRE(td->last_ext_abt_exchange_id() == "EX_UNMAPPED");
+    REQUIRE(td->last_ext_abt_local_id() == 888888);
+    REQUIRE(td->last_ext_abt_receptor() == strat);
+    REQUIRE(strat->results().empty());
 }
 
 TEST_CASE("trade_server forwards query to td", "[trade][trade_server]")
@@ -607,6 +698,7 @@ TEST_CASE("trade_server failed POS_STS retry applies position", "[trade][trade_s
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
+    REQUIRE(strat->results().back().status() == order_result_t::REJECT);
     REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MAX_POS);
 }
 
@@ -659,6 +751,7 @@ TEST_CASE("trade_server reload_position resets POS_STS slot", "[trade][trade_ser
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
+    REQUIRE(strat->results().back().status() == order_result_t::REJECT);
     REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MAX_POS);
 }
 
@@ -729,6 +822,7 @@ TEST_CASE("trade_server CUSCAP_STS does not override conf total_margin", "[trade
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
+    REQUIRE(strat->results().back().status() == order_result_t::REJECT);
     REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MARGIN);
 }
 
@@ -803,6 +897,7 @@ TEST_CASE("trade_server reload_position second CUSCAP_STS skipped when conf capi
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
+    REQUIRE(strat->results().back().status() == order_result_t::REJECT);
     REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MARGIN);
 }
 
@@ -845,6 +940,7 @@ TEST_CASE("trade_server reload_position second CUSCAP_STS assigns not accumulate
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
+    REQUIRE(strat->results().back().status() == order_result_t::REJECT);
     REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MARGIN);
 }
 

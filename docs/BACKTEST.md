@@ -551,7 +551,7 @@ pnl, filled, rejected, filled_qty, cancel_qty, last_ts, slip = rf.get_stat()
 ## 13. 与 CI / 单测
 
 - 本地构建回测：[`scripts/build-replay.sh`](../scripts/build-replay.sh)  
-- 单测说明（约 **~60** 例、`build-ut`）：[tests/README.md](../tests/README.md)  
+- 单测说明（约 **~77** 例、`build-ut`）：[tests/README.md](../tests/README.md)  
 - bridge（**14** 例，4 个源文件）：[`tests/bridge/`](../tests/bridge/) — `cd build-ut/ploutus && ./ut "[bridge]"`  
 - 策略 regression（**11** 例）：[`regression_smoke_test.cpp`](../tests/strategy/regression_smoke_test.cpp) — `./ut "[regression]"`（含 bridge 共 **20** 例）  
 

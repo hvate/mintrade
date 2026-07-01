@@ -21,10 +21,10 @@ using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
 using ploutus::signal::signal_t;
 using ploutus::time::nano_to_string;
-using ploutus::time::clock_nano_to_string;
 using ploutus::signal::market_data_t;
 using ploutus::trade::trade_server_t;
 using ploutus::protobuf::order_result_t;
+using ploutus::time::clock_nano_to_string;
 
 regression_t::regression_t(const std::string& strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
     : subscriber_t(signal_server),

@@ -7,6 +7,7 @@
 #include <ploutus/trade/order_manage_t.h>
 #include <ploutus/trade/position_manage_t.h>
 #include <ploutus/trade/self_trade_checker_t.h>
+#include <ploutus/interface/receptor_i.h>
 #include <ploutus/trade/strategy_manager_t.h>
 #include <protobuf/order_t.pb.h>
 
@@ -14,6 +15,7 @@
 
 using namespace ploutus::trade;
 using namespace ploutus::protobuf;
+using namespace ploutus::i;
 using namespace std;
 using fake::config_t;
 
@@ -74,6 +76,23 @@ namespace
         return sm.place_order(order, result);
     }
 
+    class ord_sts_collector_t final : public receptor_i
+    {
+        public:
+            void recv(const msg_t& msg) override
+            {
+                if (msg.type == msg_t::ORD_STS)
+                {
+                    results_.push_back(*static_cast<const order_result_t*>(msg.buf));
+                }
+            }
+
+            const vector<order_result_t>& results() const { return results_; }
+
+        private:
+            vector<order_result_t> results_;
+    };
+
 } // namespace
 
 TEST_CASE("order handler chain erases id2state on max_size reject", "[trade][order_handler_chain]")
@@ -87,6 +106,7 @@ TEST_CASE("order handler chain erases id2state on max_size reject", "[trade][ord
 
     REQUIRE_FALSE(try_place(*chain.sm, order, local_id, result));
     REQUIRE(result.done());
+    REQUIRE(result.status() == order_result_t::REJECT);
     REQUIRE(result.reason() == order_result_t::EXCEED_MAX_POS);
     REQUIRE(chain.om->tracked_order_count() == 0);
     REQUIRE_FALSE(chain.om->has_tracked_order(local_id));
@@ -102,10 +122,105 @@ TEST_CASE("order handler chain id2state does not grow on repeated rejects", "[tr
         auto order = make_gfd_order("rb1705", 100, 3200.0);
         order_result_t result;
         REQUIRE_FALSE(try_place(*chain.sm, order, id, result));
+        REQUIRE(result.status() == order_result_t::REJECT);
         REQUIRE(result.reason() == order_result_t::EXCEED_MAX_POS);
     }
 
     REQUIRE(chain.om->tracked_order_count() == 0);
+}
+
+TEST_CASE("order handler chain rejects price above max limit", "[trade][order_handler_chain]")
+{
+    config_t::init_conf();
+    handler_chain_fixture_t chain;
+    chain.pm->update_price_limits("rb1705", 3500.0, 3000.0);
+
+    auto order = make_gfd_order("rb1705", 1, 3600.0);
+    order_result_t result;
+    const uint64_t local_id = 21001;
+
+    REQUIRE_FALSE(try_place(*chain.sm, order, local_id, result));
+    REQUIRE(result.done());
+    REQUIRE(result.status() == order_result_t::REJECT);
+    REQUIRE(result.reason() == order_result_t::EXCEED_PRICE_LIMIT);
+    REQUIRE(chain.om->tracked_order_count() == 0);
+    REQUIRE_FALSE(chain.om->has_tracked_order(local_id));
+}
+
+TEST_CASE("order handler chain rejects price below min limit", "[trade][order_handler_chain]")
+{
+    config_t::init_conf();
+    handler_chain_fixture_t chain;
+    chain.pm->update_price_limits("rb1705", 3500.0, 3000.0);
+
+    auto order = make_gfd_order("rb1705", 1, 2900.0);
+    order_result_t result;
+    const uint64_t local_id = 21002;
+
+    REQUIRE_FALSE(try_place(*chain.sm, order, local_id, result));
+    REQUIRE(result.done());
+    REQUIRE(result.status() == order_result_t::REJECT);
+    REQUIRE(result.reason() == order_result_t::EXCEED_PRICE_LIMIT);
+    REQUIRE(chain.om->tracked_order_count() == 0);
+}
+
+TEST_CASE("order handler chain accepts price within limits", "[trade][order_handler_chain]")
+{
+    config_t::init_conf();
+    handler_chain_fixture_t chain;
+    chain.pm->update_price_limits("rb1705", 3500.0, 3000.0);
+
+    auto order = make_gfd_order("rb1705", 1, 3200.0);
+    order_result_t result;
+    const uint64_t local_id = 21003;
+
+    REQUIRE(try_place(*chain.sm, order, local_id, result));
+    REQUIRE(chain.om->tracked_order_count() == 1);
+    REQUIRE(chain.om->has_tracked_order(local_id));
+}
+
+TEST_CASE("order handler chain skips price limit when limits not configured", "[trade][order_handler_chain]")
+{
+    config_t::init_conf();
+    handler_chain_fixture_t chain;
+
+    auto order = make_gfd_order("rb1710", 1, 3200.0);
+    order_result_t result;
+    const uint64_t local_id = 21004;
+
+    REQUIRE(try_place(*chain.sm, order, local_id, result));
+    REQUIRE(chain.om->tracked_order_count() == 1);
+}
+
+TEST_CASE("order handler chain skips price limit for zero price", "[trade][order_handler_chain]")
+{
+    config_t::init_conf();
+    handler_chain_fixture_t chain;
+    chain.pm->update_price_limits("rb1705", 3500.0, 3000.0);
+
+    auto order = make_gfd_order("rb1705", 1, 0.0);
+    order_result_t result;
+    const uint64_t local_id = 21005;
+
+    REQUIRE(try_place(*chain.sm, order, local_id, result));
+    REQUIRE(chain.om->tracked_order_count() == 1);
+}
+
+TEST_CASE("order handler chain uses runtime update_price_limits", "[trade][order_handler_chain]")
+{
+    config_t::init_conf();
+    handler_chain_fixture_t chain;
+    chain.pm->update_price_limits("rb1710", 3400.0, 3100.0);
+
+    auto reject = make_gfd_order("rb1710", 1, 3500.0);
+    order_result_t reject_result;
+    REQUIRE_FALSE(try_place(*chain.sm, reject, 21006, reject_result));
+    REQUIRE(reject_result.reason() == order_result_t::EXCEED_PRICE_LIMIT);
+
+    auto accept = make_gfd_order("rb1710", 1, 3200.0);
+    order_result_t accept_result;
+    REQUIRE(try_place(*chain.sm, accept, 21007, accept_result));
+    REQUIRE(chain.om->has_tracked_order(21007));
 }
 
 TEST_CASE("order handler chain GFD self-trade reject then retry succeeds", "[trade][order_handler_chain]")
@@ -120,6 +235,7 @@ TEST_CASE("order handler chain GFD self-trade reject then retry succeeds", "[tra
     auto cross_sell = make_gfd_order("rb1705", -5, 100.0);
     order_result_t reject_result;
     REQUIRE_FALSE(try_place(*chain.sm, cross_sell, 30002, reject_result));
+    REQUIRE(reject_result.status() == order_result_t::REJECT);
     REQUIRE(reject_result.reason() == order_result_t::SELF_TRADE);
     REQUIRE(chain.om->tracked_order_count() == 1);
     REQUIRE_FALSE(chain.om->has_tracked_order(30002));
@@ -130,6 +246,53 @@ TEST_CASE("order handler chain GFD self-trade reject then retry succeeds", "[tra
     REQUIRE(chain.om->tracked_order_count() == 2);
     REQUIRE(chain.om->has_tracked_order(30001));
     REQUIRE(chain.om->has_tracked_order(30003));
+}
+
+TEST_CASE("strategy_manager forwards IOC PARTIAL to receptor", "[trade][strategy_manager]")
+{
+    config_t::init_conf();
+    handler_chain_fixture_t chain;
+    ord_sts_collector_t collector;
+    const uint64_t local_id = 60001;
+    chain.sm->add(local_id, shared_ptr<receptor_i>(&collector, [](receptor_i*) {}));
+
+    order_result_t partial;
+    partial.set_local_id(local_id);
+    partial.set_contract("rb1705");
+    partial.set_time_condition(place_order_t::IOC);
+    partial.set_status(order_result_t::PARTIAL);
+    partial.set_done(false);
+    partial.set_filled_volume(3);
+    partial.set_remain_volume(7);
+    chain.sm->on_result(partial);
+
+    REQUIRE(collector.results().size() == 1);
+    REQUIRE(collector.results()[0].status() == order_result_t::PARTIAL);
+    REQUIRE(collector.results()[0].filled_volume() == 3);
+    REQUIRE_FALSE(collector.results()[0].done());
+    REQUIRE(chain.sm->has_receptor_for_test(local_id));
+}
+
+TEST_CASE("strategy_manager forwards IOC done and clears receptor", "[trade][strategy_manager]")
+{
+    config_t::init_conf();
+    handler_chain_fixture_t chain;
+    ord_sts_collector_t collector;
+    const uint64_t local_id = 60002;
+    chain.sm->add(local_id, shared_ptr<receptor_i>(&collector, [](receptor_i*) {}));
+
+    order_result_t done_result;
+    done_result.set_local_id(local_id);
+    done_result.set_contract("rb1705");
+    done_result.set_time_condition(place_order_t::IOC);
+    done_result.set_status(order_result_t::FILLED);
+    done_result.set_done(true);
+    chain.sm->on_result(done_result);
+
+    REQUIRE(collector.results().size() == 1);
+    REQUIRE(collector.results()[0].status() == order_result_t::FILLED);
+    REQUIRE(collector.results()[0].done());
+    REQUIRE_FALSE(chain.sm->has_receptor_for_test(local_id));
 }
 
 TEST_CASE("order handler chain IOC self-trade reject then retry after done", "[trade][order_handler_chain]")
@@ -144,6 +307,7 @@ TEST_CASE("order handler chain IOC self-trade reject then retry after done", "[t
     auto cross_sell = make_ioc_order("rb1705", -10, 100.0);
     order_result_t reject_result;
     REQUIRE_FALSE(try_place(*chain.sm, cross_sell, 40002, reject_result));
+    REQUIRE(reject_result.status() == order_result_t::REJECT);
     REQUIRE(reject_result.reason() == order_result_t::SELF_TRADE);
     REQUIRE(chain.om->tracked_order_count() == 1);
     REQUIRE_FALSE(chain.om->has_tracked_order(40002));

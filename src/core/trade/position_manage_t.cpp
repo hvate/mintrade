@@ -6,14 +6,18 @@
  * position_manage_t 实现 — get_direction 区分开平，check_max_size/check_margin 拒单，on_result 更新在途量。
  */
 
+#include "conf/conf_t.h"
 #include "position_manage_t.h"
 #include "ploutus/log/logger_t.h"
 #include "ploutus/utils/risk_parser_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 
+#include <cmath>
+
 using namespace ploutus::trade;
 using ploutus::utils::risk_parser_t;
 using ploutus::utils::symbol_parser_t;
+using ploutus::conf::conf_t;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::query_position_t;
@@ -83,6 +87,28 @@ void position_manage_t::reload_config()
         config_.contract2closeOrder[symbol_parser_t::get_contract(it.first)] = it.second;
         PLOUTUS_LOGI("{} Initializing: symbol {} contract {} close_order_type {}", _LOG, it.first, symbol_parser_t::get_contract(it.first), it.second);
     }
+
+    config_.contract2max_price.clear();
+    config_.contract2min_price.clear();
+    const conf_t::json_t symbol_root(conf_t::get("symbol"));
+    for (const auto& member : symbol_root.getMemberNames())
+    {
+        const auto& sym = symbol_root[member];
+        if (!sym.isMember("contract") || !sym.isMember("max_price") || !sym.isMember("min_price"))
+        {
+            continue;
+        }
+
+        const auto contract = sym["contract"].asString();
+        const double max_price = sym["max_price"].asDouble();
+        const double min_price = sym["min_price"].asDouble();
+        if (max_price > 0.0 && min_price > 0.0 && max_price >= min_price)
+        {
+            config_.contract2max_price[contract] = max_price;
+            config_.contract2min_price[contract] = min_price;
+            PLOUTUS_LOGI("{} Initializing: symbol {} contract {} max_price {} min_price {}", _LOG, member, contract, max_price, min_price);
+        }
+    }
 }
 
 namespace
@@ -141,6 +167,52 @@ void position_manage_t::reload_position()
     }
 }
 
+void position_manage_t::update_price_limits(const std::string& contract, double max_price, double min_price)
+{
+    std::unique_lock<std::mutex> lock(mutex_);
+    if (max_price > 0.0 && min_price > 0.0 && max_price >= min_price)
+    {
+        config_.contract2max_price[contract] = max_price;
+        config_.contract2min_price[contract] = min_price;
+        PLOUTUS_LOGI("{} update_price_limits contract {} max_price {} min_price {}", _LOG, contract, max_price, min_price);
+    }
+    else
+    {
+        config_.contract2max_price.erase(contract);
+        config_.contract2min_price.erase(contract);
+        PLOUTUS_LOGW("{} update_price_limits contract {} cleared invalid max {} min {}", _LOG, contract, max_price, min_price);
+    }
+}
+
+bool position_manage_t::check_price_limit(const std::string& contract, double price) const
+{
+    if (price <= 0.0)
+    {
+        return true;
+    }
+
+    const auto max_it = config_.contract2max_price.find(contract);
+    const auto min_it = config_.contract2min_price.find(contract);
+    if (max_it == config_.contract2max_price.end() || min_it == config_.contract2min_price.end())
+    {
+        return true;
+    }
+
+    const double max_price = max_it->second;
+    const double min_price = min_it->second;
+    if (!(max_price > 0.0 && min_price > 0.0 && max_price >= min_price))
+    {
+        return true;
+    }
+
+    if (!std::isfinite(price))
+    {
+        return false;
+    }
+
+    return price >= min_price && price <= max_price;
+}
+
 bool position_manage_t::pre_place_order(place_order_t& order, order_result_t& result)
 {
     g_processing_volume_committed = false;
@@ -149,8 +221,19 @@ bool position_manage_t::pre_place_order(place_order_t& order, order_result_t& re
     auto& contract = order.contract();
     
     std::unique_lock<std::mutex> lock(mutex_);
+    if (!check_price_limit(contract, price))
+    {
+        result.set_status(order_result_t::REJECT);
+        result.set_reason(order_result_t::EXCEED_PRICE_LIMIT);
+        result.set_done(true);
+        PLOUTUS_LOGI("{} [pre_place_order] REJECT price {} outside [{}, {}] contract {}", 
+            _LOG, price, config_.contract2min_price.at(contract), config_.contract2max_price.at(contract), contract);
+        return false;
+    }
+
     if (!check_max_size(contract, volume))
     {
+        result.set_status(order_result_t::REJECT);
         result.set_reason(order_result_t::EXCEED_MAX_POS);
         result.set_done(true);
         return false;
@@ -161,6 +244,7 @@ bool position_manage_t::pre_place_order(place_order_t& order, order_result_t& re
 
     if (direction == place_order_t::OPEN && !check_margin(contract, volume, price))
     {
+        result.set_status(order_result_t::REJECT);
         result.set_reason(order_result_t::EXCEED_MARGIN);
         result.set_done(true);
         PLOUTUS_LOGI("{} [pre_place_order] contract {} volume {} exceed max margin", _LOG, order.contract(), order.volume());
