@@ -38,7 +38,7 @@ static const char* const _LOG = "[SignalCalc]: ";
 class calc_t::imp_t
 {
     public:
-        imp_t(const std::string& signal_name) 
+        explicit imp_t(const std::string& signal_name) 
             : state_(kNotReady), signal_(new signal_t), algorithm_(algorithm_factory_t::create(signal_name))
         {
             signal_->set_time(0L);
@@ -79,7 +79,7 @@ class calc_t::imp_t
         {
             subscription_result_t result;
             result.set_name(signal_->name());
-            msg_t ack = {msg_t::ACK_SIG, &result};
+            msg_t ack = { msg_t::ACK_SIG, &result };
             std::unique_lock<std::mutex> lock(mutex_);
             if (state_ & kError)
             {
@@ -117,7 +117,8 @@ class calc_t::imp_t
             subscription_result_t result;
             result.set_name(signal_->name());
             result.set_is_accept(is_accept);
-            msg_t ack = {msg_t::ACK_SIG, &result};
+            msg_t ack = { msg_t::ACK_SIG, &result };
+
             for (auto& receptor : receptors_)
             {
                 receptor->recv(ack);
@@ -126,7 +127,7 @@ class calc_t::imp_t
 
         void pub_sig()
         {
-            msg_t pub = {msg_t::PUB_SIG, signal_.get()};
+            msg_t pub = { msg_t::PUB_SIG, signal_.get() };
             if (state_ == kAllReady)
             {
                 for (auto& receptor : receptors_)

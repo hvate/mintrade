@@ -2,7 +2,11 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * td_market_t 实现 — recv 缓存最新 md，process_orders 遍历挂单队列与盘口撮合。
+ * td_market_t 实现 — bridge 默认仿真 Td（即时全成 + slippage）。
+ *
+ * 链路：Ts PLC_ORD → send → NEW + 入队 → tick 末 process_orders → ACCEPT/FILLED → Ts。
+ * recv 不撮合；PUB_MKT 触发 process_orders 由 td_sim_i/bridge 在外部调用。
+ * 详见 td_market_t.h 与 exchange/README.md §td_market_t。
  */
 
 #include "td_market_t.h"
@@ -13,14 +17,13 @@
 
 using namespace ploutus::exchange;
 using ploutus::i::receptor_i;
+using ploutus::protobuf::msg_t;
 using ploutus::time::calendar_time_t;
 using ploutus::utils::symbol_parser_t;
-
-using ploutus::protobuf::msg_t;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 
-static const char * const _LOG = "[td_market_t]: ";
+static const char* const _LOG = "[td_market_t]: ";
 
 td_market_t::td_market_t(std::shared_ptr<ploutus::i::sender_i> md_server, double slippage_in_tick)
     : td_sim_i(md_server), slippage_in_tick_(slippage_in_tick)
@@ -31,6 +34,9 @@ td_market_t::~td_market_t()
 {
 }
 
+/**
+ * ACK/PUB_MKT 调试日志；本类不在 recv 内调用 process_orders。
+ */
 void td_market_t::recv(const ploutus::protobuf::msg_t& msg)
 {
     if(msg.type == msg_t::PUB_MKT)
@@ -43,6 +49,9 @@ void td_market_t::recv(const ploutus::protobuf::msg_t& msg)
     }
 }
     
+/**
+ * 遍历 filled_order_ 合约键，reset_stat 清零 cancel/filled/rejected 统计；返回 false（无后续重置步骤）。
+ */
 bool td_market_t::reset()
 {
     for (const auto& it : filled_order_)
@@ -53,6 +62,10 @@ bool td_market_t::reset()
     return false;
 }
 
+/**
+ * PLC_ORD：查/缓存 ticksize → response_ack(NEW) → 入队 orders_。
+ * slippage_in_tick_==0 时 ticksize 置 0，跳过 symbol 解析。
+ */
 void td_market_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
 {
     assert(req.type == msg_t::PLC_ORD);
@@ -81,6 +94,9 @@ void td_market_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
     orders_.push(std::shared_ptr<order_t>(new order_t {ticksize, proto_order.price(), proto_order.volume(), result, receptor}));
 }
 
+/**
+ * FIFO 弹出 orders_：ACCEPT → 按 slippage 调价 FILLED → 更新 filled_order_/filled_qty_ → done。
+ */
 void td_market_t::process_orders()
 {
     while (!orders_.empty())
@@ -122,6 +138,9 @@ void td_market_t::process_orders()
     }
 }
 
+/**
+ * 填充 order_result_t 并推送 NEW ORD_STS；local_id 为本机纳秒时间戳。
+ */
 void td_market_t::response_ack(const place_order_t& proto_order, std::shared_ptr<receptor_i> receptor, order_result_t& result)
 {
     result.set_status(order_result_t::NEW);

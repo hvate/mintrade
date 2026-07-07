@@ -27,7 +27,7 @@ namespace ploutus
                     /**
                      * @param seconds 短窗 len；datum2_ 为 3×seconds 长窗。
                     */
-                    dv_t(int64_t seconds);
+                    explicit dv_t(int64_t seconds);
 
                     /** 有效 md：累计 volume 写入双窗口。 */
                     virtual void process(const protobuf::market_data_t &md) override;

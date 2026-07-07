@@ -44,12 +44,12 @@ void callback_market_t::recv(const msg_t& msg)
     std::string data;
     switch (msg.type)
     {
-        case msg_t::ACK_MKT:
-            static_cast<const subscription_result_t*>(msg.buf)->SerializeToString(&data);
-            break;
-
         case msg_t::PUB_MKT:
             static_cast<const market_data_t*>(msg.buf)->SerializeToString(&data);
+            break;
+
+        case msg_t::ACK_MKT:
+            static_cast<const subscription_result_t*>(msg.buf)->SerializeToString(&data);
             break;
 
         case msg_t::AKU_MKT:
@@ -60,7 +60,7 @@ void callback_market_t::recv(const msg_t& msg)
             PLOUTUS_UNREACHABLE("callback_market_t::recv: unexpected msg type {}", msg.type);
     }
 
-    callback_(msg.type, data.c_str(), data.size());
+    std::invoke(callback_, msg.type, data.c_str(), data.size());
 }
 
 void callback_market_t::subscribe(const std::string& contract, int data_type)
@@ -68,13 +68,14 @@ void callback_market_t::subscribe(const std::string& contract, int data_type)
     auto market = market_.lock();
     if (!market)
     {
-        PLOUTUS_LOGE("[callback_market_t] Null market");
+        PLOUTUS_LOGD("[callback_market_t] Null market");
         return;
     }
+
     subscription_t subscription; 
     subscription.set_name(contract);
     subscription.set_data_type(data_type);
-    msg_t msg = { msg_t::SUB_MKT, &subscription };
+    msg_t msg = {msg_t::SUB_MKT, &subscription};
     market->send(msg, shared_from_this());
 }
 
@@ -83,10 +84,11 @@ void callback_market_t::unsubscribe()
     auto market = market_.lock();
     if (!market)
     {
+        PLOUTUS_LOGD("[callback_market_t] Null market");
         return;
     }
     unsubscription_t unsubscription; 
-    msg_t msg = { msg_t::UNS_MKT, &unsubscription };
+    msg_t msg = {msg_t::UNS_MKT, &unsubscription};
     market->send(msg, shared_from_this());
 }
 

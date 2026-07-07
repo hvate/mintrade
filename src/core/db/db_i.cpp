@@ -12,7 +12,7 @@ db_i::storage_ptr_t db_i::get_storage(const instr_t& instr)
     std::lock_guard<std::mutex> lock(mutex_);
     if (stos_.find(instr) == stos_.end())
     {
-        stos_[instr] = do_new_storage(instr);
+        stos_.try_emplace(instr, do_new_storage(instr));
     }
     return stos_[instr];
 }

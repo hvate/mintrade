@@ -104,7 +104,7 @@ namespace ploutus
                      * 发单核心：先更新 position_monitor_ 理论持仓，再 trade_server_->send(PLC_ORD)。
                      * local_id 由 Ts 在 recv 侧分配（非本类生成）；回报 ORD_STS 中带 Ts 填写的 local_id。
                     */
-                    void place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond);
+                    void place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond, int32_t logical_id=0);
                     /** 对所有 bid_orders_ 发 ABT_ORD。 */
                     void cancel_all_bids();
                     /** 对所有 ask_orders_ 发 ABT_ORD。 */
@@ -180,8 +180,8 @@ namespace ploutus
                     std::recursive_mutex mutex_;              // 保护 bid_orders_/ask_orders_
                     std::map<uint64_t, order_info_t> bid_orders_;  // local_id → 买单（volume>0 侧）
                     std::map<uint64_t, order_info_t> ask_orders_;  // local_id → 卖单
-                    std::shared_ptr<ploutus::i::sender_i> trade_server_; // 发 PLC_ORD/ABT_ORD，通常为 trade_server_t
                     std::weak_ptr<ploutus::i::sender_i> signal_server_;  // 发 SUB_SYM/UNS_SYM
+                    std::shared_ptr<ploutus::i::sender_i> trade_server_; // 发 PLC_ORD/ABT_ORD，通常为 trade_server_t
                     std::shared_ptr<position_monitor_t> position_monitor_; // 理论/实际持仓与 PnL，regression 读 get_position()
 
                 private:

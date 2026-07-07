@@ -17,7 +17,7 @@ ploutus 把量化交易拆成几层，每层只认 **`msg_t` 信封**（类型�
 | K 线和因子是一回事吗？ | **不是** | K 线在策略/pricer 的 `update_bar_data`；因子在 Signal Server 的 `calc_t` |
 | 因子怎么算、怎么给策略？ | `signal_server_t` | `signals.conf` → 算法 → `PUB_SIG`（本地订阅为空脉冲 + 读缓存） |
 | 策略什么时候下单？ | `regression_t` | 按 `pricer_type` 把信号变成目标价/数量，调 `order_handler_t`；**价格/手数细节**见 [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md) |
-| 谁审核订单、谁记持仓？ | `trade_server_t` | `position_manage_t` + `order_manage_t` + 自成交检查 |
+| 谁审核订单、谁记持仓？ | `trade_server_t` | `position_manager_t` + `order_manager_t` + 自成交检查 |
 | 回放和实盘差在哪？ | Md/Td 来源 | 录播用 `MdReplayer` + 仿真 Td；实盘用 CTP 等 |
 
 **新人建议**：先通读本页总览图 → 按阶段 1–7 扫一遍 → 跑 [§相关 demo](#相关-demo-与命令) 里的一条命令 → 需要细节时再点文末专篇链接。
@@ -60,8 +60,8 @@ flowchart TB
 
     subgraph ts_path["阶段 5–7：Trade Server"]
         Ts["trade_server_t"]
-        PM["position_manage_t\nrisk.conf"]
-        OM["order_manage_t"]
+        PM["position_manager_t\nrisk.conf"]
+        OM["order_manager_t"]
         STC["self_trade_checker_t"]
         Td["td_exchange_t\n柜台 Td"]
     end
@@ -255,13 +255,13 @@ PLOUTUS_TRADING_DAY=20161111 \
 
 ## 阶段 5：下单（order_handler → Trade Server → Td）
 
-策略经 `order_handler_t` 构造 `PLC_ORD`（`smart_limit_order`、`gfd_limit_order` 等）发给 `trade_server_t`；Ts 分配 **策略 local_id**、过 `position_manage_t` → `order_manage_t` → `self_trade_checker_t` 风控链，通过后转发 Td；`ORD_STS` 沿原路回到策略（Td id 在 `NEW` 时映射为策略 id）。风控拒单**不转发**柜台，策略立即收到 `ORD_STS`。
+策略经 `order_handler_t` 构造 `PLC_ORD`（`smart_limit_order`、`gfd_limit_order` 等）发给 `trade_server_t`；Ts 分配 **策略 local_id**、过 `position_manager_t` → `order_manager_t` → `self_trade_checker_t` 风控链，通过后转发 Td；`ORD_STS` 沿原路回到策略（Td id 在 `NEW` 时映射为策略 id）。风控拒单**不转发**柜台，策略立即收到 `ORD_STS`。
 
 **专篇**（`exec_mode` 定价、smoke 数字例、local_id 映射、`init_query`）：[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md) §2–4、[TRADE_SERVER.md](TRADE_SERVER.md)。
 
 ---
 
-## 阶段 6：订单管理（`order_manage_t`）
+## 阶段 6：订单管理（`order_manager_t`）
 
 > Trade Server 侧行为详见 [TRADE_SERVER.md](TRADE_SERVER.md)。
 
@@ -296,7 +296,7 @@ stateDiagram-v2
 
 ### 6.3 `pre_on_result` 做什么
 
-每次 `ORD_STS`（非 NEW/ACCEPT）进入 `order_manage_t::pre_on_result`：
+每次 `ORD_STS`（非 NEW/ACCEPT）进入 `order_manager_t::pre_on_result`：
 
 - 更新成交量、剩余量、撤单量；
 - 重算 `avg_filled_price`；
@@ -307,7 +307,7 @@ stateDiagram-v2
 
 ---
 
-## 阶段 7：仓位与风控（`position_manage_t` / `risk.conf`）
+## 阶段 7：仓位与风控（`position_manager_t` / `risk.conf`）
 
 > `risk.conf` 字段与拒单码详见 [CONFIG.md](CONFIG.md)、[TRADE_SERVER.md](TRADE_SERVER.md)。
 
@@ -322,12 +322,12 @@ stateDiagram-v2
 | `close_order` | 平仓顺序偏好 |
 | `long_yesterday` / `long_today` / `short_*` | 初始持仓（仿真/回放） |
 
-加载：`position_manage_t::reload_config()` / `reload_position()`；Ts 暴露 `reload_config()`、`log_position()`。
+加载：`position_manager_t::reload_config()` / `reload_position()`；Ts 暴露 `reload_config()`、`log_position()`。
 
 ### 7.2 下单前检查 `pre_place_order`
 
-```124:149:src/core/trade/position_manage_t.cpp
-bool position_manage_t::pre_place_order(place_order_t& order, order_result_t& result)
+```124:149:src/core/trade/position_manager_t.cpp
+bool position_manager_t::pre_place_order(place_order_t& order, order_result_t& result)
 {
     if (!check_max_size(contract, volume)) {
         result.set_reason(order_result_t::EXCEED_MAX_POS);
@@ -366,7 +366,7 @@ bool position_manage_t::pre_place_order(place_order_t& order, order_result_t& re
 
 | 层次 | 组件 | 用途 |
 |------|------|------|
-| Trade Server | `position_manage_t` | 真实风控、保证金、今昨仓 |
+| Trade Server | `position_manager_t` | 真实风控、保证金、今昨仓 |
 | 策略 | `position_monitor_t` | 理论仓 `theo_position`、当前仓 `current_position`、PnL 估算 |
 
 两者通过回报同步；策略在 tick 上做的 `theo_position` 用于防止重复发单。
@@ -387,7 +387,7 @@ sequenceDiagram
     participant Reg as regression_t
     participant OH as order_handler_t
     participant Ts as trade_server_t
-    participant PM as position_manage_t
+    participant PM as position_manager_t
     participant Td as td_exchange_t
 
     Note over Reg,Ss: 已 start()，SUB_SYM + SUB_SIG 完成
@@ -524,7 +524,7 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | `symbol_list.conf` | `symbol_parser_t` | Md、Ss、策略、风控 |
 | `strategy_info.conf` | `strategy_parser_t` | `regression_t` 系数、`pricer_type` |
 | `strategy.conf` | `strategy_parser_t` | 部分策略参数 |
-| `risk.conf` | `risk_parser_t` | `position_manage_t` |
+| `risk.conf` | `risk_parser_t` | `position_manager_t` |
 
 | 链路阶段 | 核心源文件 |
 |----------|------------|
@@ -537,5 +537,5 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | bar 逻辑 | `regression_t_bar_interval_logic.cpp`、`regression_t_volume_bar_logic.cpp` |
 | 下单 | `src/core/pricer/strategy/order_handler_t.cpp` |
 | Trade Server | `src/core/trade/trade_server_t.cpp` |
-| 订单管理 | `src/core/trade/order_manage_t.cpp` |
-| 仓位风控 | `src/core/trade/position_manage_t.cpp` |
+| 订单管理 | `src/core/trade/order_manager_t.cpp` |
+| 仓位风控 | `src/core/trade/position_manager_t.cpp` |

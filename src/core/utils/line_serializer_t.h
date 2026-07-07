@@ -18,7 +18,7 @@ namespace ploutus
         class line_serializer_t : public stream_serializer_t<os::ofstream>
         {
             public:
-                line_serializer_t(const boost::filesystem::path& f);
+                explicit line_serializer_t(const boost::filesystem::path& f);
                 virtual ~line_serializer_t();
                 virtual void lazy_open() override;
 
@@ -30,7 +30,7 @@ namespace ploutus
         class line_deserializer_t : public stream_deserializer_t<os::ifstream>
         {
             public:
-                line_deserializer_t(const boost::filesystem::path& f);
+                explicit line_deserializer_t(const boost::filesystem::path& f);
 
             private:
                 os::ifstream ifs_;

@@ -18,11 +18,11 @@ set(_ploutus_cpp_srcs
     db/filesys/storage_t.cpp
     db/filesys/journal_t.cpp
     db/db_i.cpp
+    db/entry_i.cpp
     db/storage_i.cpp
     db/journal_i.cpp
-    db/entry_i.cpp
-    protobuf/order_result_op_t.cpp
     protobuf/db_t.cpp
+    protobuf/order_result_op_t.cpp
     log/logger_t.cpp
     conf/conf_t.cpp
     os/timer_i.cpp
@@ -98,9 +98,9 @@ set(_ploutus_cpp_srcs
     signal/algorithm/bo_t.cpp
     signal/algorithm/bd_t.cpp
     trade/order_handler_i.cpp
-    trade/position_manage_t.cpp
+    trade/position_manager_t.cpp
     trade/self_trade_checker_t.cpp
-    trade/order_manage_t.cpp
+    trade/order_manager_t.cpp
     trade/strategy_manager_t.cpp
     trade/trade_server_t.cpp
     trade/self_trader_t.cpp

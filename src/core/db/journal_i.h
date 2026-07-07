@@ -37,10 +37,12 @@ namespace ploutus
                     static_assert(std::is_base_of<entry_i, E>::value, "E must be inherited from entry_i");
                     std::vector<std::shared_ptr<E>> entries;
                     auto bases = tail(n);
+
                     for (auto base : bases)
                     {
                         entries.push_back(std::dynamic_pointer_cast<E, entry_i>(base));
                     }
+                    
                     return entries;
                 }
 

@@ -4,8 +4,8 @@
 
 #include "config_fake.h"
 
-#include <ploutus/trade/order_manage_t.h>
-#include <ploutus/trade/position_manage_t.h>
+#include <ploutus/trade/order_manager_t.h>
+#include <ploutus/trade/position_manager_t.h>
 #include <ploutus/trade/self_trade_checker_t.h>
 #include <ploutus/interface/receptor_i.h>
 #include <ploutus/trade/strategy_manager_t.h>
@@ -25,14 +25,14 @@ namespace
     {
             handler_chain_fixture_t()
             {
-                pm = position_manage_t::new_position_manager(true);
-                om = order_manage_t::new_order_manager(pm);
+                pm = position_manager_t::new_position_manager(true);
+                om = order_manager_t::new_order_manager(pm);
                 sc = self_trade_checker_t::new_self_trade_checker(om);
                 sm = strategy_manager_t::new_strategy_manager(sc);
             }
 
-            shared_ptr<position_manage_t> pm;
-            shared_ptr<order_manage_t> om;
+            shared_ptr<position_manager_t> pm;
+            shared_ptr<order_manager_t> om;
             shared_ptr<self_trade_checker_t> sc;
             shared_ptr<strategy_manager_t> sm;
     };
@@ -329,10 +329,10 @@ TEST_CASE("order handler chain IOC self-trade reject then retry after done", "[t
     REQUIRE(chain.om->has_tracked_order(40003));
 }
 
-TEST_CASE("order_manage skips avg update when filled_volume is zero", "[trade][order_manage]")
+TEST_CASE("order_manager skips avg update when filled_volume is zero", "[trade][order_manager]")
 {
     config_t::init_conf();
-    auto om = order_manage_t::new_order_manager(nullptr);
+    auto om = order_manager_t::new_order_manager(nullptr);
 
     auto order = make_gfd_order("rb1705", 10, 100.0);
     order_result_t place_result;

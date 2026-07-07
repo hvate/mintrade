@@ -12,7 +12,7 @@ using namespace ploutus::utils;
 
 namespace
 {
-    std::vector<std::string> split_csv_line(std::string_view line, char delim = ',', bool keep_empty = true)
+    std::vector<std::string> split_csv_line(const std::string& line, char delim = ',', bool keep_empty = true)
     {
         std::string token;
         std::vector<std::string> tokens;
@@ -36,10 +36,11 @@ namespace
     }
 }  // namespace
 
-csv_t::row_t::row_t(const std::string line) 
+csv_t::row_t::row_t(const std::string& line) 
     : valid_(true)
 {
-    for (const auto& tok : split_csv_line(line)) 
+    auto res = split_csv_line(line);
+    for (const auto& tok : res) 
     {
         columns_.push_back(tok);
     }

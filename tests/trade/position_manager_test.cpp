@@ -2,12 +2,12 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * position_manage_t — 持仓风控装饰器单测（限价、max_size、保证金、回报账本）。
+ * position_manager_t — 持仓风控装饰器单测（限价、max_size、保证金、回报账本）。
  */
 
 #include "config_fake.h"
 
-#include <ploutus/trade/position_manage_t.h>
+#include <ploutus/trade/position_manager_t.h>
 #include <ploutus/trade/order_handler_i.h>
 #include <protobuf/order_t.pb.h>
 
@@ -35,7 +35,7 @@ namespace
     }
 
     static bool try_place(
-        position_manage_t& pm,
+        position_manager_t& pm,
         place_order_t& order,
         order_result_t& result)
     {
@@ -115,10 +115,10 @@ namespace
 
 } // namespace
 
-TEST_CASE("position_manage loads per-contract max_size from risk conf", "[position_manage]")
+TEST_CASE("position_manager loads per-contract max_size from risk conf", "[position_manager]")
 {
     config_t::init_conf();
-    auto pm = position_manage_t::new_position_manager(true);
+    auto pm = position_manager_t::new_position_manager(true);
 
     auto rb1705_reject = make_open_order("rb1705", 23, 3200.0);
     order_result_t rb1705_result;
@@ -138,10 +138,10 @@ TEST_CASE("position_manage loads per-contract max_size from risk conf", "[positi
     REQUIRE(rb1710_accept.direction() == place_order_t::OPEN);
 }
 
-TEST_CASE("position_manage rejects price outside runtime limits", "[position_manage]")
+TEST_CASE("position_manager rejects price outside runtime limits", "[position_manager]")
 {
     config_t::init_conf();
-    auto pm = position_manage_t::new_position_manager(true);
+    auto pm = position_manager_t::new_position_manager(true);
     pm->update_price_limits("rb1705", 3500.0, 3000.0);
 
     auto above = make_open_order("rb1705", 1, 3600.0);
@@ -161,10 +161,10 @@ TEST_CASE("position_manage rejects price outside runtime limits", "[position_man
     REQUIRE(try_place(*pm, within, within_result));
 }
 
-TEST_CASE("position_manage rejects open when margin insufficient", "[position_manage]")
+TEST_CASE("position_manager rejects open when margin insufficient", "[position_manager]")
 {
     config_t::init_conf();
-    auto pm = position_manage_t::new_position_manager(true);
+    auto pm = position_manager_t::new_position_manager(true);
     pm->reset_margin(-120000);
 
     auto order = make_open_order("rb1705", 10, 3200.0);
@@ -175,10 +175,10 @@ TEST_CASE("position_manage rejects open when margin insufficient", "[position_ma
     REQUIRE(result.done());
 }
 
-TEST_CASE("position_manage update_price_limits clears invalid limits", "[position_manage]")
+TEST_CASE("position_manager update_price_limits clears invalid limits", "[position_manager]")
 {
     config_t::init_conf();
-    auto pm = position_manage_t::new_position_manager(true);
+    auto pm = position_manager_t::new_position_manager(true);
     pm->update_price_limits("rb1705", 3500.0, 3000.0);
     pm->update_price_limits("rb1705", 0.0, 0.0);
 
@@ -187,10 +187,10 @@ TEST_CASE("position_manage update_price_limits clears invalid limits", "[positio
     REQUIRE(try_place(*pm, order, result));
 }
 
-TEST_CASE("position_manage on_result fill updates max_size ledger", "[position_manage]")
+TEST_CASE("position_manager on_result fill updates max_size ledger", "[position_manager]")
 {
     config_t::init_conf();
-    auto pm = position_manage_t::new_position_manager(true);
+    auto pm = position_manager_t::new_position_manager(true);
 
     auto first = make_open_order("rb1705", 10, 3200.0);
     order_result_t first_result;
@@ -206,12 +206,12 @@ TEST_CASE("position_manage on_result fill updates max_size ledger", "[position_m
     REQUIRE(second_result.reason() == order_result_t::EXCEED_MAX_POS);
 }
 
-TEST_CASE("position_manage undoes processing volume when inner place fails", "[position_manage]")
+TEST_CASE("position_manager undoes processing volume when inner place fails", "[position_manager]")
 {
     config_t::init_conf();
     load_tight_net_risk();
     auto tail = make_shared<fail_once_tail_t>();
-    auto pm = position_manage_t::new_position_manager(true, tail);
+    auto pm = position_manager_t::new_position_manager(true, tail);
 
     auto first = make_open_order("rb1705", 4, 3200.0);
     order_result_t first_result;
@@ -222,10 +222,10 @@ TEST_CASE("position_manage undoes processing volume when inner place fails", "[p
     REQUIRE(try_place(*pm, second, second_result));
 }
 
-TEST_CASE("position_manage reset_margin restores open capacity", "[position_manage]")
+TEST_CASE("position_manager reset_margin restores open capacity", "[position_manager]")
 {
     config_t::init_conf();
-    auto pm = position_manage_t::new_position_manager(true);
+    auto pm = position_manager_t::new_position_manager(true);
     pm->reset_margin(-120000);
 
     auto reject = make_open_order("rb1705", 10, 3200.0);

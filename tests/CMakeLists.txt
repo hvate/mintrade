@@ -13,9 +13,13 @@ set(_ut_srcs
     md/md_fake.cpp
     trade/td_test.cpp
     md/md_test.cpp
+    md/md_replayer_test.cpp
     trade/position_manager_test.cpp
     trade/self_trader_test.cpp
     trade/trade_server_test.cpp
+    trade/td_console_test.cpp
+    trade/td_pats_test.cpp
+    trade/td_rander_test.cpp
     trade/order_handler_chain_test.cpp
     signal/ss_test.cpp
     utils/strategy_parser_test.cpp

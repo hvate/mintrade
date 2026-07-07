@@ -63,7 +63,7 @@ void regression_t::bartop_md_logic()
     PLOUTUS_LOGD("{} md_timestamp {} signal_timestamp {}", LOG_, nano_to_string(md_time), nano_to_string(last_signal.lastupdate));
     update_cmpl_signal(md_time, local_time, last_signal, cmpl_signal, param_.signal_param.use_exch_time, LOG_);
 
-    auto& param = param_.data.bartop;
+    const auto& param = param_.data.bartop;
     if (has_new_bar)
     {
         bartop_trading_logic();
@@ -177,7 +177,7 @@ void regression_t::bartop_trading_logic()
 /** bar 内持仓：theo_u_pnl 触 take_profit 或 stop_loss 时市价平仓。 */
 void regression_t::bartop_check_limit()
 {
-    auto& param = param_.data.bartop;
+    const auto& param = param_.data.bartop;
     auto position = order_handler_->get_position();
     int64_t curr_pos = position.current_position;
 

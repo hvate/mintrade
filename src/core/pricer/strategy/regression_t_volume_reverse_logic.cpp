@@ -26,7 +26,7 @@ void regression_t::volume_reverse_md_logic()
     if (stat_.trading_status == regression_stat_t::STOPPED)
     {
         PLOUTUS_LOGI("{} md_timestamp {} STOPPED", LOG_, nano_to_string(md_time));
-        if (position.current_position == 0 && position.theo_position == 0)
+        if ((position.current_position == 0) && (position.theo_position == 0))
         {
             PLOUTUS_LOGI("{} md_timestamp {} unsubscribed", LOG_, nano_to_string(md_time));
             unsubscribe_all(shared_from_this());
@@ -39,7 +39,7 @@ void regression_t::volume_reverse_md_logic()
     // 2. after param.flat_time (15:00) AND before night time since we may receive previous night data
     if ((stat_.time_status == regression_stat_t::TRADING_HOUR  && nano_in_day(md_time) >= nano_in_day(param.flat_time)) || stat_.time_status == regression_stat_t::CLOSE_TIME)
     {
-        if (position.current_position !=0 || position.theo_position != 0)
+        if ((position.current_position != 0) || (position.theo_position != 0))
         {
             PLOUTUS_LOGW("{} timestamps {} force to close pos {} theo {}", LOG_, nano_to_string(md_time), position.current_position, position.theo_position);
             for (auto id : losswin_order_id_)
@@ -90,16 +90,11 @@ void regression_t::volume_reverse_md_logic()
         }
     }
     
-    if (param.base_volume == 0L)
+    if ((param.base_volume == 0L) || (param.one_reverse && param.done))
     {
         return;
     }
 
-    if (param.one_reverse && param.done)
-    {
-        return;
-    }
-    
     //checkpoint logic
     if (stat_.time_status == regression_stat_t::TRADING_HOUR && param.checkpoints[0] > 0L && nano_in_day(md_time) >= nano_in_day(param.checkpoints[0]))
     {
@@ -190,9 +185,9 @@ void regression_t::volume_reverse_checkpoint_logic()
         }
     }
 
-    PLOUTUS_LOGW("{} [reverse_volume_logic] {} exch_time {} start_v {} end_v {} base_v {} v_thres {} "
-        "signal {} mean_signal {} px_signal {} std_signal {} bid {}@{} ask {}@{} {} SIGNAL do {} "
-        "open_qty {} close_qty {} prev_pos {}",
+    PLOUTUS_LOGW("{} [reverse_volume_logic] {} exch_time {} start_v {} end_v {} "
+        "base_v {} v_thres {} signal {} mean_signal {} px_signal {} std_signal {} "
+        "bid {}@{} ask {}@{} {} SIGNAL do {} open_qty {} close_qty {} prev_pos {}",
         LOG_, symbol_.contract, nano_to_string(exch_time_),
         param.start_volume, param.end_volume, param.base_volume, param.volume_thresh,
         signal, mean_signal, px_signal, std_signal, 

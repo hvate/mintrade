@@ -2,9 +2,14 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * regression_t 核心实现 — recv 消息分发、exec_mode 路由、订单链 setup_order_chain、风控与状态机。
+ * regression_t 核心实现 — recv 消息分发、exec_mode 路由、订单链、风控与 trading_status 状态机。
  *
- * PUB_MKT → 对应 *_md_logic；PUB_SIG → signal_logic；ORD_STS → *_result_logic。
+ * 线程：非线程安全；recv 由 Ss/Td 回调线程串行驱动；m_ 保护 close/take 等同线程重入。
+ * 详见 regression_t.h 类注释与 docs/SIGNAL_TO_ORDER.md。
+ *
+ * 链路：PUB_MKT → update_time/mkt_status → pricer_type 对应 *_md_logic
+ *   → order_handler / losswin_handler → Ts PLC_ORD
+ *   → ORD_STS → *_result_logic → update_trading_status（max_loss 检查）。
  * 初始化见 regression_t_initialization.cpp；各 exec_mode 逻辑见 regression_t_*_logic.cpp。
  */
 
@@ -26,12 +31,14 @@ using ploutus::trade::trade_server_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::time::clock_nano_to_string;
 
+/** 私有构造：创建 order_handler_；init/setup_order_chain 由 new_strategy 调用。 */
 regression_t::regression_t(const std::string& strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
     : subscriber_t(signal_server),
-      order_handler_(new order_handler_t(strategy_name, trade_server, nullptr))
+      order_handler_(std::make_shared<order_handler_t>(strategy_name, trade_server, nullptr))
 {
 }
 
+/** 根据 trading_hours_ 与 exch_time_ 更新 stat_.time_status；PSEUDO_TRADING 到期恢复 TRADING。 */
 void regression_t::update_time_status()
 {
     if (trading_hours_.is_trading_hour(exch_time_))
@@ -57,6 +64,7 @@ void regression_t::update_time_status()
     }
 }
 
+/** 根据涨跌停与 mid 更新 stat_.mkt_status（NORMAL/SOFT_ALERT/HARD_ALERT/HIT_LIMIT）。 */
 void regression_t::update_mkt_status()
 {
     if (stat_.mkt_status == regression_stat_t::NO_MAX_MIN)
@@ -102,11 +110,12 @@ void regression_t::update_mkt_status()
     return;
 }
 
+/** 组装 order_handler → losswin_handler（可选）→ regression_t 责任链。 */
 void regression_t::setup_order_chain()
 {
     if (stat_.use_losswin)
     {
-        losswin_handler_.reset(new losswin_handler_t(order_handler_));
+        losswin_handler_ = std::make_shared<losswin_handler_t>(order_handler_);
         order_handler_->set_chain(losswin_handler_, false);
         losswin_handler_->set_chain(shared_from_this());
     }
@@ -116,6 +125,7 @@ void regression_t::setup_order_chain()
     }
 }
 
+/** 工厂：init → setup_order_chain；若 trade_server 为 trade_server_t 则 register_strategy。 */
 std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
 {
     auto strategy = std::shared_ptr<regression_t>(new regression_t(strategy_name, trade_server, signal_server));
@@ -187,7 +197,7 @@ void regression_t::recv(const msg_t& msg)
         PLOUTUS_LOGD("{} recv PUB_MKT msg contract {} timestamp {}", LOG_, md_->contract, nano_to_string(md_time));
 
         print_md();
-        //currently TOP, BAR_INTERVAL, VOLUME_REVERSE, VOLUME_BAR, INTRADAY_VOLUME use losswin pricer
+        // TOP/BAR_INTERVAL/VOLUME_REVERSE/VOLUME_BAR/INTRADAY_VOLUME 等 use_losswin 模式经 losswin_handler 转发
         if (stat_.use_losswin)
         {
             losswin_handler_->recv(msg);
@@ -285,8 +295,8 @@ void regression_t::recv(const msg_t& msg)
     else if (msg.type == msg_t::ORD_STS)
     {
         auto result = *static_cast<const order_result_t*>(msg.buf);
+        auto filled_px     = result.avg_filled_px();
         auto filled_volume = result.filled_volume();
-        auto filled_px = result.avg_filled_px();
 
         if (result.done())
         {
@@ -326,6 +336,10 @@ void regression_t::recv(const msg_t& msg)
             {
                 daily_plain_result_logic(filled_volume, filled_px);
             }
+            else if (stat_.pricer_type == regression_stat_t::BAR_TOP)
+            {
+                bartop_result_logic(filled_volume, filled_px);
+            }
             else if (stat_.pricer_type == regression_stat_t::INTRADAY_VOLUME)
             {
                 intraday_volume_result_logic(filled_volume, filled_px);
@@ -347,6 +361,10 @@ void regression_t::recv(const msg_t& msg)
     }
 }
 
+/**
+ * trading_status 状态机：INIT→READY→TRADING↔PSEUDO_TRADING→STOPPED→INIT。
+ * 非法转换打 WARN 并返回 false。
+ */
 bool regression_t::update_status(int status)
 {
     if (stat_.trading_status == status)
@@ -354,7 +372,7 @@ bool regression_t::update_status(int status)
         return true;
     }
 
-    //INIT->READY
+    // INIT → READY（行情+信号均就绪）
     if (stat_.trading_status == regression_stat_t::INIT)
     {
         if (status == regression_stat_t::READY && is_ready())
@@ -365,7 +383,7 @@ bool regression_t::update_status(int status)
         }
     }
 
-    //READY->TRADING
+    // READY → TRADING（start 或 is_start 触发）
     if (stat_.trading_status == regression_stat_t::READY)
     {
         if (status == regression_stat_t::TRADING)
@@ -376,9 +394,7 @@ bool regression_t::update_status(int status)
         }
     }
 
-    //TRADING->STOPPED(max loss, stop())
-    //TRADING->PSEUDO_TRADING(unrealized max loss)
-    //TRADING->INIT(reset())
+    // TRADING → STOPPED（max_loss/stop）| PSEUDO_TRADING（unrealized_max_loss）| INIT（reset）
     if (stat_.trading_status == regression_stat_t::TRADING)
     {
         if (status == regression_stat_t::STOPPED)
@@ -403,9 +419,7 @@ bool regression_t::update_status(int status)
         }
     }
 
-    //PSEUDO_TRADING->TRADING(resume time)
-    //PSEUDO_TRADING->STOPPED(max loss, stop())
-    //PSEUDO_TRADING->INIT(reset())
+    // PSEUDO_TRADING → TRADING（resume_time 到期）| STOPPED | INIT
     if (stat_.trading_status == regression_stat_t::PSEUDO_TRADING)
     {
         if (status == regression_stat_t::TRADING)
@@ -430,7 +444,7 @@ bool regression_t::update_status(int status)
         }
     }
 
-    //STOPPED->INIT(reset())
+    // STOPPED → INIT（reset）
     if (stat_.trading_status == regression_stat_t::STOPPED)
     {
         if (status == regression_stat_t::INIT)
@@ -446,6 +460,7 @@ bool regression_t::update_status(int status)
     return false;
 }
 
+/** 推进 INIT→READY→TRADING；TRADING 中检查 max_loss/unrealized_max_loss 并触发 STOP/PSEUDO。 */
 void regression_t::update_trading_status()
 {
     if (stat_.trading_status == regression_stat_t::INIT)
@@ -493,7 +508,6 @@ void regression_t::update_trading_status()
 
         if (max_loss)
         {
-            // hit max loss, stop!
             PLOUTUS_LOGW("{} HIT MAX_LOSS! STOPPED at timestamp {}", LOG_, nano_to_string(exch_time_));
             update_status(regression_stat_t::STOPPED);
             if (position.theo_position == 0 && position.current_position != 0)
@@ -503,7 +517,6 @@ void regression_t::update_trading_status()
         }
         else if (unrealized_max_loss)
         {
-            //hit unrealized max loss, pause!!!
             PLOUTUS_LOGW("{} HIT UNREALIZED_MAX_LOSS! at timestamp {}", LOG_, nano_to_string(exch_time_));
             update_status(regression_stat_t::PSEUDO_TRADING);
             if (position.theo_position == 0 && position.current_position != 0)
@@ -515,6 +528,7 @@ void regression_t::update_trading_status()
     }
 }
 
+/** stop/kill 路径：theo=0 且 actual≠0 时 smart_market_order 强平至空仓。 */
 void regression_t::close_all_position()
 {
     std::unique_lock<std::recursive_mutex> lock(m_);
@@ -523,7 +537,6 @@ void regression_t::close_all_position()
     {
         return;
     }
-
     PLOUTUS_LOGI("{} [calc_order] signal_val {} orderNum {} ", LOG_, NAN, order_handler_->get_order_number());
 
     if (stat_.use_bigsig)
@@ -536,6 +549,7 @@ void regression_t::close_all_position()
     order_handler_->smart_market_order(exch_time_, -position.current_position);
 }
 
+/** 遍历 signals_ 加权合成 signal_value，更新 last_signal/cmpl_signal；@return 最新 exchange 时间。 */
 uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated)
 {
     signal_stat_t& last_signal = signal_param.last_signal;
@@ -570,8 +584,7 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
         val += sig2coeff_[it->name] * double(it->value);
         all_signals += (all_signals == "" ? "" : ", ") + it->name + ": " + std::to_string(sig2coeff_[it->name] * double(it->value));
     }
-    PLOUTUS_LOGD("{} [received_signal] md_time {} local_time {} " 
-        "signal_lastupdate {} last_local {} signals: {{{}}} [signals] signal_val {} {{{}}}",
+    PLOUTUS_LOGD("{} [received_signal] md_time {} local_time {} signal_lastupdate {} last_local {} signals: {{{}}} [signals] signal_val {} {{{}}}",
         LOG_, nano_to_string(md_time), nano_to_string(last_local), nano_to_string(last), nano_to_string(last_local), updated_signals, val, all_signals);
 
     updated = update_cmpl_signal(last, last_local, last_signal, cmpl_signal, signal_param.use_exch_time, LOG_);
@@ -606,12 +619,12 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
     return last_signal.lastupdate;
 }
 
+/** 开盘样本估计 bigsig 阈值；超阈值时更新 bigsig_stat_t 并校验 valid_check 连续性。 */
 void regression_t::update_bigsig(bigsig_param_t& param, const signal_stat_t& signal)
 {
     double signal_value = (std::isnan(signal.signal_value) ? 0.0 : signal.signal_value);
     if (!param.is_ready && !param.is_fixed_thr)
     {
-        //find threshold for bigsig_param
         sample_signals_.push_back(signal_value);
         if (sample_signals_.size() == param.sample_size)
         {
@@ -622,8 +635,7 @@ void regression_t::update_bigsig(bigsig_param_t& param, const signal_stat_t& sig
             PLOUTUS_LOGE("{} [bigsig] signal_lastupdate {} md_time {} bigsig_pos {} " 
                 "bigsig_neg {} pos_raw {} pos_mult {} neg_raw {} neg_mult {} px_last {}",
                 LOG_, nano_to_string(signal.lastupdate), nano_to_string(signal.md_time),
-                param.pos_thr, param.neg_thr,
-                sample_signals_.at(param.sample_size-1), param.pos_mult,
+                param.pos_thr, param.neg_thr, sample_signals_.at(param.sample_size-1), param.pos_mult,
                 sample_signals_.at(0), param.neg_mult, signal.mid_px);
             param.is_ready = true;
         }
@@ -650,6 +662,7 @@ void regression_t::update_bigsig(bigsig_param_t& param, const signal_stat_t& sig
     }
 }
 
+/** 行情已 ACK 且全部因子 ACK_SIG 完成（signal_ready==0）。 */
 bool regression_t::is_ready()
 {
     return (stat_.market_ready && stat_.signal_ready == 0);
@@ -657,16 +670,12 @@ bool regression_t::is_ready()
 
 void regression_t::show_status()
 {
-    PLOUTUS_LOGC(
-        "{} [regression_stat] strategy_name {} tradingday {} "
-        "exec_mode {} size {} pricer_type {} "
-        "trading_status {} time_status {} mkt_status {} "
-        "resume_time {} freeze_seconds {} flat_seconds {} "
-        "market_ready {} signal_ready {} is_start {} "
-        "use_signal {} use_bigsig {}",
-        LOG_, stat_.strategy_name, stat_.tradingday,
-        int(stat_.exec_mode), stat_.size, int(stat_.pricer_type),
-        int(stat_.trading_status), int(stat_.time_status), int(stat_.mkt_status),
+    PLOUTUS_LOGC("{} [regression_stat] strategy_name {} tradingday {} "
+        "exec_mode {} size {} pricer_type {} trading_status {} time_status {} "
+        "mkt_status {} resume_time {} freeze_seconds {} flat_seconds {} "
+        "market_ready {} signal_ready {} is_start {} use_signal {} use_bigsig {}",
+        LOG_, stat_.strategy_name, stat_.tradingday,int(stat_.exec_mode), stat_.size, 
+        int(stat_.pricer_type), int(stat_.trading_status), int(stat_.time_status), int(stat_.mkt_status),
         stat_.resume_time, stat_.freeze_seconds, stat_.flat_seconds,
         stat_.market_ready, stat_.signal_ready, stat_.is_start,
         stat_.use_signal, stat_.use_bigsig);
@@ -677,9 +686,8 @@ void regression_t::show_status()
 
 void regression_t::show_symbol()
 {
-    PLOUTUS_LOGC(
-        "{} [symbol_info] symbol {} contract {} max_price {} min_price {} "
-        "ticksize {} multiplier {} soft_alert {} hard_alert {} max_min_ready {} ",
+    PLOUTUS_LOGC("{} [symbol_info] symbol {} contract {} max_price {} "
+        "min_price {} ticksize {} multiplier {} soft_alert {} hard_alert {} max_min_ready {} ",
         LOG_, symbol_.symbol, symbol_.contract,symbol_.max_price, symbol_.min_price, 
         symbol_.ticksize, symbol_.multiplier, symbol_.soft_alert, symbol_.hard_alert, symbol_.max_min_ready);
 }
@@ -704,12 +712,10 @@ void regression_t::show_risk()
 
 void regression_t::print_bigsig_param(const bigsig_param_t& param)
 {
-    PLOUTUS_LOGI(
-        "{} [bigsig_param] is_fixed_thr {} pos_thr {} neg_thr {} "
-        "pos_mult {} neg_mult {} valid_check {}",
-        LOG_, param.is_fixed_thr,
-        param.pos_thr, param.neg_thr, param.pos_mult, param.neg_mult,
-        param.valid_check);
+    PLOUTUS_LOGI("{} [bigsig_param] is_fixed_thr {} pos_thr {} "
+        "neg_thr {} pos_mult {} neg_mult {} valid_check {}",
+        LOG_, param.is_fixed_thr, param.pos_thr, param.neg_thr, 
+        param.pos_mult, param.neg_mult, param.valid_check);
 }
 
 void regression_t::print_signal_param(const signal_param_t& param)
@@ -755,8 +761,7 @@ void regression_t::print_param(const bar_interval_param_t& param)
 
 void regression_t::print_param(const volume_reverse_param_t& param)
 {
-    PLOUTUS_LOGI(
-        "{} [volume_reverse_param] mean_take {} px_take {} std_take {} "
+    PLOUTUS_LOGI("{} [volume_reverse_param] mean_take {} px_take {} std_take {} "
         "adjust {} {} {} {} {} stop_loss {} take_profit {} checkpoints {} " 
         "{} {} {} {} {} {} {} {} {} base_volume_time {} volume_thresh {} trade_logic {}",
         LOG_, param.mean_take, param.px_take, param.std_take,
@@ -790,10 +795,9 @@ void regression_t::print_param(const volume_bar_param_t& param)
 
 void regression_t::print_param(const top_param_t& param)
 {
-    PLOUTUS_LOGI("{} [top_param] take {} trade_logic {} px_move {} "
-        "adjust {} {} {} {} {} stop_loss {} take_profit {} top_size {} "
-        "sample_stime {} sample_etime {} flat_time {} pos_thresh {} " 
-        "neg_thresh {} volume_reverse_ratio {} check_points_flatten {} {} {} {} {}",
+    PLOUTUS_LOGI("{} [top_param] take {} trade_logic {} px_move {} adjust {} {} {} {} "
+        "{} stop_loss {} take_profit {} top_size {} sample_stime {} sample_etime {} flat_time {}"
+        " pos_thresh {} neg_thresh {} volume_reverse_ratio {} check_points_flatten {} {} {} {} {}",
         LOG_, param.take, param.trade_logic, param.px_move,
         param.adjust[0], param.adjust[1], param.adjust[2], param.adjust[3], 
         param.adjust[4], param.stop_loss, param.take_profit, param.top_size,
@@ -812,10 +816,9 @@ void regression_t::print_param(const bartop_param_t& param, uint64_t barsize)
 
 void regression_t::print_param(const intraday_volume_param_t& param)
 {
-    PLOUTUS_LOGI("{}[intraday_volume_param] open_volume_time {} "
-        "open_volume {} base_volume_time {} base_volume {} stop_loss {} " 
-        "{} {} {} {} take_profit {} {} {} {} {} size {} {} {} {} {} "
-        "check_points {} {} {} {} {} volume_thresh {} {} {} {} {} terminate {}",
+    PLOUTUS_LOGI("{}[intraday_volume_param] open_volume_time {} open_volume {} "
+        "base_volume_time {} base_volume {} stop_loss {} {} {} {} {} take_profit {} {} "
+        "{} {} {} size {} {} {} {} {} check_points {} {} {} {} {} volume_thresh {} {} {} {} {} terminate {}",
         LOG_, nano_to_string(param.open_volume_time), param.open_volume,
         nano_to_string(param.base_volume_time), param.base_volume, param.stop_loss[0],
         param.stop_loss[1], param.stop_loss[2], param.stop_loss[3], param.stop_loss[4],
@@ -872,8 +875,13 @@ void regression_t::show_param()
     {
         print_param(param_.data.intraday_volume);
     }
+    else
+    {
+        PLOUTUS_LOGD("{} param_.type {}", LOG_, param_.type);
+    }
 }
 
+/** 置 is_start；若已 READY 则立即切换 TRADING。 */
 void regression_t::start()
 {
     stat_.is_start = true;
@@ -885,18 +893,21 @@ void regression_t::start()
     PLOUTUS_LOGI("{} start trading_status={}", LOG_, int(stat_.trading_status));
 }
 
+/** 用户暂停：进入 PSEUDO_TRADING（仍收行情/因子）。 */
 void regression_t::freeze()
 {
     PLOUTUS_LOGC("{} FREEZE by user", LOG_);
     update_status(regression_stat_t::PSEUDO_TRADING);
 }
 
+/** 解除 freeze，恢复 TRADING。 */
 void regression_t::unfreeze()
 {
     update_status(regression_stat_t::TRADING);
     PLOUTUS_LOGC("{} UNFREEZE strategy", LOG_);
 }
 
+/** STOPPED；非 TOP/BAR_INTERVAL 时 cancel_all + close_all_position。 */
 void regression_t::stop()
 {
     update_status(regression_stat_t::STOPPED);
@@ -910,6 +921,7 @@ void regression_t::stop()
     PLOUTUS_LOGC("{} STOP strategy", LOG_);
 }
 
+/** STOPPED + close_all_position；不可恢复。 */
 void regression_t::kill()
 {
     update_status(regression_stat_t::STOPPED);
@@ -951,11 +963,10 @@ bool regression_t::is_stop()
 
 void regression_t::print_md()
 {
-    PLOUTUS_LOGI("{} [marketdata] contract {} timestamp {} "
-        "open {} high {} low {} last {} volume {} bid {}@{} ask {}@{}",
-        LOG_, md_->contract, nano_to_string(uint64_t(md_->timestamps.exchange)),
-        double(md_->open_price), double(md_->highest_price), double(md_->lowest_price), double(md_->lastprice),
-        md_->volume.load(), md_->bid[0].volume.load(), double(md_->bid[0].price), md_->ask[0].volume.load(), double(md_->ask[0].price));
+    PLOUTUS_LOGI("{} [marketdata] contract {} timestamp {} open {} high {} low {} last {} volume {} bid {}@{} ask {}@{}",
+        LOG_, md_->contract, nano_to_string(uint64_t(md_->timestamps.exchange)), double(md_->open_price), 
+        double(md_->highest_price), double(md_->lowest_price), double(md_->lastprice),md_->volume.load(), 
+        md_->bid[0].volume.load(), double(md_->bid[0].price), md_->ask[0].volume.load(), double(md_->ask[0].price));
 }
 
 void regression_t::print_signal(const signal_param_t& param)
@@ -988,13 +999,17 @@ double regression_t::get_pos_signal()
     {
         return param_.data.top.pos_signal;
     }
+    else if (stat_.pricer_type == regression_stat_t::VOLUME_BAR)
+    {
+        return param_.data.volume_bar.pos_signal;
+    }
     else if (stat_.pricer_type == regression_stat_t::VOLUME_REVERSE)
     {
         return param_.data.volume_reverse.pos_signal;
     }
-    else if (stat_.pricer_type == regression_stat_t::VOLUME_BAR)
+    else
     {
-        return param_.data.volume_bar.pos_signal;
+        PLOUTUS_LOGD("{} [signal] pricer_type {}", LOG_, stat_.pricer_type);
     }
     return NAN;
 }
@@ -1005,13 +1020,17 @@ double regression_t::get_neg_signal()
     {
         return param_.data.top.neg_signal;
     }
+    else if (stat_.pricer_type == regression_stat_t::VOLUME_BAR)
+    {
+        return param_.data.volume_bar.neg_signal;
+    }
     else if (stat_.pricer_type == regression_stat_t::VOLUME_REVERSE)
     {
         return param_.data.volume_reverse.neg_signal;
     }
-    else if (stat_.pricer_type == regression_stat_t::VOLUME_BAR)
+    else
     {
-        return param_.data.volume_bar.neg_signal;
+        PLOUTUS_LOGD("{} [signal] pricer_type {}", LOG_, stat_.pricer_type);
     }
     return NAN;
 }

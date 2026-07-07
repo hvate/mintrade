@@ -39,6 +39,7 @@
 | 1 | [MODULES.md](MODULES.md) | **模块术语表**：目录名 ↔ 中文名、Md/Td/Ss/Ts、Python 包；新人首读 |
 | 2 | [LEARNING.md](LEARNING.md) | **从零学习路径**（Phase 0–8）：构建 → 目录 → 全链路 → 示例 → 回测 → 单测 |
 | — | [src/core/README.md](../src/core/README.md) | `src/core/` 子模块总览（exchange / signal / trade / pricer / bridge） |
+| — | [src/core/exchange/README.md](../src/core/exchange/README.md) | **Exchange 层**：录播、仿真 Td、FTDC 模板 vs 适配器 |
 | — | [include/ploutus/README.md](../include/ploutus/README.md) | 对外 C++ 头文件 `#include <ploutus/...>` 约定 |
 
 ---
@@ -48,6 +49,7 @@
 | 序 | 文档 | 说明 |
 |----|------|------|
 | 4 | [SENDER_RECEPTOR.md](SENDER_RECEPTOR.md) | **通信模型权威**：`msg_t`、`sender_i`/`receptor_i`、本地/远程订阅 |
+| — | [src/core/exchange/README.md](../src/core/exchange/README.md) | Md/Td 接入、`MdReplayer`、`td_sim_i` 与 FTDC 模板 |
 | 5 | [E2E_PIPELINE.md](E2E_PIPELINE.md) | **全链路业务权威**：行情 → K 线 → 因子 → 策略 → 下单 → 订单/仓位（七阶段） |
 | 6 | [PROTOBUF.md](PROTOBUF.md) | **`msg_t` 与 Protobuf**：Md/Td/Ss 类型码与 payload 字段 |
 

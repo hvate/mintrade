@@ -353,9 +353,7 @@ namespace ploutus
 
                         if (!ok)
                         {
-                            PLOUTUS_LOGE("Loggin Failed: Error Code - {} Error Message - {}", 
-                            pRspInfo ? pRspInfo->ErrorID : -1, 
-                            pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
+                            PLOUTUS_LOGE("Loggin Failed: Error Code - {}", pRspInfo ? pRspInfo->ErrorID : -1);
                         }
 
                         cmd_cv_.notify_all();
@@ -408,7 +406,6 @@ namespace ploutus
                                 phost_->Release();
                                 phost_ = nullptr;
                             }
-
                             throw std::runtime_error("md_exchange_imp_t: login failed");
                         }
                     

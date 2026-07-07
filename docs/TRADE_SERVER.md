@@ -19,7 +19,7 @@ flowchart LR
     Ts -->|"ORD_STS"| Strat
 ```
 
-策略 **不直接** 对 Td 发单（除非 bypass，如 `PricerX` 直连 Td）；经 Ts 的路径统一走 `position_manage_t` + `order_manage_t` + `self_trade_checker_t`。
+策略 **不直接** 对 Td 发单（除非 bypass，如 `PricerX` 直连 Td）；经 Ts 的路径统一走 `position_manager_t` + `order_manager_t` + `self_trade_checker_t`。
 
 ---
 
@@ -27,13 +27,13 @@ flowchart LR
 
 | 组件 | 职责 |
 |------|------|
-| `position_manage_t` | 读 `risk.conf`；保证金、max_size / max_net_size、持仓 |
-| `order_manage_t` | 报单合法性、与持仓联动 |
+| `position_manager_t` | 读 `risk.conf`；保证金、max_size / max_net_size、持仓 |
+| `order_manager_t` | 报单合法性、与持仓联动 |
 | `self_trade_checker_t` | 自成交检查 |
 | `strategy_manager_t` | 聚合上述模块，处理 `place_order` / `on_result` |
 | `idmap_` / `ridmap_` | **Td local_id ↔ 策略 local_id** 双向映射 |
 
-构造：`trade_server_t::new_trade_server(td, allow_close_today)`；`allow_close_today` 传入 `position_manage_t`（平今规则）。
+构造：`trade_server_t::new_trade_server(td, allow_close_today)`；`allow_close_today` 传入 `position_manager_t`（平今规则）。
 
 ---
 
@@ -157,7 +157,7 @@ Ts 存在两条与策略 receptor 相关的路径，**容易混淆**：
 | 项 | 说明 |
 |----|------|
 | **`pending_stack_`（P0-1 已修复）** | 原 `thread_local` id 映射状态已改为成员 `pending_stack_`（`pending_map_ctx_t` 栈），由 `mutex_` 保护；支持 BAT/单笔嵌套与顺序 NEW 映射。 |
-| **`g_processing_volume_committed`** | `position_manage_t` 内 `thread_local bool`，标记本线程装饰器链中 `add_processing_volume` 是否已提交；`post_place_order(..., false)` 失败回滚时读取。**仅在同线程装饰器链内有效**，与 Ts 单线程模型一致。 |
+| **`g_processing_volume_committed`** | `position_manager_t` 内 `thread_local bool`，标记本线程装饰器链中 `add_processing_volume` 是否已提交；`post_place_order(..., false)` 失败回滚时读取。**仅在同线程装饰器链内有效**，与 Ts 单线程模型一致。 |
 
 ### 若需多线程
 
@@ -197,12 +197,12 @@ md.run()
 
 ## 常见拒单原因（风控）
 
-经 `sm_->place_order` 失败时，策略立即收到 `ORD_STS`（**统一 `status=REJECT`、`done=true`**，`reason!=NO_ERROR`；`position_manage_t`、`self_trade_checker_t`、`trade_server_t` 撤单拒识路径一致）。`order_handler_t` 对 `REJECT` 单独分支（`on_order_rejected` 后 `chain_recv`）。常见与 **`risk.conf`** / **`symbol_list.conf`** 相关：
+经 `sm_->place_order` 失败时，策略立即收到 `ORD_STS`（**统一 `status=REJECT`、`done=true`**，`reason!=NO_ERROR`；`position_manager_t`、`self_trade_checker_t`、`trade_server_t` 撤单拒识路径一致）。`order_handler_t` 对 `REJECT` 单独分支（`on_order_rejected` 后 `chain_recv`）。常见与 **`risk.conf`** / **`symbol_list.conf`** 相关：
 
 | 现象 | 检查 |
 |------|------|
 | `EXCEED_MAX_POS` | `max_size` / `default_max_size` 为 0 或未配置 port |
-| `EXCEED_PRICE_LIMIT` | `position_manage_t::check_price_limit`：限价超出 `symbol_list.conf` 中 `max_price`/`min_price`（`reload_config` 加载；二者未同时配置有效值或 `price<=0` 则跳过）；运行时可用 `update_price_limits(contract, max, min)` 覆盖 |
+| `EXCEED_PRICE_LIMIT` | `position_manager_t::check_price_limit`：限价超出 `symbol_list.conf` 中 `max_price`/`min_price`（`reload_config` 加载；二者未同时配置有效值或 `price<=0` 则跳过）；运行时可用 `update_price_limits(contract, max, min)` 覆盖 |
 | 保证金不足 | `total_margin`、`margin` map；`total_margin>0` 时以 conf 为准，CUSCAP_STS 不覆盖 |
 | 自成交 | `self_trade_checker_t`：GFD/IOC 均在 `pre_place_order` 占位（`add`），`post_place_order(false)` 或 `pre_on_result`（`done`）释放 |
 
@@ -217,7 +217,7 @@ md.run()
 | 阶段 | 行为 |
 |------|------|
 | 本地 waiting | `PLC_ORD` 在 `self_trader_t` 内合成 `ORD_STS/NEW`，**不**调用 `ts_->send` |
-| 转发 Ts | `place_order_no_lock` → `ts_->send(PLC_ORD)`，经 Ts `position_manage` + `self_trade_checker` + `order_manage` |
+| 转发 Ts | `place_order_no_lock` → `ts_->send(PLC_ORD)`，经 Ts `position_manager` + `self_trade_checker` + `order_manager` |
 | 撤单 | waiting 单本地 cancel；已映射 Ts id 时 `ABT_ORD` 用 Ts local_id 转发；未知 id → `REJECT`+`done` |
 
 自成交检查器仍作用于 **经 Ts 转发** 的挂单；本地 waiting 占位由 `self_trader_t` 自行维护。单测：`[selftrade]`（[`self_trader_test.cpp`](../tests/trade/self_trader_test.cpp)）、`[strategy_manager]`（IOC PARTIAL 转发，[`order_handler_chain_test.cpp`](../tests/trade/order_handler_chain_test.cpp)）。

@@ -70,9 +70,9 @@ void regression_t::swing_md_logic()
  */
 void regression_t::swing_trading_logic()
 {
-    auto& signal = param_.signal_param.cmpl_signal;
+    auto& param  = param_.data.swing;
     auto& bigsig = param_.bigsig_param.bigsig;
-    auto& param = param_.data.swing;
+    const auto& signal = param_.signal_param.cmpl_signal;
     
     std::unique_lock<std::recursive_mutex> lock(m_);
     uint64_t md_time = md_->timestamps.exchange;

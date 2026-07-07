@@ -64,7 +64,6 @@ namespace ploutus
                     {
                         break;
                     }
-
                     adjust[i] = inputs.at(i);
                 }
             }
@@ -85,7 +84,7 @@ namespace ploutus
             }
 
             /** 样本量 > 50 时分别求正/负 signal 均值（缺侧时用极小值占位）。 */
-            static inline void get_mean_sample(std::vector<double>& samples, double& pos_mean, double& neg_mean, std::string& tag)
+            static inline void get_mean_sample(const std::vector<double>& samples, double& pos_mean, double& neg_mean, std::string& tag)
             {
                 pos_mean = 0.0;
                 neg_mean = 0.0;
@@ -182,8 +181,7 @@ namespace ploutus
                 int64_t sample_size = samples.size();
                 if (sample_size <= 50*int64_t(top_size))
                 {
-                    PLOUTUS_LOGE("{} [get_top_sample] not enough sample size {} top_size {}", 
-                        tag, sample_size, top_size);
+                    PLOUTUS_LOGE("{} [get_top_sample] not enough sample size {} top_size {}", tag, sample_size, top_size);
                     return;
                 }
                 
@@ -249,8 +247,7 @@ namespace ploutus
                     top_pos += (raw_pos-pos_mean)/pos_std;
                     double raw_neg = neg_signal.at(i);
                     top_neg += (raw_neg-neg_mean)/neg_std;
-                    PLOUTUS_LOGD("{} [get_top_sample_std] top {} pos {} {} neg {} {}",
-                        tag, i+1, raw_pos, (raw_pos-pos_mean)/pos_std, raw_neg, (raw_neg-neg_mean)/neg_std);
+                    PLOUTUS_LOGD("{} [get_top_sample_std] top {} pos {} {} neg {} {}", tag, i+1, raw_pos, (raw_pos-pos_mean)/pos_std, raw_neg, (raw_neg-neg_mean)/neg_std);
                 }
 
                 top_pos = top_pos / double(top_size);

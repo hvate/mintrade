@@ -183,7 +183,6 @@ void regression_t::same_tick_signal_logic()
 void regression_t::take_trading_logic()
 {
     std::unique_lock<std::recursive_mutex> lock(m_);
-    bool place_order = false;
     double bid = md_->bid[0].price;
     double ask = md_->ask[0].price;
     uint64_t md_time = md_->timestamps.exchange;

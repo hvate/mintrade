@@ -25,7 +25,7 @@ namespace ploutus
         class self_trader_t : public i::sender_i, public i::receptor_i, public std::enable_shared_from_this<self_trader_t>
         {
             public:
-                self_trader_t(std::shared_ptr<i::sender_i> ts);
+                explicit self_trader_t(std::shared_ptr<i::sender_i> ts);
                 static std::shared_ptr<self_trader_t> new_self_trader(const std::string& contract, std::shared_ptr<i::sender_i> ts, std::shared_ptr<i::sender_i> ss);
 
                 ~self_trader_t();
@@ -75,14 +75,14 @@ namespace ploutus
                 std::mutex mutex_;
                 std::atomic<uint64_t> id_{0};                // 自分配 local_id 递增计数
                 std::shared_ptr<i::sender_i> ts_;            // 外层 trade_server；自成交后 relay ORD_STS
+                signal::market_data_t* market_data_;         // ACK_MKT 绑定；match_trade 定价
                 std::shared_ptr<strategy_manager_t> sm_;     // 登记 local_id → 本实例 receptor
-                signal::market_data_t * market_data_;        // ACK_MKT 绑定；match_trade 定价
-                std::vector<lid_t> waiting_lids_;            // 待自撮合的 local_id 队列（按时间序）
-                std::map<lid_t, record_t> lid2record_;       // local_id → 委托记录
                 std::map<lid_t, rid_t> lid2rid_;             // local_id → Ts strategy local_id
                 std::map<rid_t, lid_t> rid2lid_;             // Ts strategy local_id → self local_id
                 std::map<lid_t, lid_t> lid2tsid_;            // self local_id → Ts strategy local_id
                 std::map<lid_t, lid_t> tsid2lid_;            // Ts strategy local_id → self local_id
+                std::vector<lid_t> waiting_lids_;            // 待自撮合的 local_id 队列（按时间序）
+                std::map<lid_t, record_t> lid2record_;       // local_id → 委托记录
                 std::vector<lid_t> pending_forward_lids_;    // 已转发 Ts、待 NEW 绑定 ts id
         };
     }

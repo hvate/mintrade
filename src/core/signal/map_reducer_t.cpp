@@ -22,7 +22,7 @@ using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::subscription_result_t;
 
-static const char * const _LOG = "[SignalMapReducer]";
+static const char* const _LOG = "[SignalMapReducer]";
 
 namespace
 {
@@ -33,7 +33,7 @@ namespace
 class map_reducer_t::impl_t
 {
     public:
-        impl_t(const std::string& contract) : state_(kNoAck), contract_(contract)
+        explicit impl_t(const std::string& contract) : state_(kNoAck), contract_(contract)
         {
         }
 
@@ -75,7 +75,7 @@ class map_reducer_t::impl_t
                 subscription_result_t result;
                 result.set_name(contract_);
                 result.set_is_accept(state_ == kReady);
-                msg_t ack = {msg_t::ACK_MKT, &result};
+                msg_t ack = { msg_t::ACK_MKT, &result };
                 rcv->recv(ack);
 
                 if (state_ != kReady)
@@ -92,7 +92,7 @@ class map_reducer_t::impl_t
             }
 
             batchers_.insert(batcher);
-            rcv2batcher_.insert(make_pair(rcv, batcher));
+            rcv2batcher_.insert(std::make_pair(rcv, batcher));
         }
 
         void del(const std::set<std::shared_ptr<receptor_i>>& rcvs)
@@ -115,7 +115,7 @@ class map_reducer_t::impl_t
                 ++it;
             }
 
-            for (size_t i =0; i < (original_size - rcvs_.size()); ++i)
+            for (size_t i = 0; i < (original_size - rcvs_.size()); ++i)
             {
                 less_rcv();
             }
@@ -150,7 +150,8 @@ class map_reducer_t::impl_t
 
             for (auto& rcv : rcvs_)
             {
-                msg_t ack = {msg_t::ACK_MKT, const_cast<subscription_result_t*>(&result)};
+                subscription_result_t* sub = const_cast<subscription_result_t*>(&result);
+                msg_t ack = { msg_t::ACK_MKT, sub };
                 rcv->recv(ack);
             }
         }
@@ -172,7 +173,8 @@ class map_reducer_t::impl_t
 
         virtual void each_map(const market_data_t& market_data, const std::shared_ptr<receptor_i>& rcv, size_t index)
         {
-            msg_t pub = {msg_t::PUB_MKT, const_cast<market_data_t*>(&market_data)};
+            market_data_t* md = const_cast<market_data_t*>(&market_data);
+            msg_t pub = { msg_t::PUB_MKT, md};
             rcv->recv(pub);
         }
 
@@ -224,7 +226,7 @@ class map_reducer_t::impl_t
 class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thread_pool_t
 {
     public:
-        mimpl_t(const std::string& contract)
+        explicit mimpl_t(const std::string& contract)
             : impl_t(contract), max_threads_(std::thread::hardware_concurrency())
         {
         }
@@ -257,7 +259,7 @@ class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thre
         virtual void each_map(const market_data_t& market_data, const std::shared_ptr<receptor_i>& rcv, size_t index) override
         {
             *promises_[index] = std::promise<void>();
-            _context_t context{&market_data, rcv, promises_[index++]};
+            _context_t context{ &market_data, rcv, promises_[index++] };
             _thread_pool_t::notify_task(context);
         }
 
@@ -267,7 +269,8 @@ class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thre
             auto rcv = std::get<1>(context);
             auto p = std::get<2>(context);
 
-            msg_t pub = {msg_t::PUB_MKT, const_cast<market_data_t*>(market_data)};
+            market_data_t* md = const_cast<market_data_t*>(market_data);
+            msg_t pub = { msg_t::PUB_MKT, md };
             rcv->recv(pub);
             p->set_value();
         }
@@ -317,7 +320,8 @@ std::shared_ptr<map_reducer_t> map_reducer_t::new_map_reducer(const std::string&
     auto map_reducer = std::shared_ptr<map_reducer_t>(new map_reducer_t(contract, multithread));
     subscription_t sub_mkt;
     sub_mkt.set_name(contract);
-    msg_t msg = {protobuf::msg_t::SUB_MKT, &sub_mkt};
+
+    msg_t msg = { protobuf::msg_t::SUB_MKT, &sub_mkt };
     PLOUTUS_LOGI("{} subscribe contract {}", _LOG, contract);
     md->send(msg, map_reducer);
     return map_reducer;

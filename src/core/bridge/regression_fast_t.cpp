@@ -6,8 +6,8 @@
  */
 
 #include "regression_fast_t.h"
-#include "ploutus/log/logger_t.h"
 #include "ploutus/time/utils.h"
+#include "ploutus/log/logger_t.h"
 #include "ploutus/protobuf/storage_t.h"
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/trade/trade_server_t.h"
@@ -55,7 +55,7 @@ class regression_fast_t::ss_t : public i::sender_i
                     market_data_t md;
                     md.contract = sub_mkt.name();
                     md.is_accept = false;
-                    msg_t ack = {msg_t::ACK_MKT, &md};
+                    msg_t ack = { msg_t::ACK_MKT, &md };
                     receptor->recv(ack);
                     return;
                 }
@@ -66,7 +66,7 @@ class regression_fast_t::ss_t : public i::sender_i
                     market_data_t md;
                     md.contract = sub_mkt.name();
                     md.is_accept = false;
-                    msg_t ack = {msg_t::ACK_MKT, &md};
+                    msg_t ack = { msg_t::ACK_MKT, &md };
                     receptor->recv(ack);
                     return;
                 }
@@ -88,14 +88,14 @@ class regression_fast_t::ss_t : public i::sender_i
                     signal_t signal;
                     signal.name = sub_sig.subscription().name();
                     signal.is_accept = false;
-                    msg_t ack = {msg_t::ACK_SIG, &signal};
+                    msg_t ack = { msg_t::ACK_SIG, &signal };
                     receptor->recv(ack);
                     return;
                 }
 
                 const auto& name = sub_sig.subscription().name();
                 add_signal(name);
-                msg_t ack = {msg_t::ACK_SIG, &name2signal_[name]};
+                msg_t ack = { msg_t::ACK_SIG, &name2signal_[name] };
                 receptor->recv(ack);
             }
             else if (msg.type == msg_t::UNS_SYM)
@@ -230,7 +230,6 @@ class regression_fast_t::ss_t : public i::sender_i
                 mkt_update = true;
             }
 
-            //debug_string = debug_string + " [signal]";
             for (int i = 0; i < update.signals_size(); i++)
             {
                 if (name2signal_.find(update.signals(i).name()) != name2signal_.end())
@@ -263,6 +262,8 @@ class regression_fast_t::ss_t : public i::sender_i
             if (sub_symbol_.find(contract) != sub_symbol_.end())
                 //if (name2md_.find(contract)!=name2md_.end())
             {
+                name2md_[contract].timestamps.exchange = md_time;
+                name2md_[contract].timestamps.dataserver = local_time;
                 name2md_[contract].volume = update.market_data().volume();
                 name2md_[contract].turnover = update.market_data().turnover();
                 name2md_[contract].lastprice = update.market_data().lastprice();
@@ -271,8 +272,6 @@ class regression_fast_t::ss_t : public i::sender_i
                 name2md_[contract].ask[0].price = update.market_data().ask(0).price();
                 name2md_[contract].bid[0].volume = update.market_data().bid(0).volume();
                 name2md_[contract].ask[0].volume = update.market_data().ask(0).volume();
-                name2md_[contract].timestamps.exchange = update.market_data().timestamps().exchange();
-                name2md_[contract].timestamps.dataserver = update.market_data().timestamps().dataserver();
 
                 if (update.market_data().has_max_price())
                 {
@@ -286,7 +285,6 @@ class regression_fast_t::ss_t : public i::sender_i
                 mkt_update = true;
             }
 
-            //debug_string = debug_string + " [signal]";
             for (int i = 0; i < update.signals_size(); i++)
             {
                 if (sub_signal_.find(update.signals(i).name()) != sub_signal_.end())

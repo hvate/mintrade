@@ -29,8 +29,8 @@ namespace ploutus
             {
                 public:
                     /** @param signal_server 通常为 signal_server_t 的 shared_ptr，内部存 weak_ptr。 */
-                    subscriber_t(std::shared_ptr<ploutus::i::sender_i> signal_server);
-                    ~subscriber_t(void);
+                    explicit subscriber_t(std::shared_ptr<ploutus::i::sender_i> signal_server);
+                    ~subscriber_t();
                     subscriber_t(const subscriber_t&) = delete;
 
                     /** 依次 UNS_SYM、UNS_SIG，策略停止时调用。 */

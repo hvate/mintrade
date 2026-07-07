@@ -29,7 +29,7 @@ namespace ploutus
         class strategy_manager_t final : public order_handler_i
         {
             private:
-                strategy_manager_t(const std::shared_ptr<order_handler_i>& handler);
+                explicit strategy_manager_t(const std::shared_ptr<order_handler_i>& handler);
 
             public:
                 /** 工厂：包装内层 order_handler 链末端，负责 ORD_STS 路由。 */
@@ -58,7 +58,7 @@ namespace ploutus
 
             private:
                 std::recursive_mutex mutex_;
-                std::map<uint64_t,std::shared_ptr<i::receptor_i>> strategies_;  // 策略 local_id → regression receptor；终态 del
+                std::map<uint64_t, std::shared_ptr<i::receptor_i>> strategies_;  // 策略 local_id → regression receptor；终态 del
         };
     }
 }

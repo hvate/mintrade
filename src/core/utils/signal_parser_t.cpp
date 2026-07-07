@@ -23,15 +23,8 @@ static const conf_t::json_t& _get_signal_json(const std::string& signal)
 
 std::vector<std::string> signal_parser_t::get_all_signals()
 {
-    std::vector<std::string> result;
     auto root = conf_t::json_t(conf_t::get("signal"));
-    
-    auto members = root.getMemberNames();
-    for (auto it : members)
-    {
-        result.push_back(it);
-    }
-    return result;
+    return root.getMemberNames();
 }
 
 bool signal_parser_t::is_valid(const std::string& signal)
@@ -44,8 +37,7 @@ bool signal_parser_t::is_valid(const std::string& signal)
 
     if (!symbol_parser_t::has_contract(get_port(signal)))
     {
-        PLOUTUS_LOGE("CANNOT find contract for PORT symbol {} in signal {}",
-                       get_port(signal), signal);
+        PLOUTUS_LOGE("CANNOT find contract for PORT symbol {} in signal {}", get_port(signal), signal);
         return false;
     }
 
@@ -53,15 +45,14 @@ bool signal_parser_t::is_valid(const std::string& signal)
     {
         if (!symbol_parser_t::has_contract(get_dep(signal)))
         {
-            PLOUTUS_LOGE("CANNOT find contract for DEP symbol {} in signal {}",
-                           get_port(signal), signal);
+            PLOUTUS_LOGE("CANNOT find contract for DEP symbol {} in signal {}", get_port(signal), signal);
             return false;
         }
     }
 
     std::string var = get_var(signal);
-    if (var != "bv" && var != "rel" && var != "return" && var != "tv" && var != "vi" && var != "wd" &&
-        var != "dv" && var != "ov" && var != "do" && var != "ts" && var != "bd" && var != "bo")
+    if (var != "bv" && var != "rel" && var != "return" && var != "tv" && var != "vi" && 
+        var != "wd" && var != "dv" && var != "ov" && var != "do" && var != "ts" && var != "bd" && var != "bo")
     {
         PLOUTUS_LOGE("CANNOT find signal type {} signal {}", var, signal);
         return false;

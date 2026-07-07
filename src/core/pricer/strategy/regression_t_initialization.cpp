@@ -85,8 +85,8 @@ void regression_t::init_bigsig_param(const std::string& strategy, bigsig_param_t
 
     if (strategy_parser_t::get_string_param(strategy, "big_sig_type") == "fixed")
     {
-        param.is_fixed_thr = true;
         param.is_ready = true;
+        param.is_fixed_thr = true;
         param.pos_thr = strategy_parser_t::get_double_param(strategy, "big_sig_pos");
         param.neg_thr = strategy_parser_t::get_double_param(strategy, "big_sig_neg");
         param.pos_mult = NAN;
@@ -95,8 +95,8 @@ void regression_t::init_bigsig_param(const std::string& strategy, bigsig_param_t
     else if (strategy_parser_t::get_string_param(strategy, "big_sig_type") == "max_open")
     {
         // max_open：开盘窗口内用样本极值 × big_sig_pos/neg（取 abs）估计动态阈值
-        param.is_fixed_thr = false;
         param.is_ready = false;
+        param.is_fixed_thr = false;
         param.pos_thr = NAN;
         param.neg_thr = NAN;
         param.pos_mult = std::abs(strategy_parser_t::get_double_param(strategy, "big_sig_pos"));
@@ -246,30 +246,19 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
     stat_.time_status = regression_stat_t::BEFORE_OPEN;
     stat_.mkt_status = strategy_parser_t::has_param(strategy_name, "has_max_min") ? regression_stat_t::NORMAL : regression_stat_t::NO_MAX_MIN;
 
-    /*
-    init_trade_symbol(strategy_name, symbol_);
-    stat_.size = strategy_parser_t::get_uint64_param(strategy_name, "size");
-    init_risk(strategy_name, risk_, symbol_, stat_.size);
-    
-    assert(strategy_parser_t::has_param(strategy_name, "freeze_seconds"));
-    stat_.resume_time = 0L;
-    stat_.freeze_seconds = strategy_parser_t::get_uint64_param(strategy_name, "freeze_seconds");
-    PLOUTUS_LOGI("{} resume time, {} freeze seconds {}", LOG_, stat_.resume_time, stat_.freeze_seconds);
-    */
-
     assert(strategy_parser_t::has_param(strategy_name, "pricer_type"));
     std::string pricer_type = strategy_parser_t::get_string_param(strategy_name, "pricer_type");
 
     stat_.use_losswin = false;
 
     /* --- 同 tick / MR / PATS / Swing：signal + bigsig，无 losswin --- */
-    if (pricer_type == "SAME_TICK_PATS")
+    if (pricer_type == std::string("SAME_TICK_PATS"))
     {
         stat_.pricer_type = regression_stat_t::SAME_TICK_PATS;
         stat_.use_signal = true;
         stat_.use_bigsig = true;
     }
-    else if (pricer_type == "SAME_TICK_TAKER")
+    else if (pricer_type == std::string("SAME_TICK_TAKER"))
     {
         stat_.pricer_type = regression_stat_t::SAME_TICK_TAKER;
         stat_.use_signal = true;
@@ -277,7 +266,7 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         param_.type = param_t::TAKE;
         init_take_param(strategy_name, param_.data.take);
     }
-    else if (pricer_type == "NEXT_TICK_MR")
+    else if (pricer_type == std::string("NEXT_TICK_MR"))
     {
         stat_.pricer_type = regression_stat_t::NEXT_TICK_MR;
         stat_.use_signal = true;
@@ -285,7 +274,7 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         param_.type = param_t::TAKE;
         init_take_param(strategy_name, param_.data.take);
     }
-    else if (pricer_type == "NEXT_TICK_MR_BIG_SIG")
+    else if (pricer_type == std::string("NEXT_TICK_MR_BIG_SIG"))
     {
         stat_.pricer_type = regression_stat_t::NEXT_TICK_MR_BIG_SIG;
         stat_.use_signal = true;
@@ -293,7 +282,7 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         param_.type = param_t::TAKE;
         init_take_param(strategy_name, param_.data.take);
     }
-    else if (pricer_type == "NEXT_TICK_SWING")
+    else if (pricer_type == std::string("NEXT_TICK_SWING"))
     {
         stat_.pricer_type = regression_stat_t::NEXT_TICK_SWING;
         stat_.use_signal = true;
@@ -301,9 +290,8 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         param_.type = param_t::SWING;
         init_swing_param(strategy_name, param_.data.swing);
     }
-
     /* --- Bar / Volume / TOP：signal + losswin，无 bigsig --- */
-    else if (pricer_type == "BAR_INTERVAL")
+    else if (pricer_type == std::string("BAR_INTERVAL"))
     {
         stat_.pricer_type = regression_stat_t::BAR_INTERVAL;
         stat_.use_signal = true;
@@ -311,7 +299,7 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         param_.type = param_t::BAR_INTERVAL;
         init_bar_interval_param(strategy_name, param_.data.bar_interval);
     }
-    else if (pricer_type == "VOLUME_BAR")
+    else if (pricer_type == std::string("VOLUME_BAR"))
     {
         stat_.pricer_type = regression_stat_t::VOLUME_BAR;
         stat_.use_signal = true;
@@ -319,7 +307,7 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         param_.type = param_t::VOLUME_BAR;
         init_volume_bar_param(strategy_name, param_.data.volume_bar);
     }
-    else if (pricer_type == "VOLUME_REVERSE")
+    else if (pricer_type == std::string("VOLUME_REVERSE"))
     {
         stat_.pricer_type = regression_stat_t::VOLUME_REVERSE;
         stat_.use_signal = true;
@@ -327,7 +315,7 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         param_.type = param_t::VOLUME_REVERSE;
         init_volume_reverse_param(strategy_name, param_.data.volume_reverse);
     }
-    else if (pricer_type.find("NEXT_TICK_TOP")!=std::string::npos)
+    else if (pricer_type == std::string("NEXT_TICK_TOP"))
     {
         stat_.pricer_type = regression_stat_t::NEXT_TICK_TOP;
         stat_.use_signal = true;
@@ -335,9 +323,8 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         param_.type = param_t::TOP;
         init_top_param(strategy_name, param_.data.top);
     }
-
     /* --- 早期 MR：同 NEXT_TICK_MR 能力集（signal + bigsig + take） --- */
-    else if (pricer_type == "EARLY_NEXT_TICK_MR")
+    else if (pricer_type == std::string("EARLY_NEXT_TICK_MR"))
     {
         stat_.pricer_type = regression_stat_t::EARLY_NEXT_TICK_MR;
         stat_.use_signal = true;
@@ -345,9 +332,8 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         param_.type = param_t::TAKE;
         init_take_param(strategy_name, param_.data.take);
     }
-
     /* --- 无信号回归：DAILY_PLAIN 纯日内逻辑 --- */
-    else if (pricer_type == "DAILY_PLAIN")
+    else if (pricer_type == std::string("DAILY_PLAIN"))
     {
         stat_.pricer_type = regression_stat_t::DAILY_PLAIN;
         stat_.use_signal = false;
@@ -355,9 +341,8 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         param_.type = param_t::DAILY;
         init_daily_param(strategy_name, param_.data.daily);
     }
-
     /* --- BAR_TOP：signal，无 bigsig / losswin；额外读 bar_size --- */
-    else if (pricer_type == "BAR_TOP")
+    else if (pricer_type == std::string("BAR_TOP"))
     {
         stat_.pricer_type = regression_stat_t::BAR_TOP;
         stat_.use_signal = true;
@@ -366,9 +351,8 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         param_.bar_size = strategy_parser_t::get_uint64_param(strategy_name, "bar_size");
         init_bartop_param(strategy_name, param_.data.bartop);
     }
-
     /* --- INTRADAY_VOLUME：无 signal/bigsig，losswin；不等待因子 ACK --- */
-    else if (pricer_type == "INTRADAY_VOLUME")
+    else if (pricer_type == std::string("INTRADAY_VOLUME"))
     {
         stat_.pricer_type = regression_stat_t::INTRADAY_VOLUME;
         stat_.use_signal = false;
@@ -384,7 +368,6 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         pricer_type = "";
     }
 
-    assert(pricer_type != "");
     setup_order_chain();
     init_trade_symbol(strategy_name, symbol_);
     stat_.size = strategy_parser_t::get_uint64_param(strategy_name, "size");

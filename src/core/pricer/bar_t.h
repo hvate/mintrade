@@ -83,7 +83,7 @@ namespace ploutus
         class bar_type_t : public db::etype_i
         {
             public:
-                bar_type_t(const time::minutes_t& inter);
+                explicit bar_type_t(const time::minutes_t& inter);
                 virtual std::string tag() const override;
                 virtual entry_ptr_t new_entry() const override;
 
@@ -94,7 +94,7 @@ namespace ploutus
         class oibar_type_t : public db::etype_i
         {
             public:
-                oibar_type_t(const std::string& tag);
+                explicit oibar_type_t(const std::string& tag);
                 virtual std::string tag() const override;
                 virtual entry_ptr_t new_entry() const override;
 

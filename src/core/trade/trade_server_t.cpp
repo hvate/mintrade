@@ -12,14 +12,12 @@
  *   → ORD_STS 沿 sm_ 按 local_id 回传至 send 时登记的 receptor（见 TRADE_SERVER.md）。
  */
 
-#include "order_manage_t.h"
 #include "trade_server_t.h"
+#include "order_manager_t.h"
 #include "self_trade_checker_t.h"
 #include "ploutus/log/logger_t.h"
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/protobuf/order_result_op_t.h"
-
-#include <deque>
 
 using namespace ploutus::trade;
 using ploutus::i::sender_i;
@@ -85,16 +83,16 @@ namespace
 } // namespace
 
 trade_server_t::trade_server_t(std::shared_ptr<sender_i> td, bool allow_close_today) 
-    : td_(td), pm_(position_manage_t::new_position_manager(allow_close_today))
+    : td_(td), pm_(position_manager_t::new_position_manager(allow_close_today))
 {
-    auto om = order_manage_t::new_order_manager(pm_);
+    auto om = order_manager_t::new_order_manager(pm_);
     auto sc = self_trade_checker_t::new_self_trade_checker(om);
     sm_ = strategy_manager_t::new_strategy_manager(sc);
 }
 
 std::shared_ptr<trade_server_t> trade_server_t::new_trade_server(std::shared_ptr<sender_i> td, bool allow_close_today)
 {
-    return std::shared_ptr<trade_server_t>(new trade_server_t(td, allow_close_today));
+    return std::shared_ptr<trade_server_t>(new trade_server_t(std::move(td), allow_close_today));
 }
 
 trade_server_t::~trade_server_t()
@@ -201,11 +199,12 @@ void trade_server_t::init_query()
     query_cap_.store(false);
     init_query_awaiting_capital_.store(true);
     PLOUTUS_LOGI("init_query send msg=QUE_ORD kind=POSITION");
+
     auto query = protobuf::query_order_t();
     query.set_contract("");
     query.set_kind(query_order_t::POSITION);
-    msg_t msg = {msg_t::QUE_ORD, &query};
-    td_->send(msg, std::shared_from_this());
+    msg_t msg = { msg_t::QUE_ORD, &query };
+    td_->send(msg, shared_from_this());
 }
 
 void trade_server_t::send_init_customer_capital_query()
@@ -214,8 +213,8 @@ void trade_server_t::send_init_customer_capital_query()
     auto query = protobuf::query_order_t();
     query.set_contract("");
     query.set_kind(query_order_t::CUSTOMERCAPITAL);
-    msg_t msg = {msg_t::QUE_ORD, &query};
-    td_->send(msg, std::shared_from_this());
+    msg_t msg = { msg_t::QUE_ORD, &query };
+    td_->send(msg, shared_from_this());
 }
 
 /**
@@ -247,25 +246,26 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
                     reject_result.set_local_id(strat_local_id);
                     reject_result.set_exchange_id(cancel.exchange_id());
                     reject_result.set_contract("");
-                    reject_result.set_direction(place_order_t::OPEN);
-                    reject_result.set_time_condition(place_order_t::IOC);
+                    reject_result.set_target_vo(0);
+                    reject_result.set_target_px(0.0);
                     reject_result.set_remain_volume(0);
                     reject_result.set_filled_volume(0);
                     reject_result.set_cancel_volume(0);
-                    reject_result.set_target_px(0.0);
-                    reject_result.set_target_vo(0);
+                    reject_result.set_direction(place_order_t::OPEN);
+                    reject_result.set_time_condition(place_order_t::IOC);
                 }
             }
 
             reject_result.set_local_id(strat_local_id);
             reject_result.set_status(order_result_t::REJECT);
             reject_result.set_done(true);
-            receptor->recv(msg_t{msg_t::ORD_STS, &reject_result});
+
+            msg_t ack = { msg_t::ORD_STS, &reject_result };
+            receptor->recv(ack);
             return;
         }
 
         cancel.set_local_id(td_local_id);
-
         PLOUTUS_LOGI("send msg=ABT_ORD strategy_local_id={} td_local_id={} exchange_id={}", strat_local_id, cancel.local_id(), cancel.exchange_id());
 
         msg_t msg = {msg_t::ABT_ORD, &cancel};
@@ -280,8 +280,8 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
     {
         const auto now = calendar_time_t::local_time().nano_since_epoch();
         const uint64_t id = now;
-        auto& order_result = static_cast<order_result_op_t&>(get_result(id));
         auto& place_order = *static_cast<place_order_t*>(msg.buf);
+        auto& order_result = static_cast<order_result_op_t&>(get_result(id));
         order_result.init(place_order, id, now);
         warn_if_unregistered_receptor(receptor);
 
@@ -294,7 +294,9 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
             assert(order_result.status() == order_result_t::REJECT);
             assert(order_result.reason() != order_result_t::NO_ERROR);
             PLOUTUS_LOGW("place rejected local_id={} contract={} reason={}", id, place_order.contract(), order_result.reason());
-            receptor->recv(msg_t{msg_t::ORD_STS, &order_result});
+
+            msg_t ack = { msg_t::ORD_STS, &order_result };
+            receptor->recv(ack);
             del_result(id);
             return;
         }
@@ -307,9 +309,9 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
     }
     else if (msg.type == protobuf::msg_t::BAT_PLC_ORD)
     {
+        std::deque<uint64_t> pending_ids;
         auto& batch = *static_cast<batch_place_order_t*>(msg.buf);
         const auto now = calendar_time_t::local_time().nano_since_epoch();
-        std::deque<uint64_t> pending_ids;
 
         int accepted = 0;
         for (int i = 0; i < batch.order_list_size(); ++i)
@@ -324,7 +326,8 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
             if (!sm_->place_order(place_order, order_result))
             {
                 PLOUTUS_LOGW("batch place rejected idx={} local_id={} contract={} reason={}", i, id, place_order.contract(), order_result.reason());
-                receptor->recv(msg_t{msg_t::ORD_STS, &order_result});
+                msg_t ack = { msg_t::ORD_STS, &order_result };
+                receptor->recv(ack);
                 del_result(id);
                 continue;
             }
@@ -517,10 +520,11 @@ bool trade_server_t::rget_id(const uint64_t to_id, uint64_t& from_id)
 void trade_server_t::clean_idmap(const uint64_t from_id)
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    if (know_id(from_id))
+    auto it = idmap_.find(from_id);
+    if (it != idmap_.end())
     {
-        ridmap_.erase(idmap_[from_id]);
-        idmap_.erase(from_id);
+        ridmap_.erase(it->second);
+        idmap_.erase(it);
     }
 }
 

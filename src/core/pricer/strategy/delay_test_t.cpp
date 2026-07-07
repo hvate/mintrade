@@ -29,7 +29,10 @@ using ploutus::protobuf::subscription_result_t;
 static const char* const _LOG = "[delay_test_t]";
 
 /** 解析 ticksize；|up_down_tick|<10 时重置为 ±10 并打 WARN。 */
-delay_test_t::delay_test_t(std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server, std::string symbol, int delay, int interval, int total_ticks, int up_down_tick)
+delay_test_t::delay_test_t(
+    std::shared_ptr<sender_i> trade_server, 
+    std::shared_ptr<sender_i> signal_server, 
+    const std::string& symbol, int delay, int interval, int total_ticks, int up_down_tick)
     : count_(0),
       delay_(delay),
       interval_(interval),
@@ -51,7 +54,10 @@ delay_test_t::delay_test_t(std::shared_ptr<sender_i> trade_server, std::shared_p
 }
 
 /** 工厂：shared_ptr 包装私有构造。 */
-std::shared_ptr<delay_test_t> delay_test_t::new_delay_tester(std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server, std::string symbol, int delay, int interval, int total_ticks, int up_down_tick)
+std::shared_ptr<delay_test_t> delay_test_t::new_delay_tester(
+    std::shared_ptr<sender_i> trade_server, 
+    std::shared_ptr<sender_i> signal_server, 
+    const std::string& symbol, int delay, int interval, int total_ticks, int up_down_tick)
 {
     auto tester = std::shared_ptr<delay_test_t> (new delay_test_t(trade_server, signal_server, symbol, delay, interval, total_ticks, up_down_tick));
     return tester;

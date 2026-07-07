@@ -2,13 +2,13 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * order_manage_t — Trade Server 订单状态机装饰器：按 local_id 维护挂单生命周期与回报历史。
+ * order_manager_t — Trade Server 订单状态机装饰器：按 local_id 维护挂单生命周期与回报历史。
  *
  * 装饰 order_handler_i 链：pre_place_order 建 state_t，post_on_result 合并 FILLED/PARTIAL/CANCEL，
- * done 标记终态。供 strategy_manager 与 position_manage 查询在途单。详见 docs/TRADE_SERVER.md。
+ * done 标记终态。供 strategy_manager 与 position_manager 查询在途单。详见 docs/TRADE_SERVER.md。
  */
-#ifndef __PLOUTUS_OMS_ORDER_MANAGE_T__
-#define __PLOUTUS_OMS_ORDER_MANAGE_T__
+#ifndef __PLOUTUS_OMS_ORDER_MANAGER_T__
+#define __PLOUTUS_OMS_ORDER_MANAGER_T__
 
 #include "order_handler_i.h"
 
@@ -22,17 +22,17 @@ namespace ploutus
     namespace trade
     {
         /** id2state_ 键为 Ts 分配的 local_id（纳秒时间戳）。 */
-        class order_manage_t final : public order_handler_i
+        class order_manager_t final : public order_handler_i
         {
             private:
-                order_manage_t(const std::shared_ptr<order_handler_i>& decoratee);
+                explicit order_manager_t(const std::shared_ptr<order_handler_i>& decoratee);
 
             public:
                 /** 装饰链末端 order_handler_i；构造后 id2state_ 为空。 */
-                static std::shared_ptr<order_manage_t> new_order_manager(const std::shared_ptr<order_handler_i>& decoratee);
-                ~order_manage_t(void);
-                order_manage_t(const order_manage_t&) = delete;
-                order_manage_t& operator = (const order_manage_t&) = delete;
+                static std::shared_ptr<order_manager_t> new_order_manager(const std::shared_ptr<order_handler_i>& decoratee);
+                ~order_manager_t(void);
+                order_manager_t(const order_manager_t&) = delete;
+                order_manager_t& operator = (const order_manager_t&) = delete;
 
                 /** id2state_ 条目数；拒单回滚后不含已 erase 的 local_id。 */
                 std::size_t tracked_order_count() const;

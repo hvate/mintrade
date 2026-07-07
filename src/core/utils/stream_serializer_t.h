@@ -21,8 +21,8 @@ namespace ploutus
         class stream_serializer_t : public i::serializer_i
         {
             public:
-                stream_serializer_t(ostream_t & os)
-                : os_(os), newline_(true)
+                explicit stream_serializer_t(ostream_t & os)
+                  : os_(os), newline_(true)
                 {
                 }
 
@@ -85,8 +85,8 @@ namespace ploutus
         class stream_deserializer_t : public i::deserializer_i
         {
             public:
-                stream_deserializer_t(istream_t & is)
-                : is_(is), end_(false)
+                explicit stream_deserializer_t(istream_t & is)
+                  : is_(is), end_(false)
                 {
                 }
 

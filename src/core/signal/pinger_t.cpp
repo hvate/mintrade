@@ -46,7 +46,8 @@ void pinger_t::stop()
     bool expected = true;
     if (need_ping_.compare_exchange_strong(expected, false))
     {
-        receptor_->recv(msg_t{msg_t::PUB_SIG, nullptr});
+        msg_t ack = {msg_t::PUB_SIG, nullptr };
+        receptor_->recv(ack);
     }
 }
 

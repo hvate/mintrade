@@ -95,14 +95,14 @@ namespace ploutus
 
             private:
                 std::mutex mutex_;
-                bool multthread_;                                                                            // 传给 map_reducer；true 时 PUB_MKT fan-out 走线程池
-                std::shared_ptr<ploutus::i::sender_i> md_;                                                   // 上游 Md sender；代策略 SUB_SYM/UNS_SYM
-                std::map<std::string,std::shared_ptr<calc_t>> signal2calc_;                                  // 因子名 → calc_t；SUB_SIG 懒创建
-                std::map<std::string,std::shared_ptr<map_reducer_t>> contract2mapreducer_;                   // 合约 → 行情分发节点
-                std::map<std::shared_ptr<i::receptor_i>,std::shared_ptr<merger_t>> recp2merger_;             // 策略 → 批合并器
-                std::map<std::shared_ptr<i::receptor_i>,std::shared_ptr<pinger_t>> recp2pinger_;             // 策略 → 批结束 ping
-                std::multimap<std::shared_ptr<i::receptor_i>,std::shared_ptr<i::receptor_i>> recp2wrapper_;  // 策略 → cacher/merger 链
-                std::multimap<std::shared_ptr<i::receptor_i>,std::shared_ptr<i::receptor_i>> recp2mcacher_;  // 策略 → md_cacher 包装
+                bool multthread_;                                                                             // 传给 map_reducer；true 时 PUB_MKT fan-out 走线程池
+                std::shared_ptr<ploutus::i::sender_i> md_;                                                    // 上游 Md sender；代策略 SUB_SYM/UNS_SYM
+                std::map<std::string, std::shared_ptr<calc_t>> signal2calc_;                                  // 因子名 → calc_t；SUB_SIG 懒创建
+                std::map<std::string, std::shared_ptr<map_reducer_t>> contract2mapreducer_;                   // 合约 → 行情分发节点
+                std::map<std::shared_ptr<i::receptor_i>, std::shared_ptr<merger_t>> recp2merger_;             // 策略 → 批合并器
+                std::map<std::shared_ptr<i::receptor_i>, std::shared_ptr<pinger_t>> recp2pinger_;             // 策略 → 批结束 ping
+                std::multimap<std::shared_ptr<i::receptor_i>, std::shared_ptr<i::receptor_i>> recp2wrapper_;  // 策略 → cacher/merger 链
+                std::multimap<std::shared_ptr<i::receptor_i>, std::shared_ptr<i::receptor_i>> recp2mcacher_;  // 策略 → md_cacher 包装
         };
     }
 }

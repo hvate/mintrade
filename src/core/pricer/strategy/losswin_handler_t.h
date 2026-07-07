@@ -51,9 +51,10 @@ namespace ploutus
                         double   target_px;              // 主单目标价
                         double   profit_px;              // 止盈限价
                         double   loss_px;                // 止损限价
-                        std::vector<uint64_t> related_ids;  // 同组其他腿 local_id 列表
+                        std::vector<uint64_t> related_ids;         // 同组其他腿 local_id 列表
                         ploutus::protobuf::order_result_t result;  // 合并后的柜台回报快照
                     };
+
                 public:
                     /** 一组 bracket 单的价位/数量快照，供 log_summary 输出。 */
                     struct order_stat_t
@@ -67,7 +68,7 @@ namespace ploutus
                     };
 
                     /** @param order_handler 实际发单的 order_handler_t；本类代其 subscribe 并 chain ORD_STS。 */
-                    losswin_handler_t(std::shared_ptr<order_handler_t> order_handler);
+                    explicit losswin_handler_t(std::shared_ptr<order_handler_t> order_handler);
                     /** 同上，multiplier 用于 PnL/价位 tick 换算。 */
                     losswin_handler_t(std::shared_ptr<order_handler_t> order_handler, double multiplier);
                     /** 按 key 缓存单例 losswin（同策略共享 bracket 状态）。 */
@@ -124,8 +125,8 @@ namespace ploutus
                     void place_terminate(void);
                     void stop_order_nolock(uint64_t local_id);
                     /** 该 local_id 对应 bracket 是否已全部终态。 */
-                    bool is_order_done(uint64_t local_id);
                     void remove_order(uint64_t local_id);
+                    bool is_order_done(uint64_t local_id);
                     /** 检查是否需补 flat 单（如 profit 已成交但 target 仍有量）。 */
                     void check_and_flat_order(uint64_t local_id);
                     /** 计算某 local_id 关联组的净持仓量。 */
@@ -278,26 +279,27 @@ namespace ploutus
                     };
 
                     std::mutex mutex_;
+                    uint64_t local_id_;                                  // 当前处理中的 local_id 上下文
                     dual_unique_index_t records_;                        // 活跃 bracket 双索引；remove 时 erase
-                    std::shared_ptr<order_handler_t> order_handler_;     // 实际发单与行情订阅代理
-                    std::map<uint64_t, record_t> profits_, flats_;       // 已 spawn 的止盈/flatten 腿缓存（按 lid）
-                    std::map<uint64_t, int64_t> to_profits_, to_flats_;  // 待补止盈/flat 量（主单成交后扣减）
                     std::set<uint64_t> to_places_;                       // 下一 tick handle_market 待下单的 lid 集合
+                    std::map<uint64_t, record_t> profits_, flats_;       // 已 spawn 的止盈/flatten 腿缓存（按 lid）
+                    std::shared_ptr<order_handler_t> order_handler_;     // 实际发单与行情订阅代理
+                    std::map<uint64_t, int64_t> to_profits_, to_flats_;  // 待补止盈/flat 量（主单成交后扣减）
 
-                    signal::market_data_t * market_data_;                // ACK_MKT 绑定；flat/market 定价来源
-                    std::string tag_;                                    // 日志前缀
-                    std::string contract_;                               // trade_symbol 合约名
                     double multiplier_;                                  // 合约乘数；PnL/价位 tick 换算
+                    std::string contract_;                               // trade_symbol 合约名
                     uint64_t last_local_id_;                             // 最近一次 place_* 返回的主单 local_id
+                    signal::market_data_t* market_data_;                 // ACK_MKT 绑定；flat/market 定价来源
                     std::map<uint64_t, order_stat_t> removed_orders_;    // 已终态移除的 bracket 统计缓存
 
+                    std::string tag_;                                    // 日志前缀
                     record_t new_record_;                                // place_* 时复用的临时构造缓冲
-                    uint64_t local_id_;                                  // 当前处理中的 local_id 上下文
-                    std::atomic<uint64_t> term_ticks_{0};                // terminate(N) 设置；N tick 后 place_terminate
-                    std::atomic<int64_t> term_flat_{0};                  // 终止 flatten 在途标志
-                    std::set<uint64_t> terms_;                           // 已进入终止流程的 rid 集合
                     int64_t term_vol_{0};                                // 终止 flatten 累计成交量（统计）
                     double term_turnover_{0};                            // 终止 flatten 累计成交额
+                    std::set<uint64_t> terms_;                           // 已进入终止流程的 rid 集合
+                    std::atomic<int64_t> term_flat_{0};                  // 终止 flatten 在途标志
+                    std::atomic<uint64_t> term_ticks_{0};                // terminate(N) 设置；N tick 后 place_terminate
+                    std::unordered_map<uint64_t, record_t> pending_orders_; // key=lid, value=record_t
             };
 
         }

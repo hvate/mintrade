@@ -48,6 +48,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 ./ut "[bridge][regression][feed]"   # bridge feed/spit 行为 5 例
 ./ut "[bridge][regressionv3]"       # regressionv3_t + td_sim 2 例
 ./ut "[bridge][aggregate]"          # bridge_t PnL/lastupdate 聚合 3 例
+./ut "[exchange]"            # exchange 层：md_replayer + td_rander + td_pats + td_console（12 例）
 ./ut "[adapter][ctp]"         # CTP 深度 tick 映射（需 CTP SDK 已编入）
 ./ut "[adapter][rem]"         # REM EES tick 映射（需 REM SDK 已编入）
 ./ut "[amqp][middleware]"    # 需 cmake 时 PLOUTUS_BUILD_AMQP=ON
@@ -68,7 +69,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `time/` | `time_test.cpp`、`clock_range_test.cpp` | 交易日历、`clock_range_t` |
 | `core/` | `closure_test.cpp`、`lf_test.cpp`、`self_check_test.cpp`、`logger_test.cpp` | 闭包、无锁队列、自成交检查、`logger_t` 文件 sink |
 | `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`position_manager_test.cpp`、`self_trader_test.cpp`、`td_fake.*` | TD 抽象、`trade_server_t`、持仓、自成交 |
-| `md/` | `md_test.cpp`、`md_fake.*` | 行情适配与 fake |
+| `md/` | `md_test.cpp`、`md_replayer_test.cpp`、`md_fake.*` | 行情适配、录播回放与 fake |
 | `signal/` | `ss_test.cpp`、`bv_test.cpp` | Signal Server、BV 因子 |
 | `strategy/` | `order_handler_test.cpp`、`losswin_handler_test.cpp`、`position_monitor_test.cpp`、`regression_smoke_test.cpp`、`delay_test_smoke_test.cpp`、`regression_fixture.h`、`td_fake.*` | 策略执行层、`regression_t` / `delay_test_t` 冒烟 |
 | `bridge/` | `bridge_regression_smoke_test.cpp`、`bridge_regression_feed_test.cpp`、`bridge_regressionv3_smoke_test.cpp`、`bridge_t_aggregate_test.cpp` | `bridge::regression_t` / `regressionv3_t` / `bridge_t` 回测包装与聚合 |
@@ -92,10 +93,14 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[bridge]` `[regressionv3]` | `bridge/bridge_regressionv3_smoke_test.cpp` | 外接 Ss + `td_sim` |
 | `[bridge]` `[aggregate]` | `bridge/bridge_t_aggregate_test.cpp` | `bridge_t` 多策略 PnL/lastupdate 聚合 |
 | `[trade_server]` | `trade/trade_server_test.cpp` | `trade_server_t`（**23** 例） |
-| `[position_manage]` | `trade/position_manager_test.cpp` | `position_manage_t` 直连：max_size、限价、保证金、`on_result` 账本、内层失败回滚（**7** 例） |
+| `[position_manager]` | `trade/position_manager_test.cpp` | `position_manager_t` 直连：max_size、限价、保证金、`on_result` 账本、内层失败回滚（**7** 例） |
 | `[order_handler_chain]` | `trade/order_handler_chain_test.cpp` | 装饰器链：拒单回滚、限价、`update_price_limits`、GFD/IOC 自成交（**10** 例） |
 | `[strategy_manager]` | `trade/order_handler_chain_test.cpp` | IOC PARTIAL/done 回报转发（**2** 例） |
 | `[selftrade]` | `trade/self_trader_test.cpp` | `self_trader_t` 本地/Ts 边界 |
+| `[exchange]` `[md_replayer]` | `md/md_replayer_test.cpp` | 录播 `SUB_MKT` → `ACK_MKT` → `PUB_MKT` 步进（**1** 例） |
+| `[exchange]` `[td_rander]` | `trade/td_rander_test.cpp` | `pass_rate` 边界与固定 seed 可复现（**3** 例） |
+| `[exchange]` `[td_pats]` | `trade/td_pats_test.cpp` | PATS 仿真撮合（**2** 例） |
+| `[exchange]` `[td_console]` | `trade/td_console_test.cpp` | 控制台下单路由（**6** 例） |
 | `[td]` `[md]` `[ss]` | `trade/`、`md/`、`signal/` | 柜台与行情、Ss |
 | `[order_handler]` `[losswin]` | `strategy/` | 订单与止盈止损 |
 | `[logger]` | `core/logger_test.cpp` | `logger_t` 文件 sink |
@@ -215,7 +220,7 @@ cd build-ut/ploutus && ./ut "[delay_test]"
 | 持仓 / 资金 | conf 灌仓后 POS_STS 不 double；`total_margin>0` 时 CUSCAP 不覆盖 conf；`total_margin==0` 赋值 |
 | 路由 / 边界 | `register` vs `send` receptor 不一致时回报到 send receptor；无 pending 时 NEW 不映射 |
 
-另见 [`order_handler_chain_test.cpp`](trade/order_handler_chain_test.cpp)（**10** 例 `[order_handler_chain]` + **2** 例 `[strategy_manager]` + **1** 例 `[order_manage]`：装饰器回滚、限价、`update_price_limits`、IOC/GFD 自成交、IOC PARTIAL 转发）。
+另见 [`order_handler_chain_test.cpp`](trade/order_handler_chain_test.cpp)（**10** 例 `[order_handler_chain]` + **2** 例 `[strategy_manager]` + **1** 例 `[order_manager]`：装饰器回滚、限价、`update_price_limits`、IOC/GFD 自成交、IOC PARTIAL 转发）。
 
 ```bash
 cd build-ut/ploutus && ./ut "[trade_server]"
@@ -283,13 +288,14 @@ cd build-ut/ploutus && ./ut "[selftrade]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（CI 全开 ZMQ/AMQP，不含 `[hide]`） | **~77** |
-| 含 `[hide][perf]` 等性能用例 | **~80** |
-| 无中间件（未开 ZMQ/AMQP） | **~64** |
+| 默认 `ploutus_ut`（CI 全开 ZMQ/AMQP，不含 `[hide]`） | **~81** |
+| 含 `[hide][perf]` 等性能用例 | **~84** |
+| 无中间件（未开 ZMQ/AMQP） | **~68** |
+| `./ut "[exchange]"` | **10** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **20** |
 | `./ut "[bridge]"` | **14** |
 | `./ut "[trade_server]"` | **23** |
-| `./ut "[position_manage]"` | **7** |
+| `./ut "[position_manager]"` | **7** |
 | `./ut "[order_handler_chain]"` | **10** |
 | `./ut "[strategy_manager]"` | **2** |
 | 其中策略 `[regression]` 仅 | **11** |

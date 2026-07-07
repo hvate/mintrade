@@ -38,7 +38,7 @@ namespace ploutus
                  * @param files 历史 market_data 文件路径列表，按序回放；file_index_ 从 0 开始。
                  * 构造不读文件，首次 run() 时打开 files_[0]。
                 */
-                md_replayer_t(const std::vector<boost::filesystem::path>& files);
+                explicit md_replayer_t(const std::vector<boost::filesystem::path>& files);
                 /** 析构时关闭当前 ifs_（若有）。 */
                 ~md_replayer_t();
                 /** SUB_MKT/UNS_MKT：登记/移除 receptor；不立即读文件。 */

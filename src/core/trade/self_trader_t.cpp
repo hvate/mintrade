@@ -26,7 +26,7 @@ std::shared_ptr<self_trader_t> self_trader_t::new_self_trader(const std::string&
     std::unique_lock<std::mutex> lock(_mutex);
     if (_contract2st.find(contract) == _contract2st.end())
     {
-        _contract2st[contract].reset(new self_trader_t{ts});
+        _contract2st[contract] = std::make_shared<self_trader_t>(ts);
         subscription_t sub_mkt;
         sub_mkt.set_name(contract);
         sub_mkt.set_is_local(true);
@@ -37,7 +37,8 @@ std::shared_ptr<self_trader_t> self_trader_t::new_self_trader(const std::string&
 }
 
 self_trader_t::self_trader_t(std::shared_ptr<i::sender_i> ts)
-    : ts_{ts}, sm_{strategy_manager_t::new_strategy_manager(std::shared_ptr<order_handler_i>{})}
+    : ts_{ts}, market_data_{nullptr}, 
+      sm_{strategy_manager_t::new_strategy_manager(std::shared_ptr<order_handler_i>{})}
 {
 }
 

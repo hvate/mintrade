@@ -3,21 +3,20 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * position_manage_t 实现 — get_direction 区分开平，check_max_size/check_margin 拒单，on_result 更新在途量。
+ * position_manager_t 实现 — get_direction 区分开平，check_max_size/check_margin 拒单，on_result 更新在途量。
  */
 
 #include "conf/conf_t.h"
-#include "position_manage_t.h"
+#include "position_manager_t.h"
 #include "ploutus/log/logger_t.h"
 #include "ploutus/utils/risk_parser_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 
-#include <cmath>
 
 using namespace ploutus::trade;
+using ploutus::conf::conf_t;
 using ploutus::utils::risk_parser_t;
 using ploutus::utils::symbol_parser_t;
-using ploutus::conf::conf_t;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::query_position_t;
@@ -27,30 +26,30 @@ using ploutus::protobuf::place_order_t_direction_t;
 static const char* const _LOG = "[PositionManager]: ";
 thread_local bool g_processing_volume_committed = false;
 
-position_manage_t::position_manage_t(const std::shared_ptr<order_handler_i>& handler, bool allow_close_today)
+position_manager_t::position_manager_t(const std::shared_ptr<order_handler_i>& handler, bool allow_close_today)
     : order_handler_i(handler), allow_close_today_(allow_close_today)
 {
     reload_config();
     reload_position();
 }
 
-std::shared_ptr<position_manage_t> position_manage_t::new_position_manager(bool allow_close_today, const std::shared_ptr<order_handler_i>& handler)
+std::shared_ptr<position_manager_t> position_manager_t::new_position_manager(bool allow_close_today, const std::shared_ptr<order_handler_i>& handler)
 {
-    return std::shared_ptr<position_manage_t>(new position_manage_t(handler, allow_close_today));
+    return std::shared_ptr<position_manager_t>(new position_manager_t(handler, allow_close_today));
 }
 
-position_manage_t::~position_manage_t()
+position_manager_t::~position_manager_t()
 {
 }
 
-void position_manage_t::reset_margin(long diff)
+void position_manager_t::reset_margin(long diff)
 {
     std::unique_lock<std::mutex> lock(mutex_);
     config_.remain_margin += diff;
     PLOUTUS_LOGI("{} diff margin {}, reset margin {}", _LOG, diff, config_.remain_margin);
 }
 
-void position_manage_t::reload_config()
+void position_manager_t::reload_config()
 {
     config_.remain_margin = risk_parser_t::get_double_param("total_margin");
     capital_from_conf_ = config_.remain_margin > 0;
@@ -64,32 +63,33 @@ void position_manage_t::reload_config()
     PLOUTUS_LOGI("{} Initializing: allow_close_today {} remain_margin {} default_max_net_size {} default_max_size {}", 
         _LOG, allow_close_today_, config_.remain_margin, config_.default_max_net_size, config_.default_max_size);
 
-    for (auto it : risk_parser_t::get_map_param("margin"))
+    for (const auto& [symbol, value] : risk_parser_t::get_map_param("margin"))
     {
-        config_.contract2margin[symbol_parser_t::get_contract(it.first)] = it.second;
-        PLOUTUS_LOGI("{} Initializing: symbol {} contract {} margin {}", _LOG, it.first, symbol_parser_t::get_contract(it.first), it.second);
+        config_.contract2margin[symbol_parser_t::get_contract(symbol)] = value;
+        PLOUTUS_LOGI("{} Initializing: symbol {} contract {} margin {}", _LOG, symbol, symbol_parser_t::get_contract(symbol), value);
     }
 
-    for (auto it : risk_parser_t::get_map_param("max_size"))
+    for (const auto& [symbol, value] : risk_parser_t::get_map_param("max_size"))
     {
-        config_.contract2max_size[symbol_parser_t::get_contract(it.first)] = it.second;
-        PLOUTUS_LOGI("{} Initializing: symbol {} contract {} max_size {}", _LOG, it.first, symbol_parser_t::get_contract(it.first), it.second);
+        config_.contract2max_size[symbol_parser_t::get_contract(symbol)] = value;
+        PLOUTUS_LOGI("{} Initializing: symbol {} contract {} max_size {}", _LOG, symbol, symbol_parser_t::get_contract(symbol), value);
     }
 
-    for (auto it : risk_parser_t::get_map_param("max_net_size"))
+    for (const auto& [symbol, value] : risk_parser_t::get_map_param("max_net_size"))
     {
-        config_.contract2max_net_size[symbol_parser_t::get_contract(it.first)] = it.second;
-        PLOUTUS_LOGI("{} Initializing: symbol {} contract {} max_net_size {}", _LOG, it.first, symbol_parser_t::get_contract(it.first), it.second);
+        config_.contract2max_net_size[symbol_parser_t::get_contract(symbol)] = value;
+        PLOUTUS_LOGI("{} Initializing: symbol {} contract {} max_net_size {}", _LOG, symbol, symbol_parser_t::get_contract(symbol), value);
     }
 
-    for (auto it : risk_parser_t::get_map_param("close_order"))
+    for (const auto& [symbol, value] : risk_parser_t::get_map_param("close_order"))
     {
-        config_.contract2closeOrder[symbol_parser_t::get_contract(it.first)] = it.second;
-        PLOUTUS_LOGI("{} Initializing: symbol {} contract {} close_order_type {}", _LOG, it.first, symbol_parser_t::get_contract(it.first), it.second);
+        config_.contract2closeOrder[symbol_parser_t::get_contract(symbol)] = value;
+        PLOUTUS_LOGI("{} Initializing: symbol {} contract {} close_order_type {}", _LOG, symbol, symbol_parser_t::get_contract(symbol), value);
     }
 
     config_.contract2max_price.clear();
     config_.contract2min_price.clear();
+
     const conf_t::json_t symbol_root(conf_t::get("symbol"));
     for (const auto& member : symbol_root.getMemberNames())
     {
@@ -99,7 +99,7 @@ void position_manage_t::reload_config()
             continue;
         }
 
-        const auto contract = sym["contract"].asString();
+        const auto contract    = sym["contract"].asString();
         const double max_price = sym["max_price"].asDouble();
         const double min_price = sym["min_price"].asDouble();
         if (max_price > 0.0 && min_price > 0.0 && max_price >= min_price)
@@ -122,42 +122,42 @@ namespace
     }
 } // namespace
 
-void position_manage_t::reload_position()
+void position_manager_t::reload_position()
 {
-    for (auto it : risk_parser_t::get_map_param("short_today"))
+    for (const auto& [contract, pos] : risk_parser_t::get_map_param("short_today"))
     {
-        PLOUTUS_LOGI("{} found today contract {} pos {}", _LOG, it.first, it.second);
-        assert(it.second <= 0);
-        positions_[it.first].shorten = it.second;
+        PLOUTUS_LOGI("{} found today contract {} pos {}", _LOG, contract, pos);
+        assert(pos <= 0);
+        positions_[contract].shorten = pos;
     }
 
-    for (auto it : risk_parser_t::get_map_param("long_today"))
+    for (const auto& [contract, pos] : risk_parser_t::get_map_param("long_today"))
     {
-        PLOUTUS_LOGI("{} found today contract {} pos {}", _LOG, it.first, it.second);
-        assert(it.second >= 0);
-        positions_[it.first].bought = it.second;
+        PLOUTUS_LOGI("{} found today contract {} pos {}", _LOG, contract, pos);
+        assert(pos >= 0);
+        positions_[contract].bought = pos;
     }
 
-    for (auto it : risk_parser_t::get_map_param("long_yesterday"))
+    for (const auto& [contract, pos] : risk_parser_t::get_map_param("long_yesterday"))
     {
-        PLOUTUS_LOGI("{} found yeseterday contract {} pos {}", _LOG, it.first, it.second);
-        assert(it.second >= 0);
-        positions_[it.first].bought_yesterday = it.second;
+        PLOUTUS_LOGI("{} found yeseterday contract {} pos {}", _LOG, contract, pos);
+        assert(pos >= 0);
+        positions_[contract].bought_yesterday = pos;
     }
 
-    for (auto it : risk_parser_t::get_map_param("short_yesterday"))
+    for (const auto& [contract, pos] : risk_parser_t::get_map_param("short_yesterday"))
     {
-        PLOUTUS_LOGI("{} found yesterday contract {} pos {}", _LOG, it.first, it.second);
-        assert(it.second <= 0);
-        positions_[it.first].shorten_yesterday = it.second;
+        PLOUTUS_LOGI("{} found yesterday contract {} pos {}", _LOG, contract, pos);
+        assert(pos <= 0);
+        positions_[contract].shorten_yesterday = pos;
     }
 
     PLOUTUS_LOGI("{} Existing positions", _LOG);
 
-    for (auto it : positions_)
+    for (const auto& [contract, position] : positions_)
     {
         PLOUTUS_LOGI("{} contract {} bought_yesterday {} bought {} shorten_yesterday {} shorten {} buying {} shorting {} selling {} covering {} ",
-            _LOG, it.first, it.second.bought_yesterday, it.second.bought, it.second.shorten_yesterday, it.second.shorten, it.second.buying, it.second.shorting, it.second.selling, it.second.covering);
+            _LOG, contract, position.bought_yesterday, position.bought, position.shorten_yesterday, position.shorten, position.buying, position.shorting, position.selling, position.covering);
     }
 
     positions_from_conf_ = has_conf_position_maps();
@@ -167,7 +167,7 @@ void position_manage_t::reload_position()
     }
 }
 
-void position_manage_t::update_price_limits(const std::string& contract, double max_price, double min_price)
+void position_manager_t::update_price_limits(const std::string& contract, double max_price, double min_price)
 {
     std::unique_lock<std::mutex> lock(mutex_);
     if (max_price > 0.0 && min_price > 0.0 && max_price >= min_price)
@@ -184,7 +184,7 @@ void position_manage_t::update_price_limits(const std::string& contract, double 
     }
 }
 
-bool position_manage_t::check_price_limit(const std::string& contract, double price) const
+bool position_manager_t::check_price_limit(const std::string& contract, double price) const
 {
     if (price <= 0.0)
     {
@@ -213,7 +213,7 @@ bool position_manage_t::check_price_limit(const std::string& contract, double pr
     return price >= min_price && price <= max_price;
 }
 
-bool position_manage_t::pre_place_order(place_order_t& order, order_result_t& result)
+bool position_manager_t::pre_place_order(place_order_t& order, order_result_t& result)
 {
     g_processing_volume_committed = false;
     auto price = order.price();
@@ -258,7 +258,7 @@ bool position_manage_t::pre_place_order(place_order_t& order, order_result_t& re
     return true;
 }
 
-bool position_manage_t::post_place_order(place_order_t& order, order_result_t&, const bool success)
+bool position_manager_t::post_place_order(place_order_t& order, order_result_t&, const bool success)
 {
     if (!success && g_processing_volume_committed)
     {
@@ -269,7 +269,7 @@ bool position_manage_t::post_place_order(place_order_t& order, order_result_t&, 
     return success;
 }
 
-void position_manage_t::pre_on_result(protobuf::order_result_t& result)
+void position_manager_t::pre_on_result(protobuf::order_result_t& result)
 {
     if (result.status() == protobuf::order_result_t::NEW)
     {
@@ -367,11 +367,11 @@ void position_manage_t::pre_on_result(protobuf::order_result_t& result)
     print_positions(result.contract());
 }
 
-void position_manage_t::post_on_result(protobuf::order_result_t&)
+void position_manager_t::post_on_result(protobuf::order_result_t&)
 {
 }
 
-bool position_manage_t::check_margin(const std::string& contract, const int64_t volume, const double price)
+bool position_manager_t::check_margin(const std::string& contract, const int64_t volume, const double price)
 {
     auto multi = symbol_parser_t::get_multiplier(contract);
     auto margin_rate = config_.contract2margin[contract];
@@ -405,7 +405,7 @@ bool position_manage_t::check_margin(const std::string& contract, const int64_t 
     return config_.remain_margin > total_cost;
 }
 
-bool position_manage_t::check_max_size(const std::string& contract, const int64_t volume)
+bool position_manager_t::check_max_size(const std::string& contract, const int64_t volume)
 {
     if (config_.contract2max_size.find(contract) == config_.contract2max_size.end())
     {
@@ -436,12 +436,11 @@ bool position_manage_t::check_max_size(const std::string& contract, const int64_
     {
         PLOUTUS_LOGI("{} [check_max_size] REJECT order due to max_size contract {} bought {} shorten {} volume {} max_size {} ", _LOG, contract, position.bought, position.shorten, volume, max_size);
         return false;
-        
     }
     return true;
 }
 
-void position_manage_t::print_positions(const std::string& contract)
+void position_manager_t::print_positions(const std::string& contract)
 {
     if (config_.contract2max_size.find(contract) == config_.contract2max_size.end())
     {
@@ -456,14 +455,14 @@ void position_manage_t::print_positions(const std::string& contract)
     }
     auto& position = positions_[contract];
 
-    PLOUTUS_LOGD("{} contract: {} max_size: {} max_net_size: {} bought_yest {} bought {} shorten_yest {} "
-        "shorten {} buying {} shorting {} selling_yest {} selling {} covering_yest {} covering {}",
+    PLOUTUS_LOGD("{} contract: {} max_size: {} max_net_size: {} bought_yest {} bought {} "
+        "shorten_yest {} shorten {} buying {} shorting {} selling_yest {} selling {} covering_yest {} covering {}",
         _LOG, contract, config_.contract2max_size[contract], config_.contract2max_net_size[contract],
         position.bought_yesterday, position.bought, position.shorten_yesterday, position.shorten, position.buying,
         position.shorting, position.selling_yesterday, position.selling, position.covering_yesterday, position.covering);
 }
 
-void position_manage_t::get_direction(const std::string& contract, const int64_t volume, const double price, const place_order_t_direction_t& origin_direction, place_order_t_direction_t& direction)
+void position_manager_t::get_direction(const std::string& contract, const int64_t volume, const double price, const place_order_t_direction_t& origin_direction, place_order_t_direction_t& direction)
 {
     print_positions(contract);
     // contract2closeOrder: 0, 1, 2, 3, close mode is only meaningful to shfe
@@ -561,68 +560,9 @@ void position_manage_t::get_direction(const std::string& contract, const int64_t
     {
         position.already_open = true;
     }
-    /*
-    if (volume > 0)
-    {
-        if (allow_close_today_
-                 && position.shorten + position.covering + volume <= 0)
-        {
-            // close today
-            if (config_.contract2closeOrder[contract] <= 0) {
-                direction = place_order_t::CLOSE_TODAY;
-            }
-            // open opposite today
-            else {
-                // because of the very high commission rate for closing today
-                // (e.g 100 times of close yesterday), we would rather open in
-                // the opposite direction, instead of closing today, if margin allowed
-                if (check_margin(contract, volume, price)) {
-                    direction = place_order_t::OPEN;
-                }
-                else {
-                    direction = place_order_t::CLOSE_TODAY;
-                }
-            }
-        }
-        else if (position.shorten_yesterday + position.covering_yesterday + volume <= 0)
-        {
-            direction = place_order_t::CLOSE_YESTERDAY;
-        }
-        else
-        {
-            direction = place_order_t::OPEN;
-        }
-    }
-    else if (volume < 0)
-    {
-        if (allow_close_today_
-                 && position.bought + position.selling + volume >= 0)
-        {
-            if (config_.contract2closeOrder[contract] <= 0) {
-                direction = place_order_t::CLOSE_TODAY;
-            }
-            else {
-                if (check_margin(contract, volume, price)) {
-                    direction = place_order_t::OPEN;
-                }
-                else {
-                    direction = place_order_t::CLOSE_TODAY;
-                }
-            }
-        }
-        else if (position.bought_yesterday + position.selling_yesterday + volume >= 0)
-        {
-            direction = place_order_t::CLOSE_YESTERDAY;
-        }
-        else
-        {
-            direction = place_order_t::OPEN;
-        }
-    }
-    */
 }
 
-void position_manage_t::add_processing_volume(const std::string& contract, place_order_t_direction_t direction, const int64_t volume, const bool is_undo)
+void position_manager_t::add_processing_volume(const std::string& contract, place_order_t_direction_t direction, const int64_t volume, const bool is_undo)
 {
     auto& position = positions_[contract];
     if (direction == place_order_t::OPEN)
@@ -648,7 +588,7 @@ void position_manage_t::add_processing_volume(const std::string& contract, place
     }
 }
 
-void position_manage_t::on_position(const protobuf::query_position_t& pos)
+void position_manager_t::on_position(const protobuf::query_position_t& pos)
 {
     if (positions_from_conf_)
     {
@@ -687,7 +627,7 @@ void position_manage_t::on_position(const protobuf::query_position_t& pos)
     }
 }
 
-void position_manage_t::on_capital(const protobuf::query_customercapital_t& cap)
+void position_manager_t::on_capital(const protobuf::query_customercapital_t& cap)
 {
     if (capital_from_conf_)
     {

@@ -25,7 +25,7 @@ namespace ploutus
                 {
                     public:
                         row_t();
-                        row_t(const std::string line);
+                        explicit row_t(const std::string& line);
                         row_t(const row_t&) = default;
                         row_t& operator = (const row_t&) = default;
                         size_t col_num() const;
@@ -40,8 +40,8 @@ namespace ploutus
                 };
 
             public:
-                csv_t(const boost::filesystem::path& dir);
-                csv_t(const std::string& str);
+                explicit csv_t(const boost::filesystem::path& dir);
+                explicit csv_t(const std::string& str);
                 row_t next_row();
 
             private:

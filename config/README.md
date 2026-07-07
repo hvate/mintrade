@@ -15,4 +15,4 @@ Template files for ploutus demos (moved from `src/examples/python/` and `src/exa
 
 **Runtime files** (local copies, not listed in CONFIG.md 总览): `signals.conf`, `symbol_list.conf`, `strategy_info.conf`, `strategy.conf`, `risk.conf`, `ctp_config.json`, `instrs.txt`, `all_vars_list.conf`.
 
-Documentation index: [docs/README.md](../docs/README.md).
+Documentation index: [docs/README.md](../docs/README.md). **`strategy_info.conf` 字段说明**：[CONFIG.md § strategy_info.conf](../docs/CONFIG.md#strategy_infoconf)；`pricer_type` 行为见 [PRICER_TYPE.md](../docs/PRICER_TYPE.md)。

@@ -66,8 +66,12 @@ void subscriber_t::unsubscribe_all(std::shared_ptr<ploutus::i::receptor_i> recep
 {
     unsubscription_t uns;
     msg_t msg = {msg_t::UNS_SYM, &uns};
-    signal_server_.lock()->send(msg, receptor);
+    auto ss = signal_server_.lock();
+    if (ss)
+    {
+        ss->send(msg, receptor);
+    }
 
     msg.type = msg_t::UNS_SIG;
-    signal_server_.lock()->send(msg, receptor);
+    ss->send(msg, receptor);
 }

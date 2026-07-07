@@ -105,6 +105,7 @@ void regression_t::pats_trading_logic()
     {
         bid_signal = true;
     }
+
     double best_bid = tgt_px + low_take;
     double best_ask = tgt_px - low_take;
     PLOUTUS_LOGI("{} pats_trading_logic curr_bid {} curr_ask {} tgt_px {} best_bid {} best_ask {} pos {} allow_bid {} allow_ask {} "

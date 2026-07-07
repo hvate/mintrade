@@ -160,7 +160,7 @@ class self_trade_checker_t::impl_t
 };
 
 self_trade_checker_t::self_trade_checker_t(const std::shared_ptr<order_handler_i>& handler)
-    : order_handler_i(handler), m_impl(new impl_t{})
+    : order_handler_i(handler), m_impl(std::make_unique<impl_t>())
 {
 }
 

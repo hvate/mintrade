@@ -2,13 +2,13 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * position_manage_t — 风控装饰器：持仓上限、净敞口、保证金与开平方向（今/昨仓）校验。
+ * position_manager_t — 风控装饰器：持仓上限、净敞口、保证金与开平方向（今/昨仓）校验。
  *
  * 装饰 order_handler_i：pre_place_order 拒单或改写 direction（BUY/SELL/SHORT/COVER）；
  * on_position/on_capital 同步柜台持仓与资金。config 来自 trade_server 配置段。
  */
-#ifndef __PLOUTUS_OMS_POSITION_MANAGE_T__
-#define __PLOUTUS_OMS_POSITION_MANAGE_T__
+#ifndef __PLOUTUS_OMS_POSITION_MANAGER_T__
+#define __PLOUTUS_OMS_POSITION_MANAGER_T__
 
 #include "order_handler_i.h"
 
@@ -16,6 +16,7 @@
 #include <mutex>
 #include <memory>
 #include <string>
+#include <math.h>
 
 namespace ploutus
 {
@@ -27,7 +28,7 @@ namespace ploutus
         * 装饰 order_handler_i 链；pre_place_order 拒单或改写 direction，
         * on_position/on_capital 同步柜台持仓与 remain_margin。
         */
-        class position_manage_t final : public order_handler_i
+        class position_manager_t final : public order_handler_i
         {
             public:
                 /** trade_server 配置段：保证金、max_size、per-contract 限额等。 */
@@ -45,10 +46,10 @@ namespace ploutus
                 };
 
             public:
-                static std::shared_ptr<position_manage_t> new_position_manager(bool allow_close_today, const std::shared_ptr<order_handler_i>& handler = std::shared_ptr<order_handler_i>());
-                ~position_manage_t(void);
-                position_manage_t(const position_manage_t&) = delete;
-                position_manage_t& operator = (const position_manage_t&) = delete;
+                static std::shared_ptr<position_manager_t> new_position_manager(bool allow_close_today, const std::shared_ptr<order_handler_i>& handler = std::shared_ptr<order_handler_i>());
+                ~position_manager_t(void);
+                position_manager_t(const position_manager_t&) = delete;
+                position_manager_t& operator = (const position_manager_t&) = delete;
 
                 /** 从配置文件重载 config_t。 */
                 void reload_config();
@@ -65,7 +66,7 @@ namespace ploutus
                 void print_positions(const std::string& contract);
 
             private:
-                position_manage_t(const std::shared_ptr<order_handler_i>& handler, bool allow_close_today);
+                position_manager_t(const std::shared_ptr<order_handler_i>& handler, bool allow_close_today);
 
                 /**
                  * 风控拒单或改写 direction（今/昨/开平）；
@@ -87,8 +88,8 @@ namespace ploutus
                 virtual void on_capital(const protobuf::query_customercapital_t& cap) override;
 
                 bool check_max_size(const std::string& contract, const int64_t volume);
-                bool check_margin(const std::string& contract, const int64_t volume, const double price);
                 bool check_price_limit(const std::string& contract, double price) const;
+                bool check_margin(const std::string& contract, const int64_t volume, const double price);
 
                 /** 更新 buying/shorting/selling/covering 在途量；is_undo 时回滚。 */
                 void add_processing_volume(const std::string& contract, protobuf::place_order_t_direction_t direction, const int64_t volume, const bool is_undo = false);

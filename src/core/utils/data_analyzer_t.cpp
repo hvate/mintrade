@@ -8,6 +8,7 @@
 #include "ploutus/utils/endian_t.h"
 
 #include <boost/filesystem.hpp>
+//#include <boost/endian/conversion.hpp>
 
 using namespace ploutus::utils;
 using ploutus::os::ifstream;
@@ -17,9 +18,10 @@ using ploutus::protobuf::market_data_t;
 using ploutus::signal::algorithm::datum_t;
 
 using boost::filesystem::path;
+//using boost::endian::little_to_native_inplace;
 using ploutus::endian::little_to_native_inplace;
 
-static const char * const _LOG = "[data_analyzer_t]: ";
+static const char* const _LOG = "[data_analyzer_t]: ";
 
 data_analyzer_t::data_analyzer_t(const std::string& filename, const std::string& stime, const std::string& etime)
     : clock_range_(clock_range_t(stime, etime))
@@ -46,9 +48,9 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
     stat_.clear();
     prev_mkt_data_.clear();
     
-    uint32_t size = 0;
     market_data_t md;
     std::string data;
+    uint32_t size = 0;
 
     while(ifs_->read((char*)&size, sizeof(size)))
     {
@@ -70,7 +72,7 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
             continue;
         }
 
-        datum_t<>::data_t data = {timestamp, md.lastprice()};
+        datum_t<>::data_t data = { timestamp, md.lastprice() };
         raw10_[contract]->add(data);
         raw60_[contract]->add(data);
         raw120_[contract]->add(data);
@@ -80,13 +82,10 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
         {
             datum_t<>::data_t delta10 = {timestamp, raw10_[contract]->back().val-raw10_[contract]->front().val};
             delta10_[contract]->add(delta10);
-            /*
+            
             PLOUTUS_LOGD("contract {} front {} back {} delta {}",
-                              contract,
-                              raw10_[contract]->front().val,
-                              raw10_[contract]->back().val,
-                              delta10_[contract]->back().val);
-            */
+                contract, raw10_[contract]->front().val,
+                raw10_[contract]->back().val, delta10_[contract]->back().val);
         }
 
         if (raw60_[contract]->is_ready())
@@ -114,30 +113,24 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
     {
         double ticksize = good_contract_[it.first].ticksize;
         PLOUTUS_LOGI("symbol {} contract {} ticksize {} buy {} sell {} max {} ",
-                          symbol_parser_t::get_symbol(it.first),
-                          it.first,
-                          ticksize,
-                          double(it.second.total_b_slippage/it.second.count_slippage),
-                          double(it.second.total_s_slippage/it.second.count_slippage),
-                          double(it.second.total_m_slippage/it.second.count_slippage));
+            symbol_parser_t::get_symbol(it.first), it.first, ticksize,
+            double(it.second.total_b_slippage/it.second.count_slippage),
+            double(it.second.total_s_slippage/it.second.count_slippage),
+            double(it.second.total_m_slippage/it.second.count_slippage));
     }
 
     for (auto it : stat_)
     {
         double ticksize = good_contract_[it.first].ticksize;
-        PLOUTUS_LOGI("symbol {} contract {} ticksize {} "
-                       "delta_10_mean {} delta_10_std {} "
-                       "delta_60_mean {} delta_60_std {} "
-                       "delta_120_mean {} delta_120_std {} ",
-                       symbol_parser_t::get_symbol(it.first),
-                       it.first,
-                       ticksize,
-                       delta10_[it.first]->get_mean()/ticksize,
-                       delta10_[it.first]->get_sample_standard_deviation()/ticksize,
-                       delta60_[it.first]->get_mean()/ticksize,
-                       delta60_[it.first]->get_sample_standard_deviation()/ticksize,
-                       delta120_[it.first]->get_mean()/ticksize,
-                       delta120_[it.first]->get_sample_standard_deviation()/ticksize);
+        PLOUTUS_LOGI("symbol {} contract {} ticksize {} delta_10_mean {} delta_10_std {} "
+            "delta_60_mean {} delta_60_std {} delta_120_mean {} delta_120_std {} ",
+            symbol_parser_t::get_symbol(it.first), it.first, ticksize,
+            delta10_[it.first]->get_mean()/ticksize,
+            delta10_[it.first]->get_sample_standard_deviation()/ticksize,
+            delta60_[it.first]->get_mean()/ticksize,
+            delta60_[it.first]->get_sample_standard_deviation()/ticksize,
+            delta120_[it.first]->get_mean()/ticksize,
+            delta120_[it.first]->get_sample_standard_deviation()/ticksize);
     }
     return true;
 }
@@ -196,7 +189,7 @@ void data_analyzer_t::update_stat(const std::string& contract, const market_data
         stat_[contract].count_valid_md += 1;
     }
     
-    if (bv1 <= 0 || av1 <= 0 || bv2 <= 0 || bv2 <= 0)
+    if (bv1 <= 0 || av1 <= 0 || bv2 <= 0 || av2 <= 0)
     {
         return;
     }

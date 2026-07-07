@@ -21,7 +21,7 @@ namespace ploutus
         {
             public:
                 /** @param receptor 通常为 cacher_t，接收空 PUB_SIG 刷新。 */
-                pinger_t(const std::shared_ptr<i::receptor_i>& receptor);
+                explicit pinger_t(const std::shared_ptr<i::receptor_i>& receptor);
                 ~pinger_t(void);
                 pinger_t(const pinger_t&) = delete;
                 pinger_t& operator = (const pinger_t&) = delete;

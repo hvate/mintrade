@@ -61,17 +61,17 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
             subscription_result_t result;
             result.set_name(sub_mkt.name());
             result.set_is_accept(false);
-            msg_t ack = {protobuf::msg_t::ACK_MKT, &result};
+            msg_t ack = { protobuf::msg_t::ACK_MKT, &result };
             receptor->recv(ack);
             return;
         }
 
         auto contract = symbol_parser_t::get_contract(sub_mkt.name());
         sub_mkt.set_name(contract);
-        msg_t msg = {protobuf::msg_t::SUB_MKT, &sub_mkt};
+        msg_t ack = { protobuf::msg_t::SUB_MKT, &sub_mkt };
         if (!sub_mkt.is_local())
         {
-            md_->send(msg, receptor);
+            md_->send(ack, receptor);
         }
         else
         {
@@ -82,8 +82,8 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
     else if (msg.type == protobuf::msg_t::UNS_SYM)
     {
         auto& uns = *static_cast<unsubscription_t*>(msg.buf);
-        msg_t msg = {protobuf::msg_t::UNS_MKT, &uns};
-        md_->send(msg, receptor);
+        msg_t ack = { protobuf::msg_t::UNS_MKT, &uns };
+        md_->send(ack, receptor);
 
         auto mcachers = del_mcachers(receptor);
         for (auto mcacher : mcachers)
@@ -96,8 +96,8 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
         auto& sub_sig = *static_cast<subscription_signal_t*>(msg.buf);
         PLOUTUS_LOGI("{} subscribe signal {}", _LOG, sub_sig.subscription().name());
 				      
-        auto& signal_name = sub_sig.subscription().name();
         std::unique_lock<std::mutex> lock(mutex_);
+        auto& signal_name = sub_sig.subscription().name();
         if (!check_signal_subscription(sub_sig, receptor))
         {
             return;
@@ -122,7 +122,7 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
         del_batcher(receptor);
         unsubscription_result_t result;
         result.set_is_complete(true);
-        msg_t ack = {msg_t::AKU_SIG, &result};
+        msg_t ack = { msg_t::AKU_SIG, &result };
         receptor->recv(ack);
     }
     else
@@ -144,7 +144,7 @@ bool signal_server_t::check_signal_subscription(const subscription_signal_t& sub
         subscription_result_t result;
         result.set_name(sub_sig.subscription().name());
         result.set_is_accept(false);
-        msg_t ack = {protobuf::msg_t::ACK_SIG, &result};
+        msg_t ack = { protobuf::msg_t::ACK_SIG, &result };
         receptor->recv(ack);
     }
     else
@@ -152,7 +152,7 @@ bool signal_server_t::check_signal_subscription(const subscription_signal_t& sub
         signal_t signal{};
         signal.name = sub_sig.subscription().name();
         signal.is_accept = false;
-        msg_t ack = {protobuf::msg_t::ACK_SIG, &signal};
+        msg_t ack = { protobuf::msg_t::ACK_SIG, &signal };
         receptor->recv(ack);
     }
     return false;

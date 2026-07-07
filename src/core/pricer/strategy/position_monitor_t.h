@@ -55,7 +55,7 @@ namespace ploutus
 
                 public:
                     /** 仅合约名；commission 默认 fixed 0。 */
-                    position_monitor_t(const std::string& contract);
+                    explicit position_monitor_t(const std::string& contract);
 
                     /**
                      * @param commission_mode fixed | proportional
@@ -101,11 +101,11 @@ namespace ploutus
                     mutable std::mutex mutex_;
                     position_t position_;              // 线程安全保护的持仓/PnL 快照
 
-                    const std::string contract_;       // 合约名；日志与 commission 上下文
-                    const bool commission_mode_fixed_; // true=fixed 按手；false=proportional 按成交额
-                    const double commission_rate_;     // 费率或每手费用
                     const double ticksize_;            // 滑点 tick 对齐
                     const double multiplier_;          // 合约乘数；proportional 手续费用
+                    const std::string contract_;       // 合约名；日志与 commission 上下文
+                    const double commission_rate_;     // 费率或每手费用
+                    const bool commission_mode_fixed_; // true=fixed 按手；false=proportional 按成交额
             };
         }
     }

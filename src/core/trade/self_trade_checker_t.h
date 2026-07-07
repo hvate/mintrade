@@ -33,7 +33,7 @@ namespace ploutus
                 virtual void pre_on_result(protobuf::order_result_t& result) override;
                 /** 终态回报后从价位簿移除。 */
                 virtual void post_on_result(protobuf::order_result_t& result) override;
-                self_trade_checker_t(const std::shared_ptr<order_handler_i>& handler);
+                explicit self_trade_checker_t(const std::shared_ptr<order_handler_i>& handler);
                 /** 检测同合约买卖价位交叉；冲突则拒单或撤对侧。 */
                 virtual bool pre_place_order(protobuf::place_order_t& order, protobuf::order_result_t& result) override;
                 /** 拒单时释放 pre 阶段占用的价位簿。 */

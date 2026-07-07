@@ -23,7 +23,7 @@
 
 | 目录名 | 推荐中文名 | 职责 | Python / C++ 入口 |
 |--------|------------|------|-------------------|
-| `exchange/` | 交易所接入层 | Md/Td exchange、回放 | `mkt.Md`, `mkt.Td`, `MdReplayer` |
+| `exchange/` | 交易所接入层 | Md/Td exchange、回放、仿真、FTDC 模板 | `mkt.Md`, `mkt.Td`, `MdReplayer`；详见 [exchange/README.md](../src/core/exchange/README.md) |
 | `signal/` | 信号服务 | 行情→因子 | `mkt.Ss`, `signal_server_t`；详见 [signal/README.md](../src/core/signal/README.md)、[algorithm/README.md](../src/core/signal/algorithm/README.md) |
 | `trade/` | 交易服务 | 下单/撤单/查询/策略挂载 | `mkt.Ts`, `trade_server_t`；详见 [TRADE_SERVER.md](TRADE_SERVER.md) |
 | `pricer/` | 策略与 Research 层 | regression、Pricer 回调、dump、条件单 | `prc.py`（`Strategy`, `PricerX`, `TickDumper`…）；执行层详见 [pricer/strategy/README.md](../src/core/pricer/strategy/README.md) |
@@ -130,6 +130,7 @@
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 构建与贡献约定
 - [PYTHON_MIGRATION.md](PYTHON_MIGRATION.md) — Python 3 迁移规划
 - [src/core/README.md](../src/core/README.md) — 核心子目录中文对照（含 `fix/`、未编入构建的 `.cpp`）
+- [exchange/README.md](../src/core/exchange/README.md) — Exchange 层：录播、仿真 Td、FTDC 模板
 - [signal/README.md](../src/core/signal/README.md) — Signal Server 架构与 `SUB_SIG`
 - [algorithm/README.md](../src/core/signal/algorithm/README.md) — 12 种因子 `var` 算法详解
 - [LEARNING.md](LEARNING.md) — 分阶段学习（Phase 1 起可对照本表）

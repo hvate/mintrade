@@ -27,7 +27,7 @@ namespace ploutus
         class storage_t
         {
             public:
-                storage_t(const boost::filesystem::path& path)
+                explicit storage_t(const boost::filesystem::path& path)
                 : ofs_(path.string(), os::ofstream::app | os::ofstream::binary)
                 {
                 }

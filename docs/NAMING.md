@@ -79,7 +79,7 @@ vendor SDK 头（`adapters/*/v*/include/` 等）与 **thirdparty/** 不在排版
 ## 参考实现
 
 - 接口：`src/core/interface/`（`sender_i`, `receptor_i`）
-- 交易 / 信号：`src/core/trade/trade_server_t.*`，`src/core/signal/signal_server_t.*`
+- 交易 / 信号：`src/core/trade/trade_server_t.*`，`order_manager_t` / `position_manager_t`（装饰器链，与 `strategy_manager_t` 同用 `*_manager_t`），`src/core/signal/signal_server_t.*`
 - FTDC 模板：`src/core/exchange/ftdc/td_exchange_imp_t.h`
 - CTP 适配器：`src/adapters/ctp/td_exchange_t.*`，`src/adapters/ctp/md_exchange_t.*`
 - CMake 适配器注册：`cmake/PloutusAdapter.cmake`

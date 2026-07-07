@@ -94,7 +94,7 @@ void callback_pricer_t::recv(const msg_t& msg)
             PLOUTUS_UNREACHABLE("callback_pricer_t::recv: unexpected msg type {}", msg.type);
     }
 
-    callback_(msg.type, data.c_str(), data.size());
+    std::invoke(callback_, msg.type, data.c_str(), data.size());
 }
 
 void callback_pricer_t::subscribe(const std::string& contract, int data_type)
@@ -107,9 +107,7 @@ void callback_pricer_t::subscribe(const std::string& contract, int data_type)
     subscription_t subscription;
     subscription.set_name(contract);
     subscription.set_data_type(data_type);
-
     PLOUTUS_LOGD("subscribe contract = {}", contract);
-
     msg_t msg = { msg_t::SUB_MKT, &subscription };
     market->send(msg, shared_from_this());
 }
@@ -214,10 +212,10 @@ void callback_pricer_t::cancel_order(uint64_t local_id, const std::string& excha
     trader_->send(msg, shared_from_this());
 }
 
-void callback_pricer_t::query_order(const std::string& queryStr, const int kind)
+void callback_pricer_t::query_order(const std::string& query_str, const int kind)
 {
     query_order_t order;
-    order.set_contract(queryStr);
+    order.set_contract(query_str);
     order.set_kind(query_order_t::type_t(kind));
     msg_t msg = { msg_t::QUE_ORD, &order };
     trader_->send(msg, shared_from_this());

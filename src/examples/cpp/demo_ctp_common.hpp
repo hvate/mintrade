@@ -10,10 +10,10 @@
 #include "demo_common.hpp"
 #include "demo_ctp_config.hpp"
 
-#include <ploutus/pricer/strategy/regression_t.h>
-#include <ploutus/signal/signal_server_t.h>
 #include <ploutus/time/calendar_time_t.h>
 #include <ploutus/trade/trade_server_t.h>
+#include <ploutus/signal/signal_server_t.h>
+#include <ploutus/pricer/strategy/regression_t.h>
 
 #include "md_exchange_t.h"
 #include "td_exchange_t.h"

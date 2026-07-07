@@ -13,11 +13,11 @@ using ploutus::utils::symbol_parser_t;
 using namespace ploutus::pricer::strategy;
 
 position_monitor_t::position_monitor_t(const std::string& contract, const std::string& commission_mode, double commission_rate, double ticksize, double multiplier)
-    : contract_{contract},
-      commission_mode_fixed_{commission_mode == "fixed"},
+    : ticksize_{ticksize},
+      multiplier_{multiplier},
+      contract_{contract},
       commission_rate_{commission_rate},
-      ticksize_{ticksize},
-      multiplier_{multiplier}
+      commission_mode_fixed_{commission_mode == "fixed"}
 {
 }
 

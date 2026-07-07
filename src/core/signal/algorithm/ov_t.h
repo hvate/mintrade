@@ -24,7 +24,7 @@ namespace ploutus
                     /**
                      * @param seconds 短窗 len；长窗 3×seconds。
                     */
-                    ov_t(int64_t seconds);
+                    explicit ov_t(int64_t seconds);
 
                     /** 有效 md：openinterest 与 volume 分别写入 datum1_/datum2_。 */
                     virtual void process(const protobuf::market_data_t &md) override;

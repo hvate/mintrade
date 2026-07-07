@@ -31,10 +31,10 @@ void tv_t::process(const market_data_t& md)
         md.turnover(),
         static_cast<double>(md.volume())
     };
-    double turnover_diff = 0.0;
-    double vol_diff = 0.0;
-    double previous_mid_px = 0.0;
     double avg_px = 0.0;
+    double vol_diff = 0.0;
+    double turnover_diff = 0.0;
+    double previous_mid_px = 0.0;
     
     if (!datum_.empty())
     {

@@ -26,7 +26,7 @@ void regression_t::init_intraday_volume_param(const std::string& strategy, intra
     std::map<std::string, double> stop2size = strategy_parser_t::get_map_param(strategy, "stops_sizes");
 
     assert(stop2size.size() > 0 && stop2size.size() <= 5);
-    for (unsigned i = 0; i < 5; i++)
+    for (unsigned int i = 0; i < 5; i++)
     {
         param.size[i] = 0;
         param.stop_loss[i] = 10000;
@@ -77,7 +77,7 @@ void regression_t::init_intraday_volume_param(const std::string& strategy, intra
     std::map<std::string, double> volume_thresh = strategy_parser_t::get_map_param(strategy, "volume_thresholds");
     assert(check_inputs.size() == 5 && volume_thresh.size() == 5);
 
-    for (unsigned i = 0; i < 5; i++)
+    for (unsigned int i = 0; i < 5; i++)
     {
         param.check_points[i] = str2nano(check_inputs.at(i));
         param.volume_thresh[i] = volume_thresh[check_inputs.at(i)];

@@ -154,7 +154,7 @@
 
    K 线与 Signal Server 因子**并行**消费 tick，无独立 K 线服务；`BAR_TOP` / `BAR_INTERVAL` / `VOLUME_BAR` 等见 [E2E_PIPELINE.md §阶段 2](E2E_PIPELINE.md#阶段-2k-线策略侧非-signal-server)、[pricer/strategy/README.md](../src/core/pricer/strategy/README.md) §4；动手：`demo_bar_factor`。
 
-3. 配置解析：[CONFIG.md](CONFIG.md) 四类 JSON ↔ `*_parser_t.*`；示例 conf 在 `src/examples/python/`（`signals.conf`、`strategy_info.conf`、`risk.conf`、`ploutus.json` 等）。
+3. 配置解析：[CONFIG.md](CONFIG.md) 四类 JSON ↔ `*_parser_t.*`；**策略参数**见 [CONFIG.md § strategy_info.conf](CONFIG.md#strategy_infoconf)（完整字段 + `pricer_type` 速查）；示例 conf 在 [`config/`](../config/)（`signals.conf`、`strategy_info.conf`、`risk.conf` 等）。
 4. Python 侧纯策略子包（较少绑 C++ regression）：`src/python/scripts/strategy/`（`factory.py`、`strategy.py` 等）。
 5. **当前 Strategy API**（与 `trade_server*.py` 一致）：
    ```python
@@ -243,7 +243,7 @@
 
 **目标**：改代码时有测试抓手；加柜台知道改哪里。
 
-1. 贡献流程：[CONTRIBUTING.md](CONTRIBUTING.md)；**单测权威说明**：[tests/README.md](../tests/README.md)（`build-ut`、约 **~77** 例 `ploutus_ut`、Catch2 标签、regression/bridge/trade_server/position_manage 专节、CI 对齐）。
+1. 贡献流程：[CONTRIBUTING.md](CONTRIBUTING.md)；**单测权威说明**：[tests/README.md](../tests/README.md)（`build-ut`、约 **~77** 例 `ploutus_ut`、Catch2 标签、regression/bridge/trade_server/position_manager 专节、CI 对齐）。
 2. 单测（Catch2 v1.x，独立 `build-ut/` 与 CI 一致；默认约 **~77** 个 `TEST_CASE`，不含 `[hide]` 性能用例）：
    ```bash
    bash thirdparty/fetch-vendor.sh --catch-only
@@ -261,7 +261,7 @@
    ./ut "[bridge][regressionv3]"       # regressionv3 2 例
    ./ut "[bridge][aggregate]"          # bridge_t 聚合 3 例
    ./ut "[trade_server]"         # 23：trade/trade_server_test.cpp
-   ./ut "[position_manage]"      # 7：position_manage_t 直连（限价/保证金/账本）
+   ./ut "[position_manager]"      # 7：position_manager_t 直连（限价/保证金/账本）
    ./ut "[order_handler_chain]"  # 10：装饰器链 / 限价 / 自成交
    ./ut "[strategy_manager]"     # 2：IOC PARTIAL 转发
    ./ut "[regression][risk]"     # Trade Server 零 max_size 拒单（见 CONFIG risk.conf）
@@ -321,7 +321,7 @@
 
 ## 6. 下一步（对照 TODO.md）
 
-**文档与测试基线已齐**（2026-06 审计后）：[CONFIG.md](CONFIG.md)、[PROTOBUF.md](PROTOBUF.md)、[ADAPTERS.md](ADAPTERS.md)、[TRADE_SERVER.md](TRADE_SERVER.md)、[VENDOR_SDK.md](VENDOR_SDK.md)（含 query_t）、[CI_REPLAY.md](CI_REPLAY.md)、[BACKTEST.md](BACKTEST.md)、[TROUBLESHOOTING.md](TROUBLESHOOTING.md)、[scripts/README.md](../scripts/README.md)、[tests/README.md](../tests/README.md)；单测默认约 **~77** 例（`ploutus_ut`），含 regression（**20**）/ bridge（**14**）/ trade_server（**23**）/ `[position_manage]`（**7**）基线。
+**文档与测试基线已齐**（2026-06 审计后）：[CONFIG.md](CONFIG.md)、[PROTOBUF.md](PROTOBUF.md)、[ADAPTERS.md](ADAPTERS.md)、[TRADE_SERVER.md](TRADE_SERVER.md)、[VENDOR_SDK.md](VENDOR_SDK.md)（含 query_t）、[CI_REPLAY.md](CI_REPLAY.md)、[BACKTEST.md](BACKTEST.md)、[TROUBLESHOOTING.md](TROUBLESHOOTING.md)、[scripts/README.md](../scripts/README.md)、[tests/README.md](../tests/README.md)；单测默认约 **~77** 例（`ploutus_ut`），含 regression（**20**）/ bridge（**14**）/ trade_server（**23**）/ `[position_manager]`（**7**）基线。
 
 **仍开放的进阶练手**（[TODO.md](../TODO.md) §短期可做）：
 

@@ -17,7 +17,7 @@ namespace ploutus
         class entry_i : public i::serializable_i
         {
             public:
-                entry_i(const time::calendar_time_t& time);
+                explicit entry_i(const time::calendar_time_t& time);
                 entry_i(const entry_i&) = default;
                 entry_i& operator = (const entry_i&) = default;
 

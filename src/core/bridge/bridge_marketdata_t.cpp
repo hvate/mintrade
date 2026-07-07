@@ -38,7 +38,7 @@ static const uint64_t night_close = nano_in_day(str2nano("02:30:00"));
 class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor_t
 {
     public:
-        ss_t(const std::string inputfile, std::shared_ptr<ploutus::exchange::td_sim_i> td)
+        ss_t(const std::string& inputfile, std::shared_ptr<ploutus::exchange::td_sim_i> td)
             : td_(td)
         {
             path filepath(inputfile);
@@ -58,7 +58,7 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
                     market_data_t md;
                     md.contract = sub_mkt.name();
                     md.is_accept = false;
-                    msg_t ack = {msg_t::ACK_MKT, &md};
+                    msg_t ack = { msg_t::ACK_MKT, &md };
                     receptor->recv(ack);
                     return;
                 }
@@ -69,14 +69,14 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
                     market_data_t md;
                     md.contract = sub_mkt.name();
                     md.is_accept = false;
-                    msg_t ack = {msg_t::ACK_MKT, &md};
+                    msg_t ack = { msg_t::ACK_MKT, &md };
                     receptor->recv(ack);
                     return;
                 }
 
                 auto contract = symbol_parser_t::get_contract(sub_mkt.name());
                 add_md(contract);
-                msg_t ack = {msg_t::ACK_MKT, &contract2md_[contract]};
+                msg_t ack = { msg_t::ACK_MKT, &contract2md_[contract] };
                 td_->recv(ack);
                 receptor->recv(ack);
                 register_receptor(contract, receptor);
@@ -92,8 +92,8 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
 
                 unsubscription_result_t result;
                 result.set_is_complete(true);
-                msg_t msg = { msg_t::AKU_MKT, &result };
-                receptor->recv(msg);
+                msg_t ack = { msg_t::AKU_MKT, &result };
+                receptor->recv(ack);
             }
             else if (msg.type == msg_t::UNS_SIG)
             {
@@ -149,8 +149,8 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
                 contract2md_[contract].ask[0].price = md.ask(0).price();
                 contract2md_[contract].bid[0].volume = md.bid(0).volume();
                 contract2md_[contract].ask[0].volume = md.ask(0).volume();
-                contract2md_[contract].timestamps.exchange = md.timestamps().exchange();
-                contract2md_[contract].timestamps.dataserver = md.timestamps().dataserver();
+                contract2md_[contract].timestamps.exchange = md_time;
+                contract2md_[contract].timestamps.dataserver = local_time;
 
                 if (md.has_max_price())
                 {

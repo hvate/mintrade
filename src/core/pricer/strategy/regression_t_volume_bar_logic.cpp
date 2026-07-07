@@ -123,11 +123,10 @@ void regression_t::volume_bar_checkpoint_logic()
     double ask = md_->ask[0].price;
     int64_t bid_qty = md_->bid[0].volume;
     int64_t ask_qty = md_->ask[0].volume;
-    uint64_t md_time = md_->timestamps.exchange;
    
-    int64_t mean_signal = 0;
     int64_t px_signal = 0;
     int64_t std_signal = 0;
+    int64_t mean_signal = 0;
     if ((param.trade_logic&volume_bar_param_t::Mean) != 0)
     {
         mean_signal = get_mean_signal(sample_signals_, param.mean_take, param.pos_signal, param.neg_signal, LOG_);

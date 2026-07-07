@@ -21,7 +21,7 @@ namespace ploutus
         class db_t
         {
             public:
-                db_t(const boost::filesystem::path& root);
+                explicit db_t(const boost::filesystem::path& root);
                 ~db_t() { }
                 std::shared_ptr<storage_t> get_storage(const std::string& date);
 

@@ -66,12 +66,7 @@ namespace ploutus
             inline uint64_t parse_order_ref_id(const std::string& order_ref)
             {
                 const auto start = order_ref.find_first_not_of(' ');
-                if (start == std::string::npos)
-                {
-                    return 0;
-                }
-
-                return std::stoull(order_ref.substr(start), nullptr, 10);
+                return (start == std::string::npos) ? 0 : std::stoull(order_ref.substr(start), nullptr, 10);
             }
 
             template <typename td_input_order_field_t>
@@ -125,16 +120,17 @@ namespace ploutus
                         td_input_order_field_t order;
                         td_rsp_field_t resp;
                     } placed;
-                        td_order_field_t order;
-                        td_trade_field_t traded;
+                        
+                    td_order_field_t order;
+                    td_trade_field_t traded;
 
-                        struct
-                        {
-                            td_input_order_action_t action;
-                            td_rsp_field_t resp;
-                        } action;
+                    struct
+                    {
+                        td_input_order_action_t action;
+                        td_rsp_field_t resp;
+                    } action;
                 } data;
-                            uint64_t time;
+                uint64_t time;
             };
 
             struct query_result_impt_t
@@ -382,9 +378,8 @@ namespace ploutus
                         else if(data->type == query_result_impt_t::POSITION)
                         {
                             msg_t ret = { msg_t::POS_STS, data->position.get() };
-                            //msg_t ret = { msg_t::POS_STS, new query_position_t() };
                             receptor->recv(ret);
-                            //PLOUTUS_LOGD("Query Position {} is done", data->id); 
+                            PLOUTUS_LOGD("Query Position {} is done", data->id); 
                         }
                         else if(data->type == query_result_impt_t::PLACEORDER)
                         {
@@ -421,12 +416,10 @@ namespace ploutus
                         std::unique_lock<std::mutex> lock(mutex_);
                         if (!cmd_cv_.wait_for(lock, std::chrono::seconds(30), [this] { return login_finished_.load(); }))
                         {
-                            if (phost_) 
-                            {
+                            if (phost_) {
                                 phost_->Release();
                                 phost_ = nullptr;
                             }
-
                             throw std::runtime_error("td_exchange_imp_t: login timeout");
                         }
 
@@ -437,12 +430,16 @@ namespace ploutus
                                 phost_->Release();
                                 phost_ = nullptr;
                             }
-
                             throw std::runtime_error("td_exchange_imp_t: login failed");
                         }
                     }
 
-                    td_exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, int resume, td_api_t* phost, bool run_now = true)
+                    td_exchange_imp_t(const std::string& ip, 
+                        const std::string& broker, 
+                        const std::string& user, 
+                        const std::string& password, 
+                        int resume, td_api_t* phost, 
+                        bool run_now = true)
                         : phost_(phost), request_id_(0), resume_(resume), ip_(ip), cmd_success_(false), login_finished_(false)
                     {
                         strcpy_s(login_.UserID, user.c_str());
@@ -514,7 +511,6 @@ namespace ploutus
                                 receptor->recv(rsp);
                                 phost_->ReqOrderInsert(&order, next_request_id());
                             }
-
                             PLOUTUS_LOGD("[place_order] Order {} placed: at price of {} and volume of {}", id, place_order.price(), place_order.volume());
                         }
                         else if (req.type == msg_t::BAT_PLC_ORD)
@@ -609,7 +605,6 @@ namespace ploutus
                                 do_proto2td_action(login_rsp_, cancel_order, action);
                                 phost_->ReqOrderAction(&action, next_request_id());
                             }
-
                             PLOUTUS_LOGD("[exteranl_cancel] cancel placed exch_id {}", exch_id);
                         }
                         else if (req.type == msg_t::ABT_ORD)
@@ -636,7 +631,6 @@ namespace ploutus
                                 do_proto2td_action(login_rsp_, cancel_order, action);
                                 phost_->ReqOrderAction(&action, next_request_id());
                             }
-
                             PLOUTUS_LOGD("[cancel_order] cancel placed local_id {}.", cancel_order.local_id());
                         }
                         else if (req.type == msg_t::QUE_ORD)

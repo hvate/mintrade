@@ -60,7 +60,7 @@ namespace ploutus
 
                 void unsubscribe();
                 void subscribe(const std::string& contract, int data_type);
-                void query_order(const std::string& queryStr, const int kind);
+                void query_order(const std::string& query_str, const int kind);
                 void cancel_order(uint64_t local_id, const std::string& exchange_id = "");
                 void money_transfer(const std::string& currency_kind, const std::string& account, const double amount, const bool is_trans_in);
 

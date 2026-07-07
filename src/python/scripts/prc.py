@@ -28,6 +28,7 @@ new_td_console = c_mod.new_td_console
 new_td_console.restype = c_void_p
 new_td_console.argtypes = [c_void_p]
 
+# Ss+Td 模式：ss 为 signal_server_t（Python Market 包装），td 为 trade sender。
 new_td_console_md = c_mod.new_td_console_md
 new_td_console_md.restype = c_void_p
 new_td_console_md.argtypes = [c_void_p, c_void_p]
@@ -58,7 +59,7 @@ td_console_add_contract.argtypes = [c_void_p, c_char_p, c_char_p,c_int]
 
 td_console_place_limit_order = c_mod.td_console_place_limit_order
 td_console_place_limit_order.restype = None
-td_console_place_limit_order.argtypes = [c_void_p, c_char_p, c_double, c_int64, c_int32]
+td_console_place_limit_order.argtypes = [c_void_p, c_char_p, c_int64, c_double, c_int32]
 
 td_console_query_order = c_mod.td_console_query_order
 td_console_query_order.restype = None
@@ -234,6 +235,7 @@ class Strategy(Pricer):
             int(trade_size))
         
 class Tcon(Pricer):
+    """交易控制台。td 为 Td sender（Market）；Ss+Td 时传入 ss/md（signal_server_t 的 Market 包装）。"""
     IOC = 0
     GFD = 1
     OPEN = 0
@@ -245,17 +247,18 @@ class Tcon(Pricer):
     QUERY_ORDER_COMMISS = 2
     QUERY_ORDER_POSITION = 3
 
-    def __init__(self, td, md = None):
-        if md == None:
+    def __init__(self, td, md=None, ss=None):
+        ss_mkt = ss if ss is not None else md
+        if ss_mkt is None:
             if not isinstance(td, Market):
                 raise ArgumentError()
             self._as_parameter_ = new_td_console(td)
         else:
             if not isinstance(td, Market):
                 raise ArgumentError()
-            if not isinstance(md,Market):
+            if not isinstance(ss_mkt, Market):
                 raise ArgumentError()
-            self._as_parameter_ = new_td_console_md(md, td)
+            self._as_parameter_ = new_td_console_md(ss_mkt, td)
 
     NORMAL = 0
     ETF = 1

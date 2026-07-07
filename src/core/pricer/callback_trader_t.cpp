@@ -83,8 +83,7 @@ void callback_trader_t::recv(const msg_t& msg)
             PLOUTUS_UNREACHABLE("callback_trader_t::recv: unexpected msg type {}", msg.type);
     }
 
-    callback_(msg.type, data.c_str(), data.size());
-    PLOUTUS_LOGD("[CALLBACK_TRADER] callback finished");
+    std::invoke(callback_, msg.type, data.c_str(), data.size());
 }
 
 static void _fill_order(
@@ -178,10 +177,10 @@ void callback_trader_t::cancel_order(const std::string& exch_id)
     trader_->send(msg, shared_from_this());
 }
 
-void callback_trader_t::query_order(const std::string& queryStr, const int kind)
+void callback_trader_t::query_order(const std::string& query_str, const int kind)
 {
     query_order_t order;
-    order.set_contract(queryStr);
+    order.set_contract(query_str);
     order.set_kind(query_order_t::type_t(kind));
     msg_t msg = { msg_t::QUE_ORD, &order };
     trader_->send(msg, shared_from_this());

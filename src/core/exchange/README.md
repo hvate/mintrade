@@ -1,0 +1,313 @@
+# 交易所接入层（`src/core/exchange/`）
+
+**Exchange 层**提供行情与交易的 **core 侧实现**：录播回放、仿真撮合、订阅登记表，以及接近 CTP FTDC 语义的 **SPI 模板**。与具体厂商 SDK 解耦——**连柜台**的薄包装在 `src/adapters/<vendor>/` 的 `md_exchange_t` / `td_exchange_t` 中，通常私有继承 `exchange/ftdc/*_imp_t` 并转发 `sender_i::send`。
+
+| 使用场景 | 典型入口 | 本目录类型 |
+|----------|----------|------------|
+| 实盘 / 联调 | `mkt.Md(type=…)`、`mkt.Td(type=…)` | 适配器包装 `ftdc/*_imp_t`（见 [ADAPTERS.md](../../../docs/ADAPTERS.md)） |
+| 录播 / 路径 A | `mkt.MdReplayer([*.new])`、`run_factor_replay.py` | **`md_replayer_t`** |
+| 带因子回测 / bridge | `simulator.TdMarket` / `TdPats` + `RegressionFast` | **`td_sim_i`** 子类 |
+| Ts 拒单压测 | `mkt.TdRander(pass_rate=…)` + `mkt.Ts` | **`td_rander_t`**（非 bridge 撮合） |
+| 手工控制台下单 | C++ `td_console_t::new_console` | **`td_console_t`** |
+
+统一消息模型：`protobuf::msg_t` + `sender_i::send` / `receptor_i::recv`，详见 [SENDER_RECEPTOR.md](../../../docs/SENDER_RECEPTOR.md)。全链路七阶段见 [E2E_PIPELINE.md](../../../docs/E2E_PIPELINE.md)；回测路径 A/B 见 [BACKTEST.md](../../../docs/BACKTEST.md) 与 [bridge/README.md](../bridge/README.md)。
+
+命名空间：`ploutus::exchange`。头文件通过 [`include/ploutus/exchange/`](../../../include/ploutus/exchange/) symlink 发布（`bash scripts/create-include-symlinks.sh`）。
+
+---
+
+## 1. 在整体架构中的位置
+
+Ploutus 把 **Md（行情 sender）** 与 **Td（交易 sender）** 抽象为同一套 `msg_t` 协议。Exchange 层负责「把 tick / 柜台回报变成 `PUB_MKT` / `ORD_STS`」，上层 Signal Server、Trade Server、策略只依赖接口，不依赖 CTP 头文件。
+
+```
+src/adapters/<vendor>/
+    md_exchange_t / td_exchange_t   ← 薄包装，实现 sender_i
+        ↓ 私有继承
+src/core/exchange/ftdc/
+    md_exchange_imp_t / td_exchange_imp_t   ← FTDC SPI 模板（登录、订阅、回调转 protobuf）
+
+src/core/exchange/（本目录，无厂商 SDK）
+    md_replayer_t          ← 离线 Md，替代实盘
+    md_monitor_t           ← 合约 → receptor 登记表
+    td_sim_i + td_market_t / td_pats_t   ← bridge 仿真 Td
+    td_rander_t            ← 即时 synthetic 回报（压测）
+    td_console_t           ← 交互式下单控制台
+```
+
+```mermaid
+flowchart TB
+    subgraph Adapters["src/adapters/（连柜台）"]
+        CtpMd["ctp::md_exchange_t"]
+        CtpTd["ctp::td_exchange_t"]
+    end
+
+    subgraph CoreEx["src/core/exchange/"]
+        FtdcMd["ftdc::md_exchange_imp_t"]
+        FtdcTd["ftdc::td_exchange_imp_t"]
+        Replay["md_replayer_t"]
+        Monitor["md_monitor_t"]
+        SimTd["td_sim_i → td_market_t / td_pats_t"]
+    end
+
+    subgraph Upper["上层服务"]
+        Ss["signal_server_t"]
+        Ts["trade_server_t"]
+        Bridge["bridge + regression_t"]
+    end
+
+    CtpMd --> FtdcMd
+    CtpTd --> FtdcTd
+    FtdcMd --> Monitor
+    Replay --> Monitor
+
+    Monitor -->|"PUB_MKT"| Ss
+    Monitor -->|"PUB_MKT"| Bridge
+    Ss -->|"SUB_MKT"| CtpMd
+    Ss -->|"SUB_MKT"| Replay
+
+    Ts -->|"PLC_ORD / ABT_ORD"| CtpTd
+    Ts -->|"PLC_ORD"| SimTd
+    SimTd -->|"SUB_SYM → PUB_MKT"| Replay
+    CtpTd -->|"ORD_STS"| Ts
+    SimTd -->|"ORD_STS"| Ts
+```
+
+| 对比 | `src/core/exchange/` | `src/adapters/<vendor>/` |
+|------|------------------------|---------------------------|
+| 职责 | 协议无关逻辑、录播、仿真、FTDC 通用 SPI | 绑定厂商 API、编译进 `libctp.a` 等 |
+| 依赖 | 仅 core + protobuf | 厂商 SDK 头文件 / `.so` |
+| Python | `MdReplayer`、`TdMarket`、`TdPats`、`TdRander` | `mkt.Md`、`mkt.Td`（type 0 起，见 ADAPTERS） |
+| 构建 | 编入 **`ploutus_core`** | 可选 `PLOUTUS_BUILD_*`，链入 `libc_mod.so` |
+
+适配器能力矩阵与 Python `type` 编号见 [ADAPTERS.md](../../../docs/ADAPTERS.md)（**勿在本文件重复厂商表**）。
+
+---
+
+## 2. 目录与文件
+
+```
+src/core/exchange/
+├── md_replayer_t.*       # 录播 Md：SUB_MKT → PUB_MKT
+├── md_monitor_t.*        # 合约订阅登记表（instr → receptors）
+├── td_sim_i.*            # 仿真 Td 抽象：SUB_SYM、统计、process_orders 钩子
+├── td_market_t.*         # 即时全成 + slippage（回测默认）
+├── td_pats_t.*           # PATS 风格撮合（细粒度排队模型）
+├── td_rander_t.*         # 随机拒单/撤单装饰（Ts 压测）
+├── td_console_t.*        # 控制台手工下单（order_handler / losswin）
+└── ftdc/
+    ├── md_exchange_imp_t.h   # FTDC 行情 SPI 模板（header-only）
+    └── td_exchange_imp_t.h   # FTDC 交易 SPI 模板（header-only）
+```
+
+| 录播格式 | 使用方 | 说明 |
+|----------|--------|------|
+| **4 字节小端长度 + `market_data_t` protobuf** | `md_replayer_t`、`MdReplayer` | 与 `TickDumper` / CI 小样一致；见 [CI_REPLAY.md](../../../docs/CI_REPLAY.md) |
+| 同上，多文件按序 | `md_replayer_t(files[])` | `file_index_` 递增切换；`run(steps)` 驱动 |
+
+---
+
+## 3. 核心类型
+
+| 类 | 继承 / 形态 | 职责 |
+|----|-------------|------|
+| `md_monitor_t` | 独立类 | 维护 `instr → vector<receptor_i>`；`register_receptor` / `unregister_receptor`；退订时输出 `unused_contracts` 供上层 `UNS_SYM` |
+| `md_replayer_t` | `public sender_i`, `private md_monitor_t` | 读 `*.new` 按序 `PUB_MKT`；`send(SUB_MKT/UNS_MKT)` 入队，`run()` 批量 ACK 并回放 |
+| `td_sim_i` | `sender_i` + `receptor_i` | 仿真柜台基类：`subscribe` 向 Md 发 **`SUB_SYM`**；子类实现 `send(PLC_ORD)`、`recv(PUB_MKT)`、`process_orders()`；汇总拒单/成交统计 |
+| `td_market_t` | `public td_sim_i` | tick 末 **process_orders** 即时全成；成交价 = 限价 ± **slippage（tick）**；不读 bid/ask、不区分 IOC/GFD；回报 NEW → ACCEPT → FILLED |
+| `td_pats_t` | `public td_sim_i` | PATS 语义：原生 `signal::market_data_t` 缓存、本地 `local_id` 分配；适合替换 `td_market_t` 做更细撮合实验 |
+| `td_rander_t` | `public sender_i` | 收到 `PLC_ORD` 后**立即**合成 `ORD_STS` 链（NEW → ACCEPT → FILLED 或 REJECT/CANCEL）；`pass_` 控制放行概率；**不**读行情、**不**用于 bridge 回测 |
+| `td_console_t` | `public receptor_i` | 交互式下单：直连 Td 或 Ss+Td；封装 `order_handler_t` / `losswin_handler_t`、平仓/换仓流程 |
+| `ftdc::md_exchange_imp_t<…>` | SPI + 线程池 + `md_monitor_t` | CTP 风格 Md：登录、`SubscribeMarketData`、深度回调 → `market_data_t` → `PUB_MKT` |
+| `ftdc::td_exchange_imp_t<…>` | SPI | CTP 风格 Td：`PLC_ORD` → `ReqOrderInsert`；`OnRtnOrder/Trade` → `ORD_STS`；查询 → `QUE_ORD` 各类 `*_STS` |
+
+### 3.1 仿真 Td 选型（`td_sim_i` 子类）
+
+| | `td_market_t` | `td_pats_t` | `td_rander_t` |
+|--|---------------|-------------|---------------|
+| 行情依赖 | 是（`SUB_SYM` + 每 tick `process_orders`） | 是 | 否 |
+| 撮合模型 | tick 末即时全成 + slippage | PATS 排队/成交 | 即时 synthetic 回报 |
+| bridge 回测 | **推荐默认**（`TdMarket(slippage)`） | 可选（`demo_bridge_marketdata`） | **勿用**（见 BACKTEST 说明） |
+| Python | `simulator.TdMarket(md, slippage)` | `simulator.TdPats(md)` | `mkt.TdRander(seed, pass_rate)` |
+
+`td_rander_t` 用于 **Trade Server + 策略** 联调时模拟拒单/撤单路径；`mkt.Ts` 构造时对 `TdRander` **跳过** `init_query`（无真实持仓查询）。
+
+---
+
+## 4. 消息与事件流
+
+类型码分区见 [`protobuf/msg_t.h`](../protobuf/msg_t.h) 与 [PROTOBUF.md](../../../docs/PROTOBUF.md)。本目录直接涉及 **Md 区间 `0x000x`** 与 **Td 区间 `0x100x`**。
+
+### 4.1 行情：`SUB_MKT` → `PUB_MKT`
+
+**实盘 / FTDC 模板**（`md_exchange_imp_t`）：
+
+```mermaid
+sequenceDiagram
+    participant Client as Ss / 策略 / Dumper
+    participant Md as md_exchange_imp_t
+    participant CTP as 厂商 Md API
+
+    Client->>Md: send(SUB_MKT, receptor)
+    Md->>CTP: SubscribeMarketData
+    CTP-->>Md: OnRspSubMarketData
+    Md->>Client: recv(ACK_MKT)
+    Md->>Md: register_receptor(instr, receptor)
+    CTP-->>Md: OnRtnDepthMarketData
+    Md->>Md: 转换 market_data_t（线程池）
+    Md->>Client: recv(PUB_MKT)
+```
+
+**录播**（`md_replayer_t`）：无柜台 SPI；`send(SUB_MKT)` 入队，`run()` 内 `process_subs()` 直接 `ACK_MKT` + 注册，再读文件 emit `PUB_MKT`。与实盘对上层 **接口一致**，故路径 A 仅替换 Md 来源即可（[BACKTEST.md §路径 A](../../../docs/BACKTEST.md)）。
+
+要点：
+
+- `md_monitor_t` 被 **`md_replayer_t`**、**`ftdc::md_exchange_imp_t`**、bridge 内 `ss_t` 复用，保证「同一合约多 receptor fan-out」语义一致。
+- Signal Server 向 Md 发 **`SUB_MKT`**；策略本地行情缓存走 Ss 的 **`SUB_SYM`**（`is_local=true`），不直连 Md——见 [SENDER_RECEPTOR.md §本地 vs 远程](../../../docs/SENDER_RECEPTOR.md#本地-vs-远程订阅)。
+
+### 4.2 交易：`PLC_ORD` → `ORD_STS`
+
+**实盘 / FTDC 模板**（`td_exchange_imp_t`）：
+
+```mermaid
+sequenceDiagram
+    participant Ts as trade_server_t
+    participant Td as td_exchange_imp_t
+    participant CTP as 厂商 Td API
+
+    Ts->>Td: send(PLC_ORD, Ts as receptor)
+    Td->>Ts: recv(ORD_STS NEW)
+    Td->>CTP: ReqOrderInsert
+    CTP-->>Td: OnRspOrderInsert / OnRtnOrder / OnRtnTrade
+    Td->>Ts: recv(ORD_STS ACCEPT / PARTIAL / FILLED / REJECT …)
+    Ts->>Ts: local_id 映射、风控链
+    Ts-->>Strat: recv(ORD_STS)
+```
+
+**仿真 Td**（`td_market_t` / bridge 链路）：
+
+```mermaid
+sequenceDiagram
+    participant Strat as regression_t
+    participant Ts as trade_server_t
+    participant Td as td_sim_i
+    participant Md as md_replayer / bridge ss_t
+
+    Strat->>Td: subscribe(contract) via SUB_SYM
+    Md->>Td: recv(PUB_MKT)
+    Strat->>Ts: PLC_ORD
+    Ts->>Td: send(PLC_ORD)
+    Td->>Ts: recv(ORD_STS NEW / ACCEPT)
+    Note over Td: 每 tick 末 process_orders() 即时 FILLED
+    Td->>Ts: recv(ORD_STS FILLED)
+    Ts->>Strat: recv(ORD_STS)
+```
+
+bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，与实盘「tick 驱动撮合」时序对齐；详见 [bridge/README.md §4.1](../bridge/README.md#41-regression_fast_t典型批量回测)。
+
+### 4.3 相关 `msg_t` 速查（本目录）
+
+| 类型码 | 名称 | 方向 | 说明 |
+|--------|------|------|------|
+| `0x0000` | `SUB_MKT` | → Md | 订阅合约；payload `subscription_t` |
+| `0x0001` | `ACK_MKT` | Md → | 订阅结果 |
+| `0x0002` | `PUB_MKT` | Md → | tick；`market_data_t` |
+| `0x2002` | `SUB_SYM` | td_sim → Md/Ss | 仿真 Td 订行情（`is_local=true`） |
+| `0x1000` | `PLC_ORD` | Ts → Td | 下单 |
+| `0x1001` | `ABT_ORD` | Ts → Td | 撤单 |
+| `0x1003` | `ORD_STS` | Td → Ts | 回报；`order_result_t` |
+
+---
+
+## 5. FTDC 模板（`exchange/ftdc/`）
+
+`md_exchange_imp_t` 与 `td_exchange_imp_t` 均为 **header-only 类模板**，通过模板参数绑定各券商的：
+
+- `md_api_t` / `td_api_t`（`CreateFtdcMdApi` / `CreateFtdcTraderApi`）
+- SPI 接口与 `*_field_t` 结构体
+- 可选 `md_data_converter_t`（L1 / L5 / 扩展字段）
+
+适配器典型写法（以 CTP 为例）：定义 `exchange_imp_t` 为 `md_exchange_imp_t<…>` 的私有子类，实现 `md_exchange_t::send` 转发至 `imp_.send`；Td 侧额外实现 `do_proto2td_order`、`do_td2proto_result` 等虚函数。完整列表见各 `src/adapters/*/md_exchange_t.cpp`。
+
+| 模板 | 关键行为 |
+|------|----------|
+| `md_exchange_imp_t` | 连接 front、登录、批量订阅线程、`OnRtnDepthMarketData` → 线程池 → `PUB_MKT`；内置 `md_monitor_t` |
+| `td_exchange_imp_t` | 登录、`PLC_ORD`/`ABT_ORD`/`QUE_ORD` 映射 CTP API；`report_handle_t` 合并 PLACE/TRADE/ORDER/ACTION；`ord2receptor_` 路由 `ORD_STS` |
+
+非 FTDC 厂商（如部分 L2 适配器）可**不**使用本模板，自行实现 `sender_i` 并填充 `market_data_t`（仍建议复用 `md_monitor_t` 若需多订阅者 fan-out）。
+
+---
+
+## 6. Python 与 C++ 入口
+
+| Python | C++ | 说明 |
+|--------|-----|------|
+| `mkt.Md(..., type=mkt.Md.CTP)` | `ctp::md_exchange_t` | 柜台 Md；type 见 ADAPTERS |
+| `mkt.Td(..., type=mkt.Td.CTP)` | `ctp::td_exchange_t` | 柜台 Td |
+| `simulator.MdReplayer([paths])` | `md_replayer_t` | `.run(steps)` 推进回放 |
+| `simulator.TdMarket(md, slippage)` | `td_market_t` | bridge 默认仿真 Td |
+| `simulator.TdPats(md)` | `td_pats_t` | PATS 仿真 |
+| `mkt.TdRander(seed, pass_rate)` | `td_rander_t` | Ts 压测 |
+
+组装示例（与 [pricer/README.md](../pricer/README.md) 一致）：
+
+```python
+# 实盘
+md = mkt.Md(ip=..., broker=..., user=..., password=..., type=mkt.Md.CTP)
+td = mkt.Td(ip=..., broker=..., user=..., password=..., type=mkt.Td.CTP)
+ss = mkt.Ss(md, multithread=False)
+ts = mkt.Ts(td)
+
+# 录播路径 A
+md = mkt.MdReplayer(["/path/to/day.new"])
+ss = mkt.Ss(md, multithread=False)
+td = simulator.TdMarket(md, slippage=-2)
+ts = mkt.Ts(td)
+```
+
+ctypes 绑定：`src/python/mkt.cpp`（Md/Td 工厂）、`src/python/simulator.cpp`（录播与仿真 Td）。
+
+---
+
+## 7. 构建
+
+本目录 `.cpp` 均编入 **`ploutus_core`**（[`src/core/CMakeLists.txt`](../CMakeLists.txt)）：
+
+```
+exchange/md_monitor_t.cpp
+exchange/md_replayer_t.cpp
+exchange/td_sim_i.cpp
+exchange/td_market_t.cpp
+exchange/td_pats_t.cpp
+exchange/td_rander_t.cpp
+exchange/td_console_t.cpp
+```
+
+`ftdc/*.h` 为模板头文件，随适配器 TU 实例化；**不**单独编目标。
+
+---
+
+## 8. 相关文档
+
+| 资源 | 说明 |
+|------|------|
+| [ADAPTERS.md](../../../docs/ADAPTERS.md) | **适配器能力矩阵权威**、Python `mkt.Md`/`mkt.Td` type |
+| [SENDER_RECEPTOR.md](../../../docs/SENDER_RECEPTOR.md) | `sender_i`/`receptor_i`、本地订阅、`MdReplayer` 角色 |
+| [E2E_PIPELINE.md](../../../docs/E2E_PIPELINE.md) | 七阶段全链路；阶段 1 Md、阶段 5 下单 |
+| [BACKTEST.md](../../../docs/BACKTEST.md) | 路径 A/B、`MdReplayer` vs bridge、`td_sim_i` 选型 |
+| [bridge/README.md](../bridge/README.md) | `td_sim_i` 在回测中的 `process_orders` 时序 |
+| [signal/README.md](../signal/README.md) | Ss 向 Md 发 `SUB_MKT` |
+| [TRADE_SERVER.md](../../../docs/TRADE_SERVER.md) | Ts 转发 `PLC_ORD`、映射 `ORD_STS` |
+| [CI_REPLAY.md](../../../docs/CI_REPLAY.md) | 录播小样与 `MdReplayer` 冒烟 |
+| [MODULES.md](../../../docs/MODULES.md) | `exchange/` 术语与 Md/Td 缩写 |
+| [src/core/README.md](../README.md) | ploutus 核心总览 |
+
+```bash
+# 录播 + C++ demo（含 md_replayer / td_market）
+bash scripts/build-replay.sh
+cmake --build build --target demo_historical_tick_replay demo_bridge_marketdata -j
+
+# exchange 层单测（md_replayer / td_rander / td_pats / td_console）
+cmake --build build --target ut -j$(nproc)
+./build/ploutus/ut "[exchange]"
+```

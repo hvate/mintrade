@@ -58,9 +58,7 @@ void cond_trader_t::do_parse_mode(const std::string& mode)
 
 bool cond_trader_t::do_parse_trade_price(const std::string& trade_price)
 {
-    assert(trade_price.size());
     mode_ |= LIMIT_BIT;
-
     switch (toupper(trade_price[0]))
     {
         case 'U':
@@ -154,7 +152,6 @@ cond_trader_t::cond_trader_t(std::shared_ptr<ploutus::i::sender_i> trader, const
     csv_t csv(trade_file);
     while (const auto row = csv.next_row())
     {
-        assert(row.col_num() >= 3);
         if (row.col_num() < 3 || row.as_string(0) != instr)
         {
             continue;

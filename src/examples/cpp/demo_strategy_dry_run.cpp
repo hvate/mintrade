@@ -11,25 +11,25 @@
 
 #include "demo_common.hpp"
 
-#include <ploutus/exchange/md_replayer_t.h>
-#include <ploutus/pricer/strategy/regression_t.h>
-#include <ploutus/signal/signal_server_t.h>
+#include <protobuf/order_t.pb.h>
 #include <ploutus/time/calendar_time_t.h>
 #include <ploutus/trade/trade_server_t.h>
+#include <ploutus/exchange/md_replayer_t.h>
+#include <ploutus/signal/signal_server_t.h>
+#include <ploutus/pricer/strategy/regression_t.h>
 
-#include <protobuf/order_t.pb.h>
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::exchange::md_replayer_t;
-using ploutus::i::receptor_i;
 using ploutus::i::sender_i;
-using ploutus::pricer::strategy::regression_t;
+using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
-using ploutus::protobuf::order_result_t;
+using ploutus::trade::trade_server_t;
+using ploutus::exchange::md_replayer_t;
 using ploutus::protobuf::place_order_t;
 using ploutus::signal::signal_server_t;
-using ploutus::trade::trade_server_t;
+using ploutus::protobuf::order_result_t;
+using ploutus::pricer::strategy::regression_t;
 
 namespace
 {

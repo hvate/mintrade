@@ -148,18 +148,9 @@ src/core/
 
 ### `exchange/`
 
-行情与交易**交换层**（与具体柜台解耦的 core 逻辑）：
+行情与交易**交换层**（与具体柜台解耦的 core 逻辑）：录播 `md_replayer_t`、仿真 `td_sim_i`、FTDC SPI 模板 `ftdc/*_imp_t`。**连柜台**的 `md_exchange_t` / `td_exchange_t` 在 `src/adapters/<vendor>/`，通常私有继承 FTDC 模板并转发 `sender_i::send`。
 
-| 组件 | 说明 |
-|------|------|
-| `md_replayer_t` | 从录播文件按时间推送 `PUB_MKT`；实现 `sender_i` |
-| `md_monitor_t` | 行情监控辅助 |
-| `td_rander_t` | 按配置选择真实 TD 或仿真 TD |
-| `td_market_t` / `td_console_t` / `td_pats_t` | 各类交易通道封装 |
-| `td_sim_i` | 仿真交易接口；bridge 回测依赖 |
-| `exchange/ftdc/` | `md_exchange_imp_t` / `td_exchange_imp_t` — 接近 CTP FTDC 语义的通用实现，**具体连柜台**在 `src/adapters/<vendor>/` |
-
-适配器中的 `md_exchange_t` / `td_exchange_t` 继承或包装上述模式，把厂商回调转成 `msg_t` 推入 receptor 链。
+架构、`SUB_MKT`/`PUB_MKT`/`PLC_ORD`/`ORD_STS` 流、仿真 Td 选型与 Python 入口见 **[exchange/README.md](exchange/README.md)**；适配器能力矩阵见 [ADAPTERS.md](../../docs/ADAPTERS.md)（勿重复厂商表）。
 
 ### `signal/`
 
@@ -185,7 +176,7 @@ Python 侧：`mkt.Ss(md)` 封装对应 C++ 对象。
 |------|------|
 | `trade_server_t` | 同时实现 `sender_i` 与 `receptor_i`；单测 [`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp)（**23** 例） |
 | `strategy_manager_t` | 策略 receptor 路由；GFD/IOC **含 PARTIAL** 中间态均 `post_on_result` 转发 |
-| `order_manage_t` / `position_manage_t` | 订单表、持仓；`check_price_limit` + `EXCEED_PRICE_LIMIT`（`symbol_list.conf`） |
+| `order_manager_t` / `position_manager_t` | 订单表、持仓；`check_price_limit` + `EXCEED_PRICE_LIMIT`（`symbol_list.conf`） |
 | `self_trade_checker_t` | 自成交检查（拒单 `REJECT`+`done`） |
 | `self_trader_t` | 自成交压测：**本地 waiting 不经 Ts 风控**；转发 Ts 后走完整链（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §self_trader_t） |
 
@@ -314,7 +305,7 @@ sequenceDiagram
     rect rgb(255,251,235)
         Note right of Strat: 上行：策略 → 柜台
         Strat->>+Ts: send(PLC_ORD, receptor)
-        Ts->>Ts: order_manage / risk
+        Ts->>Ts: order_manager / risk
         Ts->>+Td: send(PLC_ORD, Ts as receptor)
         Td-->>-Ts: recv(ORD_STS)
         Ts-->>-Strat: recv(ORD_STS)

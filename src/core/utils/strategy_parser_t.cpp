@@ -17,15 +17,8 @@ static const conf_t::json_t& _get_strategy_json(const std::string& strategy)
 
 std::vector<std::string> strategy_parser_t::get_all_strategy()
 {
-    std::vector<std::string> result;
     auto root = conf_t::json_t(conf_t::get("strategy"));
-
-    auto members = root.getMemberNames();
-    for (auto it : members)
-    {
-        result.push_back(it);
-    }
-    return result;
+    return root.getMemberNames();
 }
 
 bool strategy_parser_t::has_param(const std::string& strategy, const std::string& param)
@@ -133,11 +126,11 @@ std::vector<int64_t> strategy_parser_t::get_int_vec_param(const std::string& str
     std::vector<int64_t> result;
     if (_get_strategy_json(strategy).isMember(param))
     {
-        auto & json = _get_strategy_json(strategy)[param];
-        for (auto iter : json)
-        {
-            result.push_back(iter.asInt());
-        }
+        auto& json = _get_strategy_json(strategy)[param];
+        result.reserve(result.size() + json.size());
+        std::transform(json.begin(), json.end(), std::back_inserter(result), 
+            [](const auto& val) { return val.asInt(); });
+
         return result;
     }
 
@@ -150,10 +143,10 @@ std::vector<int64_t> strategy_parser_t::get_int_vec_param(const std::string& str
         if (_get_strategy_json(it).isMember(param))
         {
             auto& json = _get_strategy_json(it)[param];
-            for (auto iter : json)
-            {
-                result.push_back(iter.asInt());
-            }
+            result.reserve(result.size() + json.size());
+            std::transform(json.begin(), json.end(), std::back_inserter(result), 
+                [](const auto& val) { return val.asInt(); });
+
             return result;
         }
     }
@@ -166,10 +159,10 @@ std::vector<double> strategy_parser_t::get_double_vec_param(const std::string& s
     if (_get_strategy_json(strategy).isMember(param))
     {
         auto & json = _get_strategy_json(strategy)[param];
-        for (auto iter : json)
-        {
-            result.push_back(iter.asDouble());
-        }
+        result.reserve(result.size() + json.size());
+        std::transform(json.begin(), json.end(), std::back_inserter(result),
+            [](const auto& val) { return val.asDouble(); });
+
         return result;
     }
 
@@ -182,10 +175,10 @@ std::vector<double> strategy_parser_t::get_double_vec_param(const std::string& s
         if (_get_strategy_json(it).isMember(param))
         {
             auto& json = _get_strategy_json(it)[param];
-            for (auto iter : json)
-            {
-                result.push_back(iter.asDouble());
-            }
+            result.reserve(result.size() + json.size());
+            std::transform(json.begin(), json.end(), std::back_inserter(result), 
+                [](const auto& val) { return val.asDouble(); });
+
             return result;
         }
     }
@@ -197,11 +190,11 @@ std::vector<std::string> strategy_parser_t::get_str_vec_param(const std::string&
     std::vector<std::string> result;
     if (_get_strategy_json(strategy).isMember(param))
     {
-        auto & json = _get_strategy_json(strategy)[param];
-        for (auto iter : json)
-        {
-            result.push_back(iter.asString());
-        }
+        auto& json = _get_strategy_json(strategy)[param];
+        result.reserve(result.size() + json.size());
+        std::transform(json.begin(), json.end(), std::back_inserter(result),
+            [](const auto& val) { return val.asString(); });
+
         return result;
     }
 
@@ -214,10 +207,10 @@ std::vector<std::string> strategy_parser_t::get_str_vec_param(const std::string&
         if (_get_strategy_json(it).isMember(param))
         {
             auto& json = _get_strategy_json(it)[param];
-            for (auto iter : json)
-            {
-                result.push_back(iter.asString());
-            }
+            result.reserve(result.size() + json.size());
+            std::transform(json.begin(), json.end(), std::back_inserter(result),
+                [](const auto& val) { return val.asString(); });
+
             return result;
         }
     }

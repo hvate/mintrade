@@ -56,7 +56,7 @@ namespace ploutus
 
                 void cancel_order(uint64_t local_id);
                 void cancel_order(const std::string& exch_id);
-                void query_order(const std::string& queryStr, const int kind);
+                void query_order(const std::string& query_str, const int kind);
 
             private:
                 std::shared_timed_mutex mutex_;

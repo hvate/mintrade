@@ -167,7 +167,7 @@ void model_dumper_t::update_signals(const std::string& model)
     std::string updated_signals = "";
 
     uint64_t last = 0L;
-    ploutus::signal::signal_t * signal;
+    ploutus::signal::signal_t* signal;
     std::map<std::string, double> coeff = coeffmap_[model];
     ploutus::signal::market_data_t * md = mds_[model];
 

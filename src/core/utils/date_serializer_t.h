@@ -20,11 +20,8 @@ namespace ploutus
         class date_serializer_t : public i::serializer_i
         {
             public:
-                date_serializer_t(const boost::filesystem::path& dir, const std::string& tag = "tick");
-                std::string get_date() const
-                {
-                    return cur_date_;
-                }
+                explicit date_serializer_t(const boost::filesystem::path& dir, const std::string& tag = "tick");
+                std::string get_date() const { return cur_date_; }
 
             private:
                 virtual void do_prepare() final;

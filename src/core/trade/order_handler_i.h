@@ -4,7 +4,7 @@
  *
  * order_handler_i — Trade Server 装饰器链基类：place_order/on_result 模板方法 + pre/post 钩子。
  *
- * 各风控模块（order_manage、position_manage、self_trade_checker、strategy_manager）继承并串联。
+ * 各风控模块（order_manager、position_manager、self_trade_checker、strategy_manager）继承并串联。
  */
 #ifndef __PLOUTUS_OMS_ORDER_HANDLER_I__
 #define __PLOUTUS_OMS_ORDER_HANDLER_I__

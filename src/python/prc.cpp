@@ -141,6 +141,7 @@ extern "C"
         return trader;
     }
 
+    /** 仅 Td 模式：td 为 trade sender（sender_i）。 */
     C_MOD_API void * new_td_console(void * td)
     {
         assert(td);
@@ -150,6 +151,7 @@ extern "C"
         return td_con;
     }
 
+    /** Ss+Td 模式：ss 为 signal_server_t，td 为 trade sender。 */
     C_MOD_API void * new_td_console_md(void * ss, void * td)
     {
         assert(td);
@@ -161,11 +163,11 @@ extern "C"
         return td_con;
     }
 
-    C_MOD_API void td_console_place_limit_order(void * con, const char * instr, double price, uint64_t volume, int32_t time_condition)
+    C_MOD_API void td_console_place_limit_order(void * con, const char * instr, uint64_t volume, double price, int32_t time_condition)
     {
         assert(con);
         auto td_con = std::dynamic_pointer_cast<td_console_t>(*(static_cast<std::shared_ptr<receptor_i> *>(con)));
-        td_con->place_limit_order(instr, price, volume, time_condition);
+        td_con->place_limit_order(instr, volume, price, time_condition);
     }
 
     C_MOD_API void td_console_flat_order(void * con)

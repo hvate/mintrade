@@ -32,7 +32,7 @@ static int64_t _get_target_qty(double px_enter, double capital, double multiplie
     {
         size = std::abs(fund_bias) == 1 ? size * 1.2 : size * 1.5;
     }
-    else if ((fund_bias < 0 && !is_long)|| (fund_bias > 0 && is_long))
+    else if ((fund_bias < 0 && !is_long) || (fund_bias > 0 && is_long))
     {
         size = std::abs(fund_bias) == 1 ? size * 0.8 : size * 0.5;
     }

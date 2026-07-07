@@ -28,7 +28,7 @@ namespace ploutus
                  *
                  * @param receptor 批结束或直通时的下游（常为 cacher_t）
                 */
-                merger_t(const std::shared_ptr<i::receptor_i>& receptor);
+                explicit merger_t(const std::shared_ptr<i::receptor_i>& receptor);
                 ~merger_t(void);
                 merger_t(const merger_t&) = delete;
                 merger_t& operator = (const merger_t&) = delete;

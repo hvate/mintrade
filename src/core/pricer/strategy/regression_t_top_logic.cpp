@@ -156,7 +156,6 @@ void regression_t::top_sum_logic()
     double px_etime = (bid + ask)/2;
     int64_t bid_qty = md_->bid[0].volume;
     int64_t ask_qty = md_->ask[0].volume;
-    uint64_t md_time = md_->timestamps.exchange;
 
     int64_t stdsum_signal = get_stdsum_signal(sample_signals_, param.take, param.pos_signal, param.neg_signal, LOG_);
     int64_t target_qty = 0;
@@ -190,7 +189,6 @@ void regression_t::top_std_logic()
     double px_etime = (bid + ask)/2;
     int64_t bid_qty = md_->bid[0].volume;
     int64_t ask_qty = md_->ask[0].volume;
-    uint64_t md_time = md_->timestamps.exchange;
     bool up_trend = (!param.px_move || px_etime > param.px_stime);
     bool down_trend = (!param.px_move || px_etime < param.px_stime);
     
@@ -226,7 +224,6 @@ void regression_t::top_open_logic()
     double px_etime = (bid + ask)/2;
     int64_t bid_qty = md_->bid[0].volume;
     int64_t ask_qty = md_->ask[0].volume;
-    uint64_t md_time = md_->timestamps.exchange;
     bool up_trend = (!param.px_move || px_etime > param.px_stime);
     bool down_trend = (!param.px_move || px_etime < param.px_stime);
         

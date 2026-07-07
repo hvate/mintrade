@@ -182,7 +182,6 @@ namespace ploutus
             {
                 top_pos = NAN;
                 top_neg = NAN;
-                double signal_value = 0.0;
                 get_top_sample_std(samples, 5, top_pos, top_neg, tag);
                 if (top_pos == 0 || top_neg == 0)
                 {
@@ -216,12 +215,12 @@ namespace ploutus
                     return 0;
                 }
 
-                if (std::abs(top_pos)>std::abs(top_neg) && std::abs(top_pos) > 2)
+                if (std::abs(top_pos) > std::abs(top_neg) && std::abs(top_pos) > 2)
                 {
                     signal_value = std::abs(top_pos)/std::abs(top_neg)-1;
                 }
 
-                if (std::abs(top_neg)>std::abs(top_pos) && std::abs(top_neg) > 2)
+                if (std::abs(top_neg) > std::abs(top_pos) && std::abs(top_neg) > 2)
                 {
                     signal_value = -std::abs(top_neg)/std::abs(top_pos)+1;
                 }

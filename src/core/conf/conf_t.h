@@ -47,7 +47,7 @@ namespace ploutus
 
             private:
                 conf_t();
-                conf_t(const std::wstring& file);
+                explicit conf_t(const std::wstring& file);
                 conf_t(const conf_t&) = delete;
                 conf_t& operator = (const conf_t&) = delete;
                 void merge(conf_t& conf);

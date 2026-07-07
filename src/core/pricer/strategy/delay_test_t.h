@@ -45,11 +45,17 @@ namespace ploutus
                      * @param total_ticks   剩余可发单 tick 次数，减至 0 结束测试
                      * @param up_down_tick  相对 last 偏离 tick 数；正→卖 IOC，负→买 IOC
                     */
-                    delay_test_t(std::shared_ptr<i::sender_i> trade_server, std::shared_ptr<i::sender_i> signal_server, std::string symbol, int delay, int interval, int total_ticks, int up_down_tick);
+                    delay_test_t(
+                        std::shared_ptr<i::sender_i> trade_server, 
+                        std::shared_ptr<i::sender_i> signal_server, 
+                        const std::string& symbol, int delay, int interval, int total_ticks, int up_down_tick);
 
                 public:
                     /** 工厂：构造后需调用 subscribe_symbol 启动。 */
-                    static std::shared_ptr<delay_test_t> new_delay_tester(std::shared_ptr<ploutus::i::sender_i> trade_server, std::shared_ptr<ploutus::i::sender_i> signal_server, std::string symbol, int delay, int interval, int total_ticks, int up_down_tick);
+                    static std::shared_ptr<delay_test_t> new_delay_tester(
+                        std::shared_ptr<ploutus::i::sender_i> trade_server, 
+                        std::shared_ptr<ploutus::i::sender_i> signal_server, 
+                        const std::string& symbol, int delay, int interval, int total_ticks, int up_down_tick);
 
                     ~delay_test_t(void);
                     delay_test_t(const delay_test_t&) = delete;

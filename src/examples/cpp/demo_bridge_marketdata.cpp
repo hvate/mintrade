@@ -9,13 +9,13 @@
 
 #include "demo_common.hpp"
 
-#include <ploutus/bridge/bridge_marketdata_t.h>
 #include <ploutus/exchange/td_pats_t.h>
+#include <ploutus/bridge/bridge_marketdata_t.h>
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::bridge::bridge_marketdata_t;
 using ploutus::exchange::td_pats_t;
+using ploutus::bridge::bridge_marketdata_t;
 
 int main(int argc, char ** argv)
 {

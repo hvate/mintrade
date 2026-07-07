@@ -47,8 +47,8 @@ order_handler_t::order_handler_t(
       tag_("[order_handler " + strat_name + "]"),
       contract_(contract),
       strat_name_(strat_name),
-      trade_server_(trade_server),
       signal_server_(signal_server),
+      trade_server_(trade_server),
       position_monitor_(position_monitor),
       market_data_(nullptr),
       order_number_(0L),
@@ -64,7 +64,7 @@ order_handler_t::order_handler_t(const std::string& strategy_name, std::shared_p
     : order_handler_t(symbol_parser_t::get_contract(strategy_parser_t::get_string_param(strategy_name, "trade_symbol")),        
       strategy_name,
       symbol_parser_t::get_ticksize(strategy_parser_t::get_string_param(strategy_name, "trade_symbol")),
-      std::shared_ptr<position_monitor_t>(new position_monitor_t(symbol_parser_t::get_contract(strategy_parser_t::get_string_param(strategy_name, "trade_symbol")))), trade_server, signal_server)
+      std::make_shared<position_monitor_t>(symbol_parser_t::get_contract(strategy_parser_t::get_string_param(strategy_name, "trade_symbol"))), trade_server, signal_server)
 {
 }
 
@@ -79,8 +79,14 @@ void order_handler_t::subscribe()
     subscription_t sub_mkt;
     sub_mkt.set_name(symbol);
     sub_mkt.set_is_local(true);
-    msg_t mkt_msg = {msg_t::SUB_SYM, &sub_mkt};
-    signal_server_.lock()->send(mkt_msg, shared_from_this());
+    msg_t mkt_msg = { msg_t::SUB_SYM, &sub_mkt };
+    auto ss = signal_server_.lock();
+    if (!ss)
+    {
+        PLOUTUS_LOGE("signal_server expired");
+        return;
+    }
+    ss->send(mkt_msg, shared_from_this());
 }
 
 /** losswin 模式：行情订阅挂在 losswin_handler 上，ORD_STS 仍先经 order_handler 再 chain。 */
@@ -90,22 +96,43 @@ void order_handler_t::subscribe_from_losswin(std::shared_ptr<i::receptor_i> rece
     subscription_t sub_mkt;
     sub_mkt.set_name(symbol);
     sub_mkt.set_is_local(true);
-    msg_t mkt_msg = {msg_t::SUB_SYM, &sub_mkt};
-    signal_server_.lock()->send(mkt_msg, receptor);
+
+    msg_t mkt_msg = { msg_t::SUB_SYM, &sub_mkt };
+
+    auto ss = signal_server_.lock();
+    if (!ss)
+    {
+        PLOUTUS_LOGE("signal_server expired");
+        return;
+    }
+    ss->send(mkt_msg, receptor);
 }
 
 void order_handler_t::unsubscribe()
 {
     unsubscription_t uns;
-    msg_t msg = {msg_t::UNS_SYM, &uns};
-    signal_server_.lock()->send(msg, shared_from_this());
+    msg_t msg = { msg_t::UNS_SYM, &uns };
+
+    auto ss = signal_server_.lock();
+    if (!ss)
+    {
+        PLOUTUS_LOGE("signal_server expired");
+        return;
+    }
+    ss->send(msg, shared_from_this());
 }
 
 void order_handler_t::unsubscribe_from_losswin(std::shared_ptr<i::receptor_i> receptor)
 {
     unsubscription_t uns;
-    msg_t msg = {msg_t::UNS_SYM, &uns};
-    signal_server_.lock()->send(msg, receptor);
+    msg_t msg = { msg_t::UNS_SYM, &uns };
+    auto ss = signal_server_.lock();
+    if (!ss)
+    {
+        PLOUTUS_LOGE("signal_server expired");
+        return;
+    }
+    ss->send(msg, receptor);
 }
 
 void order_handler_t::set_chain(std::shared_ptr<receptor_i> receptor, bool only_chain_traded)
@@ -159,6 +186,11 @@ void order_handler_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::PUB_MKT)
     {
+        if (!market_data_)
+        {
+            PLOUTUS_LOGE("market data not ready");
+            return;
+        }
         position_monitor_->on_price_updated(get_mid_px(market_data_));
         position_monitor_->log(tag_+" [update_trading_status]: ");
         return;
@@ -263,14 +295,12 @@ void order_handler_t::add_order(order_result_t result)
 void order_handler_t::remove_order(uint64_t local_id)
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    if (bid_orders_.find(local_id) != bid_orders_.end())
+    if (auto node = bid_orders_.extract(local_id); !node.empty())
     {
-        bid_orders_.erase(local_id);
         PLOUTUS_LOGI("[remove_order]: remove bid {} remain {}", local_id, bid_orders_.size());
     }
-    else if (ask_orders_.find(local_id) != ask_orders_.end())
+    else if (auto node = ask_orders_.extract(local_id); !node.empty())
     {
-        ask_orders_.erase(local_id);
         PLOUTUS_LOGI("[remove_order]: remove ask {} remain {}", local_id, ask_orders_.size());
     }
     else
@@ -295,22 +325,45 @@ void order_handler_t::cancel_limit_order(uint64_t local_id)
     double price;
     int64_t volume;
     std::string exchange_id;
+    bool already_cancelling = false;
+    {
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        auto it_bid = bid_orders_.find(local_id);
+        if (it_bid != bid_orders_.end())
+        {
+            price  = it_bid->second.price;
+            volume = it_bid->second.volume;
+            exchange_id = it_bid->second.exchange_id;
+            if (it_bid->second.stat == -1)
+            {
+                already_cancelling = true;
+            }
+        }
+        else
+        {
+            auto it_ask = ask_orders_.find(local_id);
+            if (it_ask != ask_orders_.end()) 
+            {
+                exchange_id = it_ask->second.exchange_id;
+                price = it_ask->second.price;
+                volume = it_ask->second.volume;
+                if (it_ask->second.stat == -1) 
+                {
+                    already_cancelling = true;
+                }
+            }
+            else
+            {
+                PLOUTUS_LOGE("[cancel_order]: cannot find local_id {}", local_id);
+                return;
+            }
 
-    if (bid_orders_.find(local_id) != bid_orders_.end())
-    {
-        exchange_id = bid_orders_[local_id].exchange_id;
-        price = bid_orders_[local_id].price;
-        volume = bid_orders_[local_id].volume;
+        }
     }
-    else if (ask_orders_.find(local_id) != ask_orders_.end())
+
+    if (already_cancelling) 
     {
-        exchange_id = ask_orders_[local_id].exchange_id;
-        price = ask_orders_[local_id].price;
-        volume = ask_orders_[local_id].volume;
-    }
-    else
-    {
-        PLOUTUS_LOGE("[cancel_order]: cannot find local_id {}", local_id);
+        PLOUTUS_LOGI("[cancel_order]: local_id {} already cancelling, skip", local_id);
         return;
     }
 
@@ -320,7 +373,7 @@ void order_handler_t::cancel_limit_order(uint64_t local_id)
     cancel_order_t cancel;
     cancel.set_local_id(local_id);
     cancel.set_exchange_id(exchange_id);
-    msg_t msg = {msg_t::ABT_ORD, &cancel};
+    msg_t msg = { msg_t::ABT_ORD, &cancel };
     trade_server_->send(msg, shared_from_this());
 }
 
@@ -369,26 +422,67 @@ void order_handler_t::cancel_all_orders()
 /** 批量撤单：先 stat=-1 标记，再逐笔 cancel_limit_order（可能重入 mutex，recursive_mutex）。 */
 void order_handler_t::cancel_all_bids()
 {
-    std::unique_lock<std::recursive_mutex> lock(mutex_);
-    for (auto& it : bid_orders_)
+    std::vector<uint64_t> ids;
     {
-        it.second.stat = -1;
-        cancel_limit_order(it.first);
+        std::unique_lock lock(mutex_);
+        for (auto& [id, info] : bid_orders_)
+        {
+            ids.push_back(id);
+            info.stat = -1;
+        }
+    }
+
+    for (auto id : ids)
+    {
+        cancel_limit_order(id);
     }
 }
 
 void order_handler_t::cancel_all_asks()
 {
-    std::unique_lock<std::recursive_mutex> lock(mutex_);
-    for (auto& it : ask_orders_)
+    std::vector<uint64_t> ids;
     {
-        it.second.stat = -1;
-        cancel_limit_order(it.first);
+        std::unique_lock lock(mutex_);
+        for (auto& [id, info] : ask_orders_)
+        {
+            ids.push_back(id);
+            info.stat = -1;
+        }
+    }
+
+    for (auto id : ids)
+    {
+        cancel_limit_order(id);
     }
 }
 
 void order_handler_t::cancel_orders(bool is_bid, bool is_greater, double price)
 {
+    std::vector<uint64_t> ids;
+    {
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        auto& orders = (is_bid ? bid_orders_ : ask_orders_);
+        for (auto& it : orders)
+        {
+            bool condition = is_greater ?
+                (std::round(it.second.price / ticksize_) > std::round(price / ticksize_)) :
+                (std::round(it.second.price / ticksize_) < std::round(price / ticksize_));
+
+            if (condition)
+            {
+                it.second.stat = -1;
+                ids.push_back(it.first);
+            }
+
+        }
+
+    }
+
+    for (auto id : ids)
+    {
+        cancel_limit_order(id);
+    }
+    /*
     auto& orders = (is_bid ? bid_orders_ : ask_orders_);
     std::unique_lock<std::recursive_mutex> lock(mutex_);
     for (auto& it : orders)
@@ -399,6 +493,7 @@ void order_handler_t::cancel_orders(bool is_bid, bool is_greater, double price)
             cancel_limit_order(it.first);
         }
     }
+    */
 }
 
 void order_handler_t::cancel_bid_orders(double best_bid)
@@ -511,7 +606,7 @@ void order_handler_t::aggressive_limit_order(uint64_t timestamp, int64_t volume)
  * 发单路径：on_order_placed 预扣理论持仓 → 构造 place_order_t → trade_server_->send(PLC_ORD)。
  * Ts recv 侧分配 local_id（通常纳秒时间戳），NEW/ACCEPT 回报中带同一 id；本类不在发单前知晓 local_id。
  */
-void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond)
+void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond, int32_t logical_id)
 {
     position_monitor_->on_order_placed(volume, price);
     last_order_time_ = timestamp;
@@ -520,10 +615,11 @@ void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, doub
     new_order.set_volume(volume);
     new_order.set_contract(contract_);
     new_order.set_timestamp(timestamp);
+    new_order.set_logical_id(logical_id);
     new_order.set_time_condition(time_cond);
-    new_order.set_market_order(true);
+    new_order.set_market_order(false);
 
-    msg_t msg = {msg_t::PLC_ORD, &new_order};
+    msg_t msg = { msg_t::PLC_ORD, &new_order };
 
     PLOUTUS_LOGI("{} send msg=PLC_ORD orderNum={} contract={} volume={} price={} time_condition={}",
         tag_, order_number_, contract_, volume, price, static_cast<int>(time_cond));

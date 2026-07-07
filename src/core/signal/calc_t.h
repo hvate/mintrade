@@ -28,7 +28,7 @@ namespace ploutus
                  * 按 signal_name 构造 algorithm_* 与 signal_t 模板；
                  * 无 dep 的因子构造即 kDepReady。
                 */
-                calc_t(const std::string& signal_name);
+                explicit calc_t(const std::string& signal_name);
                 ~calc_t(void);
                 calc_t(const calc_t&) = delete;
                 calc_t& operator = (const calc_t&) = delete;

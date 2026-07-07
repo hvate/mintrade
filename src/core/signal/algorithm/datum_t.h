@@ -101,7 +101,7 @@ namespace ploutus
                      *                   ret_t/dv_t/ov_t/do_t/bd_t/rel_t 等写死 1
                      * @param val_func   default_valfunc（AVG 等）或 zero_valfunc（tv_t 仅计数 tick）
                     */
-                    datum_t(uint64_t secs, size_t keep_extra = 0, val_func_t val_func = default_valfunc)
+                    explicit datum_t(uint64_t secs, size_t keep_extra = 0, val_func_t val_func = default_valfunc)
                     : nanos_(time::calendar_time_t::sec2nano(secs)),
                     ready_(nanos_== 0),
                     sum_(0.0),

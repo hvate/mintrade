@@ -22,7 +22,7 @@ namespace ploutus
         {
             public:
                 /** @param input_param 策略配置字符串（含 strategy 名等）。 */
-                regression_t(const std::string& input_param);
+                explicit regression_t(const std::string& input_param);
                 regression_t(const regression_t&) = delete;
                 regression_t& operator = (const regression_t&) = delete;
                 ~regression_t() = default;

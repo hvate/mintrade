@@ -85,9 +85,9 @@ C++ demo 默认 `PLOUTUS_CONFIG_DIR=src/examples/python`；使用 [`config/`](..
 | `conf.add` 名 | 典型文件 | 解析器 | 消费者 |
 |---------------|----------|--------|--------|
 | `signal` | `signals.conf` | `signal_parser_t` | Signal Server（`signal_server_t`） |
-| `symbol` | `symbol_list.conf` | `symbol_parser_t` | Ss、regression、`position_manage_t` |
+| `symbol` | `symbol_list.conf` | `symbol_parser_t` | Ss、regression、`position_manager_t` |
 | `strategy` | `strategy_info.conf` / `strategy.conf` | `strategy_parser_t` | `regression_t::init()`、`prc.Strategy` |
-| `risk` | `risk.conf` | `risk_parser_t` | `position_manage_t`（Trade Server 风控） |
+| `risk` | `risk.conf` | `risk_parser_t` | `position_manager_t`（Trade Server 风控） |
 | `vars` | `all_vars_list.conf` | 通用 `conf_t` | 仅 `test_conf.py` 演示 `conf.dump` |
 
 `conf.merge(name, path)` 可叠加同名校验块；`conf.dump(name, path)` 导出合并结果（见 [`test_conf.py`](../src/examples/python/test_conf.py)）。
@@ -238,9 +238,9 @@ JSON **对象**：顶层 **键 = port 名**（如 `rb`）。解析器：[`symbol
 | `commission` | 是 | 手续费率或固定费（见 `mode`） |
 | `mode` | 是 | `percentage`（费率 × 名义）或 `fixed`（费率 × 成交量） |
 | `symbol` | 否 | 品种代码（**解析器不读**；常与 port 相同，便于人工阅读） |
-| `max_price` / `min_price` | 否 | 涨跌停；缺省 **NaN**；策略设 `has_max_min` 时建议填写；**Trade Server** `position_manage_t::check_price_limit` 在二者均有效时拒单（`EXCEED_PRICE_LIMIT`） |
+| `max_price` / `min_price` | 否 | 涨跌停；缺省 **NaN**；策略设 `has_max_min` 时建议填写；**Trade Server** `position_manager_t::check_price_limit` 在二者均有效时拒单（`EXCEED_PRICE_LIMIT`） |
 
-**使用者**：Ss 订阅、`regression` 换算 tick/乘数、`position_manage` 持仓/保证金/限价风控、`td_console` 手续费 PnL。
+**使用者**：Ss 订阅、`regression` 换算 tick/乘数、`position_manager` 持仓/保证金/限价风控、`td_console` 手续费 PnL。
 
 ### 仓库示例
 
@@ -267,51 +267,319 @@ JSON **对象**：顶层 **键 = port 名**（如 `rb`）。解析器：[`symbol
 
 JSON **对象**：顶层 **键 = 策略名**（如 `regression.smoke`），传给 `prc.Strategy(name, ...)` 或 `RegressionFast.run(name)`。解析器：[`strategy_parser_t`](../src/core/utils/strategy_parser_t.cpp) → [`regression_t::init()`](../src/core/pricer/strategy/regression_t_initialization.cpp)。
 
-### 常用字段（`NEXT_TICK_MR` / `regression.smoke`）
+**关联 conf**：[`signals.conf`](#signalsconf)（`signals` 键名）、[`symbol_list.conf`](#symbol_listconf)（`trade_symbol` port）、[`risk.conf`](#riskconf)（同 port 限额）。跨文件一致性见 [跨文件依赖](#跨文件依赖四类-conf)。`pricer_type` 行为与路由见 [PRICER_TYPE.md](PRICER_TYPE.md)（本文只列字段，不重复决策逻辑）。
 
-| 字段 | 必填 | 说明 |
-|------|------|------|
-| `pricer_type` | 是 | 策略逻辑类型（见下表） |
-| `trade_symbol` | 是 | `symbol_list.conf` 中的 **port 名(品种名)** |
-| `size` | 是 | 报单手数 |
-| `exec_mode` | 是 | `GFD_LIMIT`、`LIMIT`、`AG_LIMIT`、`MARKET` |
-| `signals` | 是* | `signal_name → 系数`；键须存在于 `signals.conf` |
-| `take` / `low_take` | 是* | take 模型上下阈值 |
-| `model_type` | 是* | 如 `delta`（`use_signal=true` 的 MR 类） |
-| `big_sig_pos` / `big_sig_neg` / `big_sig_type` | 是* | 大信号阈值；`big_sig_type` 为 `fixed` 或 `max_open` |
-| `max_loss` / `unrealized_max_loss` | 是 | 亏损上限；实际 = 配置 × ticksize × multiplier × size |
-| `freeze_seconds` | 是 | 触发亏损暂停秒数 |
-| `soft_alert` / `hard_alert` | 是 | 告警距离（**tick 数**，运行时 × ticksize） |
-| `stime` / `etime` | 是 | 日盘起止时间 |
-| `trading_hours` | 是 | 字符串数组 `"HH:MM-HH:MM"` |
-| `force_flat_seconds` / `force_flat_times` | 否 | 强平 |
-| `signal_time` | 否 | 默认 `"exchange"` |
-| `late_exec` | 否 | take 延迟（纳秒，默认 450） |
-| `has_max_min` | 否 | 启用涨跌停逻辑（需 symbol 配 `max_price`/`min_price`） |
-| `signal_sample_size` | 否 | `big_sig_type=max_open` 时样本数 |
-| `group` | 否 | 字符串数组；缺字段时从组内策略继承（见 `strategy_parser_t`） |
+**模板**：[`strategy_info.example.conf`](../config/strategy_info.example.conf)（含 `_meta` 注释；复制后删除 `_meta`）。`rb.1`、`rb.test`（[`strategy.conf`](../config/strategy.conf)）为 **最小 stub**，缺 `trading_hours` 等，勿作生产模板。[`fixtures/model_dumper/strategy_info.conf`](../config/fixtures/model_dumper/strategy_info.conf) 仅含单个 `regression.smoke`，供 C++ `demo_model_dumper` 使用。
 
-### `pricer_type` 主要取值
+### 带注释示例
 
-| 值 | 说明 |
-|----|------|
-| `NEXT_TICK_MR` | 路径 A/B 默认；下一 tick MR + take + 大信号 |
-| `NEXT_TICK_MR_BIG_SIG` | 大信号变体 |
-| `EARLY_NEXT_TICK_MR` | 提前版 |
-| `SAME_TICK_PATS` / `SAME_TICK_TAKER` | 同 tick 系列 |
-| `NEXT_TICK_SWING` | 需 `stop_loss`、`take_profit` |
-| `BAR_INTERVAL` / `VOLUME_BAR` / `VOLUME_REVERSE` / `BAR_TOP` | Bar 类（需 `bar_size` 等） |
-| `DAILY_PLAIN` / `INTRADAY_VOLUME` | 不用 signal |
+#### `NEXT_TICK_MR`（路径 A/B 默认 smoke）
 
-完整示例见 [`config/strategy_info.conf`](../config/strategy_info.conf)。`rb.1`、`rb.test`（在 [`strategy.conf`](../config/strategy.conf)）为 **最小 stub**，缺 `trading_hours` 等，勿作生产模板。
+```json
+{
+    "regression.smoke": {
+        "pricer_type": "NEXT_TICK_MR",
+        "trade_symbol": "rb",
+        "size": 2,
+        "exec_mode": "GFD_LIMIT",
+        "take": 0.8,
+        "low_take": 0.4,
+        "model_type": "delta",
+        "big_sig_pos": 1.0,
+        "big_sig_neg": -1.0,
+        "big_sig_type": "fixed",
+        "max_loss": 3000.0,
+        "unrealized_max_loss": 1000.0,
+        "freeze_seconds": 300,
+        "soft_alert": 10,
+        "hard_alert": 5,
+        "stime": "09:00:00",
+        "etime": "15:00:00",
+        "trading_hours": ["09:00-10:15", "10:15-10:30", "10:30-11:15", "13:30-15:00"],
+        "signals": {
+            "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5,
+            "rb_tv_TYPE_5s": 0.3
+        }
+    }
+}
+```
 
-[`fixtures/model_dumper/strategy_info.conf`](../config/fixtures/model_dumper/strategy_info.conf) 仅含单个 `regression.smoke`，供 C++ `demo_model_dumper` 使用。
+#### `NEXT_TICK_SWING`（波段 + trailing）
+
+```json
+{
+    "regression.swing.example": {
+        "pricer_type": "NEXT_TICK_SWING",
+        "trade_symbol": "rb",
+        "size": 1,
+        "exec_mode": "GFD_LIMIT",
+        "take": 0.8,
+        "stop_loss": 5,
+        "take_profit": 10,
+        "model_type": "delta",
+        "big_sig_pos": 1.0,
+        "big_sig_neg": -1.0,
+        "big_sig_type": "fixed",
+        "max_loss": 3000.0,
+        "unrealized_max_loss": 1000.0,
+        "freeze_seconds": 300,
+        "soft_alert": 10,
+        "hard_alert": 5,
+        "stime": "09:00:00",
+        "etime": "15:00:00",
+        "trading_hours": ["09:00-10:15", "10:15-10:30", "13:30-15:00"],
+        "signals": {
+            "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5,
+            "rb_tv_TYPE_5s": 0.3
+        }
+    }
+}
+```
+
+> SWING 用 **`stop_loss` / `take_profit`**（tick），**不用** `low_take`。详见 [PRICER_TYPE.md §3.5](PRICER_TYPE.md#35-next_tick_swing值-4)。
+
+#### `group` 字段继承
+
+子策略可只写差异字段，其余从 `group` 数组中**按顺序**的第一个命中策略继承（[`strategy_parser_t`](../src/core/utils/strategy_parser_t.cpp)）：
+
+```json
+{
+    "regression.base": {
+        "pricer_type": "NEXT_TICK_MR",
+        "trade_symbol": "rb",
+        "size": 2,
+        "exec_mode": "GFD_LIMIT",
+        "take": 0.8,
+        "low_take": 0.4,
+        "model_type": "delta",
+        "big_sig_pos": 1.0,
+        "big_sig_neg": -1.0,
+        "big_sig_type": "fixed",
+        "max_loss": 3000.0,
+        "unrealized_max_loss": 1000.0,
+        "freeze_seconds": 300,
+        "soft_alert": 10,
+        "hard_alert": 5,
+        "stime": "09:00:00",
+        "etime": "15:00:00",
+        "trading_hours": ["09:00-10:15", "13:30-15:00"],
+        "signals": { "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5 }
+    },
+    "regression.variant": {
+        "group": ["regression.base"],
+        "size": 4,
+        "take": 1.0
+    }
+}
+```
+
+---
+
+### 字段参考
+
+#### 4.1 通用字段（所有 `pricer_type`）
+
+| 字段 | 必填 | 类型 | 说明 |
+|------|:----:|------|------|
+| `pricer_type` | 是 | string | 策略逻辑类型；13 种取值见 [§ `pricer_type` 速查](#pricer_type-速查) 与 [PRICER_TYPE.md](PRICER_TYPE.md) |
+| `trade_symbol` | 是 | string | **`symbol_list.conf` 顶层 port 名**（如 `rb`），**不是** contract（如 `rb2610`） |
+| `size` | 是 | uint | 报单手数 |
+| `max_loss` | 是 | number | 已实现亏损上限；配置单位为 **tick 数**，运行时 × `ticksize × multiplier × size` 得货币额 |
+| `unrealized_max_loss` | 是 | number | 浮亏上限；单位同上 |
+| `freeze_seconds` | 是 | uint | 触发 `max_loss` 后暂停交易秒数 |
+| `soft_alert` / `hard_alert` | 是 | number | 价格告警距离（**tick 数**）；运行时 × `ticksize` |
+| `stime` / `etime` | 是 | string | 交易日切窗口，如 `"09:00:00"` / `"15:00:00"` |
+| `trading_hours` | 是 | string[] | 有效交易段，如 `"09:00-10:15"` |
+| `exec_mode` | 是* | string | `GFD_LIMIT`、`LIMIT`、`AG_LIMIT`、`MARKET`；仅 take 系读取，见 [PRICER_TYPE.md §8](PRICER_TYPE.md#8-exec_mode-适用范围) |
+| `force_flat_seconds` | 否 | uint | 各段收盘前强平提前秒数 |
+| `force_flat_times` | 否 | string[] | 与上配合：仅在列出时刻前 `force_flat_seconds` 秒强平 |
+| `has_max_min` | 否 | bool | 启用涨跌停逻辑；须 `symbol_list` 配 `max_price` / `min_price` |
+| `group` | 否 | string[] | 缺字段时从组内策略名**顺序**继承 |
+
+#### 4.2 因子与信号（`use_signal=true` 时）
+
+| 字段 | 必填 | 类型 | 说明 |
+|------|:----:|------|------|
+| `signals` | 是 | map | **`signals.conf` 顶层键 → 回归系数**；init 时对每个键发 `SUB_SIG` |
+| `model_type` | 是 | string | 如 `delta`（差分合成） |
+| `signal_time` | 否 | string | 默认 `"exchange"`；非 exchange 时用本地时间戳 |
+
+`DAILY_PLAIN`、`INTRADAY_VOLUME` **不**订阅 Signal Server，**不需要** `signals` / `model_type`。
+
+#### 4.3 Take 系阈值（`NEXT_TICK_MR` / `NEXT_TICK_MR_BIG_SIG` / `SAME_TICK_TAKER` / `EARLY_NEXT_TICK_MR`）
+
+| 字段 | 必填 | 类型 | 说明 |
+|------|:----:|------|------|
+| `take` | 是 | number | 建仓阈值（tick） |
+| `low_take` | 是 | number | 平仓 / flatten 阈值（tick） |
+| `late_exec` | 否 | uint | 纳秒延迟；默认 **450**（`EARLY_NEXT_TICK_MR` 延迟线程用） |
+
+`SAME_TICK_PATS` **不**走 `init_take_param`，**不需要** `take` / `low_take`。
+
+#### 4.4 大信号 bigsig（`use_bigsig=true` 时）
+
+| 字段 | 必填 | 类型 | 说明 |
+|------|:----:|------|------|
+| `big_sig_pos` / `big_sig_neg` | 是 | number | `fixed`：绝对阈值；`max_open`：样本极值乘数（取 abs） |
+| `big_sig_type` | 是 | string | `fixed` 或 `max_open` |
+| `signal_sample_size` | 是* | uint | `big_sig_type=max_open` 时开盘样本 tick 数 |
+| `big_sig_valid_check` | 否 | uint | 连续有效 tick 数；**0** 表示不校验 |
+
+Bar / TOP / losswin 系、`DAILY_PLAIN`、`INTRADAY_VOLUME` **无** bigsig。
+
+#### 4.5 `NEXT_TICK_SWING`
+
+| 字段 | 必填 | 类型 | 说明 |
+|------|:----:|------|------|
+| `take` | 是 | number | 入场信号阈值 |
+| `stop_loss` | 是 | number | 止损（tick） |
+| `take_profit` | 是 | number | 止盈（tick） |
+
+#### 4.6 `BAR_TOP`
+
+| 字段 | 必填 | 类型 | 说明 |
+|------|:----:|------|------|
+| `bar_size` | 是 | uint | 时间 bar 长度（秒） |
+| `take` | 是 | number | 信号阈值 |
+| `hl_ratio` | 是 | number | 高低点相对 bar 位置 |
+| `stop_loss` / `take_profit` | 是 | number | bracket（tick） |
+| `top_size` | 是 | uint | top 信号个数 |
+
+另需 §4.2 因子字段。逻辑见 [PRICER_TYPE.md §5](PRICER_TYPE.md#5-bar_top值-7)。
+
+#### 4.7 `BAR_INTERVAL` / `NEXT_TICK_TOP`
+
+| 字段 | 必填 | 类型 | 说明 |
+|------|:----:|------|------|
+| `take` | 是 | number | 信号阈值 |
+| `adjust` | 是 | number[] | bracket 价格调整系数（见 losswin） |
+| `stop_loss` / `take_profit` | 是 | number | bracket（tick） |
+| `top_size` | 是 | uint | top 信号个数 |
+| `flat_time` | 是 | string | 日末强平时刻，如 `"14:59:55"` |
+| `checkpoints` | 是* | string[] | `BAR_INTERVAL`：wall-clock checkpoint 列表 |
+| `sample_stime` / `sample_etime` | 是* | string | `NEXT_TICK_TOP`：采样窗起止 |
+| `standardized` | 否 | string | `"true"` / `"false"`；`BAR_INTERVAL` 是否标准化 top |
+| `trade_logic` | 否 | string | `NEXT_TICK_TOP`：`top` / `std` / `sum` 组合 |
+| `pos_thresh` / `neg_thresh` | 否 | number | 默认 **0.0001** / **-0.0001** |
+| `check_points_flatten` | 否 | string[] | 与 `volume_reverse_ratio` 配合的 flatten checkpoint |
+| `volume_reverse_ratio` | 否* | number | 配 `check_points_flatten` 时使用 |
+| `px_move` | 否 | string | `"true"` 启用价格移动逻辑 |
+
+> `NEXT_TICK_TOP` 配置串以 `NEXT_TICK_TOP` 为前缀即可匹配（如 `NEXT_TICK_TOP_STD`）。
+
+#### 4.8 `VOLUME_REVERSE`
+
+| 字段 | 必填 | 类型 | 说明 |
+|------|:----:|------|------|
+| `mean_take` / `px_take` / `std_take` | 是 | number | 多因子 take 阈值 |
+| `adjust` | 是 | number[] | bracket 调整 |
+| `stop_loss` / `take_profit` | 是 | number | bracket（tick） |
+| `base_volume_time` | 是 | string | 基准量采样时刻 |
+| `volume_thresh` | 是 | number | 相对基准量的放量倍数 |
+| `checkpoints` | 是 | string[] | checkpoint 时间列表 |
+| `flat_time` | 是 | string | 日末强平 |
+| `trade_logic` | 是 | string | `mean` / `px` / `std` 组合 |
+| `one_reverse` | 是 | string | `"true"` / `"false"`；每 checkpoint 是否只允许一次反转 |
+
+#### 4.9 `VOLUME_BAR`
+
+| 字段 | 必填 | 类型 | 说明 |
+|------|:----:|------|------|
+| `mean_take` / `px_take` / `top_take` / `topstd_take` | 是 | number | 多因子 take |
+| `adjust` | 是 | number[] | bracket 调整 |
+| `stop_loss` / `take_profit` | 是 | number | bracket（tick） |
+| `max_trades` | 是 | uint | 单日最大成交次数 |
+| `volume_thresh` | 是 | number | 成交量 bar 阈值 |
+| `flat_time` | 是 | string | 日末强平 |
+| `trade_logic` | 是 | string | `mean` / `px` / `std` / `top` 组合 |
+| `night_volume` | 否 | uint | 夜盘累计量初值 |
+
+#### 4.10 `INTRADAY_VOLUME`
+
+| 字段 | 必填 | 类型 | 说明 |
+|------|:----:|------|------|
+| `volume_thresholds` | 是 | map | **5 个** checkpoint 时刻 → 放量倍数；键须与 `checkpoints` 一致 |
+| `checkpoints` | 是 | string[] | **5 个**时刻 |
+| `stops_sizes` | 是 | map | 止损 tick → 手数；**1–5** 档 |
+| `terminate` | 是 | uint | 终止阶段编号 |
+| `flat_time` | 是 | string | 日末强平 |
+| `open_volume` / `base_volume` | 否 | uint | 开盘 / 基准量初值 |
+| `open_volume_time` | 否 | string | 默认 `"09:00:00"` |
+| `base_volume_time` | 否 | string | 默认 `"09:30:00"` |
+
+**不需要** `signals`。逻辑见 [PRICER_TYPE.md §7](PRICER_TYPE.md#7-intraday_volume值-12)。
+
+#### 4.11 `DAILY_PLAIN`
+
+| 字段 | 必填 | 类型 | 说明 |
+|------|:----:|------|------|
+| `ma5` / `ma_ratio` / `mr_ratio` | 是 | number | 均线与动量 score 分量 |
+| `volume_prev1` / `volume_prev2` / `volume_ratio` | 是 | number | 量能 score 分量 |
+| `take` / `low_take` | 是 | number | 开平仓 score 阈值 |
+| `capital` | 是 | number |  sizing 资金基准 |
+| `stop_loss` | 是 | number | 持仓止损（tick）；`pos=0` 时被忽略 |
+| `px_enter` | 是 | number | 入场参考价 |
+| `pos` | 是 | int | 目标方向 / 手数符号 |
+| `fund_bias` | 是 | int | 资金偏置 |
+
+**不需要** `signals`；执行时刻固定 **14:59:55**。
+
+---
+
+### `pricer_type` 速查
+
+除 §4.1 通用字段外，各类型**额外必填**摘要（行为细节 → [PRICER_TYPE.md](PRICER_TYPE.md)）：
+
+| `pricer_type` | 因子 | bigsig | 额外必填字段 |
+|---------------|:----:|:------:|--------------|
+| `NEXT_TICK_MR` | ✓ | ✓ | §4.2 + §4.3 + `exec_mode` |
+| `NEXT_TICK_MR_BIG_SIG` | ✓ | ✓ | 同 MR |
+| `EARLY_NEXT_TICK_MR` | ✓ | ✓ | 同 MR（`exec_mode` 运行时忽略） |
+| `SAME_TICK_TAKER` | ✓ | ✓ | 同 MR |
+| `SAME_TICK_PATS` | ✓ | ✓ | §4.2 + §4.4（**无** take/low_take） |
+| `NEXT_TICK_SWING` | ✓ | ✓ | §4.2 + §4.4 + §4.5 |
+| `NEXT_TICK_TOP`（前缀匹配） | ✓ | ✗ | §4.2 + §4.7（含 sample 窗） |
+| `BAR_TOP` | ✓ | ✗ | §4.2 + §4.6 |
+| `BAR_INTERVAL` | ✓ | ✗ | §4.2 + §4.7（含 checkpoints） |
+| `VOLUME_REVERSE` | ✓ | ✗ | §4.2 + §4.8 |
+| `VOLUME_BAR` | ✓ | ✗ | §4.2 + §4.9 |
+| `INTRADAY_VOLUME` | ✗ | ✗ | §4.10 |
+| `DAILY_PLAIN` | ✗ | ✗ | §4.11 |
+
+---
+
+### 关键概念
+
+| 概念 | 说明 |
+|------|------|
+| **trade_symbol vs contract** | `trade_symbol` 是 port（`rb`）；实际合约、乘数、tick 来自 `symbol_list.conf` |
+| **signals 映射** | 键 = `signals.conf` 因子名，值 = 回归系数；Ss 推送 `PUB_SIG` 后加权合成 |
+| **exec_mode** | 仅 take 系在 `take_trading_logic` 中影响限价 / 市价 / GFD；见 [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md) |
+| **max_loss 单位** | 配置为 tick 数；`init_risk` 换算为货币：`× ticksize × multiplier × size` |
+| **group 继承** | 子策略缺字段时按 `group` 数组顺序在其它策略块中查找；找不到则 assert / 返回 NaN |
+
+---
+
+### 自检清单
+
+上线或回测前逐项核对：
+
+1. 策略名与 Python `prc.Strategy("…")` / `RegressionFast.run("…")` 一致。
+2. `trade_symbol` 存在于 `symbol_list.conf`，且录播 tick 的 `contract` 与该 port 的 `contract` 一致。
+3. `signals` 每个键存在于 `signals.conf`，且因子 `port` / `dep` 在 symbol 表中有定义。
+4. `pricer_type` 与所需子字段匹配（尤其 SWING 用 `stop_loss` 而非 `low_take`）。
+5. `big_sig_type=max_open` 时已填 `signal_sample_size`。
+6. `has_max_min=true` 时 symbol 已配 `max_price` / `min_price`。
+7. Bar / volume 类的 `checkpoints` 数量与 `volume_thresholds`（`INTRADAY_VOLUME`）一致。
+8. `risk.conf` 中同 port 的 `max_size` / `margin` 与 `size` 不冲突。
+9. 使用 `group` 时，被引用策略块已定义且字段完整。
+10. 生产 JSON **无** `_meta` 块（解析器会把 `_meta` 当普通策略名）。
 
 ---
 
 ## risk.conf
 
-JSON **对象**；[`position_manage_t::reload_config`](../src/core/trade/position_manage_t.cpp) 读取。解析器：[`risk_parser_t`](../src/core/utils/risk_parser_t.cpp)。
+JSON **对象**；[`position_manager_t::reload_config`](../src/core/trade/position_manager_t.cpp) 读取。解析器：[`risk_parser_t`](../src/core/utils/risk_parser_t.cpp)。
 
 ### 字段
 

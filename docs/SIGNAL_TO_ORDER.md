@@ -208,9 +208,9 @@ tgt_px = signal_value × ticksize + signal.mid_px
 
 **NEXT_TICK_MR 不做拆单**，每个 tick 最多一笔、一次到位。
 
-### 3.2 风控层：`risk.conf`（position_manage_t）
+### 3.2 风控层：`risk.conf`（position_manager_t）
 
-即使策略想下单，`trade_server_t` 还会过一层风控（[`position_manage_t.cpp`](../src/core/trade/position_manage_t.cpp)）：
+即使策略想下单，`trade_server_t` 还会过一层风控（[`position_manager_t.cpp`](../src/core/trade/position_manager_t.cpp)）：
 
 - **`max_size`**：单边最大持仓（如 rb 最多 22 手）
 - **`max_net_size`**：净持仓绝对值上限
@@ -239,7 +239,7 @@ flowchart TB
     OH1["order_handler_t\nsmart_limit / gfd_limit / ..."]
     OH2["order_handler_t::place_limit_order\nmsg PLC_ORD"]
     Ts["trade_server_t::recv"]
-    Chain["strategy_manager → self_trade_checker\n→ order_manage_t → position_manage_t"]
+    Chain["strategy_manager → self_trade_checker\n→ order_manager_t → position_manager_t"]
     Td["td 交易所接口"]
     Rpt["ORD_STS 回报"]
     Result["regression_t::take_result_logic"]
@@ -248,7 +248,7 @@ flowchart TB
     Td --> Rpt --> Result
 ```
 
-`order_manage_t`（[`order_manage_t.cpp`](../src/core/trade/order_manage_t.cpp)）主要维护每笔单的成交/剩余/撤单状态，**不做拆单**。
+`order_manager_t`（[`order_manager_t.cpp`](../src/core/trade/order_manager_t.cpp)）主要维护每笔单的成交/剩余/撤单状态，**不做拆单**。
 
 ---
 
@@ -299,7 +299,7 @@ volume = 1 - 0 = 1 手
 发 PLC_ORD：买入 1 手 @ 3200，GFD 挂单
 ```
 
-若 `risk.conf` 里 `max_size=0`（零风控测试），`position_manage_t` 会在 `trade_server` 层直接拒单，策略侧不会收到成交。
+若 `risk.conf` 里 `max_size=0`（零风控测试），`position_manager_t` 会在 `trade_server` 层直接拒单，策略侧不会收到成交。
 
 ---
 
