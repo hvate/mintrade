@@ -268,7 +268,7 @@ void trade_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rece
         cancel.set_local_id(td_local_id);
         PLOUTUS_LOGI("send msg=ABT_ORD strategy_local_id={} td_local_id={} exchange_id={}", strat_local_id, cancel.local_id(), cancel.exchange_id());
 
-        msg_t msg = {msg_t::ABT_ORD, &cancel};
+        msg_t msg = { msg_t::ABT_ORD, &cancel };
         td_->send(msg, shared_from_this());
     }
     else if (msg.type == protobuf::msg_t::EXT_ABT)

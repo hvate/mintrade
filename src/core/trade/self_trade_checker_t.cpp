@@ -38,7 +38,7 @@ class singler_checker_t
                 }
                 else
                 {
-                    m_sells[price] += volume;
+                    m_sells[price] += -volume;
                 }
                 return true;
             }
@@ -50,28 +50,26 @@ class singler_checker_t
             std::unique_lock<std::mutex> lock(mutex_);
             if (volume > 0)
             {
-                if (m_buys.find(price) == m_buys.end())
+                auto it = m_buys.find(price);
+                if (it != m_buys.end())
                 {
-                    return;
-                }
-                m_buys[price] -= volume;
-
-                if (m_buys[price] == 0)
-                {
-                    m_buys.erase(price);
+                    it->second -= volume;
+                    if (it->second <= 0)
+                    {
+                        m_buys.erase(it);
+                    }
                 }
             }
             else
             {
-                if (m_sells.find(price) == m_sells.end())
+                auto it = m_sells.find(price);
+                if (it != m_sells.end())
                 {
-                    return;
-                }
-                m_sells[price] -= volume;
-
-                if (m_sells[price] == 0)
-                {
-                    m_sells.erase(price);
+                    it->second -= -volume;
+                    if (it->second <= 0)
+                    {
+                        m_sells.erase(it);
+                    }
                 }
             }
         }

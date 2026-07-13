@@ -1,6 +1,6 @@
 # Signal Server（`src/core/signal/`）
 
-**Signal Server（信号服务，`signal_server_t`）** 将行情 `market_data_t` 按 `signals.conf` 中的定义计算为因子，经 `PUB_SIG` 推送给策略或落盘组件。Python 入口为 `mkt.Ss(md, multithread=True)`，对应 C++ `signal_server_t::new_signal_server`。
+**Signal Server（信号服务，`signal_server_t`）** 将行情 `market_data_t` 按 `signals.conf` 中的定义计算为 **信号（signal）**，经 `PUB_SIG` 推送给策略或落盘组件。业界常称的「因子 / alpha」在本项目中统一叫 **信号**；算出的标量存在 `signal_t.value`。Python 入口为 `mkt.Ss(md, multithread=True)`，对应 C++ `signal_server_t::new_signal_server`。
 
 | 使用场景 | 典型入口 | `SUB_SIG` 模式 |
 |----------|----------|----------------|
@@ -9,7 +9,7 @@
 | 路径 B 落盘 | `dump_market_update.py` / `demo_dump_market_update` | 远程 Signal Server 算因子 → `SignalDumper` |
 | 路径 B 回测 | `RegressionFast` | bridge 内 `ss_t` 读预录 `signals[]`（非本目录） |
 
-完整回测流程（录播、`market_update`、bridge PnL）见 [BACKTEST.md](../../../docs/BACKTEST.md)；策略 `recv` 与本地订阅读缓存见 [pricer/strategy/README.md](../pricer/strategy/README.md)。本页描述 **因子计算全链路**：配置（`signals.conf` / `symbol_list.conf` / `strategy_info.conf`）→ Signal Server（`calc_t` + [`algorithm/*`](algorithm/README.md)）→ `PUB_SIG` → 策略线性组合。
+完整回测流程（录播、`market_update`、bridge PnL）见 [BACKTEST.md](../../../docs/BACKTEST.md)；策略 `recv` 与本地订阅读缓存见 [pricer/strategy/README.md](../pricer/strategy/README.md)。本页描述 **因子计算全链路**：配置 → Signal Server（`calc_t` + [`algorithm/*`](algorithm/README.md)）→ `PUB_SIG` → 策略线性组合；**订阅接线与 tick 路径**见 **§3.1**、**§4**。
 
 核心设计：**配置驱动**（JSON → `signal_parser_t` → `algorithm_factory_t`）、**按信号名单例 `calc_t`**（多订阅者共享）、**按合约 fan-out**（`map_reducer_t`）。
 
@@ -134,78 +134,261 @@ src/core/signal/
 | `md_replayer_t` | 行情 | 录播：读二进制 protobuf tick，发 `PUB_MKT`（[`md_replayer_t.*`](../exchange/md_replayer_t.h)） |
 | `regression_fast_t::ss_t` | bridge 因子源 | 路径 B：从 `market_update` 读预录 `signals[]`，**不**调用 algorithm（[`regression_fast_t.cpp`](../bridge/regression_fast_t.cpp)） |
 
-`SUB_SIG` 处理概要（`signal_server_t::send`）：校验 conf → `get_calc` → `get_wrapper(local?)` → `map_reducer::add(calc, batcher)`；若信号含 `dep` 再挂第二条 map_reducer。
+`SUB_SIG` 处理入口在 `signal_server_t::send`（校验通过后）：
 
-```82:104:src/core/signal/signal_server_t.cpp
-    else if (msg.type == protobuf::msg_t::SUB_SIG)
-    {
-        auto& sub_sig = *static_cast<subscription_signal_t *>(msg.buf);
-        // ...
+```106:116:src/core/signal/signal_server_t.cpp
+        auto batcher = get_batcher(sub_sig.is_local(), receptor);
         auto calc = get_calc(sub_sig);
         calc->add(get_wrapper(sub_sig.is_local(), receptor));
         auto contract = symbol_parser_t::get_contract(signal_parser_t::get_port(signal_name));
         get_map_reducer(contract)->add(calc, batcher);
+
         if (signal_parser_t::has_dep(signal_name))
         {
             contract = symbol_parser_t::get_contract(signal_parser_t::get_dep(signal_name));
             get_map_reducer(contract)->add(calc, batcher);
         }
-    }
+```
+
+### 3.1 `SUB_SIG` 接线：五行代码在做什么
+
+策略 `subscribe_signal(name, receptor)` 最终发到 Signal Server 一条 `SUB_SIG`，携带信号名、`is_local`、以及策略自己的 `receptor`（收 `ACK_SIG` / `PUB_SIG`）。上面五行完成 **「谁算、谁收、订哪路行情」** 的接线：
+
+| 行 | 代码 | 作用 |
+|----|------|------|
+| 1 | `get_batcher(is_local, receptor)` | 为本策略取 **批处理器**：远程 → `merger_t`（同 tick 多因子合并）；本地 → `pinger_t`（batch 末发空脉冲） |
+| 2 | `get_calc(sub_sig)` | 按 **信号名** 查找或创建 `calc_t`；同名信号多订阅者 **共享** 同一计算器 |
+| 3 | `calc->add(get_wrapper(...))` | 把本策略挂到 `calc` 的订阅列表；wrapper 决定因子怎么递给它（见下表） |
+| 4 | `get_contract(get_port(name))` | 从 `signals.conf` 取 `port`（如 `rb`），经 `symbol_list.conf` 映射实际合约（如 `rb1705`） |
+| 5 | `map_reducer(contract)->add(calc, batcher)` | 把 `calc` 挂到该合约的行情分发节点；首次有人订此合约时向 Md 发 `SUB_MKT` |
+
+`get_wrapper(is_local, receptor)` 返回值：
+
+| `is_local` | 返回 | 因子到策略的路径 |
+|------------|------|------------------|
+| `false`（远程） | `merger_t` | `calc` → `PUB_SIG` → merger 合并 → 策略 `recv` |
+| `true`（本地，策略默认） | `cacher_t` + `pinger_t` | `calc` → `PUB_SIG` → cacher 写本地 struct → pinger batch 末发空脉冲 |
+
+若信号含 `dep`（如 `rel`），**同一个 `calc`** 再挂到对冲合约的 `map_reducer`；两条合约都 `ACK_MKT` 后 `calc_t` 才进入 `kAllReady` 并开始正常 `PUB_SIG`。
+
+接线完成后的数据关系：
+
+```
+策略 SUB_SIG("rb_bv_...")
+    ├─ get_calc        → 创建/复用 calc_t（算 rb_bv 的算法）
+    ├─ calc->add(wrapper) → 策略通过 merger 或 cacher 收结果
+    └─ map_reducer(rb1705)->add(calc, batcher)
+           └─ 向 Md 订 rb1705；每条 PUB_MKT → batch → calc → wrapper → 策略
 ```
 
 ---
 
 ## 4. 消息与事件流
 
-架构总览见 §1；本地/远程 `SUB_SIG` 语义见 [SENDER_RECEPTOR.md](../../../docs/SENDER_RECEPTOR.md)。
+架构总览见 §1；本地/远程 `SUB_SIG` 语义见 [SENDER_RECEPTOR.md](../../../docs/SENDER_RECEPTOR.md)。§3.1 讲完订阅接线后，本节描述 **每条 tick 从行情到策略** 的完整路径。
 
 ### 4.0 订阅阶段
 
 1. 策略 `subscribe_signal(name, receptor)` → `SUB_SIG`（本地默认 `is_local=true`）
-2. `signal_server_t::send`：校验 conf → `get_calc(name)` 创建/复用 `calc_t` → `get_map_reducer(contract)` 向 Md 订 `SUB_MKT`
-3. 若因子含 `dep`，再挂第二条 `map_reducer` 订阅对冲合约
-4. `calc_t` 收到 `port` 与 `dep` 的 `ACK_MKT` 均成功后，向订阅者发 `ACK_SIG`
+2. `signal_server_t::send`：校验 conf → §3.1 五行接线 → `map_reducer` 向 Md 订 `SUB_MKT`
+3. 若因子含 `dep`，`calc` 挂到两条 `map_reducer`（`port` 与 `dep` 各一）
+4. `calc_t` 收到 `port` 与 `dep` 的 `ACK_MKT` 均成功后（`kAllReady`），向订阅者发 `ACK_SIG`
 
-### 4.1 单 tick 计算阶段
+### 4.1 单 tick 总流程（`map_reducer_t`）
+
+Md 发出 `PUB_MKT` 后，`map_reducer_t::handle_data` 分三阶段：
 
 ```
-Md PUB_MKT
-  → map_reducer_t::handle_data
-      → beg_batch (merger/pinger start)
-      → 对每个 calc_t: recv(PUB_MKT)
-          → algorithm_->process(md)
-          → 若 is_ready() && 已 ACK_SIG: set_value + PUB_SIG
-      → end_batch (merger 合并 / pinger 空脉冲)
-  → 策略 recv(PUB_SIG) → update_signal 加权
+PUB_MKT 到达 map_reducer(rb1705)
+    │
+    ├─ beg_batch()     所有 batcher.start()（merger 进入合并模式 / pinger 计数+1）
+    │
+    ├─ map()           对该合约上每个 calc_t 调用 recv(PUB_MKT)
+    │                      └─ calc_t::handle_data → algorithm::process
+    │                      └─ 若就绪 → pub_sig() → wrapper（cacher 或 merger）
+    │
+    └─ end_batch()     所有 batcher.stop()
+                           ├─ 远程：merger 把本 tick 所有因子链成一条 PUB_SIG 下发
+                           └─ 本地：pinger 若有更新，发空 PUB_SIG 脉冲
 ```
 
-`calc_t` 核心逻辑：
+**为何需要 batch？** 同一 tick 可能更新多个因子（如 `rb_bv` 与 `rb_tv`）。远程用 `merger_t` 合成带 `more` 链的一条消息；本地用 `pinger_t` 在 tick 末尾统一通知策略「缓存已刷新」。
 
-```176:188:src/core/signal/calc_t.cpp
+### 4.2 `calc_t` 状态机与发布门控
+
+`calc_t` 用位标志控制何时可向策略发布：
+
+| 标志 | 值 | 含义 |
+|------|-----|------|
+| `kSrcReady` | 0x1 | `port` 对应合约的 `ACK_MKT` 已成功 |
+| `kDepReady` | 0x2 | 无 `dep` 时构造时默认置位；有 `dep` 时等对冲合约 `ACK_MKT` |
+| `kAllReady` | 0x3 | `kSrcReady \| kDepReady`；可发 `ACK_SIG` 并允许 `PUB_SIG` |
+| `kError` | 0x4 | 某路行情订阅失败 |
+
+收到 `ACK_MKT` 时，根据合约名判断是 `port` 还是 `dep`：
+
+```160:165:src/core/signal/calc_t.cpp
+            bool is_src = (symbol_parser_t::get_contract(signal_parser_t::get_port(signal_->name())) == result.name());
+            state_ |= is_src ? kSrcReady : kDepReady;
+            if (state_ == kAllReady)
+            {
+                ack_sig();
+            }
+```
+
+在 `kAllReady` 之前，即使算法窗口已满也 **不会** `PUB_SIG`；策略应先收到 `ACK_SIG` 再消费因子值。
+
+### 4.3 单 tick 计算：`handle_data`
+
+每条 tick 进入 `calc_t` 后的核心逻辑：
+
+```183:194:src/core/signal/calc_t.cpp
+            std::unique_lock<std::mutex> lock(mutex_);
             algorithm_->process(md);
+            // state_ != kAllReady means strategy didn't receive ACK_SIG
+            // pub_sig() in this case may cause unexpected result!
             if (algorithm_->is_ready() && state_ == kAllReady)
             {
+                signal_->set_contract(md.contract());
                 signal_->set_value(algorithm_->get_val());
                 signal_->set_time(md.timestamps().exchange());
                 signal_->set_local_time(md.timestamps().dataserver());
-                signal_->set_contract(md.contract());
                 pub_sig();
             }
 ```
 
-### 4.2 单 tick（远程 `is_local=false`）
+逐步说明：
 
-1. `map_reducer_t` 收到 `PUB_MKT` → 对所有挂载的 `calc_t` 调用 `recv(PUB_MKT)`（多线程模式下在线程池中并行）。
-2. `beg_batch()`：`merger_t::start()`，`merging_count_++`。
-3. 各 `calc_t` 若算法就绪且已 `ACK_SIG`，发出 `PUB_SIG`；`merger_t` 将多条写入 `signal_t.more` 链表。
-4. `end_batch()`：`merger_t::stop()` 向策略 **一次性** `recv(PUB_SIG)`（根 `signal_t` 带 `more` 链）。
+1. **`algorithm_->process(md)`** — 从 `market_data_t` 取盘口/成交/价格，写入 `datum_t` 滚动窗口；无效行情跳过。
+2. **`algorithm_->is_ready()`** — 窗口首尾 tick 交易所时间差 ≥ `len` 秒；预热期内只积累、不发布。
+3. **两条件同时满足才 `pub_sig()`** — 窗口已满 **且** `state_ == kAllReady`。
+4. **`pub_sig()`** — 向 `receptors_` 里所有 wrapper 广播 `PUB_SIG`（payload 为 protobuf `signal_t`）。
 
-### 4.3 单 tick（本地 `is_local=true`）
+以 `rb_bv_DIFF_LINEAR_SHIFT_1s` 为例：每条 rb1705 tick → `bv_t` 算买卖量差 → 1 秒窗口满 → `get_val()` 得 SHIFT 差分 → 写入 `signal_t.value` → 下发。
 
-1. 同上 map 到 `calc_t`，但 wrapper 为 `cacher_t`，只更新本地 `signal_t` 字段并 `pinger_->bingo()`。
-2. `pinger_t::stop()` 若本周期有更新，向策略发 **`PUB_SIG` 且 `msg.buf == nullptr`**，表示「本 tick 缓存已刷新，请读 cacher」。
+### 4.4 本地路径（`is_local=true`）
 
-`calc_t` 在 `port` 与可选 `dep` 两条合约的 `ACK_MKT` 均成功后才向订阅者发 `ACK_SIG` 并开始 `PUB_SIG`（`kSrcReady | kDepReady`）。
+策略默认同进程本地订阅（[`subscriber_t.cpp`](../pricer/strategy/subscriber_t.cpp)）。
+
+**`cacher_t` 收到 `PUB_SIG`** — 把 protobuf 转成本地 `ploutus::signal::signal_t`，并 `pinger_->bingo()`；**此时还不通知策略**：
+
+```46:54:src/core/signal/cacher_t.cpp
+        case msg_t::PUB_SIG:
+        {
+            auto& sig = *reinterpret_cast<const protobuf::signal_t*>(msg.buf);
+            signal_.time = sig.time();
+            signal_.value = sig.value();
+            signal_.contract = sig.contract();
+            signal_.local_time = sig.local_time();
+            pinger_->bingo();
+        }
+```
+
+**`pinger_t::stop()`** — `map_reducer` 的 `end_batch()` 触发；若本 tick 有因子更新，策略收到 **`PUB_SIG` 且 `buf == nullptr`**（同步脉冲，数值在 cacher 里）：
+
+```39:51:src/core/signal/pinger_t.cpp
+void pinger_t::stop()
+{
+    if (--op_count_)
+    {
+        return;
+    }
+
+    bool expected = true;
+    if (need_ping_.compare_exchange_strong(expected, false))
+    {
+        msg_t ack = {msg_t::PUB_SIG, nullptr };
+        receptor_->recv(ack);
+    }
+}
+```
+
+### 4.5 远程路径（`is_local=false`）
+
+调试、`SignalDumper`、跨进程订阅走此路径。
+
+**batch 内暂存** — `merger->start()` 后 `merging_count_>0`，各 `calc` 的 `PUB_SIG` 链到 `signal_.more`，不立即给策略：
+
+```39:55:src/core/signal/merger_t.cpp
+        case msg_t::PUB_SIG:
+        {
+            auto& sig = *reinterpret_cast<const signal_t*>(msg.buf);
+            std::unique_lock<std::mutex> lock(mutex_);
+            // merging_count_>0 时把同 tick 因子链到 signal_.more 而非立即下发
+            if (merging_count_)
+            {
+                if (cur_signal_)
+                {
+                    cur_signal_ = cur_signal_->mutable_more();
+                }
+                else
+                {
+                    cur_signal_ = &signal_;
+                }
+                *cur_signal_ = sig;
+            }
+        }
+```
+
+**batch 末一次性下发** — `merger->stop()` 把整条链表作为一条 `PUB_SIG` 发给策略（多线程模式下各 `calc` 的 `recv(PUB_MKT)` 可在线程池中并行，batch 内 `future::wait` 收束）。
+
+### 4.6 策略如何消费
+
+`regression_t` 简化流程：
+
+```
+init_signal()
+    └─ 读 strategy_info.conf 的 signals: { "rb_bv_...": 0.5, "rb_tv_...": 0.3 }
+    └─ 对每个名字 subscribe_signal() → SUB_SIG
+
+收到 ACK_SIG → 订阅成功，开始等因子
+
+收到 PUB_SIG（本地：空脉冲；远程：带 value 的 protobuf）
+    └─ update_signal()：各因子 value × 系数加权求和 → signal_value
+    └─ 结合 threshold、tgt_px 等决定是否下单（见 §9、[SIGNAL_TO_ORDER.md](../../../docs/SIGNAL_TO_ORDER.md)）
+```
+
+**计算与使用分离**：`signals.conf` 定义怎么算；`strategy_info.conf` 定义用哪些、权重多少。
+
+### 4.7 带 `dep` 的信号（如 `rel`）
+
+`calc` 挂到 **两个** `map_reducer`（§3.1）。`calc_t` 从两路都收 `PUB_MKT`：`port` tick 更新主力侧，`dep` tick 更新对冲侧。仅当 `kSrcReady | kDepReady == kAllReady` 后才开始 `PUB_SIG`。
+
+### 4.8 时序图（本地订阅，单因子）
+
+```mermaid
+sequenceDiagram
+    participant Md
+    participant MR as map_reducer
+    participant Calc as calc_t
+    participant Cache as cacher_t
+    participant Ping as pinger_t
+    participant Strat as regression_t
+
+    Md->>MR: PUB_MKT (rb1705 tick)
+    MR->>Ping: start()
+    MR->>Calc: recv(PUB_MKT)
+    Calc->>Calc: algorithm.process + is_ready?
+    Calc->>Cache: PUB_SIG (value=0.42)
+    Cache->>Cache: 写入 signal_.value
+    Cache->>Ping: bingo()
+    MR->>Ping: stop()
+    Ping->>Strat: PUB_SIG (buf=null 脉冲)
+    Strat->>Cache: 读 signal_.value
+    Strat->>Strat: update_signal 加权
+```
+
+### 4.9 常见「没因子」的原因
+
+| 现象 | 可能原因 |
+|------|----------|
+| 一直无 `PUB_SIG` | 窗口未满（`len` 秒内 tick 不够或时间跨度不够） |
+| 有 WARN 日志 | tick 在 `ACK_MKT` 之前到达（`state_ != kAllReady`） |
+| `ACK_SIG` 失败 | `signals.conf` 非法，或 `symbol_list` 映射不到合约 |
+| 本地收到脉冲但 value 是 NaN | 算法预热中，或该 tick 被跳过（无效行情） |
+| `rel` 类信号一直不发布 | `dep` 合约行情未 ACK 或未收到 tick |
+
+（上表亦见 [§12 局限与注意点](#12-局限与注意点)。）
 
 `SUB_SYM` + `is_local`：本地行情订阅时 Md 侧 receptor 换为 `md_cacher_t`，同样用 pinger 在 batch 结束发 **空 `PUB_MKT`** 脉冲（见 `signal_server_t::send`）。
 
@@ -213,7 +396,16 @@ Md PUB_MKT
 
 ## 5. `SUB_SIG`：本地（local）与远程（remote）
 
-`subscription_signal_t` 关键字段：`subscription.name`（`signals.conf` 键名）、`is_local`（策略侧默认 `true`，见 [`subscriber_t.cpp`](../pricer/strategy/subscriber_t.cpp)）。**remote**：`merger_t` 组 protobuf `PUB_SIG`（`SignalDumper`、跨进程调试）；**local**：`cacher_t` + `pinger_t` 空脉冲，策略读缓存指针。
+`subscription_signal_t` 关键字段：`subscription.name`（`signals.conf` 键名）、`is_local`（策略侧默认 `true`，见 [`subscriber_t.cpp`](../pricer/strategy/subscriber_t.cpp)）。
+
+接线与 tick 路径的代码级说明见 **§3.1**（五行接线）、**§4.4–§4.5**（本地 cacher/pinger vs 远程 merger）、**§4.8**（时序图）。
+
+| 维度 | 本地 `is_local=true` | 远程 `is_local=false` |
+|------|---------------------|----------------------|
+| wrapper | `cacher_t` + `pinger_t` | `merger_t` |
+| batcher | `pinger_t` | `merger_t` |
+| 策略收到的 `PUB_SIG` | `buf=null` 脉冲，读 cacher | protobuf `signal_t`，可含 `more` 链 |
+| 典型场景 | `regression_t` 同进程策略 | `SignalDumper`、跨进程调试、`demo_signal_factor_print` |
 
 对比表与常见误解见 **[SENDER_RECEPTOR.md §本地 vs 远程](../../../docs/SENDER_RECEPTOR.md#本地-vs-远程订阅)**。
 
@@ -350,7 +542,7 @@ conf.add("signal", ploutus_env.config_path("signals.conf"))
 
 ## 9. 策略如何消费因子
 
-`regression_t::init_signal` 从 `strategy_info.conf` 的 `signals` map 对每个因子 `subscribe_signal`（`is_local=true`）；`PUB_SIG` 触发 `update_signal` 加权求和（`model_type: delta` 与非 delta 变换见源码 [`regression_t.cpp`](../pricer/strategy/regression_t.cpp)）。
+`regression_t::init_signal` 从 `strategy_info.conf` 的 `signals` map 对每个因子 `subscribe_signal`（`is_local=true`）；`PUB_SIG` 触发 `update_signal` 加权求和（`model_type: delta` 与非 delta 变换见源码 [`regression_t.cpp`](../pricer/strategy/regression_t.cpp)）。订阅接线与 tick 到策略的完整路径见 **§3.1**、**§4.6**。
 
 **因子 → 下单决策**（阈值、`tgt_px`、`exec_mode`、手数、smoke 数字例）见 **[SIGNAL_TO_ORDER.md](../../../docs/SIGNAL_TO_ORDER.md)**；`pricer_type` 列表见 [pricer/strategy/README.md](../pricer/strategy/README.md)。
 
@@ -402,6 +594,8 @@ Bridge `ss_t` 在读到 `market_update` 时直接赋值预录因子：
 ---
 
 ## 12. 局限与注意点
+
+排障速查见 **§4.9**。
 
 1. **配置与命名**：`type`、`name` 字段不参与校验；改 JSON 字段才生效，勿只改名字字符串。
 2. **非法组合**：`calc`/`pwr`/`mode` 不匹配会在工厂里触发 `PLOUTUS_UNREACHABLE`（`PLOUTUS_LOGE` + `std::terminate`，Debug/Release 均终止）；用 `list_signals_conf.py` 先验 port/var。

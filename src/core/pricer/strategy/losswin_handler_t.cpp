@@ -94,17 +94,17 @@ void losswin_handler_t::place_adjust_orders(uint64_t timestamp, int64_t volume, 
             entry_px = (volume > 0 ? target_px - adjust_tick * ticksize : target_px + adjust_tick * ticksize);
         }
 
+        double loss_px   = (volume > 0 ? target_px - ticksize * stop_loss : target_px + ticksize * stop_loss);
         double profit_px = (volume > 0 ? target_px + ticksize * take_profit : target_px - ticksize * take_profit);
-        double loss_px = (volume > 0 ? target_px - ticksize * stop_loss : target_px + ticksize * stop_loss);
 
         uint64_t id;
-        if (adjust_tick >= 0)
+        if (adjust_tick < 0)
         {
-            id = place_limit_order(timestamp, volume, entry_px, profit_px, loss_px);
+            id = place_market_order(timestamp, volume, profit_px, loss_px);
         }
         else
         {
-            id = place_market_order(timestamp, volume, profit_px, loss_px);
+            id = place_limit_order(timestamp, volume, entry_px, profit_px, loss_px);
         }
 
         order_id.push_back(id);
@@ -117,16 +117,18 @@ uint64_t losswin_handler_t::place_market_order(uint64_t timestamp, int64_t volum
     uint64_t lid = 0;
     {
         std::unique_lock<std::mutex> lock(mutex_);
-        new_record_ = record_t{};
-        new_record_.lid = local_id_++;
-        new_record_.is_market = true;
-        new_record_.is_profit = false;
-        new_record_.is_stopped = false;
-        new_record_.volume = volume;
-        new_record_.target_px = (volume > 0 ? market_data_->ask[0].price.load() : market_data_->bid[0].price.load());
-        new_record_.profit_px = profit_px;
-        new_record_.loss_px = loss_px;
-        lid = new_record_.lid;
+        record_t record;
+        record.lid = local_id_++;
+        record.is_market = true;
+        record.is_profit = false;
+        record.is_stopped = false;
+        record.volume = volume;
+        record.target_px = (volume > 0 ? market_data_->ask[0].price.load() : market_data_->bid[0].price.load());
+        record.profit_px = profit_px;
+        record.loss_px = loss_px;
+        lid = record.lid;
+        pending_orders_[lid] = std::move(record);
+        pending_lids_.push(lid);
     }
 
     order_handler_->smart_market_order(timestamp, volume);
@@ -138,16 +140,18 @@ uint64_t losswin_handler_t::place_limit_order(uint64_t timestamp, int64_t volume
     uint64_t lid = 0;
     {
         std::unique_lock<std::mutex> lock(mutex_);
-        new_record_ = record_t{};
-        new_record_.lid = local_id_++;
-        new_record_.is_market = false;
-        new_record_.is_profit = false;
-        new_record_.is_stopped = false;
-        new_record_.volume = volume;
-        new_record_.target_px = target_px;
-        new_record_.profit_px = profit_px;
-        new_record_.loss_px = loss_px;
-        lid = new_record_.lid;
+        record_t record;
+        record.lid = local_id_++;
+        record.is_market = false;
+        record.is_profit = false;
+        record.is_stopped = false;
+        record.volume = volume;
+        record.target_px = target_px;
+        record.profit_px = profit_px;
+        record.loss_px = loss_px;
+        lid = record.lid;
+        pending_orders_[lid] = std::move(record);
+        pending_lids_.push(lid);
     }
 
     order_handler_->gfd_limit_order(timestamp, volume, target_px);
@@ -221,6 +225,9 @@ void losswin_handler_t::stop_order(uint64_t local_id)
 
 void losswin_handler_t::stop_order_nolock(uint64_t local_id)
 {
+    if (!market_data_)
+        return;
+
     double bid = market_data_->bid[0].price;
     double ask = market_data_->ask[0].price;
     uint64_t timestamp = market_data_->timestamps.exchange;
@@ -261,6 +268,9 @@ void losswin_handler_t::stop_order_nolock(uint64_t local_id)
 
 void losswin_handler_t::log_summary(std::vector<uint64_t>& base_id)
 {
+    if (!market_data_)
+        return;
+
     double bid = market_data_->bid[0].price;
     double ask = market_data_->ask[0].price;
 
@@ -303,11 +313,11 @@ void losswin_handler_t::log_summary(std::vector<uint64_t>& base_id)
     flat_vol += term_vol_;
     flat_turnover += term_turnover_;
 
-    int64_t vol = target_vol+profit_vol+flat_vol;
-    double  pnl = -(target_turnover+profit_turnover+flat_turnover);
+    int64_t vol = target_vol + profit_vol + flat_vol;
+    double  pnl = -(target_turnover + profit_turnover + flat_turnover);
     double flat_px = (flat_vol != 0 ? flat_turnover/flat_vol : NAN);
-    double target_px = (target_vol != 0 ? target_turnover/target_vol : NAN);
-    double profit_px = (profit_vol != 0 ? profit_turnover/profit_vol : NAN);
+    double target_px = (target_vol != 0 ? target_turnover / target_vol : NAN);
+    double profit_px = (profit_vol != 0 ? profit_turnover / profit_vol : NAN);
 
     if (vol != 0)
     {
@@ -342,10 +352,10 @@ void losswin_handler_t::log_order(uint64_t local_id, order_stat_t& stat)
         }
         else if (flats_.find(id) != flats_.end())
         {
-            auto & r = flats_[id].result;
-            PLOUTUS_LOGI("{} {} [flat_order] px{}/{} f/c/r {}/{}/{}", tag_, contract_, r.target_px(), r.avg_filled_px(), r.filled_volume(), r.cancel_volume(), r.remain_volume());
+            auto& r = flats_[id].result;
+            PLOUTUS_LOGI("{} {} [flaten_order] px {}/{} f/c/r {}/{}/{}", tag_, contract_, r.target_px(), r.avg_filled_px(), r.filled_volume(), r.cancel_volume(), r.remain_volume());
             stat.flat_qty += r.filled_volume();
-            flat_turnover += stat.flat_qty* r.avg_filled_px();
+            flat_turnover += r.filled_volume() * r.avg_filled_px();
         }
     }
 
@@ -357,6 +367,10 @@ void losswin_handler_t::log_order(uint64_t local_id, order_stat_t& stat)
 
 void losswin_handler_t::handle_market()
 {
+    if (!market_data_)
+        return;
+
+    // 1. 终止流程（不变）
     if (term_ticks_)
     {
         for (auto& it : to_flats_)
@@ -372,7 +386,8 @@ void losswin_handler_t::handle_market()
         place_terminate();
         return;
     }
-
+    
+    // 2. 止损触发（不变）
     std::set<uint64_t> to_stops{};
     for (auto& record : records_.by_rid())
     {
@@ -393,121 +408,189 @@ void losswin_handler_t::handle_market()
     {
         stop_order_nolock(lid);
     }
-
+    
+    // 3. 处理 to_places_（重下主单）
     std::set<uint64_t> places{};
-    std::map<uint64_t, int64_t> profits{}, flats{};
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        to_places_.swap(places);
+    }
 
-    to_places_.swap(places);
     for (auto& local_id : places)
     {
-        auto& record = (*records_.by_lid().find(local_id));
-        new_record_ = record;
-        uint64_t timestamp = market_data_->timestamps.exchange;
-        auto volume = new_record_.volume;
-        if (new_record_.is_market)
+        auto it = records_.by_lid().find(local_id);
+        if (it == records_.by_lid().end())
         {
-            new_record_.target_px = (volume > 0 ? market_data_->ask[0].price : market_data_->bid[0].price);
-            order_handler_->smart_market_order(timestamp, volume);
+            PLOUTUS_LOGE("{} local_id {} not found in records_", tag_, local_id);
+            continue;
+        }
+        
+        auto& record = *it;
+        uint64_t timestamp = market_data_->timestamps.exchange;
+
+        uint64_t new_lid;
+        if (record.is_market)
+        {
+            new_lid = place_market_order(timestamp, record.volume, record.profit_px, record.loss_px);
         }
         else
         {
-            order_handler_->gfd_limit_order(timestamp, volume, new_record_.target_px);
+            new_lid = place_limit_order(timestamp, record.volume, record.target_px, record.profit_px, record.loss_px);
         }
+
+        // 将新订单的 lid 关联到原 record（这样原 record 的 related_ids 包含新订单）
+         records_.by_lid().modify(it, [new_lid](record_t& r) {
+            r.related_ids.push_back(new_lid);
+        });
+    }
+    
+    // 4. 处理 to_profits_（补止盈）
+    std::unordered_map<uint64_t, int64_t> profits{};
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        to_profits_.swap(profits);
     }
 
-    to_profits_.swap(profits);
     for (auto& it : profits)
     {
-        auto& local_id = it.first;
-        auto& record = (*records_.by_lid().find(local_id));
-        auto& volume = it.second;
+        auto local_id = it.first;
+        auto volume = it.second;
+        auto record_it = records_.by_lid().find(local_id);
+        if (record_it == records_.by_lid().end())
+        {
+            PLOUTUS_LOGE("{} local_id {} not found for profit", tag_, local_id);
+            continue;
+        }
+        auto& record = *record_it;
+        // place_profit 内部会创建新订单并关联到 record
         place_profit(record, volume);
     }
+    
+    // 5. 处理 to_flats_（补平仓）
+    std::unordered_map<uint64_t, int64_t> flats{};
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        to_flats_.swap(flats);
+    }
 
-    to_flats_.swap(flats);
     for (auto& it : flats)
     {
         auto local_id = it.first;
         auto flat_volume = it.second;
-        new_record_ = record_t{};
-        new_record_.lid = local_id;
-        new_record_.is_stopped = true;
-        new_record_.is_profit = false;
-        new_record_.volume = flat_volume;
-        new_record_.related_ids.push_back(local_id);
+        auto record_it = records_.by_lid().find(local_id);
+        if (record_it == records_.by_lid().end())
+        {
+            PLOUTUS_LOGE("{} local_id {} not found for flat", tag_, local_id);
+            continue;
+        }
+        auto& record = *record_it;
         uint64_t timestamp = market_data_->timestamps.exchange;
-        order_handler_->smart_market_order(timestamp, flat_volume);
+        // place_flat 内部会创建新订单并关联到 record
+        place_flat(record, flat_volume);
         PLOUTUS_LOGI("{} {} {}/{} id {} FLAT volume {}", tag_, nano_to_string(timestamp), double(market_data_->bid[0].price), double(market_data_->ask[0].price), local_id, flat_volume);
     }
 }
 
 void losswin_handler_t::handle_new_order(const order_result_t& result)
 {
-    new_record_.rid = result.local_id();
-    new_record_.result = result;
-    if (result.done())
+    std::unique_lock<std::mutex> lock(mutex_);
+
+    if (pending_lids_.empty())
     {
-        if (result.reason() == order_result_t::SELF_TRADE)
+        PLOUTUS_LOGE("{} pending_lids_ empty when handling ORD_STS", tag_);
+        return;
+    }
+
+    uint64_t lid = pending_lids_.front();
+    pending_lids_.pop();
+
+    auto it = pending_orders_.find(lid);
+    if (it == pending_orders_.end())
+    {
+        PLOUTUS_LOGE("{} lid {} not found in pending_orders_", tag_, lid);
+        return;
+    }
+
+    record_t record = std::move(it->second);
+    pending_orders_.erase(it);
+
+    record.rid = result.local_id();
+    record.result = result;
+
+    if (result.done() && (result.reason() == order_result_t::SELF_TRADE))
+    {
+        if (record.is_profit)
         {
-            if (new_record_.is_profit)
-            {
-                to_profits_[new_record_.lid] += new_record_.volume;
-            }
-            else if (new_record_.is_stopped)
-            {
-                to_flats_[new_record_.lid] = new_record_.volume;
-            }
-            else
-            {
-                to_places_.insert(new_record_.lid);
-                auto it = records_.by_lid().find(new_record_.lid);
-                if (it == records_.by_lid().end())
-                {
-                    records_.insert(new_record_);
-                }
-            }
+            to_profits_[record.lid] += record.volume;
+        }
+        else if (record.is_stopped)
+        {
+            to_flats_[record.lid] = record.volume;
+        }
+        else
+        {
+            to_places_.insert(record.lid);
+            records_.insert(record);
         }
         return;
     }
 
-    if (new_record_.is_profit)
+    if (record.is_profit)
     {
-        profits_[new_record_.rid] = new_record_;
-        auto it = records_.by_lid().find(new_record_.lid);
-        records_.by_lid().modify(it, [this] (record_t & r) { r.related_ids.push_back(this->new_record_.rid); });
+        profits_[record.rid] = record;
+        auto it = records_.by_lid().find(record.lid);
+        if (it != records_.by_lid().end())
+        {
+            records_.by_lid().modify(it, [rid = record.rid] (record_t& r) { r.related_ids.push_back(rid); });
+        }
     }
-    else if (new_record_.is_stopped)
+    else if (record.is_stopped)
     {
-        flats_[new_record_.rid] = new_record_;
-        auto it = records_.by_lid().find(new_record_.lid);
-        records_.by_lid().modify(it, [this] (record_t & r){ r.related_ids.push_back(this->new_record_.rid); });
+        flats_[record.rid] = record;
+        auto it = records_.by_lid().find(record.lid);
+        if (it != records_.by_lid().end())
+        {
+            records_.by_lid().modify(it, [rid = record.rid] (record_t& r){ r.related_ids.push_back(rid); });
+        }
     }
-    else if (new_record_.is_term)
+    else if (record.is_term)
     {
-        terms_.insert(new_record_.rid);
+        terms_.insert(record.rid);
     }
     else
     {
-        auto it = records_.by_lid().find(new_record_.lid);
+        auto it = records_.by_lid().find(record.lid);
         if (it != records_.by_lid().end())
         {
             records_.by_lid().erase(it);
         }
 
-        records_.insert(new_record_);
+        records_.insert(record);
     }
 }
 
 void losswin_handler_t::place_profit(const record_t& base, int64_t volume)
 {
-    new_record_ = record_t{};
-    new_record_.lid = base.lid;
-    new_record_.is_profit = true;
-    new_record_.is_stopped = false;
-    new_record_.related_ids.push_back(base.lid);
-    new_record_.volume = volume;
-    uint64_t timestamp = market_data_->timestamps.exchange;
+    if (!market_data_)
+        return;
+
+    uint64_t lid = 0;
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        record_t record;
+        record.lid = local_id_++;
+        record.volume = volume;
+        record.is_profit = true;
+        record.is_stopped = false;
+        record.related_ids.push_back(base.lid);
+        record.profit_px = base.profit_px;
+        lid = record.lid;
+        pending_orders_[lid] = std::move(record);
+        pending_lids_.push(lid);
+    }
+
     auto& profit_px = base.profit_px;
+    uint64_t timestamp = market_data_->timestamps.exchange;
 
     order_handler_->gfd_limit_order(timestamp, volume, profit_px);
 
@@ -519,6 +602,11 @@ bool losswin_handler_t::handle_base_order(const order_result_t& result, order_re
 {
     auto local_id = result.local_id();
     auto last_it = records_.by_rid().find(local_id);
+    if (last_it == records_.by_rid().end())
+    {
+        PLOUTUS_LOGE("{} rid {} not found in records_", tag_, local_id);
+        return false;
+    }
     auto& last_record = *last_it;
     auto& last_result = last_record.result;
 
@@ -529,7 +617,7 @@ bool losswin_handler_t::handle_base_order(const order_result_t& result, order_re
     bool ret = false;
     if (volume)
     {
-        if (new_record_.is_stopped == false)
+        if (last_record.is_stopped == false)
         {
             place_profit(last_record, -volume);
         }
@@ -572,8 +660,8 @@ bool losswin_handler_t::is_order_done(uint64_t local_id)
 
 void losswin_handler_t::remove_order(uint64_t local_id)
 {
-    auto& record = *records_.by_lid().find(local_id);
     order_stat_t new_stat;
+    auto& record = *records_.by_lid().find(local_id);
     PLOUTUS_LOGI("{} [order removed]", tag_);
     log_order(local_id, new_stat);
     removed_orders_[local_id] = new_stat;
@@ -609,27 +697,47 @@ int64_t losswin_handler_t::calc_order_position(uint64_t local_id)
 
 void losswin_handler_t::place_flat(const record_t& base, int64_t volume)
 {
-    new_record_ = record_t{};
-    new_record_.lid = base.lid;
-    new_record_.is_stopped = true;
-    new_record_.is_profit = false;
-    new_record_.related_ids.push_back(base.lid);
-    new_record_.volume = volume;
+    if (!market_data_)
+        return;
+    uint64_t lid = 0;
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        record_t record;
+        record.lid = local_id_++;
+        record.volume = volume;
+        record.is_stopped = true;
+        record.is_profit = false;
+        record.related_ids.push_back(base.lid);
+        lid = record.lid;
+        pending_orders_[lid] = std::move(record);
+        pending_lids_.push(lid);
+    }
+
     uint64_t timestamp = market_data_->timestamps.exchange;
     order_handler_->smart_market_order(timestamp, volume);
 }
 
 void losswin_handler_t::place_terminate()
 {
-    assert(term_ticks_);
-    new_record_ = record_t{};
-    new_record_.is_term = true;
-    uint64_t timestamp = market_data_->timestamps.exchange;
+    if (!market_data_)
+        return;
 
+    uint64_t timestamp = market_data_->timestamps.exchange;
     if (term_ticks_ == 1)
     {
         if (term_flat_)
         {
+            uint64_t lid = 0;
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                record_t record;
+                record.lid = local_id_++;
+                record.is_term = true;
+                record.volume = term_flat_;
+                lid = record.lid;
+                pending_orders_[lid] = std::move(record);
+                pending_lids_.push(lid);
+            }
             order_handler_->smart_market_order(timestamp, term_flat_);
             PLOUTUS_LOGI("{} {} place all term: {}, ticks {}", tag_, nano_to_string(timestamp), term_flat_, term_ticks_);
             term_flat_ = 0;
@@ -644,6 +752,17 @@ void losswin_handler_t::place_terminate()
         double price = volume > 0 ? market_data_->ask[0].price : market_data_->bid[0].price;
         if (volume)
         {
+            uint64_t lid = 0;
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                record_t record;
+                record.lid = local_id_++;
+                record.is_term = true;
+                record.volume = volume;
+                lid = record.lid;
+                pending_orders_[lid] = std::move(record);
+                pending_lids_.push(lid);
+            }
             order_handler_->place_limit_order(timestamp, volume, price, place_order_t::IOC);
         }
     }
@@ -699,6 +818,9 @@ static bool is_risk_control_reject(const order_result_t& result)
 
 bool losswin_handler_t::handle_result(const order_result_t& result, order_result_t& local_result)
 {
+    if (!market_data_)
+        return false;
+
     if (result.status() == order_result_t::NEW)
     {
         handle_new_order(result);
@@ -783,14 +905,21 @@ void losswin_handler_t::recv(const msg_t& msg)
         std::unique_lock<std::mutex> lock(mutex_);
         handle_market();
         return;
-    }
-
-    assert(msg.type == msg_t::ORD_STS);
-    order_result_t local_result;
-    if (handle_result(*static_cast<const order_result_t*>(msg.buf), local_result))
+    } 
+    else if (msg.type == msg_t::ORD_STS)
     {
-        msg_t local_message{msg_t::ORD_STS, &local_result};
-        chain_recv(local_message);
+        order_result_t local_result;
+        if (handle_result(*static_cast<const order_result_t*>(msg.buf), local_result))
+        {
+            msg_t local_message = { msg_t::ORD_STS, &local_result };
+            chain_recv(local_message);
+        }
+        return;
+    }
+    else
+    {
+        PLOUTUS_LOGD("msg.type {}", msg.type);
+        return;
     }
 }
 

@@ -26,7 +26,7 @@ using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::subscription_result_t;
 
-static const char * const _LOG = "[place_order_test]";
+static const char* const _LOG = "[place_order_test]";
 
 test_place_order_t::test_place_order_t(std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
     : count_(0), 
@@ -64,8 +64,13 @@ void test_place_order_t::subscribe_symbol(const std::string& symbol)
 {
     subscription_t sub_mkt;
     sub_mkt.set_name(symbol);
-    msg_t mkt_msg = {msg_t::SUB_SYM, &sub_mkt};
-    signal_server_.lock()->send(mkt_msg, shared_from_this());
+    msg_t mkt_msg = { msg_t::SUB_SYM, &sub_mkt };
+    auto ss = signal_server_.lock();
+    if (!ss)
+    {
+        return;
+    }
+    ss->send(mkt_msg, shared_from_this());
 }
 
 void test_place_order_t::recv(const msg_t& msg)
@@ -114,13 +119,13 @@ void test_place_order_t::recv(const msg_t& msg)
 
 void test_place_order_t::place_order(int volume, double price)
 {
-    auto new_order = std::shared_ptr<place_order_t> (new place_order_t);
+    auto new_order = std::make_shared<place_order_t> ();
     new_order->set_timestamp(calendar_time_t::local_time().nano_since_epoch());
     new_order->set_contract(contract_);
     new_order->set_price(price);
     new_order->set_volume(volume);
     new_order->set_time_condition(place_order_t::IOC);
-    msg_t msg = {msg_t::PLC_ORD, &(*new_order)};
+    msg_t msg = { msg_t::PLC_ORD, &(*new_order) };
 
     PLOUTUS_LOGD("{} [place_order] contract {} side {} targetPrice {} tragetQty {}", _LOG, contract_, (volume > 0 ? "BUY" : "SELL"), std::to_string(price), std::to_string(volume));
     trade_server_->send(msg, shared_from_this());
@@ -152,6 +157,9 @@ void test_place_order_t::order_update(const order_result_t order_result)
     {
         switch (order_result.status())
         {
+            case order_result_t::NEW:
+                type += "NEW";
+                break;
             case order_result_t::CANCEL:
                 type += "CANCEL";
                 break;
@@ -160,9 +168,6 @@ void test_place_order_t::order_update(const order_result_t order_result)
                 break;
             case order_result_t::ACCEPT:
                 type += "ACCEPT";
-                break;
-            case order_result_t::NEW:
-                type += "NEW";
                 break;
             default:
                 PLOUTUS_LOGW("{} UNKNOWN order status {}", _LOG, int(order_result.status()));	  

@@ -482,18 +482,6 @@ void order_handler_t::cancel_orders(bool is_bid, bool is_greater, double price)
     {
         cancel_limit_order(id);
     }
-    /*
-    auto& orders = (is_bid ? bid_orders_ : ask_orders_);
-    std::unique_lock<std::recursive_mutex> lock(mutex_);
-    for (auto& it : orders)
-    {
-        if ((is_greater && std::round(it.second.price/ticksize_) > std::round(price/ticksize_)) || (!is_greater && std::round(it.second.price/ticksize_) < std::round(price/ticksize_)))
-        {
-            it.second.stat = -1;
-            cancel_limit_order(it.first);
-        }
-    }
-    */
 }
 
 void order_handler_t::cancel_bid_orders(double best_bid)

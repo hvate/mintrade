@@ -19,6 +19,7 @@
 #include <map>
 #include <set>
 #include <mutex>
+#include <queue>
 #include <atomic>
 #include <memory>
 #include <vector>
@@ -74,7 +75,7 @@ namespace ploutus
                     /** 按 key 缓存单例 losswin（同策略共享 bracket 状态）。 */
                     static std::shared_ptr<losswin_handler_t> get_losswin(const std::string& key, std::shared_ptr<order_handler_t> order_handler);
 
-                    ~losswin_handler_t(void);
+                    ~losswin_handler_t();
                     losswin_handler_t(const losswin_handler_t&) = delete;
                     losswin_handler_t& operator=(const losswin_handler_t&) = delete;
 
@@ -147,18 +148,21 @@ namespace ploutus
                             void insert(const record_t& record) 
                             {
                                 by_lid_[record.lid] = record;
-                                by_rid_[record.rid] = record.lid;
+                                if (record.rid != 0) {
+                                    by_rid_[record.rid] = record.lid;
+                                }
                             }
 
                             void erase_by_lid(uint64_t lid) 
                             {
                                 const auto it = by_lid_.find(lid);
-                                if (it == by_lid_.end()) 
-                                {
+                                if (it == by_lid_.end()) {
                                     return;
                                 }
-
-                                by_rid_.erase(it->second.rid);
+                                
+                                if (it->second.rid != 0) {
+                                    by_rid_.erase(it->second.rid);
+                                }
                                 by_lid_.erase(it);
                             }
 
@@ -166,13 +170,17 @@ namespace ploutus
                             void modify_by_lid(uint64_t lid, Fn fn) 
                             {
                                 const auto it = by_lid_.find(lid);
-                                if (it == by_lid_.end()) 
-                                {
+                                if (it == by_lid_.end()) {
                                     return;
                                 }
-
+                                uint64_t old_rid = it->second.rid;
                                 fn(it->second);
-                                by_rid_[it->second.rid] = it->second.lid;
+                                if (it->second.rid != old_rid) {
+                                    if (old_rid != 0) by_rid_.erase(old_rid);
+                                    if (it->second.rid != 0) {
+                                        by_rid_[it->second.rid] = it->second.lid;
+                                    }
+                                }
                             }
 
                             template <typename Fn>
@@ -282,24 +290,23 @@ namespace ploutus
                     uint64_t local_id_;                                  // 当前处理中的 local_id 上下文
                     dual_unique_index_t records_;                        // 活跃 bracket 双索引；remove 时 erase
                     std::set<uint64_t> to_places_;                       // 下一 tick handle_market 待下单的 lid 集合
-                    std::map<uint64_t, record_t> profits_, flats_;       // 已 spawn 的止盈/flatten 腿缓存（按 lid）
+                    std::queue<uint64_t> pending_lids_;                  // 按下单顺序存放 lid
                     std::shared_ptr<order_handler_t> order_handler_;     // 实际发单与行情订阅代理
-                    std::map<uint64_t, int64_t> to_profits_, to_flats_;  // 待补止盈/flat 量（主单成交后扣减）
 
                     double multiplier_;                                  // 合约乘数；PnL/价位 tick 换算
                     std::string contract_;                               // trade_symbol 合约名
-                    uint64_t last_local_id_;                             // 最近一次 place_* 返回的主单 local_id
                     signal::market_data_t* market_data_;                 // ACK_MKT 绑定；flat/market 定价来源
                     std::map<uint64_t, order_stat_t> removed_orders_;    // 已终态移除的 bracket 统计缓存
 
                     std::string tag_;                                    // 日志前缀
-                    record_t new_record_;                                // place_* 时复用的临时构造缓冲
                     int64_t term_vol_{0};                                // 终止 flatten 累计成交量（统计）
                     double term_turnover_{0};                            // 终止 flatten 累计成交额
                     std::set<uint64_t> terms_;                           // 已进入终止流程的 rid 集合
                     std::atomic<int64_t> term_flat_{0};                  // 终止 flatten 在途标志
                     std::atomic<uint64_t> term_ticks_{0};                // terminate(N) 设置；N tick 后 place_terminate
-                    std::unordered_map<uint64_t, record_t> pending_orders_; // key=lid, value=record_t
+                    std::unordered_map<uint64_t, record_t> pending_orders_;       // key=lid, value=record_t
+                    std::unordered_map<uint64_t, record_t> profits_, flats_;      // 已 spawn 的止盈/flatten 腿缓存（按 lid）
+                    std::unordered_map<uint64_t, int64_t> to_profits_, to_flats_; // 待补止盈/flat 量（主单成交后扣减）
             };
 
         }

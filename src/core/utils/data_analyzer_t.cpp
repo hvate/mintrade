@@ -5,10 +5,9 @@
 
 #include "data_analyzer_t.h"
 #include "symbol_parser_t.h"
-#include "ploutus/utils/endian_t.h"
 
 #include <boost/filesystem.hpp>
-//#include <boost/endian/conversion.hpp>
+#include <boost/endian/conversion.hpp>
 
 using namespace ploutus::utils;
 using ploutus::os::ifstream;
@@ -18,8 +17,7 @@ using ploutus::protobuf::market_data_t;
 using ploutus::signal::algorithm::datum_t;
 
 using boost::filesystem::path;
-//using boost::endian::little_to_native_inplace;
-using ploutus::endian::little_to_native_inplace;
+using boost::endian::little_to_native_inplace;
 
 static const char* const _LOG = "[data_analyzer_t]: ";
 

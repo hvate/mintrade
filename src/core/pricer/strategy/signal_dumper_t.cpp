@@ -167,13 +167,13 @@ void signal_dumper_t::update_signals()
     auto md = mds_[contract];
     market_update_t market_update;
     auto ptr_md = market_update.mutable_market_data();
+    ptr_md->set_volume(md->volume);
+    ptr_md->set_contract(md->contract);
+    ptr_md->set_turnover(md->turnover);
+    ptr_md->set_lastprice(md->lastprice);
+    ptr_md->set_openinterest(md->openinterest);
     ptr_md->mutable_timestamps()->set_exchange(md->timestamps.exchange);
     ptr_md->mutable_timestamps()->set_dataserver(md->timestamps.dataserver);
-    ptr_md->set_contract(md->contract);
-    ptr_md->set_lastprice(md->lastprice);
-    ptr_md->set_volume(md->volume);
-    ptr_md->set_turnover(md->turnover);
-    ptr_md->set_openinterest(md->openinterest);
 
     if (md->max_price > 0)
     {

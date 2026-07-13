@@ -28,7 +28,7 @@ void bv_t::process(const market_data_t &md)
         return;
     }
     
-    double tick = std::sqrt((md.ask(0).price()-md.bid(0).price()) / ticksize_);
+    double tick = std::sqrt((md.ask(0).price() - md.bid(0).price()) / ticksize_);
     datum_t<>::data_t data = 
     {
         uint64_t(md.timestamps().exchange()),
