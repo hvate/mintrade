@@ -30,7 +30,7 @@ cacher_t::~cacher_t()
 
 void cacher_t::recv(const msg_t& msg)
 {
-    switch (msg.type)
+    switch(msg.type)
     {
         case msg_t::ACK_SIG:
         {
@@ -94,15 +94,18 @@ void md_cacher_t::recv(const msg_t& msg)
             md_.openinterest = md.openinterest();
             md_.timestamps.exchange = md.timestamps().exchange();
             md_.timestamps.dataserver = md.timestamps().dataserver();
-            size_t size = std::min(size_t(md.bid_size()), sizeof(md_.bid));
+
+            size_t max_bid = sizeof(md_.bid) / sizeof(md_.bid[0]);
+            size_t size = std::min(size_t(md.bid_size()), max_bid);
 
             for (size_t i = 0; i < size; ++i)
             {
                 md_.bid[i].price = md.bid(i).price();
                 md_.bid[i].volume = md.bid(i).volume();
             }
-
-            size = std::min(size_t(md.ask_size()), sizeof(md_.ask));
+            
+            size_t max_ask = sizeof(md_.ask) / sizeof(md_.ask[0]);
+            size = std::min(size_t(md.ask_size()), max_ask);
             for (size_t i = 0; i < size; ++i)
             {
                 md_.ask[i].price = md.ask(i).price();

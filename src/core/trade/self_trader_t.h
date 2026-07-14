@@ -74,15 +74,15 @@ namespace ploutus
                 uint64_t lid_{};                             // 当前处理上下文 local_id
                 std::mutex mutex_;
                 std::atomic<uint64_t> id_{0};                // 自分配 local_id 递增计数
-                std::shared_ptr<i::sender_i> ts_;            // 外层 trade_server；自成交后 relay ORD_STS
-                signal::market_data_t* market_data_;         // ACK_MKT 绑定；match_trade 定价
-                std::shared_ptr<strategy_manager_t> sm_;     // 登记 local_id → 本实例 receptor
                 std::map<lid_t, rid_t> lid2rid_;             // local_id → Ts strategy local_id
                 std::map<rid_t, lid_t> rid2lid_;             // Ts strategy local_id → self local_id
                 std::map<lid_t, lid_t> lid2tsid_;            // self local_id → Ts strategy local_id
                 std::map<lid_t, lid_t> tsid2lid_;            // Ts strategy local_id → self local_id
                 std::vector<lid_t> waiting_lids_;            // 待自撮合的 local_id 队列（按时间序）
+                std::shared_ptr<i::sender_i> ts_;            // 外层 trade_server；自成交后 relay ORD_STS
+                signal::market_data_t* market_data_;         // ACK_MKT 绑定；match_trade 定价
                 std::map<lid_t, record_t> lid2record_;       // local_id → 委托记录
+                std::shared_ptr<strategy_manager_t> sm_;     // 登记 local_id → 本实例 receptor
                 std::vector<lid_t> pending_forward_lids_;    // 已转发 Ts、待 NEW 绑定 ts id
         };
     }

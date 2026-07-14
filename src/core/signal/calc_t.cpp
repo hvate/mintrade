@@ -81,6 +81,8 @@ class calc_t::imp_t
             result.set_name(signal_->name());
             msg_t ack = { msg_t::ACK_SIG, &result };
             std::unique_lock<std::mutex> lock(mutex_);
+            receptors_.push_back(receptor);
+
             if (state_ & kError)
             {
                 result.set_is_accept(false);
@@ -91,9 +93,9 @@ class calc_t::imp_t
             {
                 result.set_is_accept(true);
                 receptor->recv(ack);
+                return;
             }
-
-            receptors_.push_back(receptor);
+            return;
         }
 
         void del(const std::set<std::shared_ptr<receptor_i>>& receptors)

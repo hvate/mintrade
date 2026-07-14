@@ -118,7 +118,10 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
     else if (msg.type == protobuf::msg_t::UNS_SIG)
     {
         std::unique_lock<std::mutex> lock(mutex_);
-        del_map_reducers(del_calcs(del_wrappers(receptor)));
+        //del_map_reducers(del_calcs(del_wrappers(receptor)));
+        auto wrappers = del_wrappers(receptor);
+        auto calcs = del_calcs(wrappers);
+        del_map_reducers(calcs);
         del_batcher(receptor);
         unsubscription_result_t result;
         result.set_is_complete(true);

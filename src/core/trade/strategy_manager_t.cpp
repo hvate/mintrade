@@ -74,21 +74,16 @@ void strategy_manager_t::post_on_result(protobuf::order_result_t& result)
 {
     // 按下单时登记的 local_id 将 ORD_STS 路由回对应策略 receptor
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    const auto forward_ord_sts = [&]()
+    auto receptor = get(result.local_id());
+    if (!receptor)
     {
-        auto receptor = get(result.local_id());
-        if (!receptor)
-        {
-            PLOUTUS_LOGW("post_on_result no receptor local_id={} contract={} done={}", result.local_id(), result.contract(), result.done());
-            return;
-        }
-        receptor->recv(msg_t{msg_t::ORD_STS, &result});
-    };
-
-    // time_condition:0 IOC, 1 GFD — 含 PARTIAL 等中间态，与 GFD 一致转发策略
-    if (result.time_condition() == protobuf::place_order_t::GFD || result.time_condition() == protobuf::place_order_t::IOC)
+        PLOUTUS_LOGW("post_on_result no receptor local_id={} contract={} done={}", result.local_id(), result.contract(), result.done());
+        return;
+    }
+    else
     {
-        forward_ord_sts();
+        msg_t ack = { msg_t::ORD_STS, &result };
+        receptor->recv(ack);
     }
 
     if (result.done())
