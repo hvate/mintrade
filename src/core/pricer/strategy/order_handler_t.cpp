@@ -235,7 +235,7 @@ void order_handler_t::recv(const msg_t& msg)
     else if (result.status() == order_result_t::ACCEPT)
     {
         PLOUTUS_LOGI("{} [receive order response]: orderNum: {} type: {} " 
-            "symbol: {} side: {} target_px: {} targetQty: {} {} {} {} md_timestamp: {}",
+            "symbol: {} side: {} target_px: {} targetQty: {} {} {} {} md timestamp: {}",
             tag_, order_number_, "ACCEPT", result.contract(), side, result.target_px(), 
             target_volume, result.remain_volume(), result.filled_volume(), result.cancel_volume(), last_md_time);
 
@@ -278,8 +278,7 @@ void order_handler_t::recv(const msg_t& msg)
 void order_handler_t::add_order(order_result_t result)
 {
     auto target_volume = result.remain_volume() + result.filled_volume() + result.cancel_volume();
-    order_info_t order_info =
-    {
+    order_info_t order_info = {
         result.local_id(),
         result.exchange_id(),
         result.remain_volume(),
@@ -318,6 +317,7 @@ void order_handler_t::gfd_limit_order(uint64_t timestamp, int64_t volume, double
 
 /**
  * 单笔撤单：查本地挂单表取 exchange_id，发 ABT_ORD 至 trade_server_。
+ * 首次撤单将 order_info.stat 置 -1；已在撤单中则跳过，避免重复 ABT_ORD。
  * Ts 将策略 local_id 反查为 Td local_id 后转发柜台（见 trade_server_t::recv ABT_ORD）。
  */
 void order_handler_t::cancel_limit_order(uint64_t local_id)
@@ -338,18 +338,26 @@ void order_handler_t::cancel_limit_order(uint64_t local_id)
             {
                 already_cancelling = true;
             }
+            else
+            {
+                it_bid->second.stat = -1;
+            }
         }
         else
         {
             auto it_ask = ask_orders_.find(local_id);
-            if (it_ask != ask_orders_.end()) 
+            if (it_ask != ask_orders_.end())
             {
                 exchange_id = it_ask->second.exchange_id;
                 price = it_ask->second.price;
                 volume = it_ask->second.volume;
-                if (it_ask->second.stat == -1) 
+                if (it_ask->second.stat == -1)
                 {
                     already_cancelling = true;
+                }
+                else
+                {
+                    it_ask->second.stat = -1;
                 }
             }
             else
@@ -357,18 +365,17 @@ void order_handler_t::cancel_limit_order(uint64_t local_id)
                 PLOUTUS_LOGE("[cancel_order]: cannot find local_id {}", local_id);
                 return;
             }
-
         }
     }
 
-    if (already_cancelling) 
+    if (already_cancelling)
     {
         PLOUTUS_LOGI("[cancel_order]: local_id {} already cancelling, skip", local_id);
         return;
     }
 
     PLOUTUS_LOGI("[cancel_order]: local_id {} exchange_id {} contract {} price {} volume {}", local_id, exchange_id, contract_, price, volume);
-                   
+
     ++cancel_count_;
     cancel_order_t cancel;
     cancel.set_local_id(local_id);
@@ -419,16 +426,15 @@ void order_handler_t::cancel_all_orders()
     cancel_all_asks();
 }
 
-/** 批量撤单：先 stat=-1 标记，再逐笔 cancel_limit_order（可能重入 mutex，recursive_mutex）。 */
+/** 批量撤单：收集 id 后逐笔 cancel_limit_order（由后者置 stat=-1 并发 ABT_ORD；可能重入 mutex）。 */
 void order_handler_t::cancel_all_bids()
 {
     std::vector<uint64_t> ids;
     {
         std::unique_lock lock(mutex_);
-        for (auto& [id, info] : bid_orders_)
+        for (const auto& kv : bid_orders_)
         {
-            ids.push_back(id);
-            info.stat = -1;
+            ids.push_back(kv.first);
         }
     }
 
@@ -443,10 +449,9 @@ void order_handler_t::cancel_all_asks()
     std::vector<uint64_t> ids;
     {
         std::unique_lock lock(mutex_);
-        for (auto& [id, info] : ask_orders_)
+        for (const auto& kv : ask_orders_)
         {
-            ids.push_back(id);
-            info.stat = -1;
+            ids.push_back(kv.first);
         }
     }
 
@@ -470,12 +475,9 @@ void order_handler_t::cancel_orders(bool is_bid, bool is_greater, double price)
 
             if (condition)
             {
-                it.second.stat = -1;
                 ids.push_back(it.first);
             }
-
         }
-
     }
 
     for (auto id : ids)

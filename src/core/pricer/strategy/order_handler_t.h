@@ -169,7 +169,7 @@ namespace ploutus
                         std::string exchange_id; // ACCEPT 后柜台单号，ABT_ORD 必填
                         int64_t volume;          // 剩余量（remain_volume）
                         double price;            // target_px
-                        int64_t stat;            // -1 表示已发起撤单（cancel_all_* 标记）
+                        int64_t stat;            // -1 表示已发起撤单（cancel_limit_order 发 ABT 时置位）
                     };
 
                 private:

@@ -118,3 +118,85 @@ TEST_CASE("order_handler_t test", "[order_handler]")
         REQUIRE(oh.get_order_number() == 1);
     }
 }
+
+TEST_CASE("order_handler_t batch cancel sends ABT_ORD", "[order_handler]")
+{
+    auto td = make_shared<fake_td_t>();
+    auto fake_md = make_shared<fake_md_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto poh = make_shared<order_handler_t>(
+            "c",
+            "c log",
+            2,
+            pm,
+            td,
+            fake_md);
+    order_handler_t &oh = *poh;
+    ploutus::signal::market_data_t md;
+    msg_t msg{msg_t::ACK_MKT, &md};
+    oh.recv(msg);
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 30;
+    msg.type = msg_t::PUB_MKT;
+    oh.recv(msg);
+
+    place_order_t place;
+    cancel_order_t abort;
+
+    SECTION("cancel_all_bids sends ABT then skips re-cancel")
+    {
+        oh.gfd_limit_order(12345, 100, 25);
+        REQUIRE(td->dequeue(place));
+        REQUIRE(oh.has_bid());
+        REQUIRE(oh.get_cancel_count() == 0);
+
+        oh.cancel_all_bids();
+        REQUIRE(td->dequeue(abort));
+        REQUIRE(abort.local_id() == 0);
+        REQUIRE(oh.get_cancel_count() == 1);
+        REQUIRE(!td->dequeue(abort));
+
+        oh.cancel_all_bids();
+        REQUIRE(!td->dequeue(abort));
+        REQUIRE(oh.get_cancel_count() == 1);
+
+        oh.cancel_limit_order(0);
+        REQUIRE(!td->dequeue(abort));
+        REQUIRE(oh.get_cancel_count() == 1);
+    }
+
+    SECTION("cancel_all_asks sends ABT then skips re-cancel")
+    {
+        oh.gfd_limit_order(12345, -100, 35);
+        REQUIRE(td->dequeue(place));
+        REQUIRE(oh.has_ask());
+        REQUIRE(oh.get_cancel_count() == 0);
+
+        oh.cancel_all_asks();
+        REQUIRE(td->dequeue(abort));
+        REQUIRE(abort.local_id() == 0);
+        REQUIRE(oh.get_cancel_count() == 1);
+        REQUIRE(!td->dequeue(abort));
+
+        oh.cancel_all_asks();
+        REQUIRE(!td->dequeue(abort));
+        REQUIRE(oh.get_cancel_count() == 1);
+    }
+
+    SECTION("cancel_orders sends ABT then skips re-cancel")
+    {
+        oh.gfd_limit_order(12345, 100, 25);
+        REQUIRE(td->dequeue(place));
+        REQUIRE(oh.has_bid());
+
+        oh.cancel_bid_orders(20);
+        REQUIRE(td->dequeue(abort));
+        REQUIRE(abort.local_id() == 0);
+        REQUIRE(oh.get_cancel_count() == 1);
+        REQUIRE(!td->dequeue(abort));
+
+        oh.cancel_bid_orders(20);
+        REQUIRE(!td->dequeue(abort));
+        REQUIRE(oh.get_cancel_count() == 1);
+    }
+}
