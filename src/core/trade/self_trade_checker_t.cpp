@@ -158,7 +158,7 @@ class self_trade_checker_t::impl_t
 };
 
 self_trade_checker_t::self_trade_checker_t(const std::shared_ptr<order_handler_i>& handler)
-    : order_handler_i(handler), m_impl(std::make_unique<impl_t>())
+  : order_handler_i(handler), impl(std::make_unique<impl_t>())
 {
 }
 
@@ -173,21 +173,21 @@ self_trade_checker_t::~self_trade_checker_t()
 
 bool self_trade_checker_t::pre_place_order(place_order_t& order, order_result_t& result)
 {
-    return m_impl->pre_place_order(order, result);
+    return impl->pre_place_order(order, result);
 }
 
 bool self_trade_checker_t::post_place_order(place_order_t& order, order_result_t& result, const bool success)
 {
-    return m_impl->post_place_order(order, result, success);
+    return impl->post_place_order(order, result, success);
 }
 
 void self_trade_checker_t::pre_on_result(protobuf::order_result_t& result)
 {
-    m_impl->pre_on_result(result);
+    impl->pre_on_result(result);
 }
 
 void self_trade_checker_t::post_on_result(protobuf::order_result_t& result)
 {
-    m_impl->post_on_result(result);
+    impl->post_on_result(result);
 }
 

@@ -14,6 +14,7 @@ STEPS = [
     ("fix-inherit-dup", [sys.executable, str(ROOT / "format-fix-inherit-dup.py")]),
     ("fix-class-brace-indent", [sys.executable, str(ROOT / "format-fix-class-brace-indent.py")]),
     ("inherit-colon", [sys.executable, str(ROOT / "format-inherit-colon.py")]),
+    ("ctor-init-colon", [sys.executable, str(ROOT / "format-ctor-init-colon.py")]),
     ("access-indent", [sys.executable, str(ROOT / "format-access-indent.py")]),
     ("anon-namespace", [sys.executable, str(ROOT / "format-anon-namespace.py")]),
     ("nested-namespace", [sys.executable, str(ROOT / "format-nested-namespace.py")]),

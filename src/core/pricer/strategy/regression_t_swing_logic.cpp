@@ -74,7 +74,7 @@ void regression_t::swing_trading_logic()
     auto& bigsig = param_.bigsig_param.bigsig;
     const auto& signal = param_.signal_param.cmpl_signal;
     
-    std::unique_lock<std::recursive_mutex> lock(m_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     uint64_t md_time = md_->timestamps.exchange;
 
     double bid = md_->bid[0].price;

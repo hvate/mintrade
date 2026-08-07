@@ -24,7 +24,7 @@ using boost::filesystem::path;
 using ploutus::endian::little_to_native_inplace;
 
 md_replayer_t::md_replayer_t(const std::vector<path>& files)
-    : files_(files), file_index_(0)
+  : files_(files), file_index_(0)
 {
 }
 

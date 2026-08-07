@@ -83,6 +83,7 @@ public:
 
 - 继承冒号前加空格：` : public` / ` : private`。
 - `public:` / `private:` / `protected:` 比类体开括号 `{` **多缩进一级**（4 空格）；成员再比访问说明符多一级。
+- 构造函数成员初始化列表续行 `: ...`：相对声明符行（以 `)` 结尾）多缩进 **恰好 2 空格**；多行续行对齐到 `colon_indent + 2`（与 `src/` 一致；勿与继承冒号混淆）。
 - 范本：[`md/md_fake.h`](md/md_fake.h)、[`strategy/td_fake.h`](../strategy/td_fake.h)。
 
 ## 成员 / 自由函数定义

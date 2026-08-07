@@ -150,7 +150,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
     	exchange_imp_t()
-            : _imp_t(
+       : _imp_t(
                     "", "", "", "", 2,
                     vector<uint32_t>{}, vector<uint32_t>{},
                     [](){return new md_api_t;})

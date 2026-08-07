@@ -43,11 +43,11 @@ double ts_t::get_val()
 }
 
 ts_t::ts_t(field_func_t field_func, pwr_func_t pwr, post_func_t post, size_t keep_extra, int64_t seconds, double ticksize)
-    : field_func_(field_func),
-      pwr_(pwr),
-      post_(post),
-      datum_(seconds, keep_extra),
-      ticksize_(ticksize),
-      skew_(0.5)
+  : field_func_(field_func),
+    pwr_(pwr),
+    post_(post),
+    datum_(seconds, keep_extra),
+    ticksize_(ticksize),
+    skew_(0.5)
 {
 }

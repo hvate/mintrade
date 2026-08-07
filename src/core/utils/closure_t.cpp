@@ -8,9 +8,9 @@
 using namespace ploutus::utils;
 
 closure_t::closure_t(ffi_type * rett, std::initializer_list<ffi_type*> argts, void (*fun)(ffi_cif *cif, void *ret, void **args, void *user_data), void * user)
-    : raw_(nullptr),
-      argts_(argts),
-      closure_(static_cast<ffi_closure*>(ffi_closure_alloc(sizeof(ffi_closure), &raw_)), [](ffi_closure *c){ ffi_closure_free(c); })
+  : raw_(nullptr),
+    argts_(argts),
+    closure_(static_cast<ffi_closure*>(ffi_closure_alloc(sizeof(ffi_closure), &raw_)), [](ffi_closure *c){ ffi_closure_free(c); })
 {
     auto res = ffi_prep_cif(&cif_, FFI_DEFAULT_ABI, argts_.size(), rett, argts_.data());
     if (res != FFI_OK)

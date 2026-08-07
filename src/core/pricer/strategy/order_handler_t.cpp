@@ -43,25 +43,25 @@ order_handler_t::order_handler_t(
     std::shared_ptr<position_monitor_t> position_monitor, 
     std::shared_ptr<sender_i> trade_server, 
     std::shared_ptr<sender_i> signal_server)
-    : ticksize_(ticksize),
-      tag_("[order_handler " + strat_name + "]"),
-      contract_(contract),
-      strat_name_(strat_name),
-      signal_server_(signal_server),
-      trade_server_(trade_server),
-      position_monitor_(position_monitor),
-      market_data_(nullptr),
-      order_number_(0L),
-      cancel_count_(0L),
-      only_chain_traded_(true),
-      last_order_time_(0L)
+      : ticksize_(ticksize),
+        tag_("[order_handler " + strat_name + "]"),
+        contract_(contract),
+        strat_name_(strat_name),
+        signal_server_(signal_server),
+        trade_server_(trade_server),
+        position_monitor_(position_monitor),
+        market_data_(nullptr),
+        order_number_(0L),
+        cancel_count_(0L),
+        only_chain_traded_(true),
+        last_order_time_(0L)
 {
     PLOUTUS_LOGI("{} [order_handler] find ticksize: {}->{}", tag_, contract, ticksize);
 }
 
 /** 策略工厂入口：从 strategy_name 解析 trade_symbol 并新建独立 position_monitor_。 */
 order_handler_t::order_handler_t(const std::string& strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
-    : order_handler_t(symbol_parser_t::get_contract(strategy_parser_t::get_string_param(strategy_name, "trade_symbol")),        
+  : order_handler_t(symbol_parser_t::get_contract(strategy_parser_t::get_string_param(strategy_name, "trade_symbol")),        
       strategy_name,
       symbol_parser_t::get_ticksize(strategy_parser_t::get_string_param(strategy_name, "trade_symbol")),
       std::make_shared<position_monitor_t>(symbol_parser_t::get_contract(strategy_parser_t::get_string_param(strategy_name, "trade_symbol"))), trade_server, signal_server)
@@ -259,7 +259,10 @@ void order_handler_t::recv(const msg_t& msg)
 
     if (result.time_condition() == place_order_t::IOC)
     {
-        position_monitor_->on_trade_done(result.filled_volume(), result.cancel_volume(), result.avg_filled_px());
+        if (result.done())
+        {
+            position_monitor_->on_trade_done(result.filled_volume(), result.cancel_volume(), result.avg_filled_px());
+        }
     }
     else if (result.time_condition() == place_order_t::GFD)
     {

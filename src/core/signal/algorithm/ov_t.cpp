@@ -5,7 +5,7 @@
  * ov_t 实现 — 持仓量变化与成交量变化的窗口比值。
  */
 #include "ov_t.h"
-#include <ploutus/protobuf/utils.h>
+#include "ploutus/protobuf/utils.h"
 
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
@@ -54,7 +54,6 @@ double ov_t::get_val()
 
 //ov is a SHIFT signal, keep_extra is always 1
 ov_t::ov_t(int64_t seconds)
-    : datum1_(seconds, 1),
-      datum2_(seconds, 1)
+  : datum1_(seconds, 1), datum2_(seconds * 3, 1)
 {
 }

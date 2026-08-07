@@ -4,7 +4,7 @@
  *
  * regression_t 核心实现 — recv 消息分发、exec_mode 路由、订单链、风控与 trading_status 状态机。
  *
- * 线程：非线程安全；recv 由 Ss/Td 回调线程串行驱动；m_ 保护 close/take 等同线程重入。
+ * 线程：非线程安全；recv 由 Ss/Td 回调线程串行驱动；mutex_ 保护 close/take 等同线程重入。
  * 详见 regression_t.h 类注释与 docs/SIGNAL_TO_ORDER.md。
  *
  * 链路：PUB_MKT → update_time/mkt_status → pricer_type 对应 *_md_logic
@@ -33,8 +33,8 @@ using ploutus::time::clock_nano_to_string;
 
 /** 私有构造：创建 order_handler_；init/setup_order_chain 由 new_strategy 调用。 */
 regression_t::regression_t(const std::string& strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
-    : subscriber_t(signal_server),
-      order_handler_(std::make_shared<order_handler_t>(strategy_name, trade_server, nullptr))
+  : subscriber_t(signal_server),
+    order_handler_(std::make_shared<order_handler_t>(strategy_name, trade_server, nullptr))
 {
 }
 
@@ -56,8 +56,7 @@ void regression_t::update_time_status()
 
     if (stat_.time_status == regression_stat_t::TRADING_HOUR)
     {
-        if (stat_.trading_status == regression_stat_t::PSEUDO_TRADING &&
-            exch_time_ > stat_.resume_time)
+        if (stat_.trading_status == regression_stat_t::PSEUDO_TRADING && exch_time_ > stat_.resume_time)
         {
             update_status(regression_stat_t::TRADING);
         }
@@ -126,7 +125,8 @@ void regression_t::setup_order_chain()
 }
 
 /** 工厂：init → setup_order_chain；若 trade_server 为 trade_server_t 则 register_strategy。 */
-std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
+std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& strategy_name, 
+    const std::string& tradingday, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
 {
     auto strategy = std::shared_ptr<regression_t>(new regression_t(strategy_name, trade_server, signal_server));
     strategy->init(strategy_name, tradingday);
@@ -531,12 +531,16 @@ void regression_t::update_trading_status()
 /** stop/kill 路径：theo=0 且 actual≠0 时 smart_market_order 强平至空仓。 */
 void regression_t::close_all_position()
 {
-    std::unique_lock<std::recursive_mutex> lock(m_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     auto position = order_handler_->get_position();
-    if (position.theo_position != 0 || position.current_position == 0)
+    if (position.current_position == 0)
     {
         return;
     }
+    
+    // 有挂单时先撤，避免 theo 卡死无法平仓
+    order_handler_->cancel_all_orders();
+
     PLOUTUS_LOGI("{} [calc_order] signal_val {} orderNum {} ", LOG_, NAN, order_handler_->get_order_number());
 
     if (stat_.use_bigsig)
@@ -712,19 +716,14 @@ void regression_t::show_risk()
 
 void regression_t::print_bigsig_param(const bigsig_param_t& param)
 {
-    PLOUTUS_LOGI("{} [bigsig_param] is_fixed_thr {} pos_thr {} "
-        "neg_thr {} pos_mult {} neg_mult {} valid_check {}",
-        LOG_, param.is_fixed_thr, param.pos_thr, param.neg_thr, 
-        param.pos_mult, param.neg_mult, param.valid_check);
+    PLOUTUS_LOGI("{} [bigsig_param] is_fixed_thr {} pos_thr {} neg_thr {} pos_mult {} neg_mult {} valid_check {}",
+        LOG_, param.is_fixed_thr, param.pos_thr, param.neg_thr, param.pos_mult, param.neg_mult, param.valid_check);
 }
 
 void regression_t::print_signal_param(const signal_param_t& param)
 {
-    PLOUTUS_LOGI(
-        "{} [signal_param] is_delta_model {} last_signal {} cmpl_signal {}",
-        LOG_, param.is_delta_model,
-        param.last_signal.signal_value,
-        param.cmpl_signal.signal_value);
+    PLOUTUS_LOGI("{} [signal_param] is_delta_model {} last_signal {} cmpl_signal {}",
+        LOG_, param.is_delta_model, param.last_signal.signal_value, param.cmpl_signal.signal_value);
 }
 
 void regression_t::print_param(const daily_param_t& param)
@@ -965,7 +964,7 @@ void regression_t::print_md()
 {
     PLOUTUS_LOGI("{} [marketdata] contract {} timestamp {} open {} high {} low {} last {} volume {} bid {}@{} ask {}@{}",
         LOG_, md_->contract, nano_to_string(uint64_t(md_->timestamps.exchange)), double(md_->open_price), 
-        double(md_->highest_price), double(md_->lowest_price), double(md_->lastprice),md_->volume.load(), 
+        double(md_->highest_price), double(md_->lowest_price), double(md_->lastprice), md_->volume.load(), 
         md_->bid[0].volume.load(), double(md_->bid[0].price), md_->ask[0].volume.load(), double(md_->ask[0].price));
 }
 

@@ -26,8 +26,8 @@
 #include "ploutus/signal/signal_t.h"
 #include "protobuf/market_data_t.pb.h"
 #include "ploutus/interface/sender_i.h"
-#include "ploutus/time/trading_hours_t.h"
 #include "ploutus/interface/receptor_i.h"
+#include "ploutus/time/trading_hours_t.h"
 #include "ploutus/signal/market_data_t.h"
 
 #include <map>
@@ -182,7 +182,8 @@ namespace ploutus
                     /** FAST 模式 ORD_STS 终态回调。 */
                     void fast_result_logic(int64_t volume, double price);
                     /** FAST 静态交易逻辑：late_exec sleep 后 IOC/市价发单；可在独立线程调用。 */
-                    static void fast_trading_logic(std::string LOG, regression_stat_t stat, symbol_info_t symbol, take_param_t param, signal_stat_t* signal, bigsig_stat_t* bigsig, ploutus::signal::market_data_t* md, std::shared_ptr<regression_t> strategy);
+                    static void fast_trading_logic(std::string LOG, regression_stat_t stat, symbol_info_t symbol, take_param_t param, 
+                        signal_stat_t* signal, bigsig_stat_t* bigsig, ploutus::signal::market_data_t* md, std::shared_ptr<regression_t> strategy);
 
                     /** PATS 模式：GFD 双边挂单 + 动态撤单维护报价带。 */
                     void pats_md_logic();
@@ -196,6 +197,7 @@ namespace ploutus
 
                     /** BAR_INTERVAL 模式：定时 checkpoint 上 top 信号 + 价格相对 market_px 决策。 */
                     void bar_interval_md_logic();
+
                     /** 到达 bar 边界时记录 PnL 日志。 */
                     void bar_interval_log_pnl();
                     void bar_interval_checkpoint_logic();
@@ -230,6 +232,7 @@ namespace ploutus
 
                     /** BARTOP 模式：时间 bar 收束后 top 信号 + hl_ratio 开仓。 */
                     void bartop_md_logic();
+
                     /** bar 内 tick 间检查 take_profit/stop_loss。 */
                     void bartop_check_limit();
                     void bartop_trading_logic();
@@ -238,6 +241,7 @@ namespace ploutus
                     /** INTRADAY_VOLUME 模式：多 stage checkpoint 量价+持仓量触发 bracket。 */
                     void intraday_volume_md_logic();
                     void intraday_volume_result_logic(int64_t volume, double price);
+
                     /** INTRADAY_VOLUME 参数：volume_thresholds、checkpoints、stops_sizes 等。 */
                     void init_intraday_volume_param(const std::string& strategy, intraday_volume_param_t& param);
 
@@ -257,8 +261,10 @@ namespace ploutus
 
                     /** stop/kill 路径：撤单并 flatten 至 0 持仓。 */
                     void close_all_position();
+
                     /** 行情/因子/交易时段均就绪且未 stop。 */
                     bool is_ready();
+
                     /** 调试：打印末 tick 盘口快照。 */
                     void print_md();
                     void print_signal(const signal_param_t& param);
@@ -270,7 +276,7 @@ namespace ploutus
                     risk_param_t risk_;                                    // max_size/max_loss 等运行时风控限额
                     symbol_info_t symbol_;                                 // trade_symbol 解析：contract/ticksize/multiplier
                     regression_stat_t stat_;                               // 运行态：status/count/信号就绪/bigsig 阈值
-                    std::recursive_mutex m_;                                 // 保护 close/take 等发单路径；同线程重入
+                    std::recursive_mutex mutex_;                           // 保护 close/take 等发单路径；同线程重入
                     std::shared_ptr<order_handler_t> order_handler_;       // 发单/撤单与 ORD_STS 首段处理
                     std::shared_ptr<losswin_handler_t> losswin_handler_;   // use_losswin 时插入责任链；否则为空
 

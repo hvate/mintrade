@@ -21,8 +21,8 @@ namespace ploutus
         class db_i
         {
             public:
-                typedef std::string instr_t;
-                typedef std::shared_ptr<storage_i> storage_ptr_t;
+                using instr_t = std::string;
+                using storage_ptr_t = std::shared_ptr<storage_i>;
 
             public:
                 storage_ptr_t get_storage(const instr_t& instr);
@@ -33,7 +33,7 @@ namespace ploutus
 
             private:
                 std::mutex mutex_;
-                std::map<std::string, storage_ptr_t> stos_;
+                std::map<std::string, storage_ptr_t> storages_;
         };
 
         template <typename ET>

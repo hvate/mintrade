@@ -28,7 +28,7 @@ class md_server_t::server_imp_t
         {
             public:
                 fanout_t(const std::string& host, const int& port, const std::string& user, const std::string& password)
-                    : channel_(host, port, user, password)
+                  : channel_(host, port, user, password)
                 {
                 }
 
@@ -55,7 +55,7 @@ class md_server_t::server_imp_t
         {
             public:
                 subscriber_t(std::shared_ptr<sender_i> exchange, std::shared_ptr<fanout_t> fanout) 
-                    : exchange_(exchange), fanout_(fanout)
+                  : exchange_(exchange), fanout_(fanout)
                 {
                     assert(fanout);
                 }
@@ -87,7 +87,7 @@ class md_server_t::server_imp_t
 
     public:
     	server_imp_t(const std::string& host, const int& port, const std::string& user, const std::string& password, std::shared_ptr<sender_i> exchange)
-            : channel_(host, port, user, password), exchange_(exchange)
+       : channel_(host, port, user, password), exchange_(exchange)
     	{
             std::shared_ptr<fanout_t> fanout(new fanout_t(host, port, user, password));
             std::shared_ptr<subscriber_t> subscriber(new subscriber_t(exchange, fanout));
@@ -110,7 +110,7 @@ void md_server_t::send(ploutus::protobuf::msg_t& req, std::shared_ptr<receptor_i
 }
 
 md_server_t::md_server_t(const std::string& host, const int& port, const std::string& user, const std::string& password, std::shared_ptr<sender_i> exchange)
-    : impl_(new server_imp_t(host, port, user, password, exchange))
+  : impl_(new server_imp_t(host, port, user, password, exchange))
 {
 }
 

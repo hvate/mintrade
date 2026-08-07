@@ -41,8 +41,8 @@ double bo_t::get_val()
 }
 
 bo_t::bo_t(post_func_t post, size_t keep_extra, int64_t seconds, double ticksize)
-    : post_(post),
-      datum_(seconds, keep_extra),
-      ticksize_(ticksize)
+  : post_(post),
+    datum_(seconds, keep_extra),
+    ticksize_(ticksize)
 {
 }

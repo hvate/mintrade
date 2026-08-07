@@ -9,7 +9,7 @@ using namespace ploutus::db;
 using ploutus::time::calendar_time_t;
 
 journal_i::journal_i(type_ptr_t type)
-    : type_(type)
+  : type_(type)
 {
 }
 

@@ -44,8 +44,8 @@ namespace
     {
         public:
             single_factor_receptor_t(std::shared_ptr<sender_i> ss, std::string signal_name)
-                : ss_(std::move(ss)),
-                  signal_name_(std::move(signal_name))
+              : ss_(std::move(ss)),
+                signal_name_(std::move(signal_name))
             {
             }
 

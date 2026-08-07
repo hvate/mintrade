@@ -78,7 +78,7 @@ class md_exchange_t::exchange_imp_t
 
     public:
         exchange_imp_t(const std::string& host, const int& port, const std::string& user, const std::string& password, const size_t& threads)
-            : up_channel_(host, port, user, password), down_channel_(host, port, user, password), listener_(new md_listener_t(threads))
+          : up_channel_(host, port, user, password), down_channel_(host, port, user, password), listener_(new md_listener_t(threads))
         {
         }
 
@@ -114,7 +114,7 @@ void md_exchange_t::send(ploutus::protobuf::msg_t& req, std::shared_ptr<receptor
 }
 
 md_exchange_t::md_exchange_t(const std::string& host, const int& port, const std::string& user, const std::string& password, const size_t& threads)
-    : impl_(new exchange_imp_t(host, port, user, password, threads))
+  : impl_(new exchange_imp_t(host, port, user, password, threads))
 {
 }
 

@@ -101,8 +101,8 @@ namespace
     {
            public:
               md_api_t(const std::string & exchange, uint8_t clientid)
-                 : exchange_(exchange == "sh" ? XTP_EXCHANGE_SH : XTP_EXCHANGE_SZ),
-                   phost_(QuoteApi::CreateQuoteApi(clientid, ".", XTP_LOG_LEVEL_ERROR))
+                : exchange_(exchange == "sh" ? XTP_EXCHANGE_SH : XTP_EXCHANGE_SZ),
+                  phost_(QuoteApi::CreateQuoteApi(clientid, ".", XTP_LOG_LEVEL_ERROR))
               {
               }
 
@@ -210,7 +210,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
     	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& threads)
-            : _imp_t(ip, broker, user, password, threads, std::vector<uint32_t>{}, std::vector<uint32_t>{}, [broker, exchange]() { return new md_api_t(exchange, stoi(broker)); })
+       : _imp_t(ip, broker, user, password, threads, std::vector<uint32_t>{}, std::vector<uint32_t>{}, [broker, exchange]() { return new md_api_t(exchange, stoi(broker)); })
     	{
     	}
 
@@ -223,7 +223,7 @@ void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 }
 
 md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& threads)
-    : impl_(new exchange_imp_t(ip, broker, user, password, exchange, threads))
+  : impl_(new exchange_imp_t(ip, broker, user, password, exchange, threads))
 {
 }
 

@@ -14,9 +14,9 @@ static inline std::string _calc_postfix(const std::string& tag)
 }
 
 date_serializer_t::date_serializer_t(const path& dir, const std::string& tag)
-    : dir_(dir),
-      post_fix_(_calc_postfix(tag)),
-      next_str_is_date_(false)
+  : dir_(dir),
+    post_fix_(_calc_postfix(tag)),
+    next_str_is_date_(false)
 {
 }
 
@@ -64,9 +64,9 @@ void date_serializer_t::do_commit()
 }
 
 date_deserializer_t::date_deserializer_t(const path& dir, const std::string& date, const std::string& tag)
-    : reader_(dir / (date + _calc_postfix(tag))),
-      date_(date),
-      next_str_is_date_(false)
+  : reader_(dir / (date + _calc_postfix(tag))),
+    date_(date),
+    next_str_is_date_(false)
 {
 }
 

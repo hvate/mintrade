@@ -1,0 +1,64 @@
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * regressionv3_t — 单策略回测宿主：外接 Ss sender + td_sim，无内嵌 mock Ss。
+ *
+ * 用于与真实 Signal Server 或共享 ss 实例联调回测；统计接口与 regression_fast_t 类似。
+ */
+#ifndef __PLOUTUS_BRIDGE_REGRESSIONV3_T__
+#define __PLOUTUS_BRIDGE_REGRESSIONV3_T__
+
+#include "ploutus/exchange/td_sim_i.h"
+#include "ploutus/interface/sender_i.h"
+#include "pricer/strategy/regression_t.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace ploutus
+{
+    namespace bridge
+    {
+        /**
+        * 单策略回测宿主：外接 Ss sender，不内嵌 mock Signal Server。
+        * 构造时加载 strategy 并 register 至 td_ / ss_。
+        */
+        class regressionv3_t
+        {
+            public:
+                /**
+                 * @param strategy_name  strategy_info.conf 策略名
+                 * @param tradingday     交易日
+                 * @param td             仿真柜台
+                 * @param ss             外部 Signal Server sender
+                */
+                regressionv3_t(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td, std::shared_ptr<ploutus::i::sender_i> ss);
+                regressionv3_t(const regressionv3_t&) = delete;
+                regressionv3_t& operator = (const regressionv3_t&) = delete;
+                ~regressionv3_t() = default;
+
+                int get_cancel_qty();
+                int get_filled_qty();
+                int get_filled_order();
+
+                /** core_ 累计滑点。 */
+                double get_slippage();
+
+                /** core_ 策略 PnL。 */
+                double get_total_pnl();
+                int get_rejected_order();
+                uint64_t get_lastupdate();
+
+            private:
+                using core_t = pricer::strategy::regression_t;
+
+            private:
+                std::shared_ptr<core_t> core_;                        // 加载的 regression_t 策略实例
+                std::shared_ptr<ploutus::exchange::td_sim_i> td_;     // 外接仿真柜台；与外部 Ss 联调
+        };
+    }
+}
+
+#endif

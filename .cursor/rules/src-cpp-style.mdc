@@ -32,6 +32,40 @@ class foo_t final: public bar_t
 - `public:` / `private:` / `protected:` 比类体开括号 `{` **多缩进一级**（4 空格）；成员再比访问说明符多一级。
 - 范本：`src/core/conf/conf_t.h`、`src/core/pricer/strategy/regression_t.h`。
 
+## 构造函数成员初始化列表
+
+续行以 `:` 开头的成员初始化列表，相对**上一行（构造函数声明符，以 `)` 结尾）多缩进恰好 2 空格**。顶层定义（缩进 0）即为 `: ` 前 **2 空格**。勿与继承（`: public` / `: private` / `: protected`）混淆。
+
+多行 init-list 时，**续行（不以 `:` 开头）与上一行对齐**：成员名与 `: ` 后第一个 token 同列，即 `colon_indent + 2`。
+
+```cpp
+// ✅ 单行范本：src/core/pricer/bar_t.cpp
+bar_t::bar_t(const calendar_time_t& time, const double& price, const uint64_t& volume)
+  : entry_i(time), open_(price), high_(price), low_(price), close_(price), volume_(volume)
+{
+}
+
+// ✅ 多行续行对齐：src/core/db/filesys/journal_t.cpp
+journal_t::journal_t(journal_i::type_ptr_t type, const boost::filesystem::path dir)
+  : journal_i(type),
+    dir_(dir),
+    writer_(dir, type->tag()),
+    latest_(_find_latest(dir, type))
+{
+}
+
+// ❌ `:` 用 4 空格（或其它非 declarator+2）
+oibar_t::oibar_t(...)
+    : entry_i(time), ...
+
+// ❌ 续行多缩进（未与 `: ` 后首项对齐）
+journal_t::journal_t(...)
+  : journal_i(type),
+      dir_(dir),
+```
+
+- 批量：`scripts/format-ctor-init-colon.py`（已接入 `format-cpp.py`）。
+
 ## `#include` 分组
 
 1. 同模块 `"..."` 头（相对当前目录或同组件）

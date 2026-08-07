@@ -50,7 +50,7 @@ double dv_t::get_val()
 
 //dv is a SHIFT signal, keep_extra is always 1
 dv_t::dv_t(int64_t seconds)
-    : datum1_(seconds, 1),
-      datum2_(seconds*3, 1)
+  : datum1_(seconds, 1),
+    datum2_(seconds*3, 1)
 {
 }

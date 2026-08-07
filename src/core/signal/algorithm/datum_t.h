@@ -102,11 +102,11 @@ namespace ploutus
                      * @param val_func   default_valfunc（AVG 等）或 zero_valfunc（tv_t 仅计数 tick）
                     */
                     explicit datum_t(uint64_t secs, size_t keep_extra = 0, val_func_t val_func = default_valfunc)
-                    : nanos_(time::calendar_time_t::sec2nano(secs)),
-                    ready_(nanos_== 0),
-                    sum_(0.0),
-                    keep_extra_(keep_extra),
-                    val_func_(val_func)
+                      : nanos_(time::calendar_time_t::sec2nano(secs)),
+                        ready_(nanos_== 0),
+                        sum_(0.0),
+                        keep_extra_(keep_extra),
+                        val_func_(val_func)
                     {
                     }
 

@@ -1,4 +1,3 @@
-
 /*
  * 2026 Hvate
  * All rights reserved.
@@ -11,7 +10,6 @@
 #include "ploutus/log/logger_t.h"
 #include "ploutus/utils/risk_parser_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
-
 
 using namespace ploutus::trade;
 using ploutus::conf::conf_t;
@@ -27,7 +25,7 @@ static const char* const _LOG = "[PositionManager]: ";
 thread_local bool g_processing_volume_committed = false;
 
 position_manager_t::position_manager_t(const std::shared_ptr<order_handler_i>& handler, bool allow_close_today)
-    : order_handler_i(handler), allow_close_today_(allow_close_today)
+  : order_handler_i(handler), allow_close_today_(allow_close_today)
 {
     reload_config();
     reload_position();
@@ -83,7 +81,7 @@ void position_manager_t::reload_config()
 
     for (const auto& [symbol, value] : risk_parser_t::get_map_param("close_order"))
     {
-        config_.contract2closeOrder[symbol_parser_t::get_contract(symbol)] = value;
+        config_.contract2close_order[symbol_parser_t::get_contract(symbol)] = value;
         PLOUTUS_LOGI("{} Initializing: symbol {} contract {} close_order_type {}", _LOG, symbol, symbol_parser_t::get_contract(symbol), value);
     }
 
@@ -184,7 +182,7 @@ void position_manager_t::update_price_limits(const std::string& contract, double
     }
 }
 
-bool position_manager_t::check_price_limit(const std::string& contract, double price) const
+bool position_manager_t::check_price_limit(const std::string& contract, double price)
 {
     if (price <= 0.0)
     {
@@ -289,7 +287,7 @@ void position_manager_t::pre_on_result(protobuf::order_result_t& result)
     int total_volume = result.remain_volume() + result.filled_volume() + result.cancel_volume();
     auto& position = positions_[result.contract()];
 
-    if (volume != 0)
+    if (volume != 0 &&  result.filled_volume() != 0)
     {
         result.set_avg_filled_px(((result.filled_volume()-volume)*old_price + volume*result.price()) / result.filled_volume());
     }
@@ -319,13 +317,13 @@ void position_manager_t::pre_on_result(protobuf::order_result_t& result)
     {
         if (total_volume > 0)
         {
-            position.shorten += volume;
+            position.shorten -= volume;
             position.covering -= volume+cancel;
             //config_.remain_margin += margin_rate * abs(volume) * multi * result.price();
         } 
         else
         {
-            position.bought += volume;
+            position.bought -= volume;
             position.selling -= volume+cancel;
             //config_.remain_margin += margin_rate * abs(volume) * multi * result.price();
         }
@@ -349,7 +347,7 @@ void position_manager_t::pre_on_result(protobuf::order_result_t& result)
     // there set volume/cancel/price as
     // filled_volume/cancel_volume/avg_filled_px if IOC order is done
     int64_t buy = position.bought_yesterday + position.bought + position.buying;
-    int64_t shortt = abs(position.shorten_yesterday + position.shorten + position.shorting);
+    int64_t shortt = std::abs(position.shorten_yesterday + position.shorten + position.shorting);
 
     // update margin cost
     int64_t cost_pos = buy > shortt ? buy - position.max_pos : shortt - position.max_pos;
@@ -380,19 +378,19 @@ bool position_manager_t::check_margin(const std::string& contract, const int64_t
     int64_t shortt = pos.shorten_yesterday + pos.shorten + pos.shorting;
     pos.margin_price = price;
 
-    if (volume < 0 && buy >= abs(shortt + volume))
+    if (volume < 0 && buy >= std::abs(shortt + volume))
     {
         PLOUTUS_LOGI("{} [check_margin] opening short, long >= short+volume", _LOG);
         return true;
     }
 
-    if (volume > 0 && (buy + volume) <= abs(shortt))
+    if (volume > 0 && (buy + volume) <= std::abs(shortt))
     {
         PLOUTUS_LOGI("{} [check_margin] opening long, long + volume <= short", _LOG);
         return true;
     }
 
-    auto cost_pos = volume > 0 ? (buy + volume) - pos.max_pos : abs(shortt + volume) - pos.max_pos;
+    auto cost_pos = volume > 0 ? (buy + volume) - pos.max_pos : std::abs(shortt + volume) - pos.max_pos;
     pos.margin_cost = margin_rate * cost_pos * price * multi;
     int64_t total_cost = 0;
     for (const auto& val : positions_)
@@ -425,7 +423,7 @@ bool position_manager_t::check_max_size(const std::string& contract, const int64
     auto& position = positions_[contract];
     auto cur_volume = position.bought_yesterday + position.shorten_yesterday + position.bought + position.shorten + position.buying + position.shorting + position.selling + position.covering;
 
-    if (abs(cur_volume + volume) > max_net_size)
+    if (std::abs(cur_volume + volume) > max_net_size)
     {
         PLOUTUS_LOGI("{} [check_max_size] REJECT order due to max_net_size contract {} volume {} current volume {} max_net_size {} ", _LOG, contract, volume, cur_volume, max_net_size);
         return false;
@@ -465,20 +463,20 @@ void position_manager_t::print_positions(const std::string& contract)
 void position_manager_t::get_direction(const std::string& contract, const int64_t volume, const double price, const place_order_t_direction_t& origin_direction, place_order_t_direction_t& direction)
 {
     print_positions(contract);
-    // contract2closeOrder: 0, 1, 2, 3, close mode is only meaningful to shfe
+    // contract2close_order: 0, 1, 2, 3, close mode is only meaningful to shfe
     // 0: close today position by opening oppsite, ydpos prior when margin insufficient
     // 1: close today position by opening oppsite, tdpos prior when margin insufficient
     // 2: close today position by flatten, ydpos prior
     // 3: close today position by flatten, tdpos prior
     // 10: origin direction
     auto& position = positions_[contract];
-    if (config_.contract2closeOrder.find(contract) == config_.contract2closeOrder.end())
+    if (config_.contract2close_order.find(contract) == config_.contract2close_order.end())
      {
         PLOUTUS_LOGE("{} CANNOT find closeOrder for contract {}. use default value {}", _LOG, contract, 0);
-        config_.contract2closeOrder[contract] = 0.0;
+        config_.contract2close_order[contract] = 0.0;
     }
 
-    if (config_.contract2closeOrder[contract] == 10)
+    if (config_.contract2close_order[contract] == 10)
     {
         direction = origin_direction;
         PLOUTUS_LOGI("{} keep origin direction {}, contract {}", _LOG, direction, contract);
@@ -506,56 +504,56 @@ void position_manager_t::get_direction(const std::string& contract, const int64_
 
     if (!check_margin(contract, volume, price))
     {
-        if (config_.contract2closeOrder[contract] == 0 || config_.contract2closeOrder[contract] == 2)
+        if (config_.contract2close_order[contract] == 0 || config_.contract2close_order[contract] == 2)
         {
             if (has_ydpos)
             {
                 direction = place_order_t::CLOSE_YESTERDAY;
-                PLOUTUS_LOGI("{} margin insufficient, mode {}, close yd {}", _LOG, config_.contract2closeOrder[contract], contract);
+                PLOUTUS_LOGI("{} margin insufficient, mode {}, close yd {}", _LOG, config_.contract2close_order[contract], contract);
             }
             else if (has_tdpos)
             {
                 direction = place_order_t::CLOSE_TODAY;
-                PLOUTUS_LOGI("{} margin insufficient, mode {}, close td {}", _LOG, config_.contract2closeOrder[contract], contract);
+                PLOUTUS_LOGI("{} margin insufficient, mode {}, close td {}", _LOG, config_.contract2close_order[contract], contract);
             }
             else
             {
-                PLOUTUS_LOGI("{} margin insufficient but no position to close by mode {}", _LOG, config_.contract2closeOrder[contract]);
+                PLOUTUS_LOGI("{} margin insufficient but no position to close by mode {}", _LOG, config_.contract2close_order[contract]);
             }
         }
-        else if (config_.contract2closeOrder[contract] == 1 || config_.contract2closeOrder[contract] == 3)
+        else if (config_.contract2close_order[contract] == 1 || config_.contract2close_order[contract] == 3)
         {
             if (has_tdpos)
             {
                 direction = place_order_t::CLOSE_TODAY;
-                PLOUTUS_LOGI("{} margin insufficient, mode {}, close td {}", _LOG, config_.contract2closeOrder[contract], contract);
+                PLOUTUS_LOGI("{} margin insufficient, mode {}, close td {}", _LOG, config_.contract2close_order[contract], contract);
             }
             else if (has_ydpos)
             {
                 direction = place_order_t::CLOSE_YESTERDAY;
-                PLOUTUS_LOGI("{} margin insufficient, mode {}, close yd {}", _LOG, config_.contract2closeOrder[contract], contract);
+                PLOUTUS_LOGI("{} margin insufficient, mode {}, close yd {}", _LOG, config_.contract2close_order[contract], contract);
             }
             else
             {
-                PLOUTUS_LOGI("{} margin insufficient but no position to close by mode {}", config_.contract2closeOrder[contract], _LOG);
+                PLOUTUS_LOGI("{} margin insufficient but no position to close by mode {}", config_.contract2close_order[contract], _LOG);
             }
         }
     }
     else
     {
-        if (config_.contract2closeOrder[contract] == 2 && has_ydpos && !position.already_open)
+        if (config_.contract2close_order[contract] == 2 && has_ydpos && !position.already_open)
         {
             direction = place_order_t::CLOSE_YESTERDAY;
             PLOUTUS_LOGI("{} margin sufficient, mode 2, close yd {}", _LOG, contract);
         }
-        else if(config_.contract2closeOrder[contract] == 3 && has_tdpos)
+        else if(config_.contract2close_order[contract] == 3 && has_tdpos)
         {
             direction = place_order_t::CLOSE_TODAY;
             PLOUTUS_LOGI("{} margin sufficient, mode 3, close td {}", _LOG, contract);
         }
     }
 
-    PLOUTUS_LOGI("{} mode {}, {}, direction {}", _LOG, config_.contract2closeOrder[contract], contract, direction);
+    PLOUTUS_LOGI("{} mode {}, {}, direction {}", _LOG, config_.contract2close_order[contract], contract, direction);
     if (direction == place_order_t::OPEN)
     {
         position.already_open = true;

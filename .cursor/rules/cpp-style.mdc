@@ -1,6 +1,5 @@
 ---
-description: mintrade C++ 排版与注释总规范（src/ + tests/；第三方 SDK 除外）
-globs: "{src,tests}/**/*.{cpp,h,hpp}"
+description: 
 alwaysApply: true
 ---
 
@@ -14,7 +13,7 @@ alwaysApply: true
 以下路径**不参与**格式规范、版权头、审计与批量脚本：
 
 | 类别 | 路径模式 |
-|------|----------|
+|---|----|
 | vendored 依赖 | `thirdparty/**` |
 | 柜台 SDK 头 | `src/adapters/*/v*/include/**`、`x1v*/include/**`、`l2v*/include/**` |
 | SIPUI SDK | `src/adapters/sipui/sipui_*/**` |
@@ -26,7 +25,7 @@ alwaysApply: true
 ## 规则文件（按目录）
 
 | 目录 | 排版 | 注释语义 |
-|------|------|----------|
+|---|---|----|
 | `src/` | [src-cpp-style.mdc](src-cpp-style.mdc) | [cpp-comments.mdc](cpp-comments.mdc) |
 | `tests/` | [tests-cpp-style.mdc](tests-cpp-style.mdc) | 同上（头文件一行描述即可） |
 
@@ -35,10 +34,11 @@ alwaysApply: true
 1. **头文件**：版权块 + 类/文件描述；`*/` 后**不要空行**，紧接 `#ifndef`。
 2. **继承**：`class foo_t : public bar_t`（冒号前有空格）。
 3. **访问说明符**：`public:` / `private:` 比 `{` 多 4 空格；成员再多 4 空格。
-4. **namespace**：`{` 后**不要**空行；匿名 / 具名 namespace 结尾 `} // namespace`。
-5. **函数定义**：每个定义结束的 `}` 后空一行（`else`/`catch` 等续接除外）。
-6. **相邻 `if`**：同级连续 `if` 之间空一行（`else if` 链除外）。
-7. **`TEST_CASE`**：`init_conf()` 后不要空行。
+4. **构造函数 init-list**：续行 `: member(...)` 相对声明符行（以 `)` 结尾）多缩进 **恰好 2 空格**；多行续行对齐到 `colon_indent + 2`（与 `: ` 后首项同列；勿与继承冒号混淆）；范本 `bar_t.cpp` / `journal_t.cpp`。
+5. **namespace**：`{` 后**不要**空行；匿名 / 具名 namespace 结尾 `} // namespace`。
+6. **函数定义**：每个定义结束的 `}` 后空一行（`else`/`catch` 等续接除外）。
+7. **相邻 `if`**：同级连续 `if` 之间空一行（`else if` 链除外）。
+8. **`TEST_CASE`**：`init_conf()` 后不要空行。
 
 ## 工具
 
@@ -55,7 +55,7 @@ python3 scripts/check-cpp-format.py
 ## 范本
 
 | 项 | 文件 |
-|----|------|
+|----|---|
 | 单测整体 | `tests/bridge/bridge_regression_smoke_test.cpp` |
 | 头文件 + 链路注释 | `src/core/signal/algorithm/datum_t.h` |
 | 策略头文件 | `src/core/pricer/strategy/regression_t.h` |

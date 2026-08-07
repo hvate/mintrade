@@ -12,12 +12,12 @@
 using namespace ploutus::conf;
 namespace fs = boost::filesystem;
 
-std::mutex conf_t::_mutex;
+std::mutex conf_t::mutex_;
 std::map<std::string, std::shared_ptr<conf_t>> conf_t::_name2conf;
 
 bool conf_t::reset(const std::string& name, const std::wstring& file)
 {
-    std::unique_lock<std::mutex> lock(_mutex);
+    std::unique_lock<std::mutex> lock(mutex_);
     bool overwritten = false;
     std::shared_ptr<conf_t> conf(new conf_t(file));
 
@@ -32,7 +32,7 @@ bool conf_t::reset(const std::string& name, const std::wstring& file)
 
 bool conf_t::merge(const std::string& name, const std::wstring& file)
 {
-    std::unique_lock<std::mutex> lock(_mutex);
+    std::unique_lock<std::mutex> lock(mutex_);
     std::shared_ptr<conf_t> conf(new conf_t(file));
     if (!conf->loaded_ok_)
     {
@@ -52,7 +52,7 @@ bool conf_t::merge(const std::string& name, const std::wstring& file)
 
 conf_t& conf_t::get(const std::string& name)
 {
-    std::unique_lock<std::mutex> lock(_mutex);
+    std::unique_lock<std::mutex> lock(mutex_);
     auto it = _name2conf.find(name);
     if (it == _name2conf.end())
     {
@@ -108,12 +108,12 @@ conf_t::~conf_t()
 }
 
 conf_t::conf_t()
-    : loaded_ok_(true)
+  : loaded_ok_(true)
 {
 }
 
 conf_t::conf_t(const std::wstring& file)
-    : loaded_ok_(false)
+  : loaded_ok_(false)
 {
     Json::Reader reader;
     const std::string path = fs::path(file).string();

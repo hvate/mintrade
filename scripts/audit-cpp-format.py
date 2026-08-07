@@ -151,6 +151,87 @@ def check_bad_inherit(line):
     return False
 
 
+INIT_COLON = re.compile(r"^(\s+):(?!\s*(?:public|private|protected)\b)(.*)$")
+INHERIT_COLON = re.compile(r"^\s+:\s*(?:public|private|protected)\b")
+INIT_ITEM = re.compile(
+    r"^\s+(?:this->)?[~]?[A-Za-z_][\w:]*(?:\s*<[^;{()]*>)?\s*[({]"
+)
+
+
+def _paren_brace_balance(s):
+    bal = 0
+    for ch in s:
+        if ch in "({":
+            bal += 1
+        elif ch in ")}":
+            bal -= 1
+    return bal
+
+
+def check_ctor_init_colon(lines):
+    """Ctor init-list `:` at declarator+2; continuations at colon_indent+2."""
+    hits = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if INHERIT_COLON.match(line):
+            i += 1
+            continue
+        m = INIT_COLON.match(line.rstrip("\n\r"))
+        if not m:
+            i += 1
+            continue
+        j = i - 1
+        while j >= 0 and not lines[j].strip():
+            j -= 1
+        if j < 0 or not lines[j].rstrip().endswith(")"):
+            i += 1
+            continue
+        want_colon = line_indent(lines[j]) + 2
+        got_colon = line_indent(line)
+        if got_colon != want_colon:
+            hits.append(
+                (
+                    i + 1,
+                    "ctor init-list `:` indent should be declarator+2 (got {}, want {})".format(
+                        got_colon, want_colon
+                    ),
+                )
+            )
+        # Continuations aligned with first token after `: ` → colon_indent + 2
+        want_cont = got_colon + 2
+        balance = _paren_brace_balance(m.group(2))
+        k = i + 1
+        while k < len(lines):
+            cont = lines[k]
+            stripped = cont.strip()
+            if not stripped:
+                break
+            if stripped.startswith("{"):
+                break
+            if balance > 0:
+                balance += _paren_brace_balance(stripped)
+                k += 1
+                continue
+            if not INIT_ITEM.match(cont):
+                break
+            got_cont = line_indent(cont)
+            if got_cont != want_cont:
+                hits.append(
+                    (
+                        k + 1,
+                        "ctor init-list continuation indent should be colon+2 "
+                        "(got {}, want {})".format(got_cont, want_cont),
+                    )
+                )
+            balance += _paren_brace_balance(stripped)
+            k += 1
+            if not stripped.endswith(","):
+                break
+        i = k if k > i + 1 else i + 1
+    return hits
+
+
 def check_init_conf_blank(lines):
     hits = []
     in_test = False
@@ -238,6 +319,7 @@ def audit_file(path):
         if check_bad_inherit(line):
             issues.append((i + 1, "inheritance missing space before colon (` : public`)"))
 
+    issues.extend(check_ctor_init_colon(lines))
     issues.extend(check_access_indent(lines))
 
     if str(path).startswith(str(ROOT / "tests")):

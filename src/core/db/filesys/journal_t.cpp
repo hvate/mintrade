@@ -68,10 +68,10 @@ static inline calendar_time_t _find_latest(const path& dir, journal_t::type_ptr_
 }
 
 journal_t::journal_t(journal_i::type_ptr_t type, const boost::filesystem::path dir)
-    : journal_i(type),
-      dir_(dir),
-      writer_(dir, type->tag()),
-      latest_(_find_latest(dir, type))
+  : journal_i(type),
+    dir_(dir),
+    writer_(dir, type->tag()),
+    latest_(_find_latest(dir, type))
 {
 }
 

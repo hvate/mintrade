@@ -86,14 +86,14 @@ namespace ploutus
             {
                 report_handle_t() = default;
                 report_handle_t(const td_input_order_field_t& order, const td_rsp_field_t& resp, uint64_t now)
-                    : time(now)
+                  : time(now)
                 {
                     type = PLACE;
                     data.placed = { order, resp };
                 }
 
                 report_handle_t(const td_trade_field_t& trade, uint64_t now)
-                    : time(now)
+                  : time(now)
                 {
                     type = TRADE;
                     data.traded = trade;
@@ -106,7 +106,7 @@ namespace ploutus
                 }
 
                 report_handle_t(const td_input_order_action_t& action, const td_rsp_field_t& resp, uint64_t now)
-                    : time(now)
+                  : time(now)
                 {
                     type = ACTION;
                     data.action = { action, resp };
@@ -440,7 +440,7 @@ namespace ploutus
                         const std::string& password, 
                         int resume, td_api_t* phost, 
                         bool run_now = true)
-                        : phost_(phost), request_id_(0), resume_(resume), ip_(ip), cmd_success_(false), login_finished_(false)
+                          : phost_(phost), request_id_(0), resume_(resume), ip_(ip), cmd_success_(false), login_finished_(false)
                     {
                         strcpy_s(login_.UserID, user.c_str());
                         strcpy_s(login_.BrokerID, broker.c_str());
@@ -459,7 +459,7 @@ namespace ploutus
                         int resume,
                         create_phost_func_t create_phost_func = &_create_phost,
                         bool run_now = true)
-                        : td_exchange_imp_t(ip, broker, user, password, resume, create_phost_func(), run_now)
+                          : td_exchange_imp_t(ip, broker, user, password, resume, create_phost_func(), run_now)
                     {
                     }
 

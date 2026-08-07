@@ -36,7 +36,7 @@ class timer_i::timer_sys_t
 
     public:
         timer_sys_t()
-            : thread_(&timer_sys_t::do_thread, this), dead_(false)
+          : thread_(&timer_sys_t::do_thread, this), dead_(false)
         {
         }
 
@@ -130,33 +130,33 @@ class timer_i::timer_sys_t
         std::multiset<timer_i*, _abs_comparer_t> abs_ordered_timers_;
 };
 
-timer_i::timer_sys_t* timer_i::_sys = nullptr;
+timer_i::timer_sys_t* timer_i::sys_ = nullptr;
 
 bool timer_i::init(void)
 {
-    _sys = new (std::nothrow) timer_sys_t;
-    return _sys != nullptr;
+    sys_ = new (std::nothrow) timer_sys_t;
+    return sys_ != nullptr;
 }
 
 void timer_i::fini(void)
 {
-    delete _sys;
-    _sys = nullptr;
+    delete sys_;
+    sys_ = nullptr;
 }
 
 timer_i::timer_i()
-    : done_(true)
+  : done_(true)
 {
 }
 
 bool timer_i::start(const timer_i::millis_t& interval)
 {
-    return _sys->start(interval, *this);
+    return sys_->start(interval, *this);
 }
 
 void timer_i::stop()
 {
-    _sys->stop(*this);
+    sys_->stop(*this);
 }
 
 bool timer_i::try_waiting()
@@ -172,7 +172,7 @@ bool timer_i::try_waiting()
 
 void timer_i::done()
 {
-    ontime();
+    on_time();
     std::lock_guard<std::mutex> lock(mutex_);
     done_ = true;
     cv_.notify_all();

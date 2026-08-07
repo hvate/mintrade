@@ -20,7 +20,7 @@ namespace
     {
         public:
             explicit capture_puller_t(const std::string& addr)
-                : channel_t(addr, PULLER, true)
+              : channel_t(addr, PULLER, true)
             {
             }
 

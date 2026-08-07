@@ -363,7 +363,7 @@ class regression_fast_t::ss_t : public i::sender_i
 };
 
 regression_fast_t::regression_fast_t(const std::string& update_file, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td)
-    : tradingday_(tradingday), ss_(new ss_t), td_(td)
+  : tradingday_(tradingday), ss_(new ss_t), td_(td)
 {
     ss_->load(update_file);
     ss_->set_td(td_);

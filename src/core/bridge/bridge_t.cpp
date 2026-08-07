@@ -12,7 +12,7 @@ using namespace ploutus::bridge;
 using ploutus::exchange::td_sim_i;
 
 bridge_t::bridge_t(std::shared_ptr<ploutus::exchange::td_sim_i> td)
-    : td_(td)
+  : td_(td)
 {
 }
 

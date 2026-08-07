@@ -13,24 +13,24 @@ using ploutus::utils::symbol_parser_t;
 using namespace ploutus::pricer::strategy;
 
 position_monitor_t::position_monitor_t(const std::string& contract, const std::string& commission_mode, double commission_rate, double ticksize, double multiplier)
-    : ticksize_{ticksize},
-      multiplier_{multiplier},
-      contract_{contract},
-      commission_rate_{commission_rate},
-      commission_mode_fixed_{commission_mode == "fixed"}
+  : ticksize_{ticksize},
+    multiplier_{multiplier},
+    contract_{contract},
+    commission_rate_{commission_rate},
+    commission_mode_fixed_{commission_mode == "fixed"}
 {
 }
 
 position_monitor_t::position_monitor_t(const std::string& contract)
-    : position_monitor_t(contract, symbol_parser_t::get_symbol(contract))
+  : position_monitor_t(contract, symbol_parser_t::get_symbol(contract))
 {
 }
 
 position_monitor_t::position_monitor_t(const std::string& contract, const std::string& symbol)
-    : position_monitor_t(contract, symbol_parser_t::get_commission_mode(symbol), 
+  : position_monitor_t(contract, symbol_parser_t::get_commission_mode(symbol), 
         symbol_parser_t::get_commission_rate(symbol), symbol_parser_t::get_ticksize(symbol), symbol_parser_t::get_multiplier(symbol))
 {
-    PLOUTUS_LOGI("[Add new info] symbol {} contract {} commission_mode {} commission_rate {} ticksize {} multiplier {}",
+    PLOUTUS_LOGI("symbol {} contract {} commission_mode {} commission_rate {} ticksize {} multiplier {}",
         symbol, contract, symbol_parser_t::get_commission_mode(symbol), commission_rate_, ticksize_, multiplier_);
 }
 

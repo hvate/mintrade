@@ -61,13 +61,13 @@ void clock_range_t::set_range(uint64_t start, uint64_t end)
 }
 
 clock_range_t::clock_range_t(const std::string& start, const std::string& end)
-    : start_(0), end_(0)
+  : start_(0), end_(0)
 {
     try_set_range(start_, end_, start, end);
 }
 
 clock_range_t::clock_range_t(const std::string& start_end)
-    : start_(0), end_(0)
+  : start_(0), end_(0)
 {
     const auto dash = start_end.find("-");
     try_set_range(start_, end_, start_end.substr(0, dash), start_end.substr(dash + 1));

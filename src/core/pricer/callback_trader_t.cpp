@@ -24,8 +24,8 @@ using ploutus::protobuf::query_commission_result;
 using ploutus::protobuf::query_customercapital_t;
 
 callback_trader_t::callback_trader_t(std::shared_ptr<sender_i> trader, void (*callback)(uint32_t, const char*, size_t))
-    : trader_(trader),
-      callback_(callback)
+  : trader_(trader),
+    callback_(callback)
 {
 }
 

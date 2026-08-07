@@ -109,10 +109,10 @@ namespace
                                   std::vector<std::string> factor_names,
                                   uint64_t bar_stime,
                                   uint64_t bar_size_sec)
-                : ss_(std::move(ss)),
-                  factor_names_(std::move(factor_names)),
-                  bar_stime_(bar_stime),
-                  bar_size_sec_(bar_size_sec)
+                                    : ss_(std::move(ss)),
+                                      factor_names_(std::move(factor_names)),
+                                      bar_stime_(bar_stime),
+                                      bar_size_sec_(bar_size_sec)
             {
             }
 

@@ -26,7 +26,7 @@ using ploutus::protobuf::order_result_t;
 static const char* const _LOG = "[td_market_t]: ";
 
 td_market_t::td_market_t(std::shared_ptr<ploutus::i::sender_i> md_server, double slippage_in_tick)
-    : td_sim_i(md_server), slippage_in_tick_(slippage_in_tick)
+  : td_sim_i(md_server), slippage_in_tick_(slippage_in_tick)
 {
 }
 
@@ -130,7 +130,7 @@ void td_market_t::process_orders()
             reset_stat(contract);
         }
         filled_order_[contract] += 1;
-        filled_qty_[contract] += abs(result.filled_volume());
+        filled_qty_[contract] += std::abs(result.filled_volume());
         PLOUTUS_LOGD("{} order FILLED {} CANCEL {} REMAIN {} target_price {} filled_price {} ", _LOG, result.filled_volume(), result.cancel_volume(), result.remain_volume(), price, result.price());
 
         result.set_done(true);

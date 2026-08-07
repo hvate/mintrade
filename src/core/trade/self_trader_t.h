@@ -51,7 +51,7 @@ namespace ploutus
                 void place_orders_before(uint64_t time);
                 void handle_new(const protobuf::order_result_t& result);
                 void relay_result(const protobuf::order_result_t& result);
-                void find_bud_sell_lids(std::vector<uint64_t>& buy_lids, std::vector<uint64_t>& sell_lids);
+                void find_buy_sell_lids(std::vector<uint64_t>& buy_lids, std::vector<uint64_t>& sell_lids);
                 void sort_buy_sell_lids(std::vector<uint64_t>& buy_lids, std::vector<uint64_t>& sell_lids);
                 void add_record(uint64_t lid, const protobuf::place_order_t& place_order, const protobuf::order_result_t& order_result);
 

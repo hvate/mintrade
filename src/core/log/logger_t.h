@@ -32,7 +32,7 @@ namespace ploutus
         class logger_t
         {
             private:
-                static logger_t _logger;
+                static logger_t logger_;
                 std::shared_ptr<spdlog::logger> spd_;
                 std::shared_ptr<spdlog::logger> console_;
 
@@ -56,32 +56,32 @@ namespace ploutus
                 template <typename... Ts>
                 static void debug_impl(spdlog::source_loc loc, const Ts & ... paras)
                 {
-                    _logger.spd_->log(loc, spdlog::level::debug, paras...);
+                    logger_.spd_->log(loc, spdlog::level::debug, paras...);
                 }
 
                 template <typename... Ts>
                 static void info_impl(spdlog::source_loc loc, const Ts & ... paras)
                 {
-                    _logger.spd_->log(loc, spdlog::level::info, paras...);
+                    logger_.spd_->log(loc, spdlog::level::info, paras...);
                 }
 
                 template <typename... Ts>
                 static void warn_impl(spdlog::source_loc loc, const Ts & ... paras)
                 {
-                    _logger.spd_->log(loc, spdlog::level::warn, paras...);
+                    logger_.spd_->log(loc, spdlog::level::warn, paras...);
                 }
 
                 template <typename... Ts>
                 static void erro_impl(spdlog::source_loc loc, const Ts & ... paras)
                 {
-                    _logger.spd_->log(loc, spdlog::level::err, paras...);
+                    logger_.spd_->log(loc, spdlog::level::err, paras...);
                 }
 
                 template <typename... Ts>
                 static void console_impl(spdlog::source_loc loc, const Ts & ... paras)
                 {
                     info_impl(loc, paras...);
-                    _logger.console_->log(loc, spdlog::level::warn, paras...);
+                    logger_.console_->log(loc, spdlog::level::warn, paras...);
                 }
 
                 template <typename... Ts>

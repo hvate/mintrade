@@ -4,7 +4,7 @@
  *
  * map_reducer_t — 合约级行情 Map-Reduce：同一 contract 的 PUB_MKT 分发给多个 calc/batcher 订阅者。
  *
- * multithread=true 时用线程池并行 process；管理 ACK_MKT 状态与 add/del receptor 生命周期。
+ * multi_thread=true 时用线程池并行 process；管理 ACK_MKT 状态与 add/del receptor 生命周期。
  */
 #ifndef __PLOUTUS_SIGNAL_MAP_REDUCER_T__
 #define __PLOUTUS_SIGNAL_MAP_REDUCER_T__
@@ -28,14 +28,14 @@ namespace ploutus
         {
             private:
                 /** @param multithread true 时 PUB_MKT fan-out 走线程池。 */
-                map_reducer_t(const std::string& contract, bool multithread);
+                map_reducer_t(const std::string& contract, bool multi_thread);
 
             public:
                 /**
-                 * 工厂：每 contract 单例 map_reducer；multithread 控制 PUB_MKT 并行 fan-out。
+                 * 工厂：每 contract 单例 map_reducer；multi_thread 控制 PUB_MKT 并行 fan-out。
                  * @param md 上游 Md sender，用于代发 SUB_SYM
                 */
-                static std::shared_ptr<map_reducer_t> new_map_reducer(const std::string& contract, const std::shared_ptr<i::sender_i>& md, bool multithread = true);
+                static std::shared_ptr<map_reducer_t> new_map_reducer(const std::string& contract, const std::shared_ptr<i::sender_i>& md, bool multi_thread = false);
                 ~map_reducer_t(void);
                 map_reducer_t(const map_reducer_t&) = delete;
                 map_reducer_t& operator = (const map_reducer_t&) = delete;

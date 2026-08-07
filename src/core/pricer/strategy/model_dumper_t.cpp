@@ -26,7 +26,7 @@ using ploutus::utils::strategy_parser_t;
 using ploutus::protobuf::signal_update_t;
 
 model_dumper_t::model_dumper_t(std::shared_ptr<sender_i> signal_server, const std::string& output_filename)
-    : subscriber_t(signal_server)
+  : subscriber_t(signal_server)
 {
     path output_filepath(output_filename);
     storage_ = std::shared_ptr<storage_t>(new storage_t(output_filepath));

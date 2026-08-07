@@ -28,7 +28,7 @@ namespace ploutus
                 double multiplier;
                 double soft_alert;
                 double hard_alert;
-                bool max_min_ready;
+                bool   max_min_ready;
             };
 
             struct bigsig_param_t
@@ -80,51 +80,51 @@ namespace ploutus
 
             struct bar_interval_param_t
             {
-                double take;
-                bool standardized;
-                double adjust[5];
-                double stop_loss;
-                double take_profit;
+                double   take;
+                bool     standardized;
+                double   adjust[5];
+                double   stop_loss;
+                double   take_profit;
                 uint64_t top_size;
                 uint64_t checkpoints[10];
                 uint64_t flat_time;
-                double pos_signal;
-                double neg_signal;
-                double pos_thresh;
-                double neg_thresh;
-                int64_t position;
-                double market_px;
+                double   pos_signal;
+                double   neg_signal;
+                double   pos_thresh;
+                double   neg_thresh;
+                int64_t  position;
+                double   market_px;
             };
 
             struct volume_bar_param_t
             {
                 enum trade_type
                 {
-                    None = 0x0000,
-                    Mean = 0x0001,
-                    Top = 0x0002,
+                    None   = 0x0000,
+                    Mean   = 0x0001,
+                    Top    = 0x0002,
                     TopStd = 0x0004,
-                    Px = 0x0008
+                    Px     = 0x0008
                 };
-                double mean_take;
-                double top_take;
-                double topstd_take;
-                double px_take;
+                double   mean_take;
+                double   top_take;
+                double   topstd_take;
+                double   px_take;
                 uint64_t night_volume;
                 uint64_t current_volume;
-                double volume_thresh;
-                double adjust[5];
-                double take_profit;
-                double stop_loss;
-                int64_t trade_logic;
+                double   volume_thresh;
+                double   adjust[5];
+                double   take_profit;
+                double   stop_loss;
+                int64_t  trade_logic;
                 uint64_t max_trades;
                 uint64_t flat_time;
-                double start_px;
-                double end_px;
-                int64_t position;
-                bool done;
-                double pos_signal;
-                double neg_signal;
+                double   start_px;
+                double   end_px;
+                int64_t  position;
+                bool     done;
+                double   pos_signal;
+                double   neg_signal;
             };
 
             struct volume_reverse_param_t
@@ -133,85 +133,85 @@ namespace ploutus
                 {
                     None = 0x0000,
                     Mean = 0x0001,
-                    Std = 0x0002,
-                    Px = 0x0004
+                    Std  = 0x0002,
+                    Px   = 0x0004
                 };
-                double mean_take;
-                double px_take;
-                double std_take;
+                double   mean_take;
+                double   px_take;
+                double   std_take;
                 uint64_t base_volume_time;
-                double volume_thresh;
-                double adjust[5];
-                double take_profit;
-                double stop_loss;
+                double   volume_thresh;
+                double   adjust[5];
+                double   take_profit;
+                double   stop_loss;
                 uint64_t checkpoints[10];
-                int64_t trade_logic;
+                int64_t  trade_logic;
                 uint64_t flat_time;
-                int64_t start_volume;
-                int64_t end_volume;
-                double start_px;
-                double end_px;
-                int64_t base_volume;
-                bool start_checkpoint;
-                int64_t position;
-                bool one_reverse;
-                bool done;
-                double pos_signal;
-                double neg_signal;
+                int64_t  start_volume;
+                int64_t  end_volume;
+                double   start_px;
+                double   end_px;
+                int64_t  base_volume;
+                bool     start_checkpoint;
+                int64_t  position;
+                bool     one_reverse;
+                bool     done;
+                double   pos_signal;
+                double   neg_signal;
             };
 
             struct top_param_t
             {
                 enum trade_type
                 {
-                    None = 0x0000,
-                    Top = 0x0001,
-                    Std = 0x0002,
+                    None   = 0x0000,
+                    Top    = 0x0001,
+                    Std    = 0x0002,
                     StdSum = 0x0004
                 };
-                double take;
-                int64_t trade_logic;
-                bool px_move;
-                double adjust[5];
-                double stop_loss;
-                double take_profit;
+                double   take;
+                int64_t  trade_logic;
+                bool     px_move;
+                double   adjust[5];
+                double   stop_loss;
+                double   take_profit;
                 uint64_t check_points_flatten[10];
                 uint64_t top_size;
                 uint64_t sample_stime;
                 uint64_t sample_etime;
                 uint64_t flat_time;
-                bool done;
-                double pos_signal;
-                double neg_signal;
-                double pos_thresh;
-                double neg_thresh;
-                double px_stime;
-                int64_t start_volume;
-                int64_t end_volume;
-                int64_t base_volume;
-                bool start_checkpoint;
-                double volume_reverse_ratio;
+                bool     done;
+                double   pos_signal;
+                double   neg_signal;
+                double   pos_thresh;
+                double   neg_thresh;
+                double   px_stime;
+                int64_t  start_volume;
+                int64_t  end_volume;
+                int64_t  base_volume;
+                bool     start_checkpoint;
+                double   volume_reverse_ratio;
             };
 
             struct daily_param_t
             {
-                double ma5;
-                double mr_ratio;
-                double ma_ratio;
+                double   ma5;
+                double   mr_ratio;
+                double   ma_ratio;
                 uint64_t volume_prev1;
                 uint64_t volume_prev2;
-                double volume_ratio;
-                double take;
-                double low_take;
-                double capital;
-                double stop_loss;
-                double px_enter;
-                double px_exit;
-                double score;
-                int64_t pos;
-                int64_t fund_bias;
+                double   volume_ratio;
+                double   take;
+                double   low_take;
+                double   capital;
+                double   stop_loss;
+                double   px_enter;
+                double   px_exit;
+                double   score;
+                int64_t  pos;
+                int64_t  fund_bias;
                 uint64_t exec_time;
-                bool done;
+                bool     done;
             };
 
             struct intraday_volume_param_t
@@ -220,22 +220,22 @@ namespace ploutus
                 uint64_t open_volume_time;
                 uint64_t base_volume;
                 uint64_t base_volume_time;
-                bool base_volume_done;
+                bool     base_volume_done;
                 uint64_t check_points[5];
                 uint64_t flat_time;
-                double volume_thresh[5];
+                double   volume_thresh[5];
                 uint64_t start_volume;
                 uint64_t end_volume;
-                double px_open;
-                double px_close;
-                int64_t oi_open;
-                int64_t oi_close;
-                int64_t stage;
-                double take_profit[5];
-                double stop_loss[5];
+                double   px_open;
+                double   px_close;
+                int64_t  oi_open;
+                int64_t  oi_close;
+                int64_t  stage;
+                double   take_profit[5];
+                double   stop_loss[5];
                 uint64_t size[5];
                 uint64_t terminate;
-                bool done;
+                bool     done;
             };
 
             struct param_t
@@ -253,6 +253,7 @@ namespace ploutus
                     BARTOP,
                     INTRADAY_VOLUME
                 } type;
+
                 union
                 {
                     take_param_t take;
@@ -290,12 +291,12 @@ namespace ploutus
                     NEXT_TICK_MR_BIG_SIG = 3,
                     NEXT_TICK_SWING = 4,
                     EARLY_NEXT_TICK_MR = 5,
-                    NEXT_TICK_TOP = 6,
-                    BAR_TOP = 7,
-                    DAILY_PLAIN = 8,
-                    BAR_INTERVAL = 9,
-                    VOLUME_REVERSE = 10,
-                    VOLUME_BAR = 11,
+                    NEXT_TICK_TOP   = 6,
+                    BAR_TOP         = 7,
+                    DAILY_PLAIN     = 8,
+                    BAR_INTERVAL    = 9,
+                    VOLUME_REVERSE  = 10,
+                    VOLUME_BAR      = 11,
                     INTRADAY_VOLUME = 12
                 } pricer_type;
 
@@ -310,26 +311,26 @@ namespace ploutus
 
                 enum
                 {
-                    BEFORE_OPEN = 0,
+                    BEFORE_OPEN  = 0,
                     TRADING_HOUR = 1,
-                    CLOSE_TIME = 2,
-                    AFTER_CLOSE = 3
+                    CLOSE_TIME   = 2,
+                    AFTER_CLOSE  = 3
                 } time_status;
 
                 enum
                 {
-                    NORMAL = 0,
+                    NORMAL     = 0,
                     SOFT_ALERT = 1,
                     HARD_ALERT = 2,
-                    HIT_LIMIT = 3,
+                    HIT_LIMIT  = 3,
                     NO_MAX_MIN = 4
                 } mkt_status;
 
                 enum
                 {
-                    LIMIT = 0,
-                    AG_LIMIT = 1,
-                    MARKET = 2,
+                    LIMIT     = 0,
+                    AG_LIMIT  = 1,
+                    MARKET    = 2,
                     GFD_LIMIT = 3
                 } exec_mode;
 

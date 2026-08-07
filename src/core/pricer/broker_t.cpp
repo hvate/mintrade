@@ -28,7 +28,7 @@ using ploutus::fix::single_general_order_handling::new_order_single_t;
 using ploutus::fix::single_general_order_handling::execution_report_t;
 
 broker_t::broker_t(std::weak_ptr<ploutus::i::sender_i> trader, const std::string& instrument)
-    : trader_(trader), instrument_(instrument), cl_ord_(0)
+  : trader_(trader), instrument_(instrument), cl_ord_(0)
 {
 }
 

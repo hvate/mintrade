@@ -162,9 +162,9 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 {
    public:
       exchange_imp_t(bool auto_accept)
-         : _imp_t("", "", "", "", 0, new api_t, false),
-         auto_accept_(auto_accept),
-         id_{}
+        : _imp_t("", "", "", "", 0, new api_t, false),
+          auto_accept_(auto_accept),
+          id_{}
       {
       }
       void on_order(

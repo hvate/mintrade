@@ -43,8 +43,8 @@ double do_t::get_val()
 
 //do is a SHIFT strategy, keep_extra is always 1
 do_t::do_t(pwr_func_t pwr, int64_t seconds)
-    : pwr_(pwr),
-      datum1_(seconds, 1),
-      datum2_(seconds*3, 1)
+  : pwr_(pwr),
+    datum1_(seconds, 1),
+    datum2_(seconds*3, 1)
 {
 }

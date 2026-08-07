@@ -18,7 +18,7 @@ using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::unsubscription_t;
 
 td_sim_i::td_sim_i(std::shared_ptr<sender_i> md_server)
-    : md_server_(md_server)
+  : md_server_(md_server)
 {
 }
 
@@ -32,16 +32,22 @@ void td_sim_i::subscribe(const std::string& symbol)
     subscription_t sub_mkt;
     sub_mkt.set_name(symbol);
     sub_mkt.set_is_local(true);
-    msg_t mkt_msg = {msg_t::SUB_SYM, &sub_mkt};
-    md_server_.lock()->send(mkt_msg, shared_from_this());
+    msg_t mkt_msg = { msg_t::SUB_SYM, &sub_mkt };
+    auto ss = md_server_.lock();
+    if (!ss)
+        return;
+    ss->send(mkt_msg, shared_from_this());
 }
 
 /** 构造 UNS_SYM 退订全部仿真行情订阅。 */
 void td_sim_i::unsubscribe()
 {
     unsubscription_t uns;
-    msg_t msg = {msg_t::UNS_SYM, &uns};
-    md_server_.lock()->send(msg, shared_from_this());
+    msg_t msg = { msg_t::UNS_SYM, &uns };
+    auto ss = md_server_.lock();
+    if (!ss)
+        return;
+    ss->send(msg, shared_from_this());
 }
 
 /** 按 contract 将 rejected/filled/cancel 四类统计 entry 置零。 */

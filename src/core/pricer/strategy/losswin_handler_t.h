@@ -170,14 +170,23 @@ namespace ploutus
                             void modify_by_lid(uint64_t lid, Fn fn) 
                             {
                                 const auto it = by_lid_.find(lid);
-                                if (it == by_lid_.end()) {
+                                if (it == by_lid_.end()) 
+                                {
                                     return;
                                 }
+
                                 uint64_t old_rid = it->second.rid;
                                 fn(it->second);
-                                if (it->second.rid != old_rid) {
-                                    if (old_rid != 0) by_rid_.erase(old_rid);
-                                    if (it->second.rid != 0) {
+
+                                if (it->second.rid != old_rid) 
+                                {
+                                    if (old_rid != 0) 
+                                    {
+                                        by_rid_.erase(old_rid);
+                                    }
+
+                                    if (it->second.rid != 0) 
+                                    {
                                         by_rid_[it->second.rid] = it->second.lid;
                                     }
                                 }
@@ -286,8 +295,8 @@ namespace ploutus
                             std::unordered_map<uint64_t, uint64_t> by_rid_;  // rid → 组内任一 lid（关联反查）
                     };
 
-                    std::mutex mutex_;
                     uint64_t local_id_;                                  // 当前处理中的 local_id 上下文
+                    std::recursive_mutex mutex_;
                     dual_unique_index_t records_;                        // 活跃 bracket 双索引；remove 时 erase
                     std::set<uint64_t> to_places_;                       // 下一 tick handle_market 待下单的 lid 集合
                     std::queue<uint64_t> pending_lids_;                  // 按下单顺序存放 lid

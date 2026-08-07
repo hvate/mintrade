@@ -9,7 +9,7 @@
  *   Md PUB_MKT → cacher/map_reducer → calc_t::recv → algorithm → PUB_SIG
  *   策略 SUB_SIG → 注册 calc receptor → ACK_SIG / PUB_SIG 回传。
  *
- * multthread_=true 时 calc 在独立线程；is_local 订阅走 mcacher 合并同合约 tick。
+ * multi_thread_=true 时 calc 在独立线程；is_local 订阅走 mcacher 合并同合约 tick。
  */
 
 #include "cacher_t.h"
@@ -34,14 +34,14 @@ using ploutus::protobuf::unsubscription_result_t;
 
 static const char* const _LOG = "[SignalServer]: ";
 
-signal_server_t::signal_server_t(std::shared_ptr<i::sender_i> md, bool multthread)
-    : multthread_(multthread), md_(md)
+signal_server_t::signal_server_t(std::shared_ptr<i::sender_i> md, bool multi_thread)
+  : multi_thread_(multi_thread), md_(md)
 {
 }
 
-std::shared_ptr<signal_server_t> signal_server_t::new_signal_server(std::shared_ptr<i::sender_i> md, bool multthread)
+std::shared_ptr<signal_server_t> signal_server_t::new_signal_server(std::shared_ptr<i::sender_i> md, bool multi_thread)
 {
-    return std::shared_ptr<signal_server_t> (new signal_server_t(md, multthread));
+    return std::shared_ptr<signal_server_t> (new signal_server_t(md, multi_thread));
 }
 
 signal_server_t::~signal_server_t()
@@ -76,19 +76,22 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
         else
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            md_->send(msg, get_mcacher(receptor));
+            md_->send(ack, get_mcacher(receptor));
         }
     }
     else if (msg.type == protobuf::msg_t::UNS_SYM)
     {
         auto& uns = *static_cast<unsubscription_t*>(msg.buf);
-        msg_t ack = { protobuf::msg_t::UNS_MKT, &uns };
-        md_->send(ack, receptor);
+        msg_t uns_mkt = { protobuf::msg_t::UNS_MKT, &uns };
+        std::set<std::shared_ptr<receptor_i>> mcachers;
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            mcachers = del_mcachers(receptor);
+        }
 
-        auto mcachers = del_mcachers(receptor);
         for (auto mcacher : mcachers)
         {
-            md_->send(msg, mcacher);
+            md_->send(uns_mkt, mcacher);
         }
     }
     else if (msg.type == protobuf::msg_t::SUB_SIG)
@@ -118,7 +121,6 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
     else if (msg.type == protobuf::msg_t::UNS_SIG)
     {
         std::unique_lock<std::mutex> lock(mutex_);
-        //del_map_reducers(del_calcs(del_wrappers(receptor)));
         auto wrappers = del_wrappers(receptor);
         auto calcs = del_calcs(wrappers);
         del_map_reducers(calcs);
@@ -166,7 +168,7 @@ std::shared_ptr<map_reducer_t> signal_server_t::get_map_reducer(const std::strin
     auto it = contract2mapreducer_.find(contract);
     if (it == contract2mapreducer_.end())
     {
-        contract2mapreducer_[contract] = map_reducer_t::new_map_reducer(contract, md_, multthread_);
+        contract2mapreducer_[contract] = map_reducer_t::new_map_reducer(contract, md_, multi_thread_);
     }
     return contract2mapreducer_[contract];
 }

@@ -294,7 +294,7 @@ namespace
     {
         public:
             _spi_i()
-                : market_data_thread_running_{false}, subscribe_rsp_thread_running_{true}, subscribe_rsp_thread_(&_spi_i::subscribe_rsp_worker, this)
+              : market_data_thread_running_{false}, subscribe_rsp_thread_running_{true}, subscribe_rsp_thread_(&_spi_i::subscribe_rsp_worker, this)
             {
             }
 
@@ -920,7 +920,7 @@ namespace
     {
         public:
             _api_t()
-                : spi_(nullptr), m_tmp_ini((boost::filesystem::temp_directory_path() / boost::filesystem::unique_path()).string() + ".ini")
+              : spi_(nullptr), m_tmp_ini((boost::filesystem::temp_directory_path() / boost::filesystem::unique_path()).string() + ".ini")
             {
                 auto tmp = boost::filesystem::temp_directory_path();
                 {
@@ -1000,8 +1000,8 @@ namespace
                                 | MDS_SUB_DATA_TYPE_L2_BEST_ORDERS
                                 | MDS_SUB_DATA_TYPE_L2_ORDER
                                 | MDS_SUB_DATA_TYPE_L2_TRADE)
-                        : true;
-                    PLOUTUS_LOGD("subscribe stock by string result: {}", result);
+                                  : true;
+                                    PLOUTUS_LOGD("subscribe stock by string result: {}", result);
                 }
 
                 if (!index_string.empty())
@@ -1016,8 +1016,8 @@ namespace
                                 MDS_SECURITY_TYPE_INDEX,
                                 MDS_SUB_MODE_APPEND,
                                 MDS_SUB_DATA_TYPE_L1_SNAPSHOT)
-                        : result;
-                    PLOUTUS_LOGD("subscribe index by string result: {}", result);
+                                  : result;
+                                    PLOUTUS_LOGD("subscribe index by string result: {}", result);
                 }
 
                 for (int i = 0; i < nCount; ++i)
@@ -1067,7 +1067,7 @@ namespace
                             MDS_SUB_DATA_TYPE_L1_SNAPSHOT
                             | MDS_SUB_DATA_TYPE_L2_SNAPSHOT
                             | MDS_SUB_DATA_TYPE_L2_BEST_ORDERS)
-                    : true;
+                              : true;
                 }
 
                 if (!index_string.empty())
@@ -1082,7 +1082,7 @@ namespace
                             MDS_SUB_MODE_DELETE,
                             MDS_SUB_DATA_TYPE_L1_SNAPSHOT
                             | MDS_SUB_DATA_TYPE_L2_SNAPSHOT)
-                    : result;
+                              : result;
                 }
 
                 if (result)
@@ -1150,14 +1150,14 @@ class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
         exchange_imp_t(const std::string& ip, const std::string& user, const std::string& password, const size_t& thread) 
-            : _imp_t(ip, "", user, password, thread, std::vector<uint32_t> { }, std::vector<uint32_t> { }, []() {return new _api_t(); })
+          : _imp_t(ip, "", user, password, thread, std::vector<uint32_t> { }, std::vector<uint32_t> { }, []() {return new _api_t(); })
         {
         }
         using _imp_t::send;
 };
 
 md_exchange_t::md_exchange_t(const std::string& ip, const std::string& user, const std::string& password, const size_t &thread) 
-    : impl_(new exchange_imp_t(ip, user, password, thread))
+  : impl_(new exchange_imp_t(ip, user, password, thread))
 {
 }
 

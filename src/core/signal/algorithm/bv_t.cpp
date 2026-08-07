@@ -12,11 +12,11 @@ using ploutus::protobuf::market_data_t;
 using namespace ploutus::signal::algorithm;
 
 bv_t::bv_t(calc_func_t calc, pwr_func_t pwr, post_func_t post, size_t keep_extra, int64_t seconds, double ticksize)
-    : calc_(calc),
-      pwr_(pwr),
-      post_(post),
-      ticksize_(ticksize),
-      datum_(seconds, keep_extra)
+  : calc_(calc),
+    pwr_(pwr),
+    post_(post),
+    ticksize_(ticksize),
+    datum_(seconds, keep_extra)
 {
 }
 

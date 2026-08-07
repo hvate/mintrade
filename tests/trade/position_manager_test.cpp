@@ -47,7 +47,7 @@ namespace
     {
         public:
             fail_once_tail_t()
-                : order_handler_i(nullptr)
+              : order_handler_i(nullptr)
                 , fail_next_(true)
             {
             }

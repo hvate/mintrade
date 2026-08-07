@@ -1868,10 +1868,10 @@ namespace
         public:
             // check
             _api_t()
-                : spi_(nullptr),
-                  heartbeat_(0),
-                  mode_(LOGIN_NR),
-                  asyn_(false)
+              : spi_(nullptr),
+                heartbeat_(0),
+                mode_(LOGIN_NR),
+                asyn_(false)
             {
             }
             // check
@@ -2065,14 +2065,14 @@ class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
         exchange_imp_t(const std::string& ip, const std::string& user, const std::string& password, const size_t& thread) 
-            : _imp_t(ip, "", user, password, thread, std::vector<uint32_t> {}, std::vector<uint32_t> {}, [](){ return new _api_t(); })
+          : _imp_t(ip, "", user, password, thread, std::vector<uint32_t> {}, std::vector<uint32_t> {}, [](){ return new _api_t(); })
         {
         }
         using _imp_t::send;
 };
 
 md_exchange_t::md_exchange_t(const std::string& ip, const std::string& user, const std::string& password, const size_t&thread) 
-    : impl_(new exchange_imp_t(ip, user, password, thread))
+  : impl_(new exchange_imp_t(ip, user, password, thread))
 {
 }
 

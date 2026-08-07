@@ -33,7 +33,8 @@ namespace
 class map_reducer_t::impl_t
 {
     public:
-        explicit impl_t(const std::string& contract) : state_(kNoAck), contract_(contract)
+        explicit impl_t(const std::string& contract) 
+          : state_(kNoAck), contract_(contract)
         {
         }
 
@@ -123,7 +124,9 @@ class map_reducer_t::impl_t
 
         bool empty()
         {
-            return (state_ != kNoAck) && rcvs_.empty();
+            //return (state_ != kNoAck) && rcvs_.empty();
+            std::unique_lock<std::recursive_mutex> lock(mutex_);
+            return rcvs_.empty();
         }
 
     private:
@@ -174,7 +177,7 @@ class map_reducer_t::impl_t
         virtual void each_map(const market_data_t& market_data, const std::shared_ptr<receptor_i>& rcv, size_t index)
         {
             market_data_t* md = const_cast<market_data_t*>(&market_data);
-            msg_t pub = { msg_t::PUB_MKT, md};
+            msg_t pub = { msg_t::PUB_MKT, md };
             rcv->recv(pub);
         }
 
@@ -227,7 +230,7 @@ class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thre
 {
     public:
         explicit mimpl_t(const std::string& contract)
-            : impl_t(contract), max_threads_(std::thread::hardware_concurrency())
+          : impl_t(contract), max_threads_(std::thread::hardware_concurrency())
         {
         }
 
@@ -286,8 +289,8 @@ class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thre
         std::vector<std::shared_ptr<std::promise<void>>> promises_;
 };
 
-map_reducer_t::map_reducer_t(const std::string& contract, bool multithread)
-    : impl_(multithread ? new mimpl_t(contract) : new impl_t(contract))
+map_reducer_t::map_reducer_t(const std::string& contract, bool multi_thread)
+  : impl_(multi_thread ? new mimpl_t(contract) : new impl_t(contract))
 {
 }
 
@@ -315,9 +318,9 @@ void map_reducer_t::recv(const protobuf::msg_t& msg)
     impl_->recv(msg);
 }
 
-std::shared_ptr<map_reducer_t> map_reducer_t::new_map_reducer(const std::string& contract, const std::shared_ptr<sender_i>& md, bool multithread)
+std::shared_ptr<map_reducer_t> map_reducer_t::new_map_reducer(const std::string& contract, const std::shared_ptr<sender_i>& md, bool multi_thread)
 {
-    auto map_reducer = std::shared_ptr<map_reducer_t>(new map_reducer_t(contract, multithread));
+    auto map_reducer = std::shared_ptr<map_reducer_t>(new map_reducer_t(contract, multi_thread));
     subscription_t sub_mkt;
     sub_mkt.set_name(contract);
 

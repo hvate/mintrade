@@ -27,7 +27,7 @@ namespace
     {
         public:
             explicit test_bridge_t(std::shared_ptr<td_sim_i> td)
-                : bridge_t(td)
+              : bridge_t(td)
             {
             }
 

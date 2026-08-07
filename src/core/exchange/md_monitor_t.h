@@ -36,13 +36,13 @@ namespace ploutus
                  * 登记订阅者；同一 instr 可多个 receptor。
                  * 副作用：instr2receptors_[instr] push_back。
                 */
-                void register_receptor(const std::string& instr, const std::shared_ptr<i::receptor_i>& recptor);
+                void register_receptor(const std::string& instr, const std::shared_ptr<i::receptor_i>& receptor);
 
                 /**
-                 * 移除 recptor 在所有合约上的登记；
+                 * 移除 receptor 在所有合约上的登记；
                  * @param unused_contracts 输出已无订阅者的合约，供上层 UNS_SYM。
                 */
-                void unregister_receptor(const std::shared_ptr<i::receptor_i>& recptor, std::set<std::string>& unused_contracts);
+                void unregister_receptor(const std::shared_ptr<i::receptor_i>& receptor, std::set<std::string>& unused_contracts);
 
             private:
                 std::mutex mutex_;

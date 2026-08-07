@@ -10,7 +10,7 @@
 using namespace ploutus::trade;
 
 order_handler_i::order_handler_i(const std::shared_ptr<order_handler_i>& decoratee)
-    : decoratee_(decoratee)
+  : decoratee_(decoratee)
 {
 }
 

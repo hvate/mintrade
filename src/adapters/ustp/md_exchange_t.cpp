@@ -17,7 +17,7 @@ namespace
     {
            private:
               md_api_t()
-                 : phost_(CUstpFtdcMduserApi::CreateFtdcMduserApi())
+                : phost_(CUstpFtdcMduserApi::CreateFtdcMduserApi())
               {
               }
 
@@ -87,7 +87,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
     	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t & threads)
-            : _imp_t(ip, broker, user, password, threads)
+       : _imp_t(ip, broker, user, password, threads)
     	{
     	}
 
@@ -100,7 +100,7 @@ void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
 }
 
 md_exchange_t::md_exchange_t(const std::string & ip, const std::string & broker, const std::string & user, const std::string & password, const size_t & threads)
-    : impl_(new exchange_imp_t(ip, broker, user, password, threads))
+  : impl_(new exchange_imp_t(ip, broker, user, password, threads))
 {
 }
 

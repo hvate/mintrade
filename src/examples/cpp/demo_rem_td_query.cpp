@@ -93,7 +93,7 @@ namespace
     {
         public:
             explicit rem_query_print_receptor_t(std::string contract_filter)
-                : contract_filter_(std::move(contract_filter))
+              : contract_filter_(std::move(contract_filter))
             {
             }
 

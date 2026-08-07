@@ -18,7 +18,7 @@ static double _log(double v)
 
 //ret is a SHIFT signal, keep_extra is always 1
 ret_t::ret_t(field_func_t field_func, int64_t seconds)
-    : field_func_(field_func), datum_(seconds, 1)
+  : field_func_(field_func), datum_(seconds, 1)
 {
 }
 

@@ -7,9 +7,9 @@
 #include "X1FtdcTraderApi.h"
 #include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
+#include <map>
 #include <math.h>
 #include <atomic>
-#include <map>
 #include <sstream>
 #include <unordered_map>
 
@@ -93,8 +93,8 @@ namespace
             virtual void OnFrontConnected() = 0;
             virtual void OnRtnTrade(trade_t *pTrade) = 0;
             virtual void OnRtnOrder(order_reject_t *pTrade) = 0;
-            virtual void OnRspOrderAction(CX1FtdcCancelOrderField *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspOrderInsert(order_ex_t *pInputOrder, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspOrderAction(CX1FtdcCancelOrderField *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspUserLogin(CX1FtdcRspUserLoginField *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
 
             virtual void OnRspCancelOrder(struct CX1FtdcRspOperOrderField * pRspOrderCancel, struct CX1FtdcRspErrorField * pErrorInfo)
@@ -105,8 +105,12 @@ namespace
                         "ErrorID {} X1OrderID {} LocalOrderID {} ErrorMsg {} InstrumentID {} ",
                         pErrorInfo->RequestID, pErrorInfo->SessionID, pErrorInfo->AccountID, pErrorInfo->ErrorID,
                         pErrorInfo->X1OrderID, pErrorInfo->LocalOrderID, pErrorInfo->ErrorMsg, pErrorInfo->InstrumentID);
-                    rsp_info_t rsp{-1, ""};
-                    OnRspOrderAction(nullptr, &rsp, 0, true);
+
+                    rsp_info_t rsp {-1, ""};
+                    CX1FtdcCancelOrderField stub{};
+                    stub.LocalOrderID = pErrorInfo->LocalOrderID;
+                    stub.X1OrderID = pErrorInfo->X1OrderID;
+                    OnRspOrderAction(&stub, &rsp, 0, true);
                 }               
             }
 
@@ -211,8 +215,8 @@ namespace
     {
         public:
             td_api_t()
-                : phost_(CX1FtdcTraderApi::CreateCX1FtdcTraderApi()),
-                  req_id_(0)
+              : phost_(CX1FtdcTraderApi::CreateCX1FtdcTraderApi()),
+                req_id_(0)
             {
             }
 
@@ -325,9 +329,9 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
 {
    public:
       exchange_imp_t(const std::string & ip, const std::string & broker, const std::string & user, const std::string & password)
-          : _imp_t(ip, broker, user, password, X1_PrivateFlow_Req_Resume, new td_api_t, false),
-            local_id_(1),
-            account_(user)
+        : _imp_t(ip, broker, user, password, X1_PrivateFlow_Req_Resume, new td_api_t, false),
+          local_id_(1),
+          account_(user)
       {
       }
       using _imp_t::send;
@@ -883,7 +887,7 @@ void x1td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 }
 
 x1td_exchange_t::x1td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password)
-    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password))
+  : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password))
 {
    impl_->run();
 }

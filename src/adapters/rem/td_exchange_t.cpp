@@ -3,9 +3,9 @@
  * All rights reserved.
  */
 
-#include "td_exchange_t.h"
 #include "EesTraderApi.h"
-#include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
+#include "td_exchange_t.h"
+#include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
 #include <mutex>
 #include <math.h>
@@ -30,7 +30,7 @@ namespace ploutus
             struct order_traits<order_ex_t>
             {
                 template <typename login_t>
-                static void from_login(order_ex_t & order, const login_t &login)
+                static void from_login(order_ex_t& order, const login_t& login)
                 {
                 }
             };
@@ -39,13 +39,14 @@ namespace ploutus
             struct order_traits<EES_CancelOrder>
             {
                 template <typename login_t>
-                static void from_login(EES_CancelOrder & order, const login_t &login)
+                static void from_login(EES_CancelOrder& order, const login_t& login)
                 {
                 }
             };
         }
     }
 }
+
 namespace
 {
     std::string rem_uint_date(unsigned int d)
@@ -73,33 +74,34 @@ namespace
     class td_api_t
     {
         public:
-            td_api_t(const std::string & exchange, const std::string &broker, const std::string &appid, const std::string &authcode)
-                : phost_(CreateEESTraderApi())
+            td_api_t(const std::string& exchange, const std::string& broker, const std::string& appid, const std::string& authcode)
+              : phost_(CreateEESTraderApi())
             {
                 strcpy(appid_, appid.c_str());
                 strcpy(authcode_, authcode.c_str());
                 getIpAndPortFromAddr(broker.c_str(), qIp_, &qPort_);
-                if (exchange=="sh")
+
+                if (exchange == "sh")
                 {
                     market_ = EES_ExchangeID_sh_cs;
                 }
-                else if (exchange=="sz")
+                else if (exchange == "sz")
                 {
                     market_ = EES_ExchangeID_sz_cs;
                 }
-                else if (exchange=="cffex")
+                else if (exchange == "cffex")
                 {
                     market_ = EES_ExchangeID_cffex;
                 }
-                else if (exchange=="shfe")
+                else if (exchange == "shfe")
                 {
                     market_ = EES_ExchangeID_shfe;
                 }
-                else if (exchange=="dce")
+                else if (exchange == "dce")
                 {
                     market_ = EES_ExchangeID_dce;
                 }
-                else if (exchange=="zce")
+                else if (exchange == "zce")
                 {
                     market_ = EES_ExchangeID_zcze;
                 }
@@ -124,14 +126,14 @@ namespace
             {
             }
 
-            int ReqOrderInsert(order_ex_t * pInsertOrderData, int)
+            int ReqOrderInsert(order_ex_t* pInsertOrderData, int)
             {
                 PLOUTUS_LOGD("[REM] ReqOrderInsert");
                 pInsertOrderData->m_Exchange = market_;
                 return phost_->EnterOrder(pInsertOrderData);
             }
 
-            int ReqOrderAction(EES_CancelOrder * pCancelOrderData, int)
+            int ReqOrderAction(EES_CancelOrder* pCancelOrderData, int)
             {
                 PLOUTUS_LOGD("[REM] ReqOrderAction {} {}", pCancelOrderData->m_MarketOrderToken, pCancelOrderData->m_Account);
                 return phost_->CancelOrder(pCancelOrderData);
@@ -143,14 +145,14 @@ namespace
             }
 
             void Init();
-            void RegisterFront(char *pszFrontAddress)
+            void RegisterFront(char* pszFrontAddress)
             {
                 PLOUTUS_LOGI("[REM] RegisterFront {}", pszFrontAddress);
                 getIpAndPortFromAddr(pszFrontAddress, ip_, &port_);
                
             }
 
-            void RegisterSpi(EESTraderEvent *pSpi)
+            void RegisterSpi(EESTraderEvent* pSpi)
             {
                 spi_ = pSpi;
             }
@@ -192,14 +194,15 @@ namespace
 
         private:
             EES_ExchangeID market_;
-            EESTraderApi * phost_;
-            EESTraderEvent * spi_;
+            EESTraderApi* phost_;
+            EESTraderEvent* spi_;
             std::string ip_;
             char appid_[64];
             char authcode_[64];
             int port_;
             std::string qIp_;
             int qPort_;
+
             void getIpAndPortFromAddr(const char *pszFrontAddress, std::string &ip, int* port)
             {
                 ip = pszFrontAddress;
@@ -207,6 +210,7 @@ namespace
                 {
                     ip = ip.substr(6);
                 }
+
                 *port = 6001;
                 auto pos = ip.find(':');
                 if (pos != std::string::npos)
@@ -245,24 +249,12 @@ namespace
     class td_spi_t : public EESTraderEvent
     {
         public:
-            virtual void OnRspOrderAction(
-                    EES_CancelOrder *pInputAction,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
-            virtual void OnRspOrderInsert(
-                    order_ex_t *pInputAction,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
+            virtual void OnFrontConnected() = 0;
             virtual void OnRtnTrade(trade_t *pTrade) = 0;
             virtual void OnRtnOrder(EES_OrderMarketRejectField *pOrder) = 0;
-            virtual void OnFrontConnected() = 0;
-            virtual void OnRspUserLogin(
-                    loginrsp_field_t *pRspUserLogin,
-                    rsp_info_t *pRspInfo,
-                    int nRequestID,
-                    bool bIsLast) = 0;
+            virtual void OnRspOrderInsert(order_ex_t *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspOrderAction(EES_CancelOrder *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
 
             virtual void OnOrderAccept(EES_OrderAcceptField* pAccept)
             {
@@ -274,30 +266,12 @@ namespace
 
                 std::unique_lock<std::mutex> lock(mutex_);
                 token_id.insert(std::unordered_map<EES_MarketToken,int>::value_type(pAccept->m_MarketOrderToken,login_id));
-                PLOUTUS_LOGD("[REM] OnOrderAccept clientToken: {} "
-                                  "marketToken: {} "
-                                  "acceptTime: {} "
-                                  "userid: {} "
-                                  "account: {} "
-                                  "exchange: {} "
-                                  "symbol: {} "
-                                  "secType: {} "
-                                  "side: {} "
-                                  "price: {} "
-                                  "qty: {} "
-                                  "sessionId: {} ",
-                                  pAccept->m_ClientOrderToken,
-                                  pAccept->m_MarketOrderToken,
-                                  pAccept->m_AcceptTime,
-                                  pAccept->m_UserID,
-                                  pAccept->m_Account,
-                                  int(pAccept->m_Exchange),
-                                  pAccept->m_Symbol,
-                                  int(pAccept->m_SecType),
-                                  int(pAccept->m_Side),
-                                  pAccept->m_Price,
-                                  pAccept->m_Qty,
-                                  int(pAccept->m_MarketSessionId));
+                PLOUTUS_LOGD("[REM] OnOrderAccept clientToken: {} marketToken: {} acceptTime: {} userid: {} "
+                    "account: {} exchange: {} symbol: {} secType: {} side: {} price: {} qty: {} sessionId: {} ",
+                    pAccept->m_ClientOrderToken, pAccept->m_MarketOrderToken, pAccept->m_AcceptTime, pAccept->m_UserID,
+                    pAccept->m_Account, int(pAccept->m_Exchange), pAccept->m_Symbol, int(pAccept->m_SecType),
+                    int(pAccept->m_Side), pAccept->m_Price, pAccept->m_Qty, int(pAccept->m_MarketSessionId));
+
                 market2client_[pAccept->m_MarketOrderToken] = pAccept->m_ClientOrderToken;
             }
 
@@ -308,28 +282,15 @@ namespace
                     PLOUTUS_LOGD("[REM] OnOrderReject here is not this id {} {}",pReject->m_Userid, login_id);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderReject userid:{} "
-                                  "timestamp: {} "
-                                  "clientToken: {} "
-                                  "rejectedMan: {} "
-                                  "reasonCode: {} "
-                                  "grammerResult: {} "
-                                  "riskResult: {} "
-                                  "grammerResultText: {} "
-                                  "riskResultText: {}",
-                                  pReject->m_Userid,
-                                  pReject->m_Timestamp,
-                                  pReject->m_ClientOrderToken,
-                                  int(pReject->m_RejectedMan),
-                                  int(pReject->m_ReasonCode),
-                                  pReject->m_GrammerResult,
-                                  pReject->m_RiskResult,
-                                  pReject->m_GrammerText,
-                                  pReject->m_RiskText);
+                PLOUTUS_LOGD("[REM] OnOrderReject userid:{} timestamp: {} clientToken: {} rejectedMan: {} "
+                    "reasonCode: {} grammerResult: {} riskResult: {} grammerResultText: {} riskResultText: {}",
+                    pReject->m_Userid, pReject->m_Timestamp, pReject->m_ClientOrderToken, int(pReject->m_RejectedMan),
+                    int(pReject->m_ReasonCode), pReject->m_GrammerResult, pReject->m_RiskResult, pReject->m_GrammerText, pReject->m_RiskText);
+
                 order_ex_t order;
                 order.m_ClientOrderToken = pReject->m_ClientOrderToken;
                 order.m_CustomField = 0;
-                rsp_info_t rsp{-1, ""};
+                rsp_info_t rsp {-1, ""};
                 OnRspOrderInsert(&order, &rsp, 0, true);
             }
 
@@ -342,19 +303,14 @@ namespace
                     PLOUTUS_LOGD("[REM] OnOrderMarketAccept here is not this id {} {}", pAccept->m_MarketOrderToken, pAccept->m_MarketOrderId);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderMarketAccept accout: {} "
-                                  "marketToken: {} "
-                                  "orderId: {} "
-                                  "marketTime: {} ",
-                                  pAccept->m_Account,
-                                  pAccept->m_MarketOrderToken,
-                                  pAccept->m_MarketOrderId,
-                                  pAccept->m_MarketTime);
+                PLOUTUS_LOGD("[REM] OnOrderMarketAccept accout: {} marketToken: {} orderId: {} marketTime: {} ",
+                    pAccept->m_Account, pAccept->m_MarketOrderToken, pAccept->m_MarketOrderId, pAccept->m_MarketTime);
+
                 order_ex_t order;
                 order.m_ClientOrderToken = market2client_[pAccept->m_MarketOrderToken];
                 order.m_CustomField = pAccept->m_MarketOrderToken;
                 memcpy(order.m_MarketOrderId, pAccept->m_MarketOrderId, sizeof(order.m_MarketOrderId));
-                rsp_info_t rsp{0, ""};
+                rsp_info_t rsp {0, ""};
                 OnRspOrderInsert(&order, &rsp, 0, true);
             }
 
@@ -367,21 +323,15 @@ namespace
                     PLOUTUS_LOGD("[REM] OnOrderMarketReject here is not this id {} {}", pReject->m_MarketOrderToken,pReject->m_ReasonText);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderMarketReject account: {} "
-                                  "marketToken:{} "
-                                  "marketTime: {} "
-                                  "clientToken: {} "
-                                  "reason: {}",
-                                  pReject->m_Account,
-                                  pReject->m_MarketOrderToken,
-                                  pReject->m_MarketTimestamp,
-                                  market2client_[pReject->m_MarketOrderToken],
-                                  pReject->m_ReasonText);
+                PLOUTUS_LOGD("[REM] OnOrderMarketReject account: {} " 
+                    "marketToken:{} marketTime: {} clientToken: {} reason: {}",
+                    pReject->m_Account, pReject->m_MarketOrderToken, pReject->m_MarketTimestamp,
+                    market2client_[pReject->m_MarketOrderToken], pReject->m_ReasonText);
                                   
                 order_ex_t order;
                 order.m_ClientOrderToken = market2client_[pReject->m_MarketOrderToken];
                 order.m_CustomField = pReject->m_MarketOrderToken;
-                rsp_info_t rsp{-1, ""};
+                rsp_info_t rsp {-1, ""};
                 OnRspOrderInsert(&order, &rsp, 0, true);
             }
 
@@ -392,23 +342,11 @@ namespace
                     PLOUTUS_LOGD("[REM] OnOrderExecution here is not this id {} {}",pExec->m_Userid, login_id);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderExecution"
-                                  "userid: {} "
-                                  "timestamp: {} "
-                                  "clientToken: {} "
-                                  "marketToken: {} "
-                                  "price: {} "
-                                  "qty: {} "
-                                  "executionId: {} "
-                                  "marketExecId: {} ",
-                                  pExec->m_Userid,
-                                  pExec->m_Timestamp,
-                                  pExec->m_ClientOrderToken,
-                                  pExec->m_MarketOrderToken,
-                                  pExec->m_Price,
-                                  pExec->m_Quantity,
-                                  pExec->m_ExecutionID,
-                                  pExec->m_MarketExecID);
+                PLOUTUS_LOGD("[REM] OnOrderExecution userid: {} timestamp: {} "
+                    "clientToken: {} marketToken: {} price: {} qty: {} executionId: {} marketExecId: {} ",
+                    pExec->m_Userid, pExec->m_Timestamp, pExec->m_ClientOrderToken, pExec->m_MarketOrderToken,
+                    pExec->m_Price, pExec->m_Quantity, pExec->m_ExecutionID, pExec->m_MarketExecID);
+
                 trade_t trade;
                 trade.type = trade_t::EXE;
                 trade.exe = pExec;
@@ -422,19 +360,11 @@ namespace
                     PLOUTUS_LOGD("[REM] OnOrderCxled here is not this id {} {}",pCxled->m_Userid, login_id);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderCxled"
-                                  "userid: {} "
-                                  "timestamp: {} "
-                                  "clientToken: {} "
-                                  "marketToken: {} "
-                                  "m_Decrement: {} "
-                                  "reason: {}",
-                                  pCxled->m_Userid,
-                                  pCxled->m_Timestamp,
-                                  pCxled->m_ClientOrderToken,
-                                  pCxled->m_MarketOrderToken,
-                                  pCxled->m_Decrement,
-                                  int(pCxled->m_Reason));
+                PLOUTUS_LOGD("[REM] OnOrderCxled userid: {} timestamp: {} "
+                    "clientToken: {} marketToken: {} m_Decrement: {} reason: {}",
+                    pCxled->m_Userid, pCxled->m_Timestamp, pCxled->m_ClientOrderToken,
+                    pCxled->m_MarketOrderToken, pCxled->m_Decrement, int(pCxled->m_Reason));
+
                 trade_t trade;
                 trade.type = trade_t::CXL;
                 trade.cxl = pCxled;
@@ -452,8 +382,10 @@ namespace
                 }
 
                 PLOUTUS_LOGD("[REM] OnCxlOrderReject");
-                rsp_info_t rsp{-1, "rejected"};
-                OnRspOrderAction(nullptr, &rsp, 0, true);
+                EES_CancelOrder action;
+                action.m_MarketOrderToken = pReject->m_MarketOrderToken;
+                rsp_info_t rsp {-1, "rejected"};
+                OnRspOrderAction(&action, &rsp, 0, true);
             }
 
             virtual void OnConnection(ERR_NO errNo, const char* pErrStr )
@@ -464,16 +396,16 @@ namespace
             virtual void OnUserLogon(EES_LogonResponse* pLogon)
             {
                 loginrsp_field_t field;
-                rsp_info_t rsp{pLogon->m_Result, ""};
+                rsp_info_t rsp {pLogon->m_Result, ""};
                 login_id = pLogon->m_UserId;
                 OnRspUserLogin(&field, &rsp, 0, true);
             }
 
         private:
-            std::map<EES_MarketToken, EES_ClientToken> market2client_;
             int login_id;
-            std::unordered_map<EES_MarketToken,int> token_id;
             std::mutex mutex_;
+            std::unordered_map<EES_MarketToken,int> token_id;
+            std::map<EES_MarketToken, EES_ClientToken> market2client_;
     };
 
     void td_api_t::Init()
@@ -504,7 +436,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 {
    public:
       exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor, const std::string& appid, const std::string& authcode)
-         : _imp_t(ip, broker, user, password, int(0), [exchange, broker, appid, authcode, this]() { auto api = new td_api_t(exchange,broker, appid, authcode); this->api_ = api; return api; }, false), id_(0), account_(investor) {}
+        : _imp_t(ip, broker, user, password, int(0), [exchange, broker, appid, authcode, this]() { auto api = new td_api_t(exchange,broker, appid, authcode); this->api_ = api; return api; }, false), id_(0), account_(investor) {}
       using _imp_t::send;
       using _imp_t::run;
 
@@ -567,7 +499,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
             q->type = query_result_impt_t::COMMISS;
             q->commission = commiss_data.second;
-            q->id = "REMPOSITION";
+            q->id = std::to_string(commiss_query_id_);
+            q->commission->set_succeed(true);
             OnRtnQueryResult(q);
         }
       }
@@ -678,6 +611,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           {
               commiss_data.first = query.contract();
               commiss_data.second.reset(new query_commission_result);
+              commiss_query_id_ = id;
               return api->QueryAccountTradeFee(account_.c_str());
           }
 
@@ -711,20 +645,25 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return -1;
       }
 
-      virtual void do_proto2td_action(const loginrsp_field_t &, const cancel_order_t & from, EES_CancelOrder &to) override final
+      virtual void do_proto2td_action(const loginrsp_field_t& login, const cancel_order_t& from, EES_CancelOrder& to) override final
       {
           {
-              std::ostringstream oss;
-              oss << std::hex << from.local_id();
-              auto id = std::stoi(oss.str(),nullptr,10);
               std::unique_lock<std::mutex> lock(mutex_);
-              to.m_MarketOrderToken = client2market_[id];
+              auto it = client2market_.find(static_cast<int>(from.local_id()));
+              if (it == client2market_.end())
+              {
+                  PLOUTUS_LOGW("[REM] do_proto2td_action unknown local_id {}", from.local_id());
+              }
+              else
+              {
+                  to.m_MarketOrderToken = it->second;
+              }
           }
           to.m_Quantity = 0;
           strcpy(to.m_Account, account_.c_str());
       }
 
-      virtual std::string do_proto2td_order(const place_order_t & from, order_ex_t & to) override final
+      virtual std::string do_proto2td_order(const place_order_t& from, order_ex_t& to) override final
       {
           strcpy(to.m_Account, account_.c_str());
           auto side = do_proto2td_direction(from, 1, 2);
@@ -733,11 +672,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           // OPEN 0 CLOSE 2 CLOSE_TODAY 2
           // m_side: BUY_OPEN 1 BUY_CLOSE 3 SELL_OPEN 4 SELL_CLOSE 2
           to.m_Side = side + direct;
-          if (to.m_Side==2)
+          if (to.m_Side == 2)
           {
               to.m_Side = 4;
           }
-          else if (to.m_Side==4)
+          else if (to.m_Side == 4)
           {
               to.m_Side = 2;
           }
@@ -757,12 +696,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return std::to_string(to.m_ClientOrderToken);
       }
 
-      virtual std::string do_get_exch_order_id(const EES_OrderMarketRejectField & order) override final
+      virtual std::string do_get_exch_order_id(const EES_OrderMarketRejectField& order) override final
       {
           return std::to_string(order.m_MarketOrderToken);
       }
     
-      virtual std::string do_get_td_place_id(const order_ex_t & order) override final
+      virtual std::string do_get_td_place_id(const order_ex_t& order) override final
       {
           {
               std::unique_lock<std::mutex> lock(mutex_);
@@ -772,17 +711,17 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return std::to_string(order.m_ClientOrderToken);
       }
 
-      virtual std::string do_get_td_trade_id(const trade_t & trade) override final
+      virtual std::string do_get_td_trade_id(const trade_t& trade) override final
       {
           return std::to_string(trade.type == trade_t::EXE ? trade.exe->m_ClientOrderToken : trade.cxl->m_ClientOrderToken);
       }
 
-      virtual std::string do_get_td_order_id(const EES_OrderMarketRejectField & order) override final
+      virtual std::string do_get_td_order_id(const EES_OrderMarketRejectField& order) override final
       {
           return std::to_string(order.m_MarketOrderToken);
       }
 
-      virtual bool do_td2proto_result(const order_ex_t & order, const rsp_info_t & resp, order_result_t & result) override final
+      virtual bool do_td2proto_result(const order_ex_t& order, const rsp_info_t& resp, order_result_t& result) override final
       {
           result.set_exchange_id(order.m_MarketOrderId);
           /*
@@ -795,7 +734,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return true;
       }
 
-      virtual bool do_td2proto_result(const trade_t & trade, order_result_t & result) override final
+      virtual bool do_td2proto_result(const trade_t& trade, order_result_t& result) override final
       {
           if (result.done())
           {
@@ -852,27 +791,28 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       }
 
    private:
+      td_api_t* api_;
+      std::mutex mutex_;
       EES_ClientToken id_;
       std::string account_;
-      td_api_t * api_;
-      std::mutex mutex_;
-      std::map<EES_ClientToken, EES_MarketToken> client2market_;
-      std::shared_ptr<query_position_t> position_data;
-      std::pair<std::string, std::shared_ptr<query_commission_result>> commiss_data;
-      std::shared_ptr<query_customercapital_t> customercapital_data;
-      std::shared_ptr<query_instrument_result> instr_data_;
-      std::shared_ptr<query_placeorder_t> placeorder_data_;
       int instr_query_id_ = 0;
       int placeorder_query_id_ = 0;
+      int commiss_query_id_ = 0;
+      std::shared_ptr<query_position_t> position_data;
+      std::shared_ptr<query_instrument_result> instr_data_;
+      std::shared_ptr<query_placeorder_t> placeorder_data_;
+      std::map<EES_ClientToken, EES_MarketToken> client2market_;
+      std::shared_ptr<query_customercapital_t> customercapital_data;
+      std::pair<std::string, std::shared_ptr<query_commission_result>> commiss_data;
 };
 
-void td_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
+void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
    return impl_->send(req, recptor);
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor, const std::string& appid, const std::string& authcode)
-    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, exchange, investor, appid, authcode))
+  : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, exchange, investor, appid, authcode))
 {
    impl_->run();
 }

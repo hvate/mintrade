@@ -334,8 +334,7 @@ namespace
 
         if (pwr == "LOG")
         {
-            if (signal_parser_t::get_var(signal) == "bv" ||
-                signal_parser_t::get_var(signal) == "bd")
+            if (signal_parser_t::get_var(signal) == "bv" || signal_parser_t::get_var(signal) == "bd")
             {
                 return _log_sqrt;
             }
@@ -511,6 +510,9 @@ std::shared_ptr<algorithm_i> algorithm_factory_t::create(const std::string& sign
                     signal_parser_t::get_len(signal),
                     symbol_parser_t::get_ticksize(signal_parser_t::get_port(signal))));
     }
+    else
+    {
 
+    }
     PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown var {} for signal {}", signal_parser_t::get_var(signal), signal);
 }

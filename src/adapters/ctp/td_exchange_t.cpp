@@ -36,12 +36,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
     public:
         exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password)
-            : exchange_imp_t(ip, broker, user, password, CThostFtdcTraderApi::CreateFtdcTraderApi())
+          : exchange_imp_t(ip, broker, user, password, CThostFtdcTraderApi::CreateFtdcTraderApi())
         {
         }
 
         exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& appid, const std::string& authcode)
-            : exchange_imp_t(ip, broker, user, password, createTraderApi())
+          : exchange_imp_t(ip, broker, user, password, createTraderApi())
         {
                 appid_ = appid;
                 authcode_ = authcode;
@@ -392,6 +392,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 {
                     data->set_done(false);
                     // only recover mapping for running orders
+                    std::unique_lock<std::mutex> lock(mutex_);
                     id_jys[num_id] = pOrder->ExchangeID;
                     id_orderSysId[num_id] = pOrder->OrderSysID;
                 }
@@ -519,7 +520,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             {
                 for (auto it : id_orderSysId)
                 {
-                    if (it.second == from.exchange_id().c_str())
+                    if (it.second == from.exchange_id())
                     {
                         strcpy_s(to.ExchangeID, (id_jys[it.first]).c_str());
                         to.ActionFlag = THOST_FTDC_AF_Delete;
@@ -763,8 +764,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         }
 
         exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, CThostFtdcTraderApi* phost)
-            : _imp_t(ip, broker.substr(0,3) == "rh_" ? broker.substr(3) : broker, user, password, THOST_TERT_QUICK, phost, false),
-              user_(user), broker_(broker.substr(0,3) == "rh_" ? broker.substr(3) : broker)
+          : _imp_t(ip, broker.substr(0,3) == "rh_" ? broker.substr(3) : broker, user, password, THOST_TERT_QUICK, phost, false),
+            user_(user), broker_(broker.substr(0,3) == "rh_" ? broker.substr(3) : broker)
         {
             set_loginreq_field(login_);
         }
@@ -963,13 +964,13 @@ void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password)
-    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password))
+  : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password))
 {
     impl_->run();
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& appid, const std::string& authcode)
-    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, appid, authcode))
+  : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, appid, authcode))
 {
     impl_->run();
 }

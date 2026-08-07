@@ -29,11 +29,11 @@ using ploutus::protobuf::subscription_result_t;
 static const char* const _LOG = "[place_order_test]";
 
 test_place_order_t::test_place_order_t(std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
-    : count_(0), 
-      max_price_(0.0), 
-      min_price_(0.0),
-      signal_server_(signal_server),
-      trade_server_(std::move(trade_server))
+  : count_(0), 
+    max_price_(0.0), 
+    min_price_(0.0),
+    signal_server_(signal_server),
+    trade_server_(std::move(trade_server))
 {
 }
 

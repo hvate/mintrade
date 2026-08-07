@@ -135,16 +135,12 @@ void regression_t::fast_trading_logic(std::string LOG_, regression_stat_t stat_,
         strategy->order_handler_->place_limit_order(md_time, s_vol, short_px, place_order_t::IOC);
     }
 
-    PLOUTUS_LOGI("[fast_trading_logic] px_time {} mid_px {} sig_time {} raw_val {} sig_val {} big_sig {} big_time {} "
-        "tgt_px {} take {} low_take {} buy_px {} short_px {} cover_px {} sell_px {} "
-        "allow_buy {} allow_short {} allow_cover {} allow_sell {} c_vol {} b_vol {} s_vol {}",
-        nano_to_string(md_time), get_mid_px(md_),
-        nano_to_string(signal->lastupdate), signal->raw_value, signal->signal_value,
-        bigsig->bigsig_value, nano_to_string(bigsig->bigsig_time),
-        tgt_px, param.take, param.low_take,
-        buy_px, short_px,cover_px, sell_px,
-        allow_buy, allow_short, allow_cover, allow_sell,
-        c_vol, b_vol, s_vol);
+    PLOUTUS_LOGI("[fast_trading_logic] px_time {} mid_px {} sig_time {} raw_val {} sig_val {} "
+        "big_sig {} big_time {} tgt_px {} take {} low_take {} buy_px {} short_px {} cover_px {} "
+        "sell_px {} allow_buy {} allow_short {} allow_cover {} allow_sell {} c_vol {} b_vol {} s_vol {}",
+        nano_to_string(md_time), get_mid_px(md_), nano_to_string(signal->lastupdate), signal->raw_value, 
+        signal->signal_value, bigsig->bigsig_value, nano_to_string(bigsig->bigsig_time), tgt_px, param.take, 
+        param.low_take, buy_px, short_px,cover_px, sell_px, allow_buy, allow_short, allow_cover, allow_sell, c_vol, b_vol, s_vol);
 }
 
 void regression_t::fast_result_logic(int64_t filled_volume, double filled_price)

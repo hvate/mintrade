@@ -54,7 +54,7 @@ namespace ploutus
 
             public:
                 lf_thread_pool(size_t thread_num = 0) 
-                : has_lead_(false), task_(128), killed_(1), threads_(thread_num)
+                  : has_lead_(false), task_(128), killed_(1), threads_(thread_num)
                 {
                 }
 
@@ -118,7 +118,10 @@ namespace ploutus
                     }
                 }
 
-                virtual ~lf_thread_pool() { }
+                virtual ~lf_thread_pool() 
+                {
+                    kill_all();
+                }
                 virtual void handle_task(task_T t) = 0;
 
             private:
@@ -136,11 +139,14 @@ namespace ploutus
                         switch (t.type_)
                         {
                             case THREAD_KILL:
-                            promote();
-                            killed_.push_front(std::this_thread::get_id());
-                            return;
+                            {
+                                promote();
+                                killed_.push_front(std::this_thread::get_id());
+                                return;
+                            }
 
                             case TASK_USER:
+
                             default:
                             promote();
                             handle_task(t.user_);
@@ -151,7 +157,7 @@ namespace ploutus
 
                 void join()
                 {
-                    std::unique_lock<std::mutex> lock(m_);
+                    std::unique_lock<std::mutex> lock(mutex_);
                     while (has_lead_)
                     {
                         cv_.wait(lock);
@@ -161,7 +167,7 @@ namespace ploutus
 
                 void promote()
                 {
-                    std::unique_lock<std::mutex> lock(m_);
+                    std::unique_lock<std::mutex> lock(mutex_);
                     if (has_lead_ == true)
                     {
                         has_lead_ = false;
@@ -171,7 +177,7 @@ namespace ploutus
 
             private:
                 bool has_lead_;
-                std::mutex m_;
+                std::mutex mutex_;
                 std::condition_variable cv_;
                 container_monitor<boost::circular_buffer<task_t>> task_;       // 有界 128，阻塞 + LIFO
                 container_monitor<boost::circular_buffer<std::thread::id>> killed_; // kill 握手，容量 1

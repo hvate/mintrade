@@ -31,7 +31,7 @@ bool signal_parser_t::is_valid(const std::string& signal)
 {
     if (!has_port(signal))
     {
-        PLOUTUS_LOGE("signal {} has NO PORT");
+        PLOUTUS_LOGE("signal {} has NO PORT", signal);
         return false;
     }
 
@@ -45,7 +45,7 @@ bool signal_parser_t::is_valid(const std::string& signal)
     {
         if (!symbol_parser_t::has_contract(get_dep(signal)))
         {
-            PLOUTUS_LOGE("CANNOT find contract for DEP symbol {} in signal {}", get_port(signal), signal);
+            PLOUTUS_LOGE("CANNOT find contract for DEP symbol {} in signal {}", get_dep(signal), signal);
             return false;
         }
     }

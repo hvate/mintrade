@@ -83,7 +83,7 @@ namespace
 } // namespace
 
 trade_server_t::trade_server_t(std::shared_ptr<sender_i> td, bool allow_close_today) 
-    : td_(td)
+  : td_(td)
 {
     auto om = order_manager_t::new_order_manager(nullptr);
     auto sc = self_trade_checker_t::new_self_trade_checker(om);

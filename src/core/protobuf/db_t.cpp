@@ -8,7 +8,7 @@
 using namespace ploutus::protobuf;
 
 db_t::db_t(const boost::filesystem::path& root)
-    : root_(root)
+  : root_(root)
 {
     boost::filesystem::create_directories(root);
 }

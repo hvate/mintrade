@@ -13,7 +13,7 @@ using namespace ploutus::trade;
 using ploutus::protobuf::msg_t;
 
 strategy_manager_t::strategy_manager_t(const std::shared_ptr<order_handler_i>& handler)
-    : order_handler_i(handler)
+  : order_handler_i(handler)
 {
 }
 

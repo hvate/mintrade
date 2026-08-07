@@ -9,7 +9,7 @@ using boost::filesystem::path;
 using namespace ploutus::db::filesys;
 
 db_t::db_t(const boost::filesystem::path& dir)
-    : dir_(dir)
+  : dir_(dir)
 {
 }
 

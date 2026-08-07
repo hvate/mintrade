@@ -24,8 +24,8 @@ using ploutus::utils::symbol_parser_t;
 using ploutus::protobuf::market_update_t;
 
 signal_dumper_t::signal_dumper_t(std::shared_ptr<sender_i> signal_server, const std::string& stime, const std::string& etime, const std::string& output_filename)
-    : subscriber_t(signal_server),
-      count_(0)
+  : subscriber_t(signal_server),
+    count_(0)
 {
     path output_filepath(output_filename);
     clock_range_ = clock_range_t(stime, etime);

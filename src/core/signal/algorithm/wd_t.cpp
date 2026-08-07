@@ -40,8 +40,8 @@ double wd_t::get_val()
 }
 
 wd_t::wd_t(field_func_t field_func, post_func_t post, size_t keep_extra, uint64_t seconds)
-    : field_func_(field_func),
-      post_(post),
-      datum_(seconds, keep_extra)
+  : field_func_(field_func),
+    post_(post),
+    datum_(seconds, keep_extra)
 {
 }

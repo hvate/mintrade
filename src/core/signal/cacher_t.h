@@ -56,8 +56,8 @@ namespace ploutus
             public:
                 md_cacher_t(const std::shared_ptr<i::receptor_i>& receptor, const std::shared_ptr<pinger_t>& pinger);
                 ~md_cacher_t(void);
-                md_cacher_t(const cacher_t&) = delete;
-                md_cacher_t& operator = (const cacher_t&) = delete;
+                md_cacher_t(const md_cacher_t&) = delete;
+                md_cacher_t& operator = (const md_cacher_t&) = delete;
 
                 /** PUB_MKT 更新 md_；ACK_MKT 用缓存转发。 */
                 virtual void recv(const protobuf::msg_t& msg) override;

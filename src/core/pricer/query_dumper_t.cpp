@@ -17,7 +17,7 @@ using ploutus::protobuf::query_instrument_result;
 using ploutus::protobuf::query_commission_result;
 
 query_dumper_t::query_dumper_t(std::shared_ptr<i::sender_i> sender, db_ptr_t db, const std::string& filename) 
-    : db_(db)
+  : db_(db)
 {
     assert(sender);
     dumper_ = sender;

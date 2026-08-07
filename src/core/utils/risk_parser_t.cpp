@@ -36,9 +36,9 @@ std::string risk_parser_t::get_string_param(const std::string& param)
 
 std::map<std::string, double> risk_parser_t::get_map_param(const std::string& param)
 {
-    std::map<std::string, double> result;
     auto& json = _get_risk_json(param);
     auto members = json.getMemberNames();
+    std::map<std::string, double> result;
     for (auto it = members.begin(); it != members.end(); ++it)
     {
         result[*it] = json[*it].asDouble();

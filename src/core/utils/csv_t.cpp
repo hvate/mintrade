@@ -37,7 +37,7 @@ namespace
 }  // namespace
 
 csv_t::row_t::row_t(const std::string& line) 
-    : valid_(true)
+  : valid_(true)
 {
     auto res = split_csv_line(line);
     for (const auto& tok : res) 
@@ -47,7 +47,7 @@ csv_t::row_t::row_t(const std::string& line)
 }
 
 csv_t::row_t::row_t() 
-    : valid_(false)
+  : valid_(false)
 {
 }
 
@@ -89,13 +89,13 @@ csv_t::row_t::operator bool() const
 }
 
 csv_t::csv_t(const path& dir) 
-    : ifs_(new std::ifstream(dir.string()))
+  : ifs_(new std::ifstream(dir.string()))
 {
     assert(ifs_ && *ifs_);
 }
 
 csv_t::csv_t(const std::string& str) 
-    : ifs_(new std::istringstream(str))
+  : ifs_(new std::istringstream(str))
 {
     assert(ifs_);
 }

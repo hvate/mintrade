@@ -21,35 +21,36 @@ namespace ploutus
         class stream_serializer_t : public i::serializer_i
         {
             public:
-                explicit stream_serializer_t(ostream_t & os)
+                explicit stream_serializer_t(ostream_t& os)
                   : os_(os), newline_(true)
                 {
                 }
 
                 virtual ~stream_serializer_t() { }
+
             private:
-                virtual void do_emit(const double & v) final
+                virtual void do_emit(const double& v) final
                 {
                     lazy_open();
                     handle_space_and_newline();
                     os_ << v;
                 }
 
-                virtual void do_emit(const int64_t & v) final
+                virtual void do_emit(const int64_t& v) final
                 {
                     lazy_open();
                     handle_space_and_newline();
                     os_ << v;
                 }
 
-                virtual void do_emit(const uint64_t & v) final
+                virtual void do_emit(const uint64_t& v) final
                 {
                     lazy_open();
                     handle_space_and_newline();
                     os_ << v;
                 }
 
-                virtual void do_emit(const std::string & v) final
+                virtual void do_emit(const std::string& v) final
                 {
                     lazy_open();
                     handle_space_and_newline();
@@ -85,7 +86,7 @@ namespace ploutus
         class stream_deserializer_t : public i::deserializer_i
         {
             public:
-                explicit stream_deserializer_t(istream_t & is)
+                explicit stream_deserializer_t(istream_t& is)
                   : is_(is), end_(false)
                 {
                 }
@@ -96,6 +97,7 @@ namespace ploutus
                 }
 
                 virtual ~stream_deserializer_t() { }
+
             private:
                 static bool _is_eol(typename istream_t::int_type v)
                 {
@@ -111,8 +113,12 @@ namespace ploutus
                 {
                     typename istream_t::int_type v;
                     while (is_ && _is_jumpable(v = is_.get()));
-                    if (is_) is_.unget();
+                    if (is_) 
+                    {
+                        is_.unget();
+                    }
                 }
+
             private:
                 virtual void do_refresh() override final
                 {
@@ -122,22 +128,22 @@ namespace ploutus
                     iss_.str(line);
                 }
 
-                virtual void do_absorb(double & v) final
+                virtual void do_absorb(double& v) final
                 {
                     iss_ >> v;
                 }
 
-                virtual void do_absorb(uint64_t & v) final
+                virtual void do_absorb(uint64_t& v) final
                 {
                     iss_ >> v;
                 }
 
-                virtual void do_absorb(int64_t & v) final
+                virtual void do_absorb(int64_t& v) final
                 {
                     iss_ >> v;
                 }
 
-                virtual void do_absorb(std::string & v) final
+                virtual void do_absorb(std::string& v) final
                 {
                     iss_ >> v;
                 }
@@ -148,9 +154,9 @@ namespace ploutus
                     end_ = is_.eof();
                 }
             private:
-                istream_t & is_;
-                std::istringstream iss_;
+                istream_t& is_;
                 bool end_;
+                std::istringstream iss_;
         };
     }
 }

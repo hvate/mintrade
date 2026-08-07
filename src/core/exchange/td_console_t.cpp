@@ -116,7 +116,7 @@ namespace
 } // namespace
 
 td_console_t::td_console_t(std::shared_ptr<i::sender_i> td)
-    : td_(td)
+  : td_(td)
 {
     assert(td_);
 }
@@ -127,7 +127,7 @@ std::shared_ptr<td_console_t> td_console_t::new_console(std::shared_ptr<sender_i
 }
 
 td_console_t::td_console_t(std::shared_ptr<ploutus::signal::signal_server_t> ss, std::shared_ptr<i::sender_i> td)
-    : td_(td), ss_(ss)
+  : td_(td), ss_(ss)
 {
     assert(td_);
     assert(ss_);
@@ -444,13 +444,13 @@ void td_console_t::place_order(const std::string& contract, double price, int64_
 void td_console_t::multithread_place_order(const std::string& contract, double price, int64_t volume, int time_condition, int direction, int thread_num, int oper)
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    std::vector<std::thread> multithread;
+    std::vector<std::thread> multi_thread;
     for (int i = 0; i < thread_num; i++)
     {
-        multithread.push_back(std::thread(&td_console_t::place_order, this, contract, price, volume, time_condition, direction, oper));
+        multi_thread.push_back(std::thread(&td_console_t::place_order, this, contract, price, volume, time_condition, direction, oper));
     }
 
-    std::for_each(multithread.begin(), multithread.end(), [](std::thread& t){ t.join(); });
+    std::for_each(multi_thread.begin(), multi_thread.end(), [](std::thread& t){ t.join(); });
 }
 
 void td_console_t::cancel_order(uint64_t local_id, const std::string& exchange_id)

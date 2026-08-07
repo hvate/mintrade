@@ -15,7 +15,7 @@ using boost::filesystem::remove;
 using boost::filesystem::create_directories;
 
 line_serializer_t::line_serializer_t(const path& f)
-    : stream_serializer_t<ofstream>(ofs_), file_(f)
+  : stream_serializer_t<ofstream>(ofs_), file_(f)
 {
 }
 
@@ -42,7 +42,7 @@ void line_serializer_t::lazy_open()
 }
 
 line_deserializer_t::line_deserializer_t(const path& f)
-    : stream_deserializer_t<ifstream>(ifs_)
+  : stream_deserializer_t<ifstream>(ifs_)
 {
     ifs_.open(f.string());
     if (!ifs_)

@@ -49,7 +49,7 @@ namespace
     {
         public:
             explicit local_sub_receptor_t(std::shared_ptr<sender_i> ss)
-                : ss_(std::move(ss))
+              : ss_(std::move(ss))
             {
             }
 

@@ -4,7 +4,7 @@
  */
 #include "td_exchange_t.h"
 #include "DFITCTraderApi.h"
-#include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
+#include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
 #include <math.h>
 #include <atomic>
@@ -42,6 +42,7 @@ namespace
             EXE,
             CXL
         } type;
+
         union
         {
             DFITCMatchRtnField *exe;
@@ -54,6 +55,7 @@ namespace
         long localOrderID;
     };
 } // namespace
+
 namespace ploutus
 {
     namespace exchange
@@ -88,7 +90,7 @@ namespace
     {
         public:
             td_api_t()
-                : phost_(DFITCTraderApi::CreateDFITCTraderApi()), req_id_(0)
+              : phost_(DFITCTraderApi::CreateDFITCTraderApi()), req_id_(0)
             {
             }
 
@@ -172,8 +174,12 @@ namespace
                         "nErrorID {} spdOrderID {} localOrderID {} errorMsg {} instrumentID {} ",
                         pErrorInfo->requestID, pErrorInfo->sessionID, pErrorInfo->accountID, pErrorInfo->nErrorID,
                         pErrorInfo->spdOrderID, pErrorInfo->localOrderID, pErrorInfo->errorMsg, pErrorInfo->instrumentID);
-                    rsp_info_t rsp{-1, ""};
-                    OnRspOrderAction(nullptr, &rsp, 0, true);
+
+                    rsp_info_t rsp {-1, ""};
+                    DFITCCancelOrderField stub{};
+                    stub.localOrderID = pErrorInfo->localOrderID;
+                    stub.spdOrderID = pErrorInfo->spdOrderID;
+                    OnRspOrderAction(&stub, &rsp, 0, true);
                 }
             }
 
@@ -277,7 +283,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 {
    public:
       exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password)
-          : _imp_t(ip, broker, user, password, DFITC_TERT_QUICK, new td_api_t, false)
+        : _imp_t(ip, broker, user, password, DFITC_TERT_QUICK, new td_api_t, false)
       {
       }
       using _imp_t::send;
@@ -426,7 +432,7 @@ void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 }
 
 td_exchange_t::td_exchange_t(const st::string& ip, const st::string& broker, const st::string& user, const st::string& password)
-    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password))
+  : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password))
 {
    impl_->run();
 }

@@ -15,7 +15,7 @@ using namespace ploutus::signal;
 static const char* const _LOG = "[SignalPinger]";
 
 pinger_t::pinger_t(const std::shared_ptr<receptor_i>& receptor)
-    : need_ping_(false), op_count_(0), receptor_(receptor)
+  : need_ping_(false), op_count_(0), receptor_(receptor)
 {
 }
 
@@ -46,7 +46,7 @@ void pinger_t::stop()
     bool expected = true;
     if (need_ping_.compare_exchange_strong(expected, false))
     {
-        msg_t ack = {msg_t::PUB_SIG, nullptr };
+        msg_t ack = { msg_t::PUB_SIG, nullptr };
         receptor_->recv(ack);
     }
 }

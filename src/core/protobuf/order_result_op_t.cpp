@@ -55,7 +55,15 @@ void order_result_op_t::update(double price, int64_t volume)
     auto total_price = avg_filled_px() * filled_volume() + price * volume;
     set_remain_volume(remain_volume() - volume);
     set_filled_volume(filled_volume() + volume);
-    set_avg_filled_px(total_price / filled_volume());
+    if (filled_volume() == 0)
+    {
+        set_avg_filled_px(0.0);
+    }
+    else
+    {
+        set_avg_filled_px(total_price / filled_volume());
+    }
+
     update_trade_status();
 }
 

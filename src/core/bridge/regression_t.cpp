@@ -211,7 +211,7 @@ class regression_t::td_t : public i::sender_i
 };
 
 regression_t::regression_t(const std::string& param)
-    : td_(new td_t), ss_(new ss_t), core_(core_t::new_strategy(param, "", td_, ss_))
+  : td_(new td_t), ss_(new ss_t), core_(core_t::new_strategy(param, "", td_, ss_))
 {
     PLOUTUS_LOGI("bridge load strategy {} ", param);
     core_->start();

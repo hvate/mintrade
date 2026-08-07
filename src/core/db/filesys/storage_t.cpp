@@ -10,7 +10,7 @@ using namespace ploutus::db::filesys;
 using boost::filesystem::path;
 
 storage_t::storage_t(const path& dir)
-    : dir_(dir)
+  : dir_(dir)
 {
 }
 

@@ -31,7 +31,7 @@ namespace ploutus
                 {
                     public:
                         thread_t(dist_thread_pool* pool) 
-                        : pool_(pool)
+                          : pool_(pool)
                         {
                         }
 
@@ -46,13 +46,13 @@ namespace ploutus
 
             public:
                 dist_thread_pool() 
-                : threads_{}
+                  : threads_{}
                 {
                 }
 
                 void notify_task(task_T task)
                 {
-                    std::shared_lock<std::shared_timed_mutex> lock(m_);
+                    std::shared_lock<std::shared_timed_mutex> lock(mutex_);
                     assert(threads_.size());
                     auto i = (++cur_thread_) % threads_.size();
                     threads_[i]->notify_task(task);
@@ -60,14 +60,14 @@ namespace ploutus
 
                 void kill()
                 {
-                    std::unique_lock<std::shared_timed_mutex> lock(m_);
+                    std::unique_lock<std::shared_timed_mutex> lock(mutex_);
                     threads_.back()->kill_all();
                     threads_.pop_back();
                 }
 
                 void start_all(size_t n)
                 {
-                    std::unique_lock<std::shared_timed_mutex> lock(m_);
+                    std::unique_lock<std::shared_timed_mutex> lock(mutex_);
                     for (size_t i = 0; i < n; ++i)
                     {
                         auto thread = std::shared_ptr<thread_t>(new thread_t(this));
@@ -78,7 +78,7 @@ namespace ploutus
 
                 void spawn(cpu_set_t* cpus = nullptr)
                 {
-                    std::unique_lock<std::shared_timed_mutex> lock(m_);
+                    std::unique_lock<std::shared_timed_mutex> lock(mutex_);
                     auto thread = std::shared_ptr<thread_t>(new thread_t(this));
                     thread->spawn(cpus);
                     threads_.push_back(thread);
@@ -86,7 +86,7 @@ namespace ploutus
 
                 void kill_all()
                 {
-                    std::unique_lock<std::shared_timed_mutex> lock(m_);
+                    std::unique_lock<std::shared_timed_mutex> lock(mutex_);
                     for (auto& thread: threads_)
                     {
                         thread->kill_all();
@@ -95,11 +95,11 @@ namespace ploutus
                     threads_.clear();
                 }
 
-                virtual ~dist_thread_pool() { }
+                virtual ~dist_thread_pool() { kill_all(); }
                 virtual void handle_task(task_T t) = 0;
 
             private:
-                std::shared_timed_mutex m_;
+                std::shared_timed_mutex mutex_;
                 std::atomic<size_t> cur_thread_;
                 std::vector<std::shared_ptr<thread_t>> threads_;
         };

@@ -14,7 +14,7 @@ using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::subscription_t;
 
 tick_dumper_t::tick_dumper_t(db_ptr_t db) 
-    : db_(db)
+  : db_(db)
 {
 }
 

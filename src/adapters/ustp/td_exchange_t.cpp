@@ -4,8 +4,8 @@
  */
 #include "td_exchange_t.h"
 #include "USTPFtdcTraderApi.h"
-#include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
-#include <ploutus/log/logger_t.h>
+#include "ploutus/log/logger_t.h"
+#include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
 #include <math.h>
 
@@ -32,7 +32,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 {
    public:
       exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor)
-         : exchange_imp_t(ip, broker, user, password, exchange, investor, CUstpFtdcTraderApi::CreateFtdcTraderApi())
+        : exchange_imp_t(ip, broker, user, password, exchange, investor, CUstpFtdcTraderApi::CreateFtdcTraderApi())
       {
       }
       using _imp_t::send;
@@ -201,19 +201,21 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return action.UserOrderLocalID;
       }
 
-      virtual bool do_td2proto_result(const CUstpFtdcOrderActionField & order, const CUstpFtdcRspInfoField & resp, order_result_t & result) override final
+      virtual bool do_td2proto_result(const CUstpFtdcOrderActionField& order, const CUstpFtdcRspInfoField& resp, order_result_t& result) override final
       {
           if (resp.ErrorID != 0)
           {
-              result.set_status(order_result_t::CANCEL);
               if (result.status() == order_result_t::NEW)
               {
                   result.set_status(order_result_t::REJECT);
               }
+              else
+              {
+                result.set_status(order_result_t::CANCEL);
+              }
 
               result.set_cancel(result.remain_volume());
-              result.set_cancel_volume(
-                      result.cancel_volume() + result.remain_volume());
+              result.set_cancel_volume(result.cancel_volume() + result.remain_volume());
               result.set_remain_volume(0);
               result.set_done(true);
               return true;
@@ -221,41 +223,14 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return false;
       }
 
-      virtual bool do_td2proto_result(const CUstpFtdcInputOrderField & order, const CUstpFtdcRspInfoField & resp, order_result_t & result) override final
+      virtual bool do_td2proto_result(const CUstpFtdcInputOrderField& order, const CUstpFtdcRspInfoField& resp, order_result_t& result) override final
       {
-          PLOUTUS_LOGD(
-                  "Receive place_order response:"
-                  "CUstpFtdcInputOrderField("
-                  "{} {} {} {} {} {} {} {} {} {}"
-                  "{} {} {} {} {} {} {} {} {} {}"
-                  "{} {} {} {}) "
-                  "& CUstpFtdcRspInfoField({} {}).",
-                  order.BrokerID,
-                  order.ExchangeID,
-                  order.OrderSysID,
-                  order.InvestorID,
-                  order.UserID,
-                  order.InstrumentID,
-                  order.UserOrderLocalID,
-                  order.OrderPriceType,
-                  order.Direction,
-                  order.OffsetFlag,
-                  order.HedgeFlag,
-                  order.LimitPrice,
-                  order.Volume,
-                  order.TimeCondition,
-                  order.GTDDate,
-                  order.VolumeCondition,
-                  order.MinVolume,
-                  order.StopPrice,
-                  order.ForceCloseReason,
-                  order.IsAutoSuspend,
-                  order.BusinessUnit,
-                  order.UserCustom,
-                  order.BusinessLocalID,
-                  order.ActionDay,
-                  resp.ErrorID,
-                  resp.ErrorMsg);
+          PLOUTUS_LOGD("Receive place_order response: CUstpFtdcInputOrderField({} {} {} {} {} "
+            "{} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}) & CUstpFtdcRspInfoField({} {}).",
+            order.BrokerID, order.ExchangeID, order.OrderSysID, order.InvestorID, order.UserID, order.InstrumentID,
+            order.UserOrderLocalID, order.OrderPriceType, order.Direction, order.OffsetFlag, order.HedgeFlag, order.LimitPrice,
+            order.Volume, order.TimeCondition, order.GTDDate, order.VolumeCondition, order.MinVolume, order.StopPrice, order.ForceCloseReason,
+            order.IsAutoSuspend, order.BusinessUnit, order.UserCustom, order.BusinessLocalID, order.ActionDay, resp.ErrorID, resp.ErrorMsg);
           result.set_exchange_id(order.OrderSysID);
           return true;
       }
@@ -408,11 +383,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       }
 
       exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor, CUstpFtdcTraderApi *phost)
-         : _imp_t(ip, broker, user, password, USTP_TERT_RESUME, phost, false),
-           exchange_(exchange),
-           investor_(investor),
-           user_(user),
-           broker_(broker)
+        : _imp_t(ip, broker, user, password, USTP_TERT_RESUME, phost, false),
+          exchange_(exchange),
+          investor_(investor),
+          user_(user),
+          broker_(broker)
       {
       }
 
@@ -430,7 +405,7 @@ void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor)
-    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, exchange, investor))
+  : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, exchange, investor))
 {
    impl_->run();
 }

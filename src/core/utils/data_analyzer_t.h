@@ -50,6 +50,7 @@ namespace ploutus
                 bool reset(const std::string& filename, const std::string& stime, const std::string& etime);
 
             private:
+                void free_datum_maps();
                 bool check_contract(const std::string& contract, const ploutus::protobuf::market_data_t& md);
                 void update_stat(const std::string& contract, const ploutus::protobuf::market_data_t& prev, const ploutus::protobuf::market_data_t& current);
                 

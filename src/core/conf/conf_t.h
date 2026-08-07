@@ -53,9 +53,9 @@ namespace ploutus
                 void merge(conf_t& conf);
 
             private:
-                Json::Value root_;
                 bool loaded_ok_;
-                static std::mutex _mutex;
+                Json::Value root_;
+                static std::mutex mutex_;
                 static std::map<std::string, std::shared_ptr<conf_t>> _name2conf;
         };
     }

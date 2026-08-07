@@ -32,7 +32,7 @@ namespace ploutus
                 clock_time_t(hour_t hour = 0, minute_t minute = 0, second_t second = 0, long micro = 0);
                 explicit clock_time_t(const std::string& str);
                 explicit clock_time_t(const duration_t& t)
-                : base_t(t)
+                  : base_t(t)
                 {
                 }
 

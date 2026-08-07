@@ -73,7 +73,7 @@ static void update_signal_md(ploutus::signal::market_data_t& dst, const market_d
 }
 
 td_pats_t::td_pats_t(std::shared_ptr<ploutus::i::sender_i> md_server)
-    : td_sim_i(md_server), local_id_(0)
+  : td_sim_i(md_server), local_id_(0)
 {
 }
 
@@ -138,6 +138,7 @@ void td_pats_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
         const cancel_order_t& cancel = *static_cast<const cancel_order_t*>(req.buf);
         response_cancel(cancel, receptor);
         results_.erase(cancel.local_id());
+        receptors_.erase(cancel.local_id());
     }
 }
 

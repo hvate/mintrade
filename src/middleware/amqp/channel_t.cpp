@@ -7,8 +7,8 @@
 
 #include "utils.h"
 #include "channel_t.h"
-#include <rabbitmq-c/tcp_socket.h>
 #include <string.h>
+#include <rabbitmq-c/tcp_socket.h>
 
 using namespace amqp;
 
@@ -32,7 +32,7 @@ void _split(const std::string& host, std::string& domain, std::string& vt)
 }
 
 channel_t::channel_t(const std::string& host, const int& port, const std::string& user, const std::string& password)
-    : thread_running_(false)
+  : thread_running_(false)
 {
     std::string vt;
     std::string domain;
@@ -57,6 +57,7 @@ channel_t::channel_t(const std::string& host, const int& port, const std::string
 
 void channel_t::produce(const char* exchange, const char* route, const msg_t& msg)
 {
+    std::unique_lock<std::mutex> lock(mutex_);
     die_on_error(
         amqp_basic_publish(
             conn_,
@@ -118,27 +119,31 @@ void channel_t::do_thread()
             consumers.swap(waiting_consumers_);
         }
 
-        for (auto & key_consumer : consumers)
+        for (auto& key_consumer : consumers)
         {
+            std::unique_lock<std::mutex> lock(mutex_);
             do_add_consumer(key_consumer.first, key_consumer.second);
         }
 
-        amqp_maybe_release_buffers(conn_);
-        amqp_envelope_t envelope;
-        timeval tv = { 0, 100000 };  // 100ms 超时，便于处理新 add_consumer 与优雅退出
-        if (AMQP_RESPONSE_NORMAL != amqp_consume_message(conn_, &envelope, &tv, 0).reply_type)
         {
-            continue;
-        }
+            std::unique_lock<std::mutex> lock(mutex_);
+            amqp_maybe_release_buffers(conn_);
+            amqp_envelope_t envelope;
+            timeval tv = { 0, 100000 };  // 100ms 超时，便于处理新 add_consumer 与优雅退出
+            if (AMQP_RESPONSE_NORMAL != amqp_consume_message(conn_, &envelope, &tv, 0).reply_type)
+            {
+                continue;
+            }
 
-        auto key = std::make_pair(std::string(static_cast<char *>(envelope.exchange.bytes), envelope.exchange.len), std::string(static_cast<char *>(envelope.routing_key.bytes), envelope.routing_key.len));
-        auto it = consumers_.find(key);
-        if (it != consumers_.end())
-        {
-            (*it).second->consume(msg_t(envelope.message));
-        }
+            auto key = std::make_pair(std::string(static_cast<char *>(envelope.exchange.bytes), envelope.exchange.len), std::string(static_cast<char *>(envelope.routing_key.bytes), envelope.routing_key.len));
+            auto it = consumers_.find(key);
+            if (it != consumers_.end())
+            {
+                (*it).second->consume(msg_t(envelope.message));
+            }
 
-        amqp_destroy_envelope(&envelope);
+            amqp_destroy_envelope(&envelope);
+        }
     }
 }
 

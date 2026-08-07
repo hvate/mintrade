@@ -65,7 +65,7 @@ namespace
     {
         public:
             explicit factor_print_receptor_t(std::shared_ptr<sender_i> ss)
-                : ss_(std::move(ss))
+              : ss_(std::move(ss))
             {
             }
 

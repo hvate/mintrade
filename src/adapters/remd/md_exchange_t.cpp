@@ -667,7 +667,7 @@ namespace
 
         public:
             _api_t(const std::string & exchange)
-                : exchange_(exchange)
+              : exchange_(exchange)
             {
             }
 
@@ -881,14 +881,14 @@ class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
         exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 
-            : _imp_t(ip, broker, user, password, thread, std::vector<uint32_t> { }, std::vector<uint32_t> { }, [exchange]() {return new _api_t(exchange); })
+          : _imp_t(ip, broker, user, password, thread, std::vector<uint32_t> { }, std::vector<uint32_t> { }, [exchange]() {return new _api_t(exchange); })
         {
         }
         using _imp_t::send;
 };
 
 md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
-    : impl_(new exchange_imp_t(ip, broker, user, password, exchange, thread))
+  : impl_(new exchange_imp_t(ip, broker, user, password, exchange, thread))
 {
 }
 

@@ -43,7 +43,7 @@ namespace
 } // namespace
 
 td_rander_t::td_rander_t(unsigned int seed, double pass)
-    : pass_(pass), engine_(_gen_non_zero_seed(seed)), dist_(0, 1)
+  : pass_(pass), engine_(_gen_non_zero_seed(seed)), dist_(0, 1)
 {
 }
 

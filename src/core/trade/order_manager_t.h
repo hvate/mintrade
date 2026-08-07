@@ -49,7 +49,7 @@ namespace ploutus
                 virtual bool pre_place_order(protobuf::place_order_t& order, protobuf::order_result_t& result) override;
 
                 /** 下单失败时 erase state。 */
-                virtual bool post_place_order(protobuf::place_order_t& order, protobuf::order_result_t& result, const bool sucess) override;
+                virtual bool post_place_order(protobuf::place_order_t& order, protobuf::order_result_t& result, const bool success) override;
 
             private:
                 /**

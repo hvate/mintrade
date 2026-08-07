@@ -96,11 +96,11 @@ tv_t::tv_t(
         uint64_t seconds,
         double multiplier,
         double ticksize)
-    : weight_func_(weight_func),
-      tv_pwr_(tv_pwr),
-      multiplier_(multiplier),
-      ticksize_(ticksize),
-      datum_(seconds, 0, datum_t<data_t>::zero_valfunc)
+          : weight_func_(weight_func),
+            tv_pwr_(tv_pwr),
+            multiplier_(multiplier),
+            ticksize_(ticksize),
+            datum_(seconds, 0, datum_t<data_t>::zero_valfunc)
 {
 }
 

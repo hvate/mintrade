@@ -8,8 +8,8 @@
 #ifndef __PLOUTUS_SIGNAL_OV_T__
 #define __PLOUTUS_SIGNAL_OV_T__
 
-#include "algorithm_i.h"
 #include "datum_t.h"
+#include "algorithm_i.h"
 
 namespace ploutus
 {

@@ -53,13 +53,13 @@ double rel_t::get_val()
 }
 
 rel_t::rel_t(std::string src_contract, double beta, uint64_t seconds, pwr_func_t pwr, double src_ticksize, double dep_ticksize)
-    : src_contract_(src_contract),
-      beta_(beta),
-      src_datum_(seconds, 1),
-      dep_datum_(seconds, 1),
-      pwr_(pwr),
-      src_ticksize_(src_ticksize),
-      dep_ticksize_(dep_ticksize)
+  : src_contract_(src_contract),
+    beta_(beta),
+    src_datum_(seconds, 1),
+    dep_datum_(seconds, 1),
+    pwr_(pwr),
+    src_ticksize_(src_ticksize),
+    dep_ticksize_(dep_ticksize)
 {
 }
 

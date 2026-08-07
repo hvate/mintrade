@@ -11,10 +11,10 @@
 using ploutus::i::receptor_i;
 using namespace ploutus::exchange;
 
-void md_monitor_t::register_receptor(const std::string& instr, const std::shared_ptr<receptor_i>& recptor)
+void md_monitor_t::register_receptor(const std::string& instr, const std::shared_ptr<receptor_i>& receptor)
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    instr2receptors_[instr].push_back(recptor);
+    instr2receptors_[instr].push_back(receptor);
 }
 
 void md_monitor_t::unregister_receptor(const std::shared_ptr<i::receptor_i>& receptor, std::set<std::string>& unused_contracts)
@@ -45,5 +45,6 @@ std::vector<std::shared_ptr<receptor_i>> md_monitor_t::find_receptors(const std:
 
 bool md_monitor_t::empty()
 {
+    std::unique_lock<std::mutex> lock(mutex_);
     return instr2receptors_.empty();
 }

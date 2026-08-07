@@ -12,13 +12,13 @@ using ploutus::i::deserializer_i;
 using ploutus::time::calendar_time_t;
 
 tick_t::tick_t(const calendar_time_t& time, const double& price, const uint64_t& volume, const double& bid_price, const uint64_t& bid_volume, const double& ask_price, const uint64_t& ask_volume)
-    : entry_i(time),
-      price_(price),
-      volume_(volume),
-      bid_price_(bid_price),
-      bid_volume_(bid_volume),
-      ask_price_(ask_price),
-      ask_volume_(ask_volume)
+  : entry_i(time),
+    price_(price),
+    volume_(volume),
+    bid_price_(bid_price),
+    bid_volume_(bid_volume),
+    ask_price_(ask_price),
+    ask_volume_(ask_volume)
 {
 }
 
@@ -43,14 +43,14 @@ void tick_t::do_absorb(deserializer_i& drlz)
 }
 
 oitick_t::oitick_t(const calendar_time_t& time, const double& price, const uint64_t& volume, const double& bid_price, const uint64_t& bid_volume, const double& ask_price, const uint64_t& ask_volume, const uint64_t& open_interest)
-    : entry_i(time),
-      price_(price),
-      volume_(volume),
-      bid_price_(bid_price),
-      bid_volume_(bid_volume),
-      ask_price_(ask_price),
-      ask_volume_(ask_volume),
-      open_interest_(open_interest)
+  : entry_i(time),
+    price_(price),
+    volume_(volume),
+    bid_price_(bid_price),
+    bid_volume_(bid_volume),
+    ask_price_(ask_price),
+    ask_volume_(ask_volume),
+    open_interest_(open_interest)
 {
 }
 

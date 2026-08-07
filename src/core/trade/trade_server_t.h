@@ -3,7 +3,7 @@
  * All rights reserved.
  *
  * trade_server_t — 策略与 Td 之间的交易服务（Ts）。
- aaaaaaaaaaa* 职责：
+ * 职责：
  * - send(PLC_ORD)：分配策略 local_id（纳秒时间戳）、过 position/order 风控链，通过后转发 Td
  * - send(ABT_ORD)：rget_id 将策略 local_id 反查为 Td local_id 后撤单
  * - recv(ORD_STS)：NEW 时 map_id 绑定 Td↔策略 id；回报改写 id 后经 sm_->on_result 按 local_id 路由至 send 时登记的 receptor

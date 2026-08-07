@@ -12,11 +12,11 @@
 
 #include <zmq.h>
 #include <vector>
-#include <cstring>
-#include <cassert>
 #include <chrono>
 #include <thread>
 #include <cerrno>
+#include <cstring>
+#include <cassert>
 
 using namespace zmq;
 using ploutus::endian::native_to_little_inplace;
@@ -40,7 +40,7 @@ static inline int _mode2zmq(channel_t::mode_t mode)
 }
 
 channel_t::channel_t(const std::string& addr, mode_t mode, bool is_svr)
-    : channel_t(addr, _mode2zmq(mode), is_svr)
+  : channel_t(addr, _mode2zmq(mode), is_svr)
 {
 }
 
@@ -52,10 +52,10 @@ static inline bool _is_recv(int type)
 static const size_t BUF_SIZE = UINT16_MAX;
 
 channel_t::channel_t(const std::string& addr, int type, bool is_svr)
-    : ctx_(die_on_nullptr(zmq_ctx_new(), "zmq_ctx_new")),
-      sock_(die_on_nullptr(zmq_socket(ctx_, type), "zmq_socket")),
-      buf_(_is_recv(type) ? new uint8_t[BUF_SIZE] : nullptr),
-      thread_(_is_recv(type) ? new std::thread(&channel_t::do_thread, this) : nullptr)
+  : ctx_(die_on_nullptr(zmq_ctx_new(), "zmq_ctx_new")),
+    sock_(die_on_nullptr(zmq_socket(ctx_, type), "zmq_socket")),
+    buf_(_is_recv(type) ? new uint8_t[BUF_SIZE] : nullptr),
+    thread_(_is_recv(type) ? new std::thread(&channel_t::do_thread, this) : nullptr)
 {
     if (is_svr)
     {
@@ -76,8 +76,6 @@ channel_t::~channel_t()
     {
         zmq_close(sock_);
     }
-
-    zmq_ctx_destroy(ctx_);
 }
 
 void channel_t::term()
@@ -168,16 +166,23 @@ int channel_t::do_recv()
     int size = 0;
     int more = 0;
     auto more_size = sizeof(more);
+
     do
     {
-        int res = zmq_recv(sock_, &buf_[size], BUF_SIZE - size - 1, 0);
+        int avail = static_cast<int>(BUF_SIZE) - size - 1;
+        if (avail <= 0)
+        {
+            PLOUTUS_LOGE("zmq::channel_t::do_recv: buffer overflow, size={}, BUF_SIZE={}", size, BUF_SIZE);
+            return -1;
+        }
+
+        int res = zmq_recv(sock_, &buf_[size], avail, 0);
         if (res <= 0)
         {
             return res;
         }
         size += res;
         die_on_error(zmq_getsockopt(sock_, ZMQ_RCVMORE, &more, &more_size), "check more rcv");
-        assert(size < static_cast<int>(BUF_SIZE));
     } while (more);
     return size;
 }

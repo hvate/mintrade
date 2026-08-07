@@ -21,12 +21,12 @@
 #include "msg_t.h"
 #include <map>
 #include <mutex>
-#include <rabbitmq-c/amqp.h>
 #include <memory>
 #include <thread>
 #include <string>
 #include <atomic>
 #include <utility>
+#include <rabbitmq-c/amqp.h>
 
 namespace amqp
 {
@@ -87,6 +87,7 @@ namespace amqp
             void do_thread();
 
         private:
+            std::mutex mutex_;
             amqp_connection_state_t conn_;           // rabbitmq-c 连接；构造创建，析构 destroy
             amqp_bytes_t queue_name_;                // 匿名队列名；首次 add_consumer 时 declare，析构 free
             std::shared_ptr<std::thread> thread_;    // do_thread 消费循环

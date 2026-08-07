@@ -22,13 +22,31 @@ using boost::endian::little_to_native_inplace;
 static const char* const _LOG = "[data_analyzer_t]: ";
 
 data_analyzer_t::data_analyzer_t(const std::string& filename, const std::string& stime, const std::string& etime)
-    : clock_range_(clock_range_t(stime, etime))
+  : clock_range_(clock_range_t(stime, etime))
 {
     reset(filename, stime, etime);
 }
 
 data_analyzer_t::~data_analyzer_t()
 {
+    free_datum_maps();
+}
+
+void data_analyzer_t::free_datum_maps()
+{
+    for (auto& p : raw10_)    delete p.second;
+    for (auto& p : raw60_)    delete p.second;
+    for (auto& p : raw120_)   delete p.second;
+    for (auto& p : delta10_)  delete p.second;
+    for (auto& p : delta60_)  delete p.second;
+    for (auto& p : delta120_) delete p.second;
+    
+    raw10_.clear();    
+    raw60_.clear();    
+    raw120_.clear();
+    delta10_.clear();  
+    delta60_.clear();  
+    delta120_.clear();
 }
 
 bool data_analyzer_t::reset(const std::string& filename, const std::string& stime, const std::string& etime)
@@ -37,8 +55,11 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
 
     clock_range_.set_range(stime, etime);
     current_input_ = filename;
-    path filepath(filename);
 
+    // 释放上一轮 datum_t* 原始指针，防止重复 reset 时泄漏
+    free_datum_maps();
+
+    path filepath(filename);
     ifs_.reset(new ifstream(filepath.string(), ifstream::binary));
 
     good_contract_.clear();
@@ -112,23 +133,23 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
         double ticksize = good_contract_[it.first].ticksize;
         PLOUTUS_LOGI("symbol {} contract {} ticksize {} buy {} sell {} max {} ",
             symbol_parser_t::get_symbol(it.first), it.first, ticksize,
-            double(it.second.total_b_slippage/it.second.count_slippage),
-            double(it.second.total_s_slippage/it.second.count_slippage),
-            double(it.second.total_m_slippage/it.second.count_slippage));
+            it.second.count_slippage ? double(it.second.total_b_slippage/it.second.count_slippage) : 0.0,
+            it.second.count_slippage ? double(it.second.total_s_slippage/it.second.count_slippage) : 0.0,
+            it.second.count_slippage ? double(it.second.total_m_slippage/it.second.count_slippage) : 0.0);
     }
 
     for (auto it : stat_)
     {
         double ticksize = good_contract_[it.first].ticksize;
-        PLOUTUS_LOGI("symbol {} contract {} ticksize {} delta_10_mean {} delta_10_std {} "
-            "delta_60_mean {} delta_60_std {} delta_120_mean {} delta_120_std {} ",
+        PLOUTUS_LOGI("symbol {} contract {} ticksize {} delta_10_mean {} "
+            "delta_10_std {} delta_60_mean {} delta_60_std {} delta_120_mean {} delta_120_std {} ",
             symbol_parser_t::get_symbol(it.first), it.first, ticksize,
-            delta10_[it.first]->get_mean()/ticksize,
-            delta10_[it.first]->get_sample_standard_deviation()/ticksize,
-            delta60_[it.first]->get_mean()/ticksize,
-            delta60_[it.first]->get_sample_standard_deviation()/ticksize,
-            delta120_[it.first]->get_mean()/ticksize,
-            delta120_[it.first]->get_sample_standard_deviation()/ticksize);
+            ticksize ? delta10_[it.first]->get_mean()/ticksize : 0.0,
+            ticksize ? delta10_[it.first]->get_sample_standard_deviation()/ticksize : 0.0,
+            ticksize ? delta60_[it.first]->get_mean()/ticksize : 0.0 ,
+            ticksize ? delta60_[it.first]->get_sample_standard_deviation()/ticksize : 0.0,
+            ticksize ? delta120_[it.first]->get_mean()/ticksize : 0.0,
+            ticksize ? delta120_[it.first]->get_sample_standard_deviation()/ticksize : 0.0);
     }
     return true;
 }
@@ -171,7 +192,7 @@ void data_analyzer_t::update_stat(const std::string& contract, const market_data
     double bp1 = prev.bid(0).price();
     double ap1 = prev.ask(0).price();
     int    bv1 = prev.bid(0).volume();
-    int    av1 = prev.ask(0).price();
+    int    av1 = prev.ask(0).volume();
 
     double bp2 = curr.bid(0).price();
     double ap2 = curr.ask(0).price();
@@ -296,7 +317,8 @@ double data_analyzer_t::get_slippage(const std::string& symbol)
     {
         return NAN;
     }
-    return stat_[contract].total_m_slippage/stat_[contract].count_slippage;
+    return stat_[contract].count_slippage ? 
+        stat_[contract].total_m_slippage/stat_[contract].count_slippage : NAN;
 }
 
 double data_analyzer_t::get_buy_slippage(const std::string& symbol)
@@ -315,7 +337,8 @@ double data_analyzer_t::get_buy_slippage(const std::string& symbol)
     {
         return NAN;
     }
-    return stat_[contract].total_b_slippage/stat_[contract].count_slippage;
+    return stat_[contract].count_slippage ? 
+        stat_[contract].total_b_slippage/stat_[contract].count_slippage : NAN;
 }
 
 double data_analyzer_t::get_sell_slippage(const std::string& symbol)
@@ -334,5 +357,6 @@ double data_analyzer_t::get_sell_slippage(const std::string& symbol)
     {
         return NAN;
     }
-    return stat_[contract].total_s_slippage/stat_[contract].count_slippage;
+    return stat_[contract].count_slippage ?
+        stat_[contract].total_s_slippage/stat_[contract].count_slippage : NAN;
 }

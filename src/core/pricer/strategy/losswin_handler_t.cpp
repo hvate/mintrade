@@ -23,21 +23,21 @@ using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 
 losswin_handler_t::losswin_handler_t(std::shared_ptr<order_handler_t> order_handler, double multiplier)
-    : local_id_(0),
-      order_handler_(order_handler),
-      multiplier_(multiplier),
-      contract_(order_handler->get_contract()),
-      market_data_(nullptr),
-      tag_("[losswin_handler " + order_handler->get_strat() + "]"),
-      term_vol_(0),
-      term_turnover_(0),
-      term_flat_(0),
-      term_ticks_(0)
+  : local_id_(0),
+    order_handler_(order_handler),
+    multiplier_(multiplier),
+    contract_(order_handler->get_contract()),
+    market_data_(nullptr),
+    tag_("[losswin_handler " + order_handler->get_strat() + "]"),
+    term_vol_(0),
+    term_turnover_(0),
+    term_flat_(0),
+    term_ticks_(0)
 {
 }
 
 losswin_handler_t::losswin_handler_t(std::shared_ptr<order_handler_t> order_handler)
-    : losswin_handler_t(order_handler, symbol_parser_t::get_multiplier(symbol_parser_t::get_symbol(order_handler->get_contract())))
+  : losswin_handler_t(order_handler, symbol_parser_t::get_multiplier(symbol_parser_t::get_symbol(order_handler->get_contract())))
 {
 }
 
@@ -46,6 +46,20 @@ std::shared_ptr<losswin_handler_t> losswin_handler_t::get_losswin(const std::str
     static std::mutex _mutex;
     static std::map<std::string, std::weak_ptr<losswin_handler_t>> _map;
     std::unique_lock<std::mutex> lock(_mutex);
+
+    // 清理已过期的 weak_ptr 条目，防止 _map 无限增长
+    for (auto it = _map.begin(); it != _map.end(); )
+    {
+        if (it->second.expired())
+        {
+            it = _map.erase(it); // 过期条目立即清除
+        }
+        else
+        {
+            ++it;
+        }
+    }
+
     if (auto losswin = _map[key].lock())
     {
         return losswin;
@@ -116,7 +130,7 @@ uint64_t losswin_handler_t::place_market_order(uint64_t timestamp, int64_t volum
 {
     uint64_t lid = 0;
     {
-        std::unique_lock<std::mutex> lock(mutex_);
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
         record_t record;
         record.lid = local_id_++;
         record.is_market = true;
@@ -139,7 +153,7 @@ uint64_t losswin_handler_t::place_limit_order(uint64_t timestamp, int64_t volume
 {
     uint64_t lid = 0;
     {
-        std::unique_lock<std::mutex> lock(mutex_);
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
         record_t record;
         record.lid = local_id_++;
         record.is_market = false;
@@ -160,7 +174,7 @@ uint64_t losswin_handler_t::place_limit_order(uint64_t timestamp, int64_t volume
 
 uint64_t losswin_handler_t::place_win_order(uint64_t timestamp, int64_t volume, double filled_px, double profit_px, double loss_px)
 {
-    std::unique_lock<std::mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     record_t base{};
     base.lid = local_id_++;
     base.rid = -1;
@@ -181,7 +195,7 @@ uint64_t losswin_handler_t::place_win_order(uint64_t timestamp, int64_t volume, 
 
 uint64_t losswin_handler_t::place_loss_order(uint64_t timestamp, int64_t volume, double filled_px, double loss_px)
 {
-    std::unique_lock<std::mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     record_t base{};
     base.lid = local_id_++;
     base.rid = -1;
@@ -203,7 +217,7 @@ uint64_t losswin_handler_t::place_loss_order(uint64_t timestamp, int64_t volume,
 void losswin_handler_t::terminate(uint64_t ticks)
 {
     PLOUTUS_LOGW("{} [terminate] {} {}", tag_, nano_to_string(market_data_->timestamps.exchange), ticks);
-    std::unique_lock<std::mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     term_ticks_ = ticks;
 
     for (auto& record : records_.by_lid())
@@ -214,7 +228,7 @@ void losswin_handler_t::terminate(uint64_t ticks)
 
 void losswin_handler_t::stop_order(uint64_t local_id)
 {
-    std::unique_lock<std::mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     if (records_.by_lid().find(local_id) == records_.by_lid().end())
     {
         return;
@@ -412,7 +426,7 @@ void losswin_handler_t::handle_market()
     // 3. 处理 to_places_（重下主单）
     std::set<uint64_t> places{};
     {
-        std::unique_lock<std::mutex> lock(mutex_);
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
         to_places_.swap(places);
     }
 
@@ -447,7 +461,7 @@ void losswin_handler_t::handle_market()
     // 4. 处理 to_profits_（补止盈）
     std::unordered_map<uint64_t, int64_t> profits{};
     {
-        std::unique_lock<std::mutex> lock(mutex_);
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
         to_profits_.swap(profits);
     }
 
@@ -469,7 +483,7 @@ void losswin_handler_t::handle_market()
     // 5. 处理 to_flats_（补平仓）
     std::unordered_map<uint64_t, int64_t> flats{};
     {
-        std::unique_lock<std::mutex> lock(mutex_);
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
         to_flats_.swap(flats);
     }
 
@@ -493,7 +507,7 @@ void losswin_handler_t::handle_market()
 
 void losswin_handler_t::handle_new_order(const order_result_t& result)
 {
-    std::unique_lock<std::mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
 
     if (pending_lids_.empty())
     {
@@ -576,7 +590,7 @@ void losswin_handler_t::place_profit(const record_t& base, int64_t volume)
 
     uint64_t lid = 0;
     {
-        std::unique_lock<std::mutex> lock(mutex_);
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
         record_t record;
         record.lid = local_id_++;
         record.volume = volume;
@@ -699,9 +713,10 @@ void losswin_handler_t::place_flat(const record_t& base, int64_t volume)
 {
     if (!market_data_)
         return;
+    
     uint64_t lid = 0;
     {
-        std::unique_lock<std::mutex> lock(mutex_);
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
         record_t record;
         record.lid = local_id_++;
         record.volume = volume;
@@ -729,7 +744,7 @@ void losswin_handler_t::place_terminate()
         {
             uint64_t lid = 0;
             {
-                std::unique_lock<std::mutex> lock(mutex_);
+                std::unique_lock<std::recursive_mutex> lock(mutex_);
                 record_t record;
                 record.lid = local_id_++;
                 record.is_term = true;
@@ -754,7 +769,7 @@ void losswin_handler_t::place_terminate()
         {
             uint64_t lid = 0;
             {
-                std::unique_lock<std::mutex> lock(mutex_);
+                std::unique_lock<std::recursive_mutex> lock(mutex_);
                 record_t record;
                 record.lid = local_id_++;
                 record.is_term = true;
@@ -835,7 +850,7 @@ bool losswin_handler_t::handle_result(const order_result_t& result, order_result
 
     auto local_id = result.local_id();
     uint64_t timestamp = market_data_->timestamps.exchange;
-    std::unique_lock<std::mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
     bool base_order = false;
     if (records_.by_rid().find(local_id) != records_.by_rid().end())
     {
@@ -902,7 +917,7 @@ void losswin_handler_t::recv(const msg_t& msg)
     else if (msg.type == msg_t::PUB_MKT)
     {
         order_handler_->recv(msg);
-        std::unique_lock<std::mutex> lock(mutex_);
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
         handle_market();
         return;
     } 

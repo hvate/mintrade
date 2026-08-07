@@ -16,8 +16,8 @@ namespace ploutus
 {
     namespace os
     {
-        struct timer_abs_tag;
         struct timer_tag;
+        struct timer_abs_tag;
         class timer_i
         {
             public:
@@ -37,11 +37,11 @@ namespace ploutus
                 void cancel();
                 void wait_done();
                 bool try_waiting();
-                virtual void ontime() = 0;
+                virtual void on_time() = 0;
 
             private:
                 class timer_sys_t;
-                static timer_sys_t* _sys;
+                static timer_sys_t* sys_;
 
                 bool done_;
                 std::mutex mutex_;

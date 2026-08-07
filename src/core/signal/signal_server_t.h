@@ -49,10 +49,10 @@ namespace ploutus
                  * 回测/实盘共用工厂；multthread 传给 map_reducer 控制 PUB_MKT 并行。
                  * @param md 上游行情 sender（Md 或 md_replayer）
                 */
-                static std::shared_ptr<signal_server_t> new_signal_server(std::shared_ptr<ploutus::i::sender_i> md, bool multthread = true);
+                static std::shared_ptr<signal_server_t> new_signal_server(std::shared_ptr<ploutus::i::sender_i> md, bool multi_thread = false);
 
             private:
-                signal_server_t(std::shared_ptr<ploutus::i::sender_i> md, bool multthread);
+                signal_server_t(std::shared_ptr<ploutus::i::sender_i> md, bool multi_thread);
 
                 /** 校验 SUB_SIG 字段（contract/signal name）；失败则不建 calc。 */
                 bool check_signal_subscription(const protobuf::subscription_signal_t& sub_sig, std::shared_ptr<i::receptor_i> receptor);
@@ -95,7 +95,7 @@ namespace ploutus
 
             private:
                 std::mutex mutex_;
-                bool multthread_;                                                                             // 传给 map_reducer；true 时 PUB_MKT fan-out 走线程池
+                bool multi_thread_;                                                                           // 传给 map_reducer；true 时 PUB_MKT fan-out 走线程池
                 std::shared_ptr<ploutus::i::sender_i> md_;                                                    // 上游 Md sender；代策略 SUB_SYM/UNS_SYM
                 std::map<std::string, std::shared_ptr<calc_t>> signal2calc_;                                  // 因子名 → calc_t；SUB_SIG 懒创建
                 std::map<std::string, std::shared_ptr<map_reducer_t>> contract2mapreducer_;                   // 合约 → 行情分发节点

@@ -7,9 +7,9 @@
 #include "xtp_trader_api.h"
 #include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
-#include <math.h>
 #include <map>
 #include <mutex>
+#include <math.h>
 #include <sstream>
 
 using namespace xtp;
@@ -26,7 +26,7 @@ namespace ploutus
             struct order_traits<XTPOrderInsertInfo>
             {
                 template <typename login_t>
-                static void from_login(XTPOrderInsertInfo & order, const login_t &login)
+                static void from_login(XTPOrderInsertInfo& order, const login_t& login)
                 {
                 }
             };
@@ -35,7 +35,7 @@ namespace ploutus
             struct order_traits<XTPOrderCancelInfo>
             {
                 template <typename login_t>
-                static void from_login(XTPOrderCancelInfo & order, const login_t &login)
+                static void from_login(XTPOrderCancelInfo& order, const login_t& login)
                 {
                 }
             };
@@ -56,9 +56,9 @@ namespace
     {
         public:
             td_api_t(const std::string& exchange, uint8_t clientid)
-                : market_(exchange == "sh" ? XTP_MKT_SH_A : XTP_MKT_SZ_A),
-                  phost_(TraderApi::CreateTraderApi(clientid, ".", XTP_LOG_LEVEL_ERROR)),
-                  session_{0}
+              : market_(exchange == "sh" ? XTP_MKT_SH_A : XTP_MKT_SZ_A),
+                phost_(TraderApi::CreateTraderApi(clientid, ".", XTP_LOG_LEVEL_ERROR)),
+                session_{0}
             {
             }
 
@@ -140,8 +140,8 @@ namespace
 
         private:
             XTP_MARKET_TYPE market_;
-            TraderApi * phost_;
-            TraderSpi * spi_;
+            TraderApi* phost_;
+            TraderSpi* spi_;
             std::string ip_;
             int port_;
             uint64_t session_;
@@ -234,8 +234,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 {
    public:
       exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange)
-         : _imp_t(ip, broker, user, password, XTP_TERT_RESUME, [broker, exchange]() { return new td_api_t(exchange, stoi(broker)); }, false),
-           id_(0)
+        : _imp_t(ip, broker, user, password, XTP_TERT_RESUME, [broker, exchange]() { return new td_api_t(exchange, stoi(broker)); }, false),
+          id_(0)
       {
       }
       using _imp_t::send;
@@ -451,7 +451,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           to.order_xtp_id = stoll(from.exchange_id());
       }
 
-      virtual std::string do_proto2td_order(const place_order_t & from, XTPOrderInsertInfo & to) override final
+      virtual std::string do_proto2td_order(const place_order_t& from, XTPOrderInsertInfo& to) override final
       {
           strcpy(to.ticker, from.contract().c_str());
           to.price_type = XTP_PRICE_LIMIT;
@@ -493,7 +493,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return false;
       }
 
-      virtual bool do_td2proto_result(const XTPOrderInfo & order, order_result_t & result) override final
+      virtual bool do_td2proto_result(const XTPOrderInfo& order, order_result_t& result) override final
       {
           result.set_price(order.price);
           result.set_volume(order.side == XTP_SIDE_BUY ? order.qty_traded : -order.qty_traded);
@@ -519,8 +519,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                   break;
 
               case XTP_ORDER_STATUS_NOTRADEQUEUEING:
-                  result.set_status(order_result_t::CANCEL);
-                  result.set_done(true);
+                  result.set_status(order_result_t::ACCEPT);
                   break;
 
               default:
@@ -630,7 +629,7 @@ void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange)
-    : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, exchange))
+  : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, exchange))
 {
    impl_->run();
 }

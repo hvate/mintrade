@@ -154,7 +154,7 @@ namespace ploutus
                 get_top_sample(samples, 5, top_pos, top_neg, tag);
                 if (top_pos == 0 || top_neg == 0)
                 {
-                    PLOUTUS_LOGE("{} [get_stdsum_sgianl] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
+                    PLOUTUS_LOGE("{} [get_stdsum_signal] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
                     return 0;
                 }
 
@@ -185,7 +185,7 @@ namespace ploutus
                 get_top_sample_std(samples, 5, top_pos, top_neg, tag);
                 if (top_pos == 0 || top_neg == 0)
                 {
-                    PLOUTUS_LOGE("{} [get_stdsum_sgianl] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
+                    PLOUTUS_LOGE("{} [get_stdsum_signal] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
                     return 0;
                 }
 
@@ -211,7 +211,7 @@ namespace ploutus
                 get_top_sample_std(samples, 5, top_pos, top_neg, tag);
                 if (top_pos == 0 || top_neg == 0)
                 {
-                    PLOUTUS_LOGE("{} [get_std_sgianl] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
+                    PLOUTUS_LOGE("{} [get_std_signal] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
                     return 0;
                 }
 

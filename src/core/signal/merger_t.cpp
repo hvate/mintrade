@@ -16,9 +16,7 @@ using ploutus::protobuf::signal_t;
 static const char* const _LOG = "[SignalMerger]";
 
 merger_t::merger_t(const std::shared_ptr<receptor_i>& receptor)
-    : merging_count_(0),
-      cur_signal_(&signal_),
-      receptor_(receptor)
+  : merging_count_(0), cur_signal_(&signal_), receptor_(receptor)
 {
 }
 
@@ -85,6 +83,6 @@ void merger_t::stop()
         return;
     }
 
-    receptor_->recv(msg_t{msg_t::PUB_SIG, &signal_});
+    receptor_->recv(msg_t{ msg_t::PUB_SIG, &signal_ });
 }
 

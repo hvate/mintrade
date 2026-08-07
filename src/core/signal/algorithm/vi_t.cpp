@@ -56,9 +56,9 @@ double vi_t::get_val()
 }
 
 vi_t::vi_t(field_func_t field_func, post_func_t post, size_t keep_extra, uint64_t seconds, uint64_t std_seconds)
-    : field_func_(field_func),
-      post_(post),
-      raw_datum_(std_seconds, 0),
-      datum_(seconds, keep_extra)
+  : field_func_(field_func),
+    post_(post),
+    raw_datum_(std_seconds, 0),
+    datum_(seconds, keep_extra)
 {
 }

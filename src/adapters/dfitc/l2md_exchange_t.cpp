@@ -102,8 +102,8 @@ namespace
     {
            private:
               md_api_t()
-                 : phost_(DFITCL2Api::CreateDFITCMdApi()),
-                   req_id_(0)
+                : phost_(DFITCL2Api::CreateDFITCMdApi()),
+                  req_id_(0)
               {
               }
 
@@ -259,7 +259,7 @@ class l2md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
     	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
-            : _imp_t(ip, broker, user, password, threads)
+       : _imp_t(ip, broker, user, password, threads)
     	{
     	}
 
@@ -272,7 +272,7 @@ void l2md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
 }
 
 l2md_exchange_t::l2md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
-    : impl_(new exchange_imp_t(ip, broker, user, password, threads))
+  : impl_(new exchange_imp_t(ip, broker, user, password, threads))
 {
 }
 

@@ -39,7 +39,7 @@ class calc_t::imp_t
 {
     public:
         explicit imp_t(const std::string& signal_name) 
-            : state_(kNotReady), signal_(new signal_t), algorithm_(algorithm_factory_t::create(signal_name))
+          : state_(kNotReady), signal_(new signal_t), algorithm_(algorithm_factory_t::create(signal_name))
         {
             signal_->set_time(0L);
             signal_->set_value(NAN);
@@ -175,15 +175,14 @@ class calc_t::imp_t
                 // normally it is because src/dep is not ready but the other one is comming
                 PLOUTUS_LOGW("{} signal_calc {} recv mkt data before ACK_MKT stat_ {}"
                     "contract {} timestamp {} open {} high {} low {} last {} volume {} bid {}@{} ask {}@{}",
-                    _LOG, signal_->name(), state_,
-                    md.contract(), nano_to_string(md.timestamps().exchange()),
-                    md.open_price(), md.highest_price(), md.lowest_price(), md.lastprice(),
-                    md.volume(), md.bid(0).volume(), md.bid(0).price(),
-                    md.ask(0).volume(), md.ask(0).price());
+                    _LOG, signal_->name(), state_, md.contract(), 
+                    nano_to_string(md.timestamps().exchange()), md.open_price(), md.highest_price(), md.lowest_price(), 
+                    md.lastprice(), md.volume(), md.bid(0).volume(), md.bid(0).price(), md.ask(0).volume(), md.ask(0).price());
             }
 
             std::unique_lock<std::mutex> lock(mutex_);
             algorithm_->process(md);
+
             // state_ != kAllReady means strategy didn't receive ACK_SIG
             // pub_sig() in this case may cause unexpected result!
             if (algorithm_->is_ready() && state_ == kAllReady)
@@ -205,6 +204,7 @@ class calc_t::imp_t
             kAllReady = 0x3,
             kError = 0x4
         };
+
         int state_;
         std::mutex mutex_; 
         std::shared_ptr<signal_t> signal_;
@@ -213,7 +213,7 @@ class calc_t::imp_t
 };
 
 calc_t::calc_t(const std::string& signal_name)
-    : imp_(new imp_t(signal_name))
+  : imp_(new imp_t(signal_name))
 {
 }
 

@@ -60,6 +60,7 @@ namespace ploutus
                 else if (min > 99) min = 99;
                 if (sec < 0) sec = 0;
                 else if (sec > 99) sec = 99;
+
                 buf[0] = static_cast<char>('0' + hour/10);
                 buf[1] = static_cast<char>('0' + hour%10);
                 buf[2] = ':';
@@ -75,6 +76,7 @@ namespace ploutus
             {
                 if (day < 0) day = 0;
                 else if (day > 99999999) day = 99999999;
+
                 for (int i = 7; i >= 0; --i)
                 {
                     buf[i] = static_cast<char>('0' + day % 10);
@@ -128,6 +130,7 @@ namespace ploutus
                         to.mutable_timestamps()->set_dataserver(nano_since_epoch);
                         to.set_lastprice(from.LastPrice);
                         to.set_volume(from.Volume);
+
                         if (to.bid_size() > 1)
                         {
                             to.clear_bid();
@@ -136,6 +139,7 @@ namespace ploutus
                         auto bid = to.bid_size() > 0 ? to.mutable_bid(0) : to.add_bid();
                         bid->set_price(from.BidPrice1);
                         bid->set_volume(from.BidVolume1);
+
                         if (to.ask_size() > 1)
                         {
                             to.clear_ask();
@@ -279,6 +283,7 @@ namespace ploutus
                             pRspInfo->ErrorID,
                             pRspInfo->ErrorMsg);
                             sub_result.set_is_accept(false);
+
                             for (auto it = range.first; it != range.second; ++it)
                             {
                                 it->second->recv(msg);
@@ -368,10 +373,10 @@ namespace ploutus
                         std::vector<uint32_t> host_affinity = {},
                         std::vector<uint32_t> worker_affinity = {},
                         create_phost_func_t create_phost_func = &_create_phost)
-                        : ip_(ip),
-                          cmd_success_(false),
-                          login_finished_(false),
-                          subscribe_thread_running_(false)
+                          : ip_(ip),
+                            cmd_success_(false),
+                            login_finished_(false),
+                            subscribe_thread_running_(false)
                     {
                         host_cpus_ = do_get_host_cpu_set(host_affinity);
                         auto worker_cpus = do_get_worker_cpu_set(worker_affinity);

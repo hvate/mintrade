@@ -33,15 +33,15 @@ delay_test_t::delay_test_t(
     std::shared_ptr<sender_i> trade_server, 
     std::shared_ptr<sender_i> signal_server, 
     const std::string& symbol, int delay, int interval, int total_ticks, int up_down_tick)
-    : count_(0),
-      delay_(delay),
-      interval_(interval),
-      ticksize_(symbol_parser_t::get_ticksize(symbol)),
-      total_ticks_(total_ticks),
-      up_down_tick_(up_down_tick),
-      contract_(symbol_parser_t::get_contract(symbol)),
-      signal_server_(signal_server),
-      trade_server_(trade_server)
+      : count_(0),
+        delay_(delay),
+        interval_(interval),
+        ticksize_(symbol_parser_t::get_ticksize(symbol)),
+        total_ticks_(total_ticks),
+        up_down_tick_(up_down_tick),
+        contract_(symbol_parser_t::get_contract(symbol)),
+        signal_server_(signal_server),
+        trade_server_(trade_server)
 {
     if (std::abs(up_down_tick_) < 10)
     {

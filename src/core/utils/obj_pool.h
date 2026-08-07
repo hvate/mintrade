@@ -31,7 +31,7 @@ namespace ploutus
 
                 ptr_t acquire()
                 {
-                    std::unique_lock<std::mutex> lock(m_);
+                    std::unique_lock<std::mutex> lock(mutex_);
                     if (pool_.empty())
                     {
                         reserve_more();
@@ -41,7 +41,7 @@ namespace ploutus
                     pool_.top().release(),
                     [this](T* ptr)
                     {
-                        std::unique_lock<std::mutex> lock(this->m_);
+                        std::unique_lock<std::mutex> lock(mutex_);
                         this->add(std::unique_ptr<T>(ptr));
                     });
                         pool_.pop();
@@ -63,7 +63,7 @@ namespace ploutus
                 }
 
             private:
-                std::mutex m_;
+                std::mutex mutex_;
                 std::stack<std::unique_ptr<T>> pool_;
         };
     }

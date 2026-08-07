@@ -47,17 +47,17 @@ static inline time_point<high_resolution_clock> _str2time(const std::string& dat
 }
 
 calendar_time_t::calendar_time_t(const std::string& date, const std::string& time) 
-    : tp_{_str2time(date, time)}
+  : tp_{_str2time(date, time)}
 {
 }
 
 calendar_time_t::calendar_time_t(const std::string& str) 
-    : tp_{_str2time(str)}
+  : tp_{_str2time(str)}
 {
 }
 
 calendar_time_t::calendar_time_t(const tp_t& tp) 
-    : tp_{tp}
+  : tp_{tp}
 {
 }
 

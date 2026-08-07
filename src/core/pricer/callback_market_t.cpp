@@ -19,7 +19,7 @@ using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::unsubscription_result_t;
 
 callback_market_t::callback_market_t(std::shared_ptr<sender_i> market, void (*callback)(uint32_t, const char*, size_t))
-    : market_(market), callback_(callback)
+  : market_(market), callback_(callback)
 {
 }
 
@@ -75,7 +75,7 @@ void callback_market_t::subscribe(const std::string& contract, int data_type)
     subscription_t subscription; 
     subscription.set_name(contract);
     subscription.set_data_type(data_type);
-    msg_t msg = {msg_t::SUB_MKT, &subscription};
+    msg_t msg = { msg_t::SUB_MKT, &subscription };
     market->send(msg, shared_from_this());
 }
 

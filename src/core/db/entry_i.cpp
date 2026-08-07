@@ -11,7 +11,7 @@ using ploutus::i::deserializer_i;
 using ploutus::time::calendar_time_t;
 
 entry_i::entry_i(const calendar_time_t& time)
-    : time_(time)
+  : time_(time)
 {
 }
 

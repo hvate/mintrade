@@ -40,6 +40,10 @@
 - 所有业务 `.h` / `.hpp` 必须有版权块 + 职责描述。
 - `*/` 后**不要空行**。
 
+## 构造函数成员初始化列表
+
+续行以 `:` 开头的 init-list，相对上一行构造函数声明符（以 `)` 结尾）多缩进 **恰好 2 空格**。多行续行（不以 `:` 开头）对齐到 `colon_indent + 2`（与 `: ` 后第一个成员同列）。勿与继承（`: public` 等）混淆。范本：`src/core/pricer/bar_t.cpp`、`src/core/db/filesys/journal_t.cpp`。
+
 ## 工具
 
 ```bash
@@ -51,7 +55,7 @@ python3 scripts/check-cpp-format.py
 python3 scripts/audit-cpp-format.py   # 同上，输出详情
 ```
 
-`format-cpp.py` 依次运行：版权头 → 继承冒号 → 访问缩进 → 匿名/嵌套 namespace → 函数后空行 → 相邻 if 空行 → 头文件 `*/` 后空行清理。
+`format-cpp.py` 依次运行：版权头 → 继承冒号 → 构造函数 init-list 冒号缩进 → 访问缩进 → 匿名/嵌套 namespace → 函数后空行 → 相邻 if 空行 → 头文件 `*/` 后空行清理。
 
 ## 范本文件
 

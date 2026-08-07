@@ -15,7 +15,7 @@ using ploutus::protobuf::order_result_t;
 static const char* _LOG = "[OrderManager]: ";
 
 order_manager_t::order_manager_t(const std::shared_ptr<order_handler_i>& decoratee)
-    : order_handler_i(decoratee)
+  : order_handler_i(decoratee)
 {
 }
 
@@ -75,7 +75,13 @@ void order_manager_t::pre_on_result(order_result_t& result)
 
     if (result.filled_volume() > 0 && result.has_price() && result.has_volume())
     {
-        state.avg_filled_price = (state.avg_filled_price * state.filled_volume + result.volume() * result.price()) / result.filled_volume();
+        int64_t prev_filled = state.filled_volume;
+        int64_t new_filled = result.filled_volume();
+        int64_t incremental = new_filled - prev_filled;
+        if (incremental > 0)
+        {
+            state.avg_filled_price = (state.avg_filled_price * prev_filled + result.price() * incremental) / new_filled;
+        }
     }
 
     state.cancel_volume = result.cancel_volume();

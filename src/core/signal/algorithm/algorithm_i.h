@@ -22,12 +22,12 @@ namespace ploutus
     {
         namespace algorithm
         {
-            typedef std::function<double(double)> pwr_func_t;
-            typedef std::function<double(double, double, double)> calc_func_t;
-            typedef std::function<double(double, double, double)> tv_pwr_func_t;
-            typedef std::function<double(double, double, double, size_t)> post_func_t;
-            typedef std::function<double(const protobuf::market_data_t&)> field_func_t;
-            typedef std::function<std::pair<double, double>(double, double, double, double)> weight_func_t;
+            using pwr_func_t    = std::function<double(double)>;
+            using calc_func_t   = std::function<double(double, double, double)>;
+            using tv_pwr_func_t = std::function<double(double, double, double)>;
+            using post_func_t   = std::function<double(double, double, double, size_t)>;
+            using field_func_t  = std::function<double(const protobuf::market_data_t&)>;
+            using weight_func_t = std::function<std::pair<double, double>(double, double, double, double)>;
 
             /** 12 种具体算法（bv/rel/return/…）的公共基类。 */
             class algorithm_i

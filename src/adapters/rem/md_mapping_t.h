@@ -33,7 +33,7 @@ namespace ploutus
                     std::ostringstream oss;
                     const std::string time = sizeof(data.UpdateTime) == 8
                     ? std::string(data.UpdateTime, data.UpdateTime + 8)
-                    : std::string(data.UpdateTime);
+                      : std::string(data.UpdateTime);
                     oss << time
                     << '.'
                     << std::setfill('0') << std::setw(3)

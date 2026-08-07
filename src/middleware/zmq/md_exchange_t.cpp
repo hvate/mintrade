@@ -38,7 +38,7 @@ class md_exchange_t::exchange_imp_t
 
             public:
                 md_subscriber_t(const std::string& sub_addr, const size_t& threads)
-                    : channel_t(sub_addr, channel_t::SUBSCRIBER, false)
+                  : channel_t(sub_addr, channel_t::SUBSCRIBER, false)
                 {
                     filter(msg_t::MARKET_DATA);
                     for (size_t i = 0; i < threads; ++i)
@@ -105,8 +105,8 @@ class md_exchange_t::exchange_imp_t
 
     public:
         exchange_imp_t(const std::string& sub_addr, const std::string& svr_addr, const size_t& threads)
-            : pusher_(new channel_t(svr_addr, channel_t::PUSHER, false)),
-              subscriber_(new md_subscriber_t(sub_addr, threads))
+          : pusher_(new channel_t(svr_addr, channel_t::PUSHER, false)),
+            subscriber_(new md_subscriber_t(sub_addr, threads))
         {
         }
 
@@ -165,12 +165,12 @@ void md_exchange_t::send(proto_msg_t& req, std::shared_ptr<receptor_i> recptor)
 }
 
 md_exchange_t::md_exchange_t(const std::string& sub_addr, const std::string& svr_addr, const size_t& threads)
-    : impl_(new exchange_imp_t(sub_addr, svr_addr, threads))
+  : impl_(new exchange_imp_t(sub_addr, svr_addr, threads))
 {
 }
 
 md_exchange_t::md_exchange_t(const std::string& addr, const size_t& threads)
-    : md_exchange_t(addr, addr, threads)
+  : md_exchange_t(addr, addr, threads)
 {
 }
 

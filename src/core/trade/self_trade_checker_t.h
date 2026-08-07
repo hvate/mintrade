@@ -41,7 +41,7 @@ namespace ploutus
 
             private:
                 class impl_t;
-                std::unique_ptr<impl_t> m_impl;
+                std::unique_ptr<impl_t> impl;
         };
     }
 }

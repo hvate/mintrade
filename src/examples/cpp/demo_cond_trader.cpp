@@ -30,7 +30,7 @@ namespace
     {
         public:
             explicit order_tap_t(std::shared_ptr<td_rander_t> inner)
-                : inner_(std::move(inner))
+              : inner_(std::move(inner))
             {
             }
 

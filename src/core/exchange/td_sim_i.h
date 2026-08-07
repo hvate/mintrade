@@ -65,7 +65,7 @@ namespace ploutus
                 /** 按 contract 清零 cancel_qty_/filled_* / rejected_order_ 统计 map 中对应 entry。 */
                 void reset_stat(const std::string& contract);
 
-            public:
+            protected:
                 std::map<std::string,int> cancel_qty_;           // 合约 → 累计撤单量（手）；reset_stat 可清零
                 std::map<std::string,int> filled_qty_;           // 合约 → 累计成交量（手）
                 std::map<std::string,int> filled_order_;         // 合约 → 完全成交单数

@@ -19,7 +19,7 @@ using ploutus::protobuf::subscription_result_t;
 static const char* const _LOG = "[SignalCacher]";
 
 cacher_t::cacher_t(const std::shared_ptr<receptor_i>& receptor, const std::shared_ptr<pinger_t>& pinger)
-    : pinger_(pinger), receptor_(receptor)
+  : pinger_(pinger), receptor_(receptor)
 {
     signal_.time = 0;
 }
@@ -61,7 +61,7 @@ void cacher_t::recv(const msg_t& msg)
 }
 
 md_cacher_t::md_cacher_t(const std::shared_ptr<receptor_i>& receptor, const std::shared_ptr<pinger_t>& pinger)
-    : pinger_(pinger), receptor_(receptor)
+  : pinger_(pinger), receptor_(receptor)
 {
     md_.timestamps.exchange = 0;
     md_.timestamps.dataserver = 0;

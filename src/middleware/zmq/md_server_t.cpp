@@ -33,7 +33,7 @@ class md_server_t::server_imp_t
         {
             public:
                 fanout_t(const std::string& pub_addr)
-                    : publisher_(pub_addr, channel_t::PUBLISHER, true)
+                  : publisher_(pub_addr, channel_t::PUBLISHER, true)
                 {
                 }
 
@@ -72,9 +72,9 @@ class md_server_t::server_imp_t
         {
             public:
                 puller_t(const std::string& svr_addr, const std::string& pub_addr, std::shared_ptr<sender_i> exchange)
-                    : channel_t(svr_addr, channel_t::PULLER, true),
-                      fanout_(new fanout_t(pub_addr)),
-                      exchange_(exchange)
+                  : channel_t(svr_addr, channel_t::PULLER, true),
+                    fanout_(new fanout_t(pub_addr)),
+                    exchange_(exchange)
                 {
                 }
 
@@ -107,7 +107,7 @@ class md_server_t::server_imp_t
 
     public:
     	server_imp_t(const std::string& svr_addr, const std::string& pub_addr, std::shared_ptr<ploutus::i::sender_i> exchange)
-            : puller_(svr_addr, pub_addr, exchange)
+       : puller_(svr_addr, pub_addr, exchange)
     	{
     	}
 
@@ -123,12 +123,12 @@ void md_server_t::send(proto_msg_t& req, std::shared_ptr<receptor_i> receptor)
 }
 
 md_server_t::md_server_t(const std::string& svr_addr, const std::string& pub_addr, std::shared_ptr<sender_i> exchange)
-    : impl_(new server_imp_t(svr_addr, pub_addr, exchange))
+  : impl_(new server_imp_t(svr_addr, pub_addr, exchange))
 {
 }
 
 md_server_t::md_server_t(const std::string& addr, std::shared_ptr<sender_i> exchange)
-    : md_server_t(addr, addr, exchange)
+  : md_server_t(addr, addr, exchange)
 {
 }
 

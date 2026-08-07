@@ -37,8 +37,8 @@ std::shared_ptr<self_trader_t> self_trader_t::new_self_trader(const std::string&
 }
 
 self_trader_t::self_trader_t(std::shared_ptr<i::sender_i> ts)
-    : ts_{ts}, market_data_{nullptr}, 
-      sm_{strategy_manager_t::new_strategy_manager(std::shared_ptr<order_handler_i>{})}
+  : ts_{ts}, market_data_{nullptr}, 
+    sm_{strategy_manager_t::new_strategy_manager(std::shared_ptr<order_handler_i>{})}
 {
 }
 
@@ -134,6 +134,7 @@ void self_trader_t::recv(const protobuf::msg_t& msg)
 
 void self_trader_t::handle_new(const order_result_t& result)
 {
+    std::unique_lock<std::mutex> lock(mutex_);
     if (result.done())
     {
         pending_forward_lids_.erase(
@@ -306,9 +307,8 @@ void self_trader_t::place_orders_before(uint64_t now)
     }
 }
 
-void self_trader_t::find_bud_sell_lids(std::vector<uint64_t>& buy_lids, std::vector<uint64_t>& sell_lids)
+void self_trader_t::find_buy_sell_lids(std::vector<uint64_t>& buy_lids, std::vector<uint64_t>& sell_lids)
 {
-    std::unique_lock<std::mutex> lock(mutex_);
     for (auto& lid : waiting_lids_)
     {
         if (lid2record_[lid].order.volume() > 0)
@@ -324,7 +324,6 @@ void self_trader_t::find_bud_sell_lids(std::vector<uint64_t>& buy_lids, std::vec
 
 void self_trader_t::sort_buy_sell_lids(std::vector<uint64_t>& buy_lids, std::vector<uint64_t>& sell_lids)
 {
-    std::unique_lock<std::mutex> lock(mutex_);
     auto price_less =
         [this](uint64_t lid1, uint64_t lid2)
         {
@@ -377,7 +376,6 @@ void self_trader_t::match_trade(std::vector<uint64_t>& buy_lids, std::vector<uin
 {
     for (auto bit = buy_lids.rbegin(), sit = sell_lids.rbegin(); bit != buy_lids.rend() && sit != sell_lids.rend();)
     {
-        std::unique_lock<std::mutex> lock(mutex_);
         auto& buy_record = lid2record_[*bit];
         auto& sell_record = lid2record_[*sit];
 
@@ -411,9 +409,10 @@ void self_trader_t::match_trade(std::vector<uint64_t>& buy_lids, std::vector<uin
 
 void self_trader_t::self_trade(void)
 {
+    std::unique_lock<std::mutex> lock(mutex_);
     std::vector<uint64_t> buy_lids;
     std::vector<uint64_t> sell_lids;
-    find_bud_sell_lids(buy_lids, sell_lids);
+    find_buy_sell_lids(buy_lids, sell_lids);
     sort_buy_sell_lids(buy_lids, sell_lids);
     match_trade(buy_lids, sell_lids);
 }
