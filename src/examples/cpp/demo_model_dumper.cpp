@@ -4,21 +4,21 @@
  *
  * Demo — model_dumper_t 按 strategy_info.conf 模型落盘 signal_update 快照。
  *
- * MdReplayer -> Ss(multithread=false) -> model_dumper_t -> *.model_dump
+ * MdReplayer -> Ss(multi_thread=false) -> model_dumper_t -> *.model_dump
  * 对应 pricer/strategy README 中 model_dumper_t；录播输入同 demo_dump_market_update。
  */
 
 #include "demo_common.hpp"
 
+#include <ploutus/signal/signal_server_t.h>
 #include <ploutus/exchange/md_replayer_t.h>
 #include <ploutus/pricer/strategy/model_dumper_t.h>
-#include <ploutus/signal/signal_server_t.h>
 
 using namespace ploutus;
 using namespace ploutus::examples;
+using ploutus::signal::signal_server_t;
 using ploutus::exchange::md_replayer_t;
 using ploutus::pricer::strategy::model_dumper_t;
-using ploutus::signal::signal_server_t;
 
 namespace
 {

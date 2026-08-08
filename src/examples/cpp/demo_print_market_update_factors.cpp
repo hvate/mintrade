@@ -11,7 +11,6 @@
 #include "demo_common.hpp"
 
 #include <ploutus/utils/endian_t.h>
-
 #include <protobuf/market_update_t.pb.h>
 
 #include <fstream>
@@ -20,8 +19,8 @@
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::endian::little_to_native_inplace;
 using ploutus::protobuf::market_update_t;
+using ploutus::endian::little_to_native_inplace;
 
 namespace
 {

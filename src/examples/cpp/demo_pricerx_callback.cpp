@@ -10,24 +10,25 @@
 
 #include "demo_common.hpp"
 
-#include <ploutus/exchange/md_replayer_t.h>
 #include <ploutus/exchange/td_rander_t.h>
+#include <ploutus/exchange/md_replayer_t.h>
 #include <ploutus/pricer/callback_pricer_t.h>
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::exchange::md_replayer_t;
 using ploutus::exchange::td_rander_t;
-using ploutus::pricer::callback_pricer_t;
 using ploutus::protobuf::market_data_t;
+using ploutus::exchange::md_replayer_t;
+using ploutus::pricer::callback_pricer_t;
+
 using ploutus::protobuf::msg_t;
-using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::subscription_result_t;
 
 namespace
 {
-    void on_response(uint32_t type, const char * data, size_t size)
+    void on_response(uint32_t type, const char* data, size_t size)
     {
         std::string payload(data, size);
         switch (type)
@@ -41,6 +42,7 @@ namespace
                 }
                 break;
             }
+
             case msg_t::ACK_MKT:
             {
                 subscription_result_t result;
@@ -50,6 +52,7 @@ namespace
                 }
                 break;
             }
+
             case msg_t::ORD_STS:
             {
                 order_result_t result;
@@ -60,6 +63,7 @@ namespace
                 }
                 break;
             }
+
             default:
                 std::cout << "[msg type=" << type << "] bytes=" << size << "\n";
                 break;

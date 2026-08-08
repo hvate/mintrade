@@ -206,7 +206,7 @@
 
 - [ ] **高 GLIBCXX 适配器（gxmd/gxl2p/ustpl2/dcel2/oescap）**：CentOS 7 默认 OFF 已落地；迁移 EL8+ 或独立镜像后再评估默认开启与 CI 矩阵
 
-- [ ] **regression / bridge 深度用例（可选）**：多 conf fixture、录播样本集成测（`bridge_marketdata_t` / `regression_fast_t` 需录播文件 fixture）— 按需扩展
+- [ ] **regression / bridge 深度用例（可选）**：多 conf fixture、录播样本集成测（`bridge_market_data_t` / `regression_fast_t` 需录播文件 fixture）— 按需扩展
 
 ---
 

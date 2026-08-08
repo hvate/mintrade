@@ -47,10 +47,10 @@ process_orders() → ORD_STS 回策略
 ```
 src/core/bridge/
 ├── bridge_t.h / bridge_t.cpp           # 抽象基类：多策略容器、PnL/成交统计聚合
-├── bridge_marketdata_t.*               # 纯 market_data 二进制录播 + 多策略
+├── bridge_market_data_t.*              # 类 bridge_marketdata_t：纯 market_data 二进制录播 + 多策略
 ├── regression_t.*                      # 单测/联调：手动 feed 序列化 msg
 ├── regression_fast_t.*                 # market_update 录播 + 单策略（路径 B）
-└── regressionv3_t.*                    # 外部 Signal Server + 单策略（路径 A / Python Regression）
+└── regression_v3_t.*                   # 类 regressionv3_t：外部 Signal Server + 单策略（路径 A / Python Regression）
 ```
 
 | 录播格式 | 使用方 | 说明 |
@@ -79,7 +79,7 @@ src/core/bridge/
 | Python | `RegressionFast` | `Regression`（路径 A 常与 `run_factor_replay` 同用） |
 | C++ demo | `demo_market_update_backtest` | `demo_historical_tick_replay`（直接用 `regression_t`，非 v3 类） |
 
-各变体创建策略的固定模式（见 `bridge_marketdata_t.cpp`、`regression_fast_t.cpp`、`regressionv3_t.cpp`）：
+各变体创建策略的固定模式（见 `bridge_market_data_t.cpp`、`regression_fast_t.cpp`、`regression_v3_t.cpp`）：
 
 ```cpp
 core_t::new_strategy(strategy_name, tradingday,
@@ -175,9 +175,9 @@ sequenceDiagram
 
 ```
 bridge/bridge_t.cpp
-bridge/bridge_marketdata_t.cpp
+bridge/bridge_market_data_t.cpp
 bridge/regression_t.cpp
-bridge/regressionv3_t.cpp
+bridge/regression_v3_t.cpp
 bridge/regression_fast_t.cpp
 ```
 

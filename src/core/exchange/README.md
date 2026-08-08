@@ -214,8 +214,11 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 | `0x0002` | `PUB_MKT` | Md → | tick；`market_data_t` |
 | `0x2002` | `SUB_SYM` | td_sim → Md/Ss | 仿真 Td 订行情（`is_local=true`） |
 | `0x1000` | `PLC_ORD` | Ts → Td | 下单 |
-| `0x1001` | `ABT_ORD` | Ts → Td | 撤单 |
+| `0x1100` | `BAT_PLC_ORD` | Ts → Td | 批量下单（本仓库 FTDC 默认不插入，见下） |
+| `0x1001` | `ABT_ORD` | Ts → Td | 按 local_id 撤单 |
+| `0x1002` | `EXT_ABT` | → Td | 按 exchange_id 外部撤单 |
 | `0x1003` | `ORD_STS` | Td → Ts | 回报；`order_result_t` |
+| `0x1004`+ | `QUE_ORD` / `*_STS` | ↔ | 查询与结果（POS/CUSCAP/…） |
 
 ---
 
@@ -232,7 +235,37 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 | 模板 | 关键行为 |
 |------|----------|
 | `md_exchange_imp_t` | 连接 front、登录、批量订阅线程、`OnRtnDepthMarketData` → 线程池 → `PUB_MKT`；内置 `md_monitor_t` |
-| `td_exchange_imp_t` | 登录、`PLC_ORD`/`ABT_ORD`/`QUE_ORD` 映射 CTP API；`report_handle_t` 合并 PLACE/TRADE/ORDER/ACTION；`ord2receptor_` 路由 `ORD_STS` |
+| `td_exchange_imp_t` | 登录；`PLC_ORD`/`ABT_ORD`/`EXT_ABT`/`QUE_ORD`；`report_handle_t` 合并 PLACE/TRADE/ORDER/ACTION；映射表路由 `ORD_STS` |
+
+### `td_exchange_imp_t`：下单 / 撤单 / 查询（与当前代码一致）
+
+**`PLC_ORD`（`plc_mutex_` 临界区）**
+
+1. `do_proto2td_order` 生成柜台 OrderRef  
+2. `do_add_order_and_result` 写入 `ord2result_` / `ord2receptor_` / `id2ord_`  
+3. 同步 `receptor->recv(ORD_STS NEW)`（供 Ts `pending_stack_` 映射）  
+4. `ReqOrderInsert`
+
+**`BAT_PLC_ORD`**：同样登记并推 NEW；`ReqOrderInsert` 在模板中注释掉，改为 `do_batch_place_order_action`——**默认空实现**。`msg_t.h` 写明仅 WIND；本仓库无 WIND 适配器。
+
+**`ABT_ORD`**：`do_find_result(local_id)` 取 `exchange_id` → `abt_mutex_` 下 `ReqOrderAction`。
+
+**`EXT_ABT`**：要求非空 `exchange_id`；已知单重绑 local_id，未知单写入 `ext2receptor_`；再 `ReqOrderAction`。
+
+**`QUE_ORD`**：分配 `request_id`，记入 `que2receptor_` / `que2result_` / `que2query_`；`do_query_action_with_id` 非 0 则 `fail_query_send`（清 pending + 失败 `*_STS`）。
+
+**`handle`（回报）**：按 OrderRef 查内部单；找不到且为 ORDER 类型时按交易所单号走 `ext2receptor_`；`done` 时擦映射。
+
+| 锁 / 表 | 用途 |
+|---------|------|
+| `mutex_` | 映射表、登录 CV、查询表 |
+| `plc_mutex_` | 单笔/批量下单串行（含 NEW 回调） |
+| `abt_mutex_` | 撤单 API 串行 |
+| `id2ord_` / `ord2result_` / `ord2receptor_` | 数字 local_id ↔ OrderRef ↔ 在途结果 / receptor |
+| `ext2receptor_` | 外部撤单（未知内部单）回报路由 |
+| `que2*` | 查询请求 ↔ receptor / 结果 |
+
+CTP 适配器补充：`id_jys`（local_id → ExchangeID）、查询 `take_pending` 一次、登录 `MaxOrderRef` + 结算确认。详见 [ADAPTERS.md § CTP Td](../../../docs/ADAPTERS.md#ctp-td-行为要点ctptd_exchange_tcpp)。
 
 非 FTDC 厂商（如部分 L2 适配器）可**不**使用本模板，自行实现 `sender_i` 并填充 `market_data_t`（仍建议复用 `md_monitor_t` 若需多订阅者 fan-out）。
 

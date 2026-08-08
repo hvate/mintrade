@@ -9,13 +9,13 @@
 
 #include "demo_common.hpp"
 
-#include <ploutus/exchange/td_console_t.h>
 #include <ploutus/exchange/td_rander_t.h>
+#include <ploutus/exchange/td_console_t.h>
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::exchange::td_console_t;
 using ploutus::exchange::td_rander_t;
+using ploutus::exchange::td_console_t;
 using ploutus::protobuf::place_order_t;
 
 int main(int argc, char ** argv)

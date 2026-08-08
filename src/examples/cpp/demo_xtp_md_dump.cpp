@@ -19,8 +19,8 @@
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::pricer::tick_dumper_t;
 using ploutus::protobuf::db_t;
+using ploutus::pricer::tick_dumper_t;
 
 namespace
 {

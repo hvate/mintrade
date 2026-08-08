@@ -324,8 +324,7 @@ void regression_t::prepare_take_order(int64_t& volume, int64_t& cancel)
         PLOUTUS_LOGI("{} [calc_order] signal_val {} bigsig_value {} bigsig_time {} "
             "orderNum {} md_timestamp {} tgt_px {} base_px {} take {} low_take {} volume {} cancel {}",
             LOG_, signal.signal_value, bigsig.bigsig_value, nano_to_string(bigsig.bigsig_time), 
-            order_handler_->get_order_number(), nano_to_string(md_time),
-            tgt_px, base_px, param.take, param.low_take, volume, cancel);
+            order_handler_->get_order_number(), nano_to_string(md_time), tgt_px, base_px, param.take, param.low_take, volume, cancel);
     }
 }
 

@@ -114,11 +114,11 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 
 ### 各 Td 适配器支持矩阵
 
-实现于各 `src/adapters/*/td_exchange_t.cpp` 的 `do_query_action` / `do_query_action_with_id`；未重写则继承 ftdc 模板**空实现**（发 `QUE_ORD` 无厂商请求）。
+实现于各 `src/adapters/*/td_exchange_t.cpp` 的 `do_query_action` / `do_query_action_with_id`；未重写则继承 ftdc 默认实现（返回 **-1** → `fail_query_send` → `*_STS` 且 `succeed=false`）。
 
 | Td 适配器 | `mkt.Td.*` | 持仓 Pos | 资金 Cap | 手续费 Comm | 深度 Depth | 合约 Instr | 在途 Ord | 备注 |
 |-----------|------------|:--------:|:--------:|:-----------:|:----------:|:----------:|:--------:|------|
-| **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；见 `ctp/td_exchange_t.cpp` |
+| **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；见下方 CTP Td 要点与 `ctp/td_exchange_t.cpp` |
 | **USTP** | `USTP` (1) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 Pos；可按 `contract` 过滤 |
 | **DFITC X1** | `X1TD` (2) | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | Comm/Depth 无 X1 API；Comm 见 REM/CTP |
 | **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `DEPTH` 不支持（用 `Md.REM`）；未实现 kind 返回 -1 并打 WARN |
@@ -126,6 +126,18 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 | **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交 |
 
 **示例脚本**（需可用 TD + 账号）：[`query_position_real.py`](../src/examples/python/query_position_real.py)（Pos）、[`query_contract.py`](../src/examples/python/query_contract.py)（Comm）、[`get_position_config.py`](../src/examples/python/get_position_config.py)（Comm + Pos）。**REM 专用**：C++ [`demo_rem_td_query`](../src/examples/cpp/demo_rem_td_query.cpp)（Pos·Instr·Comm 落盘/打印；`PLOUTUS_BUILD_REM=ON`）；Python [`rem_trade.py`](../src/examples/python/rem_trade.py) 为 Md+Td 报单示例（非 query）。调用链、流控与 `nullptr` 行为见 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
+
+### CTP Td 行为要点（`ctp/td_exchange_t.cpp`）
+
+| 主题 | 行为 |
+|------|------|
+| **单笔下单** | FTDC 模板在 `plc_mutex_` 内：生成 OrderRef → 登记 `ord2result_`/`ord2receptor_` → 同步推 `ORD_STS NEW` → `ReqOrderInsert` |
+| **批量下单** | `BAT_PLC_ORD`：`msg_t.h` 标注仅 WIND；模板默认 `do_batch_place_order_action` 为空，**本仓库无实现插入** |
+| **查询收尾** | SPI 流式 `find_pending_*` 累加；`bIsLast` 时 **`take_pending_*` 一次** 再 `OnRtnQueryResult`；失败走 `fail_query_rsp` |
+| **撤单** | `ABT_ORD`：`exchange_id` = OrderSysID；交易所代码来自适配器 `id_jys[local_id]`（非 proto 独立字段） |
+| **登录** | `OnRspUserLogin`：`id_ = atoi(MaxOrderRef)`；发 `ReqSettlementInfoConfirm` 后基类置 `login_finished_`（不等待结算确认回调） |
+
+FTDC 映射表与锁见 [exchange/README.md §5](../src/core/exchange/README.md#5-ftdc-模板exchangeftdc)。
 
 ---
 

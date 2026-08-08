@@ -10,37 +10,37 @@
 
 #include "demo_common.hpp"
 
-#include <ploutus/exchange/md_replayer_t.h>
-#include <ploutus/interface/receptor_i.h>
-#include <ploutus/interface/sender_i.h>
-#include <ploutus/signal/signal_server_t.h>
-#include <ploutus/utils/signal_parser_t.h>
-
 #include <ploutus/protobuf/msg_t.h>
+#include <ploutus/interface/sender_i.h>
+#include <ploutus/interface/receptor_i.h>
+#include <ploutus/utils/signal_parser_t.h>
+#include <ploutus/signal/signal_server_t.h>
+#include <ploutus/exchange/md_replayer_t.h>
+
 #include <protobuf/signal_t.pb.h>
 #include <protobuf/subscription_t.pb.h>
 
-#include <algorithm>
 #include <set>
+#include <algorithm>
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::exchange::md_replayer_t;
-using ploutus::i::receptor_i;
 using ploutus::i::sender_i;
+using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::signal_t;
+using ploutus::utils::signal_parser_t;
+using ploutus::signal::signal_server_t;
+using ploutus::exchange::md_replayer_t;
+using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::subscription_signal_t;
-using ploutus::protobuf::subscription_t;
-using ploutus::signal::signal_server_t;
-using ploutus::utils::signal_parser_t;
 
 namespace
 {
-    void print_signal_chain(const signal_t & root, std::size_t & pub_count, const std::size_t max_print)
+    void print_signal_chain(const signal_t& root, std::size_t& pub_count, const std::size_t max_print)
     {
-        const signal_t * cur = &root;
+        const signal_t* cur = &root;
         while (cur != nullptr)
         {
             if (pub_count < max_print)

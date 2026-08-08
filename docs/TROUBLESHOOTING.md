@@ -159,9 +159,10 @@ export PYTHONPATH="$(pwd)/build/ploutus:${PYTHONPATH}"
 
 ### Ts 启动后持仓仍为 0
 
-- 真实 Td 会 `init_query`（POSITION + 资金）；**TdRander** 跳过。  
-- 仅应用**首次** `POS_STS` / `CUSCAP_STS`。  
-- 手动：`QueryDumper.query_position()`。
+- 真实 Td 会 `init_query`：先 `POSITION`，`POS_STS` 后再链式查资金；**TdRander** 跳过。  
+- `succeed=true` 后占槽，重复成功回报忽略；失败不占槽可重试。  
+- `risk.conf` 已灌仓时 `on_position` 跳过柜台叠加。  
+- 手动：`QueryDumper.query_position()`；或 `ts.reload_position()` 后重查。
 
 ---
 

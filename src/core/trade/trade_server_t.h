@@ -4,10 +4,11 @@
  *
  * trade_server_t — 策略与 Td 之间的交易服务（Ts）。
  * 职责：
- * - send(PLC_ORD)：分配策略 local_id（纳秒时间戳）、过 position/order 风控链，通过后转发 Td
+ * - send(PLC_ORD)：分配策略 local_id（纳秒时间戳）、过 sm→pm→sc→om 风控链，通过后转发 Td
  * - send(ABT_ORD)：rget_id 将策略 local_id 反查为 Td local_id 后撤单
- * - recv(ORD_STS)：NEW 时 map_id 绑定 Td↔策略 id；回报改写 id 后经 sm_->on_result 按 local_id 路由至 send 时登记的 receptor
- * - idmap_ / ridmap_：双向 local_id 映射；id2result_：在途委托缓存
+ * - send(EXT_ABT)：按 exchange_id 透传 Td（receptor 透传，可不经 Ts 回报）
+ * - recv(ORD_STS)：NEW 时 map_id 绑定 Td↔策略 id；回报改写 id 后经 sm_->on_result 按 local_id 路由
+ * - idmap_ / ridmap_：双向 local_id 映射；id2result_：在途委托缓存；pending_stack_：NEW 映射栈
  * 线程契约：非线程安全；单 receptor 线程驱动 send/recv（策略发单与 Td 回报同线程或同步回调链）。
  * pending_stack_ / idmap_ 由 mutex_ 保护是为同线程嵌套可重入，非跨线程并发；position_manager_t 内
  * g_processing_volume_committed 为 thread_local，仅用于同线程装饰器链 post(false) 回滚。
@@ -48,7 +49,7 @@ namespace ploutus
         {
             public:
                 /**
-                 * 工厂：组装 position_manager → order_manager → self_trade_checker → strategy_manager 链。
+                 * 工厂：组装 om ← sc ← pm ← sm（调用顺序 sm → pm → sc → om）。
                  * @param allow_close_today 传给 position_manager_t，控制今/昨仓平仓规则
                 */
                 static std::shared_ptr<trade_server_t> new_trade_server(std::shared_ptr<i::sender_i> td, bool allow_close_today = true);
@@ -56,7 +57,7 @@ namespace ploutus
                 trade_server_t(const trade_server_t&) = delete;
                 trade_server_t& operator = (const trade_server_t&) = delete;
 
-                /** 启动时向 Td 发 QUE_POS/QUE_CUSCAP 等初始查询。 */
+                /** 启动查询：先 QUE_ORD POSITION；POS_STS 后链式 CUSTOMERCAPITAL。 */
                 void init_query();
                 /** init_query 链：POS_STS 后发送 CUSTOMERCAPITAL 查询。 */
                 void send_init_customer_capital_query();

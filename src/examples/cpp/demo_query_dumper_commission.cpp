@@ -11,17 +11,16 @@
 #include "demo_common.hpp"
 #include "demo_query_mock_td.hpp"
 
-#include <ploutus/pricer/query_dumper_t.h>
-#include <ploutus/protobuf/db_t.h>
-
 #include <protobuf/query_t.pb.h>
+#include <ploutus/protobuf/db_t.h>
+#include <ploutus/pricer/query_dumper_t.h>
 
 #include <thread>
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::pricer::query_dumper_t;
 using ploutus::protobuf::db_t;
+using ploutus::pricer::query_dumper_t;
 
 namespace
 {

@@ -158,20 +158,22 @@ Python prc.QueryDumper.query_*()
     → 回调组装 query_*_t → receptor.recv(DEPTH_STS / POS_STS / …)
 
 mkt.Ts(real Td) 构造时
-    → trade_server_init_query()
-    → QUE_ORD POSITION + CUSTOMERCAPITAL（各 sleep 1s）
-    → trade_server_t 仅处理**首次** POS_STS / CUSCAP_STS（重复忽略）
+    → trade_server_init_query() / trade_server_t::init_query()
+    → QUE_ORD kind=POSITION（无 sleep）
+    → POS_STS 到达后（成功或失败）链式发 QUE_ORD kind=CUSTOMERCAPITAL
+    → query_pos_ / query_cap_ 成功占槽后忽略重复回报；succeed=false 不占槽可重试
+    → risk.conf 已灌仓/资金时 on_position / on_capital 跳过覆盖（见 TRADE_SERVER.md）
 ```
 
 C++ 落盘示例：[`query_dumper_t`](../src/core/pricer/query_dumper_t.cpp)（当前 `recv` 处理 `DEPTH_STS` / `INSTR_STS` / `COMIS_STS` / `POS_STS`，**不含** `CUSCAP_STS` / `PLCORD_STS`）。
 
 ### 各 TD 适配器：`query_order_t.kind` 支持矩阵
 
-实现位置：各 `src/adapters/*/td_exchange_t.cpp` 中的 `do_query_action` / `do_query_action_with_id`。未重写则继承 ftdc 模板**空实现**（发 `QUE_ORD` 无实际厂商请求）。
+实现位置：各 `src/adapters/*/td_exchange_t.cpp` 中的 `do_query_action` / `do_query_action_with_id`。未重写则继承 ftdc 模板默认 `do_query_action_with_id`（返回 **-1**）→ `fail_query_send` → 对应 `*_STS`（`succeed=false`），**不是**静默无响应。
 
 | TD 适配器 | Python `mkt.Td.*` | `POSITION` | `CUSTOMERCAPITAL` | `COMMISS` | `DEPTH` | `INSTR` | `PLACEORDER` | 备注 |
 |-----------|-------------------|------------|-------------------|-----------|---------|---------|--------------|------|
-| **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；见 `ctp/td_exchange_t.cpp` |
+| **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；查询 `bIsLast` 时 `take_pending` 一次；登录后 `ReqSettlementInfoConfirm` + `MaxOrderRef` 种子；撤单靠 `OrderSysID` + `id_jys`（ExchangeID） |
 | **USTP** | `USTP` (1) | ✅（可按 `contract` 过滤） | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 `POSITION` |
 | **DFITC X1** | `X1TD` (2) | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | Comm/Depth 无 X1 API；Comm 见 REM/CTP |
 | **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `DEPTH` 不支持（用 `Md.REM`）；未实现 kind 返回 -1 并打 WARN |
@@ -195,7 +197,7 @@ Python 侧（[`mkt.py`](../src/python/scripts/mkt.py)）：
 - **`Md`**：构造后调用 `_require_handle`，`NULL` 时立刻 `RuntimeError`（提示查日志、SDK 路径）。
 - **`Td`**：**未**调用 `_require_handle`；`NULL` 句柄可能延迟到 `Ts` / `QueryDumper` / 首次 `send` 才暴露问题。**务必先看构建日志或 `libc_mod` 加载时的 erro 行。**
 - **`Ts(TdRander)`**：跳过 `init_query`（仿真无持仓查询）。
-- **`Ts(真实 Td)`**：自动 `init_query()`（持仓 + 资金各查一次）。
+- **`Ts(真实 Td)`**：自动 `init_query()`：先查持仓，`POS_STS` 后再链式查资金（无固定 sleep）。
 
 SDK 缺失时 CMake **跳过整适配器**，对应 `type` 在 `switch` 中走 `default` → `nullptr`，**不是**运行时连柜台失败。
 
@@ -232,7 +234,7 @@ qd.query_comission("rb1705")   # kind=COMMISS，需 CTP/REM
 |------|------|------|
 | `Md/Td adapter not built or unknown type` | 未编适配器或 type 错误（含旧版 22–30 等已废弃整数） | `-DPLOUTUS_BUILD_CTP=ON` + SDK 齐备；核对 [ADAPTERS.md § type 速查](ADAPTERS.md#python-工厂-type-速查) 中的 `mkt.Md.*` / `mkt.Td.*` 常量 |
 | 查询无响应 / 进程 abort | USTP 仅 Pos；TdRander 无 query；REM/XTP 上用了不支持的 kind（如 REM `DEPTH`、XTP `COMMISS`） | 对照上表；CTP 上先试 `POSITION` / `COMMISS` |
-| `Ts` 启动后持仓仍为 0 | `init_query` 仅应用**第一次** `POS_STS`/`CUSCAP_STS`；或查询失败 | 看 TD 日志；手动 `QueryDumper.query_position()` |
+| `Ts` 启动后持仓仍为 0 | 查询失败（`succeed=false` 不占槽）；或 conf 未灌仓且柜台回报空；成功后重复 `POS_STS` 被忽略 | 看 TD 日志；手动 `QueryDumper.query_position()`；`reload_position()` 可重置占槽再查 |
 | `QueryDumper` 无资金文件 | `recv` 未处理 `CUSCAP_STS` | 用 callback 类或扩展 dumper；或读 TD 日志 |
 | Python 示例 segfault | `Td` 为 `nullptr` 仍继续用 | 构建 CTP；或改用 `TdRander` 仅测下单 |
 

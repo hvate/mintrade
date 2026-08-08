@@ -51,7 +51,7 @@ Proto：[`market_data_t.proto`](../src/core/protobuf/market_data_t.proto)、[`su
 | `msg_t.type` | payload | 说明 |
 |--------------|---------|------|
 | `PLC_ORD` | `place_order_t` | 下单 |
-| `BAT_PLC_ORD` | `batch_place_order_t` | 批量下单（仅部分柜台） |
+| `BAT_PLC_ORD` | `batch_place_order_t` | 批量下单（`msg_t.h`：仅 WIND；本仓库 FTDC/CTP 默认不插入） |
 | `ABT_ORD` | `cancel_order_t` | 按 `local_id` 撤单 |
 | `EXT_ABT` | `cancel_order_t` | 按 `exchange_id` 撤单 |
 | `ORD_STS` | `order_result_t` | 委托/成交回报 |

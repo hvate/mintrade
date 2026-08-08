@@ -14,9 +14,9 @@
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::exchange::md_replayer_t;
-using ploutus::pricer::tick_dumper_t;
 using ploutus::protobuf::db_t;
+using ploutus::pricer::tick_dumper_t;
+using ploutus::exchange::md_replayer_t;
 
 int main(int argc, char ** argv)
 {

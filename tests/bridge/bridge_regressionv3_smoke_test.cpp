@@ -6,7 +6,7 @@
  */
 #include "config_fake.h"
 #include "regression_fixture.h"
-#include "bridge/regressionv3_t.h"
+#include "bridge/regression_v3_t.h"
 
 #include <ploutus/exchange/td_market_t.h>
 

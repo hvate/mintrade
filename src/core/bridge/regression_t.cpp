@@ -7,10 +7,10 @@
 
 #include "regression_t.h"
 #include "ploutus/log/logger_t.h"
-#include "ploutus/protobuf/order_result_op_t.h"
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
+#include "ploutus/protobuf/order_result_op_t.h"
 
 #include <cmath>
 #include <vector>
@@ -42,9 +42,9 @@ class regression_t::ss_t : public i::sender_i
                 {
                     PLOUTUS_LOGW("[regression_t] reject invalid symbol subscription {}", sub_mkt.name());
                     native_md_t md;
-                    md.contract = sub_mkt.name();
                     md.is_accept = false;
-                    msg_t ack = {protobuf::msg_t::ACK_MKT, &md};
+                    md.contract = sub_mkt.name();
+                    msg_t ack = { protobuf::msg_t::ACK_MKT, &md };
                     receptor->recv(ack);
                     return;
                 }

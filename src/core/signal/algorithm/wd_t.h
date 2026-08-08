@@ -48,7 +48,7 @@ namespace ploutus
                     post_func_t post_;         // mode 后处理（SELF/SHIFT/AVG）
                     datum_t<> datum_;          // 量加权 mid 偏离样本窗口
             };
-        	    }
+        }
     }
 }
 

@@ -194,9 +194,9 @@
 #### 推荐阅读顺序（C++ → Python）
 
 1. **[`bridge_t.h` / `bridge_t.cpp`](../src/core/bridge/bridge_t.h)** — 抽象：`add_strategy()`、`run()`、`get_total_pnl()` 等；持有 `td_sim_i` 与策略列表。
-2. **[`bridge_marketdata_t`](../src/core/bridge/bridge_marketdata_t.h)** — 从录播文件向 bridge 注入行情；构造需 `inputfile`、`tradingday`、`td_sim`。
+2. **[`bridge_marketdata_t`](../src/core/bridge/bridge_market_data_t.h)** — 从录播文件向 bridge 注入行情；构造需 `inputfile`、`tradingday`、`td_sim`（源文件名为 `bridge_market_data_t.*`）。
 3. **[`bridge/regression_t`](../src/core/bridge/regression_t.h)** — 回测用 **薄包装**（内置 fake td/ss，`feed`/`get_pnl`）；与下面 pricer 层同名类不同 namespace。
-4. **[`regression_fast_t`](../src/core/bridge/regression_fast_t.h) / [`regressionv3_t`](../src/core/bridge/regressionv3_t.h)** — 更快或 v3 变体；Python 对应 `backtest.RegressionFast` 等。
+4. **[`regression_fast_t`](../src/core/bridge/regression_fast_t.h) / [`regressionv3_t`](../src/core/bridge/regression_v3_t.h)** — 更快或 v3 变体（源文件名为 `regression_v3_t.*`）；Python 对应 `backtest.RegressionFast` 等。
 5. **[`pricer/strategy/regression_t`](../src/core/pricer/strategy/regression_t.h)** — **策略核心**（订单、持仓、信号订阅）；bridge 与实盘 Trade Server / Signal Server 最终都驱动这一层。
 6. **[`backtest.py`](../src/python/scripts/backtest.py)** — `DataAnalyzer`（滑点/统计）、`Bridge` / `BridgeMarketdata`、`RegressionFast`、`Regression` 的 ctypes 封装；`from ploutus import backtest`。
 7. **[`exchange/td_sim_i.h`](../src/core/exchange/td_sim_i.h)** — 仿真成交接口；bridge 依赖它而非真实柜台 `Td`。

@@ -26,19 +26,16 @@ void vi_t::process(const market_data_t& md)
     }
 
     data_t data = { md.timestamps().exchange(), ret, field_func_(md) };
-    //PLOUTUS_LOGD("[vi_t] add data. type {} val {}",
-    //                  field_func_(md), ret);
+    //PLOUTUS_LOGD("[vi_t] add data. type {} val {}", field_func_(md), ret);
     raw_datum_.add(data);
-    //PLOUTUS_LOGD("[vi_t] front {} back {} size {}",
-    //                  datum_.front().val, datum_.back().val, datum_.get_size());
+    //PLOUTUS_LOGD("[vi_t] front {} back {} size {}", datum_.front().val, datum_.back().val, datum_.get_size());
 
     if (raw_datum_.is_ready())
     {
         datum_t<>::data_t std_data = { md.timestamps().exchange(), raw_datum_.get_sample_standard_deviation() };
         //PLOUTUS_LOGD("vi_t add std {}", std_data.val);
         datum_.add(std_data);
-        //PLOUTUS_LOGD("vi_t std front {} back {} size {}",
-        //                  datum_.front().val, datum_.back().val, datum_.get_size());
+        //PLOUTUS_LOGD("vi_t std front {} back {} size {}", datum_.front().val, datum_.back().val, datum_.get_size());
     }
 }
 

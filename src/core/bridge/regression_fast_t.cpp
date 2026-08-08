@@ -260,7 +260,6 @@ class regression_fast_t::ss_t : public i::sender_i
             uint64_t local_time = update.market_data().timestamps().dataserver();
             
             if (sub_symbol_.find(contract) != sub_symbol_.end())
-                //if (name2md_.find(contract)!=name2md_.end())
             {
                 name2md_[contract].timestamps.exchange = md_time;
                 name2md_[contract].timestamps.dataserver = local_time;

@@ -57,6 +57,7 @@ namespace ploutus
                         double val;     // 逐 tick 收益率 ret=field/back.px
                         double px;      // 当 tick 价格；下一 tick 算 ret 用
                     };
+
                     field_func_t field_func_;   // 价格字段
                     post_func_t post_;          // 外层窗口后处理（常含 std 归一化）
                     datum_t<data_t> raw_datum_; // std_seconds 窗；算 get_sample_standard_deviation

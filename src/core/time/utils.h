@@ -85,8 +85,10 @@ namespace ploutus
             const uint64_t hours = total_secs / 3600;
             const uint64_t mins = (total_secs % 3600) / 60;
             const uint64_t secs = total_secs % 60;
-            char buf[32];
+
             int len;
+            char buf[32];
+
             if (subsec == 0)
             {
                 len = snprintf(buf, sizeof(buf), "%llu:%02llu:%02llu",

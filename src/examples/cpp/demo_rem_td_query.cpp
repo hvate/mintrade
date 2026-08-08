@@ -12,10 +12,9 @@
 #include "demo_common.hpp"
 
 #include <td_exchange_t.h>
-#include <ploutus/pricer/query_dumper_t.h>
-#include <ploutus/protobuf/db_t.h>
-
 #include <protobuf/query_t.pb.h>
+#include <ploutus/protobuf/db_t.h>
+#include <ploutus/pricer/query_dumper_t.h>
 
 #include <atomic>
 #include <memory>
@@ -23,15 +22,16 @@
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::i::receptor_i;
 using ploutus::i::sender_i;
+using ploutus::i::receptor_i;
 using ploutus::pricer::query_dumper_t;
+
 using ploutus::protobuf::db_t;
 using ploutus::protobuf::msg_t;
-using ploutus::protobuf::query_commission_result;
-using ploutus::protobuf::query_instrument_result;
 using ploutus::protobuf::query_order_t;
 using ploutus::protobuf::query_position_t;
+using ploutus::protobuf::query_commission_result;
+using ploutus::protobuf::query_instrument_result;
 
 namespace
 {

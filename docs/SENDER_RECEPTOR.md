@@ -265,7 +265,7 @@ Python 侧：`mkt.Md` / `mkt.Td` / `mkt.Ss` / `mkt.Ts` 包装上述 C++ 对象�
 | 类型码 | 名称 | 说明 |
 |--------|------|------|
 | `0x1000` | `PLC_ORD` | 下单 |
-| `0x1100` | `BAT_PLC_ORD` | 批量下单（部分柜台） |
+| `0x1100` | `BAT_PLC_ORD` | 批量下单（`msg_t.h`：仅 WIND；本仓库 FTDC/CTP 默认不插入） |
 | `0x1001` | `ABT_ORD` | 按 local_id 撤单 |
 | `0x1002` | `EXT_ABT` | 按 exchange_id 撤单 |
 | `0x1003` | `ORD_STS` | 委托/成交回报 |

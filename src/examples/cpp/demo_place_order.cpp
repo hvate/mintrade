@@ -11,19 +11,19 @@
 
 #include "demo_common.hpp"
 
-#include <ploutus/exchange/md_replayer_t.h>
 #include <ploutus/exchange/td_rander_t.h>
-#include <ploutus/pricer/strategy/test_place_order_t.h>
-#include <ploutus/signal/signal_server_t.h>
 #include <ploutus/trade/trade_server_t.h>
+#include <ploutus/exchange/md_replayer_t.h>
+#include <ploutus/signal/signal_server_t.h>
+#include <ploutus/pricer/strategy/test_place_order_t.h>
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::exchange::md_replayer_t;
 using ploutus::exchange::td_rander_t;
-using ploutus::pricer::strategy::test_place_order_t;
-using ploutus::signal::signal_server_t;
 using ploutus::trade::trade_server_t;
+using ploutus::signal::signal_server_t;
+using ploutus::exchange::md_replayer_t;
+using ploutus::pricer::strategy::test_place_order_t;
 
 namespace
 {

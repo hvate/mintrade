@@ -8,26 +8,25 @@
 #ifndef PLOUTUS_EXAMPLES_DEMO_QUERY_MOCK_TD_HPP
 #define PLOUTUS_EXAMPLES_DEMO_QUERY_MOCK_TD_HPP
 
-#include <ploutus/interface/receptor_i.h>
-#include <ploutus/interface/sender_i.h>
-#include <ploutus/protobuf/msg_t.h>
-
 #include <protobuf/query_t.pb.h>
+#include <ploutus/protobuf/msg_t.h>
+#include <ploutus/interface/sender_i.h>
+#include <ploutus/interface/receptor_i.h>
 
-#include <iostream>
 #include <memory>
 #include <string>
+#include <iostream>
 
 namespace ploutus
 {
     namespace examples
     {
-    using ploutus::i::receptor_i;
     using ploutus::i::sender_i;
+    using ploutus::i::receptor_i;
     using ploutus::protobuf::msg_t;
-    using ploutus::protobuf::query_commission_result;
     using ploutus::protobuf::query_order_t;
     using ploutus::protobuf::query_position_t;
+    using ploutus::protobuf::query_commission_result;
 
     /** 模拟柜台：仅处理 QUE_ORD，回 COMIS_STS / POS_STS。 */
     class query_mock_td_t final : public sender_i

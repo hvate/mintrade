@@ -11,30 +11,30 @@
 
 #include "demo_common.hpp"
 
-#include <ploutus/exchange/md_replayer_t.h>
-#include <ploutus/interface/receptor_i.h>
 #include <ploutus/interface/sender_i.h>
-#include <ploutus/signal/signal_server_t.h>
+#include <ploutus/interface/receptor_i.h>
 #include <ploutus/utils/signal_parser_t.h>
+#include <ploutus/signal/signal_server_t.h>
+#include <ploutus/exchange/md_replayer_t.h>
 
-#include <ploutus/protobuf/msg_t.h>
 #include <protobuf/signal_t.pb.h>
+#include <ploutus/protobuf/msg_t.h>
 #include <protobuf/subscription_t.pb.h>
 
 #include <algorithm>
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::exchange::md_replayer_t;
-using ploutus::i::receptor_i;
 using ploutus::i::sender_i;
+using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::signal_t;
+using ploutus::utils::signal_parser_t;
+using ploutus::signal::signal_server_t;
+using ploutus::exchange::md_replayer_t;
+using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::subscription_signal_t;
-using ploutus::protobuf::subscription_t;
-using ploutus::signal::signal_server_t;
-using ploutus::utils::signal_parser_t;
 
 namespace
 {
@@ -49,7 +49,7 @@ namespace
             {
             }
 
-            void subscribe(const std::shared_ptr<single_factor_receptor_t> & self)
+            void subscribe(const std::shared_ptr<single_factor_receptor_t>& self)
             {
                 subscription_signal_t sub_sig;
                 sub_sig.mutable_subscription()->set_name(signal_name_);
@@ -67,7 +67,7 @@ namespace
                 std::cout << "SUB_SYM (remote): " << port << "\n";
             }
 
-            void recv(const msg_t & msg) override final
+            void recv(const msg_t& msg) override final
             {
                 switch (msg.type)
                 {
@@ -78,6 +78,7 @@ namespace
                                   << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
                         break;
                     }
+
                     case msg_t::ACK_MKT:
                     {
                         const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
@@ -85,6 +86,7 @@ namespace
                                   << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
                         break;
                     }
+
                     case msg_t::PUB_SIG:
                     {
                         const auto & sig = *static_cast<const signal_t *>(msg.buf);
@@ -101,6 +103,7 @@ namespace
                         }
                         break;
                     }
+
                     default:
                         break;
                 }

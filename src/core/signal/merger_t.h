@@ -47,7 +47,7 @@ namespace ploutus
 
             private:
                 std::mutex mutex_;
-                uint32_t merging_count_;                   // start/stop 嵌套计数；>0 时 PUB_SIG 挂链不直通
+                uint32_t merging_count_;                   // start/stop 嵌套计数；> 0 时 PUB_SIG 挂链不直通
                 protobuf::signal_t signal_;                // 当前 tick 合并链的根节点；more 链表挂在其上
                 protobuf::signal_t* cur_signal_;           // 批模式下指向链尾，下一条 PUB_SIG append 到 more
                 std::shared_ptr<i::receptor_i> receptor_;  // 批结束或直通时的下游（常为 cacher_t）

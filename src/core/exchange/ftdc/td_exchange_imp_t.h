@@ -99,7 +99,8 @@ namespace ploutus
                     data.traded = trade;
                 }
 
-                report_handle_t(const td_order_field_t& order)
+                report_handle_t(const td_order_field_t& order, uint64_t now)
+                  : time(now)
                 {
                     type = ORDER;
                     data.order = order;
@@ -130,7 +131,7 @@ namespace ploutus
                         td_rsp_field_t resp;
                     } action;
                 } data;
-                uint64_t time;
+                uint64_t time = 0;
             };
 
             struct query_result_impt_t
@@ -296,7 +297,8 @@ namespace ploutus
                             return;
                         }
 
-                        handle(report_t(*pOrder));
+                        auto now = calendar_time_t::local_time().nano_since_epoch();
+                        handle(report_t(*pOrder, now));
                     }
 
                     virtual void OnFrontConnected() override

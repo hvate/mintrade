@@ -12,34 +12,33 @@
 
 #include "demo_common.hpp"
 
-#include <ploutus/exchange/md_replayer_t.h>
-#include <ploutus/interface/receptor_i.h>
+#include <ploutus/protobuf/msg_t.h>
+#include <ploutus/signal/signal_t.h>
+#include <protobuf/subscription_t.pb.h>
 #include <ploutus/interface/sender_i.h>
 #include <ploutus/signal/market_data_t.h>
-#include <ploutus/signal/signal_server_t.h>
-#include <ploutus/signal/signal_t.h>
+#include <ploutus/interface/receptor_i.h>
 #include <ploutus/utils/signal_parser_t.h>
+#include <ploutus/exchange/md_replayer_t.h>
+#include <ploutus/signal/signal_server_t.h>
 
-#include <ploutus/protobuf/msg_t.h>
-#include <protobuf/subscription_t.pb.h>
-
-#include <algorithm>
-#include <cmath>
 #include <map>
 #include <set>
+#include <cmath>
+#include <algorithm>
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::exchange::md_replayer_t;
-using ploutus::i::receptor_i;
 using ploutus::i::sender_i;
+using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
-using ploutus::protobuf::subscription_signal_t;
-using ploutus::protobuf::subscription_t;
-using ploutus::signal::signal_server_t;
-using ploutus::signal::market_data_t;
 using ploutus::signal::signal_t;
+using ploutus::signal::market_data_t;
 using ploutus::utils::signal_parser_t;
+using ploutus::signal::signal_server_t;
+using ploutus::exchange::md_replayer_t;
+using ploutus::protobuf::subscription_t;
+using ploutus::protobuf::subscription_signal_t;
 
 namespace
 {
@@ -53,13 +52,13 @@ namespace
             {
             }
 
-            void subscribe_all(const std::shared_ptr<local_sub_receptor_t> & self)
+            void subscribe_all(const std::shared_ptr<local_sub_receptor_t>& self)
             {
                 std::set<std::string> ports;
                 const auto names = signal_parser_t::get_all_signals();
                 std::cout << "signals in conf: " << names.size() << " (local SUB_SIG)\n";
 
-                for (const auto & name : names)
+                for (const auto& name : names)
                 {
                     if (!signal_parser_t::is_valid(name))
                     {
@@ -77,7 +76,7 @@ namespace
                     std::cout << "  SUB_SIG (local): " << name << "\n";
                 }
 
-                for (const auto & port : ports)
+                for (const auto& port : ports)
                 {
                     subscription_t sub_sym;
                     sub_sym.set_name(port);
@@ -88,7 +87,7 @@ namespace
                 }
             }
 
-            void recv(const msg_t & msg) override final
+            void recv(const msg_t& msg) override final
             {
                 switch (msg.type)
                 {
@@ -101,6 +100,7 @@ namespace
                                   << " (cache ptr registered)\n";
                         break;
                     }
+
                     case msg_t::ACK_MKT:
                     {
                         const auto & md = *static_cast<const market_data_t *>(msg.buf);
@@ -108,6 +108,7 @@ namespace
                                   << " accept=" << (md.is_accept ? "yes" : "no") << "\n";
                         break;
                     }
+
                     case msg_t::PUB_SIG:
                     {
                         if (msg.buf != nullptr)
@@ -135,6 +136,7 @@ namespace
                         }
                         break;
                     }
+
                     case msg_t::PUB_MKT:
                     {
                         if (msg.buf == nullptr)
@@ -143,6 +145,7 @@ namespace
                         }
                         break;
                     }
+
                     default:
                         break;
                 }

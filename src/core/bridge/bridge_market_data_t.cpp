@@ -116,8 +116,8 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
 
         bool run_md(std::string& contract)
         {
-            uint32_t size = 0;
             std::string data;
+            uint32_t size = 0;
             ploutus::protobuf::market_data_t md;
 
             if (ifs_->read((char*)&size, sizeof(size)))
@@ -226,6 +226,7 @@ uint64_t bridge_marketdata_t::run()
         }
 
         td_->recv(msg_t{msg_t::PUB_MKT, nullptr});
+
         for (auto receptor : receptors)
         {
             receptor->recv(msg_t{msg_t::PUB_MKT, nullptr});

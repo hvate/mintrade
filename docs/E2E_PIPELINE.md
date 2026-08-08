@@ -80,12 +80,14 @@ flowchart TB
     SigW --> Reg
     Reg --> OH
     OH -->|"PLC_ORD"| Ts
-    Ts --> PM --> OM --> STC
+    Ts --> SM --> PM --> STC --> OM
     Ts -->|"PLC_ORD"| Td
     Td -->|"ORD_STS"| Ts
     Ts -->|"ORD_STS"| OH
     OH --> Reg
 ```
+
+图中：`SM`=`strategy_manager_t`，`PM`=`position_manager_t`，`STC`=`self_trade_checker_t`，`OM`=`order_manager_t`（调用顺序外→内）。
 
 **要点**：
 
@@ -255,7 +257,7 @@ PLOUTUS_TRADING_DAY=20161111 \
 
 ## 阶段 5：下单（order_handler → Trade Server → Td）
 
-策略经 `order_handler_t` 构造 `PLC_ORD`（`smart_limit_order`、`gfd_limit_order` 等）发给 `trade_server_t`；Ts 分配 **策略 local_id**、过 `position_manager_t` → `order_manager_t` → `self_trade_checker_t` 风控链，通过后转发 Td；`ORD_STS` 沿原路回到策略（Td id 在 `NEW` 时映射为策略 id）。风控拒单**不转发**柜台，策略立即收到 `ORD_STS`。
+策略经 `order_handler_t` 构造 `PLC_ORD`（`smart_limit_order`、`gfd_limit_order` 等）发给 `trade_server_t`；Ts 分配 **策略 local_id**、过装饰器链 **`strategy_manager_t` → `position_manager_t` → `self_trade_checker_t` → `order_manager_t`**，通过后转发 Td；`ORD_STS` 沿原路回到策略（Td id 在 `NEW` 时映射为策略 id）。风控拒单**不转发**柜台，策略立即收到 `ORD_STS`。
 
 **专篇**（`exec_mode` 定价、smoke 数字例、local_id 映射、`init_query`）：[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md) §2–4、[TRADE_SERVER.md](TRADE_SERVER.md)。
 
@@ -326,22 +328,13 @@ stateDiagram-v2
 
 ### 7.2 下单前检查 `pre_place_order`
 
-```124:149:src/core/trade/position_manager_t.cpp
-bool position_manager_t::pre_place_order(place_order_t& order, order_result_t& result)
-{
-    if (!check_max_size(contract, volume)) {
-        result.set_reason(order_result_t::EXCEED_MAX_POS);
-        return false;
-    }
-    get_direction(...);  // 自动区分 OPEN / CLOSE_TODAY / CLOSE_YESTERDAY
-    if (direction==OPEN && !check_margin(...)) {
-        result.set_reason(order_result_t::EXCEED_MARGIN);
-        return false;
-    }
-    add_processing_volume(...);  // 预占 processing 量
-    return true;
-}
-```
+顺序（见 [`position_manager_t.cpp`](../src/core/trade/position_manager_t.cpp)）：
+
+1. `check_price_limit` → 失败则 `EXCEED_PRICE_LIMIT`
+2. `check_max_size` → 失败则 `EXCEED_MAX_POS`
+3. `get_direction`（OPEN / CLOSE_TODAY / CLOSE_YESTERDAY）
+4. 若 OPEN：`check_margin` → 失败则 `EXCEED_MARGIN`
+5. `add_processing_volume` 预占在途量；`g_processing_volume_committed = true`
 
 ### 7.3 回报后更新持仓 `pre_on_result`
 
@@ -356,6 +349,7 @@ bool position_manager_t::pre_place_order(place_order_t& order, order_result_t& r
 | `reject_reason_t` | 含义 | 常见原因 |
 |-------------------|------|----------|
 | `NO_ERROR` | 正常 | — |
+| `EXCEED_PRICE_LIMIT` | 限价越界 | `symbol_list.conf` 的 `max_price`/`min_price` |
 | `EXCEED_MAX_POS` | 超最大持仓 | `max_size` 为 0、port 未配 |
 | `EXCEED_MARGIN` | 保证金不足 | `total_margin` 过小 |
 | `SELF_TRADE` | 自成交 | `self_trade_checker_t` 拦截 |

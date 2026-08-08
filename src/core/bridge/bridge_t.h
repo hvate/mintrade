@@ -59,8 +59,8 @@ namespace ploutus
                 //void reset();
 
             protected:
-                std::vector<std::shared_ptr<strat_t>> strats_;              // add_strategy 注册的 regression_t 列表
-                std::shared_ptr<ploutus::exchange::td_sim_i> td_;           // 共享仿真柜台；所有策略共用撮合
+                std::vector<std::shared_ptr<strat_t>> strats_;          // add_strategy 注册的 regression_t 列表
+                std::shared_ptr<ploutus::exchange::td_sim_i> td_;       // 共享仿真柜台；所有策略共用撮合
         };
     }
 }

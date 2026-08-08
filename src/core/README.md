@@ -305,7 +305,7 @@ sequenceDiagram
     rect rgb(255,251,235)
         Note right of Strat: 上行：策略 → 柜台
         Strat->>+Ts: send(PLC_ORD, receptor)
-        Ts->>Ts: order_manager / risk
+        Ts->>Ts: sm → pm → sc → om 风控链
         Ts->>+Td: send(PLC_ORD, Ts as receptor)
         Td-->>-Ts: recv(ORD_STS)
         Ts-->>-Strat: recv(ORD_STS)

@@ -173,11 +173,11 @@ class calc_t::imp_t
             {
                 // the signal is NOT ready but md is comming
                 // normally it is because src/dep is not ready but the other one is comming
-                PLOUTUS_LOGW("{} signal_calc {} recv mkt data before ACK_MKT stat_ {}"
-                    "contract {} timestamp {} open {} high {} low {} last {} volume {} bid {}@{} ask {}@{}",
-                    _LOG, signal_->name(), state_, md.contract(), 
-                    nano_to_string(md.timestamps().exchange()), md.open_price(), md.highest_price(), md.lowest_price(), 
-                    md.lastprice(), md.volume(), md.bid(0).volume(), md.bid(0).price(), md.ask(0).volume(), md.ask(0).price());
+                PLOUTUS_LOGW("{} signal_calc {} recv mkt data before ACK_MKT stat_ {} contract {} " 
+                    "timestamp {} open {} high {} low {} last {} volume {} bid {}@{} ask {}@{}",
+                    _LOG, signal_->name(), state_, md.contract(), nano_to_string(md.timestamps().exchange()), 
+                    md.open_price(), md.highest_price(), md.lowest_price(), md.lastprice(), md.volume(), md.bid(0).volume(), 
+                    md.bid(0).price(), md.ask(0).volume(), md.ask(0).price());
             }
 
             std::unique_lock<std::mutex> lock(mutex_);
