@@ -18,7 +18,6 @@
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/signal_parser_t.h"
 
-using namespace ploutus;
 using namespace ploutus::signal;
 
 using ploutus::i::receptor_i;

@@ -27,7 +27,7 @@ namespace
     class fake_receiver_t : public receptor_i
     {
         public:
-            virtual void recv(const msg_t & msg) override final
+            virtual void recv(const msg_t& msg) override final
             {
                 if (msg.type == msg_t::ACK_MKT)
                 {
@@ -40,11 +40,11 @@ namespace
                         return;
                     }
 
-                    data = *static_cast<const market_data_t *>(msg.buf);
+                    data = *static_cast<const market_data_t*>(msg.buf);
                 }
                 else if (msg.type == msg_t::ACK_SIG)
                 {
-                    signal_ptr_ = static_cast<const ss_t *>(msg.buf);
+                    signal_ptr_ = static_cast<const ss_t*>(msg.buf);
                     copy_signal_from(signal_ptr_);
                 }
                 else if (msg.type == msg_t::PUB_SIG)
@@ -68,17 +68,17 @@ namespace
                 return;
             }
 
-            const subscription_result_t & get_result()
+            const subscription_result_t& get_result()
             {
                 return result;
             }
 
-            const ss_t & get_signal()
+            const ss_t& get_signal()
             {
                 return signal_storage_;
             }
 
-            const market_data_t & get_data()
+            const market_data_t& get_data()
             {
                 return data;
             }
@@ -103,7 +103,7 @@ namespace
                 is_recv = false;
             }
         private:
-            void copy_signal_from(const ss_t * src)
+            void copy_signal_from(const ss_t* src)
             {
                 if (src == nullptr)
                 {
@@ -119,7 +119,7 @@ namespace
             subscription_result_t result;
             market_data_t data;
             ss_t signal_storage_{};
-            const ss_t * signal_ptr_ = nullptr;
+            const ss_t* signal_ptr_ = nullptr;
             std::atomic<bool> is_recv;
     };
     class fake_receiver2_t : public receptor_i
@@ -130,11 +130,11 @@ namespace
             {
             }
 
-            virtual void recv(const msg_t & msg) override final
+            virtual void recv(const msg_t& msg) override final
             {
                 if (msg.type == msg_t::ACK_MKT)
                 {
-                    md = static_cast<const md_t *>(msg.buf);
+                    md = static_cast<const md_t*>(msg.buf);
                     subscription_result_t result;
                     result.set_name(md->contract);
                     result.set_is_accept(md->is_accept);
@@ -172,12 +172,12 @@ namespace
             }
         private:
             shared_ptr<fake_receiver_t> rcv_;
-            const md_t * md;
+            const md_t* md;
     };
 
 } // namespace
 
-static void validate(const market_data_t & d1, const market_data_t & d2)
+static void validate(const market_data_t& d1, const market_data_t& d2)
 {
     REQUIRE(d1.contract() == d2.contract());
     REQUIRE(d1.timestamps().exchange() == d2.timestamps().exchange());
@@ -193,7 +193,7 @@ static void validate(const market_data_t & d1, const market_data_t & d2)
     REQUIRE(d1.min_price() == d2.min_price());
 }
 
-static void _validate_result(const shared_ptr<fake_receiver_t> & rc, const string & name)
+static void _validate_result(const shared_ptr<fake_receiver_t>& rc, const string& name)
 {
     REQUIRE(rc->wait_recv(10));
     REQUIRE(rc->get_signal().name == name);

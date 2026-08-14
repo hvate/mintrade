@@ -37,12 +37,12 @@ namespace
 
     struct converXSPEED
     {
-        static std::string to_date(const DFITCDepthMarketDataField & data)
+        static std::string to_date(const DFITCDepthMarketDataField& data)
         {
             return calendar_time_t::local_time().date_str();
         }
 
-        static std::string to_time(const DFITCDepthMarketDataField & data)
+        static std::string to_time(const DFITCDepthMarketDataField& data)
         {
             std::ostringstream oss;
             std::string time = sizeof(data.UpdateTime) == 8
@@ -55,7 +55,7 @@ namespace
             return oss.str();
         }
 
-        void operator()(market_data_t & to, const XSPEED_MARKET_DATA & from, uint64_t nano_since_epoch)
+        void operator()(market_data_t& to, const XSPEED_MARKET_DATA& from, uint64_t nano_since_epoch)
         {
             to.set_contract(from.InstrumentID);
             to.mutable_timestamps()->set_exchange(calendar_time_t(to_date(from.data), to_time(from.data)).nano_since_epoch());
@@ -110,7 +110,7 @@ namespace
               }
 
            public:
-              static md_api_t * CreateFtdcMdApi()
+              static md_api_t* CreateFtdcMdApi()
               {
                  return new md_api_t;
               }
@@ -120,12 +120,12 @@ namespace
                  phost_->Release();
               }
 
-              int SubscribeMarketData(char *ppInstrumentID[], int nCount)
+              int SubscribeMarketData(char* ppInstrumentID[], int nCount)
               {
                  return phost_->SubscribeMarketData(ppInstrumentID, nCount, req_id_++);
               }
 
-              int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+              int UnSubscribeMarketData(char* ppInstrumentID[], int nCount)
               {
                  return phost_->UnSubscribeMarketData(ppInstrumentID, nCount, req_id_++);
               }
@@ -140,17 +140,17 @@ namespace
                  phost_->Init(front_addr_, spi_);
               }
 
-              void RegisterFront(char *pszFrontAddress)
+              void RegisterFront(char* pszFrontAddress)
               {
                   front_addr_ = pszFrontAddress;
               }
 
-              void RegisterSpi(DFITCMdSpi *pSpi)
+              void RegisterSpi(DFITCMdSpi* pSpi)
               {
                   spi_ = pSpi;
               }
 
-              int ReqUserLogin(login_field_t *pReqUserLoginField, int)
+              int ReqUserLogin(login_field_t* pReqUserLoginField, int)
               {
                   DFITCUserLoginField login = {};
                   login.lRequestID = req_id_++;
@@ -159,19 +159,19 @@ namespace
                   return phost_->ReqUserLogin(&login);
               }
         private:
-            DFITCMdApi * phost_;
-            DFITCMdSpi * spi_;
-            char * front_addr_;
+            DFITCMdApi* phost_;
+            DFITCMdSpi* spi_;
+            char* front_addr_;
             std::atomic<long> req_id_;
     };
 
     class md_spi_t : public DFITCMdSpi
     {
-        virtual void OnRtnDepthMarketData(XSPEED_MARKET_DATA * pDepthMarketData) = 0;
-        virtual void OnRspUserLogin(DFITCUserLoginInfoRtnField *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-        virtual void OnRspSubMarketData(DFITCSpecificInstrumentField *pSpecificInstrument, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+        virtual void OnRtnDepthMarketData(XSPEED_MARKET_DATA* pDepthMarketData) = 0;
+        virtual void OnRspUserLogin(DFITCUserLoginInfoRtnField* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+        virtual void OnRspSubMarketData(DFITCSpecificInstrumentField* pSpecificInstrument, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
 
-        virtual void OnRspSubMarketData(struct DFITCSpecificInstrumentField * pSpecificInstrument, struct DFITCErrorRtnField * pRspInfo) final
+        virtual void OnRspSubMarketData(struct DFITCSpecificInstrumentField* pSpecificInstrument, struct DFITCErrorRtnField* pRspInfo) final
         {
             rsp_info_t rsp{};
             if (pRspInfo)
@@ -183,7 +183,7 @@ namespace
             OnRspSubMarketData(pSpecificInstrument, &rsp, 0, true);
         }
 
-        virtual void OnMarketData(struct DFITCDepthMarketDataField * pMarketDataField) final
+        virtual void OnMarketData(struct DFITCDepthMarketDataField* pMarketDataField) final
         {
             XSPEED_MARKET_DATA xspeed_data;
             xspeed_data.data = *pMarketDataField;
@@ -191,7 +191,7 @@ namespace
             OnRtnDepthMarketData(&xspeed_data);
         }
 
-        virtual void OnRspUserLogin(struct DFITCUserLoginInfoRtnField * pRspUserLogin, struct DFITCErrorRtnField * pRspInfo) final
+        virtual void OnRspUserLogin(struct DFITCUserLoginInfoRtnField* pRspUserLogin, struct DFITCErrorRtnField* pRspInfo) final
         {
             rsp_info_t rsp{};
             if (pRspInfo)
@@ -227,7 +227,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
         using _imp_t::send;
 };
 
-void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }

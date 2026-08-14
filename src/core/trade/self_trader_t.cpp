@@ -114,6 +114,11 @@ void self_trader_t::recv(const protobuf::msg_t& msg)
     else if (msg.type == msg_t::PUB_MKT)
     {
         self_trade();
+        if (!market_data_)
+        {
+            PLOUTUS_LOGW("[self_trader_t] PUB_MKT received but market_data_ is null");
+            return;
+        }
         uint64_t now = market_data_->timestamps.exchange;
         place_orders_before(now);
     }
@@ -388,13 +393,18 @@ void self_trader_t::match_trade(std::vector<uint64_t>& buy_lids, std::vector<uin
         const auto buy_volume = buy_record.order.volume();
         const auto sell_volume = sell_record.order.volume();
         const auto mid_price  = (buy_record.order.price() + sell_record.order.price()) / 2;
+
         if (buy_record.order.volume() >= -sell_record.order.volume())
         {
             volume = -sell_volume;
             ++sit;
+            if (buy_record.order.volume() <= -sell_record.order.volume())
+            {
+                //完全匹配，两边都消耗完
+                ++bit;
+            }
         }
-
-        if (buy_record.order.volume() <= -sell_record.order.volume())
+        else
         {
             volume = buy_volume;
             ++bit;

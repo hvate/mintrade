@@ -38,17 +38,17 @@ namespace
 
     struct converL2DFITC
     {
-        static std::string to_date(const MDBestAndDeep & data)
+        static std::string to_date(const MDBestAndDeep& data)
         {
             return std::string(data.TradeDate);
         }
 
-        static std::string to_time(const MDBestAndDeep & data)
+        static std::string to_time(const MDBestAndDeep& data)
         {
             return std::string(data.GenTime);
         }
 
-        void operator()(market_data_t & to, const L2DFITC_MARKET_DATA & from, uint64_t nano_since_epoch)
+        void operator()(market_data_t& to, const L2DFITC_MARKET_DATA& from, uint64_t nano_since_epoch)
         {
             to.set_contract(from.InstrumentID);
             to.mutable_timestamps()->set_exchange(calendar_time_t(to_date(from.data), to_time(from.data)).nano_since_epoch());
@@ -126,21 +126,21 @@ namespace
             _spi_i() {}
             virtual ~_spi_i() {}
             virtual void OnFrontConnected() = 0;
-            virtual void OnRtnDepthMarketData(L2DFITC_MARKET_DATA *pDepthMarketData) = 0;
-            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspSubMarketData(instr_field_t *pSpecificInstrument, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRtnDepthMarketData(L2DFITC_MARKET_DATA* pDepthMarketData) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspSubMarketData(instr_field_t* pSpecificInstrument, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
     };
 
     class _api_t
     {
         public:
-            void OnMarketData(void *data)
+            void OnMarketData(void* data)
             {
-                char *msg = static_cast<char *>(data);
+                char* msg = static_cast<char*>(data);
                 if (*msg == BEST_AND_DEEP) 
                 {
                     L2DFITC_MARKET_DATA l2Data = {};
-                    struct MDBestAndDeep *pMarketData = reinterpret_cast<struct MDBestAndDeep*>(msg+sizeof(char));
+                    struct MDBestAndDeep* pMarketData = reinterpret_cast<struct MDBestAndDeep*>(msg+sizeof(char));
                     l2Data.data = *pMarketData;
                     strcpy(l2Data.InstrumentID, pMarketData->Contract);
                     spi_->OnRtnDepthMarketData(&l2Data);
@@ -162,12 +162,12 @@ namespace
                 spi_->OnFrontConnected();
             }
 
-            void RegisterSpi(_spi_i *pspi)
+            void RegisterSpi(_spi_i* pspi)
             {
                 spi_ = pspi;
             }
 
-            void RegisterFront(char *pszFrontAddress)
+            void RegisterFront(char* pszFrontAddress)
             {
                 std::string port = "";
                 std::string ip = pszFrontAddress;
@@ -187,7 +187,7 @@ namespace
                 udp_port_ = stoi(port);
             }
 
-            int SubscribeMarketData(char **ppInstrumentID, int nCount)
+            int SubscribeMarketData(char** ppInstrumentID, int nCount)
             {
                 for (int i = 0; i < nCount; ++i)
                 {
@@ -200,7 +200,7 @@ namespace
                 return 0;
             }
 
-            int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+            int UnSubscribeMarketData(char* ppInstrumentID[], int nCount)
             {
                 return 0;
             }
@@ -210,7 +210,7 @@ namespace
                 delete this;
             }
 
-            int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
+            int ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
             {
                 std::string interface = std::string(pReqUserLoginField->BrokerID);
                 auto OnDataCb = [this](void* data) { OnMarketData(data); };
@@ -222,7 +222,7 @@ namespace
             }
 
         private:
-            _spi_i * spi_;
+            _spi_i* spi_;
             std::string exchange_;
             std::string udp_addr_;
             int udp_port_;
@@ -250,7 +250,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
         using _imp_t::send;
 };
 
-md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 
+md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
   : impl_(new exchange_imp_t(ip, broker, user, password, exchange, thread))
 {
 }

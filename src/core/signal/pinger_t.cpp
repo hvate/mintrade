@@ -25,26 +25,42 @@ pinger_t::~pinger_t()
 
 void pinger_t::start()
 {
-    if (op_count_++)
-    {
-        return;
-    }
+    op_count_.fetch_add(1, std::memory_order_relaxed);
 }
 
 void pinger_t::bingo()
 {
-    need_ping_ = true;
+    need_ping_.store(true, std::memory_order_relaxed);
 }
 
 void pinger_t::stop()
 {
-    if (--op_count_)
+    // 原子地检查 op_count_ 是否 > 0，若是则减 1；若已为 0 则不操作，防止下溢
+    uint32_t expected = op_count_.load(std::memory_order_relaxed);
+    while (expected > 0)
     {
+        if (!op_count_.compare_exchange_weak(expected, expected - 1, std::memory_order_acq_rel, std::memory_order_relaxed))
+        {
+            break;  // 成功减 1，expected 已被更新为减后的值
+        }
+        // CAS 失败，expected 已被 reload，继续重试
+    }
+
+    if (expected == 0)
+    {
+        // op_count_ 已经是 0，说明 start/stop 配对失衡
+        PLOUTUS_LOGW("[SignalPinger] stop() called with op_count_ already 0");
         return;
     }
 
-    bool expected = true;
-    if (need_ping_.compare_exchange_strong(expected, false))
+    if (expected > 1)
+    {
+         // 减 1 后仍 > 0，说明还有其他操作在进行，不需要 ping
+        return;
+    }
+
+    bool expected_ping = true;
+    if (need_ping_.compare_exchange_strong(expected_ping, false, std::memory_order_acq_rel, std::memory_order_relaxed))
     {
         msg_t ack = { msg_t::PUB_SIG, nullptr };
         receptor_->recv(ack);

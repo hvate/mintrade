@@ -19,7 +19,7 @@ using ploutus::time::str2nano;
 using ploutus::utils::strategy_parser_t;
 using namespace ploutus::pricer::strategy;
 
-void regression_t::init_daily_param(const std::string & strategy, daily_param_t & param)
+void regression_t::init_daily_param(const std::string& strategy, daily_param_t& param)
 {
     assert(strategy_parser_t::has_param(strategy, "ma5")
            && strategy_parser_t::has_param(strategy, "mr_ratio")

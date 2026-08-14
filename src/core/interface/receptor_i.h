@@ -50,7 +50,7 @@ namespace ploutus
                     }
 
                     /** 若下游仍存活则转发 recv。 */
-                    void chain_recv(const protobuf::msg_t & resp)
+                    void chain_recv(const protobuf::msg_t& resp)
                     {
                         if (auto chain = get_chain())
                         {

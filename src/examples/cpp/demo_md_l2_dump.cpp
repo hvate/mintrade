@@ -99,7 +99,7 @@ namespace
         return vendor;
     }
 
-    inline void append_vendor_name(std::vector<std::string> & names, const char * name)
+    inline void append_vendor_name(std::vector<std::string>& names, const char* name)
     {
         names.push_back(name);
     }
@@ -137,7 +137,7 @@ namespace
         return names;
     }
 
-    inline bool load_l2_md_config(l2_md_config_t & cfg, std::string & err)
+    inline bool load_l2_md_config(l2_md_config_t& cfg, std::string& err)
     {
         cfg.vendor = normalize_vendor(getenv_or("PLOUTUS_MD_L2_VENDOR", "remd"));
         cfg.ip = getenv_or("PLOUTUS_MD_L2_IP", "");
@@ -160,7 +160,7 @@ namespace
         return true;
     }
 
-    inline std::shared_ptr<sender_i> make_l2_md(const l2_md_config_t & cfg, std::string & err)
+    inline std::shared_ptr<sender_i> make_l2_md(const l2_md_config_t& cfg, std::string& err)
     {
     #ifdef PLOUTUS_DEMO_L2_REMD
         if (cfg.vendor == "remd")
@@ -251,7 +251,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;
@@ -341,7 +341,7 @@ int main(int argc, char ** argv)
 
     std::vector<std::shared_ptr<tick_dumper_t>> dumpers;
     dumpers.reserve(instrs.size());
-    for (const auto & instr : instrs)
+    for (const auto& instr : instrs)
     {
         std::cout << "subscribe    : " << instr << " (level " << level << ")\n";
         dumpers.push_back(tick_dumper_t::new_tick_dumper(md, db, instr, level));

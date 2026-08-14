@@ -28,8 +28,8 @@ namespace
         return static_cast<uint64_t>(hour * 3600 + minute * 60 + second) * 1000000000ULL;
     }
 
-    void feed_pb_md(regression_t & bridge,
-                    const std::string & contract,
+    void feed_pb_md(regression_t& bridge,
+                    const std::string& contract,
                     double bid,
                     double ask,
                     uint64_t exchange_ns)
@@ -42,17 +42,17 @@ namespace
         md.set_volume(10);
         md.set_max_price(ask + 500.0);
         md.set_min_price(bid - 500.0);
-        auto * b = md.add_bid();
+        auto* b = md.add_bid();
         b->set_price(bid);
         b->set_volume(10);
-        auto * a = md.add_ask();
+        auto* a = md.add_ask();
         a->set_price(ask);
         a->set_volume(10);
         bridge.feed(msg_t::PUB_MKT, md.SerializeAsString());
     }
 
-    void feed_pb_sig(regression_t & bridge,
-                     const std::string & name,
+    void feed_pb_sig(regression_t& bridge,
+                     const std::string& name,
                      double value,
                      uint64_t time)
     {
@@ -66,7 +66,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;

@@ -23,7 +23,7 @@ namespace
     };
 
     template<typename TIME>
-    void profile_time(uint64_t & max, double & avg)
+    void profile_time(uint64_t& max, double& avg)
     {
         auto last = TIME::local_time().nano_since_epoch();
         std::vector<uint64_t> perf(100000);
@@ -39,7 +39,7 @@ namespace
     }
 
     template<typename TIME>
-    void profile_from_nano(uint64_t & max, double & avg)
+    void profile_from_nano(uint64_t& max, double& avg)
     {
         std::vector<uint64_t> perf(100000);
         for (size_t i = 0; i < perf.size(); ++i)
@@ -56,7 +56,7 @@ namespace
     }
 
     template<typename TIME>
-    void profile_string(uint64_t & max, double & avg)
+    void profile_string(uint64_t& max, double& avg)
     {
         std::vector<uint64_t> perf(100000);
         for (size_t i = 0; i < perf.size(); ++i)

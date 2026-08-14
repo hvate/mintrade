@@ -395,13 +395,16 @@ void trade_server_t::recv(const protobuf::msg_t& msg)
             return;
         }
 
-        if (!know_id(from_id))
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        auto it = idmap_.find(from_id);
+        if (it == idmap_.end())
         {
             PLOUTUS_LOGW("recv msg=ORD_STS unknown td_local_id={} status={} contract={}", from_id, order_status_name(from_result.status()), from_result.contract());
             return;
         }
+        auto id = it->second;
+        lock.unlock();
 
-        auto id = get_id(from_id);
         PLOUTUS_LOGD("ord_id_map td_local_id={} strategy_local_id={}", from_id, id);
 
         auto& order_result = get_result(id);
@@ -502,7 +505,13 @@ void trade_server_t::map_id(const uint64_t from_id, const uint64_t to_id)
 uint64_t trade_server_t::get_id(const uint64_t from_id)
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    return idmap_[from_id];
+    auto it = idmap_.find(from_id);
+    if (it == idmap_.end())
+    {
+        PLOUTUS_LOGW("trade_server_t::get_id: from_id {} not found", from_id);
+        return 0;
+    }
+    return it->second;
 }
 
 bool trade_server_t::rget_id(const uint64_t to_id, uint64_t& from_id)

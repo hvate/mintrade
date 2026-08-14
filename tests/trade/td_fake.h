@@ -19,11 +19,11 @@ namespace fake
     {
         public:
             td_exchange_t();
-            td_exchange_t(const td_exchange_t &) = delete;
-            td_exchange_t & operator = (const td_exchange_t &) = delete;
+            td_exchange_t(const td_exchange_t&) = delete;
+            td_exchange_t& operator = (const td_exchange_t&) = delete;
             ~td_exchange_t();
             virtual void send(
-                ploutus::protobuf::msg_t & req,
+                ploutus::protobuf::msg_t& req,
                 std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
             void on_order(uint64_t id, int status, uint64_t volume, bool done);
             void on_trade(uint64_t id, uint64_t volume, double price);

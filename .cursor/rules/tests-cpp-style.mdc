@@ -72,13 +72,13 @@ namespace
 class fake_receiver_t : public receptor_i
 {
     public:
-        virtual void recv(const msg_t & msg) override final;
+        virtual void recv(const msg_t& msg) override final;
 
 // ❌
 class fake_receiver_t: public receptor_i
 {
 public:
-    virtual void recv(const msg_t & msg) override final;
+    virtual void recv(const msg_t& msg) override final;
 ```
 
 - 继承冒号前加空格：` : public` / ` : private`。
@@ -89,12 +89,12 @@ public:
 ## 成员 / 自由函数定义
 
 ```cpp
-            virtual void recv(const msg_t & msg) override final
+            virtual void recv(const msg_t& msg) override final
             {
                 ...
             }
 
-            const subscription_result_t & get_result()
+            const subscription_result_t& get_result()
             {
                 return result;
             }

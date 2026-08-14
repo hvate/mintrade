@@ -70,7 +70,7 @@ void td_market_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
 {
     assert(req.type == msg_t::PLC_ORD);
     double ticksize;
-    const place_order_t& proto_order = *static_cast<const place_order_t *>(req.buf);
+    const place_order_t& proto_order = *static_cast<const place_order_t*>(req.buf);
     std::string contract = proto_order.contract();
     if (slippage_in_tick_ == 0)
     {

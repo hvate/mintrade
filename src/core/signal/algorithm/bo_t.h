@@ -32,7 +32,7 @@ namespace ploutus
                     bo_t(post_func_t post, size_t keep_extra, int64_t seconds, double ticksize);
 
                     /** 有效 md：价差 tick 数写入 datum_。 */
-                    virtual void process(const protobuf::market_data_t &md) override;
+                    virtual void process(const protobuf::market_data_t& md) override;
 
                     /** 委托 datum_.is_ready()。 */
                     virtual bool is_ready() override

@@ -78,7 +78,7 @@ namespace ploutus
                 {
                 }
             private:
-                ostream_t & os_;
+                ostream_t& os_;
                 bool newline_;
         };
 

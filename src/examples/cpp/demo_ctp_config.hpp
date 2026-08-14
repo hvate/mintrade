@@ -39,7 +39,7 @@ namespace ploutus
         ctp_endpoint_t td;
     };
 
-    inline bool read_json_file(const std::string & path, Json::Value & root, std::string & err)
+    inline bool read_json_file(const std::string& path, Json::Value& root, std::string& err)
     {
         std::ifstream ifs(path.c_str());
         if (!ifs)
@@ -57,7 +57,7 @@ namespace ploutus
         return true;
     }
 
-    inline bool fill_endpoint_from_json(const Json::Value & node, ctp_endpoint_t & ep, std::string & err)
+    inline bool fill_endpoint_from_json(const Json::Value& node, ctp_endpoint_t& ep, std::string& err)
     {
         if (!node.isObject())
         {
@@ -86,7 +86,7 @@ namespace ploutus
         return true;
     }
 
-    inline bool load_ctp_config_from_json(const std::string & path, ctp_runtime_config_t & out, std::string & err)
+    inline bool load_ctp_config_from_json(const std::string& path, ctp_runtime_config_t& out, std::string& err)
     {
         Json::Value root;
         if (!read_json_file(path, root, err))
@@ -107,7 +107,7 @@ namespace ploutus
 
         if (root.isMember("run") && root["run"].isObject())
         {
-            const auto & run = root["run"];
+            const auto& run = root["run"];
             if (md_name.empty() && run.isMember("md_exchange"))
             {
                 md_name = run["md_exchange"].asString();
@@ -129,7 +129,7 @@ namespace ploutus
             td_name = "td_ctp";
         }
 
-        const auto & exchanges = root["exchanges"];
+        const auto& exchanges = root["exchanges"];
         if (!exchanges.isMember(md_name))
         {
             err = "exchanges." + md_name + " not found";
@@ -156,7 +156,7 @@ namespace ploutus
         return true;
     }
 
-    inline bool fill_endpoint_from_env(const char * prefix, ctp_endpoint_t & ep, std::string & err)
+    inline bool fill_endpoint_from_env(const char* prefix, ctp_endpoint_t& ep, std::string& err)
     {
         const std::string p(prefix);
         const std::string key_ip = p + "IP";
@@ -179,7 +179,7 @@ namespace ploutus
         return true;
     }
 
-    inline bool load_ctp_config(ctp_runtime_config_t & out, std::string & err)
+    inline bool load_ctp_config(ctp_runtime_config_t& out, std::string& err)
     {
         const auto config_path = getenv_or("PLOUTUS_CTP_CONFIG", "");
         if (!config_path.empty())
@@ -209,7 +209,7 @@ namespace ploutus
         return true;
     }
 
-    inline bool load_ctp_md_config_from_json(const std::string & path, ctp_endpoint_t & out, std::string & err)
+    inline bool load_ctp_md_config_from_json(const std::string& path, ctp_endpoint_t& out, std::string& err)
     {
         Json::Value root;
         if (!read_json_file(path, root, err))
@@ -227,7 +227,7 @@ namespace ploutus
         std::string md_name = md_key;
         if (root.isMember("run") && root["run"].isObject())
         {
-            const auto & run = root["run"];
+            const auto& run = root["run"];
             if (md_name.empty() && run.isMember("md_exchange"))
             {
                 md_name = run["md_exchange"].asString();
@@ -239,7 +239,7 @@ namespace ploutus
             md_name = "md_ctp";
         }
 
-        const auto & exchanges = root["exchanges"];
+        const auto& exchanges = root["exchanges"];
         if (!exchanges.isMember(md_name))
         {
             err = "exchanges." + md_name + " not found";
@@ -255,7 +255,7 @@ namespace ploutus
     }
 
     /** Md-only CTP settings (amqsvr / market-data publisher). */
-    inline bool load_ctp_md_config(ctp_endpoint_t & out, std::string & err)
+    inline bool load_ctp_md_config(ctp_endpoint_t& out, std::string& err)
     {
         const auto config_path = getenv_or("PLOUTUS_CTP_CONFIG", "");
         if (!config_path.empty())
@@ -266,13 +266,13 @@ namespace ploutus
         return fill_endpoint_from_env("PLOUTUS_CTP_MD_", out, err);
     }
 
-    inline void print_ctp_md_config_summary(const ctp_endpoint_t & md)
+    inline void print_ctp_md_config_summary(const ctp_endpoint_t& md)
     {
         std::cout << "md front       : " << md.ip << "\n";
         std::cout << "md broker/user : " << md.broker << " / " << md.user << "\n";
     }
 
-    inline void print_ctp_config_summary(const ctp_runtime_config_t & cfg)
+    inline void print_ctp_config_summary(const ctp_runtime_config_t& cfg)
     {
         print_ctp_md_config_summary(cfg.md);
         std::cout << "td front       : " << cfg.td.ip << "\n";

@@ -131,7 +131,7 @@ void channel_t::send(const void* buf, size_t len, bool more)
     _send_frame(sock_, buf, len, more ? ZMQ_SNDMORE : 0);
 }
 
-void channel_t::on_recv(const msg_t&, const void *, size_t)
+void channel_t::on_recv(const msg_t&, const void*, size_t)
 {
     PLOUTUS_UNREACHABLE("zmq::channel_t::on_recv: override in subclass");
 }

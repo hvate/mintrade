@@ -16,7 +16,7 @@ namespace ploutus
         class closure_t
         {
             public:
-                closure_t(ffi_type* rett, std::initializer_list<ffi_type*> argts, void (*fun)(ffi_cif *cif, void *ret, void **args, void *user_data), void * user);
+                closure_t(ffi_type* rett, std::initializer_list<ffi_type*> argts, void (*fun)(ffi_cif *cif, void* ret, void** args, void* user_data), void* user);
                 void* get_raw()
                 {
                     return raw_;

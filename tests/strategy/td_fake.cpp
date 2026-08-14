@@ -77,37 +77,37 @@ namespace
 
              virtual void OnFrontConnected() = 0;
              virtual void OnRspUserLogin(
-                     rsp_login_t *pRspUserLogin,
-                     rsp_t *pRspInfo,
+                     rsp_login_t* pRspUserLogin,
+                     rsp_t* pRspInfo,
                      int,
                      bool) = 0;
              virtual void OnRspOrderAction(
-                     action_t *,
-                     rsp_t *pRspInfo,
+                     action_t*,
+                     rsp_t* pRspInfo,
                      int,
                      bool) = 0;
              virtual void OnRspOrderInsert(
-                     order_t *order,
-                     rsp_t *pRspInfo,
+                     order_t* order,
+                     rsp_t* pRspInfo,
                      int,
                      bool) = 0;
-             virtual void OnRtnTrade(trade_t *) = 0;
-             virtual void OnRtnOrder(order_status_t *) = 0;
+             virtual void OnRtnTrade(trade_t*) = 0;
+             virtual void OnRtnOrder(order_status_t*) = 0;
      };
 
      class api_t
      {
          public:
-             void ReqUserLogin(req_login_t *, int)
+             void ReqUserLogin(req_login_t*, int)
              {
              }
 
-             void RegisterSpi(spi_t * spi)
+             void RegisterSpi(spi_t* spi)
              {
                  spi_ = spi;
              }
 
-             void RegisterFront(char *)
+             void RegisterFront(char*)
              {
              }
 
@@ -119,13 +119,13 @@ namespace
              {
              }
 
-             void ReqOrderInsert(order_t * order, int)
+             void ReqOrderInsert(order_t* order, int)
              {
                  rsp_t rsp = {};
                  spi_->OnRspOrderInsert(order, &rsp, 0, false);
              }
 
-             void ReqOrderAction(action_t *act, int)
+             void ReqOrderAction(action_t* act, int)
              {
                  rsp_t rsp = {};
                  spi_->OnRspOrderAction(act, &rsp, 0, false);
@@ -143,7 +143,7 @@ namespace
                  delete this;
              }
          private:
-             spi_t * spi_;
+             spi_t* spi_;
      };
     typedef td_exchange_imp_t<
        api_t,
@@ -217,20 +217,20 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           OnRtnTrade(&trade);
       }
 
-      void send(msg_t & msg, shared_ptr<receptor_i> recptor)
+      void send(msg_t& msg, shared_ptr<receptor_i> recptor)
       {
           _imp_t::send(msg, recptor);
           if (msg.type == msg_t::PLC_ORD)
           {
-              places_.push(*static_cast<place_order_t *>(msg.buf));
+              places_.push(*static_cast<place_order_t*>(msg.buf));
           }
           else if (msg.type == msg_t::ABT_ORD)
           {
-              aborts_.push(*static_cast<cancel_order_t *>(msg.buf));
+              aborts_.push(*static_cast<cancel_order_t*>(msg.buf));
           }
       }
 
-      bool dequeue(place_order_t & place)
+      bool dequeue(place_order_t& place)
       {
           if (places_.size())
           {
@@ -241,7 +241,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return false;
       }
 
-      bool dequeue(cancel_order_t & abort)
+      bool dequeue(cancel_order_t& abort)
       {
           if (aborts_.size())
           {
@@ -261,9 +261,9 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
    private:
       virtual void do_proto2td_action(
-              const rsp_login_t &,
-              const cancel_order_t & from,
-              action_t &to) override final
+              const rsp_login_t&,
+              const cancel_order_t& from,
+              action_t& to) override final
       {
           if (from.local_id())
           {
@@ -271,50 +271,50 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           }
       }
       virtual string do_proto2td_order(
-              const place_order_t & from,
-              order_t & to) override final
+              const place_order_t& from,
+              order_t& to) override final
       {
           to.UserOrderLocalID = id_++;
           return std::to_string(to.UserOrderLocalID);
       }
       virtual string do_get_exch_order_id(
-              const order_status_t & order) override final
+              const order_status_t& order) override final
       {
           return std::to_string(order.UserOrderLocalID);
       }
       virtual string do_get_td_place_id(
-              const order_t & order) override final
+              const order_t& order) override final
       {
           return std::to_string(order.UserOrderLocalID);
       }
       virtual string do_get_td_trade_id(
-              const trade_t & trade) override final
+              const trade_t& trade) override final
       {
           return std::to_string(trade.UserOrderLocalID);
       }
       virtual string do_get_td_order_id(
-              const order_status_t & order) override final
+              const order_status_t& order) override final
       {
           return std::to_string(order.UserOrderLocalID);
       }
       virtual bool do_td2proto_result(
-              const order_t & order,
-              const rsp_t & resp,
-              order_result_t & result) override final
+              const order_t& order,
+              const rsp_t& resp,
+              order_result_t& result) override final
       {
           return auto_accept_;
       }
       virtual bool do_td2proto_result(
-              const trade_t & trade,
-              order_result_t & result) override final
+              const trade_t& trade,
+              order_result_t& result) override final
       {
           result.set_volume(trade.TradeVolume);
           result.set_price(trade.TradePrice);
           return true;
       }
       virtual bool do_td2proto_result(
-              const order_status_t & order,
-              order_result_t & result) override final
+              const order_status_t& order,
+              order_result_t& result) override final
       {
           ostringstream oss;
           oss<<result.local_id();
@@ -331,17 +331,17 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       }
 };
 
-void td_exchange_t::send(msg_t & req, shared_ptr<receptor_i> recptor)
+void td_exchange_t::send(msg_t& req, shared_ptr<receptor_i> recptor)
 {
    return impl_->send(req, recptor);
 }
 
-bool td_exchange_t::dequeue(place_order_t & place)
+bool td_exchange_t::dequeue(place_order_t& place)
 {
     return impl_->dequeue(place);
 }
 
-bool td_exchange_t::dequeue(cancel_order_t & abort)
+bool td_exchange_t::dequeue(cancel_order_t& abort)
 {
     return impl_->dequeue(abort);
 }

@@ -18,10 +18,10 @@ namespace ustp
     {
         public:
             td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor);
-            td_exchange_t(const td_exchange_t &) = delete;
-            td_exchange_t & operator = (const td_exchange_t &) = delete;
+            td_exchange_t(const td_exchange_t&) = delete;
+            td_exchange_t& operator = (const td_exchange_t&) = delete;
             ~td_exchange_t();
-            virtual void send(ploutus::protobuf::msg_t & req, std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
+            virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
 
         private:
             class exchange_imp_t;

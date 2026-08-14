@@ -93,7 +93,7 @@ namespace
                 {
                     case msg_t::ACK_SIG:
                     {
-                        const auto & ack = *static_cast<const signal_t *>(msg.buf);
+                        const auto& ack = *static_cast<const signal_t*>(msg.buf);
                         caches_[ack.name] = &ack;
                         std::cout << "[ACK_SIG local] " << ack.name
                                   << " accept=" << (ack.is_accept ? "yes" : "no")
@@ -103,7 +103,7 @@ namespace
 
                     case msg_t::ACK_MKT:
                     {
-                        const auto & md = *static_cast<const market_data_t *>(msg.buf);
+                        const auto& md = *static_cast<const market_data_t*>(msg.buf);
                         std::cout << "[ACK_MKT local] " << md.contract
                                   << " accept=" << (md.is_accept ? "yes" : "no") << "\n";
                         break;
@@ -122,9 +122,9 @@ namespace
                             break;
                         }
                         std::cout << "  [PUB_SIG pulse] tick batch #" << pulse_count_ << ":\n";
-                        for (const auto & entry : caches_)
+                        for (const auto& entry : caches_)
                         {
-                            const signal_t * sig = entry.second;
+                            const signal_t* sig = entry.second;
                             if (sig == nullptr || std::isnan(sig->value.load()))
                             {
                                 continue;
@@ -158,7 +158,7 @@ namespace
 
         private:
             std::shared_ptr<sender_i> ss_;
-            std::map<std::string, const signal_t *> caches_;
+            std::map<std::string, const signal_t*> caches_;
             std::size_t pulse_count_{0};
             const std::size_t max_print_ =
                 static_cast<std::size_t>(std::max(1L, std::atol(getenv_or("PLOUTUS_PRINT_MAX_ROWS", "20").c_str())));
@@ -166,7 +166,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;

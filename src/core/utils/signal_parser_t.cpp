@@ -62,7 +62,7 @@ bool signal_parser_t::is_valid(const std::string& signal)
     {
         if (get_len(signal) < 0)
         {
-            PLOUTUS_LOGE("INVALOD len {} signal {}", get_len(signal), signal);
+            PLOUTUS_LOGE("INVALID len {} signal {}", get_len(signal), signal);
             return false;
         }
     }

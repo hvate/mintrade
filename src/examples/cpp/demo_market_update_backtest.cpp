@@ -25,7 +25,7 @@ using ploutus::bridge::regression_fast_t;
 using ploutus::exchange::md_replayer_t;
 using ploutus::exchange::td_market_t;
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;

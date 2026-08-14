@@ -305,6 +305,48 @@ def check_class_brace_indent(lines):
     return hits
 
 
+_PTR_REF_FMT = None
+
+
+def _ptr_ref_formatter():
+    global _PTR_REF_FMT
+    if _PTR_REF_FMT is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "format_ptr_ref_attach",
+            Path(__file__).resolve().parent / "format-ptr-ref-attach.py",
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _PTR_REF_FMT = mod
+    return _PTR_REF_FMT
+
+
+def check_ptr_ref_attach(lines):
+    """`Type&` / `Type*` attach to the type (see format-ptr-ref-attach.py)."""
+    mod = _ptr_ref_formatter()
+    hits = []
+    in_block = False
+    for i, line in enumerate(lines):
+        if in_block:
+            if "*/" in line:
+                in_block = False
+            continue
+        stripped = line.lstrip()
+        if stripped.startswith("/*") and "*/" not in line:
+            in_block = True
+            continue
+        if mod.fix_line(line) != line:
+            hits.append(
+                (
+                    i + 1,
+                    "`&`/`*` should attach to the type (`msg_t& msg`, `msg_t* ptr`)",
+                )
+            )
+    return hits
+
+
 def audit_file(path):
     text = path.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
@@ -331,6 +373,7 @@ def audit_file(path):
                 issues.append((i + 1, "use `} // namespace` before TEST_CASE"))
 
     issues.extend(check_sibling_if(lines))
+    issues.extend(check_ptr_ref_attach(lines))
     return issues
 
 

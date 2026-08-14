@@ -18,10 +18,10 @@ namespace dfitc
     {
         public:
             l2md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads = 96);
-            l2md_exchange_t(const l2md_exchange_t &) = delete;
-            l2md_exchange_t & operator = (const l2md_exchange_t &) = delete;
+            l2md_exchange_t(const l2md_exchange_t&) = delete;
+            l2md_exchange_t& operator = (const l2md_exchange_t&) = delete;
             ~l2md_exchange_t();
-            virtual void send(ploutus::protobuf::msg_t & msg, std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
+            virtual void send(ploutus::protobuf::msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
 
         private:
             class exchange_imp_t;

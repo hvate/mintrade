@@ -32,7 +32,7 @@ namespace
             {
             }
 
-            void send(msg_t & msg, shared_ptr<receptor_i> receptor)
+            void send(msg_t& msg, shared_ptr<receptor_i> receptor)
             {
                 if (reject_next_ && msg.type == msg_t::PLC_ORD)
                 {
@@ -60,15 +60,15 @@ namespace
     class test_t : public receptor_i
     {
         public:
-            virtual void recv(const ploutus::protobuf::msg_t & msg) override
+            virtual void recv(const ploutus::protobuf::msg_t& msg) override
             {
                 if (msg.type == msg_t::ORD_STS)
                 {
-                    results_.push(*static_cast<const order_result_t *>(msg.buf));
+                    results_.push(*static_cast<const order_result_t*>(msg.buf));
                 }
             }
 
-            bool dequeue(order_result_t & result)
+            bool dequeue(order_result_t& result)
             {
                 if (results_.size())
                 {

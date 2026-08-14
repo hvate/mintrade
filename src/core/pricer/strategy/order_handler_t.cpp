@@ -196,6 +196,11 @@ void order_handler_t::recv(const msg_t& msg)
         return;
     }
 
+    if (!market_data_)
+    {
+        PLOUTUS_LOGW("[order_handler_t] market_data_ is null, skipping");
+        return;
+    }
     auto timestamp = market_data_->timestamps.exchange.load();
     std::string last_md_time = nano_to_string(timestamp);
     auto result = *static_cast<const order_result_t*>(msg.buf);
@@ -564,8 +569,7 @@ void order_handler_t::smart_market_order(uint64_t timestamp, int64_t volume)
 void order_handler_t::smart_limit_order(uint64_t timestamp, int64_t volume)
 {
     auto price = _pick_price(volume, market_data_, ticksize_);
-    PLOUTUS_LOGI("[smart_limit_order]: orderNum: {} "
-        "symbol: {} side: {} targetPrice: {} tragetQty: {} md_timestamp: {}",
+    PLOUTUS_LOGI("[smart_limit_order]: orderNum: {} symbol: {} side: {} targetPrice: {} tragetQty: {} md_timestamp: {}",
         order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), price, volume, nano_to_string(timestamp));
 
     place_limit_order(timestamp, volume, price, place_order_t::IOC);
@@ -599,7 +603,7 @@ void order_handler_t::aggressive_limit_order(uint64_t timestamp, int64_t volume)
  * 发单路径：on_order_placed 预扣理论持仓 → 构造 place_order_t → trade_server_->send(PLC_ORD)。
  * Ts recv 侧分配 local_id（通常纳秒时间戳），NEW/ACCEPT 回报中带同一 id；本类不在发单前知晓 local_id。
  */
-void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond, int32_t logical_id)
+void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond)
 {
     position_monitor_->on_order_placed(volume, price);
     last_order_time_ = timestamp;
@@ -608,7 +612,6 @@ void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, doub
     new_order.set_volume(volume);
     new_order.set_contract(contract_);
     new_order.set_timestamp(timestamp);
-    new_order.set_logical_id(logical_id);
     new_order.set_time_condition(time_cond);
     new_order.set_market_order(false);
 

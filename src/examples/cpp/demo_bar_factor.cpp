@@ -144,7 +144,7 @@ namespace
                 }
                 std::cout << "\n";
 
-                for (const auto & name : factor_names_)
+                for (const auto& name : factor_names_)
                 {
                     if (!signal_parser_t::is_valid(name))
                     {
@@ -174,7 +174,7 @@ namespace
                 {
                     case msg_t::ACK_MKT:
                     {
-                        const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
+                        const auto& result = *static_cast<const subscription_result_t*>(msg.buf);
                         std::cout << "[ACK_MKT] " << result.name()
                                   << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
                         break;
@@ -182,7 +182,7 @@ namespace
 
                     case msg_t::ACK_SIG:
                     {
-                        const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
+                        const auto& result = *static_cast<const subscription_result_t*>(msg.buf);
                         std::cout << "[ACK_SIG] " << result.name()
                                   << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
                         break;
@@ -190,7 +190,7 @@ namespace
 
                     case msg_t::PUB_MKT:
                     {
-                        const auto & pb = *static_cast<const pb_market_data_t *>(msg.buf);
+                        const auto& pb = *static_cast<const pb_market_data_t*>(msg.buf);
                         if (pb.contract() != contract_)
                         {
                             break;
@@ -208,8 +208,8 @@ namespace
 
                     case msg_t::PUB_SIG:
                     {
-                        const auto & sig = *static_cast<const signal_t *>(msg.buf);
-                        for (const auto & want : factor_names_)
+                        const auto& sig = *static_cast<const signal_t*>(msg.buf);
+                        for (const auto& want : factor_names_)
                         {
                             if (sig.name() != want)
                             {
@@ -274,7 +274,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;
@@ -301,7 +301,7 @@ int main(int argc, char ** argv)
     load_signal_configs();
 
     const auto factor_names = default_factor_names();
-    for (const auto & name : factor_names)
+    for (const auto& name : factor_names)
     {
         if (!signal_parser_t::is_valid(name))
         {

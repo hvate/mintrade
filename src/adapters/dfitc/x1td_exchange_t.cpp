@@ -46,8 +46,8 @@ namespace
         } type;
         union
         {
-            CX1FtdcRspPriMatchInfoField *exe;
-            CX1FtdcRspPriCancelOrderField *cxl;
+            CX1FtdcRspPriMatchInfoField* exe;
+            CX1FtdcRspPriCancelOrderField* cxl;
         };
     };
 
@@ -66,7 +66,7 @@ namespace ploutus
             template <>
             struct order_traits<CX1FtdcCancelOrderField>
             {
-                static void from_login(CX1FtdcCancelOrderField & order, const login_field_t &login)
+                static void from_login(CX1FtdcCancelOrderField& order, const login_field_t& login)
                 {
                     strcpy(order.AccountID, login.UserID);
                 }
@@ -75,7 +75,7 @@ namespace ploutus
             template <>
             struct order_traits<order_ex_t>
             {
-                static void from_login(order_ex_t & order, const login_field_t &login)
+                static void from_login(order_ex_t& order, const login_field_t& login)
                 {
                     strcpy(order.AccountID, login.UserID);
                 }
@@ -91,13 +91,13 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
-            virtual void OnRtnTrade(trade_t *pTrade) = 0;
-            virtual void OnRtnOrder(order_reject_t *pTrade) = 0;
-            virtual void OnRspOrderInsert(order_ex_t *pInputOrder, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspOrderAction(CX1FtdcCancelOrderField *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspUserLogin(CX1FtdcRspUserLoginField *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRtnTrade(trade_t* pTrade) = 0;
+            virtual void OnRtnOrder(order_reject_t* pTrade) = 0;
+            virtual void OnRspOrderInsert(order_ex_t* pInputOrder, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspOrderAction(CX1FtdcCancelOrderField* pInputAction, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspUserLogin(CX1FtdcRspUserLoginField* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
 
-            virtual void OnRspCancelOrder(struct CX1FtdcRspOperOrderField * pRspOrderCancel, struct CX1FtdcRspErrorField * pErrorInfo)
+            virtual void OnRspCancelOrder(struct CX1FtdcRspOperOrderField* pRspOrderCancel, struct CX1FtdcRspErrorField* pErrorInfo)
             {
                 if(pErrorInfo)
                 {
@@ -119,7 +119,7 @@ namespace
                 PLOUTUS_LOGD("X1 OnFrontDisconnected {}", nReason);
             }
 
-            virtual void OnRspInsertOrder(struct CX1FtdcRspOperOrderField * pRspOrder, struct CX1FtdcRspErrorField * pErrorInfo)
+            virtual void OnRspInsertOrder(struct CX1FtdcRspOperOrderField* pRspOrder, struct CX1FtdcRspErrorField* pErrorInfo)
             {
                 order_ex_t order = {};
                 if(pErrorInfo)
@@ -146,7 +146,7 @@ namespace
                 }
             }
 
-            virtual void OnRspUserLogin(struct CX1FtdcRspUserLoginField * pRspUserLogin, struct CX1FtdcRspErrorField * pErrorInfo) 
+            virtual void OnRspUserLogin(struct CX1FtdcRspUserLoginField* pRspUserLogin, struct CX1FtdcRspErrorField* pErrorInfo) 
             {
                 if (pErrorInfo)
                 {
@@ -186,7 +186,7 @@ namespace
                 OnRtnTrade(&trade);
             }
 
-            virtual void OnRtnMatchedInfo(struct CX1FtdcRspPriMatchInfoField * pRtnMatchData)
+            virtual void OnRtnMatchedInfo(struct CX1FtdcRspPriMatchInfoField* pRtnMatchData)
             {
                 PLOUTUS_LOGD("<OnRtnMatchedInfo>LocalOrderID {} OrderSysID {} MatchID {} InstrumentID {} "
                       "BuySellType {} OpenCloseType {} MatchedPrice {} OrderAmount {} MatchedAmount {} "
@@ -233,7 +233,7 @@ namespace
             {
             }
 
-            int ReqOrderInsert(struct order_ex_t * pInsertOrderData, int)
+            int ReqOrderInsert(struct order_ex_t* pInsertOrderData, int)
             {
                 pInsertOrderData->RequestID = req_id_++;
                 int ret = phost_->ReqInsertOrder(pInsertOrderData);
@@ -241,12 +241,12 @@ namespace
                 {
                     PLOUTUS_LOGI("[X1]ReqOrderInsert failed {} {} ",ret, pInsertOrderData->LocalOrderID);
                     rsp_info_t rsp{-1, ""};
-                    static_cast<td_spi_t *>(spi_)->OnRspOrderInsert(pInsertOrderData, &rsp, 0, true);
+                    static_cast<td_spi_t*>(spi_)->OnRspOrderInsert(pInsertOrderData, &rsp, 0, true);
                 }
                 return ret;
             }
 
-            int ReqOrderAction(struct CX1FtdcCancelOrderField * pCancelOrderData, int)
+            int ReqOrderAction(struct CX1FtdcCancelOrderField* pCancelOrderData, int)
             {
                 pCancelOrderData->RequestID = req_id_++;
                 return phost_->ReqCancelOrder(pCancelOrderData);
@@ -263,17 +263,17 @@ namespace
                 phost_->SubscribePrivateTopic(X1_PrivateFlow_Req_Quick, 0);
             }
 
-            void RegisterFront(char *pszFrontAddress)
+            void RegisterFront(char* pszFrontAddress)
             {
                 front_addr_ = pszFrontAddress;
             }
 
-            void RegisterSpi(CX1FtdcTraderSpi *pSpi)
+            void RegisterSpi(CX1FtdcTraderSpi* pSpi)
             {
                 spi_ = pSpi;
             }
 
-            int ReqUserLogin(login_field_t *pReqUserLoginField, int)
+            int ReqUserLogin(login_field_t* pReqUserLoginField, int)
             {
                 CX1FtdcReqUserLoginField loginField = {};
                 strcpy_s(loginField.AccountID, pReqUserLoginField->UserID);
@@ -283,30 +283,30 @@ namespace
                  
             }
 
-            int ReqQryPosition(CX1FtdcQryPositionField *field)
+            int ReqQryPosition(CX1FtdcQryPositionField* field)
             {
                 return phost_->ReqQryPosition(field);
             }
 
-            int ReqQryCustomerCapital(CX1FtdcQryCapitalField *field)
+            int ReqQryCustomerCapital(CX1FtdcQryCapitalField* field)
             {
                 return phost_->ReqQryCustomerCapital(field);
             }
 
-            int ReqQryExchangeInstrument(CX1FtdcQryExchangeInstrumentField *field)
+            int ReqQryExchangeInstrument(CX1FtdcQryExchangeInstrumentField* field)
             {
                 return phost_->ReqQryExchangeInstrument(field);
             }
 
-            int ReqQryOrderInfo(CX1FtdcQryOrderField *field)
+            int ReqQryOrderInfo(CX1FtdcQryOrderField* field)
             {
                 return phost_->ReqQryOrderInfo(field);
             }
 
         private:
-            CX1FtdcTraderApi * phost_;
-            CX1FtdcTraderSpi * spi_;
-            char * front_addr_;
+            CX1FtdcTraderApi* phost_;
+            CX1FtdcTraderSpi* spi_;
+            char* front_addr_;
             std::atomic<long> req_id_;
             bool login;
     };
@@ -328,7 +328,7 @@ namespace
 class x1td_exchange_t::exchange_imp_t : private _imp_t
 {
    public:
-      exchange_imp_t(const std::string & ip, const std::string & broker, const std::string & user, const std::string & password)
+      exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password)
         : _imp_t(ip, broker, user, password, X1_PrivateFlow_Req_Resume, new td_api_t, false),
           local_id_(1),
           account_(user)
@@ -338,7 +338,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
       using _imp_t::run;
 
    private:
-      static int x1_query_request_id(int fallback, CX1FtdcRspErrorField *error_info)
+      static int x1_query_request_id(int fallback, CX1FtdcRspErrorField* error_info)
       {
           if (error_info && error_info->RequestID != 0)
           {
@@ -366,7 +366,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
           }
       }
 
-      virtual void OnRspQryPosition(CX1FtdcRspPositionField *pPositionInfoRtn, CX1FtdcRspErrorField *pErrorInfo, bool bIsLast) override final
+      virtual void OnRspQryPosition(CX1FtdcRspPositionField* pPositionInfoRtn, CX1FtdcRspErrorField* pErrorInfo, bool bIsLast) override final
       {
           const int request_id = pPositionInfoRtn ? pPositionInfoRtn->RequestID : x1_query_request_id(-1, pErrorInfo);
           auto position_data = find_pending_position(request_id);
@@ -415,7 +415,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
           OnRtnQueryResult(q);
       }
 
-      virtual void OnRspCustomerCapital(CX1FtdcRspCapitalField *pCapitalInfoRtn, CX1FtdcRspErrorField *pErrorInfo, bool bIsLast) override final
+      virtual void OnRspCustomerCapital(CX1FtdcRspCapitalField* pCapitalInfoRtn, CX1FtdcRspErrorField* pErrorInfo, bool bIsLast) override final
       {
           const int request_id = pCapitalInfoRtn ? pCapitalInfoRtn->RequestID : x1_query_request_id(-1, pErrorInfo);
           auto customercapital_data = find_pending_customercapital(request_id);
@@ -459,7 +459,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
           OnRtnQueryResult(q);
       }
 
-      virtual void OnRspQryExchangeInstrument(CX1FtdcRspExchangeInstrumentField *pInstrumentData, CX1FtdcRspErrorField *pErrorInfo, bool bIsLast) override final
+      virtual void OnRspQryExchangeInstrument(CX1FtdcRspExchangeInstrumentField* pInstrumentData, CX1FtdcRspErrorField* pErrorInfo, bool bIsLast) override final
       {
           const int request_id = pInstrumentData ? pInstrumentData->RequestID : x1_query_request_id(-1, pErrorInfo);
           auto instr_data = find_pending_instr(request_id);
@@ -501,7 +501,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
           OnRtnQueryResult(q);
       }
 
-      virtual void OnRspQryOrderInfo(CX1FtdcRspOrderField *pRtnOrderData, CX1FtdcRspErrorField *pErrorInfo, bool bIsLast) override final
+      virtual void OnRspQryOrderInfo(CX1FtdcRspOrderField* pRtnOrderData, CX1FtdcRspErrorField* pErrorInfo, bool bIsLast) override final
       {
           const int request_id = pRtnOrderData ? pRtnOrderData->RequestID : x1_query_request_id(-1, pErrorInfo);
           auto placeorder_data = find_pending_placeorder(request_id);
@@ -553,7 +553,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
           OnRtnQueryResult(q);
       }
 
-      virtual int do_query_action_with_id(query_order_t & query, td_api_t *api, int id) override final
+      virtual int do_query_action_with_id(query_order_t& query, td_api_t* api, int id) override final
       {
           if (query.kind() == query_order_t::POSITION)
           {
@@ -631,7 +631,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
           return stream.str();
       }
 
-      virtual void do_proto2td_action(const CX1FtdcRspUserLoginField & login, const cancel_order_t & from, CX1FtdcCancelOrderField &to) override final
+      virtual void do_proto2td_action(const CX1FtdcRspUserLoginField& login, const cancel_order_t& from, CX1FtdcCancelOrderField& to) override final
       {
           to.LocalOrderID = from.local_id();
           to.X1OrderID = std::stol(from.exchange_id());
@@ -641,7 +641,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
           }   
       }
       
-      virtual std::string do_proto2td_order(const place_order_t & from, order_ex_t & to) override final
+      virtual std::string do_proto2td_order(const place_order_t& from, order_ex_t& to) override final
       {
           strcpy_s(to.InstrumentID, from.contract().c_str());
           to.BuySellType = do_proto2td_direction(from, X1_FTDC_SPD_BUY, X1_FTDC_SPD_SELL);
@@ -662,27 +662,27 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
           return _to_hexstr(to.LocalOrderID);
       }
 
-      virtual std::string do_get_exch_order_id(const order_reject_t & order) override final
+      virtual std::string do_get_exch_order_id(const order_reject_t& order) override final
       {
           return "";
       }
 
-      virtual std::string do_get_td_place_id(const order_ex_t & order) override final
+      virtual std::string do_get_td_place_id(const order_ex_t& order) override final
       {
           return _to_hexstr(order.LocalOrderID);
       }
 
-      virtual std::string do_get_td_trade_id(const trade_t & trade) override final
+      virtual std::string do_get_td_trade_id(const trade_t& trade) override final
       {
           return trade.type == trade_t::EXE ? _to_hexstr(trade.exe->LocalOrderID) : _to_hexstr(trade.cxl->LocalOrderID);
       }
 
-      virtual std::string do_get_td_order_id(const order_reject_t & order) override final
+      virtual std::string do_get_td_order_id(const order_reject_t& order) override final
       {
           return _to_hexstr(order.LocalOrderID);
       }
 
-      virtual bool do_td2proto_result(const order_ex_t & order, const rsp_info_t & resp, order_result_t & result) override final
+      virtual bool do_td2proto_result(const order_ex_t& order, const rsp_info_t& resp, order_result_t& result) override final
       {
           if(resp.ErrorID!=0)
           {
@@ -695,7 +695,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
           return true;
       }
 
-      virtual bool do_td2proto_result(const trade_t & trade, order_result_t & result) override final
+      virtual bool do_td2proto_result(const trade_t& trade, order_result_t& result) override final
       {
           if (result.done())
           {
@@ -745,7 +745,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
           return true;
       }
 
-      virtual bool do_td2proto_result(const order_reject_t & order, order_result_t & result) override final
+      virtual bool do_td2proto_result(const order_reject_t& order, order_result_t& result) override final
       {
           result.set_cancel_volume(result.remain_volume());
           result.set_remain_volume(0);

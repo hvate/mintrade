@@ -158,7 +158,7 @@ std::vector<double> strategy_parser_t::get_double_vec_param(const std::string& s
     std::vector<double> result;
     if (_get_strategy_json(strategy).isMember(param))
     {
-        auto & json = _get_strategy_json(strategy)[param];
+        auto& json = _get_strategy_json(strategy)[param];
         result.reserve(result.size() + json.size());
         std::transform(json.begin(), json.end(), std::back_inserter(result),
             [](const auto& val) { return val.asDouble(); });

@@ -8,7 +8,7 @@
 
 namespace
 {
-        const char * const MDS_INI_TEMPLATE = R"__MDS_INI__(#
+        const char* const MDS_INI_TEMPLATE = R"__MDS_INI__(#
     # MDS API接口库的配置文件样例
     #
 

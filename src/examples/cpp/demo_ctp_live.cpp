@@ -24,7 +24,7 @@
 using namespace ploutus::examples;
 using namespace ploutus::examples::ctp_demo;
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     init_logging();
 

@@ -165,7 +165,8 @@ namespace ploutus
                     /** sum / size；等价于 post_func _avg 里的 sum/size（窗口算术均值）。 */
                     double get_mean() const
                     {
-                        return get_sum() / get_size();
+                        size_t sz = get_size();
+                        return (sz > 0) ? (get_sum() / sz) : 0.0;
                     }
 
                     /**
@@ -175,14 +176,14 @@ namespace ploutus
                     */
                     double get_sample_variance() const
                     {
-                        if (get_size()==1)
+                        if (get_size() <= 1)
                         {
                             return 0.0;
                         }
 
                         double sum = 0.0;
                         auto mean = get_mean();
-                        for (auto &d : datum_)
+                        for (auto& d : datum_)
                         {
                             auto diff = val_func_(d) - mean;
                             sum += diff * diff;

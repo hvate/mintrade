@@ -45,8 +45,8 @@ namespace
 
         union
         {
-            DFITCMatchRtnField *exe;
-            DFITCOrderCanceledRtnField *cxl;
+            DFITCMatchRtnField* exe;
+            DFITCOrderCanceledRtnField* cxl;
         };
     };
 
@@ -65,7 +65,7 @@ namespace ploutus
             template <>
             struct order_traits<DFITCCancelOrderField>
             {
-                static void from_login(DFITCCancelOrderField & order, const login_field_t &login)
+                static void from_login(DFITCCancelOrderField& order, const login_field_t& login)
                 {
                     strcpy(order.accountID, login.UserID);
                 }
@@ -74,7 +74,7 @@ namespace ploutus
             template <>
             struct order_traits<order_ex_t>
             {
-                static void from_login(order_ex_t & order, const login_field_t &login)
+                static void from_login(order_ex_t& order, const login_field_t& login)
                 {
                     strcpy(order.accountID, login.UserID);
                 }
@@ -108,13 +108,13 @@ namespace
             {
             }
 
-            int ReqOrderInsert(struct order_ex_t * pInsertOrderData, int)
+            int ReqOrderInsert(struct order_ex_t* pInsertOrderData, int)
             {
                 pInsertOrderData->lRequestID = req_id_++;
                 return phost_->ReqInsertOrder(pInsertOrderData);
             }
 
-            int ReqOrderAction(struct DFITCCancelOrderField * pCancelOrderData, int)
+            int ReqOrderAction(struct DFITCCancelOrderField* pCancelOrderData, int)
             {
                 pCancelOrderData->lRequestID = req_id_++;
                 return phost_->ReqCancelOrder(pCancelOrderData);
@@ -130,17 +130,17 @@ namespace
                 phost_->Init(front_addr_, spi_);
             }
 
-            void RegisterFront(char *pszFrontAddress)
+            void RegisterFront(char* pszFrontAddress)
             {
                 front_addr_ = pszFrontAddress;
             }
 
-            void RegisterSpi(DFITCTraderSpi *pSpi)
+            void RegisterSpi(DFITCTraderSpi* pSpi)
             {
                 spi_ = pSpi;
             }
 
-            int ReqUserLogin(login_field_t *pReqUserLoginField, int)
+            int ReqUserLogin(login_field_t* pReqUserLoginField, int)
             {
                 DFITCUserLoginField login = {};
                 login.lRequestID = req_id_++;
@@ -150,9 +150,9 @@ namespace
             }
 
         private:
-            DFITCTraderApi * phost_;
-            DFITCTraderSpi * spi_;
-            char * front_addr_;
+            DFITCTraderApi* phost_;
+            DFITCTraderSpi* spi_;
+            char* front_addr_;
             std::atomic<long> req_id_;
     };
 
@@ -160,13 +160,13 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
-            virtual void OnRtnTrade(trade_t *pTrade) = 0;
-            virtual void OnRtnOrder(order_reject_t *pTrade) = 0;
-            virtual void OnRspOrderInsert(order_ex_t *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspOrderAction(DFITCCancelOrderField *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspUserLogin(DFITCUserLoginInfoRtnField *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRtnTrade(trade_t* pTrade) = 0;
+            virtual void OnRtnOrder(order_reject_t* pTrade) = 0;
+            virtual void OnRspOrderInsert(order_ex_t* pInputAction, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspOrderAction(DFITCCancelOrderField* pInputAction, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspUserLogin(DFITCUserLoginInfoRtnField* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
 
-            virtual void OnRspCancelOrder(struct DFITCOrderRspDataRtnField * pRspOrderCancel, struct DFITCErrorRtnField * pErrorInfo)
+            virtual void OnRspCancelOrder(struct DFITCOrderRspDataRtnField* pRspOrderCancel, struct DFITCErrorRtnField* pErrorInfo)
             {
                 if(pErrorInfo)
                 {
@@ -183,7 +183,7 @@ namespace
                 }
             }
 
-            virtual void OnRspInsertOrder(struct DFITCOrderRspDataRtnField * pRspOrder, struct DFITCErrorRtnField * pErrorInfo)
+            virtual void OnRspInsertOrder(struct DFITCOrderRspDataRtnField* pRspOrder, struct DFITCErrorRtnField* pErrorInfo)
             {
                 order_ex_t order = {};
                 if(pErrorInfo)
@@ -214,7 +214,7 @@ namespace
                 }
             }
 
-            virtual void OnRspUserLogin(struct DFITCUserLoginInfoRtnField * pRspUserLogin, struct DFITCErrorRtnField * pErrorInfo)
+            virtual void OnRspUserLogin(struct DFITCUserLoginInfoRtnField* pRspUserLogin, struct DFITCErrorRtnField* pErrorInfo)
             {
                 if (pErrorInfo)
                 {
@@ -230,7 +230,7 @@ namespace
                 }
             }
 
-            virtual void OnRtnCancelOrder(struct DFITCOrderCanceledRtnField * pRtnCancelOrderData)
+            virtual void OnRtnCancelOrder(struct DFITCOrderCanceledRtnField* pRtnCancelOrderData)
             {
                 PLOUTUS_LOGD("<OnRtnCancelOrder>localOrderID {} OrderSysID {} instrumentID {} "
                       "insertPrice {} buySellType {} openCloseType {} cancelAmount {} "
@@ -252,7 +252,7 @@ namespace
                 OnRtnTrade(&trade);
             }  
 
-            virtual void OnRtnMatchedInfo(struct DFITCMatchRtnField * pRtnMatchData)
+            virtual void OnRtnMatchedInfo(struct DFITCMatchRtnField* pRtnMatchData)
             {
                 PLOUTUS_LOGD("<OnRtnMatchedInfo>localOrderID {} OrderSysID {} matchID {} instrumentID {} "
                       "buySellType {} openCloseType {} matchedPrice {} orderAmount {} matchedAmount {} matchedTime {} "
@@ -297,7 +297,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             return stream.str();
         }
 
-        virtual void do_proto2td_action(const DFITCUserLoginInfoRtnField & login, const cancel_order_t & from, DFITCCancelOrderField &to) override final
+        virtual void do_proto2td_action(const DFITCUserLoginInfoRtnField& login, const cancel_order_t& from, DFITCCancelOrderField& to) override final
         {
             to.localOrderID = from.local_id();
             to.spdOrderID = std::stol(from.exchange_id());
@@ -307,7 +307,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             }
         }
 
-        virtual std::string do_proto2td_order(const place_order_t & from, order_ex_t & to) override final
+        virtual std::string do_proto2td_order(const place_order_t& from, order_ex_t& to) override final
         {
             to.buySellType = from.volume() > 0 ? DFITC_SPD_BUY : DFITC_SPD_SELL;
             strcpy(to.instrumentID, from.contract().c_str());
@@ -328,27 +328,27 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             return _to_hexstr(to.localOrderID);
         }
 
-        virtual std::string do_get_exch_order_id(const order_reject_t & order) override final
+        virtual std::string do_get_exch_order_id(const order_reject_t& order) override final
         {
             return _to_hexstr(order.spdOrderID);
         }
 
-        virtual std::string do_get_td_place_id(const order_ex_t & order) override final
+        virtual std::string do_get_td_place_id(const order_ex_t& order) override final
         {
             return _to_hexstr(order.localOrderID);
         }
 
-        virtual std::string do_get_td_trade_id(const trade_t & trade) override final
+        virtual std::string do_get_td_trade_id(const trade_t& trade) override final
         {
             return trade.type == trade_t::EXE ? _to_hexstr(trade.exe->localOrderID) : _to_hexstr(trade.cxl->localOrderID);
         }
 
-        virtual std::string do_get_td_order_id(const order_reject_t & order) override final
+        virtual std::string do_get_td_order_id(const order_reject_t& order) override final
         {
             return _to_hexstr(order.localOrderID);
         }
 
-        virtual bool do_td2proto_result(const order_ex_t & order, const rsp_info_t & resp, order_result_t & result) override final
+        virtual bool do_td2proto_result(const order_ex_t& order, const rsp_info_t& resp, order_result_t& result) override final
         {
             if(resp.ErrorID != 0)
             {
@@ -361,7 +361,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             return true;
         }
 
-        virtual bool do_td2proto_result(const trade_t & trade, order_result_t & result) override final
+        virtual bool do_td2proto_result(const trade_t& trade, order_result_t& result) override final
         {
             if (result.done())
             {
@@ -411,7 +411,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             return true;
         }
 
-        virtual bool do_td2proto_result(const order_reject_t & order, order_result_t & result) override final
+        virtual bool do_td2proto_result(const order_reject_t& order, order_result_t& result) override final
         {
             result.set_cancel_volume(result.remain_volume());
             result.set_remain_volume(0);

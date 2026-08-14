@@ -44,6 +44,26 @@
 
 续行以 `:` 开头的 init-list，相对上一行构造函数声明符（以 `)` 结尾）多缩进 **恰好 2 空格**。多行续行（不以 `:` 开头）对齐到 `colon_indent + 2`（与 `: ` 后第一个成员同列）。勿与继承（`: public` 等）混淆。范本：`src/core/pricer/bar_t.cpp`、`src/core/db/filesys/journal_t.cpp`。
 
+## 指针 / 引用附着（`Type&` / `Type*`）
+
+`&` 与 `*` 紧贴类型名（左对齐），变量名（若有）前保留一个空格：
+
+```cpp
+// ✅
+void recv(const msg_t& msg);
+msg_t* ptr;
+order_result_t& result;
+const place_order_t* p = static_cast<const place_order_t*>(req.buf);
+
+// ❌
+void recv(const msg_t & msg);
+msg_t * ptr;
+msg_t &result;
+static_cast<const place_order_t *>(req.buf);
+```
+
+适用于参数、局部变量、成员、返回类型与 C++ 风格转换。批量：`scripts/format-ptr-ref-attach.py`（已接入 `format-cpp.py`）。脚本用声明上下文启发式，避免把 `a * b` / `a & b` 等二元运算误改。
+
 ## 工具
 
 ```bash
@@ -53,9 +73,14 @@ python3 scripts/format-cpp.py
 # 审计 / CI 检查（有问题则 exit 1）
 python3 scripts/check-cpp-format.py
 python3 scripts/audit-cpp-format.py   # 同上，输出详情
+
+# 可选：未使用 using / include（默认 dry-run；写盘需 --apply，见 scripts/README）
+python3 scripts/apply-unused-usings.py src tests
 ```
 
-`format-cpp.py` 依次运行：版权头 → 继承冒号 → 构造函数 init-list 冒号缩进 → 访问缩进 → 匿名/嵌套 namespace → 函数后空行 → 相邻 if 空行 → 头文件 `*/` 后空行清理。
+`format-cpp.py` 依次运行：版权头 → 继承冒号 → 构造函数 init-list 冒号缩进 → 访问缩进 → 匿名/嵌套 namespace → 函数后空行 → 相邻 if 空行 → 头文件 `*/` 后空行清理 → 指针/引用附着（`Type&` / `Type*`）。
+
+清理未使用 `using` / `#include` 的脚本说明与 `--namespaces` 编译验证用法见 [scripts/README.md §开发与维护](../scripts/README.md#开发与维护可选)。
 
 ## 范本文件
 

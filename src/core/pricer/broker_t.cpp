@@ -84,7 +84,6 @@ static inline void _notify_client(std::weak_ptr<broker_t::client_i> client_wptr,
 
 static inline int _to_position(const position_effect_t& pe, const side_t& s)
 {
-    assert(!(pe == position_effect_t::CLOSE_TODAY));
     if (pe == position_effect_t::OPEN)
     {
         if (s == side_t::BUY)
@@ -92,6 +91,19 @@ static inline int _to_position(const position_effect_t& pe, const side_t& s)
             return 1;
         }
         else if (s == side_t::SELL)
+        {
+            return -1;
+        }
+    }
+
+    // CLOSE / CLOSE_TODAY / CLOSE_YESTERDAY → 反向
+    if (pe == position_effect_t::CLOSE || pe == position_effect_t::CLOSE_TODAY)
+    {
+        if (s == side_t::BUY) 
+        {
+            return 1;
+        }
+        else if (s == side_t::SELL) 
         {
             return -1;
         }

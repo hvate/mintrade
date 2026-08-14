@@ -5,6 +5,7 @@
 
 #include "cond_trader_t.h"
 #include "ploutus/utils/csv_t.h"
+#include "ploutus/log/logger_t.h"
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/time/calendar_time_t.h"
@@ -58,6 +59,12 @@ void cond_trader_t::do_parse_mode(const std::string& mode)
 
 bool cond_trader_t::do_parse_trade_price(const std::string& trade_price)
 {
+    if (trade_price.empty())
+    {
+        PLOUTUS_LOGW("[cond_trader_t] empty trade_price string");
+        return false;
+    }
+
     mode_ |= LIMIT_BIT;
     switch (toupper(trade_price[0]))
     {

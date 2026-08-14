@@ -36,7 +36,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;
@@ -81,7 +81,7 @@ int main(int argc, char ** argv)
     auto database = std::make_shared<db_t>(boost::filesystem::path(out_dir));
     auto qd = query_dumper_t::new_query_dumper(td, database, out_name);
 
-    for (const auto & contract : contracts)
+    for (const auto& contract : contracts)
     {
         std::cout << "query_comission: " << contract << "\n";
         qd->query_contract(contract);

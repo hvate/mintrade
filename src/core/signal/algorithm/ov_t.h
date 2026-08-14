@@ -27,7 +27,7 @@ namespace ploutus
                     explicit ov_t(int64_t seconds);
 
                     /** 有效 md：openinterest 与 volume 分别写入 datum1_/datum2_。 */
-                    virtual void process(const protobuf::market_data_t &md) override;
+                    virtual void process(const protobuf::market_data_t& md) override;
 
                     /** 长窗 datum2_.is_ready()。 */
                     virtual bool is_ready() override

@@ -20,7 +20,7 @@ using ploutus::exchange::md_replayer_t;
 
 namespace
 {
-    std::vector<boost::filesystem::path> replay_files(const std::string & tick_file, int passes)
+    std::vector<boost::filesystem::path> replay_files(const std::string& tick_file, int passes)
     {
         const int n = passes > 0 ? passes : 10000;
         std::vector<boost::filesystem::path> files;
@@ -35,7 +35,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;
@@ -80,7 +80,7 @@ int main(int argc, char ** argv)
         return 1;
     }
 
-    for (const auto & instr : instrs)
+    for (const auto& instr : instrs)
     {
         std::cout << "contract      : " << instr << " (client subscribes via demo_zmqmd)\n";
     }

@@ -47,7 +47,7 @@ endforeach()
 
 add_custom_target(cpp_demos DEPENDS ${_ploutus_cpp_demos})
 
-# Live CTP demo (connect / strategy / full) — requires vendor SDK (src/adapters/ctp/v6.3.15/lib/)
+# Live CTP demos — require vendor SDK (src/adapters/ctp/v6.3.15/lib/)
 if(TARGET ctp)
     add_executable(demo_ctp_live demo_ctp_live.cpp)
     ploutus_apply_common_compile_options(demo_ctp_live)
@@ -71,6 +71,30 @@ if(TARGET ctp)
         add_dependencies(demo_ctp_live ploutus_vendor_libs)
     endif()
     add_dependencies(cpp_demos demo_ctp_live)
+
+    # CTP Md -> Signal Server -> text PUB_SIG log (no Td / strategy)
+    add_executable(demo_ctp_signal_live demo_ctp_signal_live.cpp)
+    ploutus_apply_common_compile_options(demo_ctp_signal_live)
+    target_include_directories(demo_ctp_signal_live PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${PLOUTUS_PUBLIC_INCLUDE_DIR}
+        ${CMAKE_BINARY_DIR}/ploutus_core
+        ${PLOUTUS_ADAPTERS_DIR}/ctp
+        ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/include
+    )
+    target_link_libraries(demo_ctp_signal_live PRIVATE ctp ploutus_core protobuf::libprotobuf)
+    ploutus_link_boost_filesystem(demo_ctp_signal_live PRIVATE)
+    foreach(_ctp_so
+        ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/thostmduserapi_se.so
+        ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/thosttraderapi_se.so
+        ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/LinuxDataCollect.so)
+        ploutus_link_vendor_so(demo_ctp_signal_live "${_ctp_so}")
+    endforeach()
+    ploutus_set_cpp_demo_vendor(demo_ctp_signal_live)
+    if(TARGET ploutus_vendor_libs)
+        add_dependencies(demo_ctp_signal_live ploutus_vendor_libs)
+    endif()
+    add_dependencies(cpp_demos demo_ctp_signal_live)
 endif()
 
 # Live XTP MD dump — requires vendor SDK (src/adapters/xtp/v1.1.12.7/lib/)

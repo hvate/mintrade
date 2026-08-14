@@ -168,11 +168,11 @@ namespace ploutus
                         return td_api_t::CreateFtdcTraderApi();
                     }
 
-                    void handle(const report_t& r)
+                    void handle(const report_t& rep)
                     {
                         std::shared_ptr<receptor_i> receptor;
                         std::shared_ptr<order_result_t> result;
-                        const std::string local_id = do_get_td_id(r);
+                        const std::string local_id = do_get_td_id(rep);
 
                         do_find_order_and_result(local_id, receptor, result);
                         if (result)
@@ -188,12 +188,12 @@ namespace ploutus
                                 return;
                             }
 
-                            if (!do_td2proto_result(r, *result))
+                            if (!do_td2proto_result(rep, *result))
                             {
                                 return;
                             }
 
-                            result->set_timestamp(r.time);
+                            result->set_timestamp(rep.time);
                             msg_t rsp = { msg_t::ORD_STS, result.get() };
                             receptor->recv(rsp);
 
@@ -209,12 +209,12 @@ namespace ploutus
                         }
 
                         // TD cannot find local_id, try exch_id(from external cancel)
-                        if (r.type != report_t::ORDER)
+                        if (rep.type != report_t::ORDER)
                         {
                             return;
                         }
 
-                        const std::string exch_id = do_get_exch_id(r);
+                        const std::string exch_id = do_get_exch_id(rep);
                         do_find_external_receptor(exch_id, receptor);
                         if (!receptor)
                         {
@@ -225,8 +225,8 @@ namespace ploutus
                         result.reset(new order_result_t);
                         PLOUTUS_LOGD("[handle_report] handle external report {}/{}", local_id, exch_id);
 
-                        get_result_from_td(r.data.order, *result);
-                        result->set_timestamp(r.time);
+                        get_result_from_td(rep.data.order, *result);
+                        result->set_timestamp(rep.time);
                         msg_t rsp = { msg_t::ORD_STS, result.get() };
                         receptor->recv(rsp);
 
@@ -410,7 +410,7 @@ namespace ploutus
                         typedef typename function_first_param<decltype(&td_api_t::SubscribePrivateTopic)>::type tert_t;
                         phost_->RegisterSpi(this);
                         PLOUTUS_LOGI("Connect to TD server: {}", ip_.c_str());
-                        phost_->RegisterFront(const_cast<char *>(&ip_[0]));
+                        phost_->RegisterFront(const_cast<char*>(&ip_[0]));
                         phost_->SubscribePublicTopic(static_cast<tert_t>(resume_));
                         phost_->SubscribePrivateTopic(static_cast<tert_t>(resume_));
                         phost_->Init();
@@ -461,7 +461,7 @@ namespace ploutus
                         int resume,
                         create_phost_func_t create_phost_func = &_create_phost,
                         bool run_now = true)
-                          : td_exchange_imp_t(ip, broker, user, password, resume, create_phost_func(), run_now)
+                      : td_exchange_imp_t(ip, broker, user, password, resume, create_phost_func(), run_now)
                     {
                     }
 
@@ -517,7 +517,7 @@ namespace ploutus
                         }
                         else if (req.type == msg_t::BAT_PLC_ORD)
                         {
-                            batch_place_order_t& batch_place_order = *static_cast<batch_place_order_t *>(req.buf);
+                            batch_place_order_t& batch_place_order = *static_cast<batch_place_order_t*>(req.buf);
                             //int order_count = batch_place_order.order_count();
                             int order_count = batch_place_order.order_list_size();
                             auto order_list = batch_place_order.order_list();
@@ -770,35 +770,39 @@ namespace ploutus
                     }
 
                 private:
-                    std::string do_get_exch_id(const report_t& r)
+                    std::string do_get_exch_id(const report_t& rep)
                     {
-                        return do_get_exch_order_id(r.data.order);
+                        return do_get_exch_order_id(rep.data.order);
                     }
 
-                    std::string do_get_td_id(const report_t& r)
+                    std::string do_get_td_id(const report_t& rep)
                     {
-                        switch (r.type)
+                        switch (rep.type)
                         {
                             case report_t::PLACE:
-                                return do_get_td_place_id(r.data.placed.order);
+                                return do_get_td_place_id(rep.data.placed.order);
+
                             case report_t::TRADE:
-                                return do_get_td_trade_id(r.data.traded);
+                                return do_get_td_trade_id(rep.data.traded);
+
                             case report_t::ORDER:
-                                return do_get_td_order_id(r.data.order);
+                                return do_get_td_order_id(rep.data.order);
+
                             case report_t::ACTION:
-                                return do_get_td_order_id(r.data.action.action);
+                                return do_get_td_order_id(rep.data.action.action);
+
                             default:
-                                PLOUTUS_LOGE("do_get_td_id: unknown report type {}", static_cast<int>(r.type));
+                                PLOUTUS_LOGE("do_get_td_id: unknown report type {}", static_cast<int>(rep.type));
                         }
                         return std::string();
                     }
 
-                    bool do_td2proto_result(const report_t& r, order_result_t& result)
+                    bool do_td2proto_result(const report_t& rep, order_result_t& result)
                     {
-                        switch (r.type)
+                        switch (rep.type)
                         {
                             case report_t::PLACE:
-                                if (r.data.placed.resp.ErrorID != 0)
+                                if (rep.data.placed.resp.ErrorID != 0)
                                 {
                                     result.set_status(order_result_t::REJECT);
                                     result.set_cancel(result.remain_volume());
@@ -810,19 +814,19 @@ namespace ploutus
                                 {
                                     result.set_status(order_result_t::ACCEPT);
                                 }
-                                return do_td2proto_result(r.data.placed.order, r.data.placed.resp, result);
+                                return do_td2proto_result(rep.data.placed.order, rep.data.placed.resp, result);
 
                             case report_t::TRADE:
-                                return do_td2proto_result(r.data.traded, result);
+                                return do_td2proto_result(rep.data.traded, result);
 
                             case report_t::ORDER:
-                                return do_td2proto_result(r.data.order, result);
+                                return do_td2proto_result(rep.data.order, result);
 
                             case report_t::ACTION:
-                                return do_td2proto_result(r.data.action.action, r.data.action.resp, result);
+                                return do_td2proto_result(rep.data.action.action, rep.data.action.resp, result);
 
                             default:
-                                PLOUTUS_LOGE("do_td2proto_result: unknown report type {}", static_cast<int>(r.type));
+                                PLOUTUS_LOGE("do_td2proto_result: unknown report type {}", static_cast<int>(rep.type));
                                 return false;
                         }
                     }

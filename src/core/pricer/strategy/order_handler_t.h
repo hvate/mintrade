@@ -104,7 +104,7 @@ namespace ploutus
                      * 发单核心：先更新 position_monitor_ 理论持仓，再 trade_server_->send(PLC_ORD)。
                      * local_id 由 Ts 在 recv 侧分配（非本类生成）；回报 ORD_STS 中带 Ts 填写的 local_id。
                     */
-                    void place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond, int32_t logical_id=0);
+                    void place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond);
                     /** 对所有 bid_orders_ 发 ABT_ORD。 */
                     void cancel_all_bids();
                     /** 对所有 ask_orders_ 发 ABT_ORD。 */
@@ -112,9 +112,11 @@ namespace ploutus
                     void cancel_all_orders();
                     /** 撤销价格严格优于 best_bid 的买单（tick 对齐比较）。 */
                     void cancel_bid_orders(double best_bid);
+
                     /** 撤销价格严格劣于 best_ask 的卖单。 */
                     void cancel_ask_orders(double best_ask);
                     void cancel_orders(bool is_bid, bool is_greater, double price);
+
                     /**
                      * 消息入口：ACK_MKT（绑定 market_data_）、PUB_MKT（刷新 mid 价）、ORD_STS（订单生命周期）。
                      * ORD_STS 处理顺序：更新挂单表 → position_monitor_ → 终态递增 order_number_ → chain_recv。
@@ -152,6 +154,7 @@ namespace ploutus
                     std::string get_tag();
                     std::string get_strat();
                     std::string get_contract();
+
                     /** 按 local_id 发 ABT_ORD；需 bid_orders_/ask_orders_ 中已有 ACCEPT 写入的 exchange_id。 */
                     void cancel_limit_order(uint64_t local_id);
 

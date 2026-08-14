@@ -21,16 +21,16 @@ namespace strategy
         {
             public:
                 td_exchange_t(bool auto_accept = true);
-                td_exchange_t(const td_exchange_t &) = delete;
-                td_exchange_t & operator = (const td_exchange_t &) = delete;
+                td_exchange_t(const td_exchange_t&) = delete;
+                td_exchange_t& operator = (const td_exchange_t&) = delete;
                 ~td_exchange_t();
                 virtual void send(
-                        ploutus::protobuf::msg_t & req,
+                        ploutus::protobuf::msg_t& req,
                         std::shared_ptr<ploutus::i::receptor_i> receptor) override;
                 void on_order(uint64_t id, int status, int64_t volume, int64_t cancel, double price, bool done);
                 void on_order(uint64_t id, int status, int64_t filled_volume, bool done);
-                bool dequeue(ploutus::protobuf::place_order_t & place);
-                bool dequeue(ploutus::protobuf::cancel_order_t & abort);
+                bool dequeue(ploutus::protobuf::place_order_t& place);
+                bool dequeue(ploutus::protobuf::cancel_order_t& abort);
             private:
                 class exchange_imp_t;
                 std::unique_ptr<exchange_imp_t> impl_;

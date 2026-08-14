@@ -119,7 +119,7 @@ class regression_t::ss_t : public i::sender_i
         }
 
     private:
-        void init(const std::string &name)
+        void init(const std::string& name)
         {
             name2signal_[name].name = name;
             name2signal_[name].is_accept = true;

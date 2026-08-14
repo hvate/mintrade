@@ -105,7 +105,7 @@ void model_dumper_t::recv(const msg_t& msg)
 {
     if (msg.type == msg_t::ACK_SIG)
     {
-        auto signal = static_cast<signal_t *>(msg.buf);
+        auto signal = static_cast<signal_t*>(msg.buf);
         if (signal->is_accept)
         {
             signal->time = 0L;
@@ -118,7 +118,7 @@ void model_dumper_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::ACK_MKT)
     {
-        auto md = static_cast<market_data_t *>(msg.buf);
+        auto md = static_cast<market_data_t*>(msg.buf);
         if (md->is_accept)
         {
             md->timestamps.exchange = 0L;
@@ -226,7 +226,7 @@ void model_dumper_t::copy_signal(signal_stat_t& from, signal_stat_t& to)
 
 void model_dumper_t::update_md(const std::string& model)
 {
-    ploutus::signal::market_data_t * md = mds_[model];
+    ploutus::signal::market_data_t* md = mds_[model];
     uint64_t timestamp = mds_[model]->timestamps.exchange;
     if (timestamp > last_signals_[model].lastupdate)
     {

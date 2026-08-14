@@ -38,7 +38,7 @@ namespace ploutus
                      * 维护 skew_（买卖量不对称）与 field 价格差，写入 datum_。
                      * 无效 md 跳过。
                     */
-                    virtual void process(const protobuf::market_data_t &md) override;
+                    virtual void process(const protobuf::market_data_t& md) override;
 
                     /** 委托 datum_.is_ready()。 */
                     virtual bool is_ready() override

@@ -131,7 +131,7 @@ namespace ploutus
             template<>
             struct to_core_market_data_t<md_data_t>
             {
-                void operator() (market_data_t &to, const md_data_t & from, uint64_t nano_since_epoch)
+                void operator() (market_data_t& to, const md_data_t& from, uint64_t nano_since_epoch)
                 {
                     to.set_contract(from.InstrumentID);
                     to.mutable_timestamps()->set_exchange(calendar_time_t(md_traits<md_data_t>::to_date(from), md_traits<md_data_t>::to_time(from)).nano_since_epoch());
@@ -143,7 +143,7 @@ namespace ploutus
             template<>
             struct to_market_data_t<md_data_t> : public to_core_market_data_t<md_data_t>
             {
-                void operator() (market_data_t &to, const md_data_t & from, uint64_t nano_since_epoch)
+                void operator() (market_data_t& to, const md_data_t& from, uint64_t nano_since_epoch)
                 {
                     to.Clear();
                     to_core_market_data_t<md_data_t>::operator()(to, from, nano_since_epoch);
@@ -294,7 +294,7 @@ namespace
         char ErrorMsg[128];
     };
     
-    std::string to_upper(const std::string &s)
+    std::string to_upper(const std::string& s)
     {
         std::string sString = s;
         for (auto iter = sString.begin(); iter != sString.end(); ++iter)
@@ -304,7 +304,7 @@ namespace
         return sString;
     }
 
-    std::vector<std::string> sepstr(const std::string &sStr, const std::string& sSep, bool withEmpty = false)
+    std::vector<std::string> sepstr(const std::string& sStr, const std::string& sSep, bool withEmpty = false)
     {
         std::vector<std::string> vt;
         std::string::size_type pos = 0;
@@ -471,9 +471,9 @@ namespace
             }
 
             virtual void OnFrontConnected() = 0;
-            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspSubMarketData(instr_field_t *pSpecificInstrument, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRtnDepthMarketData(md_data_t *pDepthMarketData) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspSubMarketData(instr_field_t* pSpecificInstrument, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRtnDepthMarketData(md_data_t* pDepthMarketData) = 0;
             virtual ~_spi_i()
             {
             }
@@ -498,7 +498,7 @@ namespace
                 cv_.notify_one();
             }
 
-            bool volume_process(const std::string & instr, int64_t total_volume, int64_t & volume)
+            bool volume_process(const std::string& instr, int64_t total_volume, int64_t& volume)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_volume_.find(instr) != instr2total_volume_.end())
@@ -518,7 +518,7 @@ namespace
                 return false;
             }
 
-            bool value_process(const std::string & instr, int64_t total_value, int64_t & value)
+            bool value_process(const std::string& instr, int64_t total_value, int64_t& value)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_value_.find(instr) != instr2total_value_.end())
@@ -538,7 +538,7 @@ namespace
                 return false;
             }
 
-            void remove_subscribe_instr(const std::string & instr)
+            void remove_subscribe_instr(const std::string& instr)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 instr2total_volume_.erase(instr+".10");
@@ -575,7 +575,7 @@ namespace
             }
 
             template<typename T>
-            std::string arrToStr(T * p, size_t iCount, std::string link = ",")
+            std::string arrToStr(T* p, size_t iCount, std::string link = ",")
             {
                 std::ostringstream oss;
                 oss << "[";
@@ -603,7 +603,7 @@ namespace
 
     int32 _spi_i::ProcessL1SHMarketData(const T_SIPTAGMSG* ptag)
     {
-        char *pDataContent = (char*)ptag->MsgData;
+        char* pDataContent = (char*)ptag->MsgData;
         PSH_StockMarketDataL1 d = reinterpret_cast<PSH_StockMarketDataL1>(pDataContent);
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
@@ -721,7 +721,7 @@ namespace
 
     int32 _spi_i::ProcessL1SZMarketData(const T_SIPTAGMSG* ptag)
     {
-        char *pDataContent = (char*)ptag->MsgData;
+        char* pDataContent = (char*)ptag->MsgData;
         PSZ_StockMarketDataL1 d = reinterpret_cast<PSZ_StockMarketDataL1>(pDataContent);
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
@@ -840,7 +840,7 @@ namespace
 
     int32 _spi_i::ProcessIndexData(const T_SIPTAGMSG* ptag)
     {
-        char *pDataContent = (char*)ptag->MsgData;
+        char* pDataContent = (char*)ptag->MsgData;
         PSH_StockIndex data = reinterpret_cast<PSH_StockIndex>(pDataContent);
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
@@ -903,7 +903,7 @@ namespace
 
     int32 _spi_i::ProcessL2SHMarketData(const T_SIPTAGMSG* ptag)
     {
-        char *pDataContent = (char*)ptag->MsgData;
+        char* pDataContent = (char*)ptag->MsgData;
         PSH_StockMarketDataL2 data = reinterpret_cast<PSH_StockMarketDataL2>(pDataContent);
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
@@ -1027,7 +1027,7 @@ namespace
 
     int32 _spi_i::ProcessL2SZMarketData(const T_SIPTAGMSG* ptag)
     {
-        char *pDataContent = (char*)ptag->MsgData;
+        char* pDataContent = (char*)ptag->MsgData;
         PSZ_StockMarketDataL2 data = reinterpret_cast<PSZ_StockMarketDataL2>(pDataContent);
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
@@ -1153,7 +1153,7 @@ namespace
 
     int32 _spi_i::ProcessL2BestOrderMarketData(const T_SIPTAGMSG* ptag)
     {
-        char *pDataContent = (char*)ptag->MsgData;
+        char* pDataContent = (char*)ptag->MsgData;
         PSZ_StockStepOrder data = reinterpret_cast<PSZ_StockStepOrder>(pDataContent);
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
@@ -1181,7 +1181,7 @@ namespace
 
     int32 _spi_i::ProcessL2OrderMarketData(const T_SIPTAGMSG* ptag)
     {
-        char *pDataContent = (char*)ptag->MsgData;
+        char* pDataContent = (char*)ptag->MsgData;
         PSZ_StockStepOrder data = reinterpret_cast<PSZ_StockStepOrder>(pDataContent);
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
@@ -1218,7 +1218,7 @@ namespace
 
     int32 _spi_i::ProcessL2SZTradeMarketData(const T_SIPTAGMSG* ptag)
     {
-        char *pDataContent = (char*)ptag->MsgData;
+        char* pDataContent = (char*)ptag->MsgData;
         PSZ_StockStepTrade data = reinterpret_cast<PSZ_StockStepTrade>(pDataContent);
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
@@ -1280,7 +1280,7 @@ namespace
 
     int32 _spi_i::ProcessL2SHTradeMarketData(const T_SIPTAGMSG* ptag)
     {
-        char *pDataContent = (char*)ptag->MsgData;
+        char* pDataContent = (char*)ptag->MsgData;
         PSH_StockStepTrade data = reinterpret_cast<PSH_StockStepTrade>(pDataContent);
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
@@ -1353,7 +1353,7 @@ namespace
         std::string sCode = std::string(ptag->Code);
         static int iOrderInc = 1;
         PLOUTUS_LOGD("[DoMsg] [{}], id={}, instr={}, len={}, type={}", iOrderInc++, ptag->SeqNum, sCode, ptag->MsgDataSize, ptag->MsgType);
-        char *pDataContent = (char*)ptag->MsgData;
+        char* pDataContent = (char*)ptag->MsgData;
 
         switch (ptag->MsgType)
         {
@@ -1638,7 +1638,7 @@ namespace
 
             case 10001://hk JC
             {
-                t_securitydefine *d = reinterpret_cast<t_securitydefine *>(pDataContent);
+                t_securitydefine *d = reinterpret_cast<t_securitydefine*>(pDataContent);
                 PLOUTUS_LOGD(
                     "hk JC, code:{}, market:{}, ISIN:{}, filler:{}, spread:{}, short:{}, currency:{}, "
                     "ft:{}, jt:{}, uLotSize:{}, sFiller12:{}, preclose:{}, cVCMFlag~cFiller3:{}, "
@@ -1676,7 +1676,7 @@ namespace
 
             case 10003://hk HL HK.JPY-HKD.HL todo
             {
-                OMDMSG_CURRENCERATE *d = reinterpret_cast<OMDMSG_CURRENCERATE*>(pDataContent);
+                OMDMSG_CURRENCERATE* d = reinterpret_cast<OMDMSG_CURRENCERATE*>(pDataContent);
                 PLOUTUS_LOGD("HK HL, 1 {} = {} HKD", d->sCurrencyCode, d->uCurrencyRate / float(10000));
                 break;
             }
@@ -1887,7 +1887,7 @@ namespace
                 spi_->OnFrontConnected();
             }
             // check
-            void RegisterSpi(_spi_i *pspi)
+            void RegisterSpi(_spi_i* pspi)
             {
                 spi_ = pspi;
                 auto handle = UI_Open(
@@ -1903,7 +1903,7 @@ namespace
                 }
             }
             // check
-            void RegisterFront(char *pszFrontAddress)
+            void RegisterFront(char* pszFrontAddress)
             {
                 std::string ip = pszFrontAddress;
                 std::string port = "";
@@ -1924,7 +1924,7 @@ namespace
             }
 
             // check
-            int SubscribeMarketData(char **ppInstrumentID, int nCount)
+            int SubscribeMarketData(char** ppInstrumentID, int nCount)
             {
                 // 每个code最多可能有五个订阅标签
                 std::vector<T_SSCTAG> subTags(static_cast<size_t>(5 * nCount + 1));
@@ -1975,7 +1975,7 @@ namespace
             }
 
             // check
-            int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+            int UnSubscribeMarketData(char* ppInstrumentID[], int nCount)
             {
                 std::vector<T_SSCTAG> subTags(static_cast<size_t>(nCount + 1));
                 memset(subTags.data(), 0, subTags.size() * sizeof(T_SSCTAG));
@@ -2026,7 +2026,7 @@ namespace
             }
 
             // check
-            int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
+            int ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
             {
                 auto rt = UI_SetKeepAlive(*handle_,heartbeat_,30,1,3);
                 PLOUTUS_LOGI("[SIPUI MD] set keepalive heartbeat:{}, ret:{}, {}", heartbeat_, rt, GetErrDes(rt));
@@ -2049,7 +2049,7 @@ namespace
             }
 
         private:
-            _spi_i * spi_;
+            _spi_i* spi_;
             std::unique_ptr<UIHANDLE> handle_;
             std::string address_;
             int port_;

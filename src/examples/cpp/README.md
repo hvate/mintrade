@@ -1,6 +1,6 @@
 # C++ 回测 / 实盘骨架 Demo
 
-共 **38** 个可执行 `demo_*`（CMake `cpp_demos`；部分需对应 SDK / 中间件才编入），在仓库根目录运行。
+共 **39** 个可执行 `demo_*`（CMake `cpp_demos`；部分需对应 SDK / 中间件才编入），在仓库根目录运行。
 
 `build-replay.sh` 默认构建 **25** 个离线 demo（`core` 分组；无 AMQP / ZMQ / 厂商 SDK）；CTP 另需 `PLOUTUS_BUILD_CTP=ON` 且 SDK 在树内；中间件类另需 `PLOUTUS_BUILD_AMQP` / `PLOUTUS_BUILD_ZMQ`；厂商 Md/Td 见各 `PLOUTUS_BUILD_*=ON`。
 
@@ -12,6 +12,7 @@
 | `demo_market_update_backtest` | `run_factor_backtest.py` | `*.market_update` → RegressionFast |
 | `demo_live_trading_system` | `trade_server.py` | tick → Ss → Ts → regression（监控输出） |
 | `demo_ctp_live` | `test_ctp.py` / 实盘 | 统一 CTP 实盘 demo：`--connect`（仅 Md/Td）、`--strategy`、`--full`（见下文） |
+| `demo_ctp_signal_live` | — | **CTP Md 实时行情** → Ss → 单因子 `PUB_SIG` 写入文本 log（无 Td） |
 | `demo_tick_replay_dump` | `replay.py` | tick → TickDumper → FileSysDb |
 | `demo_dump_market_update` | `dump_market_update.py` | tick → Ss → SignalDumper → `*.market_update` |
 | `demo_signal_factor_print` | — | tick → Ss（无 Ts/Strategy）；远程 `SUB_SIG`，打印 `PUB_SIG` |
@@ -88,7 +89,8 @@ cmake --build build --target demo_model_dumper -j
 cmake --build build --target demo_verify_replay_sample -j
 cmake --build build --target demo_pricerx_callback -j
 cmake --build build --target demo_td_console_orders -j
-cmake --build build --target demo_ctp_live -j   # 需 PLOUTUS_BUILD_CTP=ON 且 CTP SDK
+cmake --build build --target demo_ctp_live -j          # 需 PLOUTUS_BUILD_CTP=ON 且 CTP SDK
+cmake --build build --target demo_ctp_signal_live -j   # 同上：CTP Md → 因子 log
 cmake --build build --target demo_amqsvr -j     # 需 PLOUTUS_BUILD_AMQP=ON + librabbitmq
 cmake --build build --target demo_amqsvr_ctp -j # 需 PLOUTUS_BUILD_AMQP=ON + PLOUTUS_BUILD_CTP=ON
 cmake --build build --target demo_amqmd -j      # 需 PLOUTUS_BUILD_AMQP=ON + librabbitmq
@@ -111,12 +113,12 @@ bash scripts/build-replay.sh -DPLOUTUS_BUILD_AMQP=ON
 cmake --build build --target demo_amqmd -j
 ```
 
-产物目录：**全部 38 个** demo 可执行文件输出至 `build/bin/demo_*`（厂商 `.so` 仍在 `build/ploutus/`；**勿**在 `build/ploutus/` 找 demo 二进制）。
+产物目录：**全部 39 个** demo 可执行文件输出至 `build/bin/demo_*`（厂商 `.so` 仍在 `build/ploutus/`；**勿**在 `build/ploutus/` 找 demo 二进制）。
 
 - **25 离线**（`build-replay.sh` 默认）：`demo_historical_tick_replay` … `demo_place_order`（见 `run-cpp-demos.sh list` → `core`）
-- **条件编译**（14 个）：`demo_ctp_live`；`demo_amqsvr` / `demo_amqmd` / `demo_amqsvr_ctp`；`demo_zmqsvr` / `demo_zmqmd` / `demo_zmqsvr_ctp`；`demo_xtp_md_dump` / `demo_rem_md_dump` / `demo_rem_td_query` / `demo_ustp_md_dump` / `demo_oes_md_dump` / `demo_dfitc_md_dump` / `demo_md_l2_dump`
+- **条件编译**（15 个）：`demo_ctp_live` / `demo_ctp_signal_live`；`demo_amqsvr` / `demo_amqmd` / `demo_amqsvr_ctp`；`demo_zmqsvr` / `demo_zmqmd` / `demo_zmqsvr_ctp`；`demo_xtp_md_dump` / `demo_rem_md_dump` / `demo_rem_td_query` / `demo_ustp_md_dump` / `demo_oes_md_dump` / `demo_dfitc_md_dump` / `demo_md_l2_dump`
 
-链接：`ploutus_core`、`protobuf::libprotobuf`、Boost.Filesystem（经 `ploutus_link_boost_filesystem`）。厂商 demo 经 `ploutus_set_cpp_demo_vendor`：`RUNTIME_OUTPUT_DIRECTORY`=`build/bin/`，RPATH `$ORIGIN/../ploutus`，并对 devtoolset `libstdc++` 加 `-Wl,-rpath-link`（CentOS 7 上厂商预编译 `.so` 需 **GLIBCXX_3.4.21+**，见 `cmake/PloutusCommon.cmake`）。`ploutus_vendor_libs` 将厂商 `.so` 复制到 `build/ploutus/` 并创建 `lib*.so` 符号链接；**从 `build/bin/` 直接运行一般无需 `LD_LIBRARY_PATH`**（`libstdc++` 符号问题可用 `bash scripts/run-ploutus.sh build/bin/demo_*`）。DFITC 类 demo 额外链接 `-ldl`；X1 Td 相关 `.so` 另链 `-luuid`（`ploutus_link_vendor_so`）。`demo_ctp_live` / 中间件 CTP 变体另链 `ctp` + `thost*.so`；AMQP / ZMQ demo 分别链 `amqp_svr` / RabbitMQ、`zmq_svr` / libzmq。
+链接：`ploutus_core`、`protobuf::libprotobuf`、Boost.Filesystem（经 `ploutus_link_boost_filesystem`）。厂商 demo 经 `ploutus_set_cpp_demo_vendor`：`RUNTIME_OUTPUT_DIRECTORY`=`build/bin/`，RPATH `$ORIGIN/../ploutus`，并对 devtoolset `libstdc++` 加 `-Wl,-rpath-link`（CentOS 7 上厂商预编译 `.so` 需 **GLIBCXX_3.4.21+**，见 `cmake/PloutusCommon.cmake`）。`ploutus_vendor_libs` 将厂商 `.so` 复制到 `build/ploutus/` 并创建 `lib*.so` 符号链接；**从 `build/bin/` 直接运行一般无需 `LD_LIBRARY_PATH`**（`libstdc++` 符号问题可用 `bash scripts/run-ploutus.sh build/bin/demo_*`）。DFITC 类 demo 额外链接 `-ldl`；X1 Td 相关 `.so` 另链 `-luuid`（`ploutus_link_vendor_so`）。`demo_ctp_live` / `demo_ctp_signal_live` / 中间件 CTP 变体另链 `ctp` + `thost*.so`；AMQP / ZMQ demo 分别链 `amqp_svr` / RabbitMQ、`zmq_svr` / libzmq。
 
 ## 一键运行
 
@@ -132,7 +134,7 @@ bash scripts/run-cpp-demos.sh middleware   # ZMQ / AMQP 有界冒烟（需对应
 | `core`（默认） | 25 | 全部 replay-safe demo（`build-replay.sh` 可构建） |
 | `backtest` | 3 | `demo_historical_tick_replay`、`demo_market_update_backtest`、`demo_live_trading_system` |
 | `replay` | 4 | 生成 / 校验 / 落盘 tick 与 `market_update` |
-| `signal` | 6 | Signal Server 与 conf / 因子浏览 |
+| `signal` | 6 | Signal Server 与 conf / 因子浏览（录播） |
 | `query` | 2 | `query_dumper_t` mock Td |
 | `bridge` | 2 | bridge 回测包装 |
 | `pricer` | 8 | cond_trader、order_handler、place_order、dry-run 等 |
@@ -140,7 +142,7 @@ bash scripts/run-cpp-demos.sh middleware   # ZMQ / AMQP 有界冒烟（需对应
 | `ctp` | 1 | `demo_ctp_live --strategy` + `PLOUTUS_DEMO_DRY_RUN=1`（需 CTP 配置） |
 | `all` | — | `core` + middleware + ctp（缺则 SKIP） |
 
-其余 **14** 个 demo 为 CTP / 中间件 / 厂商 SDK 条件编译目标，见下文各节单独构建与运行。
+其余 **15** 个 demo 为 CTP / 中间件 / 厂商 SDK 条件编译目标，见下文各节单独构建与运行。
 
 ## Demo — tick 落盘（无策略）
 
@@ -683,6 +685,39 @@ build/bin/demo_xtp_md_dump
 
 L2 统一入口：`PLOUTUS_MD_L2_VENDOR=remd`（证券深度）或 `oes` / `sipui` / `dfitc_l2` 等 → `build/bin/demo_md_l2_dump`。DFITC X1 Td 报单无专用 C++ demo。
 
+## Demo — CTP 实时行情算因子并写 log（`demo_ctp_signal_live`）
+
+**链路**：`ctp::md_exchange_t`（实盘行情）→ `signal_server_t` → 远程 `SUB_SIG` 单因子 → `PUB_SIG` 追加写入文本 log。  
+对照录播版：`demo_signal_single_factor`（`MdReplayer`）。**无 Td / 策略 / 报单**。
+
+**构建**（同 `demo_ctp_live`，需 CTP SDK）：
+
+```bash
+cmake --build build --target demo_ctp_signal_live -j
+```
+
+**运行**：
+
+```bash
+export PLOUTUS_CONFIG_DIR=src/examples/python
+export PLOUTUS_CTP_CONFIG=$PWD/my_ctp.json   # 或 PLOUTUS_CTP_MD_*
+export PLOUTUS_SIGNAL_NAME=rb_tv_TYPE_5s     # signals.conf 键名
+export PLOUTUS_SIGNAL_LOG=./signal_live.log  # 输出文件（默认 signal_live.log）
+export PLOUTUS_RUN_SECONDS=300               # 默认 300；0 表示直到 Ctrl+C
+
+bash scripts/run-ploutus.sh build/bin/demo_ctp_signal_live
+# log 列：row\tvalue\tcontract\ttime（前 N 行同时打 stdout，见 PLOUTUS_PRINT_MAX_ROWS）
+```
+
+| 变量 | 默认 | 说明 |
+|------|------|------|
+| `PLOUTUS_SIGNAL_NAME` | `rb_tv_TYPE_5s` | 单条因子名 |
+| `PLOUTUS_SIGNAL_LOG` | `signal_live.log` | 信号文本 log（append） |
+| `PLOUTUS_RUN_SECONDS` | `300` | >0 到时退出；`0` 常驻 |
+| `PLOUTUS_PRINT_MAX_ROWS` | `20` | stdout 额外打印上限 |
+
+确保 `signals.conf` / `symbol_list.conf` 中的品种与当前交易日主力合约匹配（SimNow 需改成当日可订合约）。
+
 ## Demo — CTP 实盘（`demo_ctp_live`）
 
 原 `demo_live_ctp`、`demo_live_ctp_strategy`、`demo_ctp_full_pipeline` 已合并为**单一可执行文件**，通过 CLI 或 `PLOUTUS_CTP_MODE` 选择层级：
@@ -870,7 +905,8 @@ dry-run 下若策略触发报单，会出现 `[dry-run] PLC_ORD contract=rb1705 
 | `PLOUTUS_STRATEGY` | `regression.smoke` |
 | `PLOUTUS_TRADING_DAY` | `20161111` |
 | `PLOUTUS_REPLAY_FILE` | tick 路径（`demo_tick_replay_dump` / `demo_pricerx` 默认 `…/20161111.new`；因子 demo 默认 `rb<day>.new`） |
-| `PLOUTUS_SIGNAL_NAME` | `rb_tv_TYPE_5s`（`demo_signal_single_factor`：单条 `signals.conf` 键名） |
+| `PLOUTUS_SIGNAL_NAME` | `rb_tv_TYPE_5s`（`demo_signal_single_factor` / `demo_ctp_signal_live`） |
+| `PLOUTUS_SIGNAL_LOG` | `signal_live.log`（`demo_ctp_signal_live`：PUB_SIG 文本 log） |
 | `PLOUTUS_BAR_SIZE_SEC` | `60`（`demo_bar_factor`：时间 bar 宽度，秒） |
 | `PLOUTUS_BAR_SESSION_START` | `09:00:00`（`demo_bar_factor`：`update_bar_data` 会话起点） |
 | `PLOUTUS_PRINT_MAX_ROWS` | `15`–`30`（`demo_signal_*`：stdout 行数上限） |

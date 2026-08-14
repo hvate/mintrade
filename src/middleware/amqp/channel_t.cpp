@@ -135,7 +135,7 @@ void channel_t::do_thread()
                 continue;
             }
 
-            auto key = std::make_pair(std::string(static_cast<char *>(envelope.exchange.bytes), envelope.exchange.len), std::string(static_cast<char *>(envelope.routing_key.bytes), envelope.routing_key.len));
+            auto key = std::make_pair(std::string(static_cast<char*>(envelope.exchange.bytes), envelope.exchange.len), std::string(static_cast<char*>(envelope.routing_key.bytes), envelope.routing_key.len));
             auto it = consumers_.find(key);
             if (it != consumers_.end())
             {

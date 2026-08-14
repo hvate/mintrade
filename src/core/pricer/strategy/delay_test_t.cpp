@@ -177,7 +177,7 @@ void delay_test_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::ORD_STS)
     {
-        const order_result_t order_result = *static_cast<const order_result_t *>(msg.buf);
+        const order_result_t order_result = *static_cast<const order_result_t*>(msg.buf);
         order_update(order_result);
         return;
     }

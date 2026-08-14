@@ -29,7 +29,6 @@ using ploutus::time::nano_to_string;
 using ploutus::signal::market_data_t;
 using ploutus::trade::trade_server_t;
 using ploutus::protobuf::order_result_t;
-using ploutus::time::clock_nano_to_string;
 
 /** 私有构造：创建 order_handler_；init/setup_order_chain 由 new_strategy 调用。 */
 regression_t::regression_t(const std::string& strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
@@ -193,6 +192,11 @@ void regression_t::recv(const msg_t& msg)
     else if (msg.type == msg_t::PUB_MKT)
     {
         stat_.count += 1;
+        if (!md_)
+        {
+            PLOUTUS_LOGW("[regression_t] md_ is null, skipping");
+            return;
+        }
         uint64_t md_time = uint64_t(md_->timestamps.exchange);
         PLOUTUS_LOGD("{} recv PUB_MKT msg contract {} timestamp {}", LOG_, md_->contract, nano_to_string(md_time));
 

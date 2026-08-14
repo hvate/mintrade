@@ -35,7 +35,7 @@ using namespace ploutus;
 using namespace ploutus::examples;
 using ctp::md_exchange_t;
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;
@@ -84,7 +84,7 @@ int main(int argc, char ** argv)
         return 1;
     }
 
-    for (const auto & instr : instrs)
+    for (const auto& instr : instrs)
     {
         std::cout << "contract      : " << instr << " (client subscribes via demo_amqmd)\n";
     }

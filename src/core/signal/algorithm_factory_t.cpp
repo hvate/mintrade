@@ -179,7 +179,7 @@ namespace
      */
     double _sqrt_tv_type(double v1, double v2, double tick)
     {
-        if (v1 == 0.0)
+        if (v1 == 0.0 || v2 == 0.0)
         {
             return 0.0;
         }
@@ -212,13 +212,13 @@ namespace
     }
 
     /** field=lastprice：从行情取最新成交价。 */
-    double _lastprice(const market_data_t &md)
+    double _lastprice(const market_data_t& md)
     {
         return md.lastprice();
     }
 
     /** field=mid：买一卖一中间价，用于 return/vi/wd/ts 等。 */
-    double _mid(const market_data_t &md)
+    double _mid(const market_data_t& md)
     {
         return (md.bid(0).price() + md.ask(0).price())/2;
     }
@@ -227,7 +227,7 @@ namespace
      * 解析 signals.conf 的 field → field_func_t。
      * 未知 field：PLOUTUS_UNREACHABLE（依赖 signal_parser_t 配置校验）。
      */
-    field_func_t _get_field(const std::string & signal)
+    field_func_t _get_field(const std::string& signal)
     {
         auto field = signal_parser_t::get_field(signal);
         if (field == "lastprice")
@@ -247,7 +247,7 @@ namespace
      * 解析 calc → calc_func_t，供 bv 等盘口量因子。
      * 仅支持 DIFF / RATIO；TYPE / PXDIFF 走 _get_weight / _get_tv_pwr_from_calc。
      */
-    calc_func_t _get_calc(const std::string & signal)
+    calc_func_t _get_calc(const std::string& signal)
     {
         auto calc = signal_parser_t::get_calc(signal);
         if (calc == "RATIO")
@@ -266,7 +266,7 @@ namespace
     /**
      * tv 专用：calc=TYPE / PXDIFF → weight_func_t（每 tick 产出带符号权重对）。
      */
-    weight_func_t _get_weight(const std::string & signal)
+    weight_func_t _get_weight(const std::string& signal)
     {
         auto calc = signal_parser_t::get_calc(signal);
         if (calc == "TYPE")
@@ -285,7 +285,7 @@ namespace
     /**
      * tv 窗口满后的聚合函数：TYPE → _sqrt_tv_type；PXDIFF 再按 pwr 选 LINEAR/SQRT/LOG。
      */
-    tv_pwr_func_t _get_tv_pwr_from_calc(const std::string & signal)
+    tv_pwr_func_t _get_tv_pwr_from_calc(const std::string& signal)
     {
         auto calc = signal_parser_t::get_calc(signal);
         if (calc == "TYPE")
@@ -319,7 +319,7 @@ namespace
      * 解析 pwr → pwr_func_t（单参数中间量变换）。
      * rel 忽略配置，固定 _log；bv/bd 配 LOG 时用 _log_sqrt 而非 _log。
      */
-    pwr_func_t _get_pwr(const std::string & signal)
+    pwr_func_t _get_pwr(const std::string& signal)
     {
         if (signal_parser_t::get_var(signal) == "rel")
         {
@@ -356,7 +356,7 @@ namespace
      * 解析 mode → post_func_t（SELF / SHIFT / AVG）。
      * 与 _get_keep_extra 配合：SHIFT 时 keep_extra=1，窗口多留 1 个最旧样本供 _shift 做首尾差分。
      */
-    post_func_t _get_post(const std::string & signal)
+    post_func_t _get_post(const std::string& signal)
     {
         auto mode = signal_parser_t::get_mode(signal);
         if (mode == "SELF")
@@ -381,7 +381,7 @@ namespace
      * datum_t 队首额外保留样本数：mode==SHIFT → 1，否则 0。
      * return/dv/ov/do/bd/rel 等在各自 *_t 构造里写死 keep_extra=1，不经此函数。
      */
-    size_t _get_keep_extra(const std::string & signal)
+    size_t _get_keep_extra(const std::string& signal)
     {
         return (signal_parser_t::get_mode(signal) == "SHIFT" ? 1 : 0);
     }

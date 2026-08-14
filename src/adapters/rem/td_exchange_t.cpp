@@ -190,7 +190,7 @@ namespace
                 return phost_->QueryAccountOrder(accountId);
             }
 
-            int ReqUserLogin(login_field_t *pReqUserLoginField, int);
+            int ReqUserLogin(login_field_t* pReqUserLoginField, int);
 
         private:
             EES_ExchangeID market_;
@@ -203,7 +203,7 @@ namespace
             std::string qIp_;
             int qPort_;
 
-            void getIpAndPortFromAddr(const char *pszFrontAddress, std::string &ip, int* port)
+            void getIpAndPortFromAddr(const char* pszFrontAddress, std::string& ip, int* port)
             {
                 ip = pszFrontAddress;
                 if (ip.substr(0, 6) == "tcp://")
@@ -241,8 +241,8 @@ namespace
         } type;
         union
         {
-            EES_OrderExecutionField *exe;
-            EES_OrderCxled *cxl;
+            EES_OrderExecutionField* exe;
+            EES_OrderCxled* cxl;
         };
     };
 
@@ -250,11 +250,11 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
-            virtual void OnRtnTrade(trade_t *pTrade) = 0;
-            virtual void OnRtnOrder(EES_OrderMarketRejectField *pOrder) = 0;
-            virtual void OnRspOrderInsert(order_ex_t *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspOrderAction(EES_CancelOrder *pInputAction, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRtnTrade(trade_t* pTrade) = 0;
+            virtual void OnRtnOrder(EES_OrderMarketRejectField* pOrder) = 0;
+            virtual void OnRspOrderInsert(order_ex_t* pInputAction, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspOrderAction(EES_CancelOrder* pInputAction, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
 
             virtual void OnOrderAccept(EES_OrderAcceptField* pAccept)
             {
@@ -414,7 +414,7 @@ namespace
         phost_->ConnServer(ip_.c_str(), port_, spi_, qIp_.c_str(), qPort_);
     }
 
-    int td_api_t::ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
+    int td_api_t::ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
     {
         PLOUTUS_LOGI("[REM] ReqUserLogin {}, appid {}, authcode {}", pReqUserLoginField->UserID, appid_, authcode_);
         return phost_->UserLogon(pReqUserLoginField->UserID, pReqUserLoginField->Password, appid_, authcode_);
@@ -599,7 +599,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           }
       }
 
-      virtual int do_query_action_with_id(query_order_t & query, td_api_t *api, int id) override final
+      virtual int do_query_action_with_id(query_order_t& query, td_api_t* api, int id) override final
       {
           if(query.kind() == query_order_t::POSITION)
           {
@@ -783,7 +783,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return true;
       }
 
-      virtual bool do_td2proto_result(const EES_OrderMarketRejectField & order, order_result_t & result) override final
+      virtual bool do_td2proto_result(const EES_OrderMarketRejectField& order, order_result_t& result) override final
       {
           result.set_status(order_result_t::REJECT);
           result.set_done(true);

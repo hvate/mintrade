@@ -32,7 +32,7 @@ namespace ploutus
                      * 有效 md：openinterest 同时写入 datum1_（短）与 datum2_（长）。
                      * is_ready 以 datum2_ 为准（长窗最后就绪）。
                     */
-                    virtual void process(const protobuf::market_data_t &md) override;
+                    virtual void process(const protobuf::market_data_t& md) override;
 
                     /** 长窗 datum2_.is_ready()。 */
                     virtual bool is_ready() override

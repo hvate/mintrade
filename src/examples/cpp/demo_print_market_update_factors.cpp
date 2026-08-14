@@ -24,7 +24,7 @@ using ploutus::endian::little_to_native_inplace;
 
 namespace
 {
-    std::string format_signals(const market_update_t & upd)
+    std::string format_signals(const market_update_t& upd)
     {
         if (upd.signals_size() == 0)
         {
@@ -38,7 +38,7 @@ namespace
                 oss << "  ";
             }
 
-            const auto & sig = upd.signals(i);
+            const auto& sig = upd.signals(i);
             oss << sig.name() << "=" << std::setprecision(6) << sig.value();
         }
 
@@ -47,7 +47,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;
@@ -82,7 +82,7 @@ int main(int argc, char ** argv)
     while (rows < max_rows)
     {
         uint32_t size = 0;
-        if (!in.read(reinterpret_cast<char *>(&size), sizeof(size)))
+        if (!in.read(reinterpret_cast<char*>(&size), sizeof(size)))
         {
             break;
         }
@@ -102,7 +102,7 @@ int main(int argc, char ** argv)
             return 1;
         }
 
-        const auto & md = upd.market_data();
+        const auto& md = upd.market_data();
         std::cout << "[" << rows << "] " << md.contract()
                   << " last=" << std::fixed << std::setprecision(4) << md.lastprice()
                   << " exch_ts=" << md.timestamps().exchange() << "\n";

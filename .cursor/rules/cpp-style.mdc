@@ -39,6 +39,7 @@ alwaysApply: true
 6. **函数定义**：每个定义结束的 `}` 后空一行（`else`/`catch` 等续接除外）。
 7. **相邻 `if`**：同级连续 `if` 之间空一行（`else if` 链除外）。
 8. **`TEST_CASE`**：`init_conf()` 后不要空行。
+9. **指针 / 引用**：`&` / `*` 贴类型（`const msg_t& msg`、`msg_t* ptr`），不要写成 `msg_t & msg` / `msg_t * ptr`。
 
 ## 工具
 

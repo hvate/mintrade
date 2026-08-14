@@ -44,7 +44,13 @@ double ret_t::get_val()
     }
     else
     {
-        return 1000.0 * _log(datum_.back().val / datum_.front().val);
+        double front_val = datum_.front().val;
+        double back_val  = datum_.back().val;
+        if (front_val <= 0.0 || back_val <= 0.0)
+        {
+            return NAN;
+        }
+        return 1000.0 * _log(back_val / front_val);
     }
 }
 

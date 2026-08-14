@@ -25,13 +25,13 @@ using ploutus::utils::symbol_parser_t;
 
 namespace
 {
-    const char * const kSupportedVar[] = {
+    const char* const kSupportedVar[] = {
         "bv", "rel", "return", "tv", "vi", "wd", "dv", "ov", "do", "ts", "bd", "bo"
     };
 
-    bool is_supported_var(const std::string & var)
+    bool is_supported_var(const std::string& var)
     {
-        for (const char * v : kSupportedVar)
+        for (const char* v : kSupportedVar)
         {
             if (var == v)
             {
@@ -45,14 +45,14 @@ namespace
     {
         std::set<std::string> ports;
         const auto root = conf_t::json_t(conf_t::get("symbol"));
-        for (const auto & name : root.getMemberNames())
+        for (const auto& name : root.getMemberNames())
         {
             ports.insert(name);
         }
         return ports;
     }
 
-    std::string contract_for_port(const std::string & port)
+    std::string contract_for_port(const std::string& port)
     {
         if (!symbol_parser_t::has_contract(port))
         {
@@ -64,7 +64,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;
@@ -103,9 +103,9 @@ int main(int argc, char ** argv)
 
     int ok = 0;
     int bad = 0;
-    for (const auto & key : keys)
+    for (const auto& key : keys)
     {
-        const auto & spec = root[key];
+        const auto& spec = root[key];
         if (!spec.isObject())
         {
             std::cout << "[INVALID] " << key << " — entry is not an object\n";
@@ -172,7 +172,7 @@ int main(int argc, char ** argv)
             problems.push_back("signal_parser_t::is_valid failed");
         }
 
-        const char * tag = problems.empty() ? "OK" : "INVALID";
+        const char* tag = problems.empty() ? "OK" : "INVALID";
         std::cout << "[" << tag << "] " << key << "  var=" << var << " port=" << port << "->" << contract;
         if (!dep.empty())
         {
@@ -196,7 +196,7 @@ int main(int argc, char ** argv)
 
         if (!problems.empty())
         {
-            for (const auto & p : problems)
+            for (const auto& p : problems)
             {
                 std::cout << "          " << p << "\n";
             }
@@ -211,7 +211,7 @@ int main(int argc, char ** argv)
     std::cout << "---\n";
     std::cout << "signals: " << ok << " ok, " << bad << " invalid (total " << keys.size() << ")\n";
     std::cout << "symbol ports:";
-    for (const auto & p : ports)
+    for (const auto& p : ports)
     {
         std::cout << " " << p;
     }

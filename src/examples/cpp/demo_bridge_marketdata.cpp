@@ -17,7 +17,7 @@ using namespace ploutus::examples;
 using ploutus::exchange::td_pats_t;
 using ploutus::bridge::bridge_marketdata_t;
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;

@@ -43,7 +43,10 @@ static inline time_point<high_resolution_clock> _str2time(const std::string& str
 
 static inline time_point<high_resolution_clock> _str2time(const std::string& date, const std::string& time)
 {
-    return _str2time(date + " " + time);
+    // Must match _str2time(str) format "%Y%m%dT%H:%M:%S" (T, not space).
+    // CTP Md uses calendar_time_t(ActionDay, UpdateTime.ms); a space made exchange
+    // time always midnight → datum_t windows never reached is_ready (PUB_SIG=0).
+    return _str2time(date + "T" + time);
 }
 
 calendar_time_t::calendar_time_t(const std::string& date, const std::string& time) 

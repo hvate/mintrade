@@ -122,7 +122,7 @@ namespace ploutus
             template<>
             struct to_core_market_data_t<mds_data_t>
             {
-                void operator()(market_data_t &to, const mds_data_t & from, uint64_t nano_since_epoch)
+                void operator()(market_data_t& to, const mds_data_t& from, uint64_t nano_since_epoch)
                 {
                     to.set_contract(from.InstrumentID);
                     to.mutable_timestamps()->set_exchange(calendar_time_t(md_traits<mds_data_t>::to_date(from), md_traits<mds_data_t>::to_time(from)).nano_since_epoch());
@@ -135,7 +135,7 @@ namespace ploutus
             struct to_market_data_t<mds_data_t> : public to_core_market_data_t<mds_data_t>
             {
                 
-                void operator()(market_data_t &to, const mds_data_t & from, uint64_t nano_since_epoch)
+                void operator()(market_data_t& to, const mds_data_t& from, uint64_t nano_since_epoch)
                 {
                     to.Clear();
                     to_core_market_data_t<mds_data_t>::operator()(to, from, nano_since_epoch);
@@ -299,9 +299,9 @@ namespace
             }
 
             virtual void OnFrontConnected() = 0;
-            virtual void OnRtnDepthMarketData(mds_data_t *pDepthMarketData) = 0;
-            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspSubMarketData(instr_field_t *pSpecificInstrument, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRtnDepthMarketData(mds_data_t* pDepthMarketData) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspSubMarketData(instr_field_t* pSpecificInstrument, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
 
             virtual ~_spi_i()
             {
@@ -341,7 +341,7 @@ namespace
                 cv_.notify_one();
             }
 
-            bool volume_process(const std::string & instr, int64_t total_volume, int64_t & volume)
+            bool volume_process(const std::string& instr, int64_t total_volume, int64_t& volume)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_volume_.find(instr) != instr2total_volume_.end())
@@ -361,7 +361,7 @@ namespace
                 return false;
             }
 
-            bool value_process(const std::string & instr, int64_t total_value, int64_t & value)
+            bool value_process(const std::string& instr, int64_t total_value, int64_t& value)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_value_.find(instr) != instr2total_value_.end())
@@ -408,7 +408,7 @@ namespace
                         rsps.swap(subscribe_rsps_);
                     }
 
-                    for (auto & rsp : rsps)
+                    for (auto& rsp : rsps)
                     {
                         auto instr = rsp.first;
                         auto rsp_info = rsp.second;
@@ -432,10 +432,10 @@ namespace
                                     tcp_channel_,
                                     TIMEOUT_MS,
                                     [](
-                                        MdsApiSessionInfoT *pSessionInfo,
-                                        SMsgHeadT *pMsgHead,
-                                        void *pMsgBody,
-                                        void *pCallback)
+                                        MdsApiSessionInfoT* pSessionInfo,
+                                        SMsgHeadT* pMsgHead,
+                                        void* pMsgBody,
+                                        void* pCallback)
                                     {
                                         auto spi = static_cast<_spi_i*>(pCallback);
                                         return spi->market_data_callback(pSessionInfo, pMsgHead, pMsgBody);
@@ -449,10 +449,10 @@ namespace
                                     udp_channel_,
                                     TIMEOUT_MS,
                                     [](
-                                        MdsApiSessionInfoT *pSessionInfo,
-                                        SMsgHeadT *pMsgHead,
-                                        void *pMsgBody,
-                                        void *pCallback)
+                                        MdsApiSessionInfoT* pSessionInfo,
+                                        SMsgHeadT* pMsgHead,
+                                        void* pMsgBody,
+                                        void* pCallback)
                                     {
                                         auto spi = static_cast<_spi_i*>(pCallback);
                                         return spi->market_data_callback(pSessionInfo, pMsgHead, pMsgBody);
@@ -473,7 +473,7 @@ namespace
                 }
             }
             friend class _api_t;
-            void start_listen_tcp(MdsApiSessionInfoT *pTcpChannel)
+            void start_listen_tcp(MdsApiSessionInfoT* pTcpChannel)
             {
                 if (market_data_thread_running_ == false)
                 {
@@ -483,7 +483,7 @@ namespace
                 }
             }
 
-            void start_listen_udp(MdsApiChannelGroupT *pUdpChannel)
+            void start_listen_udp(MdsApiChannelGroupT* pUdpChannel)
             {
                 if (market_data_thread_running_ == false)
                 {
@@ -493,7 +493,7 @@ namespace
                 }
             }
            
-            int32 ProcessL1MarketData(const Json::Value &root)
+            int32 ProcessL1MarketData(const Json::Value& root)
             {
                 std::string instr = root["head"]["mdProductType"].asInt() != 1 ? "i" : "";
                 instr += root["body"]["SecurityID"].asString();
@@ -561,7 +561,7 @@ namespace
                 return 0;
             }
             
-            int32 ProcessIndexData(const Json::Value &root)
+            int32 ProcessIndexData(const Json::Value& root)
             {
                 std::string instr = root["head"]["mdProductType"].asInt() != 1 ? "i" : "";
                 instr += root["body"]["SecurityID"].asString();
@@ -605,7 +605,7 @@ namespace
                 return 0;
             }
             
-            int32 ProcessL2MarketData(const Json::Value &root)
+            int32 ProcessL2MarketData(const Json::Value& root)
             {
                 std::string instr = root["body"]["SecurityID"].asString();
                 instr += root["head"]["exchId"].asInt() == 1 ? ".SH" : ".SZ";
@@ -678,7 +678,7 @@ namespace
                 return 0;
             }
             
-            int32 ProcessL2BestOrderMarketData(const Json::Value &root)
+            int32 ProcessL2BestOrderMarketData(const Json::Value& root)
             {
                 std::string instr = root["body"]["SecurityID"].asString();
                 instr += root["head"]["exchId"].asInt() == 1 ? ".SH" : ".SZ";
@@ -723,7 +723,7 @@ namespace
                 return 0;
             }
 
-            int32 ProcessL2OrderMarketData(const Json::Value &root)
+            int32 ProcessL2OrderMarketData(const Json::Value& root)
             {
                 std::string instr = root["SecurityID"].asString();
                 instr += root["exchId"].asInt() == 1 ? ".SH" : ".SZ";
@@ -769,7 +769,7 @@ namespace
                 return 0;
             }
 
-            int32 ProcessL2TradeMarketData(const Json::Value &root)
+            int32 ProcessL2TradeMarketData(const Json::Value& root)
             {
                 std::string instr = root["SecurityID"].asString();
                 instr += root["exchId"].asInt() == 1 ? ".SH" : ".SZ";
@@ -816,9 +816,9 @@ namespace
             }
             
             int32 market_data_callback(
-                    MdsApiSessionInfoT *pSessionInfo,
-                    SMsgHeadT *pMsgHead,
-                    void *pMsgBody)
+                    MdsApiSessionInfoT* pSessionInfo,
+                    SMsgHeadT* pMsgHead,
+                    void* pMsgBody)
             {
                 PLOUTUS_LOGD("market_data_callback msgId {:d}", pMsgHead->msgId);
                 if (pMsgHead->msgId < 10)
@@ -827,13 +827,13 @@ namespace
                     return 0;
                 }
                 char encodeBuf[8192] = {0};
-                char *pStrMsg = (char *) NULL;
+                char* pStrMsg = (char*) NULL;
 
                 if (pSessionInfo->protocolType == SMSG_PROTO_BINARY)
                 {
                     // 将行情消息转换为JSON格式的文本数据
-                    pStrMsg = (char *) MdsJsonParser_EncodeRsp(
-                            pMsgHead, (MdsMktRspMsgBodyT *) pMsgBody,
+                    pStrMsg = (char*) MdsJsonParser_EncodeRsp(
+                            pMsgHead, (MdsMktRspMsgBodyT*) pMsgBody,
                             encodeBuf, sizeof(encodeBuf),
                             pSessionInfo->channel.remoteAddr);
                     if (!pStrMsg)
@@ -887,7 +887,7 @@ namespace
                 }
                 else
                 {
-                    pStrMsg = (char *) pMsgBody;
+                    pStrMsg = (char*) pMsgBody;
                 }
                 
                 if (pMsgHead->msgSize > 0) {
@@ -904,8 +904,8 @@ namespace
 
         private:
             std::atomic<bool> market_data_thread_running_;
-            MdsApiSessionInfoT *tcp_channel_ = nullptr;
-            MdsApiChannelGroupT *udp_channel_ = nullptr;
+            MdsApiSessionInfoT* tcp_channel_ = nullptr;
+            MdsApiChannelGroupT* udp_channel_ = nullptr;
             std::thread market_data_thread_;
             std::vector<std::pair<instr_field_t, rsp_info_t>> subscribe_rsps_;
             std::mutex mutex_;
@@ -948,24 +948,24 @@ namespace
                 spi_->OnFrontConnected();
             }
 
-            void RegisterSpi(_spi_i *pspi)
+            void RegisterSpi(_spi_i* pspi)
             {
                 spi_ = pspi;
             }
 
-            void RegisterFront(char *pszFrontAddress)
+            void RegisterFront(char* pszFrontAddress)
             {
                 m_tree.put(ini_file::path_type{"mds_client/tcpServer", '/'}, pszFrontAddress);
             }
 
-            int SubscribeMarketData(char **ppInstrumentID, int nCount)
+            int SubscribeMarketData(char** ppInstrumentID, int nCount)
             {
                 std::string stock_string;
                 std::string index_string;
                 for (int i = 0; i < nCount; ++i)
                 {
                     size_t start = 0;
-                    std::string * list = &stock_string;
+                    std::string* list = &stock_string;
                     if (ppInstrumentID[i][0] == 'i')
                     {
                         start = 1;
@@ -991,7 +991,7 @@ namespace
                         ?  MdsApi_SubscribeByString(
                                 &cli_.tcpChannel,
                                 stock_string.c_str(),
-                                (char *) NULL,
+                                (char*) NULL,
                                 MDS_EXCH_SSE,
                                 MDS_SECURITY_TYPE_STOCK,
                                 MDS_SUB_MODE_APPEND,
@@ -1011,7 +1011,7 @@ namespace
                         ?  MdsApi_SubscribeByString(
                                 &cli_.tcpChannel,
                                 index_string.c_str(),
-                                (char *) NULL,
+                                (char*) NULL,
                                 MDS_EXCH_SSE,
                                 MDS_SECURITY_TYPE_INDEX,
                                 MDS_SUB_MODE_APPEND,
@@ -1031,14 +1031,14 @@ namespace
                 return 0;
             }
 
-            int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+            int UnSubscribeMarketData(char* ppInstrumentID[], int nCount)
             {
                 std::string stock_string;
                 std::string index_string;
                 for (int i = 0; i < nCount; ++i)
                 {
                     size_t start = 0;
-                    std::string * list = &stock_string;
+                    std::string* list = &stock_string;
                     if (ppInstrumentID[i][0] == 'i')
                     {
                         start = 1;
@@ -1060,7 +1060,7 @@ namespace
                     ? MdsApi_SubscribeByString(
                             &cli_.tcpChannel,
                             stock_string.c_str(),
-                            (char *) NULL,
+                            (char*) NULL,
                             MDS_EXCH_SSE,
                             MDS_SECURITY_TYPE_STOCK,
                             MDS_SUB_MODE_DELETE,
@@ -1076,7 +1076,7 @@ namespace
                     ? MdsApi_SubscribeByString(
                             &cli_.tcpChannel,
                             index_string.c_str(),
-                            (char *) NULL,
+                            (char*) NULL,
                             MDS_EXCH_SSE,
                             MDS_SECURITY_TYPE_INDEX,
                             MDS_SUB_MODE_DELETE,
@@ -1100,7 +1100,7 @@ namespace
                 delete this;
             }
 
-            int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
+            int ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
             {
                 m_tree.put(
                         ini_file::path_type{"mds_client/username", '/'},
@@ -1129,7 +1129,7 @@ namespace
                 return 0;
             }
         private:
-            _spi_i * spi_;
+            _spi_i* spi_;
             MdsApiClientEnvT cli_ = {NULLOBJ_MDSAPI_CLIENT_ENV};
             ini_file m_tree;
             std::string m_tmp_ini;
@@ -1156,7 +1156,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
         using _imp_t::send;
 };
 
-md_exchange_t::md_exchange_t(const std::string& ip, const std::string& user, const std::string& password, const size_t &thread) 
+md_exchange_t::md_exchange_t(const std::string& ip, const std::string& user, const std::string& password, const size_t& thread) 
   : impl_(new exchange_imp_t(ip, user, password, thread))
 {
 }
@@ -1165,7 +1165,7 @@ md_exchange_t::~md_exchange_t()
 {
 }
 
-void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }

@@ -47,7 +47,7 @@ namespace
         std::string authcode;
     };
 
-    inline bool load_rem_td_config(rem_td_config_t & cfg, std::string & err)
+    inline bool load_rem_td_config(rem_td_config_t& cfg, std::string& err)
     {
         cfg.ip = getenv_or("PLOUTUS_REM_TD_IP", "");
         cfg.broker = getenv_or("PLOUTUS_REM_TD_BROKER", "");
@@ -78,7 +78,7 @@ namespace
         return true;
     }
 
-    inline bool contract_matches_filter(const std::string & contract, const std::string & filter)
+    inline bool contract_matches_filter(const std::string& contract, const std::string& filter)
     {
         if (filter.empty())
         {
@@ -97,9 +97,9 @@ namespace
             {
             }
 
-            void send_query(const std::shared_ptr<sender_i> & td,
+            void send_query(const std::shared_ptr<sender_i>& td,
                             query_order_t::type_t kind,
-                            const std::string & contract = "")
+                            const std::string& contract = "")
             {
                 query_order_t query;
                 query.set_contract(contract);
@@ -108,18 +108,18 @@ namespace
                 td->send(msg, shared_from_this());
             }
 
-            void recv(const msg_t & msg) override
+            void recv(const msg_t& msg) override
             {
                 switch (msg.type)
                 {
                     case msg_t::POS_STS:
                     {
-                        const auto & pos = *static_cast<const query_position_t *>(msg.buf);
+                        const auto& pos = *static_cast<const query_position_t*>(msg.buf);
                         ++responses_;
                         std::cout << "[query] position entries=" << pos.info_size() << "\n";
                         for (int i = 0; i < pos.info_size(); ++i)
                         {
-                            const auto & e = pos.info(i);
+                            const auto& e = pos.info(i);
                             if (!contract_matches_filter(e.contract(), contract_filter_))
                             {
                                 continue;
@@ -135,12 +135,12 @@ namespace
                     }
                     case msg_t::INSTR_STS:
                     {
-                        const auto & instr = *static_cast<const query_instrument_result *>(msg.buf);
+                        const auto& instr = *static_cast<const query_instrument_result*>(msg.buf);
                         ++responses_;
                         int shown = 0;
                         for (int i = 0; i < instr.data_size(); ++i)
                         {
-                            const auto & e = instr.data(i);
+                            const auto& e = instr.data(i);
                             if (!contract_matches_filter(e.contract(), contract_filter_))
                             {
                                 continue;
@@ -163,7 +163,7 @@ namespace
                     }
                     case msg_t::COMIS_STS:
                     {
-                        const auto & comm = *static_cast<const query_commission_result *>(msg.buf);
+                        const auto& comm = *static_cast<const query_commission_result*>(msg.buf);
                         ++responses_;
                         std::cout << "[query] commission contract=" << comm.contract()
                                   << " succeed=" << (comm.has_succeed() ? comm.succeed() : true)
@@ -190,9 +190,9 @@ namespace
         return static_cast<int>(std::atol(getenv_or("PLOUTUS_REM_QUERY_WAIT", "5").c_str()) * 1000);
     }
 
-    inline void run_db_queries(const std::shared_ptr<sender_i> & td,
-                               const std::string & db_root,
-                               const std::string & contract_filter)
+    inline void run_db_queries(const std::shared_ptr<sender_i>& td,
+                               const std::string& db_root,
+                               const std::string& contract_filter)
     {
         const auto pos_name = getenv_or("PLOUTUS_REM_QUERY_POS_FILE", "output_position");
         const auto instr_name = getenv_or("PLOUTUS_REM_QUERY_INSTR_FILE", "output_instrument");
@@ -248,8 +248,8 @@ namespace
         }
     }
 
-    inline void run_stdout_queries(const std::shared_ptr<sender_i> & td,
-                                   const std::string & contract_filter)
+    inline void run_stdout_queries(const std::shared_ptr<sender_i>& td,
+                                   const std::string& contract_filter)
     {
         auto receptor = std::make_shared<rem_query_print_receptor_t>(contract_filter);
 
@@ -274,7 +274,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;

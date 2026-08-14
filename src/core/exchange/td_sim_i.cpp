@@ -78,7 +78,7 @@ int64_t td_sim_i::get_rejected_order()
 int64_t td_sim_i::get_filled_order()
 {
     int64_t ret = 0;
-    for (const auto &it : filled_order_)
+    for (const auto& it : filled_order_)
     {
         ret += it.second;
     }
@@ -89,7 +89,7 @@ int64_t td_sim_i::get_filled_order()
 int64_t td_sim_i::get_cancel_qty()
 {
     int64_t ret = 0;
-    for (const auto &it : cancel_qty_)
+    for (const auto& it : cancel_qty_)
     {
         ret += it.second;
     }
@@ -100,7 +100,7 @@ int64_t td_sim_i::get_cancel_qty()
 int64_t td_sim_i::get_filled_qty()
 {
     int64_t ret = 0;
-    for (const auto &it : filled_qty_)
+    for (const auto& it : filled_qty_)
     {
         ret += it.second;
     }

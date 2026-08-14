@@ -55,7 +55,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         virtual int do_authenticate() override
         {
             PLOUTUS_LOGI("Authentication starting");
-            static const char *version = phost_->GetApiVersion();
+            static const char* version = phost_->GetApiVersion();
             PLOUTUS_LOGI("CTP API version: {}", version);
 
             CThostFtdcReqAuthenticateField field;
@@ -551,6 +551,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             to.ForceCloseReason = THOST_FTDC_FCC_NotForceClose;
             to.IsAutoSuspend = 0;
 
+            //TODO
             std::ostringstream oss;
             oss << std::setfill(' ')
                 << std::setw(sizeof(TThostFtdcOrderRefType) - 1)
@@ -561,6 +562,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual std::string do_format_exch_id(const std::string& exch_id)
         {
+            //TODO
             std::ostringstream oss;
             oss << std::setfill(' ')
                 << std::setw(sizeof(TThostFtdcOrderRefType) - 1)
@@ -590,21 +592,16 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual bool do_td2proto_result(const CThostFtdcInputOrderField& order, const CThostFtdcRspInfoField& resp, order_result_t& result) override final
         {
-            /*
-            if(resp.ErrorID != 0)
-            {
-                result.set_cancel(result.remain_volume());
-                result.set_cancel_volume(result.remain_volume());
-                result.set_remain_volume(0);
-            }
-            */
+            // PLACE 仅 OnRspOrderInsert。成功 Rsp 在 SimNow 常缺席。
+            // true → handle 推 ORD_STS（ErrorID!=0 时 base 已设 REJECT）；false → 不推。
+            // 真正 ACCEPT 只来自 ORDER + 非空 OrderSysID，避免成功 PLACE 再推一次空 exchange_id。
             PLOUTUS_LOGD("Receive place_order response: CThostFtdcRspInfoField({} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}" 
                 "{} {} {}) & CThostFtdcRspInfoField(ErrorID={}).",
                 order.BrokerID, order.InvestorID, order.InstrumentID, order.OrderRef, order.UserID, order.OrderPriceType, order.Direction, 
                 order.CombOffsetFlag[0], order.CombHedgeFlag[0], order.LimitPrice, order.VolumeTotalOriginal, order.TimeCondition, 
                 order.GTDDate, order.VolumeCondition, order.MinVolume, order.ContingentCondition, order.StopPrice, order.ForceCloseReason, 
                 order.IsAutoSuspend, order.BusinessUnit, order.RequestID, order.UserForceClose, order.IsSwapOrder, resp.ErrorID);
-            return true;
+            return resp.ErrorID != 0;  // 拒单推 REJECT；成功静默
         }
 
         virtual bool do_td2proto_result(const CThostFtdcTradeField& trade, order_result_t& result) override final
@@ -733,9 +730,19 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 }
                 else if(order.OrderStatus == THOST_FTDC_OST_PartTradedNotQueueing)
                 {
-                    result.set_remain_volume(order.VolumeTraded * sign);
-                    result.set_cancel_volume(order.VolumeTotal * sign);
-                    result.set_cancel(order.VolumeTotal * sign);
+                    // P0：不在队列的部成。remain 不得写成成交量；撤余收口 done。
+                    // VolumeTotal 为未排队余量；柜台给 0 时回退 orig-traded。
+                    const int cancel_abs = (order.VolumeTotal != 0)
+                        ? order.VolumeTotal
+                        : (order.VolumeTotalOriginal - order.VolumeTraded);
+                    result.set_filled_volume(sign * order.VolumeTraded);
+                    result.set_cancel(sign * cancel_abs);
+                    result.set_cancel_volume(sign * cancel_abs);
+                    result.set_remain_volume(0);
+                    result.set_done(true);
+                    result.set_status(order.VolumeTraded > 0
+                        ? order_result_t::PARTIAL
+                        : order_result_t::CANCEL);
                     return true;
                 }
                 else if(order.OrderStatus == THOST_FTDC_OST_NoTradeNotQueueing)

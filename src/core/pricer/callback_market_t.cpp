@@ -36,7 +36,8 @@ void callback_market_t::kill()
 void callback_market_t::recv(const msg_t& msg)
 {
     std::shared_lock<std::shared_timed_mutex> lock(mutex_);
-    if (!callback_)
+    auto cb = callback_;
+    if (!cb)
     {
         return;
     }
@@ -59,8 +60,8 @@ void callback_market_t::recv(const msg_t& msg)
         default:
             PLOUTUS_UNREACHABLE("callback_market_t::recv: unexpected msg type {}", msg.type);
     }
-
-    std::invoke(callback_, msg.type, data.c_str(), data.size());
+    lock.unlock();
+    std::invoke(cb, msg.type, data.c_str(), data.size());
 }
 
 void callback_market_t::subscribe(const std::string& contract, int data_type)

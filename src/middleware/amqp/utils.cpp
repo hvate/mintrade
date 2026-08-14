@@ -50,7 +50,7 @@ namespace amqp
 {
     using ploutus::log::logger_t;
 
-    void die(const char *fmt, ...)
+    void die(const char* fmt, ...)
     {
         char buf[4096];
         va_list ap;
@@ -90,9 +90,9 @@ namespace amqp
                 {
                     case AMQP_CONNECTION_CLOSE_METHOD: 
                       {
-                        amqp_connection_close_t *m = (amqp_connection_close_t *) x.reply.decoded;
+                        amqp_connection_close_t* m = (amqp_connection_close_t*) x.reply.decoded;
                         const std::string message(
-                            static_cast<char *>(m->reply_text.bytes),
+                            static_cast<char*>(m->reply_text.bytes),
                             static_cast<size_t>(m->reply_text.len));
                         PLOUTUS_LOGE("{}: server connection error {}, message: {}",
                             context, m->reply_code, message);
@@ -101,9 +101,9 @@ namespace amqp
 
                     case AMQP_CHANNEL_CLOSE_METHOD: 
                       {
-                        amqp_channel_close_t *m = (amqp_channel_close_t *) x.reply.decoded;
+                        amqp_channel_close_t* m = (amqp_channel_close_t*) x.reply.decoded;
                         const std::string message(
-                            static_cast<char *>(m->reply_text.bytes),
+                            static_cast<char*>(m->reply_text.bytes),
                             static_cast<size_t>(m->reply_text.len));
                         PLOUTUS_LOGE("{}: server channel error {}, message: {}",
                             context, m->reply_code, message);
@@ -120,7 +120,7 @@ namespace amqp
         exit(1);
     }
 
-    static void dump_row(long count, int numinrow, int *chs)
+    static void dump_row(long count, int numinrow, int* chs)
     {
         char buf[256];
         int offset = snprintf(buf, sizeof(buf), "%08lX:", count - numinrow);
@@ -163,7 +163,7 @@ namespace amqp
         PLOUTUS_LOGD("{}", buf);
     }
 
-    static int rows_eq(int *a, int *b)
+    static int rows_eq(int* a, int* b)
     {
         for (int i = 0; i < 16; i++)
         {
@@ -177,7 +177,7 @@ namespace amqp
 
     void amqp_dump(void const *buffer, size_t len)
     {
-        unsigned char *buf = (unsigned char *) buffer;
+        unsigned char* buf = (unsigned char*) buffer;
         long count = 0;
         int numinrow = 0;
         int chs[16];

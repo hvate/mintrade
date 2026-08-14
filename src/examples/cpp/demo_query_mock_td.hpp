@@ -32,7 +32,7 @@ namespace ploutus
     class query_mock_td_t final : public sender_i
     {
         public:
-            void send(msg_t & req, std::shared_ptr<receptor_i> receptor) override
+            void send(msg_t& req, std::shared_ptr<receptor_i> receptor) override
             {
                 if (req.type != msg_t::QUE_ORD)
                 {
@@ -40,7 +40,7 @@ namespace ploutus
                     return;
                 }
 
-                const auto & query = *static_cast<const query_order_t *>(req.buf);
+                const auto& query = *static_cast<const query_order_t*>(req.buf);
                 if (query.kind() == query_order_t::COMMISS)
                 {
                     query_commission_result result;
@@ -57,7 +57,7 @@ namespace ploutus
                 if (query.kind() == query_order_t::POSITION)
                 {
                     query_position_t result;
-                    auto * info = result.add_info();
+                    auto* info = result.add_info();
                     info->set_contract("rb1705");
                     info->set_position(2);
                     info->set_ydposition(1);

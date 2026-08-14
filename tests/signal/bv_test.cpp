@@ -11,7 +11,6 @@
 using namespace ploutus::signal;
 using namespace ploutus::protobuf;
 using ploutus::signal::algorithm_factory_t;
-using ploutus::signal::algorithm::algorithm_i;
 using ploutus::signal::algorithm::bv_t;
 using fake::config_t;
 

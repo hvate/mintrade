@@ -19,7 +19,7 @@ namespace zmq
     /** libzmq 返回码 < 0 时打印 context 与 errno 并 exit(1)。 */
     void die_on_error(int x, char const* context);
     /** 指针为空时打印 context 与 errno 并 exit(1)；否则原样返回 ptr。 */
-    void *die_on_nullptr(void* ptr, char const* context);
+    void* die_on_nullptr(void* ptr, char const* context);
 }
 
 #endif

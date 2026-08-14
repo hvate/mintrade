@@ -130,19 +130,19 @@ class regression_fast_t::ss_t : public i::sender_i
         void check_stat()
         {
             PLOUTUS_LOGD("related map size {}", related_.size());
-            for (auto & it : related_)
+            for (auto& it : related_)
             {
                 PLOUTUS_LOGD("related contract {}", it.first);
             }
             
             PLOUTUS_LOGD("signal map size {}", name2signal_.size());
-            for (auto & it : name2signal_)
+            for (auto& it : name2signal_)
             {
                 PLOUTUS_LOGD("subscribed signal {}", it.first); 
             }
 
             PLOUTUS_LOGD("symbol map size {}", name2md_.size());
-            for (auto & it : name2md_)
+            for (auto& it : name2md_)
             {
                 PLOUTUS_LOGD("subscribed symbol {}", it.first);
             }

@@ -18,13 +18,13 @@ namespace fake
     {
         public:
             md_exchange_t();
-            md_exchange_t(const md_exchange_t &) = delete;
-            md_exchange_t & operator = (const md_exchange_t &) = delete;
+            md_exchange_t(const md_exchange_t&) = delete;
+            md_exchange_t& operator = (const md_exchange_t&) = delete;
             ~md_exchange_t();
             virtual void send(
-                ploutus::protobuf::msg_t & msg,
+                ploutus::protobuf::msg_t& msg,
                 std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
-            void on_data(const ploutus::protobuf::market_data_t & md);
+            void on_data(const ploutus::protobuf::market_data_t& md);
             std::vector<std::string> get_uns();
 
         private:

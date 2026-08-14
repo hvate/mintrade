@@ -13,7 +13,7 @@ using namespace ploutus::time;
 
 namespace
 {
-    void profile1(uint64_t & max, double & avg)
+    void profile1(uint64_t& max, double& avg)
     {
         std::vector<uint64_t> perf;
         perf.resize(100000);

@@ -42,7 +42,8 @@ void callback_trader_t::kill()
 void callback_trader_t::recv(const msg_t& msg)
 {
     std::shared_lock<std::shared_timed_mutex> lock(mutex_);
-    if (!callback_)
+    auto cb = callback_; 
+    if (!cb)
     {
         PLOUTUS_LOGW("[CALLBACK_TRADER] callback null");
         return;
@@ -82,8 +83,8 @@ void callback_trader_t::recv(const msg_t& msg)
         default:
             PLOUTUS_UNREACHABLE("callback_trader_t::recv: unexpected msg type {}", msg.type);
     }
-
-    std::invoke(callback_, msg.type, data.c_str(), data.size());
+    lock.unlock();
+    std::invoke(cb, msg.type, data.c_str(), data.size());
 }
 
 static void _fill_order(

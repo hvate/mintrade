@@ -37,7 +37,7 @@ namespace
     class td_dry_run_t final : public sender_i
     {
         public:
-            void send(msg_t & req, std::shared_ptr<receptor_i> receptor) override
+            void send(msg_t& req, std::shared_ptr<receptor_i> receptor) override
             {
                 if (req.type == msg_t::QUE_ORD || req.type == msg_t::ABT_ORD)
                 {
@@ -47,7 +47,7 @@ namespace
 
                 if (req.type == msg_t::PLC_ORD)
                 {
-                    const auto & o = *static_cast<const place_order_t *>(req.buf);
+                    const auto& o = *static_cast<const place_order_t*>(req.buf);
                     std::cout << "[dry-run] PLC_ORD contract=" << o.contract()
                               << " price=" << o.price() << " vol=" << o.volume()
                               << " dir=" << o.direction() << "\n";
@@ -58,7 +58,7 @@ namespace
             }
 
         private:
-            static void emit_reject(const place_order_t & proto_order, const std::shared_ptr<receptor_i> & receptor)
+            static void emit_reject(const place_order_t& proto_order, const std::shared_ptr<receptor_i>& receptor)
             {
                 order_result_t result;
                 result.set_status(order_result_t::NEW);
@@ -85,7 +85,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;

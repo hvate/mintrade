@@ -12,7 +12,7 @@
 using namespace ustp;
 using namespace ploutus::exchange::ftdc;
 
-static const char * const _ustpTDLOG = "[ustpTD]: ";
+static const char* const _ustpTDLOG = "[ustpTD]: ";
 
 namespace
 {
@@ -39,7 +39,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       using _imp_t::run;
 
    private:
-      virtual void OnRspQryInvestorPosition(CUstpFtdcRspInvestorPositionField *pInv, CUstpFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast)
+      virtual void OnRspQryInvestorPosition(CUstpFtdcRspInvestorPositionField* pInv, CUstpFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
       {
           PLOUTUS_LOGD("OnRspQryInvestorPosition back {} {}",nRequestID, bIsLast);
           if(pInv)
@@ -68,7 +68,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           }   
       }
 
-      virtual std::string do_query_action(query_order_t & query, CUstpFtdcTraderApi *api) override final
+      virtual std::string do_query_action(query_order_t& query, CUstpFtdcTraderApi* api) override final
       {
           if(query.kind() == query_order_t::POSITION){
               position_data.reset(new query_position_t);
@@ -86,7 +86,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           }
       }
 
-      virtual void do_proto2td_action(const CUstpFtdcRspUserLoginField &, const cancel_order_t & from, CUstpFtdcOrderActionField  &to) override final
+      virtual void do_proto2td_action(const CUstpFtdcRspUserLoginField&, const cancel_order_t& from, CUstpFtdcOrderActionField& to) override final
       {
           if (from.local_id())
           {
@@ -135,7 +135,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                   to.BusinessLocalID);
       }
 
-      virtual std::string do_proto2td_order(const place_order_t & from, CUstpFtdcInputOrderField & to) override final
+      virtual std::string do_proto2td_order(const place_order_t& from, CUstpFtdcInputOrderField& to) override final
       {
           strcpy(to.InstrumentID, from.contract().c_str());
           if (investor_.empty())
@@ -176,27 +176,27 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return true;
       }
 
-      virtual std::string do_get_exch_order_id(const CUstpFtdcOrderField & order) override final
+      virtual std::string do_get_exch_order_id(const CUstpFtdcOrderField& order) override final
       {
           return order.OrderSysID;
       }
 
-      virtual std::string do_get_td_place_id(const CUstpFtdcInputOrderField & order) override final
+      virtual std::string do_get_td_place_id(const CUstpFtdcInputOrderField& order) override final
       {
           return order.UserOrderLocalID;
       }
 
-      virtual std::string do_get_td_trade_id(const CUstpFtdcTradeField & trade) override final
+      virtual std::string do_get_td_trade_id(const CUstpFtdcTradeField& trade) override final
       {
           return trade.UserOrderLocalID;
       }
 
-      virtual std::string do_get_td_order_id(const CUstpFtdcOrderField & order) override final
+      virtual std::string do_get_td_order_id(const CUstpFtdcOrderField& order) override final
       {
           return order.UserOrderLocalID;
       }
 
-      virtual std::string do_get_td_order_id(const CUstpFtdcOrderActionField & action) override final
+      virtual std::string do_get_td_order_id(const CUstpFtdcOrderActionField& action) override final
       {
           return action.UserOrderLocalID;
       }
@@ -235,7 +235,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return true;
       }
 
-      virtual bool do_td2proto_result(const CUstpFtdcTradeField & trade, order_result_t & result) override final
+      virtual bool do_td2proto_result(const CUstpFtdcTradeField& trade, order_result_t& result) override final
       {
           PLOUTUS_LOGD(
                   "Receive trade_result response: "
@@ -284,7 +284,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return true;
       }
 
-      virtual bool do_td2proto_result(const CUstpFtdcOrderField & order, order_result_t & result) override final
+      virtual bool do_td2proto_result(const CUstpFtdcOrderField& order, order_result_t& result) override final
       {
           PLOUTUS_LOGD(
                   "Receive order_status response:"
@@ -382,7 +382,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return true;
       }
 
-      exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor, CUstpFtdcTraderApi *phost)
+      exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor, CUstpFtdcTraderApi* phost)
         : _imp_t(ip, broker, user, password, USTP_TERT_RESUME, phost, false),
           exchange_(exchange),
           investor_(investor),

@@ -31,7 +31,7 @@ namespace ploutus
                     bd_t(pwr_func_t pwr, post_func_t post, int64_t seconds);
 
                     /** 有效 md：bid/ask 量比经 pwr 后 datum_.add()；无效跳过。 */
-                    virtual void process(const protobuf::market_data_t &md) override;
+                    virtual void process(const protobuf::market_data_t& md) override;
 
                     /** 委托 datum_.is_ready()。 */
                     virtual bool is_ready() override

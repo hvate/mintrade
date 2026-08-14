@@ -12,6 +12,7 @@
 using namespace xtp;
 using namespace XTP::API;
 using namespace ploutus::exchange::ftdc;
+
 using ploutus::protobuf::msg_t;
 
 namespace ploutus
@@ -23,12 +24,12 @@ namespace ploutus
             template<>
             struct md_traits<XTPMD>
             {
-                static std::string to_date(const XTPMD & data)
+                static std::string to_date(const XTPMD& data)
                 {
                     return std::to_string(data.data_time).substr(0, 8);
                 }
 
-                static std::string to_time(const XTPMD & data)
+                static std::string to_time(const XTPMD& data)
                 {
                     auto time = std::to_string(data.data_time).substr(8);
                     time.insert(6, ".");
@@ -41,7 +42,7 @@ namespace ploutus
             template<>
             struct md_day_traits<XTPMD>
             {
-                static std::string to_trade_day(const XTPMD & data)
+                static std::string to_trade_day(const XTPMD& data)
                 {
                     return md_traits<XTPMD>::to_date(data);
                 }
@@ -51,7 +52,7 @@ namespace ploutus
             struct to_market_data_t<XTPMD>
             {
                 public:
-                    void operator()(market_data_t & to, const XTPMD & from, uint64_t nano_since_epoch)
+                    void operator()(market_data_t& to, const XTPMD& from, uint64_t nano_since_epoch)
                     {
                         to.set_contract(from.InstrumentID);
                         to.mutable_timestamps()->set_exchange(calendar_time_t(md_traits<XTPMD>::to_date(from), md_traits<XTPMD>::to_time(from)).nano_since_epoch());
@@ -60,6 +61,7 @@ namespace ploutus
                         to.set_volume(from.Volume);
                         to.set_turnover(from.Turnover);
                         to.set_openinterest(from.OpenInterest);
+
                         if (to.bid_size() > 1)
                         {
                             to.clear_bid();
@@ -68,6 +70,7 @@ namespace ploutus
                         auto bid = to.bid_size() > 0 ? to.mutable_bid(0) : to.add_bid();
                         bid->set_price(from.BidPrice1);
                         bid->set_volume(from.BidVolume1);
+
                         if (to.ask_size() > 1)
                         {
                             to.clear_ask();
@@ -87,6 +90,7 @@ namespace ploutus
         }
     }
 }
+
 namespace
 {
     struct login_field_t
@@ -100,7 +104,7 @@ namespace
     class md_api_t
     {
            public:
-              md_api_t(const std::string & exchange, uint8_t clientid)
+              md_api_t(const std::string& exchange, uint8_t clientid)
                 : exchange_(exchange == "sh" ? XTP_EXCHANGE_SH : XTP_EXCHANGE_SZ),
                   phost_(QuoteApi::CreateQuoteApi(clientid, ".", XTP_LOG_LEVEL_ERROR))
               {
@@ -112,12 +116,12 @@ namespace
                   phost_->Release();
               }
 
-              int SubscribeMarketData(char *ppInstrumentID[], int nCount)
+              int SubscribeMarketData(char* ppInstrumentID[], int nCount)
               {
                  return phost_->SubscribeMarketData(ppInstrumentID, nCount, exchange_);
               }
 
-              int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+              int UnSubscribeMarketData(char* ppInstrumentID[], int nCount)
               {
                  return phost_->UnSubscribeMarketData(ppInstrumentID, nCount, exchange_);
               }
@@ -128,13 +132,14 @@ namespace
               }
 
               void Init();
-              void RegisterFront(char *pszFrontAddress)
+              void RegisterFront(char* pszFrontAddress)
               {
                   ip_ = pszFrontAddress;
                   if (ip_.substr(0, 6) == "tcp://")
                   {
                       ip_ = ip_.substr(6);
                   }
+
                   port_ = 6001;
                   auto pos = ip_.find(':');
                   if (pos != std::string::npos)
@@ -145,18 +150,18 @@ namespace
                   ip_ = ip_.substr(0, pos);
               }
 
-              void RegisterSpi(QuoteSpi *pSpi)
+              void RegisterSpi(QuoteSpi* pSpi)
               {
                   spi_ = pSpi;
                   phost_->RegisterSpi(pSpi);
               }
 
-              int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID);
+              int ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID);
 
         private:
             XTP_EXCHANGE_TYPE exchange_;
-            QuoteApi * phost_;
-            QuoteSpi * spi_;
+            QuoteApi* phost_;
+            QuoteSpi* spi_;
             std::string ip_;
             int port_;
     };
@@ -168,11 +173,11 @@ namespace
     class md_spi_t : public QuoteSpi
     {
         public:
-            virtual void OnRspSubMarketData(XTPST *pSpecificInstrument, XTPRI *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRtnDepthMarketData(XTPMD * pDepthMarketData) = 0;
             virtual void OnFrontConnected() = 0;
-            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, XTPRI *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnSubMarketData(XTPST *ticker, XTPRI *error_info, bool is_last) final
+            virtual void OnRtnDepthMarketData(XTPMD* pDepthMarketData) = 0;
+            virtual void OnRspSubMarketData(XTPST* pSpecificInstrument, XTPRI* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, XTPRI* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnSubMarketData(XTPST* ticker, XTPRI* error_info, bool is_last) final
             {
                 static XTPRI noError{};
                 if (!error_info)
@@ -183,7 +188,7 @@ namespace
                 OnRspSubMarketData(ticker, error_info, 0, is_last);
             };
 
-            virtual void OnMarketData(XTPMD *market_data) final
+            virtual void OnMarketData(XTPMD* market_data) final
             {
                 OnRtnDepthMarketData(market_data);
             }
@@ -194,12 +199,12 @@ namespace
         static_cast<md_spi_t*>(spi_)->OnFrontConnected();
     }
 
-    int md_api_t::ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
+    int md_api_t::ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
     {
         auto result = phost_->Login(ip_.c_str(), port_, pReqUserLoginField->UserID, pReqUserLoginField->Password, XTP_PROTOCOL_TCP);
         static loginrsp_field_t rsp{};
         static XTPRI noError{};
-        XTPRI * error = result == 0 ? &noError : phost_->GetApiLastError();
+        XTPRI* error = result == 0 ? &noError : phost_->GetApiLastError();
         static_cast<md_spi_t*>(spi_)->OnRspUserLogin(&rsp, error, 0, true);
         return result;
     }

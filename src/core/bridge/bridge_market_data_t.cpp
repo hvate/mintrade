@@ -49,7 +49,7 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
         {
             if (msg.type == msg_t::SUB_SYM)
             {
-                auto& sub_mkt = *static_cast<subscription_t *>(msg.buf);
+                auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);
                 PLOUTUS_LOGD("sub sym {}", sub_mkt.name());
 
                 if (!sub_mkt.is_local())

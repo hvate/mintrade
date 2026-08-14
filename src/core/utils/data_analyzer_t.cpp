@@ -230,7 +230,7 @@ void data_analyzer_t::update_stat(const std::string& contract, const market_data
 
 void data_analyzer_t::print_md_stat()
 {
-    for (auto & it : stat_)
+    for (auto& it : stat_)
     {
         PLOUTUS_LOGI("contract {} valid_md {} invalid_md {}", it.first, it.second.count_valid_md, it.second.count_invalid_md);
     }
@@ -357,6 +357,5 @@ double data_analyzer_t::get_sell_slippage(const std::string& symbol)
     {
         return NAN;
     }
-    return stat_[contract].count_slippage ?
-        stat_[contract].total_s_slippage/stat_[contract].count_slippage : NAN;
+    return stat_[contract].count_slippage ? stat_[contract].total_s_slippage/stat_[contract].count_slippage : NAN;
 }

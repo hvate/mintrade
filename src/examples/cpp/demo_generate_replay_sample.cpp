@@ -36,7 +36,7 @@ namespace
         return 9ULL * 3600ULL * 1000000000ULL;
     }
 
-    double base_price_for_contract(const std::string & contract)
+    double base_price_for_contract(const std::string& contract)
     {
         const auto custom = getenv_or("PLOUTUS_REPLAY_BASE_PX", "");
         if (!custom.empty())
@@ -46,7 +46,7 @@ namespace
         return contract.size() >= 2 && contract.compare(0, 2, "cu") == 0 ? 47250.0 : 3200.0;
     }
 
-    market_data_t make_tick(int i, const std::string & contract, const std::string & day,
+    market_data_t make_tick(int i, const std::string& contract, const std::string& day,
                             double base_px, uint64_t base_ns)
     {
         const double px = base_px + static_cast<double>(i % 7) * 10.0
@@ -78,11 +78,11 @@ namespace
         for (int level = 0; level < 5; ++level)
         {
             const double offset = static_cast<double>(level) * 10.0;
-            auto * bid = md.add_bid();
+            auto* bid = md.add_bid();
             bid->set_price(px - spread - offset);
             bid->set_volume(8 + level * 3 + (i % 3));
             bid->set_orders(2 + level);
-            auto * ask = md.add_ask();
+            auto* ask = md.add_ask();
             ask->set_price(px + spread + offset);
             ask->set_volume(7 + level * 2 + (i % 4));
             ask->set_orders(2 + level);
@@ -90,8 +90,8 @@ namespace
         return md;
     }
 
-    void write_replay(const std::string & path, int num_ticks, const std::string & contract,
-                      const std::string & day, double base_px)
+    void write_replay(const std::string& path, int num_ticks, const std::string& contract,
+                      const std::string& day, double base_px)
     {
         namespace fs = boost::filesystem;
         const fs::path out(path);
@@ -113,7 +113,7 @@ namespace
             const market_data_t md = make_tick(i, contract, day, base_px, base_ns);
             const std::string payload = md.SerializeAsString();
             const uint32_t size = static_cast<uint32_t>(payload.size());
-            out_file.write(reinterpret_cast<const char *>(&size), sizeof(size));
+            out_file.write(reinterpret_cast<const char*>(&size), sizeof(size));
             out_file.write(payload.data(), static_cast<std::streamsize>(payload.size()));
         }
 
@@ -125,7 +125,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     init_logging();
     print_banner("C++ demo: generate replay sample (*.new)");
@@ -159,7 +159,7 @@ int main(int argc, char ** argv)
     {
         write_replay(out_path, num_ticks, contract, day, base_px);
     }
-    catch (const std::exception & ex)
+    catch (const std::exception& ex)
     {
         std::cerr << "ERROR: " << ex.what() << "\n";
         return 1;

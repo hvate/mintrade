@@ -78,7 +78,7 @@ class A
             location = "shfe";
         }
 
-        void Register(S *s)
+        void Register(S* s)
         {
             this->s = s;
         }
@@ -108,8 +108,8 @@ class A
         string qIp;
         int qPort;
         string location;
-        EESTraderApi *api;
-        S *s;
+        EESTraderApi* api;
+        S* s;
 };
 
 class O : public S
@@ -149,7 +149,7 @@ class O : public S
         {
         }
     private:
-        A * a;
+        A* a;
         condition_variable cmd_cv_;
         std::atomic<bool> cmd_success_;
         mutex mutex_;
@@ -184,7 +184,7 @@ extern "C" void* test()
     //S *s = new S();
     //return s;
 
-    T * a = new T();
+    T* a = new T();
     return a;
 
 }

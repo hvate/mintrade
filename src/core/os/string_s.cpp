@@ -1,3 +1,3 @@
 #include <cstring>
 
-char *(*strcpy_s)(char *, const char*) = &strcpy;
+char *(*strcpy_s)(char*, const char*) = &strcpy;

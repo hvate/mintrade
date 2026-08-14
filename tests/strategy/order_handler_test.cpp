@@ -35,7 +35,7 @@ TEST_CASE("order_handler_t test", "[order_handler]")
                 pm,
                 td,
                 fake_md);
-        order_handler_t &oh = *poh;
+        order_handler_t& oh = *poh;
         ploutus::signal::market_data_t md;
         msg_t msg{msg_t::ACK_MKT, &md};
         oh.recv(msg);
@@ -131,7 +131,7 @@ TEST_CASE("order_handler_t batch cancel sends ABT_ORD", "[order_handler]")
             pm,
             td,
             fake_md);
-    order_handler_t &oh = *poh;
+    order_handler_t& oh = *poh;
     ploutus::signal::market_data_t md;
     msg_t msg{msg_t::ACK_MKT, &md};
     oh.recv(msg);

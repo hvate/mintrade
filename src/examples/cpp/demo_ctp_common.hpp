@@ -59,7 +59,7 @@ namespace ploutus
         full,
     };
 
-    inline void print_ctp_live_usage(const char * prog)
+    inline void print_ctp_live_usage(const char* prog)
     {
         std::cerr
             << "Usage: " << prog << " [--connect|--strategy|--full]\n"
@@ -69,7 +69,7 @@ namespace ploutus
             << "Mode also via PLOUTUS_CTP_MODE=connect|strategy|full (default: connect).\n";
     }
 
-    inline bool parse_mode_token(const std::string & token, ctp_live_mode_t & out)
+    inline bool parse_mode_token(const std::string& token, ctp_live_mode_t& out)
     {
         if (token == "connect" || token == "md-only" || token == "connect-only")
         {
@@ -91,7 +91,7 @@ namespace ploutus
         return false;
     }
 
-    inline bool parse_ctp_live_mode(int argc, char ** argv, ctp_live_mode_t & out)
+    inline bool parse_ctp_live_mode(int argc, char** argv, ctp_live_mode_t& out)
     {
         for (int i = 1; i < argc; ++i)
         {
@@ -126,7 +126,7 @@ namespace ploutus
         return true;
     }
 
-    inline const char * mode_name(const ctp_live_mode_t mode)
+    inline const char* mode_name(const ctp_live_mode_t mode)
     {
         switch (mode)
         {
@@ -150,7 +150,7 @@ namespace ploutus
     class td_dry_run_t final : public sender_i
     {
         public:
-            void send(msg_t & req, std::shared_ptr<receptor_i> receptor) override
+            void send(msg_t& req, std::shared_ptr<receptor_i> receptor) override
             {
                 if (req.type == msg_t::QUE_ORD || req.type == msg_t::ABT_ORD)
                 {
@@ -160,7 +160,7 @@ namespace ploutus
 
                 if (req.type == msg_t::PLC_ORD)
                 {
-                    const auto & o = *static_cast<const place_order_t *>(req.buf);
+                    const auto& o = *static_cast<const place_order_t*>(req.buf);
                     std::cout << "[dry-run] PLC_ORD contract=" << o.contract()
                               << " price=" << o.price() << " vol=" << o.volume()
                               << " dir=" << o.direction() << " tc=" << o.time_condition()
@@ -178,7 +178,7 @@ namespace ploutus
             }
 
         private:
-            static void emit_reject(const place_order_t & proto_order, const std::shared_ptr<receptor_i> & receptor)
+            static void emit_reject(const place_order_t& proto_order, const std::shared_ptr<receptor_i>& receptor)
             {
                 order_result_t result;
                 result.set_status(order_result_t::NEW);
@@ -206,7 +206,7 @@ namespace ploutus
             }
     };
 
-    inline std::shared_ptr<sender_i> make_ctp_td(const ctp_endpoint_t & ep)
+    inline std::shared_ptr<sender_i> make_ctp_td(const ctp_endpoint_t& ep)
     {
         if (!ep.appid.empty() || !ep.authcode.empty())
         {
@@ -217,7 +217,7 @@ namespace ploutus
         return std::make_shared<td_exchange_t>(ep.ip, ep.broker, ep.user, ep.password);
     }
 
-    inline void print_signal_summary(const std::shared_ptr<regression_t> & strat)
+    inline void print_signal_summary(const std::shared_ptr<regression_t>& strat)
     {
         const double pos = strat->get_pos_signal();
         const double neg = strat->get_neg_signal();
@@ -300,10 +300,10 @@ namespace ploutus
         public:
             explicit connect_receptor_t(std::shared_ptr<sender_i> md) : md_(std::move(md)) {}
 
-            void subscribe_contracts(const std::vector<std::string> & contracts)
+            void subscribe_contracts(const std::vector<std::string>& contracts)
             {
                 const auto self = shared_from_this();
-                for (const auto & contract : contracts)
+                for (const auto& contract : contracts)
                 {
                     subscription_t sub;
                     sub.set_name(contract);
@@ -314,7 +314,7 @@ namespace ploutus
                 }
             }
 
-            void query_position_and_capital(const std::shared_ptr<sender_i> & td)
+            void query_position_and_capital(const std::shared_ptr<sender_i>& td)
             {
                 if (getenv_or("PLOUTUS_CONNECT_SKIP_QUERY", "") == "1")
                 {
@@ -348,7 +348,7 @@ namespace ploutus
                 std::cout << "QUE_ORD        : CUSTOMERCAPITAL\n";
             }
 
-            void recv(const msg_t & msg) override
+            void recv(const msg_t& msg) override
             {
                 switch (msg.type)
                 {
@@ -360,11 +360,11 @@ namespace ploutus
                         break;
                     case msg_t::POS_STS:
                     {
-                        const auto & pos = *static_cast<const query_position_t *>(msg.buf);
+                        const auto& pos = *static_cast<const query_position_t*>(msg.buf);
                         std::cout << "[query] position entries=" << pos.info_size() << "\n";
                         for (int i = 0; i < pos.info_size(); ++i)
                         {
-                            const auto & e = pos.info(i);
+                            const auto& e = pos.info(i);
                             std::cout << "  " << e.contract() << " position=" << e.position()
                                       << " today=" << e.todayposition() << "\n";
                         }
@@ -374,11 +374,11 @@ namespace ploutus
                     }
                     case msg_t::CUSCAP_STS:
                     {
-                        const auto & cap = *static_cast<const query_customercapital_t *>(msg.buf);
+                        const auto& cap = *static_cast<const query_customercapital_t*>(msg.buf);
                         std::cout << "[query] capital entries=" << cap.info_size() << "\n";
                         for (int i = 0; i < cap.info_size(); ++i)
                         {
-                            const auto & e = cap.info(i);
+                            const auto& e = cap.info(i);
                             std::cout << "  available=" << e.availablecapital()
                                       << " market_value=" << e.marketvalue() << "\n";
                         }
@@ -400,7 +400,7 @@ namespace ploutus
             size_t ack_mkt_ = 0;
     };
 
-    inline int run_connect_mode(const ctp_runtime_config_t & ctp_cfg)
+    inline int run_connect_mode(const ctp_runtime_config_t& ctp_cfg)
     {
         print_banner("C++ demo: CTP live — connect (Md+Td, no strategy)");
 
@@ -471,7 +471,7 @@ namespace ploutus
         return 0;
     }
 
-    inline int run_strategy_mode(const ctp_runtime_config_t & ctp_cfg, const bool verbose)
+    inline int run_strategy_mode(const ctp_runtime_config_t& ctp_cfg, const bool verbose)
     {
         const bool dry_run = demo_dry_run_enabled();
         if (verbose)

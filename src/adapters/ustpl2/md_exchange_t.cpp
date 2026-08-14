@@ -26,12 +26,12 @@ namespace ploutus
             template<>
             struct md_traits<CUstpFtdcDepthMarketData>
             {
-                static std::string to_date(const CUstpFtdcDepthMarketData & data)
+                static std::string to_date(const CUstpFtdcDepthMarketData& data)
                 {
                     return calendar_time_t::local_time().date_str();
                 }
 
-                static std::string to_time(const CUstpFtdcDepthMarketData & data)
+                static std::string to_time(const CUstpFtdcDepthMarketData& data)
                 {
                     std::ostringstream oss;
                     std::string time = sizeof(data.UpdateTime) == 8
@@ -47,7 +47,7 @@ namespace ploutus
             template<>
             struct md_day_traits<CUstpFtdcDepthMarketData>
             {
-                static std::string to_trade_day(const CUstpFtdcDepthMarketData & data)
+                static std::string to_trade_day(const CUstpFtdcDepthMarketData& data)
                 {
                     return md_traits<CUstpFtdcDepthMarketData>::to_date(data);
                 }
@@ -56,8 +56,8 @@ namespace ploutus
             struct to_l5_market_data_t<CUstpFtdcDepthMarketData> : public to_ex_market_data_t<CUstpFtdcDepthMarketData>
             {
                 void operator() (
-                        market_data_t &to,
-                        const CUstpFtdcDepthMarketData & from,
+                        market_data_t& to,
+                        const CUstpFtdcDepthMarketData& from,
                         uint64_t nano_since_epoch) 
                 {
                     to_ex_market_data_t<CUstpFtdcDepthMarketData>::operator()(to, from, nano_since_epoch);
@@ -126,29 +126,29 @@ namespace
             _spi_i() {}
             virtual void OnFrontConnected() = 0;
             virtual void OnRspUserLogin(
-                    loginrsp_field_t *pRspUserLogin,
-                    rsp_info_t *pRspInfo,
+                    loginrsp_field_t* pRspUserLogin,
+                    rsp_info_t* pRspInfo,
                     int nRequestID,
                     bool bIsLast) = 0;
             virtual void OnRspSubMarketData(
-                    instr_field_t *pSpecificInstrument,
-                    rsp_info_t *pRspInfo,
+                    instr_field_t* pSpecificInstrument,
+                    rsp_info_t* pRspInfo,
                     int nRequestID,
                     bool bIsLast) = 0;
-            virtual void OnRtnDepthMarketData(CUstpFtdcDepthMarketData *pDepthMarketData) = 0;
+            virtual void OnRtnDepthMarketData(CUstpFtdcDepthMarketData* pDepthMarketData) = 0;
             virtual ~_spi_i() {}
     };
 
     class _api_t
     {
         public:
-            void OnMarketData(void *data)
+            void OnMarketData(void* data)
             {
-                CUstpFtdcDepthMarketData *msg = static_cast<CUstpFtdcDepthMarketData*>(data);
+                CUstpFtdcDepthMarketData* msg = static_cast<CUstpFtdcDepthMarketData*>(data);
                 spi_->OnRtnDepthMarketData(msg);
             }
         public:
-            _api_t(const std::string & exchange)
+            _api_t(const std::string& exchange)
               : exchange_(exchange)
             {
             }
@@ -162,12 +162,12 @@ namespace
                 spi_->OnFrontConnected();
             }
 
-            void RegisterSpi(_spi_i *pspi)
+            void RegisterSpi(_spi_i* pspi)
             {
                 spi_ = pspi;
             }
 
-            void RegisterFront(char *pszFrontAddress)
+            void RegisterFront(char* pszFrontAddress)
             {
                 std::string port = "";
                 std::string ip = pszFrontAddress;
@@ -187,7 +187,7 @@ namespace
                 udp_port_ = stoi(port);
             }
 
-            int SubscribeMarketData(char **ppInstrumentID, int nCount)
+            int SubscribeMarketData(char** ppInstrumentID, int nCount)
             {
                 for (int i = 0; i < nCount; ++i)
                 {
@@ -200,7 +200,7 @@ namespace
                 return 0;
             }
 
-            int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+            int UnSubscribeMarketData(char* ppInstrumentID[], int nCount)
             {
                 return 0;
             }
@@ -210,7 +210,7 @@ namespace
                 delete this;
             }
 
-            int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
+            int ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
             {
                 std::string interface = std::string(pReqUserLoginField->BrokerID);
                 auto OnDataCb = [this](void* data) { OnMarketData(data); };
@@ -222,7 +222,7 @@ namespace
             }
 
         private:
-            _spi_i * spi_;
+            _spi_i* spi_;
             std::string exchange_;
             std::string udp_addr_;
             int udp_port_;
@@ -243,14 +243,14 @@ namespace
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
-        exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 
+        exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
           : _imp_t(ip, broker, user, password, thread, std::vector<uint32_t> { }, std::vector<uint32_t> { }, [exchange]() {return new _api_t(exchange); })
         {
         }
         using _imp_t::send;
 };
 
-md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 
+md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
   : impl_(new exchange_imp_t(ip, broker, user, password, exchange, thread))
 {
 }
@@ -259,7 +259,7 @@ md_exchange_t::~md_exchange_t()
 {
 }
 
-void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }

@@ -32,10 +32,10 @@ message place_order_t
     optional bool market_order = 7 [default = false];
     enum operation_type_t 
     {
-        NORMAL=0;
+        NORMAL = 0;
         ETF = 1;
     }
-    optional operation_type_t operation_type = 8 [default=NORMAL];
+    optional operation_type_t operation_type = 8 [default = NORMAL];
     optional int32 logical_id = 9 [default = -1]; // id assigned by strategy
 }
 

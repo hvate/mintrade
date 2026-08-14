@@ -19,7 +19,7 @@ using ploutus::protobuf::market_data_t;
 
 namespace
 {
-    void print_tick(const char * label, const market_data_t & md)
+    void print_tick(const char* label, const market_data_t& md)
     {
         std::cout << "--- " << label << " ---\n";
         std::cout << "  contract: " << md.contract() << "\n";
@@ -44,7 +44,7 @@ namespace
         }
     }
 
-    std::vector<market_data_t> read_ticks(const std::string & path)
+    std::vector<market_data_t> read_ticks(const std::string& path)
     {
         std::ifstream in(path, std::ios::binary);
         if (!in)
@@ -54,7 +54,7 @@ namespace
 
         std::vector<market_data_t> ticks;
         uint32_t size = 0;
-        while (in.read(reinterpret_cast<char *>(&size), sizeof(size)))
+        while (in.read(reinterpret_cast<char*>(&size), sizeof(size)))
         {
             if (!in)
             {
@@ -79,7 +79,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     init_logging();
     print_banner("C++ demo: verify replay sample");
@@ -108,7 +108,7 @@ int main(int argc, char ** argv)
             print_tick("last", ticks.back());
         }
     }
-    catch (const std::exception & ex)
+    catch (const std::exception& ex)
     {
         std::cerr << "verify failed: " << ex.what() << "\n";
         return 1;

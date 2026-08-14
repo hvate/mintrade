@@ -98,6 +98,10 @@ namespace ploutus
 - 每个 `{` 独占一行；嵌套每层 **4 空格**。
 - 仅 `.cpp` 内 TU 局部 helper 用**匿名 namespace**，规则同 `tests-cpp-style.mdc`（`{` 后不要空行、`} // namespace`）。
 
+## 指针 / 引用附着
+
+`&` / `*` 紧贴类型名：`const msg_t& msg`、`msg_t* ptr`、`static_cast<T*>(p)`。不要 `msg_t & msg`、`msg_t * ptr`、`static_cast<T *>(p)`。批量：`scripts/format-ptr-ref-attach.py`。
+
 ## 函数声明换行
 
 多参数时续行与第一个参数对齐（与单测范本一致）：

@@ -162,7 +162,8 @@ void position_monitor_t::on_price_updated(double mid_px)
 
 void position_monitor_t::update_avg_slippage()
 {
-    position_.avg_slippage = (position_.theo_r_pnl + position_.theo_u_pnl - position_.realized_pnl - position_.unrealized_pnl) / (position_.total_volume * ticksize_ * multiplier_);
+    double denom = position_.total_volume * ticksize_ * multiplier_;
+    position_.avg_slippage = (denom != 0) ? (position_.theo_r_pnl + position_.theo_u_pnl - position_.realized_pnl - position_.unrealized_pnl) / denom : 0.0;
 }
 
 position_monitor_t::position_t position_monitor_t::get_position() const

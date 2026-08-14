@@ -154,7 +154,7 @@ void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
 
         if (msg.buf != nullptr)
         {
-            auto& pb_md = *static_cast<const market_data_t *>(msg.buf);
+            auto& pb_md = *static_cast<const market_data_t*>(msg.buf);
             auto md_it = market_data_.find(pb_md.contract());
             if (md_it != market_data_.end())
             {
@@ -185,7 +185,15 @@ void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
             if ((result.remain_volume() > 0 && result.target_px() >= ask_px && ask_volume > 0) || (result.remain_volume() < 0 && result.target_px() <= bid_px && bid_volume > 0))
             {
                 PLOUTUS_LOGI("{} order id {} FILLED contract {} volume {} target_px {} bid {} ask {}", _LOG, local_id, contract, result.remain_volume(), result.target_px(), bid_px, ask_px);
-                response_filled(receptors_[local_id], result);
+                auto receptor_it = receptors_.find(local_id);
+                if (receptor_it != receptors_.end() && receptor_it->second)
+                {
+                    response_filled(receptor_it->second, result);
+                }
+                else
+                {
+                    PLOUTUS_LOGW("{} recv: local_id {} has no receptor, skipping", _LOG, local_id);
+                }
             }
 
             if (result.done())
@@ -200,7 +208,7 @@ void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
     }
     else if (msg.type == msg_t::ACK_MKT)
     {
-        auto md = static_cast<ploutus::signal::market_data_t *>(msg.buf);
+        auto md = static_cast<ploutus::signal::market_data_t*>(msg.buf);
         if (md->is_accept)
         {
             PLOUTUS_LOGI("{} subscribed market data {}", _LOG, md->contract);
@@ -227,14 +235,26 @@ void td_pats_t::response_filled(std::shared_ptr<receptor_i> receptor, order_resu
     result.set_done(true);
 
     filled_order_[result.contract()] += 1;
-    filled_qty_[result.contract()] += abs(result.filled_volume());
+    filled_qty_[result.contract()] += std::abs(result.filled_volume());
     orders_.push(std::make_shared<order_t>(order_t{result, receptor}));
 }
 
 /** 从 results_ 取在途单构造 CANCEL 回报并入队 orders_。 */
 void td_pats_t::response_cancel(const cancel_order_t& cancel, std::shared_ptr<receptor_i> receptor)
 {
-    order_result_t result = results_[cancel.local_id()];
+    auto it = results_.find(cancel.local_id());
+    if (it == results_.end())
+    {
+        PLOUTUS_LOGW("{} response_cancel: local_id {} not found in results_", _LOG, cancel.local_id());
+        order_result_t reject;
+        reject.set_status(order_result_t::REJECT);
+        reject.set_local_id(cancel.local_id());
+        reject.set_done(true);
+        reject.set_reason(order_result_t::NO_ERROR);
+        orders_.push(std::make_shared<order_t>(order_t{reject, receptor}));
+        return;
+    }
+    order_result_t result = it->second;
     result.set_status(order_result_t::CANCEL);
     result.set_volume(0);
     result.set_cancel(result.remain_volume());

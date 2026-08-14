@@ -386,7 +386,7 @@ namespace
             void ProcessIndexData(void* data)
             {
                 mds_data_t md;
-                REMD_IndexSnapShot *index = static_cast<decltype(index)>(data);
+                REMD_IndexSnapShot* index = static_cast<decltype(index)>(data);
                 std::string exchange = index->nMarket == '1' ? ".SH" : ".SZ";
                 std::string instr = "i"+std::string(index->szCode)+exchange;
                 strcpy(md.InstrumentID, instr.c_str());
@@ -413,7 +413,7 @@ namespace
 
             void ProcessL2SnapData(void* data)
             {
-                REMD_SecuritySnapShot *ss = static_cast<decltype(ss)>(data);
+                REMD_SecuritySnapShot* ss = static_cast<decltype(ss)>(data);
                 mds_data_t md;
                 md.DataType = MDS_L2_SNAPSHOT;
                 std::string exchange = ss->nMarket == '1' ? ".SH" : ".SZ";
@@ -478,7 +478,7 @@ namespace
 
             void ProcessOrderDetail(void* data)
             {
-                REMD_OrderDetail *od = static_cast<decltype(od)>(data);
+                REMD_OrderDetail* od = static_cast<decltype(od)>(data);
                 mds_data_t md;
                 md.DataType = MDS_L2_ORDER;
                 std::string exchange = od->nMarket == '1' ? ".SH" : ".SZ";
@@ -506,7 +506,7 @@ namespace
 
             void ProcessTradeDetail(void* data)
             {
-                REMD_TradeDetail *td = static_cast<decltype(td)>(data);
+                REMD_TradeDetail* td = static_cast<decltype(td)>(data);
                 mds_data_t md;
                 md.DataType = MDS_L2_TRADE;
                 double RATIO = 10000.0;
@@ -536,7 +536,7 @@ namespace
 
             void ProcessOrderQueue(void* data)
             {
-                REMD_OrderQueue *oq = static_cast<decltype(oq)>(data);
+                REMD_OrderQueue* oq = static_cast<decltype(oq)>(data);
                 mds_data_t md;
                 md.DataType = MDS_L2_BEST_ORDER;
                 std::string exchange = oq->nMarket == '1' ? ".SH" : ".SZ";
@@ -586,7 +586,7 @@ namespace
         public:
             static void DataHandle(REMDHandle h, const REMD_MSG* msg) 
             {
-                void *data = nullptr;
+                void* data = nullptr;
                 assert(h && msg && msg->pData);
                 switch (msg->nDataType)
                 {
@@ -617,10 +617,10 @@ namespace
 
             static void SystemHandle(REMDHandle h, const REMD_MSG* msg)
             {
-                REMD_LoginResult *pLogin = nullptr;
-                REMD_ConnectResult *pConnect = nullptr;
-                REMD_Disconnect *pDisconnect = nullptr;
-                REMD_RebuildResult *pRebuild = nullptr;
+                REMD_LoginResult* pLogin = nullptr;
+                REMD_ConnectResult* pConnect = nullptr;
+                REMD_Disconnect* pDisconnect = nullptr;
+                REMD_RebuildResult* pRebuild = nullptr;
                 rsp_info_t rsp_info;
                 loginrsp_field_t login_rsp;
                 assert(h && msg && msg->pData);
@@ -666,7 +666,7 @@ namespace
             }
 
         public:
-            _api_t(const std::string & exchange)
+            _api_t(const std::string& exchange)
               : exchange_(exchange)
             {
             }
@@ -681,7 +681,7 @@ namespace
                 spi_->OnFrontConnected();
             }
 
-            void RegisterSpi(_spi_i *pspi)
+            void RegisterSpi(_spi_i* pspi)
             {
                 spi_ = pspi;
             }
@@ -708,14 +708,14 @@ namespace
                 tcp_port_ = stoi(port);
             }
 
-            int SubscribeMarketData(char **ppInstrumentID, int nCount)
+            int SubscribeMarketData(char** ppInstrumentID, int nCount)
             {
                 std::string stock_string;
                 std::string index_string;
                 for (int i = 0; i < nCount; ++i)
                 {
                     size_t start = 0;
-                    std::string * list = &stock_string;
+                    std::string* list = &stock_string;
                     if (ppInstrumentID[i][0] == 'i')
                     {
                         start = 1;
@@ -768,7 +768,7 @@ namespace
                 for (int i = 0; i < nCount; ++i)
                 {
                     size_t start = 0;
-                    std::string * list = &stock_string;
+                    std::string* list = &stock_string;
                     if (ppInstrumentID[i][0] == 'i')
                     {
                         start = 1;
@@ -858,7 +858,7 @@ namespace
             }
 
         private:
-            static _spi_i * spi_;
+            static _spi_i* spi_;
             std::string exchange_;
             std::string tcp_addr_;
             int tcp_port_;
@@ -880,7 +880,7 @@ namespace
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
-        exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 
+        exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
           : _imp_t(ip, broker, user, password, thread, std::vector<uint32_t> { }, std::vector<uint32_t> { }, [exchange]() {return new _api_t(exchange); })
         {
         }

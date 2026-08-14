@@ -17,7 +17,7 @@ using fake::config_t;
 
 namespace
 {
-    void profile(uint64_t & max, double & avg)
+    void profile(uint64_t& max, double& avg)
     {
         config_t::init_conf();
 

@@ -9,7 +9,7 @@
 
 namespace zmq
 {
-    void *die_on_nullptr(void* ptr, char const* context)
+    void* die_on_nullptr(void* ptr, char const* context)
     {
         if (!ptr) 
         {

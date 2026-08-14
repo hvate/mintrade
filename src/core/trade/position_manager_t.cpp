@@ -373,7 +373,7 @@ bool position_manager_t::check_margin(const std::string& contract, const int64_t
 {
     auto multi = symbol_parser_t::get_multiplier(contract);
     auto margin_rate = config_.contract2margin[contract];
-    auto & pos = positions_[contract];
+    auto& pos = positions_[contract];
     int64_t buy = pos.bought_yesterday + pos.bought + pos.buying;
     int64_t shortt = pos.shorten_yesterday + pos.shorten + pos.shorting;
     pos.margin_price = price;
@@ -496,7 +496,7 @@ void position_manager_t::get_direction(const std::string& contract, const int64_
         has_ydpos = position.shorten_yesterday + position.covering_yesterday + volume <= 0;
     }
 
-    if (volume < 0)
+    else if (volume < 0)
     {
         has_tdpos = allow_close_today_ && position.bought + position.selling + volume >= 0;
         has_ydpos = position.bought_yesterday + position.selling_yesterday + volume >= 0;

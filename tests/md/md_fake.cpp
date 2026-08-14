@@ -39,7 +39,7 @@ namespace
 
     struct md_instr_field_t
     {
-        char * InstrumentID;
+        char* InstrumentID;
     };
 
     struct md_rsp_field_t
@@ -66,19 +66,19 @@ namespace
             {
             }
             virtual void OnRtnDepthMarketData(
-                    md_data_field_t *pDepthMarketData) = 0;
+                    md_data_field_t* pDepthMarketData) = 0;
             virtual void OnRspSubMarketData(
-                    md_instr_field_t *pSpecificInstrument,
-                    md_rsp_field_t *pRspInfo,
+                    md_instr_field_t* pSpecificInstrument,
+                    md_rsp_field_t* pRspInfo,
                     int nRequestID,
                     bool bIsLast) = 0;
             virtual void OnFrontConnected() = 0;
             virtual void OnRspUserLogin(
-                    md_loginrsp_field_t *pRspUserLogin,
-                    md_rsp_field_t *pRspInfo,
+                    md_loginrsp_field_t* pRspUserLogin,
+                    md_rsp_field_t* pRspInfo,
                     int nRequestID,
                     bool bIsLast) = 0;
-            virtual void on_uns(char *ppInstrumentID[], int nCount) = 0;
+            virtual void on_uns(char* ppInstrumentID[], int nCount) = 0;
     };
 
     class md_api_t
@@ -88,7 +88,7 @@ namespace
             {
             }
 
-            int SubscribeMarketData(char *ppInstrumentID[], int nCount)
+            int SubscribeMarketData(char* ppInstrumentID[], int nCount)
             {
                 for (int i = 0; i < nCount; ++i)
                 {
@@ -99,7 +99,7 @@ namespace
                 return 0;
             }
 
-            int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+            int UnSubscribeMarketData(char* ppInstrumentID[], int nCount)
             {
                 spi_->on_uns(ppInstrumentID, nCount);
                 return 0;
@@ -117,22 +117,22 @@ namespace
                 spi_->OnRspUserLogin(&rsp_login, &rsp, 0, true);
             }
 
-            void RegisterFront(char *)
+            void RegisterFront(char*)
             {
             }
 
-            void RegisterSpi(md_spi_t *pSpi)
+            void RegisterSpi(md_spi_t* pSpi)
             {
                 spi_ = pSpi;
             }
 
-            int ReqUserLogin(md_loginreq_field_t *, int)
+            int ReqUserLogin(md_loginreq_field_t*, int)
             {
                 return 0;
             }
 
         private:
-            md_spi_t * spi_;
+            md_spi_t* spi_;
     };
 
     typedef md_exchange_imp_t<
@@ -158,7 +158,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
     	}
 
         using _imp_t::send;
-        void on_data(const market_data_t & md)
+        void on_data(const market_data_t& md)
         {
             md_data_field_t data{};
             strcpy_s(data.InstrumentID, md.contract().c_str());
@@ -183,7 +183,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
             OnRtnDepthMarketData(&data);
         }
 
-        void on_uns(char *ppInstrumentID[], int nCount) override
+        void on_uns(char* ppInstrumentID[], int nCount) override
         {
             uns_instrs_.assign(ppInstrumentID, ppInstrumentID + nCount);
         }
@@ -196,7 +196,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
         std::vector<string> uns_instrs_;
 };
 
-void md_exchange_t::send(msg_t & req, shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t& req, shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }
@@ -210,7 +210,7 @@ md_exchange_t::~md_exchange_t()
 {
 }
 
-void md_exchange_t::on_data(const market_data_t & md)
+void md_exchange_t::on_data(const market_data_t& md)
 {
     impl_->on_data(md);
 }

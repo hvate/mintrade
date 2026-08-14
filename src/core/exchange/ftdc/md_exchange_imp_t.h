@@ -388,7 +388,7 @@ namespace ploutus
                         phost_ = create_phost_func();
                         phost_->RegisterSpi(this);
                         PLOUTUS_LOGI("Connect to MD server: {}", ip_.c_str());
-                        phost_->RegisterFront(const_cast<char *>(ip_.c_str()));
+                        phost_->RegisterFront(const_cast<char*>(ip_.c_str()));
                         cmd_success_ = false;
                         phost_->Init();
 
@@ -525,7 +525,7 @@ namespace ploutus
                             for (auto& instr : unused_contracts)
                             {
                                 PLOUTUS_LOGI("Send unsubscription of instrument: {}", instr.c_str());
-                                raw_instrs[i++] = const_cast<char *>(instr.c_str());
+                                raw_instrs[i++] = const_cast<char*>(instr.c_str());
                             }
 
                             phost_->UnSubscribeMarketData(raw_instrs.get(), unused_contracts.size());
@@ -606,7 +606,7 @@ namespace ploutus
                                 {
                                     auto begin = to_subscribe_.begin();
                                     subscribing_.insert(*begin);
-                                    raw_instrs[i++] = const_cast<char *>((begin->first).c_str());
+                                    raw_instrs[i++] = const_cast<char*>((begin->first).c_str());
                                     to_subscribe_.erase(begin);
                                     size--;
                                 }

@@ -27,7 +27,7 @@ namespace
     class md_api_t
     {
            public:
-              md_api_t(const std::string & exchange)
+              md_api_t(const std::string& exchange)
                 : exchange_(exchange == "sh" ? EQS_SH_STOCK : EQS_FUTURE), phost_(CreateEESQuoteApi())
               {
               }
@@ -38,7 +38,7 @@ namespace
                   DestroyEESQuoteApi(phost_);
               }
 
-              int SubscribeMarketData(char *ppInstrumentID[], int nCount)
+              int SubscribeMarketData(char* ppInstrumentID[], int nCount)
               {
                   for (int i = 0; i < nCount; ++i)
                   {
@@ -47,7 +47,7 @@ namespace
                   return 0;
               }
 
-              int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+              int UnSubscribeMarketData(char* ppInstrumentID[], int nCount)
               {
                   for (int i = 0; i < nCount; ++i)
                   {
@@ -62,7 +62,7 @@ namespace
               }
 
               void Init();
-              void RegisterFront(char *pszFrontAddress)
+              void RegisterFront(char* pszFrontAddress)
               {
                   std::string ip = pszFrontAddress;
                   if (ip.substr(0, 6) == "tcp://")
@@ -82,17 +82,17 @@ namespace
                   tcp_.m_eqsPort = port;
               }
 
-              void RegisterSpi(EESQuoteEvent *pSpi)
+              void RegisterSpi(EESQuoteEvent* pSpi)
               {
                   spi_ = pSpi;
               }
 
-              int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID);
+              int ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID);
 
         private:
             EesEqsIntrumentType exchange_;
-            EESQuoteApi * phost_;
-            EESQuoteEvent * spi_;
+            EESQuoteApi* phost_;
+            EESQuoteEvent* spi_;
             EqsTcpInfo tcp_;
     };
 
@@ -115,9 +115,9 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
-            virtual void OnRtnDepthMarketData(EESMarketDepthQuoteData * pDepthMarketData) = 0;
-            virtual void OnRspSubMarketData(instr_field_t *pSpecificInstrument, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRtnDepthMarketData(EESMarketDepthQuoteData* pDepthMarketData) = 0;
+            virtual void OnRspSubMarketData(instr_field_t* pSpecificInstrument, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
 
             virtual void OnSymbolRegisterResponse(EesEqsIntrumentType, const char* pSymbol, bool bSuccess) override
             {
@@ -156,7 +156,7 @@ namespace
         phost_->ConnServer(tcps, spi_);
     }
 
-    int md_api_t::ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
+    int md_api_t::ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
     {
         EqsLoginParam param;
         strcpy(param.m_loginId, pReqUserLoginField->UserID);
@@ -187,7 +187,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
         using _imp_t::send;
 };
 
-void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }

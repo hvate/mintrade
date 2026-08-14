@@ -28,13 +28,13 @@ namespace ploutus
 {
     namespace examples
     {
-    inline std::string getenv_or(const char * key, const std::string & fallback)
+    inline std::string getenv_or(const char* key, const std::string& fallback)
     {
-        const char * v = std::getenv(key);
+        const char* v = std::getenv(key);
         return v ? std::string(v) : fallback;
     }
 
-    inline std::wstring utf8_to_wpath(const std::string & utf8)
+    inline std::wstring utf8_to_wpath(const std::string& utf8)
     {
         return std::wstring(utf8.begin(), utf8.end());
     }
@@ -63,7 +63,7 @@ namespace ploutus
             return custom;
         }
 
-        for (const char * key : {"PLOUTUS_HOME", "PLOUTUS_BUILD"})
+        for (const char* key : {"PLOUTUS_HOME", "PLOUTUS_BUILD"})
         {
             const auto home = getenv_or(key, "");
             if (home.empty())
@@ -91,13 +91,13 @@ namespace ploutus
         return "";
     }
 
-    inline bool path_is_usable_config_dir(const boost::filesystem::path & candidate)
+    inline bool path_is_usable_config_dir(const boost::filesystem::path& candidate)
     {
         return boost::filesystem::is_directory(candidate)
                || boost::filesystem::exists(candidate / "instrs.txt");
     }
 
-    inline std::string normalize_display_path(const boost::filesystem::path & path)
+    inline std::string normalize_display_path(const boost::filesystem::path& path)
     {
         boost::system::error_code ec;
         const boost::filesystem::path canonical = boost::filesystem::canonical(path, ec);
@@ -110,7 +110,7 @@ namespace ploutus
     }
 
     /** Resolve a relative path from cwd, repo root, or the executable directory. */
-    inline std::string resolve_existing_path(const std::string & path)
+    inline std::string resolve_existing_path(const std::string& path)
     {
         if (path.empty())
         {
@@ -146,7 +146,7 @@ namespace ploutus
         return path;
     }
 
-    inline std::string resolve_config_dir(const std::string & dir)
+    inline std::string resolve_config_dir(const std::string& dir)
     {
         if (dir.empty())
         {
@@ -302,7 +302,7 @@ namespace ploutus
         return from_config;
     }
 
-    inline std::vector<std::string> load_instrs(const std::string & path)
+    inline std::vector<std::string> load_instrs(const std::string& path)
     {
         std::vector<std::string> out;
         std::ifstream in(path.c_str());
@@ -375,7 +375,7 @@ namespace ploutus
         log::logger_t::reset("", log::logger_t::level_t::INFO);
     }
 
-    inline void print_banner(const char * title)
+    inline void print_banner(const char* title)
     {
         warn_if_default_config_dir_unresolved();
         std::cout << "=== " << title << " ===\n";

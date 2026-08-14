@@ -22,7 +22,7 @@ tick_t::tick_t(const calendar_time_t& time, const double& price, const uint64_t&
 {
 }
 
-void tick_t::do_emit(serializer_i & srlz) const
+void tick_t::do_emit(serializer_i& srlz) const
 {
     srlz.emit(price_)
         .emit(volume_)
@@ -82,7 +82,7 @@ namespace ploutus
     {
         bool operator == (const tick_t& t1, const tick_t& t2)
         {
-            const entry_i * e1 = &t1, *e2 = &t2;
+            const entry_i* e1 = &t1, *e2 = &t2;
             return (*e1) == (*e2)
                 && t1.ask_price_ == t2.ask_price_
                 && t1.ask_volume_ == t2.ask_volume_
@@ -94,7 +94,7 @@ namespace ploutus
 
         bool operator == (const oitick_t& t1, const oitick_t& t2)
         {
-            const entry_i * e1 = &t1, *e2 = &t2;
+            const entry_i* e1 = &t1, *e2 = &t2;
             return (*e1) == (*e2)
                 && t1.ask_price_ == t2.ask_price_
                 && t1.ask_volume_ == t2.ask_volume_

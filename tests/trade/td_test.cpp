@@ -17,13 +17,13 @@ namespace
     class fake_receiver_t : public receptor_i
     {
         public:
-            virtual void recv(const msg_t & msg) override final
+            virtual void recv(const msg_t& msg) override final
             {
                 REQUIRE(msg.type == msg_t::ORD_STS);
                 result = *static_cast<const order_result_t*>(msg.buf);
             }
 
-            const order_result_t & get_result()
+            const order_result_t& get_result()
             {
                 return result;
             }

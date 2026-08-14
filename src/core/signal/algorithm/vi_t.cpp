@@ -22,7 +22,8 @@ void vi_t::process(const market_data_t& md)
     double ret = 1.0;
     if (!raw_datum_.empty())
     {
-        ret = field_func_(md) / raw_datum_.back().px;
+        double prev_px = raw_datum_.back().px;
+        ret = (prev_px != 0.0) ? (field_func_(md) / prev_px) : 1.0;
     }
 
     data_t data = { md.timestamps().exchange(), ret, field_func_(md) };

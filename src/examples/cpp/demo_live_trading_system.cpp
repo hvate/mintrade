@@ -46,7 +46,7 @@ namespace
         return getenv_or("PLOUTUS_TD_SIM", "rander");
     }
 
-    void print_signal_summary(const std::shared_ptr<regression_t> & strat)
+    void print_signal_summary(const std::shared_ptr<regression_t>& strat)
     {
         const double pos = strat->get_pos_signal();
         const double neg = strat->get_neg_signal();
@@ -72,7 +72,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;

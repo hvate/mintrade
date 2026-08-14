@@ -58,7 +58,7 @@ class md_exchange_t::exchange_imp_t
                     const void* content = nullptr;
                     msg.get_body().get(content, len);
                     assert(content);
-                    std::string data(static_cast<const char *>(content),len); 
+                    std::string data(static_cast<const char*>(content),len); 
                     std::shared_ptr<market_data_t> market_data(new market_data_t);
                     market_data->ParseFromString(data);
                     for (auto receptor : find_receptors(market_data->contract()))

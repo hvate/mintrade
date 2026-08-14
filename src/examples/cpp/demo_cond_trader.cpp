@@ -36,12 +36,12 @@ namespace
 
             int orders_sent() const { return orders_sent_.load(); }
 
-            void send(msg_t & req, std::shared_ptr<ploutus::i::receptor_i> receptor) override
+            void send(msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) override
             {
                 if (req.type == msg_t::PLC_ORD)
                 {
                     orders_sent_.fetch_add(1);
-                    const auto * ord = static_cast<const place_order_t *>(req.buf);
+                    const auto* ord = static_cast<const place_order_t*>(req.buf);
                     std::cout << "[cond_trader] PLC_ORD contract=" << ord->contract()
                               << " price=" << ord->price()
                               << " volume=" << ord->volume() << "\n";
@@ -62,7 +62,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;

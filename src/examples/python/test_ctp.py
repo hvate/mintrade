@@ -6,8 +6,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
-from ploutus import mkt, prc, log
 import time
+from ploutus import mkt, prc, log
 
 class Rem(prc.PricerX):
     def __init__(self, md, td):
@@ -25,8 +25,10 @@ class Rem(prc.PricerX):
         return self._local_id
 
 if __name__ == "__main__":
+    # VERBOSE enables PLOUTUS_LOGD in td_exchange_t.cpp (CTP PLACE / place_order path).
     #log.reset("rem_td.log", log.INFO)
     log.reset("", log.VERBOSE)
+    sys.stderr.write("VERBOSE on: watch for 'Receive place_order response' / OnRspOrderInsert\n")
     md = mkt.Md(
             ip="tcp://182.254.243.31:30011",
             broker="9999",
@@ -45,14 +47,14 @@ if __name__ == "__main__":
             type=mkt.Td.CTP);
 
     test = Rem(md, td)
-    test.place_order("ag2607", 18287, 1, True, False, False)
-    #test.subscribe("ag2607")
+    test.place_order("ag2610", 15883, 6, True, False, False, 14002)
+    #test.subscribe("ag2610")
     #local_id = test.get_id()
     #time.sleep(2)
     #test.cancel_order(local_id)
 
-    test.query_position()
+    #test.query_position()
 
     while True:
         time.sleep(3)
-        test.query_position()
+        #test.query_position()

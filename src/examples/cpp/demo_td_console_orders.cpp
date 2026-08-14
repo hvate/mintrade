@@ -18,7 +18,7 @@ using ploutus::exchange::td_rander_t;
 using ploutus::exchange::td_console_t;
 using ploutus::protobuf::place_order_t;
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;

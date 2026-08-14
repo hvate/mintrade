@@ -62,7 +62,7 @@ class md_exchange_t::exchange_imp_t
                     assert(buf);
                     assert(msg == msg_t::MARKET_DATA);
                     std::shared_ptr<market_data_t> market_data(new market_data_t);
-                    std::string str(static_cast<const char *>(buf), len);
+                    std::string str(static_cast<const char*>(buf), len);
                     market_data->ParseFromString(str);
 
                     std::string instr;

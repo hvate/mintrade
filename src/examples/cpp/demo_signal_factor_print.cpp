@@ -69,13 +69,13 @@ namespace
             {
             }
 
-            void subscribe_all(const std::shared_ptr<factor_print_receptor_t> & self)
+            void subscribe_all(const std::shared_ptr<factor_print_receptor_t>& self)
             {
                 std::set<std::string> ports;
                 const auto names = signal_parser_t::get_all_signals();
                 std::cout << "signals in conf: " << names.size() << "\n";
 
-                for (const auto & name : names)
+                for (const auto& name : names)
                 {
                     if (!signal_parser_t::is_valid(name))
                     {
@@ -97,7 +97,7 @@ namespace
                     std::cout << "  SUB_SIG (remote): " << name << "\n";
                 }
 
-                for (const auto & port : ports)
+                for (const auto& port : ports)
                 {
                     subscription_t sub_sym;
                     sub_sym.set_name(port);
@@ -108,27 +108,27 @@ namespace
                 }
             }
 
-            void recv(const msg_t & msg) override final
+            void recv(const msg_t& msg) override final
             {
                 switch (msg.type)
                 {
                     case msg_t::ACK_SIG:
                     {
-                        const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
+                        const auto& result = *static_cast<const subscription_result_t*>(msg.buf);
                         std::cout << "[ACK_SIG] " << result.name()
                                   << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
                         break;
                     }
                     case msg_t::ACK_MKT:
                     {
-                        const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
+                        const auto& result = *static_cast<const subscription_result_t*>(msg.buf);
                         std::cout << "[ACK_MKT] " << result.name()
                                   << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
                         break;
                     }
                     case msg_t::PUB_SIG:
                     {
-                        const auto & root = *static_cast<const signal_t *>(msg.buf);
+                        const auto& root = *static_cast<const signal_t*>(msg.buf);
                         print_signal_chain(root, pub_count_, max_print_);
                         break;
                     }
@@ -151,7 +151,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;

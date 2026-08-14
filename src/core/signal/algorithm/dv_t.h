@@ -30,7 +30,7 @@ namespace ploutus
                     explicit dv_t(int64_t seconds);
 
                     /** 有效 md：累计 volume 写入双窗口。 */
-                    virtual void process(const protobuf::market_data_t &md) override;
+                    virtual void process(const protobuf::market_data_t& md) override;
 
                     /** 长窗 datum2_.is_ready()。 */
                     virtual bool is_ready() override

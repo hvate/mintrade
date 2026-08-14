@@ -21,7 +21,7 @@ namespace
     class fake_receiver_t : public receptor_i
     {
         public:
-            virtual void recv(const msg_t & msg) override final
+            virtual void recv(const msg_t& msg) override final
             {
                 is_recv = true;
                 if (msg.type == msg_t::ACK_MKT)
@@ -31,7 +31,7 @@ namespace
                 }
                 else if (msg.type == msg_t::PUB_MKT)
                 {
-                    data = *static_cast<const market_data_t *>(msg.buf);
+                    data = *static_cast<const market_data_t*>(msg.buf);
                     return;
                 }
                 else if (msg.type == msg_t::AKU_MKT)
@@ -42,12 +42,12 @@ namespace
                 REQUIRE(false);
             }
 
-            const subscription_result_t & get_result()
+            const subscription_result_t& get_result()
             {
                 return result;
             }
 
-            const market_data_t & get_data()
+            const market_data_t& get_data()
             {
                 return data;
             }
@@ -80,7 +80,7 @@ namespace
 
 } // namespace
 
-static void _validate(const market_data_t & d1, const market_data_t & d2)
+static void _validate(const market_data_t& d1, const market_data_t& d2)
 {
     REQUIRE(d1.contract() == d2.contract());
     REQUIRE(d1.timestamps().exchange() == d2.timestamps().exchange());

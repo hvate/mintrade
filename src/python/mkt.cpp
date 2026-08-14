@@ -71,14 +71,14 @@ using ploutus::signal::signal_server_t;
 
 namespace 
 {
-    void * fail_md(std::shared_ptr<ploutus::i::sender_i> * md, const char * msg, unsigned type)
+    void* fail_md(std::shared_ptr<ploutus::i::sender_i>* md, const char* msg, unsigned type)
     {
         PLOUTUS_LOGE("{} (type={})", msg, type);
         delete md;
         return nullptr;
     }
 
-    void * fail_td(std::shared_ptr<ploutus::i::sender_i> * td, const char * msg, unsigned type)
+    void* fail_td(std::shared_ptr<ploutus::i::sender_i>* td, const char* msg, unsigned type)
     {
         PLOUTUS_LOGE("{} (type={})", msg, type);
         delete td;
@@ -188,12 +188,12 @@ extern "C"
     }
 
 #ifdef PLOUTUS_BUILD_AMQP
-    C_MOD_API void * new_amq_md(const char * host, const int port, const char * user, const char * password)
+    C_MOD_API void * new_amq_md(const char* host, const int port, const char* user, const char* password)
     {
         return new std::shared_ptr<ploutus::i::sender_i>(new amqp::md_exchange_t(host, port, user, password));
     }
 
-    C_MOD_API void * new_amq_svr(void * md, const char * host, const int port, const char * user, const char * password)
+    C_MOD_API void * new_amq_svr(void* md, const char* host, const int port, const char* user, const char* password)
     {
         if (!md)
         {
@@ -201,18 +201,18 @@ extern "C"
             return nullptr;
         }
 
-        auto market = *(static_cast<std::shared_ptr<sender_i> *>(md));
+        auto market = *(static_cast<std::shared_ptr<sender_i>*>(md));
         return new std::shared_ptr<ploutus::i::sender_i>(new amqp::md_server_t(host, port, user, password, market));
     }
 #endif
 
 #ifdef PLOUTUS_BUILD_ZMQ
-    C_MOD_API void * new_zmq_md(const char * pub_addr, const char * svr_addr)
+    C_MOD_API void * new_zmq_md(const char* pub_addr, const char* svr_addr)
     {
         return new std::shared_ptr<ploutus::i::sender_i>(new zmq::md_exchange_t(pub_addr, svr_addr));
     }
 
-    C_MOD_API void * new_zmq_svr(void * md, const char * svr_addr, const char * pub_addr)
+    C_MOD_API void * new_zmq_svr(void* md, const char* svr_addr, const char* pub_addr)
     {
         if (!md)
         {
@@ -220,12 +220,12 @@ extern "C"
             return nullptr;
         }
 
-        auto market = *(static_cast<std::shared_ptr<sender_i> *>(md));
+        auto market = *(static_cast<std::shared_ptr<sender_i>*>(md));
         return new std::shared_ptr<ploutus::i::sender_i>(new zmq::md_server_t(svr_addr, pub_addr, market));
     }
 #endif
 
-    C_MOD_API void * new_td(const char * ip, const char * broker, const char * user, const char * password, const char * product, const char * auth, const char * location, const char * investor, const char * appid, const char * authcode, const uint8_t type)
+    C_MOD_API void * new_td(const char* ip, const char* broker, const char* user, const char* password, const char* product, const char* auth, const char* location, const char* investor, const char* appid, const char* authcode, const uint8_t type)
     {
         auto td = new std::shared_ptr<ploutus::i::sender_i>;
         switch (type)
@@ -266,51 +266,51 @@ extern "C"
         return td;
     }
 
-    C_MOD_API void * new_trade_server(void * td, bool allow_close_today)
+    C_MOD_API void * new_trade_server(void* td, bool allow_close_today)
     {
         assert(td);
-        auto td_mkt = *(static_cast<std::shared_ptr<sender_i> *>(td));
+        auto td_mkt = *(static_cast<std::shared_ptr<sender_i>*>(td));
         auto ts = new std::shared_ptr<trade_server_t>;
         *ts = trade_server_t::new_trade_server(td_mkt, allow_close_today);
         return ts;
     }
 
-    C_MOD_API void trade_server_init_query(void * ts)
+    C_MOD_API void trade_server_init_query(void* ts)
     {
-        (*static_cast<std::shared_ptr<trade_server_t> *>(ts))->init_query();
+        (*static_cast<std::shared_ptr<trade_server_t>*>(ts))->init_query();
     }
 
-    C_MOD_API void trade_server_reload_config(void * ts)
+    C_MOD_API void trade_server_reload_config(void* ts)
     {
-        (*static_cast<std::shared_ptr<trade_server_t> *>(ts))->reload_config();
+        (*static_cast<std::shared_ptr<trade_server_t>*>(ts))->reload_config();
     }
 
-    C_MOD_API void trade_server_reload_position(void * ts)
+    C_MOD_API void trade_server_reload_position(void* ts)
     {
-        (*static_cast<std::shared_ptr<trade_server_t> *>(ts))->reload_position();
+        (*static_cast<std::shared_ptr<trade_server_t>*>(ts))->reload_position();
     }
 
-    C_MOD_API void trade_server_log_position(void * ts, const char * contract)
+    C_MOD_API void trade_server_log_position(void* ts, const char* contract)
     {
-        (*static_cast<std::shared_ptr<trade_server_t> *>(ts))->print_positions(contract);
+        (*static_cast<std::shared_ptr<trade_server_t>*>(ts))->print_positions(contract);
     }
 
-    C_MOD_API void trade_server_reset_margin(void * ts, long diff)
+    C_MOD_API void trade_server_reset_margin(void* ts, long diff)
     {
-        (*static_cast<std::shared_ptr<trade_server_t> *>(ts))->reset_margin(diff);
+        (*static_cast<std::shared_ptr<trade_server_t>*>(ts))->reset_margin(diff);
     }
 
-    C_MOD_API void * new_signal_server(void * md, bool multithread)
+    C_MOD_API void * new_signal_server(void* md, bool multithread)
     {
         assert(md);
-        auto md_mkt = *(static_cast<std::shared_ptr<sender_i> *>(md));
+        auto md_mkt = *(static_cast<std::shared_ptr<sender_i>*>(md));
         auto ss = new std::shared_ptr<signal_server_t>;
         *ss = signal_server_t::new_signal_server(md_mkt, multithread);
         return ss;
     }
 
-    C_MOD_API void del_market(void *md)
+    C_MOD_API void del_market(void* md)
     {
-        delete static_cast<std::shared_ptr<ploutus::i::sender_i> *>(md);
+        delete static_cast<std::shared_ptr<ploutus::i::sender_i>*>(md);
     }
 }

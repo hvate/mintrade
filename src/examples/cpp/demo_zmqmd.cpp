@@ -41,7 +41,7 @@ namespace
             using storage_ptr_t = std::shared_ptr<protobuf::storage_t>;
 
             static std::shared_ptr<tick_dumper_day_t> new_tick_dumper(
-                std::shared_ptr<i::sender_i> sender, db_ptr_t db, const std::string & instr, int level)
+                std::shared_ptr<i::sender_i> sender, db_ptr_t db, const std::string& instr, int level)
             {
                 subscription_t subscription;
                 subscription.set_name(instr);
@@ -54,14 +54,14 @@ namespace
                 return dumper;
             }
 
-            void recv(const msg_t & msg) override final
+            void recv(const msg_t& msg) override final
             {
                 if (msg.type != msg_t::PUB_MKT)
                 {
                     return;
                 }
 
-                const market_data_t & md = *static_cast<const market_data_t *>(msg.buf);
+                const market_data_t& md = *static_cast<const market_data_t*>(msg.buf);
                 const auto date = trading_day();
                 if (date != date_)
                 {
@@ -82,7 +82,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;
@@ -133,7 +133,7 @@ int main(int argc, char ** argv)
 
     std::vector<std::shared_ptr<tick_dumper_day_t>> dumpers;
     dumpers.reserve(instrs.size());
-    for (const auto & instr : instrs)
+    for (const auto& instr : instrs)
     {
         std::cout << "subscribe     : " << instr << " (level " << level << ")\n";
         dumpers.push_back(tick_dumper_day_t::new_tick_dumper(md, db, instr, level));

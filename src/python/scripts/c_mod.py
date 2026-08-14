@@ -4,6 +4,7 @@ All rights reserved.
 '''
 
 import os
+import sys
 import ctypes
 import platform
 from . import ver
@@ -38,7 +39,19 @@ def _library_path():
     return os.path.join(_dirname, _lib + ".dll")
 
 
-c_mod = ctypes.CDLL(_library_path())
+# Uncaught OSError from a failed dlopen can SIGSEGV in ld.so while Python prints
+# the traceback (partial relocate of vendor .so that need GLIBCXX_3.4.21).
+try:
+    c_mod = ctypes.CDLL(_library_path())
+except OSError as err:
+    sys.stderr.write(
+        'c_mod: failed to load %s\n  %s\n'
+        '  On CentOS 7, gxmd/oescap/dcel2/ustpl2/cffexl2 .so need GLIBCXX_3.4.21;\n'
+        '  rebuild without them: bash scripts/build-minimal.sh\n'
+        '  then: bash scripts/run-ploutus.sh python2 src/examples/python/test_ctp.py\n'
+        % (_library_path(), err)
+    )
+    os._exit(1)
 
 _logger_print = c_mod.logger_print
 _logger_print.restype = None

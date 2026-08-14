@@ -81,13 +81,13 @@ namespace
                 phost_->SubscribePublicTopic(tert);
             }
 
-            int ReqOrderInsert(struct XTPOrderInsertInfo * pInsertOrderData, int)
+            int ReqOrderInsert(struct XTPOrderInsertInfo* pInsertOrderData, int)
             {
                 pInsertOrderData->market = market_;
                 return phost_->InsertOrder(pInsertOrderData, session_);
             }
 
-            int ReqOrderAction(struct XTPOrderCancelInfo * pCancelOrderData, int)
+            int ReqOrderAction(struct XTPOrderCancelInfo* pCancelOrderData, int)
             {
                 return phost_->CancelOrder(pCancelOrderData->order_xtp_id, session_);
             }
@@ -98,7 +98,7 @@ namespace
             }
 
             void Init();
-            void RegisterFront(char *pszFrontAddress)
+            void RegisterFront(char* pszFrontAddress)
             {
                 ip_ = pszFrontAddress;
                 if (ip_.substr(0, 6) == "tcp://")
@@ -115,15 +115,15 @@ namespace
                 ip_ = ip_.substr(0, pos);
             }
 
-            void RegisterSpi(TraderSpi *pSpi)
+            void RegisterSpi(TraderSpi* pSpi)
             {
                 spi_ = pSpi;
                 phost_->RegisterSpi(pSpi);
             }
 
-            int ReqUserLogin(login_field_t *pReqUserLoginField, int);
+            int ReqUserLogin(login_field_t* pReqUserLoginField, int);
 
-            int QueryPosition(const char *ticker, int request_id)
+            int QueryPosition(const char* ticker, int request_id)
             {
                 return phost_->QueryPosition(ticker, session_, request_id);
             }
@@ -133,7 +133,7 @@ namespace
                 return phost_->QueryAsset(session_, request_id);
             }
 
-            int QueryOrders(const XTPQueryOrderReq *query_param, int request_id)
+            int QueryOrders(const XTPQueryOrderReq* query_param, int request_id)
             {
                 return phost_->QueryOrders(query_param, session_, request_id);
             }
@@ -155,13 +155,13 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
-            virtual void OnRtnOrder(XTPOrderInfo *pOrder) = 0;
-            virtual void OnRtnTrade(XTPTradeReport *pTrade) = 0;
-            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, XTPRI *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspOrderAction(XTPOrderCancelInfo *pInputAction, XTPRI *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspOrderInsert(XTPOrderInsertInfo *pInputAction, XTPRI *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRtnOrder(XTPOrderInfo* pOrder) = 0;
+            virtual void OnRtnTrade(XTPTradeReport* pTrade) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, XTPRI* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspOrderAction(XTPOrderCancelInfo* pInputAction, XTPRI* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspOrderInsert(XTPOrderInsertInfo* pInputAction, XTPRI* pRspInfo, int nRequestID, bool bIsLast) = 0;
 
-            virtual void OnCancelOrderError(XTPOrderCancelInfo *cancel_info, XTPRI *error_info) final
+            virtual void OnCancelOrderError(XTPOrderCancelInfo* cancel_info, XTPRI* error_info) final
             {
                 static XTPRI noError{};
                 if (!error_info)
@@ -172,7 +172,7 @@ namespace
                 OnRspOrderAction(cancel_info, error_info, 0, true);
             }
 
-            virtual void OnOrderEvent(XTPOrderInfo *order_info, XTPRI *error_info) final
+            virtual void OnOrderEvent(XTPOrderInfo* order_info, XTPRI* error_info) final
             {
                 if (order_info->order_status != XTP_ORDER_STATUS_INIT && order_info->order_status != XTP_ORDER_STATUS_REJECTED)
                 {
@@ -197,7 +197,7 @@ namespace
                 }
             }
 
-            virtual void OnTradeEvent(XTPTradeReport *trade_info)
+            virtual void OnTradeEvent(XTPTradeReport* trade_info)
             {
                 OnRtnTrade(trade_info);
             }
@@ -208,12 +208,12 @@ namespace
         static_cast<td_spi_t*>(spi_)->OnFrontConnected();
     }
 
-    int td_api_t::ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
+    int td_api_t::ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
     {
         session_ = phost_->Login(ip_.c_str(), port_, pReqUserLoginField->UserID, pReqUserLoginField->Password, XTP_PROTOCOL_TCP);
         static loginrsp_field_t rsp{};
         static XTPRI noError{};
-        XTPRI * error = session_ != 0 ? &noError : phost_->GetApiLastError();
+        XTPRI* error = session_ != 0 ? &noError : phost_->GetApiLastError();
         static_cast<td_spi_t*>(spi_)->OnRspUserLogin(&rsp, error, 0, true);
         return 0;
     }
@@ -256,7 +256,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           }
       }
 
-      virtual void OnQueryPosition(XTPQueryStkPositionRsp *position, XTPRI *error_info, int request_id, bool is_last) override final
+      virtual void OnQueryPosition(XTPQueryStkPositionRsp* position, XTPRI* error_info, int request_id, bool is_last) override final
       {
           auto position_data = find_pending_position(request_id);
           if (!position_data)
@@ -302,7 +302,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           OnRtnQueryResult(q);
       }
 
-      virtual void OnQueryAsset(XTPQueryAssetRsp *asset, XTPRI *error_info, int request_id, bool is_last) override final
+      virtual void OnQueryAsset(XTPQueryAssetRsp* asset, XTPRI* error_info, int request_id, bool is_last) override final
       {
           auto customercapital_data = find_pending_customercapital(request_id);
           if (!customercapital_data)
@@ -343,7 +343,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           OnRtnQueryResult(q);
       }
 
-      virtual void OnQueryOrder(XTPQueryOrderRsp *order_info, XTPRI *error_info, int request_id, bool is_last) override final
+      virtual void OnQueryOrder(XTPQueryOrderRsp* order_info, XTPRI* error_info, int request_id, bool is_last) override final
       {
           auto placeorder_data = find_pending_placeorder(request_id);
           if (!placeorder_data)
@@ -391,12 +391,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           OnRtnQueryResult(q);
       }
 
-      virtual int do_query_action_with_id(query_order_t & query, td_api_t *api, int id) override final
+      virtual int do_query_action_with_id(query_order_t& query, td_api_t* api, int id) override final
       {
           if (query.kind() == query_order_t::POSITION)
           {
               put_pending_position(id, std::make_shared<query_position_t>());
-              const std::string &contract = query.contract();
+              const std::string& contract = query.contract();
               return api->QueryPosition(contract.empty() ? "" : contract.c_str(), id);
           }
 
@@ -410,7 +410,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           {
               put_pending_placeorder(id, std::make_shared<query_placeorder_t>());
               XTPQueryOrderReq req{};
-              const std::string &contract = query.contract();
+              const std::string& contract = query.contract();
               if (!contract.empty())
               {
                   strcpy(req.ticker, contract.c_str());
@@ -446,7 +446,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           erase_pending_query(request_id);
       }
 
-      virtual void do_proto2td_action(const loginrsp_field_t &, const cancel_order_t & from, XTPOrderCancelInfo &to) override final
+      virtual void do_proto2td_action(const loginrsp_field_t&, const cancel_order_t& from, XTPOrderCancelInfo& to) override final
       {
           to.order_xtp_id = stoll(from.exchange_id());
       }
@@ -462,33 +462,33 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return std::to_string(to.order_client_id);
       }
 
-      virtual std::string do_get_exch_order_id(const XTPOrderInfo & order) override final
+      virtual std::string do_get_exch_order_id(const XTPOrderInfo& order) override final
       {
           return std::to_string(order.order_xtp_id);
       }
 
-      virtual std::string do_get_td_place_id(const XTPOrderInsertInfo & order) override final
+      virtual std::string do_get_td_place_id(const XTPOrderInsertInfo& order) override final
       {
           return std::to_string(order.order_client_id);
       }
 
-      virtual std::string do_get_td_trade_id(const XTPTradeReport & trade) override final
+      virtual std::string do_get_td_trade_id(const XTPTradeReport& trade) override final
       {
           return std::to_string(trade.order_client_id);
       }
 
-      virtual std::string do_get_td_order_id(const XTPOrderInfo & order) override final
+      virtual std::string do_get_td_order_id(const XTPOrderInfo& order) override final
       {
           return std::to_string(order.order_client_id);
       }
 
-      virtual bool do_td2proto_result(const XTPOrderInsertInfo & order, const XTPRI & resp, order_result_t & result) override final
+      virtual bool do_td2proto_result(const XTPOrderInsertInfo& order, const XTPRI& resp, order_result_t& result) override final
       {
           result.set_exchange_id(std::to_string(order.order_xtp_id));
           return true;
       }
 
-      virtual bool do_td2proto_result(const XTPTradeReport & trade, order_result_t & result) override final
+      virtual bool do_td2proto_result(const XTPTradeReport& trade, order_result_t& result) override final
       {
           return false;
       }

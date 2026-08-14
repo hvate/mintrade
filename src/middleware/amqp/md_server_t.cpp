@@ -35,7 +35,7 @@ class md_server_t::server_imp_t
                 virtual void recv(const ploutus::protobuf::msg_t& rsp) override
                 {
                     assert(rsp.type == ploutus::protobuf::msg_t::PUB_MKT);
-                    const market_data_t & md = *static_cast<const market_data_t *>(rsp.buf);
+                    const market_data_t& md = *static_cast<const market_data_t*>(rsp.buf);
                     std::string data;
                     md.SerializeToString(&data);
                     std::unique_lock<std::mutex> lock(mutex_);
@@ -63,7 +63,7 @@ class md_server_t::server_imp_t
                 virtual void consume(const msg_t& msg) override
                 {
                     size_t length = 0;
-                    const void * content = nullptr;
+                    const void* content = nullptr;
                     msg.get_body().get(content, length);
 
                     auto instr = std::string(static_cast<const char*>(content), length);

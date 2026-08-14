@@ -11,8 +11,8 @@
 using ploutus::conf::conf_t;
 using namespace ploutus::utils;
 
-static const char * const _MAX_PRICE = "max_price";
-static const char * const _MIN_PRICE = "min_price";
+static const char* const _MAX_PRICE = "max_price";
+static const char* const _MIN_PRICE = "min_price";
 
 static const conf_t::json_t& _get_symbol_json(const std::string& symbol)
 {

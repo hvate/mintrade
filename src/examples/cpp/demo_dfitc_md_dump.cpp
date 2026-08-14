@@ -33,7 +33,7 @@ namespace
         std::string password;
     };
 
-    inline bool load_dfitc_md_config(dfitc_md_config_t & cfg, std::string & err)
+    inline bool load_dfitc_md_config(dfitc_md_config_t& cfg, std::string& err)
     {
         cfg.ip = getenv_or("PLOUTUS_DFITC_MD_IP", "");
         cfg.broker = getenv_or("PLOUTUS_DFITC_MD_BROKER", "");
@@ -56,7 +56,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;
@@ -120,7 +120,7 @@ int main(int argc, char ** argv)
 
     std::vector<std::shared_ptr<tick_dumper_t>> dumpers;
     dumpers.reserve(instrs.size());
-    for (const auto & instr : instrs)
+    for (const auto& instr : instrs)
     {
         std::cout << "subscribe    : " << instr << " (level " << level << ")\n";
         dumpers.push_back(tick_dumper_t::new_tick_dumper(md, db, instr, level));

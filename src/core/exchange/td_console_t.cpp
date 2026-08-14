@@ -26,7 +26,6 @@ using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
 using ploutus::time::calendar_time_t;
 using ploutus::utils::symbol_parser_t;
-using ploutus::signal::signal_server_t;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::query_order_t;
 using ploutus::protobuf::market_data_t;
@@ -168,7 +167,7 @@ void td_console_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::ACK_MKT)
     {
-        auto *s = static_cast<ploutus::signal::market_data_t*>(msg.buf);
+        auto* s = static_cast<ploutus::signal::market_data_t*>(msg.buf);
         auto md_it = market_data_by_contract_.find(s->contract);
         if (md_it == market_data_by_contract_.end())
         {
@@ -485,7 +484,7 @@ void td_console_t::flat_contract(std::string contract, double volume)
     flat_data_t s;
     s.price = 0;
     s.done = false;
-    s.position = static_cast<int>(volume);
+    s.position = static_cast<int64_t>(volume);
     flat_code_[contract] = s;
     add_contract(contract, "Flat", int(LOSSWIN));
 }

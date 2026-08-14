@@ -58,7 +58,7 @@ TEST_CASE("self trader test", "[selftrade]")
         msg_t msg = {msg_t::PLC_ORD, &new_order};
         order_result_t result;
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -84,10 +84,10 @@ TEST_CASE("self trader test", "[selftrade]")
         SECTION ("order is rejected at new")
         {
             When(Method(mock_trader, send)).AlwaysDo(
-                  [&](const msg_t & resp, shared_ptr<i::receptor_i> receptor)
+                  [&](const msg_t& resp, shared_ptr<i::receptor_i> receptor)
                   {
                         REQUIRE(resp.type == msg_t::PLC_ORD);
-                        place_order_t & place = *static_cast<place_order_t*>(resp.buf);
+                        place_order_t& place = *static_cast<place_order_t*>(resp.buf);
                         REQUIRE(place.timestamp() == new_order.timestamp());
                         REQUIRE(place.price() == new_order.price());
                         REQUIRE(place.volume() == new_order.volume());
@@ -119,10 +119,10 @@ TEST_CASE("self trader test", "[selftrade]")
         SECTION ("order is correctly newed.")
         {
             When(Method(mock_trader, send)).Do(
-                  [&](const msg_t & resp, shared_ptr<i::receptor_i> receptor)
+                  [&](const msg_t& resp, shared_ptr<i::receptor_i> receptor)
                   {
                         REQUIRE(resp.type == msg_t::PLC_ORD);
-                        place_order_t & place = *static_cast<place_order_t*>(resp.buf);
+                        place_order_t& place = *static_cast<place_order_t*>(resp.buf);
                         REQUIRE(place.timestamp() == new_order.timestamp());
                         REQUIRE(place.price() == new_order.price());
                         REQUIRE(place.volume() == new_order.volume());
@@ -151,7 +151,7 @@ TEST_CASE("self trader test", "[selftrade]")
                 result.set_done(true);
             }
             When(Method(mock_receptor, recv)).Do(
-                    [&](const msg_t & resp)
+                    [&](const msg_t& resp)
                     {
                         REQUIRE(resp.type == msg_t::ORD_STS);
                         auto relayed_result = *static_cast<order_result_t*>(resp.buf);
@@ -182,7 +182,7 @@ TEST_CASE("self trader test", "[selftrade]")
         msg_t msg = {msg_t::PLC_ORD, &new_order};
         order_result_t result;
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -201,7 +201,7 @@ TEST_CASE("self trader test", "[selftrade]")
         volume = -10;
         new_order = new_place_order(time, volume, price, place_order_t::IOC);
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -219,7 +219,7 @@ TEST_CASE("self trader test", "[selftrade]")
 
         new_order = new_place_order(time, 20, 9, place_order_t::GFD);
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -236,7 +236,7 @@ TEST_CASE("self trader test", "[selftrade]")
         Verify(Method(mock_receptor, recv)).Exactly(3);
 
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -248,7 +248,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.status() == order_result_t::ACCEPT);
                     REQUIRE(result.done() == false);
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -266,7 +266,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.cancel_volume() == 0);
                     REQUIRE(result.avg_filled_px() == 10);
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -278,7 +278,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.status() == order_result_t::ACCEPT);
                     REQUIRE(result.done() == false);
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -297,10 +297,10 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.avg_filled_px() == 10);
                 });
         When(Method(mock_trader, send)).Do(
-              [&](const msg_t & resp, shared_ptr<i::receptor_i> receptor)
+              [&](const msg_t& resp, shared_ptr<i::receptor_i> receptor)
               {
                     REQUIRE(resp.type == msg_t::PLC_ORD);
-                    place_order_t & place = *static_cast<place_order_t*>(resp.buf);
+                    place_order_t& place = *static_cast<place_order_t*>(resp.buf);
                     REQUIRE(place.timestamp() == new_order.timestamp());
                     REQUIRE(place.price() == new_order.price());
                     REQUIRE(place.volume() == new_order.volume());
@@ -330,7 +330,7 @@ TEST_CASE("self trader test", "[selftrade]")
         msg_t msg = {msg_t::PLC_ORD, &new_order};
         order_result_t result;
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -350,7 +350,7 @@ TEST_CASE("self trader test", "[selftrade]")
         price = 9;
         new_order = new_place_order(time, volume, price, place_order_t::GFD);
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -368,7 +368,7 @@ TEST_CASE("self trader test", "[selftrade]")
 
         new_order = new_place_order(time, 20, 8, place_order_t::GFD);
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -385,7 +385,7 @@ TEST_CASE("self trader test", "[selftrade]")
         Verify(Method(mock_receptor, recv)).Exactly(3);
 
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -397,7 +397,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.status() == order_result_t::ACCEPT);
                     REQUIRE(result.done() == false);
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -409,7 +409,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.status() == order_result_t::ACCEPT);
                     REQUIRE(result.done() == false);
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -432,10 +432,10 @@ TEST_CASE("self trader test", "[selftrade]")
             for (int i = 0; i < 3; ++i)
             {
                 When(Method(mock_trader, send)).Do(
-                      [&](const msg_t & resp, shared_ptr<i::receptor_i> receptor)
+                      [&](const msg_t& resp, shared_ptr<i::receptor_i> receptor)
                       {
                             REQUIRE(resp.type == msg_t::PLC_ORD);
-                            place_order_t & place = *static_cast<place_order_t*>(resp.buf);
+                            place_order_t& place = *static_cast<place_order_t*>(resp.buf);
                             REQUIRE(place.timestamp() == 10);
                             REQUIRE(place.price() == 11);
                             REQUIRE(place.volume() == 5);
@@ -449,10 +449,10 @@ TEST_CASE("self trader test", "[selftrade]")
                             msg = msg_t{msg_t::ORD_STS, &result};
                             self_trader->recv(msg);
                       }).Do(
-                      [&](const msg_t & resp, shared_ptr<i::receptor_i> receptor)
+                      [&](const msg_t& resp, shared_ptr<i::receptor_i> receptor)
                       {
                             REQUIRE(resp.type == msg_t::PLC_ORD);
-                            place_order_t & place = *static_cast<place_order_t*>(resp.buf);
+                            place_order_t& place = *static_cast<place_order_t*>(resp.buf);
                             REQUIRE(place.timestamp() == 10);
                             REQUIRE(place.price() == 8);
                             REQUIRE(place.volume() == 20);
@@ -476,10 +476,10 @@ TEST_CASE("self trader test", "[selftrade]")
         SECTION ("correctly new the partial order.")
         {
             When(Method(mock_trader, send)).Do(
-                    [&](const msg_t & resp, shared_ptr<i::receptor_i> receptor)
+                    [&](const msg_t& resp, shared_ptr<i::receptor_i> receptor)
                     {
                         REQUIRE(resp.type == msg_t::PLC_ORD);
-                        place_order_t & place = *static_cast<place_order_t*>(resp.buf);
+                        place_order_t& place = *static_cast<place_order_t*>(resp.buf);
                         REQUIRE(place.timestamp() == new_order.timestamp());
                         REQUIRE(place.price() == 11);
                         REQUIRE(place.volume() == 5);
@@ -497,10 +497,10 @@ TEST_CASE("self trader test", "[selftrade]")
                         msg_t msg{msg_t::ORD_STS, &result};
                         receptor->recv(msg);
                     }).Do(
-                        [&](const msg_t & resp, shared_ptr<i::receptor_i> receptor)
+                        [&](const msg_t& resp, shared_ptr<i::receptor_i> receptor)
                         {
                         REQUIRE(resp.type == msg_t::PLC_ORD);
-                        place_order_t & place = *static_cast<place_order_t*>(resp.buf);
+                        place_order_t& place = *static_cast<place_order_t*>(resp.buf);
                         REQUIRE(place.timestamp() == new_order.timestamp());
                         REQUIRE(place.price() == new_order.price());
                         REQUIRE(place.volume() == new_order.volume());
@@ -526,7 +526,7 @@ TEST_CASE("self trader test", "[selftrade]")
                 result.set_done(true);
                 msg_t msg{msg_t::ORD_STS, &result};
                 When(Method(mock_receptor, recv)).Do(
-                        [&](const msg_t & resp)
+                        [&](const msg_t& resp)
                         {
                             REQUIRE(resp.type == msg_t::ORD_STS);
                             auto r= *static_cast<order_result_t*>(resp.buf);
@@ -568,7 +568,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     result.set_status(order_result_t::FILLED);
                     msg_t msg{msg_t::ORD_STS, &result};
                     When(Method(mock_receptor, recv)).Do(
-                            [&](const msg_t & resp)
+                            [&](const msg_t& resp)
                             {
                                 REQUIRE(resp.type == msg_t::ORD_STS);
                                 auto r= *static_cast<order_result_t*>(resp.buf);
@@ -601,7 +601,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     result.set_status(order_result_t::PARTIAL);
                     msg_t msg{msg_t::ORD_STS, &result};
                     When(Method(mock_receptor, recv)).Do(
-                            [&](const msg_t & resp)
+                            [&](const msg_t& resp)
                             {
                                 REQUIRE(resp.type == msg_t::ORD_STS);
                                 auto r= *static_cast<order_result_t*>(resp.buf);
@@ -641,7 +641,7 @@ TEST_CASE("self trader test", "[selftrade]")
         msg_t msg = {msg_t::PLC_ORD, &new_order};
         order_result_t result;
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -658,7 +658,7 @@ TEST_CASE("self trader test", "[selftrade]")
         cancel.set_local_id(0);
         msg_t abt = {msg_t::ABT_ORD, &cancel};
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     auto r = *static_cast<order_result_t*>(resp.buf);
@@ -681,7 +681,7 @@ TEST_CASE("self trader test", "[selftrade]")
         msg_t msg = {msg_t::PLC_ORD, &new_order};
         order_result_t result;
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     result = *static_cast<order_result_t*>(resp.buf);
@@ -692,7 +692,7 @@ TEST_CASE("self trader test", "[selftrade]")
 
         const uint64_t ts_local_id = 100;
         When(Method(mock_trader, send)).Do(
-              [&](const msg_t & resp, shared_ptr<i::receptor_i> recv_receptor)
+              [&](const msg_t& resp, shared_ptr<i::receptor_i> recv_receptor)
               {
                     REQUIRE(resp.type == msg_t::PLC_ORD);
                     REQUIRE(recv_receptor == self_trader);
@@ -711,7 +711,7 @@ TEST_CASE("self trader test", "[selftrade]")
         cancel.set_local_id(0);
         msg_t abt = {msg_t::ABT_ORD, &cancel};
         When(Method(mock_trader, send)).Do(
-              [&](const msg_t & resp, shared_ptr<i::receptor_i> recv_receptor)
+              [&](const msg_t& resp, shared_ptr<i::receptor_i> recv_receptor)
               {
                     REQUIRE(resp.type == msg_t::ABT_ORD);
                     auto& ts_cancel = *static_cast<cancel_order_t*>(resp.buf);
@@ -729,7 +729,7 @@ TEST_CASE("self trader test", "[selftrade]")
         cancel.set_local_id(999);
         msg_t abt = {msg_t::ABT_ORD, &cancel};
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     auto r = *static_cast<order_result_t*>(resp.buf);
@@ -752,7 +752,7 @@ TEST_CASE("self trader test", "[selftrade]")
             auto new_order = new_place_order(time, volume, price, place_order_t::IOC);
             msg_t msg = {msg_t::PLC_ORD, &new_order};
             When(Method(mock_receptor, recv)).Do(
-                    [&](const msg_t & resp)
+                    [&](const msg_t& resp)
                     {
                         REQUIRE(resp.type == msg_t::ORD_STS);
                         auto result = *static_cast<order_result_t*>(resp.buf);
@@ -775,7 +775,7 @@ TEST_CASE("self trader test", "[selftrade]")
             auto new_order = new_place_order(time, volume - 20, price, place_order_t::GFD);
             msg_t msg = {msg_t::PLC_ORD, &new_order};
             When(Method(mock_receptor, recv)).Do(
-                    [&](const msg_t & resp)
+                    [&](const msg_t& resp)
                     {
                         REQUIRE(resp.type == msg_t::ORD_STS);
                         auto result = *static_cast<order_result_t*>(resp.buf);
@@ -793,7 +793,7 @@ TEST_CASE("self trader test", "[selftrade]")
         }
 
         When(Method(mock_receptor, recv)).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     auto result = *static_cast<order_result_t*>(resp.buf);
@@ -805,7 +805,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.status() == order_result_t::ACCEPT);
                     REQUIRE(result.done() == false);
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     auto result = *static_cast<order_result_t*>(resp.buf);
@@ -823,7 +823,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.cancel_volume() == 0);
                     REQUIRE(result.avg_filled_px() == 9);
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     auto result = *static_cast<order_result_t*>(resp.buf);
@@ -835,7 +835,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.status() == order_result_t::ACCEPT);
                     REQUIRE(result.done() == false);
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     auto result = *static_cast<order_result_t*>(resp.buf);
@@ -853,7 +853,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.cancel_volume() == 0);
                     REQUIRE(result.avg_filled_px() == 9);
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     auto result = *static_cast<order_result_t*>(resp.buf);
@@ -865,7 +865,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.status() == order_result_t::ACCEPT);
                     REQUIRE(result.done() == false);
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     auto result = *static_cast<order_result_t*>(resp.buf);
@@ -883,7 +883,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.cancel_volume() == 0);
                     REQUIRE(result.avg_filled_px() == ((10 * 9 + 2 * 8.5) / 12));
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     auto result = *static_cast<order_result_t*>(resp.buf);
@@ -901,7 +901,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.cancel_volume() == 0);
                     REQUIRE(result.avg_filled_px() == ((7 * 9 + 2 * 8.5) / 9));
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     auto result = *static_cast<order_result_t*>(resp.buf);
@@ -913,7 +913,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(result.status() == order_result_t::ACCEPT);
                     REQUIRE(result.done() == false);
                 }).Do(
-                [&](const msg_t & resp)
+                [&](const msg_t& resp)
                 {
                     REQUIRE(resp.type == msg_t::ORD_STS);
                     auto result = *static_cast<order_result_t*>(resp.buf);

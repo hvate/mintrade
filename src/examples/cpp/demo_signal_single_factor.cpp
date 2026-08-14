@@ -73,7 +73,7 @@ namespace
                 {
                     case msg_t::ACK_SIG:
                     {
-                        const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
+                        const auto& result = *static_cast<const subscription_result_t*>(msg.buf);
                         std::cout << "ACK " << result.name()
                                   << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
                         break;
@@ -81,7 +81,7 @@ namespace
 
                     case msg_t::ACK_MKT:
                     {
-                        const auto & result = *static_cast<const subscription_result_t *>(msg.buf);
+                        const auto& result = *static_cast<const subscription_result_t*>(msg.buf);
                         std::cout << "ACK mkt " << result.name()
                                   << " accept=" << (result.is_accept() ? "yes" : "no") << "\n";
                         break;
@@ -89,7 +89,7 @@ namespace
 
                     case msg_t::PUB_SIG:
                     {
-                        const auto & sig = *static_cast<const signal_t *>(msg.buf);
+                        const auto& sig = *static_cast<const signal_t*>(msg.buf);
                         if (sig.name() != signal_name_)
                         {
                             break;
@@ -124,7 +124,7 @@ namespace
 
 } // namespace
 
-int main(int argc, char ** argv)
+int main(int argc, char** argv)
 {
     (void)argc;
     (void)argv;

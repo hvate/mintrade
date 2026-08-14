@@ -7,13 +7,13 @@
 
 using namespace ploutus::i;
 
-serializer_i & serializer_i::prepare()
+serializer_i& serializer_i::prepare()
 {
     do_prepare();
     return *this;
 }
 
-serializer_i & serializer_i::commit()
+serializer_i& serializer_i::commit()
 {
     do_commit();
     return *this;
@@ -27,7 +27,7 @@ void serializer_i::do_prepare()
 {
 }
 
-void serializer_i::do_emit(const serializable_i & v)
+void serializer_i::do_emit(const serializable_i& v)
 {
     v.emit(*this);
 }
@@ -36,7 +36,7 @@ void serializer_i::do_commit()
 {
 }
 
-deserializer_i & deserializer_i::refresh()
+deserializer_i& deserializer_i::refresh()
 {
     if (!is_end())
     {
@@ -49,7 +49,7 @@ void deserializer_i::do_refresh()
 {
 }
 
-void deserializer_i::do_absorb(serializable_i & v)
+void deserializer_i::do_absorb(serializable_i& v)
 {
     if (!is_end())
     {
@@ -61,7 +61,7 @@ void deserializer_i::do_finish()
 {
 }
 
-deserializer_i & deserializer_i::finish()
+deserializer_i& deserializer_i::finish()
 {
     if (!is_end())
     {

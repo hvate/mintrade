@@ -116,7 +116,7 @@ namespace ploutus
             template<>
             struct to_core_market_data_t<mds_data_t>
             {
-                void operator()(market_data_t &to, const mds_data_t & from, uint64_t nano_since_epoch)
+                void operator()(market_data_t& to, const mds_data_t& from, uint64_t nano_since_epoch)
                 {
                     to.set_contract(from.InstrumentID);
                     to.mutable_timestamps()->set_exchange(calendar_time_t(md_traits<mds_data_t>::to_date(from), md_traits<mds_data_t>::to_time(from)).nano_since_epoch());
@@ -130,8 +130,8 @@ namespace ploutus
             {
                 
                 void operator() (
-                        market_data_t &to,
-                        const mds_data_t & from,
+                        market_data_t& to,
+                        const mds_data_t& from,
                         uint64_t nano_since_epoch)
                 {
                     to.Clear();
@@ -264,9 +264,9 @@ namespace
 {
     struct SBaseData
     {
-        SMsgHeadT *pMsgHead;
-        void *pRspBody;
-        static constexpr int iSize = sizeof(SMsgHeadT *) + sizeof(void *);            
+        SMsgHeadT* pMsgHead;
+        void* pRspBody;
+        static constexpr int iSize = sizeof(SMsgHeadT*) + sizeof(void*);            
     };
 
     struct instr_field_t
@@ -299,9 +299,9 @@ namespace
             _spi_i() {}
             virtual ~_spi_i() {}
             virtual void OnFrontConnected() = 0;
-            virtual void OnRtnDepthMarketData(mds_data_t *pDepthMarketData) = 0;
-            virtual void OnRspUserLogin(loginrsp_field_t *pRspUserLogin, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
-            virtual void OnRspSubMarketData(instr_field_t *pSpecificInstrument, rsp_info_t *pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRtnDepthMarketData(mds_data_t* pDepthMarketData) = 0;
+            virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
+            virtual void OnRspSubMarketData(instr_field_t* pSpecificInstrument, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
 
             void enqueue_subscribe(instr_field_t instr)
             {
@@ -321,7 +321,7 @@ namespace
                 }
             }
 
-            bool volume_process(const std::string & instr, int64_t total_volume, int64_t & volume)
+            bool volume_process(const std::string& instr, int64_t total_volume, int64_t& volume)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_volume_.find(instr) != instr2total_volume_.end())
@@ -341,7 +341,7 @@ namespace
                 return false;
             }
 
-            bool value_process(const std::string & instr, int64_t total_value, int64_t & value)
+            bool value_process(const std::string& instr, int64_t total_value, int64_t& value)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_value_.find(instr) != instr2total_value_.end())
@@ -361,7 +361,7 @@ namespace
                 return false;
             }
 
-            void remove_subscribe(const std::string & instr)
+            void remove_subscribe(const std::string& instr)
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 instr2total_volume_.erase(instr+".10");
@@ -675,14 +675,14 @@ namespace
     class _api_t
     {
         public:
-            void OnMarketData(void *pdata)
+            void OnMarketData(void* pdata)
             {
                 //CUstpFtdcDepthMarketDataField *msg = static_cast<CUstpFtdcDepthMarketDataField*>(data);
                 //spi_->OnRtnDepthMarketData(msg);
                 SBaseData pBaseData;
-                u_char *ptrOffset = static_cast<u_char *>(pdata);
+                u_char* ptrOffset = static_cast<u_char*>(pdata);
                 memset(&pBaseData, 0, sizeof(pdata));
-                pBaseData.pMsgHead = reinterpret_cast<SMsgHeadT *>(ptrOffset);
+                pBaseData.pMsgHead = reinterpret_cast<SMsgHeadT*>(ptrOffset);
                 ptrOffset += sizeof(SMsgHeadT);
                 pBaseData.pRspBody = ptrOffset;
                 SBaseData* pData = &pBaseData;
@@ -691,7 +691,7 @@ namespace
                     return;
                 }
 
-                MdsMktRspMsgBodyT* pRspMsg = static_cast<MdsMktRspMsgBodyT *>(pData->pRspBody);
+                MdsMktRspMsgBodyT* pRspMsg = static_cast<MdsMktRspMsgBodyT*>(pData->pRspBody);
                 //MdsMktDataSnapshotHeadT *pHeader = nullptr;
                 if(pData->pMsgHead->msgFlag != 0x50) {
                     PLOUTUS_LOGE("empty data");
@@ -724,7 +724,7 @@ namespace
                 }
             }
         public:
-            _api_t(const std::string & exchange):
+            _api_t(const std::string& exchange):
                 exchange_(exchange)
             {
             }
@@ -738,12 +738,12 @@ namespace
                 spi_->OnFrontConnected();
             }
 
-            void RegisterSpi(_spi_i *pspi)
+            void RegisterSpi(_spi_i* pspi)
             {
                 spi_ = pspi;
             }
 
-            void RegisterFront(char *pszFrontAddress)
+            void RegisterFront(char* pszFrontAddress)
             {
                 std::string ip = pszFrontAddress;
                 std::string port = "";
@@ -763,7 +763,7 @@ namespace
                 filter_port_ = port;
             }
 
-            int SubscribeMarketData(char **ppInstrumentID, int nCount)
+            int SubscribeMarketData(char** ppInstrumentID, int nCount)
             {
                 for (int i = 0; i < nCount; ++i)
                 {
@@ -777,7 +777,7 @@ namespace
                 return 0;
             }
 
-            int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+            int UnSubscribeMarketData(char* ppInstrumentID[], int nCount)
             {
                 return 0;
             }
@@ -787,7 +787,7 @@ namespace
                 delete this;
             }
 
-            int ReqUserLogin(login_field_t *pReqUserLoginField, int nRequestID)
+            int ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
             {
                 std::string interface = std::string(pReqUserLoginField->BrokerID);
                 auto OnDataCb = [this](void* data) { OnMarketData(data); };
@@ -798,7 +798,7 @@ namespace
                 return 0;
             }
         private:
-            _spi_i * spi_;
+            _spi_i* spi_;
             std::string exchange_;
             std::string udp_addr_;
             std::string filter_port_;
@@ -819,14 +819,14 @@ namespace
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
-        exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 
+        exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
           : _imp_t(ip, broker, user, password, thread, std::vector<uint32_t> { }, std::vector<uint32_t> { }, [exchange]() { return new _api_t(exchange); })
         {
         }
         using _imp_t::send;
 };
 
-md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t &thread) 
+md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
   : impl_(new exchange_imp_t(ip, broker, user, password, exchange, thread))
 {
 }
@@ -835,7 +835,7 @@ md_exchange_t::~md_exchange_t()
 {
 }
 
-void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }

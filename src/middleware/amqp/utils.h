@@ -19,7 +19,7 @@
 namespace amqp
 {
     /** 格式化日志后 exit(1)，用于 socket 创建等无 AMQP reply 的失败。 */
-    void die(const char *fmt, ...);
+    void die(const char* fmt, ...);
     /** C API 返回负值时 LOGE 并 exit(1)。 */
     void die_on_error(int x, char const *context);
     /**

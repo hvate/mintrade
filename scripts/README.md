@@ -136,8 +136,40 @@ sudo bash scripts/fix-libpcap-soname.sh
 | [`format-cpp.py`](format-cpp.py) | **批量应用** C++ 排版（版权头、继承冒号、namespace、函数/if 空行等）；**跳过** vendor SDK（见 [`cpp_format_common.py`](cpp_format_common.py)） |
 | [`check-cpp-format.py`](check-cpp-format.py) | CI / 本地检查，有问题 exit 1 |
 | [`audit-cpp-format.py`](audit-cpp-format.py) | 同上，输出详细违规列表 |
-| [`check-unused-includes.py`](check-unused-includes.py) | 扫描 C++ 未使用 `#include` |
+| [`check-unused-includes.py`](check-unused-includes.py) | 扫描 C++ 未使用 `#include`（需 `compile_commands.json`） |
 | [`apply-unused-includes.py`](apply-unused-includes.py) | 批量移除未使用 include（慎用，需 review） |
+| [`apply-unused-usings.py`](apply-unused-usings.py) | 扫描/移除未使用 `using` / `using namespace`（见下） |
+
+### 未使用 `using`（`apply-unused-usings.py`）
+
+默认只扫 `.cpp`，跳过 vendor SDK（与 [`cpp_format_common.py`](cpp_format_common.py) 相同）。**默认 dry-run**；加 `--apply` 才写盘。改完后请人工 review。
+
+| 模式 | 行为 |
+|------|------|
+| 默认（静态） | `using ns::name;`：短名在文件其余处无标识符引用则视为未用；**跳过** `using namespace` 与 `using T = U;` |
+| `--aliases` | 一并考虑类型别名 |
+| `--verify` | 对静态候选再做 `-fsyntax-only` 确认（需 `--compile-db` + `--build-dir`） |
+| `--namespaces` | 对 `using namespace` 试删并编译验证（强制要 compile db；无 compile entry 的文件只保留静态结果，不删 namespace） |
+| `--headers` | 同时扫 `.h` / `.hpp` |
+| `-j N` | 编译验证并行 worker 数（默认 1） |
+
+```bash
+# 快速静态扫描（推荐日常）
+python3 scripts/apply-unused-usings.py src tests
+
+# 写盘
+python3 scripts/apply-unused-usings.py --apply src tests
+
+# using namespace：需先有 compile_commands.json（如 build-centos7.sh 产物）
+mkdir -p build/unused-usings-tmp
+python3 scripts/apply-unused-usings.py --namespaces \
+  --compile-db build/compile_commands.json \
+  --build-dir build/unused-usings-tmp -j 8 \
+  src tests
+# 确认输出后再加 --apply
+```
+
+未使用 `#include` 同类工具：`check-unused-includes.py` / `apply-unused-includes.py`（参数为 `compile_db build_dir paths…`）。
 
 单测与 Catch2 获取见 [tests/README.md](../tests/README.md)、[`thirdparty/fetch-vendor.sh`](../thirdparty/fetch-vendor.sh)。
 

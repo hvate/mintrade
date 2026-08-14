@@ -22,7 +22,7 @@ namespace
               }
 
            public:
-              static md_api_t * CreateFtdcMdApi()
+              static md_api_t* CreateFtdcMdApi()
               {
                  return new md_api_t;
               }
@@ -32,12 +32,12 @@ namespace
                  phost_->Release();
               }
 
-              int SubscribeMarketData(char *ppInstrumentID[], int nCount)
+              int SubscribeMarketData(char* ppInstrumentID[], int nCount)
               {
                  return phost_->SubMarketData(ppInstrumentID, nCount);
               }
 
-              int UnSubscribeMarketData(char *ppInstrumentID[], int nCount)
+              int UnSubscribeMarketData(char* ppInstrumentID[], int nCount)
               {
                  return phost_->UnSubMarketData(ppInstrumentID, nCount);
               }
@@ -52,24 +52,24 @@ namespace
                  phost_->Init();
               }
 
-              void RegisterFront(char *pszFrontAddress)
+              void RegisterFront(char* pszFrontAddress)
               {
                   phost_->SubscribeMarketDataTopic(21001, USTP_TERT_QUICK);
                   phost_->RegisterFront(pszFrontAddress);
               }
 
-              void RegisterSpi(CUstpFtdcMduserSpi *pSpi)
+              void RegisterSpi(CUstpFtdcMduserSpi* pSpi)
               {
                   phost_->RegisterSpi(pSpi);
               }
 
-              int ReqUserLogin(CUstpFtdcReqUserLoginField *pReqUserLoginField, int nRequestID)
+              int ReqUserLogin(CUstpFtdcReqUserLoginField* pReqUserLoginField, int nRequestID)
               {
                  return phost_->ReqUserLogin(pReqUserLoginField, nRequestID);
               }
 
         private:
-            CUstpFtdcMduserApi * phost_;
+            CUstpFtdcMduserApi* phost_;
     };
 
     typedef md_exchange_imp_t<
@@ -86,7 +86,7 @@ namespace
 class md_exchange_t::exchange_imp_t : private _imp_t
 {
     public:
-    	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t & threads)
+    	exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
        : _imp_t(ip, broker, user, password, threads)
     	{
     	}
@@ -94,12 +94,12 @@ class md_exchange_t::exchange_imp_t : private _imp_t
         using _imp_t::send;
 };
 
-void md_exchange_t::send(msg_t & req, std::shared_ptr<receptor_i> recptor)
+void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 {
     return impl_->send(req, recptor);
 }
 
-md_exchange_t::md_exchange_t(const std::string & ip, const std::string & broker, const std::string & user, const std::string & password, const size_t & threads)
+md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
   : impl_(new exchange_imp_t(ip, broker, user, password, threads))
 {
 }

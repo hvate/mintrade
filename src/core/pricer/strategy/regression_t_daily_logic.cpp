@@ -108,7 +108,7 @@ void regression_t::daily_plain_md_logic()
 /** score 与 take/low_take 比较：开仓/反向/flatten，输出 SUMMARY 日志。 */
 void regression_t::daily_plain_trading_logic()
 {
-    daily_param_t & param = param_.data.daily;
+    daily_param_t& param = param_.data.daily;
     PLOUTUS_LOGW("{} [DAILY_PLAIN] before_calc_score pos {} score {}", LOG_, param.pos, param.score);
     daily_plain_calc_score();
 
