@@ -232,9 +232,9 @@ namespace ploutus
                                 };
 
                                 void erase(uint64_t lid) { parent.erase_by_lid(lid); }
-                                void erase(iterator it) { parent.erase_by_lid(it.it->first); }
+                                void erase(iterator it)  { parent.erase_by_lid(it.it->first); }
 
-                                iterator end() { return iterator{parent.by_lid_.end()}; }
+                                iterator end()   { return iterator{parent.by_lid_.end()}; }
                                 iterator begin() { return iterator{parent.by_lid_.begin()}; }
                                 iterator find(uint64_t lid) { return iterator{parent.by_lid_.find(lid)}; }
 

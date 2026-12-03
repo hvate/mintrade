@@ -30,7 +30,7 @@ std::shared_ptr<self_trader_t> self_trader_t::new_self_trader(const std::string&
         subscription_t sub_mkt;
         sub_mkt.set_name(contract);
         sub_mkt.set_is_local(true);
-        msg_t msg{msg_t::SUB_MKT, &sub_mkt};
+        msg_t msg{ msg_t::SUB_MKT, &sub_mkt };
         ss->send(msg, _contract2st[contract]);
     }
     return _contract2st[contract];
@@ -84,7 +84,7 @@ void self_trader_t::send(protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> re
                 ts_cancel.set_exchange_id(cancel.exchange_id());
             }
 
-            msg_t ts_msg = {msg_t::ABT_ORD, &ts_cancel};
+            msg_t ts_msg = { msg_t::ABT_ORD, &ts_cancel };
             ts_->send(ts_msg, shared_from_this());
             return;
         }
@@ -100,7 +100,7 @@ void self_trader_t::send(protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> re
         order_result.init(place_order, id, now);
         add_record(id, place_order, order_result);
         sm_->add(id, receptor);
-        receptor->recv(msg_t{msg_t::ORD_STS, &order_result});
+        receptor->recv(msg_t{ msg_t::ORD_STS, &order_result });
     }
 }
 
@@ -202,6 +202,7 @@ void self_trader_t::relay_result(const order_result_t& result)
         lid2tsid_.erase(lid);
         rid2lid_.erase(ts_id);
         lid2rid_.erase(lid);
+
         pending_forward_lids_.erase(
             std::remove(pending_forward_lids_.begin(), pending_forward_lids_.end(), lid),
             pending_forward_lids_.end());
@@ -230,6 +231,7 @@ void self_trader_t::bind_ts_id_no_lock(lid_t lid, lid_t ts_id)
     tsid2lid_[ts_id] = lid;
     lid2rid_[lid] = ts_id;
     rid2lid_[ts_id] = lid;
+
     pending_forward_lids_.erase(
         std::remove(pending_forward_lids_.begin(), pending_forward_lids_.end(), lid),
         pending_forward_lids_.end());
@@ -344,6 +346,7 @@ void self_trader_t::sort_buy_sell_lids(std::vector<uint64_t>& buy_lids, std::vec
             auto price2 = this->lid2record_[lid2].order.price();
             return price1 > price2;
         };
+
     std::sort(buy_lids.begin(), buy_lids.end(), price_less);
     std::sort(sell_lids.begin(), sell_lids.end(), price_more);
 }

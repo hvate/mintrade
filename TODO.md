@@ -31,7 +31,7 @@
 - [x] **`amqsvr.py` / `amqmd.py`**：`TickDumper` 级别、`Strategy` API、snake_case 重命名
 - [x] **`zmqsvr.py` / `zmqmd.py`**：同上类 API/命名修复
 - [x] **`query_contract.py` / `get_contract_query_config.py`**：`QueryDumper` API 对齐
-- [x] **`trade_server*.py`**：`Strategy` API + `signals.conf` fixture
+- [x] **`trade_server.py`**：`Strategy` API + `signals.conf` fixture
 - [x] **`rem_trade_demo.cpp`**：迁至 `src/adapters/rem/demo/`
 - [x] **`src/examples/README.md`**：示例按场景分类索引
 - [x] **模块命名文档**：`src/core/README.md`、`docs/MODULES.md`

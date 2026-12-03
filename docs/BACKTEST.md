@@ -470,7 +470,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_backtest.py
 | `run_factor_backtest.py` | `src/examples/python/` | **路径 B 阶段 2**：`RegressionFast` |
 | `generate_replay_sample.py` | `src/examples/python/` | 生成/转换 tick 小样 |
 | `replay.py` | `src/examples/python/` | 仅 tick 落盘（非策略回测） |
-| `test_script.py` | `src/examples/python/` | 旧版 Ts+Ss+Strategy 骨架（可参考） |
+| `trade_server.py` | `src/examples/python/` | Ts+Ss+Strategy：`start()` + 回放（非路径 A 统计） |
 
 ---
 

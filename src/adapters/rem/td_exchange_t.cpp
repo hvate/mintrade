@@ -239,6 +239,7 @@ namespace
             EXE,
             CXL
         } type;
+
         union
         {
             EES_OrderExecutionField* exe;
@@ -473,14 +474,14 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       {
         if(pInv)
         {
-            PLOUTUS_LOGD("[REM]<OnQueryAccountTradeFee>m_sectype {} m_symbol {}"
-                    "m_exchangeid {} m_prodid {} m_openrationbymoeny {} m_openrationbyvolume {}"
-                    "m_closeyesterrationbymoney {} m_closeyesterrationbyvolume {}"
-                    "m_closetodayratiobymoney {} m_closetodayratiobyvolume {} m_positiondir {}",
-                    pInv->m_SecType, pInv->m_symbol, pInv->m_ExchangeID, pInv->m_ProdID,
-                    pInv->m_OpenRatioByMoney, pInv->m_OpenRatioByVolume, pInv->m_CloseYesterdayRatioByMoney,
-                    pInv->m_CloseYesterdayRatioByVolume, pInv->m_CloseTodayRatioByMoney,
-                    pInv->m_CloseTodayRatioByVolume, pInv->m_PositionDir);
+            PLOUTUS_LOGD("OnQueryAccountTradeFee sectype {} symbol {} exchangeid {} " 
+                "prodid {} openrationbymoeny {} openrationbyvolume {} closeyesterrationbymoney {} " 
+                "closeyesterrationbyvolume {} closetodayratiobymoney {} closetodayratiobyvolume {} positiondir {}",
+                pInv->m_SecType, pInv->m_symbol, pInv->m_ExchangeID, pInv->m_ProdID,
+                pInv->m_OpenRatioByMoney, pInv->m_OpenRatioByVolume, pInv->m_CloseYesterdayRatioByMoney,
+                pInv->m_CloseYesterdayRatioByVolume, pInv->m_CloseTodayRatioByMoney,
+                pInv->m_CloseTodayRatioByVolume, pInv->m_PositionDir);
+
             if (!bFinish && std::string(pInv->m_symbol) == commiss_data.first)
             {
                 commiss_data.second->set_contract(pInv->m_symbol);
@@ -507,19 +508,19 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
       virtual void OnQueryAccountBP(const char* pAccount, EES_AccountBP* pInv, int nReqId) override final
       {
-            if (pInv)
-            {
-                auto data = customercapital_data->add_info();
-                data->set_availablecapital(pInv->m_AvailableBp);
-                data->set_frozoncapital(0);
-                data->set_marketvalue(0);
-            }
+          if (pInv)
+          {
+              auto data = customercapital_data->add_info();
+              data->set_availablecapital(pInv->m_AvailableBp);
+              data->set_frozoncapital(0);
+              data->set_marketvalue(0);
+          }
 
-            std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-            q->type = query_result_impt_t::CUSTOMERCAPITAL;
-            q->customercapital = customercapital_data;
-            q->id = std::to_string(nReqId);
-            OnRtnQueryResult(q);
+          std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
+          q->type = query_result_impt_t::CUSTOMERCAPITAL;
+          q->customercapital = customercapital_data;
+          q->id = std::to_string(nReqId);
+          OnRtnQueryResult(q);
       }
 
       virtual void OnQuerySymbol(EES_SymbolField* pSymbol, bool bFinish) override final

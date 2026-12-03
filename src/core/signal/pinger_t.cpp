@@ -39,9 +39,9 @@ void pinger_t::stop()
     uint32_t expected = op_count_.load(std::memory_order_relaxed);
     while (expected > 0)
     {
-        if (!op_count_.compare_exchange_weak(expected, expected - 1, std::memory_order_acq_rel, std::memory_order_relaxed))
+        if (op_count_.compare_exchange_weak(expected, expected - 1, std::memory_order_acq_rel, std::memory_order_relaxed))
         {
-            break;  // 成功减 1，expected 已被更新为减后的值
+            break;  // 成功; excepted 保持减1之前的旧值
         }
         // CAS 失败，expected 已被 reload，继续重试
     }
@@ -63,7 +63,10 @@ void pinger_t::stop()
     if (need_ping_.compare_exchange_strong(expected_ping, false, std::memory_order_acq_rel, std::memory_order_relaxed))
     {
         msg_t ack = { msg_t::PUB_SIG, nullptr };
-        receptor_->recv(ack);
+        if (auto receptor = receptor_.lock())
+        {
+            receptor->recv(ack);
+        }
     }
 }
 

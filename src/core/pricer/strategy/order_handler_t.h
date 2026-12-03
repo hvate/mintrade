@@ -125,6 +125,7 @@ namespace ploutus
 
                     /** 打印挂单表与 order_number_/cancel_count_。 */
                     void log();
+
                     /** GFD 买单表中是否存在指定价位。 */
                     bool has_bid(double bid);
                     bool has_ask(double ask);
@@ -168,11 +169,11 @@ namespace ploutus
                     /** 本地 GFD 挂单快照；撤单与 has_bid/has_ask 查询用，IOC 单 ACCEPT 后通常很快 remove。 */
                     struct order_info_t
                     {
-                        uint64_t local_id;       // Ts 分配的策略 local_id，与 ORD_STS.local_id 一致
-                        std::string exchange_id; // ACCEPT 后柜台单号，ABT_ORD 必填
-                        int64_t volume;          // 剩余量（remain_volume）
-                        double price;            // target_px
-                        int64_t stat;            // -1 表示已发起撤单（cancel_limit_order 发 ABT 时置位）
+                        uint64_t    local_id;       // Ts 分配的策略 local_id，与 ORD_STS.local_id 一致
+                        std::string exchange_id;    // ACCEPT 后柜台单号，ABT_ORD 必填
+                        int64_t     volume;         // 剩余量（remain_volume）
+                        double      price;          // target_px
+                        int64_t     stat;           // -1 表示已发起撤单（cancel_limit_order 发 ABT 时置位）
                     };
 
                 private:

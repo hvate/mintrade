@@ -124,8 +124,7 @@ void regression_t::setup_order_chain()
 }
 
 /** 工厂：init → setup_order_chain；若 trade_server 为 trade_server_t 则 register_strategy。 */
-std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& strategy_name, 
-    const std::string& tradingday, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
+std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
 {
     auto strategy = std::shared_ptr<regression_t>(new regression_t(strategy_name, trade_server, signal_server));
     strategy->init(strategy_name, tradingday);
@@ -153,11 +152,16 @@ void regression_t::recv(const msg_t& msg)
     {
         auto signal = static_cast<signal_t*>(msg.buf);
         PLOUTUS_LOGD("{} subscribed signal {} {}", LOG_, signal->name, signal->is_accept ? " successfully" : " failed");
-        if (signal->is_accept)
+        if (!signal->is_accept)
+        {
+            PLOUTUS_LOGE("{} subscribe signal {} FAILED, signal_ready={} (stays INIT)", LOG_, signal->name, stat_.signal_ready);
+        }
+        else
         {
             stat_.signal_ready -= 1;
             signal->time = 0L;
             signals_.push_back(signal);
+            PLOUTUS_LOGD("{} subscribed signal {} successfully", LOG_, signal->name);
         }
 
         update_trading_status();

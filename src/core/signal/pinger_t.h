@@ -39,9 +39,9 @@ namespace ploutus
                 void bingo(); 
 
             private:
-                std::atomic<bool> need_ping_;              // start 置 true；stop 减至 0 时 bingo 发空 PUB_SIG
-                std::atomic<uint32_t> op_count_;           // 批内 SUB/UNS 等操作计数；与 merger start/stop 配对
-                std::shared_ptr<i::receptor_i> receptor_;  // 通常为 cacher_t；接收空 PUB_SIG 下发缓存快照
+                std::atomic<bool> need_ping_;            // start 置 true；stop 减至 0 时 bingo 发空 PUB_SIG
+                std::atomic<uint32_t> op_count_;         // 批内 SUB/UNS 等操作计数；与 merger start/stop 配对
+                std::weak_ptr<i::receptor_i> receptor_;  // 通常为 cacher_t；接收空 PUB_SIG 下发缓存快照
         };
     }
 }

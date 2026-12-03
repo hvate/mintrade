@@ -138,8 +138,8 @@ flowchart TB
 
 | 文件 | 内容 | 典型脚本 |
 |------|------|----------|
-| **`strategy_info.conf`** | 含完整 `regression.smoke`（`trading_hours`、`model_type`、`big_sig_*` 等） | `run_factor_*.py`、`trade_server_test.py`、`dump_market_update.py` |
-| **`strategy.conf`** | 与上类似，另含 **`rb.1` / `rb.test` 最小 stub**（缺 `model_type`、`trading_hours` 等） | `trade_server.py`、`test_script.py`、`trade_server_v2.py` |
+| **`strategy_info.conf`** | 含完整 `regression.smoke`（`trading_hours`、`model_type`、`big_sig_*` 等） | `run_factor_*.py`、`dump_market_update.py` |
+| **`strategy.conf`** | 与上类似，另含 **`rb.1` / `rb.test` 最小 stub**（缺 `model_type`、`trading_hours` 等） | `trade_server.py` |
 
 生产环境请以 **`strategy_info.conf` 完整字段** 为模板；stub 策略仅用于 Ts 骨架联调。
 
@@ -732,9 +732,9 @@ conf.dump("vars", ploutus_env.config_path("new.conf"))  # 导出合并结果
 
 | 场景 | 需加载的配置 | 代表脚本 |
 |------|--------------|----------|
-| 回放 + Ts + Ss + Strategy | 四类 conf | `run_factor_replay.py`、`trade_server_test.py` |
+| 回放 + Ts + Ss + Strategy | 四类 conf | `run_factor_replay.py`、`trade_server.py` |
 | 录 market_update + 路径 B 回测 | 四类 conf | `dump_market_update.py`、`run_factor_backtest.py` |
-| Ts 骨架（仿真 Td） | 四类 conf（`strategy.conf`） | `trade_server.py` |
+| Ts 骨架（仿真 Td + 回放） | 四类 conf（`strategy.conf`） | `trade_server.py` |
 | 仅 tick 落盘 | 通常不需要 conf | `replay.py` |
 | 仅 Ss 因子 dump | signal + symbol | 可只加载前两份 |
 | CTP 上游 + ZMQ/AMQP | `PLOUTUS_CTP_CONFIG` + `instrs.txt` | `demo_zmqsvr_ctp`、`zmqmd.py` |

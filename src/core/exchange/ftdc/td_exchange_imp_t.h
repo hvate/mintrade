@@ -75,9 +75,9 @@ namespace ploutus
                 template <typename login_t>
                 static void from_login(td_input_order_field_t& order, const login_t& login)
                 {
-                    strcpy(order.UserID, login.UserID);
-                    strcpy(order.BrokerID, login.BrokerID);
-                    strcpy(order.InvestorID, login.UserID);
+                    strcpy_s(order.UserID, login.UserID);
+                    strcpy_s(order.BrokerID, login.BrokerID);
+                    strcpy_s(order.InvestorID, login.UserID);
                 }
             };
 
@@ -177,10 +177,10 @@ namespace ploutus
                         do_find_order_and_result(local_id, receptor, result);
                         if (result)
                         {
-                            PLOUTUS_LOGD("[handle_report] handle internal report local_id {}", local_id);
+                            PLOUTUS_LOGD("handle internal report local_id:{}", local_id);
                             if (!receptor)
                             {
-                                PLOUTUS_LOGW("[handle_report] receptor expired local_id {}", local_id);
+                                PLOUTUS_LOGW("receptor expired local_id:{}", local_id);
                                 if (result->done())
                                 {
                                     do_erase_order_and_result(local_id);
@@ -199,11 +199,11 @@ namespace ploutus
 
                             if (!result->done())
                             {
-                                PLOUTUS_LOGD("[handle_report] Order {} is not done yet.", local_id);
+                                PLOUTUS_LOGD("Order {} is not done yet.", local_id);
                                 return;
                             }
-                            PLOUTUS_LOGD("[handle_report] Order {} is done for {}", local_id,
-                            result->status() == order_result_t::REJECT ? "rejected." : (result->status() == order_result_t::CANCEL ? "canceled." : "filled."));
+                            PLOUTUS_LOGD("Order local_id:{} is done for {}", local_id, result->status() == order_result_t::REJECT ? 
+                                "rejected." : (result->status() == order_result_t::CANCEL ? "canceled." : "filled."));
                             do_erase_order_and_result(local_id);
                             return;
                         }
@@ -218,12 +218,12 @@ namespace ploutus
                         do_find_external_receptor(exch_id, receptor);
                         if (!receptor)
                         {
-                            PLOUTUS_LOGW("[handle_report] Order {}/{} is not known.", local_id, exch_id);
+                            PLOUTUS_LOGW("Order local_id:{} / exch_id:{} is not known.", local_id, exch_id);
                             return;
                         }
 
                         result.reset(new order_result_t);
-                        PLOUTUS_LOGD("[handle_report] handle external report {}/{}", local_id, exch_id);
+                        PLOUTUS_LOGD("handle external report local_id:{} / exch_id:{}", local_id, exch_id);
 
                         get_result_from_td(rep.data.order, *result);
                         result->set_timestamp(rep.time);
@@ -232,11 +232,11 @@ namespace ploutus
 
                         if (!result->done())
                         {
-                            PLOUTUS_LOGD("[handle_report] Order {}/{} is not done yet.", local_id, exch_id);
+                            PLOUTUS_LOGD("Order local_id:{} / exch_id:{} is not done yet.", local_id, exch_id);
                             return;
                         }
-                        PLOUTUS_LOGI("[handle_report] Order {}/{} is done for {}", local_id, exch_id,
-                        result->status() == order_result_t::REJECT ? "rejected." : (result->status() == order_result_t::CANCEL ? "canceled." : "filled."));
+                        PLOUTUS_LOGI("Order local_id:{} / exch_id:{} is done for {}", local_id, exch_id, result->status() == order_result_t::REJECT ? 
+                            "rejected." : (result->status() == order_result_t::CANCEL ? "canceled." : "filled."));
                         do_erase_external_receptor(exch_id);
                     }
 
@@ -461,7 +461,7 @@ namespace ploutus
                         int resume,
                         create_phost_func_t create_phost_func = &_create_phost,
                         bool run_now = true)
-                      : td_exchange_imp_t(ip, broker, user, password, resume, create_phost_func(), run_now)
+                          : td_exchange_imp_t(ip, broker, user, password, resume, create_phost_func(), run_now)
                     {
                     }
 
@@ -513,15 +513,15 @@ namespace ploutus
                                 receptor->recv(rsp);
                                 phost_->ReqOrderInsert(&order, next_request_id());
                             }
-                            PLOUTUS_LOGD("[place_order] Order {} placed: at price of {} and volume of {}", id, place_order.price(), place_order.volume());
+                            PLOUTUS_LOGD("Order id:{} price:{} volume:{}", id, place_order.price(), place_order.volume());
                         }
                         else if (req.type == msg_t::BAT_PLC_ORD)
                         {
                             batch_place_order_t& batch_place_order = *static_cast<batch_place_order_t*>(req.buf);
-                            //int order_count = batch_place_order.order_count();
-                            int order_count = batch_place_order.order_list_size();
                             auto order_list = batch_place_order.order_list();
+                            auto order_count = batch_place_order.order_list_size();
                             PLOUTUS_LOGD("[wind td] batch debug 1 {}", order_count);
+
                             std::vector<std::shared_ptr<td_input_order_field_t>> phost_order_list;
 
                             for (int i = 0; i < order_count; ++i) 
@@ -1060,15 +1060,16 @@ namespace ploutus
                     std::condition_variable cmd_cv_;           // 同步等待 OnRsp* 回调
                     std::atomic<bool> cmd_success_;
                     std::atomic<bool> login_finished_;
-                    std::map<uint64_t, std::string> id2ord_;         // 本地 local_id → 柜台 OrderRef/ExchangeID
-                    std::map<std::string,query_order_t> que2query_;  // 查询 id → 原始请求
-                    std::map<std::string,std::weak_ptr<receptor_i>> ord2receptor_;  // OrderRef → 策略 receptor（weak）
-                    std::map<std::string,std::weak_ptr<receptor_i>> ext2receptor_;  // ExchangeID → receptor（回报路由）
-                    std::map<std::string,std::shared_ptr<receptor_i>> que2receptor_;    // 查询请求 id → receptor
-                    std::map<std::string,std::shared_ptr<order_result_t>> ord2result_;  // OrderRef → 在途回报快照
-                    std::map<std::string,std::shared_ptr<query_result_impt_t>> que2result_;  // 查询 id → 结果缓冲
+                    std::map<uint64_t, std::string> id2ord_;          // 本地 local_id → 柜台 OrderRef/ExchangeID
+                    std::map<std::string, query_order_t> que2query_;  // 查询 id → 原始请求
+                    std::map<std::string, std::weak_ptr<receptor_i>> ord2receptor_;  // OrderRef → 策略 receptor（weak）
+                    std::map<std::string, std::weak_ptr<receptor_i>> ext2receptor_;  // ExchangeID → receptor（回报路由）
+                    std::map<std::string, std::shared_ptr<receptor_i>> que2receptor_;    // 查询请求 id → receptor
+                    std::map<std::string, std::shared_ptr<order_result_t>> ord2result_;  // OrderRef → 在途回报快照
+                    std::map<std::string, std::shared_ptr<query_result_impt_t>> que2result_;  // 查询 id → 结果缓冲
             };
         }
     }
 }
+
 #endif

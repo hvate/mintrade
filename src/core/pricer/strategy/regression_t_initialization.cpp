@@ -54,6 +54,8 @@ void regression_t::init_trade_symbol(const std::string& strategy, symbol_info_t&
     symbol.max_min_ready = strategy_parser_t::has_param(strategy, "has_max_min");
     symbol.soft_alert = strategy_parser_t::get_double_param(strategy, "soft_alert") * symbol.ticksize;
     symbol.hard_alert = strategy_parser_t::get_double_param(strategy, "hard_alert") * symbol.ticksize;
+    
+    //调用: subscriber_t::subscribe_symbol
     subscribe_symbol(symbol_.symbol, shared_from_this());
 }
 
@@ -371,9 +373,10 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
     setup_order_chain();
     init_trade_symbol(strategy_name, symbol_);
     stat_.size = strategy_parser_t::get_uint64_param(strategy_name, "size");
-    init_risk(strategy_name, risk_, symbol_, stat_.size);
 
+    init_risk(strategy_name, risk_, symbol_, stat_.size);
     assert(strategy_parser_t::has_param(strategy_name, "freeze_seconds"));
+
     stat_.resume_time = 0L;
     stat_.freeze_seconds = strategy_parser_t::get_uint64_param(strategy_name, "freeze_seconds");
     PLOUTUS_LOGI("{} resume time, {} freeze seconds {}", LOG_, stat_.resume_time, stat_.freeze_seconds);

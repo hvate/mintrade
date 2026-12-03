@@ -204,7 +204,7 @@ pip2 install pyzmq   # bootstrap 已装可跳过
 # 录播入门
 bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
 
-# 实盘骨架（按需改柜台参数）
+# Ts + Ss + Strategy（仿真 Td + 回放）
 bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py
 
 # 带因子回测（路径 A）

@@ -115,8 +115,8 @@
    ```bash
    bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py
    ```
-   [`trade_server.py`](../src/examples/python/trade_server.py)：`TdRander` + `MdReplayer` + Trade Server / Signal Server + `prc.Strategy(...)`；示例 conf 见 [CONFIG.md](CONFIG.md)（`signals.conf`、`symbol_list.conf`、`strategy.conf` / `strategy_info.conf`、`risk.conf`）。
-5. **稍深**：[`test_pricerx.py`](../src/examples/python/test_pricerx.py)（`PricerX` 订阅/下单）；[`test_trade_server_replay.py`](../src/examples/python/test_trade_server_replay.py)（回放 + Strategy 骨架）。
+   [`trade_server.py`](../src/examples/python/trade_server.py)：`TdRander` + `MdReplayer` + Trade Server / Signal Server + `prc.Strategy(...)`，然后 `strat.start()` + `md.run()`。示例 conf 见 [CONFIG.md](CONFIG.md)（`signals.conf`、`symbol_list.conf`、`strategy.conf`、`risk.conf`）。
+5. **稍深**：[`test_pricerx.py`](../src/examples/python/test_pricerx.py)（`PricerX` 订阅/下单）。
 6. 所有示例在 import `ploutus` 前调用 [`ploutus_env.setup()`](../src/examples/python/ploutus_env.py)。Python 侧 API 已统一 **`snake_case`**（如 [`query_contract.py`](../src/examples/python/query_contract.py) 中的 `QueryDumper` 方法），勿沿用旧 camelCase 名。
 7. **中间件（可选）**：[`amqsvr.py`](../src/examples/python/amqsvr.py) / [`amqmd.py`](../src/examples/python/amqmd.py)（CTP → RabbitMQ，见 [AMQP.md](AMQP.md)）；[`zmqsvr.py`](../src/examples/python/zmqsvr.py) / [`zmqmd.py`](../src/examples/python/zmqmd.py)（CTP → ZMQ）。需全量或 `build-minimal.sh` 构建；纯回放/回测可用 [`build-replay.sh`](../scripts/build-replay.sh) 跳过中间件。
 8. **带因子回测（可选）**：[`run_factor_replay.py`](../src/examples/python/run_factor_replay.py)（路径 A）；或 [`dump_market_update.py`](../src/examples/python/dump_market_update.py) → [`run_factor_backtest.py`](../src/examples/python/run_factor_backtest.py)（路径 B，见 [BACKTEST.md](BACKTEST.md)）。
@@ -156,10 +156,11 @@
 
 3. 配置解析：[CONFIG.md](CONFIG.md) 四类 JSON ↔ `*_parser_t.*`；**策略参数**见 [CONFIG.md § strategy_info.conf](CONFIG.md#strategy_infoconf)（完整字段 + `pricer_type` 速查）；示例 conf 在 [`config/`](../config/)（`signals.conf`、`strategy_info.conf`、`risk.conf` 等）。
 4. Python 侧纯策略子包（较少绑 C++ regression）：`src/python/scripts/strategy/`（`factory.py`、`strategy.py` 等）。
-5. **当前 Strategy API**（与 `trade_server*.py` 一致）：
+5. **当前 Strategy API**（与 `trade_server.py` 一致）：
    ```python
    strat = prc.Strategy(strategy_name, tradingday, ts, ss)
-   # strat.start(); md.run()  # 完整跑通时再打开
+   strat.start()
+   md.run()
    ```
    四参顺序为 **策略名、交易日、Trade Server、Signal Server**；C++ 实现主体在 `pricer/strategy/regression_t.cpp`（与 `bridge/regression_t` 是不同命名空间，见 Phase 5）。
 
@@ -209,11 +210,11 @@
 |------|-------------|------|
 | 1 | `bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py` | 生成/刷新 `replayed_futures/20161111.new` |
 | 2 | `bash scripts/run-ploutus.sh python2 src/examples/python/replay.py` | 确认录播可读（Phase 3 复习） |
-| 3 | `bash scripts/run-ploutus.sh python2 src/examples/python/test_trade_server_replay.py` | 回放 + `Strategy` 骨架 + 示例 conf |
+| 3 | `bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py` | 回放 + `Strategy`（`start` + `md.run`）+ 示例 conf |
 | 4 | Python REPL：`from ploutus import backtest, mkt` | 确认 `backtest` 子模块可 import（需已构建 `libc_mod.so`） |
 | 5 | `cd build-ut/ploutus && ./ut "[bridge]"` 或 `ctest … -R ploutus_ut` | C++：[`tests/bridge/`](../tests/bridge/)（**14** 例：smoke/feed/v3/aggregate）；全量约 **~77** 例见 [tests/README.md](../tests/README.md) |
 
-`trade_server.py` / `trade_server_v2.py` 走 **Trade Server + Signal Server + Strategy** 实盘/仿真服务链；bridge 走 **录播文件 + td_sim** 统计链，二者不要混为同一 API。
+`trade_server.py` 走 **Trade Server + Signal Server + Strategy** 实盘/仿真服务链；bridge 走 **录播文件 + td_sim** 统计链，二者不要混为同一 API。
 
 #### Phase 5 常见误区
 
@@ -298,6 +299,7 @@
 | `src/python/scripts/prc.py` | Python：`Strategy` / `PricerX` |
 | `src/examples/python/ploutus_env.py` | 示例统一环境：`PLOUTUS_HOME`、回放路径 |
 | `src/examples/python/replay.py` | 最小可跑示例：回放 + tick dump |
+| `src/examples/python/trade_server.py` | Ts + Ss + Strategy：`start()` + 回放 |
 | `cmake/PloutusAdapter.cmake` | 适配器 SDK 检测、跳过、拷贝到运行时目录 |
 
 ---

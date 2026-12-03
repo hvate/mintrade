@@ -42,9 +42,9 @@ namespace ploutus
                 virtual void recv(const protobuf::msg_t& msg) override;
 
             private:
-                signal_t signal_;                          // 最近一条 PUB_SIG 快照；ACK_SIG 用其 value 回填
-                std::shared_ptr<pinger_t> pinger_;         // 配对 batcher；stop/bingo 触发空 PUB_SIG 刷新缓存
-                std::shared_ptr<i::receptor_i> receptor_;  // 下游策略或更外层包装；ACK 回填后转发
+                signal_t signal_;                        // 最近一条 PUB_SIG 快照；ACK_SIG 用其 value 回填
+                std::shared_ptr<pinger_t> pinger_;       // 配对 batcher；stop/bingo 触发空 PUB_SIG 刷新缓存
+                std::weak_ptr<i::receptor_i> receptor_;  // 下游策略或更外层包装；ACK 回填后转发
         };
 
         /**
@@ -63,9 +63,9 @@ namespace ploutus
                 virtual void recv(const protobuf::msg_t& msg) override;
 
             private:
-                std::shared_ptr<pinger_t> pinger_;         // 与 cacher_t 对称，批结束可触发刷新
-                std::shared_ptr<i::receptor_i> receptor_;  // 策略 receptor；ACK_MKT 回填后转发
-                market_data_t md_;                         // 最近 PUB_MKT 快照；ACK_MKT 用其字段回填
+                std::shared_ptr<pinger_t> pinger_;      // 与 cacher_t 对称，批结束可触发刷新
+                std::weak_ptr<i::receptor_i> receptor_; // 策略 receptor；ACK_MKT 回填后转发
+                market_data_t md_;                      // 最近 PUB_MKT 快照；ACK_MKT 用其字段回填
         };
     }
 }

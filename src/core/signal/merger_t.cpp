@@ -30,7 +30,10 @@ void merger_t::recv(const msg_t& msg)
     {
         case msg_t::ACK_SIG:
         {
-            receptor_->recv(msg);
+            if (auto receptor = receptor_.lock())
+            {
+                receptor->recv(msg);
+            }
         }
         return;
 
@@ -83,6 +86,9 @@ void merger_t::stop()
         return;
     }
 
-    receptor_->recv(msg_t{ msg_t::PUB_SIG, &signal_ });
+    if (auto receptor = receptor_.lock())
+    {
+        receptor->recv(msg_t{ msg_t::PUB_SIG, &signal_ });
+    }
 }
 

@@ -3,11 +3,9 @@
  * All rights reserved.
  */
 
+#include "MdApi.h"
 #include "md_exchange_t.h"
-
-#include <MdApi.h>
 #include "DFITCL2ApiDataType.h"
-
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 
 #include <sstream>
@@ -15,6 +13,7 @@
 using namespace dcel2;
 using namespace DFITC_L2;
 using namespace ploutus::exchange::ftdc;
+
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::market_data_t;
 
@@ -60,37 +59,39 @@ namespace
             to.set_tradingday(from.data.TradeDate);
             to.set_max_price(from.data.RiseLimit);
             to.set_min_price(from.data.FallLimit);
-            if (to.ask_size() > 1) to.clear_ask();
+            if (to.ask_size() > 1) 
+                to.clear_ask();
 
-            if (to.bid_size() > 1) to.clear_bid();
-            auto bid=to.bid_size() > 0 ? to.mutable_bid(0) : to.add_bid();
+            if (to.bid_size() > 1) 
+                to.clear_bid();
+            auto bid = to.bid_size() > 0 ? to.mutable_bid(0) : to.add_bid();
             bid->set_price(from.data.BuyPriceOne);
             bid->set_volume(from.data.BuyQtyOne);
-            auto bid1=to.bid_size() > 1 ? to.mutable_bid(1) : to.add_bid();
+            auto bid1 = to.bid_size() > 1 ? to.mutable_bid(1) : to.add_bid();
             bid1->set_price(from.data.BuyPriceTwo);
             bid1->set_volume(from.data.BuyQtyTwo);
-            auto bid2=to.bid_size() > 2 ? to.mutable_bid(2) : to.add_bid();
+            auto bid2 = to.bid_size() > 2 ? to.mutable_bid(2) : to.add_bid();
             bid2->set_price(from.data.BuyPriceThree);
             bid2->set_volume(from.data.BuyQtyThree);
-            auto bid3=to.bid_size() > 3 ? to.mutable_bid(3) : to.add_bid();
+            auto bid3 = to.bid_size() > 3 ? to.mutable_bid(3) : to.add_bid();
             bid3->set_price(from.data.BuyPriceFour);
             bid3->set_volume(from.data.BuyQtyFour);
-            auto bid4=to.bid_size() > 4 ? to.mutable_bid(4) : to.add_bid();
+            auto bid4 = to.bid_size() > 4 ? to.mutable_bid(4) : to.add_bid();
             bid4->set_price(from.data.BuyPriceFive);
             bid4->set_volume(from.data.BuyQtyFive);
-            auto ask=to.ask_size() > 0 ? to.mutable_ask(0) : to.add_ask();
+            auto ask = to.ask_size() > 0 ? to.mutable_ask(0) : to.add_ask();
             ask->set_price(from.data.SellPriceOne);
             ask->set_volume(from.data.SellQtyOne);
-            auto ask1=to.ask_size() > 1 ? to.mutable_ask(1) : to.add_ask();
+            auto ask1 = to.ask_size() > 1 ? to.mutable_ask(1) : to.add_ask();
             ask1->set_price(from.data.SellPriceTwo);
             ask1->set_volume(from.data.SellQtyTwo);
-            auto ask2=to.ask_size() > 2 ? to.mutable_ask(2) : to.add_ask();
+            auto ask2 = to.ask_size() > 2 ? to.mutable_ask(2) : to.add_ask();
             ask2->set_price(from.data.SellPriceThree);
             ask2->set_volume(from.data.SellQtyThree);
-            auto ask3=to.ask_size() > 3 ? to.mutable_ask(3) : to.add_ask();
+            auto ask3 = to.ask_size() > 3 ? to.mutable_ask(3) : to.add_ask();
             ask3->set_price(from.data.SellPriceFour);
             ask3->set_volume(from.data.SellQtyFour);
-            auto ask4=to.ask_size() > 4 ? to.mutable_ask(4) : to.add_ask();
+            auto ask4 = to.ask_size() > 4 ? to.mutable_ask(4) : to.add_ask();
             ask4->set_price(from.data.SellPriceFive);
             ask4->set_volume(from.data.SellQtyFive);
         }

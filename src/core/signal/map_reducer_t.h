@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * map_reducer_t — 合约级行情 Map-Reduce：同一 contract 的 PUB_MKT 分发给多个 calc/batcher 订阅者。
+ * map_reducer_t — 合约级行情分发器：同一 contract 的 PUB_MKT 分发给多个 calc/batcher 订阅者。
  *
  * multi_thread=true 时用线程池并行 process；管理 ACK_MKT 状态与 add/del receptor 生命周期。
  */

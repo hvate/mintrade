@@ -208,9 +208,9 @@ namespace ploutus
                     void operator() (market_data_t& to, const md_data_field_t& from, uint64_t nano_since_epoch)
                     {
                         to_market_data_t<md_data_field_t>::operator()(to, from, nano_since_epoch);
+                        to.set_open_price(from.OpenPrice);
                         to.set_max_price(from.UpperLimitPrice);
                         to.set_min_price(from.LowerLimitPrice);
-                        to.set_open_price(from.OpenPrice);
                         to.set_highest_price(from.HighestPrice);
                         to.set_lowest_price(from.LowestPrice);
                     }
@@ -505,21 +505,24 @@ namespace ploutus
 
                             unused_contracts.erase(it->first);
                         }
-
-                        for (auto it = to_subscribe_.begin(); it != to_subscribe_.end(); ++it)
+                        
+                        auto it = to_subscribe_.begin();
+                        while (it != to_subscribe_.end())
                         {
                             if (it->second == recptor)
                             {
                                 it = to_subscribe_.erase(it);
-                                continue;
                             }
-
-                            unused_contracts.erase(it->first);
+                            else
+                            {
+                                unused_contracts.erase(it->first);
+                                ++it;
+                            }
                         }
 
                         if (!unused_contracts.empty())
                         {
-                            for_each(unused_contracts.begin(), unused_contracts.end(), [this](const std::string& unused) { subscribed_.erase(unused);});
+                            for_each(unused_contracts.begin(), unused_contracts.end(), [this](const std::string& unused) { subscribed_.erase(unused); });
                             size_t i = 0;
                             std::unique_ptr<char *[]> raw_instrs(new char *[unused_contracts.size()]);
                             for (auto& instr : unused_contracts)
@@ -533,7 +536,7 @@ namespace ploutus
 
                         unsubscription_result_t result;
                         result.set_is_complete(complete);
-                        msg_t msg = {msg_t::AKU_MKT, &result};
+                        msg_t msg = { msg_t::AKU_MKT, &result };
                         recptor->recv(msg);
                     }
 
@@ -605,8 +608,8 @@ namespace ploutus
                                 while (size > 0)
                                 {
                                     auto begin = to_subscribe_.begin();
-                                    subscribing_.insert(*begin);
-                                    raw_instrs[i++] = const_cast<char*>((begin->first).c_str());
+                                    auto inserted = subscribing_.insert(*begin);
+                                    raw_instrs[i++] = const_cast<char*>((inserted->first).c_str());
                                     to_subscribe_.erase(begin);
                                     size--;
                                 }

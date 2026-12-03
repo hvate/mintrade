@@ -160,15 +160,19 @@ void test_place_order_t::order_update(const order_result_t order_result)
             case order_result_t::NEW:
                 type += "NEW";
                 break;
+
             case order_result_t::CANCEL:
                 type += "CANCEL";
                 break;
+
             case order_result_t::REJECT:
                 type += "REJECT";
                 break;
+
             case order_result_t::ACCEPT:
                 type += "ACCEPT";
                 break;
+
             default:
                 PLOUTUS_LOGW("{} UNKNOWN order status {}", _LOG, int(order_result.status()));	  
                 return;

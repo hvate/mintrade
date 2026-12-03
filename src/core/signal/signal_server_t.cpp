@@ -57,11 +57,22 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
 
         if (!symbol_parser_t::has_contract(sub_mkt.name()))
         {
-            subscription_result_t result;
-            result.set_name(sub_mkt.name());
-            result.set_is_accept(false);
-            msg_t ack = { protobuf::msg_t::ACK_MKT, &result };
-            receptor->recv(ack);
+            if (!sub_mkt.is_local())
+            {
+                subscription_result_t result;
+                result.set_name(sub_mkt.name());
+                result.set_is_accept(false);
+                msg_t ack = { protobuf::msg_t::ACK_MKT, &result };
+                receptor->recv(ack);
+            }
+            else
+            {
+                ploutus::signal::market_data_t md;
+                md.is_accept = false;
+                md.contract = sub_mkt.name();
+                msg_t ack = { protobuf::msg_t::ACK_MKT, &md };
+                receptor->recv(ack);
+            }
             return;
         }
 
@@ -185,20 +196,22 @@ std::shared_ptr<calc_t> signal_server_t::get_calc(const protobuf::subscription_s
 
 std::shared_ptr<merger_t> signal_server_t::get_merger(const std::shared_ptr<i::receptor_i>& receptor)
 {
-    if (recp2merger_.find(receptor) == recp2merger_.end())
+    auto it = recp2merger_.find(receptor); 
+    if (it == recp2merger_.end())
     {
-        recp2merger_[receptor].reset(new merger_t(receptor));
+        it = recp2merger_.emplace(std::weak_ptr<i::receptor_i>(receptor), std::shared_ptr<merger_t>(new merger_t(receptor))).first;
     }
-    return recp2merger_[receptor];
+    return it->second;
 }
 
 std::shared_ptr<pinger_t> signal_server_t::get_pinger(const std::shared_ptr<i::receptor_i>& receptor)
 {
-    if (recp2pinger_.find(receptor) == recp2pinger_.end())
+    auto it = recp2pinger_.find(receptor);
+    if (it == recp2pinger_.end())
     {
-        recp2pinger_[receptor].reset(new pinger_t(receptor));
+        it = recp2pinger_.emplace(std::weak_ptr<i::receptor_i>(receptor), std::shared_ptr<pinger_t>(new pinger_t(receptor))).first;
     }
-    return recp2pinger_[receptor];
+    return it->second;
 }
 
 std::shared_ptr<batcher_i> signal_server_t::get_batcher(bool local, const std::shared_ptr<i::receptor_i>& receptor)
@@ -209,27 +222,27 @@ std::shared_ptr<batcher_i> signal_server_t::get_batcher(bool local, const std::s
 std::shared_ptr<receptor_i> signal_server_t::get_mcacher(const std::shared_ptr<i::receptor_i>& receptor)
 {
     auto mcacher = std::shared_ptr<i::receptor_i>(new md_cacher_t(receptor, std::shared_ptr<pinger_t>()));
-    recp2mcacher_.insert(std::make_pair(receptor, mcacher));
+    recp2mcacher_.insert(std::make_pair(std::weak_ptr<i::receptor_i>(receptor), mcacher));
     return mcacher;
 }
 
 std::shared_ptr<receptor_i> signal_server_t::get_wrapper(bool local, const std::shared_ptr<i::receptor_i>& receptor)
 {
     auto wrapper = (local ? std::shared_ptr<receptor_i>(new cacher_t(receptor, get_pinger(receptor))) : get_merger(receptor));
-    recp2wrapper_.insert(std::make_pair(receptor, wrapper));
+    recp2wrapper_.insert(std::make_pair(std::weak_ptr<i::receptor_i>(receptor), wrapper));
     return wrapper;
 }
 
 void signal_server_t::del_batcher(const std::shared_ptr<i::receptor_i>& receptor)
 {
-    recp2merger_.erase(receptor);
-    recp2pinger_.erase(receptor);
+    recp2merger_.erase(std::weak_ptr<i::receptor_i>(receptor));
+    recp2pinger_.erase(std::weak_ptr<i::receptor_i>(receptor));
 }
 
 std::set<std::shared_ptr<receptor_i>> signal_server_t::del_wrappers(const std::shared_ptr<i::receptor_i>& receptor)
 {
     std::set<std::shared_ptr<receptor_i>> deleted_wrappers;
-    auto range = recp2wrapper_.equal_range(receptor);
+    auto range = recp2wrapper_.equal_range(std::weak_ptr<i::receptor_i>(receptor));
     for (auto it = range.first; it != range.second; ++it)
     {
         deleted_wrappers.insert(it->second);
@@ -242,7 +255,7 @@ std::set<std::shared_ptr<receptor_i>> signal_server_t::del_wrappers(const std::s
 std::set<std::shared_ptr<receptor_i>> signal_server_t::del_mcachers(const std::shared_ptr<i::receptor_i>& receptor)
 {
     std::set<std::shared_ptr<receptor_i>> deleted_mcachers;
-    auto range = recp2mcacher_.equal_range(receptor);
+    auto range = recp2mcacher_.equal_range(std::weak_ptr<i::receptor_i>(receptor));
     for (auto it = range.first; it != range.second; ++it)
     {
         deleted_mcachers.insert(it->second);
@@ -273,7 +286,7 @@ std::set<std::shared_ptr<receptor_i>> signal_server_t::del_calcs(const std::set<
 void signal_server_t::del_map_reducers(const std::set<std::shared_ptr<receptor_i>>& deleted_calcs)
 {
     unsubscription_t uns;
-    msg_t msg = {protobuf::msg_t::UNS_MKT, &uns};
+    msg_t msg = { protobuf::msg_t::UNS_MKT, &uns };
     for (auto it = contract2mapreducer_.begin(); it != contract2mapreducer_.end();)
     {
         auto& map_reducer = it->second;

@@ -73,7 +73,7 @@ void delay_test_t::subscribe_symbol(const std::string& symbol)
     subscription_t sub_mkt;
     PLOUTUS_LOGC("{} subscribe symbol {}", _LOG, symbol);
     sub_mkt.set_name(symbol);
-    msg_t mkt_msg = {msg_t::SUB_SYM, &sub_mkt};
+    msg_t mkt_msg = { msg_t::SUB_SYM, &sub_mkt };
     signal_server_.lock()->send(mkt_msg, shared_from_this());
 }
 
@@ -82,7 +82,7 @@ void delay_test_t::unsubscribe_symbol()
 {
     unsubscription_t uns;
     PLOUTUS_LOGC("{} unsubscribe symbol", _LOG);
-    msg_t msg = {msg_t::UNS_SYM, &uns};
+    msg_t msg = { msg_t::UNS_SYM, &uns };
     signal_server_.lock()->send(msg, shared_from_this());
 }
 

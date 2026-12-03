@@ -76,7 +76,7 @@
 | **ctp** | 期货 | `CTP` | 0 | 0 | ✅ | ✅ | L5 | Pos·Cap·Comm·Depth·Instr·Ord | `test_ctp.py`；C++: `demo_ctp_live` (`--connect`) | ON |
 | **ustp** | 期货 | `USTP` | 1 | 1 | ✅ | ✅ | L5 | Pos | `ustp.py`；C++: `demo_ustp_md_dump` | ON |
 | **dfitc** | 期货 | `DFITC` | 2, 3 | 2 (X1) | ✅×2 | ✅ | L5 / L2 五档 | Pos·Cap·Instr·Ord | `dfitc.py`（XSPEED）；C++: `demo_dfitc_md_dump`；L2: `demo_md_l2_dump` (`dfitc_l2`) | ON（需三套 SDK） |
-| **rem** | 期货+证券 | `REM` | 4 | 3 | ✅ | ✅ | L5 | Pos·Cap·Comm·Instr·Ord | Py: `rem.py`, `rem_md_depth.py`, `rem_trade.py`；C++: `demo_rem_md_dump`, `demo_rem_td_query` | ON |
+| **rem** | 期货+证券 | `REM` | 4 | 3 | ✅ | ✅ | L5 | Pos·Cap·Comm·Instr·Ord | Py: `rem.py`, `rem_trade.py`；C++: `demo_rem_md_dump`, `demo_rem_td_query` | ON |
 | **xtp** | 证券 | `XTP` | 5 | 4 | ✅ | ✅ | L5 | Pos·Cap·Ord | `xtp.py`, `xtp_trade.py`；C++: `demo_xtp_md_dump` | ON |
 | **oes** | 证券 · L2 专用 | `OES` | 6 | — | ✅ | — | **L2pb** | — | `oes.py`；C++: `demo_oes_md_dump` / `demo_md_l2_dump` (`oes`) | ON |
 | **sipui** | 证券 · L2 专用 | `SIPUI` | 7 | — | ✅ | — | **L2pb** | — | `sipui.py`；C++: `demo_md_l2_dump` (`sipui`) | ON |
@@ -166,8 +166,7 @@ Signal Server 因子（`signals.conf`）当前以 **L1/五档** 为主；使用 
 
 | | Python | C++ |
 |--|--------|-----|
-| 标准行情落盘 | [`rem.py`](../src/examples/python/rem.py) | [`demo_rem_md_dump`](../src/examples/cpp/demo_rem_md_dump.cpp) |
-| L5 深度说明/示例 | [`rem_md_depth.py`](../src/examples/python/rem_md_depth.py) | 同上（`TickDumper` 管线） |
+| 标准行情 / L5 深度落盘 | [`rem.py`](../src/examples/python/rem.py) | [`demo_rem_md_dump`](../src/examples/cpp/demo_rem_md_dump.cpp) |
 | Td 查询（Pos·Cap·Comm·Instr·Ord） | 通用 `query_*.py`（`mkt.Td.REM`） | [`demo_rem_td_query`](../src/examples/cpp/demo_rem_td_query.cpp)（Pos·Instr·Comm） |
 | 报单 | [`rem_trade.py`](../src/examples/python/rem_trade.py) | — |
 
@@ -216,7 +215,7 @@ md.run()
 bash scripts/run-ploutus.sh python2 src/examples/python/md_l2_template.py
 ```
 
-**检查 L2 是否落盘**：用 `binary2mddata.py` 或解析 journal，查看 `HasField('l2_order')` 等（OES/REMD 类适配器）。
+**检查 L2 是否落盘**：用 `mddata.py --full` 或解析 journal，查看 `HasField('l2_order')` 等（OES/REMD 类适配器）。
 
 ### Python 各柜台环境变量
 

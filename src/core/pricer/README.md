@@ -91,7 +91,7 @@ C++ 对等：`regression_t::new_strategy(name, day, ts, ss)` → `start()` → `
 | `tick_dumper_t` | tick → FileSysDb | `prc.TickDumper` | `replay.py`、`demo_tick_replay_dump` |
 | `query_dumper_t` | 查询落盘 | `prc.QueryDumper` | `query_contract.py`、`demo_query_dumper_commission`、`demo_query_dumper_position` |
 | `cond_trader_t` | 条件单 | `prc.CondTrader` | — |
-| `callback_pricer_t` | 订阅 + 报单回调 | `prc.PricerX` | `test_pricerx.py`、`demo_pricerx_callback` |
+| `callback_pricer_t` | 订阅 + 报单回调 | `prc.PricerX` | `test_pricerx.py`、`test_ctp.py`、`demo_pricerx_callback`；`place_order` 参数见 [PROTOBUF.md](../../../docs/PROTOBUF.md#python-pricerxplace_order直连-td) |
 | `signal_dumper_t` | 因子录播 | `prc.SignalDumper` | `dump_market_update.py` |
 | `model_dumper_t` | 模型快照 | `prc.ModelDumper` | — |
 

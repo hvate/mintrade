@@ -28,7 +28,7 @@
 | `demo_generate_replay_sample` | `generate_replay_sample.py` | C++ 生成长度前缀 `*.new` 录播小样 |
 | `demo_cond_trader` | `xtp_trade.py` / `ustp_trade.py`（CondTrader） | `cond_trader_t` + MdReplayer + TdRander（无 CTP） |
 | `demo_model_dumper` | — | tick → Ss → `model_dumper_t` → `*.model_dump` |
-| `demo_verify_replay_sample` | `verify_replay_sample.py` / `mddata.py` | 只读校验 `*.new` 录播 |
+| `demo_verify_replay_sample` | `verify_replay_sample.py` / `mddata.py`（`--full` 打印完整 tick） | 只读校验 `*.new` 录播 |
 | `demo_pricerx_callback` | `test_pricerx.py` | tick + TdRander → callback_pricer |
 | `demo_regression_construct` | — | 加载 conf，构造 `regression_t`（smoke，不 replay） |
 | `demo_pricer_order_handler` | — | `order_handler_t` 本地 SUB_SYM + 短回放 + 报单 |

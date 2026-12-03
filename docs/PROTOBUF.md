@@ -68,6 +68,66 @@ Proto：[`order_t.proto`](../src/core/protobuf/order_t.proto)、[`query_t.proto`
 
 > **QUERY 并非所有 TD 通用**。各柜台 `query_order_t.kind` 支持矩阵见 [VENDOR_SDK.md § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
+### Python `PricerX.place_order`（直连 Td）
+
+`prc.PricerX`（C++ `callback_pricer_t`）**不经 Trade Server**，直接 `PLC_ORD` 到 Td。实现：[`prc.py`](../src/python/scripts/prc.py) → `cb_place_order`（[`prc.cpp`](../src/python/prc.cpp)）。示例：[`test_ctp.py`](../src/examples/python/test_ctp.py)。经 Ts 的策略下单见 [TRADE_SERVER.md](TRADE_SERVER.md)、[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)。
+
+```python
+place_order(contract, price, volume, is_open, is_ioc, is_etf, logical_id=0, direction=5)
+```
+
+| 参数 | 类型 | 含义 |
+|------|------|------|
+| `contract` | str | 合约代码（如 `ag2610`） |
+| `price` | float | 限价 |
+| `volume` | int | **手数带符号：正=买，负=卖**。发给 CTP 时用绝对值写入 `VolumeTotalOriginal` |
+| `is_open` | bool | 仅当 `direction==NONE`(5) 时生效：`True`→`OPEN`，`False`→`CLOSE_TODAY` |
+| `is_ioc` | bool | `True`→IOC（立即成交剩余撤销），`False`→GFD（当日有效） |
+| `is_etf` | bool | `True`→ETF 单，期货用 `False`（`NORMAL`） |
+| `logical_id` | int | 策略侧逻辑单号，原样出现在 `order_result_t.logical_id`；**柜台不认，不能用来撤单** |
+| `direction` | int | 开平枚举，默认 `5`（`NONE`）才看 `is_open`。见下表 |
+
+`place_order_t.direction_t`（开平，**不是买卖**）：
+
+| 值 | 名 | CTP `CombOffsetFlag` |
+|----|----|----------------------|
+| 0 | `OPEN` | 开仓 |
+| 1 | `CLOSE` | 平仓（上期所可能平昨，今仓慎用） |
+| 2 | `CLOSE_TODAY` | 平今 |
+| 3 | `CLOSE_YESTERDAY` | 平昨 |
+| 5 | `NONE` | 由 `is_open` 推导 |
+
+买卖由 **`volume` 正负** 映射为 CTP `Direction`（`'0'` 买 / `'1'` 卖）。CTP 原生报单没有负数手数，这是 ploutus 的约定。
+
+常见组合（上期所银，IOC 开/平）：
+
+```python
+# 买开 6
+test.place_order("ag2610", 16152, 6, True, True, False, 14102)
+# 卖平今 6（反手第一腿；限价须能碰到买一，否则 IOC 全撤）
+test.place_order("ag2610", 16000, -6, False, True, False, 14103)
+# 卖开 6（反手第二腿）
+test.place_order("ag2610", 16000, -6, True, True, False, 14104)
+# 显式平今
+test.place_order("ag2610", 16000, -6, False, True, False, 14103, 2)
+```
+
+### 回报 `order_result_t` 与三个单号
+
+`PricerX.recv` 收到的委托回报是 `order_result_t`（`ORD_STS`）。
+
+| 字段 | 谁生成 | 用途 |
+|------|--------|------|
+| `logical_id` | 下单参数 | 策略自己对账；**不能**传给 `cancel_order` |
+| `local_id` | Td 自增，写入 CTP **`OrderRef`**（`char[13]`，左补空格；登录 `MaxOrderRef` 为起点） | **按引用撤单**：`cancel_order(local_id)` |
+| `exchange_id` | 交易所 **`OrderSysID`**（`char[21]`，上期所常 12 位左补空格） | 按系统号撤单；比对须与柜台原串一致 |
+
+CTP 结构见 SDK `CThostFtdcInputOrderField` / `CThostFtdcOrderField`（`OrderRef`、`Direction`、`CombOffsetFlag`、`VolumeTotalOriginal`、`OrderSysID`）。空格是定长 `char[]` 填充，不是业务单号的一部分；`local_id` 已解析成整数，`exchange_id` 目前原样保留。
+
+其它常用回报字段：`status`（`NEW` 本地已发 / `ACCEPT` 已有系统号 / `FILLED` `PARTIAL` `CANCEL` `REJECT`）、`done`（本单是否结束）、`target_px`/`target_vo`（原委托限价与带符号量）、`remain_volume`/`filled_volume`/`cancel_volume`。`status` 由适配器根据 CTP `OrderStatus` / `OrderSubmitStatus` / `OnRtnTrade` 映射；成功 `OnRspOrderInsert` 默认不推（仅拒单推 `REJECT`）。
+
+`cancel_order(local_id, exchange_id='')`：空 `exchange_id` 时按 `local_id`（`ABT_ORD`）查内部表再带上已保存的 `OrderSysID` 去撤。
+
 ---
 
 ## Ss（信号）
@@ -114,7 +174,7 @@ sequenceDiagram
 ## Python 侧
 
 - **`ctypes`**：`mkt.py` / `prc.py` 通过 `libc_mod.so` 传递 `msg_t`，不直接解析多数 payload。
-- **Protobuf**：调试、落盘解析时使用 `from ploutus.protobuf.market_data_t_pb2 import market_data_t` 等（见 `mddata.py`、`binary2mddata.py`）。
+- **Protobuf**：调试、落盘解析时使用 `from ploutus.protobuf.market_data_t_pb2 import market_data_t` 等（见 `mddata.py`；完整 message 用 `mddata.py --full`）。
 - **中间件**：ZMQ/AMQP 线上仍承载与 core 一致的 protobuf 字节（见 [ZMQ.md](ZMQ.md)、[AMQP.md](AMQP.md)）。
 
 ---
@@ -137,5 +197,6 @@ sequenceDiagram
 | **四类 JSON 配置** | [CONFIG.md](CONFIG.md) |
 | **模块缩写** | [MODULES.md](MODULES.md) |
 | **Trade Server 消息** | [TRADE_SERVER.md](TRADE_SERVER.md) |
+| **Python 直连下单** | 本文 § `PricerX.place_order`；示例 `test_ctp.py` |
 | **中间件** | [ZMQ.md](ZMQ.md)、[AMQP.md](AMQP.md) |
 | **文档总索引** | [docs/README.md](README.md) |

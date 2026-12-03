@@ -58,20 +58,16 @@ class calc_t::imp_t
             switch (msg.type)
             {
                 case msg_t::PUB_MKT:
-                {
                     handle_data(*reinterpret_cast<const market_data_t*>(msg.buf));
-                }
-                return;
+                    break;
 
                 case msg_t::ACK_MKT:
-                {
                     handle_result(*reinterpret_cast<const subscription_result_t*>(msg.buf));
-                }
-                return;
+                    break;
 
                 default:
                     PLOUTUS_LOGW("recv unexpected type msg {}", _LOG);
-                    return;
+                    break;
             }
         }
 
@@ -205,6 +201,7 @@ class calc_t::imp_t
             kError = 0x4
         };
 
+    private:
         int state_;
         std::mutex mutex_; 
         std::shared_ptr<signal_t> signal_;

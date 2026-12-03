@@ -461,7 +461,7 @@ export PLOUTUS_TRADING_DAY=20161111
 | 4 策略 | `./build/ploutus/demo_historical_tick_replay` | regression + TdRander |
 | 4 实盘骨架 | `./build/ploutus/demo_live_trading_system` | Ss+Ts+regression+PnL |
 | 5–7 下单 | `./build/ploutus/demo_pricer_order_handler` | order_handler 专项 |
-| 5–7 Ts | `bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py` | Python 组装 |
+| 5–7 Ts | `bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py` | Python 组装并回放 |
 | 中间件 | `zmqsvr.py` + `zmqmd.py` | 见 [ZMQ.md](ZMQ.md) |
 
 ### 单测（回归关键路径）

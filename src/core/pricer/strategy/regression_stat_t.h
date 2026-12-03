@@ -342,7 +342,7 @@ namespace ploutus
                 bool use_losswin = false;      // 是否插入 losswin_handler 责任链
                 bool market_ready = false;     // 已收 ACK_MKT；可进入 *_md_logic
                 uint64_t signal_ready;         // 已就绪因子位掩码；与 signals_ 下标对应
-                bool is_start = false;         // start() 后为 true；stop/kill 置 false
+                bool is_start  = false;        // start() 后为 true；stop/kill 置 false
                 uint64_t count = 0;            // 已处理 PUB_MKT tick 计数
             };
         }

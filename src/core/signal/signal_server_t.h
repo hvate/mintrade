@@ -33,7 +33,7 @@ namespace ploutus
     {
         /**
         * Signal Server：策略与 Md 之间的因子层，统一管理 calc/merger/pinger 生命周期。
-        * new_signal_server(md, multthread) 为回测/实盘共用入口。
+        * new_signal_server(md, multi_thread) 为回测/实盘共用入口。
         */
         class signal_server_t : public ploutus::i::sender_i
         {
@@ -46,7 +46,7 @@ namespace ploutus
 
             public:
                 /**
-                 * 回测/实盘共用工厂；multthread 传给 map_reducer 控制 PUB_MKT 并行。
+                 * 回测/实盘共用工厂；multi_thread 传给 map_reducer 控制 PUB_MKT 并行。
                  * @param md 上游行情 sender（Md 或 md_replayer）
                 */
                 static std::shared_ptr<signal_server_t> new_signal_server(std::shared_ptr<ploutus::i::sender_i> md, bool multi_thread = false);
@@ -95,14 +95,14 @@ namespace ploutus
 
             private:
                 std::mutex mutex_;
-                bool multi_thread_;                                                                           // 传给 map_reducer；true 时 PUB_MKT fan-out 走线程池
-                std::shared_ptr<ploutus::i::sender_i> md_;                                                    // 上游 Md sender；代策略 SUB_SYM/UNS_SYM
-                std::map<std::string, std::shared_ptr<calc_t>> signal2calc_;                                  // 因子名 → calc_t；SUB_SIG 懒创建
-                std::map<std::string, std::shared_ptr<map_reducer_t>> contract2mapreducer_;                   // 合约 → 行情分发节点
-                std::map<std::shared_ptr<i::receptor_i>, std::shared_ptr<merger_t>> recp2merger_;             // 策略 → 批合并器
-                std::map<std::shared_ptr<i::receptor_i>, std::shared_ptr<pinger_t>> recp2pinger_;             // 策略 → 批结束 ping
-                std::multimap<std::shared_ptr<i::receptor_i>, std::shared_ptr<i::receptor_i>> recp2wrapper_;  // 策略 → cacher/merger 链
-                std::multimap<std::shared_ptr<i::receptor_i>, std::shared_ptr<i::receptor_i>> recp2mcacher_;  // 策略 → md_cacher 包装
+                bool multi_thread_;                                                                                                // 传给 map_reducer；true 时 PUB_MKT fan-out 走线程池
+                std::shared_ptr<ploutus::i::sender_i> md_;                                                                         // 上游 Md sender；代策略 SUB_SYM/UNS_SYM
+                std::map<std::string, std::shared_ptr<calc_t>> signal2calc_;                                                       // 因子名 → calc_t；SUB_SIG 懒创建
+                std::map<std::string, std::shared_ptr<map_reducer_t>> contract2mapreducer_;                                        // 合约 → 行情分发节点
+                std::map<std::weak_ptr<i::receptor_i>, std::shared_ptr<merger_t>, std::owner_less<void>> recp2merger_;             // 策略 → 批合并器
+                std::map<std::weak_ptr<i::receptor_i>, std::shared_ptr<pinger_t>, std::owner_less<void>> recp2pinger_;             // 策略 → 批结束 ping
+                std::multimap<std::weak_ptr<i::receptor_i>, std::shared_ptr<i::receptor_i>, std::owner_less<void>> recp2wrapper_;  // 策略 → cacher/merger 链
+                std::multimap<std::weak_ptr<i::receptor_i>, std::shared_ptr<i::receptor_i>, std::owner_less<void>> recp2mcacher_;  // 策略 → md_cacher 包装
         };
     }
 }

@@ -7,8 +7,8 @@
 #ifndef __REM_TD_EXCHANGE_T__
 #define __REM_TD_EXCHANGE_T__
 
-#include <ploutus/interface/sender_i.h>
 #include <ploutus/protobuf/msg_t.h>
+#include <ploutus/interface/sender_i.h>
 
 #include <memory>
 #include <string>

@@ -63,9 +63,10 @@ namespace ploutus
                 void place_order_no_lock(record_t& record);
                 void cancel_local_no_lock(lid_t lid, std::shared_ptr<i::receptor_i> receptor);
                 void reject_cancel_no_lock(lid_t lid, std::shared_ptr<i::receptor_i> receptor);
-                void bind_ts_id_no_lock(lid_t lid, lid_t ts_id);
+
                 void accept_result_no_lock(record_t& record);
                 void report_result_no_lock(record_t& record);
+                void bind_ts_id_no_lock(lid_t lid, lid_t ts_id);
                 void trade_no_lock(record_t& record, int64_t volume, double price);
                 void update_result_no_lock(record_t& record, int64_t volume, double price);
                 void match_trade(std::vector<uint64_t>& buy_lids, std::vector<uint64_t>& sell_lids);

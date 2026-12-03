@@ -85,10 +85,10 @@ message order_result_t
     required sfixed64 remain_volume = 13;
     required sfixed64 filled_volume = 14 [default = 0];
     required sfixed64 cancel_volume = 15 [default = 0];
-    optional double avg_filled_px = 16 [default = 0.0];
-    required double target_px = 17;
-    required double target_vo = 18;
-    optional int32 logical_id = 19;
+    optional double   avg_filled_px = 16 [default = 0.0];
+    required double   target_px = 17;
+    required sfixed64 target_vo = 18;
+    optional int32    logical_id = 19;
 }
 
 message money_transfer_t 

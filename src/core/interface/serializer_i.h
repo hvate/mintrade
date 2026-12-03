@@ -21,6 +21,7 @@ namespace ploutus
         {
             public:
                 serializer_i& prepare();
+
                 template <typename V>
                 serializer_i& emit(const V& v)
                 {
@@ -45,6 +46,7 @@ namespace ploutus
         {
             public:
                 deserializer_i& refresh();
+
                 template <typename V>
                 deserializer_i& absorb(V& v)
                 {

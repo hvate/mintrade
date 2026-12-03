@@ -39,7 +39,10 @@ void cacher_t::recv(const msg_t& msg)
             signal_.value = NAN;
             signal_.is_accept = result.is_accept();
             msg_t ack = { msg_t:: ACK_SIG, &signal_ };
-            receptor_->recv(ack);
+            if (auto receptor = receptor_.lock())
+            {
+                receptor->recv(ack);
+            }
         }
         return;
 
@@ -81,7 +84,10 @@ void md_cacher_t::recv(const msg_t& msg)
             md_.contract = result.name();
             md_.is_accept = result.is_accept();
             msg_t ack = { msg_t:: ACK_MKT, &md_ };
-            receptor_->recv(ack);
+            if (auto receptor = receptor_.lock())
+            {
+                receptor->recv(ack);
+            }
         }
         return;
 
@@ -119,7 +125,10 @@ void md_cacher_t::recv(const msg_t& msg)
             md_.highest_price = md.highest_price();
 
             msg_t ack = { msg_t::PUB_MKT, nullptr };
-            receptor_->recv(ack);
+            if (auto receptor = receptor_.lock())
+            {
+                receptor->recv(ack);
+            }
 
             if (pinger_)
             {
@@ -130,7 +139,10 @@ void md_cacher_t::recv(const msg_t& msg)
 
         case msg_t::AKU_MKT:
         {
-            receptor_->recv(msg);
+            if (auto receptor = receptor_.lock())
+            {
+                receptor->recv(msg);
+            }
         }
         return;
 

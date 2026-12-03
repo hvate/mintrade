@@ -2,11 +2,12 @@
 # -*- coding: utf-8 -*-
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
-import time
+
 from ploutus import mkt, prc, log
 
 class Rem(prc.PricerX):
@@ -16,8 +17,8 @@ class Rem(prc.PricerX):
 
     def recv(self, response):
         print "response:", response
-        #if response.HasField('local_id'):
-        #    self._local_id = response.local_id
+        if response.HasField('local_id'):
+            self._local_id = response.local_id
         if isinstance(response, prc.query_position_t) and not prc.query_result_failed(response):
             self.query_customercapital()
 
@@ -36,6 +37,7 @@ if __name__ == "__main__":
             password="120120120@hq",
             location="cffex",
             type=mkt.Md.CTP);
+
     td = mkt.Td(
             ip="tcp://182.254.243.31:30001",
             broker="9999",
@@ -47,9 +49,9 @@ if __name__ == "__main__":
             type=mkt.Td.CTP);
 
     test = Rem(md, td)
-    test.place_order("ag2610", 15883, 6, True, False, False, 14002)
+    test.place_order("ag2610", 16762, 6, True, False, False, 14103)
     #test.subscribe("ag2610")
-    #local_id = test.get_id()
+    local_id = test.get_id()
     #time.sleep(2)
     #test.cancel_order(local_id)
 

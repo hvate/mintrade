@@ -84,12 +84,12 @@ python2 src/examples/python/replay.py
 |------|------|------|
 | **回放 · 因子回测** | `run_factor_replay.py`, `dump_market_update.py`, `run_factor_backtest.py` | 带 Ss 因子 + Strategy 或 `RegressionFast`（见 [BACKTEST.md](../../docs/BACKTEST.md)） |
 | **信号 · Ss 专项** | `list_signals_conf.py`, `dump_market_update.py`, `print_market_update_factors.py`, `cpp/demo_signal_single_factor`, `cpp/demo_signal_factor_print`, `cpp/demo_signal_local_sub` | 校验 conf → 单因子/远程链/本地脉冲 → 落盘/只读查看（见 [signal/README.md](../core/signal/README.md)、[algorithm/README.md](../core/signal/algorithm/README.md)） |
-| **行情 · 回放** | `replay.py`, `test_pricerx.py`, `mddata.py`, `binary2mddata.py`, `legacy2mddata.py` | `MdReplayer`、protobuf 解析与格式转换 |
-| **行情 · 实盘适配器** | `test_ctp.py`, `xtp.py`, `rem.py`, `rem_md_depth.py`, `ustp.py`, `oes.py`, `dfitc.py` | 各 `mkt.Md` + `TickDumper`（REM 深度经 Md，非 Td query） |
+| **行情 · 回放** | `replay.py`, `test_pricerx.py`, `mddata.py`, `legacy2mddata.py` | `MdReplayer`、protobuf 解析与格式转换 |
+| **行情 · 实盘适配器** | `test_ctp.py`, `xtp.py`, `rem.py`, `ustp.py`, `oes.py`, `dfitc.py` | 各 `mkt.Md` + `TickDumper`（REM 深度经 Md，非 Td query） |
 | **行情 · L2/深度** | `md_l2_template.py`, `sipui.py`, `remd.py`, `gxmd.py`, `gxl2p.py`, `dcel2.py`, `oescap.py`, `ustpl2.py` | L2/深度 `Md` + `TickDumper`（`PLOUTUS_<VENDOR>_MD_*`；见 [ADAPTERS.md](../../docs/ADAPTERS.md)） |
 | **行情 · 中间件** | `amqsvr.py`, `amqmd.py`, `zmqsvr.py`, `zmqmd.py`, `zmqaddr.py` | CTP→RabbitMQ / ZMQ，客户端落盘 |
-| **交易 · 下单/查询** | `test_ctp.py`, `console.py`, `cancel_order.py`, `rem_trade.py`, `xtp_trade.py`, `ustp_trade.py`, `td_rand.py` | `PricerX` / `Tcon` / `CondTrader` / `TdRander` |
-| **交易 · 交易服务 (Ts)** | `trade_server.py`, `trade_server_v2.py`, `trade_server_test.py`, `test_trade_server_replay.py` | `mkt.Ts` + `mkt.Ss` + `prc.Strategy(...)` + 示例 conf |
+| **交易 · 下单/查询** | `test_ctp.py`, `cancel_order.py`, `rem_trade.py`, `xtp_trade.py`, `ustp_trade.py`, `td_rand.py` | `PricerX` / `Tcon` / `CondTrader` / `TdRander` |
+| **交易 · 交易服务 (Ts)** | `trade_server.py` | `mkt.Ts` + `mkt.Ss` + `prc.Strategy(...)` + 示例 conf |
 | **策略层 · 落盘 (prc)** | `replay.py`, 各 `*_futures` 目录脚本 | `TickDumper` + `db.FileSysDb` |
 | **策略层 · 查询 (prc)** | `query_contract.py`, `query_position_real.py`, `get_position_config.py` | `QueryDumper` |
 | **配置 / 工具** | `ploutus_env.py`, `test_conf.py`, `generate_replay_sample.py`, `verify_replay_sample.py`, `python_server.py` | 路径、conf 导出、录播生成/校验、TCP 包装子进程 |
@@ -109,13 +109,11 @@ python2 src/examples/python/replay.py
 | `list_signals_conf.py` | 列出 `signals.conf` 条目并校验 `port`/`dep` 与 `symbol_list.conf`（不启动 Ss） |
 | `print_market_update_factors.py` | 只读打印 `*.market_update` 中每条记录的因子名与数值 |
 | `verify_replay_sample.py` | 校验录播文件记录格式与字段 |
-| `mddata.py` | 只读打印录播文件中 tick 的合约、价、时间戳 |
-| `binary2mddata.py` | 同 `mddata.py`，打印完整 `market_data_t` |
+| `mddata.py` | 只读打印录播 tick 的合约、价、时间戳；`--full` 打印完整 `market_data_t` |
 | `legacy2mddata.py` | 将旧版 `legacy_market_data_t` 录播转换为现行 `market_data_t` 格式 |
 | `test_ctp.py` | CTP `Md`+`Td` + 自定义 `PricerX` 报单/回报（含硬编码 SimNow 类参数） |
 | `xtp.py` | XTP 行情 + `TickDumper`，合约来自 `instrs.txt` |
-| `rem.py` | REM 行情 + `TickDumper` |
-| `rem_md_depth.py` | REM 期货 L5 五档（`mkt.Md.REM`；勿对 Td 发 `query_depth`） |
+| `rem.py` | REM 期货 L5 五档（`mkt.Md.REM`；勿对 Td 发 `query_depth`） |
 | `ustp.py` | USTP 行情 + `TickDumper` |
 | `oes.py` | OES L2 行情 + `TickDumper`（`PLOUTUS_OES_MD_*` 环境变量） |
 | `sipui.py` | SIPUI L2 行情 + `TickDumper` |
@@ -128,7 +126,6 @@ python2 src/examples/python/replay.py
 | `zmqsvr.py` | CTP `Md` → `ZmqSvr`（地址见 `zmqaddr.py`） |
 | `zmqmd.py` | `ZmqMd` 客户端 + `TickDumper` |
 | `zmqaddr.py` | ZMQ `PUB_ADDR` / `SVR_ADDR` 常量（默认 `ipc://zmq_pub`、`ipc://zmq_svr`） |
-| `console.py` | USTP `Td` + `Tcon` 下一笔 IOC 开仓示例 |
 | `cancel_order.py` | USTP `Tcon` 下单并提示撤单用法 |
 | `rem_trade.py` | REM `Md`+`Td` + `Tcon` 报单 |
 | `xtp_trade.py` | XTP `Md`+`Td` + `CondTrader` 条件单 |
@@ -149,16 +146,12 @@ python2 src/examples/python/replay.py
 | `cpp/demo_verify_replay_sample` | **C++** 校验 `*.new` 录播（同 `verify_replay_sample.py`） |
 | `cpp/demo_pricerx_callback` | **C++** callback pricer（同 `test_pricerx.py`） |
 | `cpp/demo_td_console_orders` | **C++** `TdRander` + `Tcon`（同 `td_rand.py`） |
-| `cpp/demo_rem_md_dump` | **C++** REM `Md` L5 → `TickDumper`（同 `rem.py` / `rem_md_depth.py`；`PLOUTUS_BUILD_REM=ON`） |
+| `cpp/demo_rem_md_dump` | **C++** REM `Md` L5 → `TickDumper`（同 `rem.py`；`PLOUTUS_BUILD_REM=ON`） |
 | `cpp/demo_rem_td_query` | **C++** REM `Td` Pos·Instr·Comm 查询（同 `query_*.py` + `mkt.Td.REM`；`PLOUTUS_BUILD_REM=ON`） |
 | `cpp/demo_oes_md_dump` | **C++** OES L2 → `TickDumper`（同 `oes.py`；`PLOUTUS_BUILD_OES=ON`） |
 | `cpp/demo_dfitc_md_dump` | **C++** DFITC XSPEED → `TickDumper`（同 `dfitc.py`；`PLOUTUS_BUILD_DFITC=ON`） |
 | `cpp/demo_md_l2_dump` | **C++** 统一 L2/深度落盘（同 `md_l2_template.py` / `sipui.py` 等） |
-| `trade_server.py` | `TdRander` + `MdReplayer` + `Ts`/`Ss` + `Strategy`（`regression.smoke`，默认 `20161111.new`） |
-| `trade_server_v2.py` | 同上，`strat.start()` 已打开 |
-| `trade_server_test.py` | 回放 + `rb.1` 策略，加载 `signals.conf` / `symbol_list.conf` / `strategy_info.conf` |
-| `test_trade_server_replay.py` | 回放 + `Strategy` 骨架，逻辑多注释 |
-| `test_script.py` | 回放 + `rb.test` 策略并 `sim_md.run()` |
+| `trade_server.py` | `TdRander` + `MdReplayer` + `Ts`/`Ss` + `Strategy`：`start()` 后回放默认 `20161111.new` |
 | `query_contract.py` | CTP `QueryDumper` 按 `instrs.txt` 批量 `query_commission` dump |
 | `query_position_real.py` | CTP 持仓查询 dump（`QueryDumper.query_position()`） |
 | `get_position_config.py` | 合约+持仓查询并生成「昨仓」配置 JSON |
@@ -204,7 +197,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/print_market_update_fact
 bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py
 ```
 
-理解 `mkt.TdRander` → `mkt.Ts` / `mkt.Ss` → `prc.Strategy` 的组装即可；完整 regression 需对齐当前 `Strategy(strategy_name, tradingday, ts, ss)` API 并提供 `ploutus.json` 等配置（见 [LEARNING.md](../../docs/LEARNING.md) Phase 4）。
+`TdRander` → `mkt.Ts` / `mkt.Ss` → `prc.Strategy(name, tradingday, ts, ss)` → `strat.start()` → `md.run()`。四类 conf 见 [CONFIG.md](../../docs/CONFIG.md)；完整因子回测见 [BACKTEST.md](../../docs/BACKTEST.md) 路径 A（`run_factor_replay.py`）。
 
 ### RabbitMQ（AMQP）
 
@@ -235,14 +228,15 @@ bash scripts/run-ploutus.sh python2 src/examples/python/zmqmd.py    # 终端 2 �
 
 ### 柜台实盘（自备账号与 SDK）
 
+`test_ctp.py` 用 `prc.PricerX.place_order` 直连 CTP Td。参数约定（**`volume` 正买负卖**、开平、`local_id` vs `logical_id`、CTP 字段对应）见 **[PROTOBUF.md § Python PricerX.place_order](../../docs/PROTOBUF.md#python-pricerxplace_order直连-td)**。
+
 ```bash
 # CTP 下单/回报
 bash scripts/run-ploutus.sh python2 src/examples/python/test_ctp.py
 
 # 仅行情落盘
 bash scripts/run-ploutus.sh python2 src/examples/python/xtp.py    # 改 ip/user/password
-bash scripts/run-ploutus.sh python2 src/examples/python/rem.py
-bash scripts/run-ploutus.sh python2 src/examples/python/rem_md_depth.py   # REM L5 深度（Md 订阅）
+bash scripts/run-ploutus.sh python2 src/examples/python/rem.py    # REM L5 深度（Md 订阅）
 bash scripts/run-ploutus.sh python2 src/examples/python/ustp.py
 export PLOUTUS_OES_MD_IP=tcp://host:port PLOUTUS_OES_MD_USER=... PLOUTUS_OES_MD_PASSWORD=...
 bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
@@ -256,8 +250,8 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 |------------------|------------|-------------------|
 | `src/adapters/ctp` | CTP 柜台 | **已覆盖**（`test_ctp.py`，AMQP/ZMQ 上游，查询脚本） |
 | `src/adapters/xtp` | XTP | **已覆盖**（`xtp.py`, `xtp_trade.py`） |
-| `src/adapters/rem` | REM | **已覆盖**（`rem.py`, `rem_md_depth.py`, `rem_trade.py`；C++：`demo_rem_md_dump`, `demo_rem_td_query`） |
-| `src/adapters/ustp` | USTP | **已覆盖**（`ustp.py`, `ustp_trade.py`, `console.py`, `cancel_order.py`） |
+| `src/adapters/rem` | REM | **已覆盖**（`rem.py`, `rem_trade.py`；C++：`demo_rem_md_dump`, `demo_rem_td_query`） |
+| `src/adapters/ustp` | USTP | **已覆盖**（`ustp.py`, `ustp_trade.py`, `cancel_order.py`） |
 | `src/adapters/oes` | OES 证券 | **已覆盖**（`oes.py`；C++：`demo_oes_md_dump`） |
 | `src/adapters/dfitc` | DFITC 飞马 | **已覆盖**（`dfitc.py`；C++：`demo_dfitc_md_dump`；L2：`demo_md_l2_dump`） |
 | `src/adapters/dcel2`, `gxl2p`, `gxmd`, `oescap`, `remd`, `sipui`, `ustpl2` | 各 L2/深度柜台 | **已覆盖**（各 `*.py` + `demo_md_l2_dump`；矩阵见 [ADAPTERS.md](../../docs/ADAPTERS.md)） |
@@ -266,9 +260,9 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 | `src/core/exchange` | 交易所接入层（含回放） | **已覆盖**（`MdReplayer`） |
 | `src/core/db/filesys` | 文件 journal 落盘 | **已覆盖**（广泛） |
 | `src/core/pricer` | 策略与 Research 工具层 | **部分**（`TickDumper`/`QueryDumper`/`CondTrader`/`PricerX`/`Tcon`；Signal/Model 见 `dump_market_update.py`、`demo_model_dumper`；无 Delay/PlaceOrder 示例） |
-| `src/core/pricer/strategy` | 策略执行（regression） | **部分**（`trade_server*.py`、`run_factor_replay.py`；C++：`demo_regression_construct`、`demo_pricer_order_handler`、`demo_strategy_dry_run`；细节见 [strategy/README.md](../core/pricer/strategy/README.md)） |
+| `src/core/pricer/strategy` | 策略执行（regression） | **部分**（`trade_server.py`、`run_factor_replay.py`；C++：`demo_regression_construct`、`demo_pricer_order_handler`、`demo_strategy_dry_run`；细节见 [strategy/README.md](../core/pricer/strategy/README.md)） |
 | `src/core/fix` | FIX 消息类型（WIP） | **未覆盖**（`broker_t` 未编入默认构建） |
-| `src/core/trade` | 交易服务 (Ts) | **部分**（`trade_server*.py` + `prc.Strategy`） |
+| `src/core/trade` | 交易服务 (Ts) | **部分**（`trade_server.py` + `prc.Strategy`） |
 | `src/core/signal` | 信号服务 (Ss) | **已覆盖**（`list_signals_conf.py`、`dump_market_update.py`、`print_market_update_factors.py`；C++ `demo_signal_*`、`demo_bar_factor`、`demo_list_signals_conf`；架构见 [signal/README.md](../core/signal/README.md)） |
 | `src/core/bridge` | 回测桥接层 | **部分**（`run_factor_backtest.py` + `backtest.RegressionFast`；C++ 见 `demo_*` 与 [BACKTEST.md](../../docs/BACKTEST.md)） |
 | `src/python/scripts/strategy/` | 纯 Python 策略子包 | **无** |
@@ -289,14 +283,14 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 | 其他适配器（DFITC / SIPUI / GXMD 等） | 已覆盖 | 各 `*.py` + [`md_l2_template.py`](python/md_l2_template.py) + C++ `demo_md_l2_dump` |
 | 回放 `MdReplayer`（exchange） | 已覆盖 | `replay.py` |
 | 仿真 `SimMd` / `SimTd` | 未覆盖 | 见 `simulator.py` |
-| 模拟成交 `TdRander` | 已覆盖 | `td_rand.py`, `trade_server*.py` |
+| 模拟成交 `TdRander` | 已覆盖 | `td_rand.py`, `trade_server.py` |
 | Tick 落盘 `TickDumper`（prc） | 已覆盖 | `replay.py`, 各柜台脚本 |
 | 查询落盘 `QueryDumper`（prc） | 已覆盖 | `query_contract.py`, `query_position_real.py`, `get_position_config.py` |
 | 条件单 `CondTrader`（prc） | 已覆盖 | `xtp_trade.py`, `ustp_trade.py` |
-| 回调 `PricerX` / 控制台 `Tcon`（prc） | 已覆盖 | `test_pricerx.py`, `test_ctp.py`, `console.py` |
-| C++ 策略 `Strategy` + regression | 部分 | `trade_server*.py`；完整实盘需自备 conf |
+| 回调 `PricerX` / 控制台 `Tcon`（prc） | 已覆盖 | `test_pricerx.py`, `test_ctp.py`, `cancel_order.py` |
+| C++ 策略 `Strategy` + regression | 部分 | `trade_server.py`；完整实盘需自备 conf |
 | 信号/模型落盘（prc） | 已覆盖 | `dump_market_update.py`（`SignalDumper`）；C++ `demo_model_dumper`（`model_dumper_t`） |
-| 交易服务 Ts / 信号服务 Ss（mkt） | 部分 | `trade_server*.py`、`run_factor_replay.py`；独立 Ss 见 `demo_signal_*`、`dump_market_update.py` |
+| 交易服务 Ts / 信号服务 Ss（mkt） | 部分 | `trade_server.py`、`run_factor_replay.py`；独立 Ss 见 `demo_signal_*`、`dump_market_update.py` |
 | RabbitMQ / ZeroMQ 行情中继 | 已覆盖 | `amq*`, `zmq*` |
 | 文件库 `FileSysDb`（db） | 已覆盖 | 多数落盘脚本 |
 | 回测桥 bridge / `DataAnalyzer` | 部分 | `run_factor_backtest.py`（`RegressionFast`）；无 `DataAnalyzer` 专用脚本 |
@@ -314,7 +308,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 | `src/middleware/` | **~100%**（amqp + zmq 均有 server/client） |
 | 行情链路（回放 + 中间件 + 已列适配器） | **~55%** |
 | 交易服务 Ts + 策略层 prc 公开 API | **~50%**（缺 Signal/Model/Delay/PlaceOrder 与 SimMd） |
-| Ts + Ss + regression 端到端 | **~45%**（`run_factor_replay.py` + trade_server 系列 + conf） |
+| Ts + Ss + regression 端到端 | **~45%**（`run_factor_replay.py` + `trade_server.py` + conf） |
 | `src/python/scripts/` 运维与策略子包 | **~15%** |
 | `src/core/bridge` 回测 | **~25%**（路径 B + `RegressionFast`；无 `DataAnalyzer` 示例） |
 | **整体（对全仓库可演示能力）** | **约 40–45%** |
@@ -380,4 +374,4 @@ examples 的价值在于 **联调路径与最小可运行片段**；深度行为
 | 行情经 RabbitMQ 转发 | `amqsvr.py` + `amqmd.py` |
 | 行情经 ZMQ 转发 | `zmqsvr.py` + `zmqmd.py` |
 | 生成/检查录播文件 | `generate_replay_sample.py`, `verify_replay_sample.py` |
-| 理解 Trade Server 组装 | `trade_server.py`（再对照当前 `prc.Strategy` API） |
+| 理解 Trade Server 组装 | `trade_server.py`（`start` + `md.run`） |

@@ -47,24 +47,20 @@ class map_reducer_t::impl_t
             std::unique_lock<std::recursive_mutex> lock(mutex_);
             switch (msg.type)
             {
+                case msg_t::AKU_MKT:
+                    break;
+
                 case msg_t::PUB_MKT:
-                {
                     handle_data(*reinterpret_cast<const market_data_t*>(msg.buf));
-                }
-                return;
+                    break;
 
                 case msg_t::ACK_MKT:
-                {
                     handle_result(*reinterpret_cast<const subscription_result_t*>(msg.buf));
-                }
-                return;
-
-                case msg_t::AKU_MKT:
-                    return;
+                    break;
 
                 default:
                     PLOUTUS_LOGW("recv unexpected type msg {}", _LOG);
-                    return;
+                    break;
             }
         }
 
@@ -124,19 +120,13 @@ class map_reducer_t::impl_t
 
         bool empty()
         {
-            //return (state_ != kNoAck) && rcvs_.empty();
             std::unique_lock<std::recursive_mutex> lock(mutex_);
             return rcvs_.empty();
         }
 
     private:
-        virtual void more_rcv()
-        {
-        }
-
-        virtual void less_rcv()
-        {
-        }
+        virtual void more_rcv() { }
+        virtual void less_rcv() { }
 
         void handle_result(const subscription_result_t& result)
         {
@@ -246,7 +236,6 @@ class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thre
             {
                 _thread_pool_t::spawn();
             }
-
             promises_.push_back(std::shared_ptr<std::promise<void>>(new std::promise<void>));
         }
 

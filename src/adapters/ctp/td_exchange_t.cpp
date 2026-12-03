@@ -595,21 +595,17 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             // PLACE 仅 OnRspOrderInsert。成功 Rsp 在 SimNow 常缺席。
             // true → handle 推 ORD_STS（ErrorID!=0 时 base 已设 REJECT）；false → 不推。
             // 真正 ACCEPT 只来自 ORDER + 非空 OrderSysID，避免成功 PLACE 再推一次空 exchange_id。
-            PLOUTUS_LOGD("Receive place_order response: CThostFtdcRspInfoField({} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}" 
-                "{} {} {}) & CThostFtdcRspInfoField(ErrorID={}).",
-                order.BrokerID, order.InvestorID, order.InstrumentID, order.OrderRef, order.UserID, order.OrderPriceType, order.Direction, 
-                order.CombOffsetFlag[0], order.CombHedgeFlag[0], order.LimitPrice, order.VolumeTotalOriginal, order.TimeCondition, 
-                order.GTDDate, order.VolumeCondition, order.MinVolume, order.ContingentCondition, order.StopPrice, order.ForceCloseReason, 
-                order.IsAutoSuspend, order.BusinessUnit, order.RequestID, order.UserForceClose, order.IsSwapOrder, resp.ErrorID);
+            PLOUTUS_LOGD("Receive place order response, broker_id:{} investor_id:{} contract:{} order_ref:{} user_id:{}  error_id:{}", 
+                order.BrokerID, order.InvestorID, order.InstrumentID, order.OrderRef, order.UserID, resp.ErrorID);
             return resp.ErrorID != 0;  // 拒单推 REJECT；成功静默
         }
 
         virtual bool do_td2proto_result(const CThostFtdcTradeField& trade, order_result_t& result) override final
         {
-            PLOUTUS_LOGD("Receive trade_result response: CThostFtdcTradeField({} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}) ",
-                trade.ExchangeID, trade.TradeID, trade.Direction, trade.OrderSysID, trade.ParticipantID, trade.ClientID, trade.TradingRole,
-                trade.ExchangeInstID, trade.OffsetFlag, trade.HedgeFlag, trade.Price, trade.Volume, trade.TradeDate, trade.TradeTime, trade.TradeType,
-                trade.PriceSource, trade.TraderID, trade.OrderLocalID, trade.ClearingPartID, trade.BusinessUnit, trade.SequenceNo, trade.TradeSource);
+            PLOUTUS_LOGD("Receive trade result response, ExchangeID:{} TradeID:{} Direction:{} " 
+                "OrderSysID:{} ExchangeInstID:{} Price:{} Volume:{} TradeTime:{}:{} OrderLocalID:{} SequenceNo:{} ",
+                trade.ExchangeID, trade.TradeID, trade.Direction, trade.OrderSysID, trade.ExchangeInstID, 
+                trade.Price, trade.Volume, trade.TradeDate, trade.TradeTime, trade.OrderLocalID, trade.SequenceNo);
 
             int64_t current = trade.Direction == THOST_FTDC_D_Buy ? trade.Volume : -trade.Volume;
             result.set_volume(current);
@@ -641,8 +637,10 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual void get_result_from_td(const CThostFtdcOrderField& order, order_result_t& result) override final
         {
-            PLOUTUS_LOGD("CThostFtdcOrderField:Contract {} OrderSysId {} OrderStatus {} OrderSubmitStatus {} VolumeTotalOriginal {} VolumeTraded {} VolumeTotal {} OrderRef {} ExchangeID {}",
-                              order.InstrumentID,order.OrderSysID, order.OrderStatus, order.OrderSubmitStatus, order.VolumeTotalOriginal , order.VolumeTraded, order.VolumeTotal, order.OrderRef, order.ExchangeID);
+            PLOUTUS_LOGD("CThostFtdcOrderField:Contract:{} OrderSysId:{} OrderStatus:{} "
+                "OrderSubmitStatus:{} VolumeTotalOriginal:{} VolumeTraded:{} VolumeTotal:{} OrderRef:{} ExchangeID:{}",
+                order.InstrumentID,order.OrderSysID, order.OrderStatus, order.OrderSubmitStatus, 
+                order.VolumeTotalOriginal , order.VolumeTraded, order.VolumeTotal, order.OrderRef, order.ExchangeID);
         
             result.set_local_id(parse_order_ref_id(order.OrderRef));
             result.set_exchange_id(order.OrderSysID);
@@ -668,8 +666,10 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual bool do_td2proto_result(const CThostFtdcOrderField& order, order_result_t& result) override final
         {
-            PLOUTUS_LOGD("CThostFtdcOrderField:Contract {} OrderSysId {} OrderStatus {} OrderSubmitStatus {} VolumeTotalOriginal {} VolumeTraded {} VolumeTotal {} OrderRef {} ExchangeID {}", 
-                order.InstrumentID,order.OrderSysID, order.OrderStatus, order.OrderSubmitStatus, order.VolumeTotalOriginal , order.VolumeTraded, order.VolumeTotal, order.OrderRef, order.ExchangeID);
+            PLOUTUS_LOGD("CThostFtdcOrderField, Contract:{} OrderSysId:{} OrderStatus:{} "
+                "OrderSubmitStatus:{} VolumeTotalOriginal:{} VolumeTraded:{} VolumeTotal:{} OrderRef:{} ExchangeID:{}", 
+                order.InstrumentID,order.OrderSysID, order.OrderStatus, order.OrderSubmitStatus, 
+                order.VolumeTotalOriginal, order.VolumeTraded, order.VolumeTotal, order.OrderRef, order.ExchangeID);
         
             if (order.OrderSubmitStatus == THOST_FTDC_OSS_InsertSubmitted)
             {
@@ -732,8 +732,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 {
                     // P0：不在队列的部成。remain 不得写成成交量；撤余收口 done。
                     // VolumeTotal 为未排队余量；柜台给 0 时回退 orig-traded。
-                    const int cancel_abs = (order.VolumeTotal != 0)
-                        ? order.VolumeTotal
+                    const int cancel_abs = (order.VolumeTotal != 0) ? order.VolumeTotal
                         : (order.VolumeTotalOriginal - order.VolumeTraded);
                     result.set_filled_volume(sign * order.VolumeTraded);
                     result.set_cancel(sign * cancel_abs);
@@ -786,8 +785,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 strcpy_s(req.BrokerID, pRspUserLogin->BrokerID);
                 strcpy_s(req.InvestorID, pRspUserLogin->UserID);
                 phost_->ReqSettlementInfoConfirm(&req, nRequestID);
-                id_ = atoi(pRspUserLogin->MaxOrderRef);
-                PLOUTUS_LOGD("OnRspUserLogin MaxOrderRef: {}", id_);
+                id_ = std::strtoull(pRspUserLogin->MaxOrderRef, nullptr, 10) + 1;
+                PLOUTUS_LOGI("OnRspUserLogin MaxOrderRef: {}", id_);
             }
 
             _imp_t::OnRspUserLogin(pRspUserLogin, pRspInfo, nRequestID, bIsLast);
@@ -799,8 +798,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         std::string broker_;
         std::string authcode_;
         std::atomic<uint64_t> id_;
-        std::unordered_map<int, std::string> id_jys;
-        std::unordered_map<int, std::string> id_orderSysId;
+        std::unordered_map<uint64_t, std::string> id_jys;
+        std::unordered_map<uint64_t, std::string> id_orderSysId;
 
         std::map<int, std::shared_ptr<query_depth_result>> pending_depth_;
         std::map<int, std::shared_ptr<query_position_t>> pending_position_;

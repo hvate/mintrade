@@ -142,7 +142,8 @@ conf.add("strategy", ploutus_env.config_path("strategy.conf"))
 ts = mkt.Ts(td)
 ss = mkt.Ss(md)
 strat = prc.Strategy(STRATEGY_NAME, TRADING_DAY, ts, ss)
-strat.start()   # 可选：开始交易
+strat.start()
+md.run()
 strat.stop()
 strat.show_pnl()
 strat.set_max_loss(3000.0)
@@ -335,5 +336,5 @@ Pricer 层总览与其它工具类 demo → [pricer/README.md](../README.md) §7
 | [signal/algorithm/README.md](../signal/algorithm/README.md) | 因子 `var` 算法与 `signals.conf` 字段 |
 | [BACKTEST.md](../../../../docs/BACKTEST.md) | 录播、bridge 回测、`market_update` |
 | [NAMING.md](../../../../docs/NAMING.md) | `*_t` / `*_i` 命名与 include 规范 |
-| [src/examples/python/trade_server.py](../../examples/python/trade_server.py) | `prc.Strategy` 最小示例 |
+| [src/examples/python/trade_server.py](../../examples/python/trade_server.py) | `prc.Strategy` 最小可跑示例（`start` + `md.run`） |
 | [src/python/scripts/prc.py](../../../python/scripts/prc.py) | Python API 列表 |
