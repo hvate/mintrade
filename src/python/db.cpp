@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * db.cpp — 文件数据库（db_t）工厂 C ABI。
  */
-
 #include "export.h"
 #include "ploutus/protobuf/db_t.h"
 

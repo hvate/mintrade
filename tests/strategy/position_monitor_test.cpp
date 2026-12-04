@@ -83,4 +83,15 @@ TEST_CASE("strategy position_monitor test", "[strat_position]")
     {
 
     }
+
+    SECTION("safe adoption only when empty")
+    {
+        position_monitor_t pm("c", "fixed", 0.02, 2, 3);
+        REQUIRE(pm.adopt_position(10, 20.0));
+        REQUIRE(pm.get_position().current_position == 10);
+        REQUIRE(pm.get_position().theo_position == 10);
+        REQUIRE(pm.get_position().avg_filled_price == 20.0);
+        REQUIRE_FALSE(pm.adopt_position(5, 21.0));
+        REQUIRE(pm.get_position().current_position == 10);
+    }
 }

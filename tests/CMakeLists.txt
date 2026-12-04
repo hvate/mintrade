@@ -6,7 +6,6 @@ set(_ut_srcs
     time/utils_test.cpp
     core/lf_test.cpp
     core/closure_test.cpp
-    core/self_check_test.cpp
     core/logger_test.cpp
     conf/conf_test.cpp
     trade/td_fake.cpp
@@ -14,13 +13,11 @@ set(_ut_srcs
     trade/td_test.cpp
     md/md_test.cpp
     md/md_replayer_test.cpp
-    trade/position_manager_test.cpp
     trade/self_trader_test.cpp
     trade/trade_server_test.cpp
     trade/td_console_test.cpp
     trade/td_pats_test.cpp
     trade/td_rander_test.cpp
-    trade/order_handler_chain_test.cpp
     signal/ss_test.cpp
     utils/strategy_parser_test.cpp
     utils/symbol_parser_test.cpp

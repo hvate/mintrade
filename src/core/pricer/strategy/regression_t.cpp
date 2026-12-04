@@ -16,7 +16,6 @@
 #include "signal_logic.h"
 #include "regression_t.h"
 #include "protobuf/subscription_t.pb.h"
-#include "ploutus/trade/trade_server_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
 
@@ -26,8 +25,7 @@ using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
 using ploutus::signal::signal_t;
 using ploutus::time::nano_to_string;
-using ploutus::signal::market_data_t;
-using ploutus::trade::trade_server_t;
+using ploutus::types::market_data_t;
 using ploutus::protobuf::order_result_t;
 
 /** 私有构造：创建 order_handler_；init/setup_order_chain 由 new_strategy 调用。 */
@@ -123,16 +121,11 @@ void regression_t::setup_order_chain()
     }
 }
 
-/** 工厂：init → setup_order_chain；若 trade_server 为 trade_server_t 则 register_strategy。 */
+/** 工厂：init → setup_order_chain。ORD 回报路由由每次 send 传入的 receptor 决定。 */
 std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
 {
     auto strategy = std::shared_ptr<regression_t>(new regression_t(strategy_name, trade_server, signal_server));
     strategy->init(strategy_name, tradingday);
-    if (auto ts = std::dynamic_pointer_cast<trade_server_t>(trade_server))
-    {
-        ts->register_strategy(strategy_name, strategy->order_handler_);
-        PLOUTUS_LOGI("[regression] new_strategy registered with trade_server name={}", strategy_name);
-    }
 
     PLOUTUS_LOGI("[regression] new_strategy name={} tradingday={}", strategy_name, tradingday);
     return strategy;

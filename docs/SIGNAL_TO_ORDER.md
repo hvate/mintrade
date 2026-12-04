@@ -208,16 +208,17 @@ tgt_px = signal_value × ticksize + signal.mid_px
 
 **NEXT_TICK_MR 不做拆单**，每个 tick 最多一笔、一次到位。
 
-### 3.2 风控层：`risk.conf`（position_manager_t）
+### 3.2 风控层：`risk.conf`（`order_ledger_t` + `rule_chain_t`）
 
-即使策略想下单，`trade_server_t` 还会过一层风控（[`position_manager_t.cpp`](../src/core/trade/position_manager_t.cpp)）：
+即使策略想下单，`trade_server_t` 还会过一层规则链（[`order_rules_t.cpp`](../src/core/trade/order_rules_t.cpp)，配置快照来自 [`order_ledger_t.cpp`](../src/core/trade/order_ledger_t.cpp)）：
 
-- **`max_size`**：单边最大持仓（如 rb 最多 22 手）
-- **`max_net_size`**：净持仓绝对值上限
-- **`total_margin`**：保证金是否够用
-- 还会自动判断 **开仓 / 平今 / 平昨**
+- **`price_limit_rule_t`**：`max_price` / `min_price` 涨跌停校验
+- **`max_size_rule_t`**：`max_size` 单边持仓（如 rb 最多 22 手）与 `max_net_size` 净持仓上限
+- **`direction_rule_t`**：开仓 / 平今 / 平昨方向校验
+- **`margin_rule_t`**：`total_margin` / `margin` 保证金是否够用
+- **`self_trade_rule_t`**：按合约做自成交检查
 
-`pre_place_order` 任一检查失败 → 拒单（测试里 `init_conf_zero_risk` 把 max_size 设为 0，策略有信号也发不出去）。Trade Server 行为见 [TRADE_SERVER.md](TRADE_SERVER.md)。
+任一规则失败 → `REJECT` + `done`（测试里 `init_conf_zero_risk` 把 max_size 设为 0，策略有信号也发不出去）。Ts 准入是单次加锁的原子边界：`view() → rules_.check() → place() → router_->add()`。Trade Server 行为见 [TRADE_SERVER.md](TRADE_SERVER.md)。
 
 ### 3.3 策略内持仓跟踪：position_monitor_t
 
@@ -226,8 +227,11 @@ tgt_px = signal_value × ticksize + signal.mid_px
 - `current_position`：已成交持仓
 - `theo_position`：已发单未成交的「预期持仓」
 
-发单前 `on_order_placed` 先加上预期量；成交/撤单后 `on_trade_done` 修正。  
+发单前 `on_order_placed` 先加上预期量；成交/撤单后 `on_trade_done` 修正。
+
 `prepare_take_order` 用 `current_position + theo_position` 判断是否还能开仓。
+
+**策略账是本地权威**：只按 `PLC_ORD` / `ORD_STS` 增量维护，不再回头向 Ts 查询仓位。
 
 ---
 
@@ -239,16 +243,18 @@ flowchart TB
     OH1["order_handler_t\nsmart_limit / gfd_limit / ..."]
     OH2["order_handler_t::place_limit_order\nmsg PLC_ORD"]
     Ts["trade_server_t::send"]
-    Chain["strategy_manager → position_manager\n→ self_trade_checker → order_manager"]
+    Chain["rule_chain_t\nprice_limit → max_size → direction\n→ margin → self_trade"]
+    Ledger["order_ledger_t + order_router_t"]
     Td["td 交易所接口"]
     Rpt["ORD_STS 回报"]
     Result["regression_t::take_result_logic"]
 
-    Reg --> OH1 --> OH2 --> Ts --> Chain --> Td
+    Reg --> OH1 --> OH2 --> Ts
+    Ts --> Chain --> Ledger --> Td
     Td --> Rpt --> Result
 ```
 
-`order_manager_t`（[`order_manager_t.cpp`](../src/core/trade/order_manager_t.cpp)）主要维护每笔单的成交/剩余/撤单状态，**不做拆单**。
+`order_ledger_t`（[`order_ledger_t.cpp`](../src/core/trade/order_ledger_t.cpp)）是 Ts 唯一权威账本，维护在途量、合约持仓与策略持仓；`order_router_t` 维护 `local_id → 回报 receptor` 映射并在 `done()` 后清理。两者都**不做拆单**。
 
 ---
 
@@ -299,7 +305,7 @@ volume = 1 - 0 = 1 手
 发 PLC_ORD：买入 1 手 @ 3200，GFD 挂单
 ```
 
-若 `risk.conf` 里 `max_size=0`（零风控测试），`position_manager_t` 会在 `trade_server` 层直接拒单，策略侧不会收到成交。
+若 `risk.conf` 里 `max_size=0`（零风控测试），`max_size_rule_t` 会在 Ts 层直接拒单，策略侧不会收到成交。
 
 ---
 
@@ -308,7 +314,7 @@ volume = 1 - 0 = 1 手
 - **因子 → 指令**：加权求和得 `signal_value` → 换算成预测价 `tgt_px` → 和 `take`/`low_take` 阈值比 → 决定买/卖/平及手数。  
 - **价格**：由 `exec_mode` 从 bid/ask/tick 推导，**不是**直接用 `tgt_px`。  
 - **手数**：策略 `size` 定目标仓位；`risk.conf` 的 `max_size` 等做硬限制；NEXT_TICK_MR 不拆单。  
-- **发单**：`order_handler_t` 发 `PLC_ORD` → `trade_server_t` 风控链 → 交易所。
+- **发单**：`order_handler_t` 发 `PLC_ORD` → `trade_server_t` 规则链 + 账本 → 交易所。
 
 ---
 

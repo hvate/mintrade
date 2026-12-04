@@ -68,7 +68,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | *(根)* | `config_fake.h`、`fakeit.hpp` | 内存注入 `conf_t`；FakeIt（GCC/Clang） |
 | `time/` | `time_test.cpp`、`clock_range_test.cpp` | 交易日历、`clock_range_t` |
 | `core/` | `closure_test.cpp`、`lf_test.cpp`、`self_check_test.cpp`、`logger_test.cpp` | 闭包、无锁队列、自成交检查、`logger_t` 文件 sink |
-| `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`position_manager_test.cpp`、`self_trader_test.cpp`、`td_fake.*` | TD 抽象、`trade_server_t`、持仓、自成交 |
+| `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`self_trader_test.cpp`、`td_pats_test.cpp`、`td_console_test.cpp`、`td_fake.*` | TD 抽象、`trade_server_t`、自成交、PATS/控制台 |
 | `md/` | `md_test.cpp`、`md_replayer_test.cpp`、`md_fake.*` | 行情适配、录播回放与 fake |
 | `signal/` | `ss_test.cpp`、`bv_test.cpp` | Signal Server、BV 因子 |
 | `strategy/` | `order_handler_test.cpp`、`losswin_handler_test.cpp`、`position_monitor_test.cpp`、`regression_smoke_test.cpp`、`delay_test_smoke_test.cpp`、`regression_fixture.h`、`td_fake.*` | 策略执行层、`regression_t` / `delay_test_t` 冒烟 |
@@ -92,11 +92,11 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[bridge]` `[regression]` | `bridge/bridge_regression_smoke_test.cpp`、`bridge/bridge_regression_feed_test.cpp` | 回测 bridge 包装（smoke + feed） |
 | `[bridge]` `[regressionv3]` | `bridge/bridge_regressionv3_smoke_test.cpp` | 外接 Ss + `td_sim` |
 | `[bridge]` `[aggregate]` | `bridge/bridge_t_aggregate_test.cpp` | `bridge_t` 多策略 PnL/lastupdate 聚合 |
-| `[trade_server]` | `trade/trade_server_test.cpp` | `trade_server_t`（**23** 例） |
-| `[position_manager]` | `trade/position_manager_test.cpp` | `position_manager_t` 直连：max_size、限价、保证金、`on_result` 账本、内层失败回滚（**7** 例） |
-| `[order_handler_chain]` | `trade/order_handler_chain_test.cpp` | 装饰器链：拒单回滚、限价、`update_price_limits`、GFD/IOC 自成交（**10** 例） |
-| `[strategy_manager]` | `trade/order_handler_chain_test.cpp` | IOC PARTIAL/done 回报转发（**2** 例） |
+| `[trade_server]` | `trade/trade_server_test.cpp` | `trade_server_t`：id 映射、规则链、账本、按单路由、配置重载 |
+| `[self_trade]` `[margin]` | `trade/trade_server_test.cpp` | Ts 按合约自成交、在途/持仓保证金 |
 | `[selftrade]` | `trade/self_trader_test.cpp` | `self_trader_t` 本地/Ts 边界 |
+| `[strat_position]` | `strategy/position_monitor_test.cpp` | 策略本地仓位账 / PnL |
+| `[order_handler]` | `strategy/order_handler_test.cpp` | 策略本地仓位账：PLC_ORD 预扣、ORD_STS 增量更新、不回头查询 Ts |
 | `[exchange]` `[md_replayer]` | `md/md_replayer_test.cpp` | 录播 `SUB_MKT` → `ACK_MKT` → `PUB_MKT` 步进（**1** 例） |
 | `[exchange]` `[td_rander]` | `trade/td_rander_test.cpp` | `pass_rate` 边界与固定 seed 可复现（**3** 例） |
 | `[exchange]` `[td_pats]` | `trade/td_pats_test.cpp` | PATS 仿真撮合（**2** 例） |
@@ -207,9 +207,9 @@ cd build-ut/ploutus && ./ut "[delay_test]"
 
 ---
 
-## `trade_server_test.cpp`（23 例）
+## `trade_server_test.cpp`
 
-针对 [`trade_server_t`](../src/core/trade/trade_server_t.cpp)（Python `mkt.Ts`），配合 `config_fake.h`、`trade/td_fake` 与文件内 `recording_td_t`。覆盖 P0/P1 修复（id 映射、撤单拒识、批量子单、conf 持仓/资金、init_query 链、查询槽位、`register_strategy` vs `send` receptor、`EXT_ABT` 透传等）：
+针对 [`trade_server_t`](../src/core/trade/trade_server_t.cpp)（Python `mkt.Ts`），配合 `config_fake.h`、`trade/td_fake` 与文件内 `recording_td_t`。覆盖 id 映射、撤单拒识、批量子单、conf 持仓/资金、init_query 链、查询槽位、按单 receptor 路由、`EXT_ABT` 透传、策略账本地增量更新等：
 
 | 区域 | 验证要点 |
 |------|----------|
@@ -218,15 +218,19 @@ cd build-ut/ploutus && ./ut "[delay_test]"
 | **`EXT_ABT`** | 按 `exchange_id` 原样转发 Td（不查 idmap）；已有映射时 `local_id` 仍为策略侧值；`receptor` 透传 |
 | 查询 | `QUE_ORD` 转发；`init_query` POS→CUSCAP 链；失败 POS/CUSCAP 可重试；`reload_position` 重置槽位 |
 | 持仓 / 资金 | conf 灌仓后 POS_STS 不 double；`total_margin>0` 时 CUSCAP 不覆盖 conf；`total_margin==0` 赋值 |
-| 路由 / 边界 | `register` vs `send` receptor 不一致时回报到 send receptor；无 pending 时 NEW 不映射 |
+| 路由 / 边界 | 每笔 `PLC_ORD` 的 `send` receptor 即回报目标（无策略名表）；无 pending 时 NEW 不映射 |
+| 规则链 / 账本 | 按合约自成交检查、涨跌停与 `max_size` 拒单、在途/持仓保证金、conf 仓位对账与完全平仓/反手记账 |
+| 策略账 | `order_handler_t` 只按 `ORD_STS` 增量更新本地仓位，不回头查询 Ts |
 
-另见 [`order_handler_chain_test.cpp`](trade/order_handler_chain_test.cpp)（**10** 例 `[order_handler_chain]` + **2** 例 `[strategy_manager]` + **1** 例 `[order_manager]`：装饰器回滚、限价、`update_price_limits`、IOC/GFD 自成交、IOC PARTIAL 转发）。
+文件内共 **33** 例：`[trade_server]`×29、`[self_trade]`×3、`[margin]`×4（标签有交叉）。策略侧另见 [`order_handler_test.cpp`](strategy/order_handler_test.cpp)（`[order_handler]`×4）与 [`position_monitor_test.cpp`](strategy/position_monitor_test.cpp)（`[strat_position]`×1）。
 
 ```bash
 cd build-ut/ploutus && ./ut "[trade_server]"
-cd build-ut/ploutus && ./ut "[order_handler_chain]"
-cd build-ut/ploutus && ./ut "[strategy_manager]"
-cd build-ut/ploutus && ./ut "[selftrade]"
+cd build-ut/ploutus && ./ut "[self_trade]"   # Ts 规则链按合约自成交
+cd build-ut/ploutus && ./ut "[selftrade]"   # self_trader_t 本地占位
+cd build-ut/ploutus && ./ut "[margin]"
+cd build-ut/ploutus && ./ut "[order_handler]"
+cd build-ut/ploutus && ./ut "[strat_position]"
 ```
 
 ---
@@ -294,10 +298,11 @@ cd build-ut/ploutus && ./ut "[selftrade]"
 | `./ut "[exchange]"` | **10** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **20** |
 | `./ut "[bridge]"` | **14** |
-| `./ut "[trade_server]"` | **23** |
-| `./ut "[position_manager]"` | **7** |
-| `./ut "[order_handler_chain]"` | **10** |
-| `./ut "[strategy_manager]"` | **2** |
+| `./ut "[trade_server]"` | **29**（`trade_server_test.cpp` 共 33 例） |
+| `./ut "[self_trade]"` | **3** |
+| `./ut "[margin]"` | **4** |
+| `./ut "[order_handler]"` | **4** |
+| `./ut "[strat_position]"` | **1** |
 | 其中策略 `[regression]` 仅 | **11** |
 | 其中 bridge `[regression]` 仅 | **9** |
 

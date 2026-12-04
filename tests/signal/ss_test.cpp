@@ -7,7 +7,7 @@
 #include "time/calendar_time_t.h"
 #include "signal/signal_server_t.h"
 #include "signal/signal_t.h"
-#include "signal/market_data_t.h"
+#include "types/market_data_t.h"
 #include <thread>
 
 #include <catch.hpp>
@@ -20,7 +20,7 @@ using fake::config_t;
 
 using ploutus::signal::signal_server_t;
 using ss_t = ploutus::signal::signal_t;
-using md_t = ploutus::signal::market_data_t;
+using md_t = ploutus::types::market_data_t;
 
 namespace
 {

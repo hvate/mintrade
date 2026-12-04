@@ -14,7 +14,7 @@
 #include <ploutus/time/utils.h>
 #include <ploutus/interface/sender_i.h>
 #include <ploutus/interface/receptor_i.h>
-#include <ploutus/signal/market_data_t.h>
+#include "types/market_data_t.h"
 #include <ploutus/pricer/strategy/utils.h>
 #include <ploutus/utils/signal_parser_t.h>
 #include <ploutus/utils/symbol_parser_t.h>
@@ -51,7 +51,7 @@ using ploutus::utils::signal_parser_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::signal::signal_server_t;
 
-using signal_md_t = ploutus::signal::market_data_t;
+using signal_md_t = ploutus::types::market_data_t;
 using pb_market_data_t = ploutus::protobuf::market_data_t;
 
 namespace

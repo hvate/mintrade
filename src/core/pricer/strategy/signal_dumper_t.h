@@ -16,7 +16,7 @@
 #include "ploutus/time/clock_range_t.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/protobuf/storage_t.h"
-#include "ploutus/signal/market_data_t.h"
+#include "types/market_data_t.h"
 
 #include <map>
 #include <memory>
@@ -54,7 +54,7 @@ namespace ploutus
                     std::map<std::string, uint64_t> contract2lastupdate_;              // 合约 → 末次 exchange 时间（纳秒）
                     std::shared_ptr<ploutus::protobuf::storage_t> storage_;            // 落盘输出；tick 级因子/行情
                     std::map<std::string, ploutus::signal::signal_t*> signals_;        // 因子名 → ACK 绑定的 signal 指针
-                    std::map<std::string, ploutus::signal::market_data_t*> mds_;       // 合约 → ACK 绑定的行情指针
+                    std::map<std::string, ploutus::types::market_data_t*> mds_;       // 合约 → ACK 绑定的行情指针
                     std::map<std::string, std::vector<std::string>> contract2signals_; // 合约 → 订阅因子名列表
             };
         }

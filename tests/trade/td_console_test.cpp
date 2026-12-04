@@ -1,28 +1,27 @@
 /*
- * Unit tests for ploutus::exchange::td_console_t.
+ * Unit tests for ploutus::console::td_console_t.
  */
 
-#include "config_fake.h"
 #include "md/md_fake.h"
+#include "config_fake.h"
 
-#include <ploutus/exchange/td_console_t.h>
-#include <ploutus/signal/market_data_t.h>
-#include <ploutus/signal/signal_server_t.h>
 #include <protobuf/order_t.pb.h>
 #include <protobuf/subscription_t.pb.h>
+#include "types/market_data_t.h"
+#include "console/td_console_t.h"
+#include <ploutus/signal/signal_server_t.h>
 
-#include <catch.hpp>
-#include <algorithm>
 #include <memory>
 #include <vector>
+#include <catch.hpp>
+#include <algorithm>
 
+using fake::config_t;
 using namespace ploutus;
-using namespace ploutus::exchange;
-using namespace ploutus::protobuf;
 using namespace ploutus::i;
 using namespace ploutus::signal;
-using namespace std;
-using fake::config_t;
+using namespace ploutus::exchange;
+using namespace ploutus::protobuf;
 
 namespace
 {
@@ -160,13 +159,13 @@ TEST_CASE("td_console PUB_MKT change uses cached ACK after buf invalidated", "[e
     auto console = td_console_t::new_console(ss, td);
     console->change_position("rb1705", 1, "rb1710", -1);
     {
-        ploutus::signal::market_data_t ack_left;
+        ploutus::types::market_data_t ack_left;
         ack_left.contract = "rb1705";
         ack_left.is_accept = true;
         ack_left.max_price = 3100.0;
         ack_left.min_price = 2900.0;
         console->recv(msg_t{msg_t::ACK_MKT, &ack_left});
-        ploutus::signal::market_data_t ack_right;
+        ploutus::types::market_data_t ack_right;
         ack_right.contract = "rb1710";
         ack_right.is_accept = true;
         ack_right.max_price = 3200.0;
@@ -186,7 +185,7 @@ TEST_CASE("td_console repeat place_flat_order resets flat state", "[exchange][td
     auto console = td_console_t::new_console(ss, td);
     console->place_flat_order();
     REQUIRE(td->pos_query_count() == 1);
-    ploutus::signal::market_data_t ack;
+    ploutus::types::market_data_t ack;
     ack.contract = "rb1705";
     ack.is_accept = true;
     ack.max_price = 3100.0;

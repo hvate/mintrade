@@ -14,7 +14,7 @@
 #include "order_handler_t.h"
 #include "protobuf/order_t.pb.h"
 #include "ploutus/interface/receptor_i.h"
-#include "ploutus/signal/market_data_t.h"
+#include "types/market_data_t.h"
 
 #include <map>
 #include <set>
@@ -304,7 +304,7 @@ namespace ploutus
 
                     double multiplier_;                                  // 合约乘数；PnL/价位 tick 换算
                     std::string contract_;                               // trade_symbol 合约名
-                    signal::market_data_t* market_data_;                 // ACK_MKT 绑定；flat/market 定价来源
+                    types::market_data_t* market_data_;                 // ACK_MKT 绑定；flat/market 定价来源
                     std::map<uint64_t, order_stat_t> removed_orders_;    // 已终态移除的 bracket 统计缓存
 
                     std::string tag_;                                    // 日志前缀

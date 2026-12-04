@@ -1,8 +1,10 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * order_handler.cpp — order_handler_t / losswin_handler_t 的 C ABI；
+ * 策略账由 position_monitor_t 本地维护，不回头查询 Ts。
  */
-
 #include "export.h"
 #include "ploutus/pricer/strategy/losswin_handler_t.h"
 

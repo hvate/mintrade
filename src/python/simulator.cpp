@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * simulator.cpp — 仿真 Md/Td 与录播回放 C ABI（TdPats / TdMarket / MdReplayer）。
  */
-
 #include "export.h"
 #include "ploutus/exchange/td_pats_t.h"
 #include "ploutus/exchange/td_market_t.h"

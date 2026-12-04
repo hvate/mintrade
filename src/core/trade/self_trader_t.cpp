@@ -37,8 +37,8 @@ std::shared_ptr<self_trader_t> self_trader_t::new_self_trader(const std::string&
 }
 
 self_trader_t::self_trader_t(std::shared_ptr<i::sender_i> ts)
-  : ts_{ts}, market_data_{nullptr}, 
-    sm_{strategy_manager_t::new_strategy_manager(std::shared_ptr<order_handler_i>{})}
+  : ts_{ts}, market_data_{nullptr},
+    router_{std::make_shared<order_router_t>()}
 {
 }
 
@@ -99,7 +99,7 @@ void self_trader_t::send(protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> re
         order_result_op_t order_result;
         order_result.init(place_order, id, now);
         add_record(id, place_order, order_result);
-        sm_->add(id, receptor);
+        router_->add(id, receptor);
         receptor->recv(msg_t{ msg_t::ORD_STS, &order_result });
     }
 }
@@ -108,7 +108,7 @@ void self_trader_t::recv(const protobuf::msg_t& msg)
 {
     if (msg.type == msg_t::ACK_MKT)
     {
-        market_data_ = static_cast<ploutus::signal::market_data_t*>(msg.buf);
+        market_data_ = static_cast<ploutus::types::market_data_t*>(msg.buf);
         return;
     }
     else if (msg.type == msg_t::PUB_MKT)
@@ -211,7 +211,7 @@ void self_trader_t::relay_result(const order_result_t& result)
 
 void self_trader_t::report_result_no_lock(record_t& record)
 {
-    sm_->on_result(record.result);
+    router_->route(record.result);
     if (record.result.done())
     {
        lid2record_.erase(record.result.local_id());
@@ -354,7 +354,7 @@ void self_trader_t::sort_buy_sell_lids(std::vector<uint64_t>& buy_lids, std::vec
 void self_trader_t::accept_result_no_lock(record_t& record)
 {
     record.result.set_status(order_result_t::ACCEPT);
-    sm_->on_result(record.result);
+    router_->route(record.result);
 }
 
 void self_trader_t::update_result_no_lock(record_t& record, int64_t volume, double price)

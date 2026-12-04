@@ -8,7 +8,7 @@
 #include "td_fake.h"
 
 #include <ploutus/protobuf/msg_t.h>
-#include <ploutus/signal/market_data_t.h>
+#include "types/market_data_t.h"
 #include <protobuf/order_t.pb.h>
 
 #include <catch.hpp>
@@ -101,7 +101,7 @@ TEST_CASE("losswin handler test", "[losswin]")
     poh->set_chain(losswin, false);
     losswin->set_chain(test);
 
-    ploutus::signal::market_data_t md;
+    ploutus::types::market_data_t md;
     msg_t msg{msg_t::ACK_MKT, &md};
     losswin->recv(msg);
     md.bid[0].volume = md.ask[0].volume = 1;
@@ -381,7 +381,7 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
     poh->set_chain(losswin, false);
     losswin->set_chain(test);
 
-    ploutus::signal::market_data_t md;
+    ploutus::types::market_data_t md;
     msg_t msg{msg_t::ACK_MKT, &md};
     losswin->recv(msg);
     md.bid[0].volume = md.ask[0].volume = 1;

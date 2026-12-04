@@ -2,16 +2,15 @@
  * Unit tests for REM market data mapping.
  */
 
+#include <cstring>
 #include <catch.hpp>
 
-#include <cstring>
-
-#include "adapter_mapping_fixture.h"
 #include "EESQuoteDefine.h"
+#include "adapter_mapping_fixture.h"
 #include "../../src/adapters/rem/md_mapping_t.h"
 
-#include "ploutus/exchange/ftdc/md_exchange_imp_t.h"
 #include "ploutus/time/calendar_time_t.h"
+#include "ploutus/exchange/ftdc/md_exchange_imp_t.h"
 
 using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::market_data_t;
@@ -22,9 +21,9 @@ namespace
     void fill_rem_depth(EESMarketDepthQuoteData& from)
     {
         adapter_test::zero_struct(from);
-        std::strncpy(from.TradingDay, "20161111", sizeof(from.TradingDay) - 1);
+        std::strncpy(from.TradingDay, "20161111", sizeof(from.TradingDay));
         std::strncpy(from.InstrumentID, "rb1705", sizeof(from.InstrumentID) - 1);
-        std::strncpy(from.UpdateTime, "10:15:30", sizeof(from.UpdateTime) - 1);
+        std::strncpy(from.UpdateTime, "10:15:30", sizeof(from.UpdateTime));
         from.UpdateMillisec = 250;
         from.LastPrice = 3210.0;
         from.Volume = 500;

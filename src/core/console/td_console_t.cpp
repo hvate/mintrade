@@ -20,7 +20,7 @@
 #include <cassert>
 #include <algorithm>
 
-using namespace ploutus::exchange;
+using namespace ploutus::console;
 
 using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
@@ -42,7 +42,7 @@ using ploutus::pricer::strategy::position_monitor_t;
 
 namespace
 {
-    void copy_signal_md(const ploutus::signal::market_data_t& src, ploutus::signal::market_data_t& dst)
+    void copy_signal_md(const ploutus::types::market_data_t& src, ploutus::types::market_data_t& dst)
     {
         dst.contract = src.contract;
         dst.timestamps.exchange = src.timestamps.exchange.load();
@@ -66,7 +66,7 @@ namespace
         dst.is_accept = src.is_accept;
     }
 
-    void update_signal_md_from_pb(ploutus::signal::market_data_t& dst, const market_data_t& src)
+    void update_signal_md_from_pb(ploutus::types::market_data_t& dst, const market_data_t& src)
     {
         dst.volume = src.volume();
         dst.turnover = src.turnover();
@@ -167,11 +167,11 @@ void td_console_t::recv(const msg_t& msg)
     }
     else if (msg.type == msg_t::ACK_MKT)
     {
-        auto* s = static_cast<ploutus::signal::market_data_t*>(msg.buf);
+        auto* s = static_cast<ploutus::types::market_data_t*>(msg.buf);
         auto md_it = market_data_by_contract_.find(s->contract);
         if (md_it == market_data_by_contract_.end())
         {
-            auto owned = std::make_shared<ploutus::signal::market_data_t>();
+            auto owned = std::make_shared<ploutus::types::market_data_t>();
             copy_signal_md(*s, *owned);
             market_data_by_contract_.insert({s->contract, owned});
         }

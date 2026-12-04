@@ -239,7 +239,7 @@ JSON **对象**：顶层 **键 = port 名**（如 `rb`），与 `signals.conf` �
 
 - **signal_parser**：`port` → `get_contract(port)`，决定 Ss 订阅哪张合约；
 - **regression 策略**：`trade_symbol` → contract / ticksize / multiplier / soft_alert·hard_alert 换算；
-- **position_manager**：`risk.conf` 中 port → contract，查保证金率与持仓上限。
+- **order_ledger_t**：`risk.conf` 中 port → contract，查保证金率与持仓上限（Ts 规则链消费其快照）。
 
 **示例**（[`symbol_list.conf`](../src/examples/python/symbol_list.conf)）：
 
@@ -368,7 +368,7 @@ Ss 按 signals.conf 计算各因子
 
 ### 7.4 risk.conf
 
-JSON **对象**，由 `position_manager_t::reload_config` 读取（[`position_manager_t.cpp`](../src/core/trade/position_manager_t.cpp)）。解析器：`risk_parser_t`。
+JSON **对象**，由 `order_ledger_t::reload_config` 读取（[`order_ledger_t.cpp`](../src/core/trade/order_ledger_t.cpp)）。解析器：`risk_parser_t`。
 
 | 字段 | 必填 | 说明 |
 |------|------|------|

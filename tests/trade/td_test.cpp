@@ -4,13 +4,12 @@
 
 #include "td_fake.h"
 
+#include <catch.hpp>
 #include <protobuf/order_t.pb.h>
 
-#include <catch.hpp>
-
+using namespace std;
 using namespace ploutus::i;
 using namespace ploutus::protobuf;
-using namespace std;
 
 namespace
 {

@@ -67,7 +67,7 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
             }
             else
             {
-                ploutus::signal::market_data_t md;
+                ploutus::types::market_data_t md;
                 md.is_accept = false;
                 md.contract = sub_mkt.name();
                 msg_t ack = { protobuf::msg_t::ACK_MKT, &md };

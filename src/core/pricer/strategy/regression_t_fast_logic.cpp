@@ -61,7 +61,7 @@ void regression_t::fast_md_logic()
  * 异步交易线程：late_exec 纳秒 sleep 后按 tgt_px±take/low_take 算 IOC 限价；
  * bigsig 方向过滤开仓；force_cover/force_sell 时平仓走 market。
  */
-void regression_t::fast_trading_logic(std::string LOG_, regression_stat_t stat_, symbol_info_t symbol_, take_param_t param, signal_stat_t* signal, bigsig_stat_t* bigsig, ploutus::signal::market_data_t* md_, std::shared_ptr<regression_t> strategy)
+void regression_t::fast_trading_logic(std::string LOG_, regression_stat_t stat_, symbol_info_t symbol_, take_param_t param, signal_stat_t* signal, bigsig_stat_t* bigsig, ploutus::types::market_data_t* md_, std::shared_ptr<regression_t> strategy)
 {
     uint64_t md_time = uint64_t(md_->timestamps.exchange);
     PLOUTUS_LOGI("{} before sleep md_timestamp {} signal_lastupdate {} signal_value {}", LOG_, nano_to_string(md_time), nano_to_string(signal->lastupdate), signal->signal_value);

@@ -38,7 +38,9 @@ bash scripts/create-include-symlinks.sh
 | `log/` | Logging | `#include <ploutus/log/logger_t.h>` |
 | `protobuf/` | `msg_t`, generated proto headers | `#include <ploutus/protobuf/msg_t.h>` |
 | `exchange/` | MD/TD exchange interfaces | `#include <ploutus/exchange/md_exchange_t.h>` |
-| `signal/` | Market data / signal types | `#include <ploutus/signal/signal_server_t.h>` |
+| `types/` | 跨层共享数据类型（原生行情快照） | `#include <ploutus/types/market_data_t.h>` |
+| `console/` | 交互式交易控制台（Tcon，应用层编排） | `#include <ploutus/console/td_console_t.h>` |
+| `signal/` | Signal Server 与信号类型 | `#include <ploutus/signal/signal_server_t.h>` |
 | `trade/` | Trade server, order handlers | `#include <ploutus/trade/trade_server_t.h>` |
 | `utils/` | Parsers, serializers | `#include <ploutus/utils/strategy_parser_t.h>` |
 | `pricer/` | 策略与 Research 层（Strategy / pricer；非仅定价） | `#include <ploutus/pricer/strategy/regression_t.h>` |

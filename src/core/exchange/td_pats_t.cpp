@@ -24,8 +24,8 @@ using ploutus::protobuf::order_result_t;
 
 static const char* const _LOG = "[td_pats_t]: ";
 
-/** 将 protobuf market_data_t 一档盘口与 OHLC 字段同步至 signal::market_data_t。 */
-static void update_signal_md(ploutus::signal::market_data_t& dst, const market_data_t& src)
+/** 将 protobuf market_data_t 一档盘口与 OHLC 字段同步至 types::market_data_t。 */
+static void update_signal_md(ploutus::types::market_data_t& dst, const market_data_t& src)
 {
     dst.volume = src.volume();
     dst.turnover = src.turnover();
@@ -208,7 +208,7 @@ void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
     }
     else if (msg.type == msg_t::ACK_MKT)
     {
-        auto md = static_cast<ploutus::signal::market_data_t*>(msg.buf);
+        auto md = static_cast<ploutus::types::market_data_t*>(msg.buf);
         if (md->is_accept)
         {
             PLOUTUS_LOGI("{} subscribed market data {}", _LOG, md->contract);

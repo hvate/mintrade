@@ -21,7 +21,8 @@ using namespace ploutus::pricer::strategy;
 /** 从 strategy 名读取 take/low_take；late_exec 缺省 450（供 fast_trading_logic 使用）。 */
 void regression_t::init_take_param(const std::string& strategy, take_param_t& param)
 {
-    assert(strategy_parser_t::has_param(strategy, "take") && strategy_parser_t::has_param(strategy, "low_take"));
+    strategy_parser_t::require_param(strategy, "take");
+    strategy_parser_t::require_param(strategy, "low_take");
     param.take     = strategy_parser_t::get_double_param(strategy, "take");
     param.low_take = strategy_parser_t::get_double_param(strategy, "low_take");
 

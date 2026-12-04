@@ -19,7 +19,15 @@ using ploutus::utils::strategy_parser_t;
 
 void regression_t::init_volume_bar_param(const std::string& strategy, volume_bar_param_t& param)
 {
-    assert(strategy_parser_t::has_param(strategy, "mean_take") && strategy_parser_t::has_param(strategy, "px_take") && strategy_parser_t::has_param(strategy, "top_take") && strategy_parser_t::has_param(strategy, "topstd_take") && strategy_parser_t::has_param(strategy, "adjust") && strategy_parser_t::has_param(strategy, "stop_loss") && strategy_parser_t::has_param(strategy, "take_profit") && strategy_parser_t::has_param(strategy, "max_trades") && strategy_parser_t::has_param(strategy, "flat_time"));
+    strategy_parser_t::require_param(strategy, "mean_take");
+    strategy_parser_t::require_param(strategy, "px_take");
+    strategy_parser_t::require_param(strategy, "top_take");
+    strategy_parser_t::require_param(strategy, "topstd_take");
+    strategy_parser_t::require_param(strategy, "adjust");
+    strategy_parser_t::require_param(strategy, "stop_loss");
+    strategy_parser_t::require_param(strategy, "take_profit");
+    strategy_parser_t::require_param(strategy, "max_trades");
+    strategy_parser_t::require_param(strategy, "flat_time");
 
     param.mean_take = strategy_parser_t::get_double_param(strategy, "mean_take");
     param.px_take = strategy_parser_t::get_double_param(strategy, "px_take");

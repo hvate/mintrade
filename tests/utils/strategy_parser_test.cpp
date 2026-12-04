@@ -9,6 +9,7 @@
 
 #include <catch.hpp>
 #include <numeric>
+#include <stdexcept>
 
 using namespace ploutus::time;
 using namespace ploutus::utils;
@@ -47,6 +48,13 @@ TEST_CASE("strategy_parser test", "[strategy_parser]")
     auto signals = strategy_parser_t::get_map_param("rb.1", "signals");
     REQUIRE(signals["rb_bv_DIFF_LOG_AVG_5s"]==0.13440982337196594);
     REQUIRE(signals.size()==9);
+}
+
+TEST_CASE("strategy_parser require_param fails fast on missing param", "[strategy_parser]")
+{
+    config_t::init_conf();
+    REQUIRE_NOTHROW(strategy_parser_t::require_param("rb.1", "freeze_seconds"));
+    REQUIRE_THROWS_AS(strategy_parser_t::require_param("rb.1", "nonexistent_param"), std::runtime_error);
 }
 
 TEST_CASE("strategy_parser performance", "[hide][perf]")

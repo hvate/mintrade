@@ -14,6 +14,8 @@
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
 
+#include <stdexcept>
+
 using namespace ploutus::pricer::strategy;
 
 using ploutus::time::str2nano;
@@ -21,11 +23,18 @@ using ploutus::utils::strategy_parser_t;
 
 void regression_t::init_intraday_volume_param(const std::string& strategy, intraday_volume_param_t& param)
 {
-    assert(strategy_parser_t::has_param(strategy, "volume_thresholds") && strategy_parser_t::has_param(strategy, "flat_time") && strategy_parser_t::has_param(strategy, "stops_sizes") && strategy_parser_t::has_param(strategy, "terminate"));
+    strategy_parser_t::require_param(strategy, "volume_thresholds");
+    strategy_parser_t::require_param(strategy, "flat_time");
+    strategy_parser_t::require_param(strategy, "stops_sizes");
+    strategy_parser_t::require_param(strategy, "terminate");
     param.terminate = strategy_parser_t::get_uint64_param(strategy, "terminate");
     std::map<std::string, double> stop2size = strategy_parser_t::get_map_param(strategy, "stops_sizes");
 
-    assert(stop2size.size() > 0 && stop2size.size() <= 5);
+    if (stop2size.empty() || stop2size.size() > 5)
+    {
+        PLOUTUS_LOGE("[Strategy {}] stops_sizes must have 1..5 entries, got {}", strategy, stop2size.size());
+        throw std::runtime_error("intraday_volume: stops_sizes must have 1..5 entries");
+    }
     for (unsigned int i = 0; i < 5; i++)
     {
         param.size[i] = 0;
@@ -73,9 +82,15 @@ void regression_t::init_intraday_volume_param(const std::string& strategy, intra
     }
     param.base_volume_done = false;
 
+    strategy_parser_t::require_param(strategy, "checkpoints");
     std::vector<std::string> check_inputs = strategy_parser_t::get_str_vec_param(strategy, "checkpoints");
     std::map<std::string, double> volume_thresh = strategy_parser_t::get_map_param(strategy, "volume_thresholds");
-    assert(check_inputs.size() == 5 && volume_thresh.size() == 5);
+    if (check_inputs.size() != 5 || volume_thresh.size() != 5)
+    {
+        PLOUTUS_LOGE("[Strategy {}] checkpoints/volume_thresholds must each have 5 entries, got {}/{}",
+            strategy, check_inputs.size(), volume_thresh.size());
+        throw std::runtime_error("intraday_volume: checkpoints and volume_thresholds must each have 5 entries");
+    }
 
     for (unsigned int i = 0; i < 5; i++)
     {

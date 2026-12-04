@@ -75,6 +75,7 @@ message order_result_t
         EXCEED_MAX_POS = 2;
         SELF_TRADE = 3;
         EXCEED_PRICE_LIMIT = 4;
+        POSITION_MISMATCH = 5;
     }
     optional reject_reason_t reason = 7;
     required place_order_t.direction_t direction = 8;

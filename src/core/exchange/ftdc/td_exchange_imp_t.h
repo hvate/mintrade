@@ -799,6 +799,11 @@ namespace ploutus
 
                     bool do_td2proto_result(const report_t& rep, order_result_t& result)
                     {
+                        // volume/cancel 是「单次回报增量」，不能继承上一事件的增量。
+                        // 每个具体分支只填写本事件真正发生的成交或撤单。
+                        result.set_volume(0);
+                        result.set_cancel(0);
+
                         switch (rep.type)
                         {
                             case report_t::PLACE:
@@ -817,7 +822,34 @@ namespace ploutus
                                 return do_td2proto_result(rep.data.placed.order, rep.data.placed.resp, result);
 
                             case report_t::TRADE:
-                                return do_td2proto_result(rep.data.traded, result);
+                            {
+                                const int64_t previous_filled = result.filled_volume();
+                                double previous_avg = 0.0;
+                                if (result.has_avg_filled_px())
+                                {
+                                    previous_avg = result.avg_filled_px();
+                                }
+
+                                if (!do_td2proto_result(rep.data.traded, result))
+                                {
+                                    return false;
+                                }
+
+                                // 派生适配器负责设置：
+                                //   result.volume()  = 本次带符号成交量
+                                //   result.price()   = 本次成交价
+                                //   result.filled_volume() = 累计带符号成交量
+                                // 这里统一维护累计成交均价，避免 CTP 等适配器漏填 avg_filled_px。
+                                const int64_t current = result.volume();
+                                if (current != 0)
+                                {
+                                    const int64_t filled = result.filled_volume();
+                                    const double total_price = previous_avg * previous_filled
+                                        + result.price() * current;
+                                    result.set_avg_filled_px(filled == 0 ? 0.0 : total_price / filled);
+                                }
+                                return true;
+                            }
 
                             case report_t::ORDER:
                                 return do_td2proto_result(rep.data.order, result);

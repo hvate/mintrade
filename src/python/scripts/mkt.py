@@ -4,6 +4,9 @@
 All rights reserved.
 
 mkt — 行情与交易接入：Md/Td（柜台或回放）、Ss（信号服务）、Ts（交易服务）及 AMQP/ZMQ 行情。
+
+Ts 对应 C++ trade_server_t：规则链 + 唯一账本 + 按单回报路由，外部并发安全；
+配置入口为 reload_config / reload_position / reset_margin / log_position。
 '''
 
 from .c_mod import c_mod
@@ -38,6 +41,7 @@ class Ss(Market):
         self._as_parameter_ = new_signal_server(md, multithread)
 
 class Ts(Market):
+    """交易服务：Ts(td) 构造时自动 init_query；下单由策略侧 send(PLC_ORD, receptor) 发起。"""
     def __init__(self, td, allow_close_today = True):
         if not isinstance(td, Market) and not isinstance(td, SimTd):
             raise ArgumentError()

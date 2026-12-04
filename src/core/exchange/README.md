@@ -8,7 +8,7 @@
 | 录播 / 路径 A | `mkt.MdReplayer([*.new])`、`run_factor_replay.py` | **`md_replayer_t`** |
 | 带因子回测 / bridge | `simulator.TdMarket` / `TdPats` + `RegressionFast` | **`td_sim_i`** 子类 |
 | Ts 拒单压测 | `mkt.TdRander(pass_rate=…)` + `mkt.Ts` | **`td_rander_t`**（非 bridge 撮合） |
-| 手工控制台下单 | C++ `td_console_t::new_console` | **`td_console_t`** |
+| 手工控制台下单 | C++ `td_console_t::new_console` | 已移至 [`core/console/`](../console/)（`ploutus::console`） |
 
 统一消息模型：`protobuf::msg_t` + `sender_i::send` / `receptor_i::recv`，详见 [SENDER_RECEPTOR.md](../../../docs/SENDER_RECEPTOR.md)。全链路七阶段见 [E2E_PIPELINE.md](../../../docs/E2E_PIPELINE.md)；回测路径 A/B 见 [BACKTEST.md](../../../docs/BACKTEST.md) 与 [bridge/README.md](../bridge/README.md)。
 
@@ -32,7 +32,6 @@ src/core/exchange/（本目录，无厂商 SDK）
     md_monitor_t           ← 合约 → receptor 登记表
     td_sim_i + td_market_t / td_pats_t   ← bridge 仿真 Td
     td_rander_t            ← 即时 synthetic 回报（压测）
-    td_console_t           ← 交互式下单控制台
 ```
 
 ```mermaid
@@ -94,7 +93,6 @@ src/core/exchange/
 ├── td_market_t.*         # 即时全成 + slippage（回测默认）
 ├── td_pats_t.*           # PATS 风格撮合（细粒度排队模型）
 ├── td_rander_t.*         # 随机拒单/撤单装饰（Ts 压测）
-├── td_console_t.*        # 控制台手工下单（order_handler / losswin）
 └── ftdc/
     ├── md_exchange_imp_t.h   # FTDC 行情 SPI 模板（header-only）
     └── td_exchange_imp_t.h   # FTDC 交易 SPI 模板（header-only）
@@ -115,9 +113,8 @@ src/core/exchange/
 | `md_replayer_t` | `public sender_i`, `private md_monitor_t` | 读 `*.new` 按序 `PUB_MKT`；`send(SUB_MKT/UNS_MKT)` 入队，`run()` 批量 ACK 并回放 |
 | `td_sim_i` | `sender_i` + `receptor_i` | 仿真柜台基类：`subscribe` 向 Md 发 **`SUB_SYM`**；子类实现 `send(PLC_ORD)`、`recv(PUB_MKT)`、`process_orders()`；汇总拒单/成交统计 |
 | `td_market_t` | `public td_sim_i` | tick 末 **process_orders** 即时全成；成交价 = 限价 ± **slippage（tick）**；不读 bid/ask、不区分 IOC/GFD；回报 NEW → ACCEPT → FILLED |
-| `td_pats_t` | `public td_sim_i` | PATS 语义：原生 `signal::market_data_t` 缓存、本地 `local_id` 分配；适合替换 `td_market_t` 做更细撮合实验 |
+| `td_pats_t` | `public td_sim_i` | PATS 语义：原生 `types::market_data_t` 缓存、本地 `local_id` 分配；适合替换 `td_market_t` 做更细撮合实验 |
 | `td_rander_t` | `public sender_i` | 收到 `PLC_ORD` 后**立即**合成 `ORD_STS` 链（NEW → ACCEPT → FILLED 或 REJECT/CANCEL）；`pass_` 控制放行概率；**不**读行情、**不**用于 bridge 回测 |
-| `td_console_t` | `public receptor_i` | 交互式下单：直连 Td 或 Ss+Td；封装 `order_handler_t` / `losswin_handler_t`、平仓/换仓流程 |
 | `ftdc::md_exchange_imp_t<…>` | SPI + 线程池 + `md_monitor_t` | CTP 风格 Md：登录、`SubscribeMarketData`、深度回调 → `market_data_t` → `PUB_MKT` |
 | `ftdc::td_exchange_imp_t<…>` | SPI | CTP 风格 Td：`PLC_ORD` → `ReqOrderInsert`；`OnRtnOrder/Trade` → `ORD_STS`；查询 → `QUE_ORD` 各类 `*_STS` |
 
@@ -313,7 +310,6 @@ exchange/td_sim_i.cpp
 exchange/td_market_t.cpp
 exchange/td_pats_t.cpp
 exchange/td_rander_t.cpp
-exchange/td_console_t.cpp
 ```
 
 `ftdc/*.h` 为模板头文件，随适配器 TU 实例化；**不**单独编目标。

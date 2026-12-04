@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * backtest.cpp — 回测组件 C ABI：DataAnalyzer 滑点统计与 bridge_t 聚合值。
  */
-
 #include "export.h"
 #include "ploutus/utils/data_analyzer_t.h"
 #include "ploutus/bridge/regression_v3_t.h"

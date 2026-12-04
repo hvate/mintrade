@@ -20,7 +20,7 @@ using ploutus::signal::signal_t;
 using ploutus::time::clock_range_t;
 using ploutus::protobuf::storage_t;
 using ploutus::time::nano_to_string;
-using ploutus::signal::market_data_t;
+using ploutus::types::market_data_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::utils::strategy_parser_t;
 using ploutus::protobuf::signal_update_t;
@@ -166,7 +166,7 @@ void model_dumper_t::update_signals(const std::string& model)
 
     uint64_t last = 0L;
     ploutus::signal::signal_t* signal;
-    ploutus::signal::market_data_t* md = mds_[model];
+    ploutus::types::market_data_t* md = mds_[model];
     std::map<std::string, double> coeff = coeffmap_[model];
 
     for (auto& it : model2signals_[model])
@@ -226,7 +226,7 @@ void model_dumper_t::copy_signal(signal_stat_t& from, signal_stat_t& to)
 
 void model_dumper_t::update_md(const std::string& model)
 {
-    ploutus::signal::market_data_t* md = mds_[model];
+    ploutus::types::market_data_t* md = mds_[model];
     uint64_t timestamp = mds_[model]->timestamps.exchange;
     if (timestamp > last_signals_[model].lastupdate)
     {

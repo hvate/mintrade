@@ -1,12 +1,17 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * prc.cpp — pricer 层 C ABI：callback_pricer（PricerX）、交易控制台（Tcon）、
+ * regression 策略（Strategy）及 Dumper / DelayTester。
+ *
+ * PricerX 不经 Ts，PLC_ORD 直接到 Td；Strategy 经 Ts，回报按 send(..., receptor) 按单路由。
+ * 策略账由 position_monitor_t 本地增量维护。
  */
-
 #include "export.h"
 #include "ploutus/pricer/tick_dumper_t.h"
 #include "ploutus/pricer/cond_trader_t.h"
-#include "ploutus/exchange/td_console_t.h"
+#include "console/td_console_t.h"
 #include "ploutus/pricer/query_dumper_t.h"
 #include "ploutus/pricer/callback_pricer_t.h"
 #include "ploutus/pricer/strategy/regression_t.h"
@@ -18,7 +23,7 @@ using namespace ploutus::i;
 using namespace ploutus::pricer;
 using namespace ploutus::protobuf;
 
-using ploutus::exchange::td_console_t;
+using ploutus::console::td_console_t;
 using ploutus::protobuf::query_order_t;
 using ploutus::signal::signal_server_t;
 using ploutus::pricer::strategy::regression_t;
@@ -33,6 +38,7 @@ extern "C"
         delete static_cast<std::shared_ptr<ploutus::i::receptor_i>*>(pricer);
     }
 
+    /** PricerX：不经 Ts，PLC_ORD 直接发到 Td；ORD_STS 由回调交回 Python。 */
     C_MOD_API void * new_cb_pricer(void* md, void* td, void (*callback)(uint32_t, const char*, size_t))
     {
         auto market = *(static_cast<std::shared_ptr<sender_i>*>(md));
@@ -303,6 +309,7 @@ extern "C"
         return strat;
     }
 
+    /** Strategy：经 Ts 下单；回报由每次 send 传入的 receptor 按单路由。 */
     C_MOD_API void * new_strategy(const char* strategy_name, const char* tradingday, void* ts, void* ss)
     {
         assert(ts);
@@ -348,6 +355,7 @@ extern "C"
         strategy->show_status();
     }
 
+    /** 仅展示策略本地 position_monitor_t 账，不向 Ts 查询仓位。 */
     C_MOD_API void show_strategy_position(void* strat)
     {
         assert(strat);

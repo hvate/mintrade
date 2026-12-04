@@ -10,13 +10,29 @@
 
 #include <ploutus/exchange/td_market_t.h>
 
-#include <catch.hpp>
 #include <memory>
+#include <catch.hpp>
 
+using fake::config_t;
+using namespace regression_test;
 using namespace ploutus::bridge;
 using namespace ploutus::exchange;
-using namespace regression_test;
-using fake::config_t;
+
+namespace 
+{
+    class td_market_inject_t final : public td_market_t
+    {
+        public:
+            using td_market_t::td_market_t;
+
+        void inject_rejected(const std::string& contract, const int count)
+        {
+            rejected_order_[contract] = count;
+        }
+
+    };
+}
+
 
 TEST_CASE("bridge regressionv3_t smoke construct", "[bridge][regressionv3][smoke]")
 {
@@ -39,8 +55,8 @@ TEST_CASE("bridge regressionv3_t stats delegate to td_sim", "[bridge][regression
 {
     config_t::init_conf();
     auto ss = std::make_shared<regression_ss_fake_t>();
-    auto td = std::make_shared<td_market_t>(ss, 0.0);
-    td->rejected_order_["rb1705"] = 3;
+    auto td = std::make_shared<td_market_inject_t>(ss, 0.0);
+    td->inject_rejected("rb1705", 3);
 
     regressionv3_t host("regression.smoke", "20161111", td, ss);
 

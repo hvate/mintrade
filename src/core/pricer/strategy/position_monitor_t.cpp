@@ -145,6 +145,21 @@ void position_monitor_t::on_order_rejected(int64_t position)
     }
 }
 
+bool position_monitor_t::adopt_position(const int64_t volume, const double filled_price)
+{
+    std::unique_lock<std::mutex> lock(mutex_);
+    if (position_.current_position != 0 || position_.theo_position != 0 || !std::isfinite(filled_price) || filled_price <= 0.0)
+    {
+        return false;
+    }
+    position_.current_position = volume;
+    position_.theo_position = volume;
+    position_.avg_filled_price = filled_price;
+    position_.avg_target_price = filled_price;
+    position_.theo_price = filled_price;
+    return true;
+}
+
 void position_monitor_t::on_price_updated(double mid_px)
 {
     std::unique_lock<std::mutex> lock(mutex_);

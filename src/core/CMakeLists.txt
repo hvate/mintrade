@@ -74,7 +74,7 @@ set(_ploutus_cpp_srcs
     exchange/td_rander_t.cpp
     exchange/td_sim_i.cpp
     exchange/td_market_t.cpp
-    exchange/td_console_t.cpp
+    console/td_console_t.cpp
     exchange/td_pats_t.cpp
     exchange/md_replayer_t.cpp
     signal/map_reducer_t.cpp
@@ -97,11 +97,10 @@ set(_ploutus_cpp_srcs
     signal/algorithm/ts_t.cpp
     signal/algorithm/bo_t.cpp
     signal/algorithm/bd_t.cpp
-    trade/order_handler_i.cpp
-    trade/position_manager_t.cpp
-    trade/self_trade_checker_t.cpp
-    trade/order_manager_t.cpp
-    trade/strategy_manager_t.cpp
+    trade/order_types_t.cpp
+    trade/order_rules_t.cpp
+    trade/order_ledger_t.cpp
+    trade/order_router_t.cpp
     trade/trade_server_t.cpp
     trade/self_trader_t.cpp
 )

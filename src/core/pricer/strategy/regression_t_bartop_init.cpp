@@ -17,11 +17,11 @@ using namespace ploutus::pricer::strategy;
 
 void regression_t::init_bartop_param(const std::string& strategy, bartop_param_t& param)
 {
-    assert(strategy_parser_t::has_param(strategy, "take")
-           && strategy_parser_t::has_param(strategy, "hl_ratio")
-           && strategy_parser_t::has_param(strategy, "stop_loss")
-           && strategy_parser_t::has_param(strategy, "take_profit")
-           && strategy_parser_t::has_param(strategy, "top_size"));
+    strategy_parser_t::require_param(strategy, "take");
+    strategy_parser_t::require_param(strategy, "hl_ratio");
+    strategy_parser_t::require_param(strategy, "stop_loss");
+    strategy_parser_t::require_param(strategy, "take_profit");
+    strategy_parser_t::require_param(strategy, "top_size");
     param.take = strategy_parser_t::get_double_param(strategy, "take");
     param.hl_ratio = strategy_parser_t::get_double_param(strategy, "hl_ratio");
     param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");

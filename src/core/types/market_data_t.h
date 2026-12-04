@@ -2,10 +2,13 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * market_data_t — 本模块核心类型声明。
+ * market_data_t — 跨层共享的原生行情快照类型（header-only）。
+ *
+ * 放在 types/ 而非 signal/：trade 与 exchange 都持有该类型，
+ * 若留在 signal/ 会造成底层模块反向依赖服务层。
  */
-#ifndef __PLOUTUS_SIGNAL_MARKET_DATA_T__
-#define __PLOUTUS_SIGNAL_MARKET_DATA_T__
+#ifndef __PLOUTUS_TYPES_MARKET_DATA_T__
+#define __PLOUTUS_TYPES_MARKET_DATA_T__
 
 #include <cmath>
 #include <atomic>
@@ -13,7 +16,7 @@
 
 namespace ploutus
 {
-    namespace signal
+    namespace types
     {
         struct market_data_t
         {
@@ -49,7 +52,7 @@ namespace ploutus
             std::atomic<double> highest_price;
             bool is_accept;
         };
-    }
-}
+    } // namespace types
+} // namespace ploutus
 
 #endif

@@ -80,6 +80,9 @@ namespace ploutus
                     /** 拒单：回滚 on_order_placed 的理论持仓增量。 */
                     void on_order_rejected(int64_t volume);
 
+                    /** 仅在策略账本为空且无在途意图时，采纳权威策略持仓作为 PnL 基线。 */
+                    bool adopt_position(int64_t volume, double filled_price);
+
                     /**
                      * place_limit_order 前调用：更新 theo_position、theo_price、theo 手续费。
                      * @param volume 带符号目标量

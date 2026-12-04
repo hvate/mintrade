@@ -1,8 +1,10 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * mkt.cpp — Md / Td / Ts / Ss 工厂与 Ts 配置 C ABI。
+ * Ts 编排 rule_chain_t + order_ledger_t + order_router_t，外部并发安全。
  */
-
 #ifdef PLOUTUS_BUILD_AMQP
 #include <amqp/md_exchange_t.h>
 #include <amqp/md_server_t.h>
@@ -266,6 +268,7 @@ extern "C"
         return td;
     }
 
+    /** Ts 工厂：规则链 + 唯一账本 + 按单回报路由。 */
     C_MOD_API void * new_trade_server(void* td, bool allow_close_today)
     {
         assert(td);

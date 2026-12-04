@@ -19,18 +19,18 @@ using namespace ploutus::pricer::strategy;
 
 void regression_t::init_volume_reverse_param(const std::string& strategy, volume_reverse_param_t& param)
 {
-    assert(strategy_parser_t::has_param(strategy, "mean_take")
-           && strategy_parser_t::has_param(strategy, "px_take")
-           && strategy_parser_t::has_param(strategy, "std_take")
-           && strategy_parser_t::has_param(strategy, "adjust")
-           && strategy_parser_t::has_param(strategy, "stop_loss")
-           && strategy_parser_t::has_param(strategy, "take_profit")
-           && strategy_parser_t::has_param(strategy, "base_volume_time")
-           && strategy_parser_t::has_param(strategy, "volume_thresh")
-           && strategy_parser_t::has_param(strategy, "checkpoints")
-           && strategy_parser_t::has_param(strategy, "flat_time")
-           && strategy_parser_t::has_param(strategy, "trade_logic")
-           && strategy_parser_t::has_param(strategy, "one_reverse"));
+    strategy_parser_t::require_param(strategy, "mean_take");
+    strategy_parser_t::require_param(strategy, "px_take");
+    strategy_parser_t::require_param(strategy, "std_take");
+    strategy_parser_t::require_param(strategy, "adjust");
+    strategy_parser_t::require_param(strategy, "stop_loss");
+    strategy_parser_t::require_param(strategy, "take_profit");
+    strategy_parser_t::require_param(strategy, "base_volume_time");
+    strategy_parser_t::require_param(strategy, "volume_thresh");
+    strategy_parser_t::require_param(strategy, "checkpoints");
+    strategy_parser_t::require_param(strategy, "flat_time");
+    strategy_parser_t::require_param(strategy, "trade_logic");
+    strategy_parser_t::require_param(strategy, "one_reverse");
 
     param.base_volume = 0L;
     param.px_take = strategy_parser_t::get_double_param(strategy, "px_take");

@@ -26,7 +26,7 @@ using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::order_result_op_t;
 using ploutus::protobuf::subscription_signal_t;
-using native_md_t = ploutus::signal::market_data_t;
+using native_md_t = ploutus::types::market_data_t;
 
 class regression_t::ss_t : public i::sender_i
 {

@@ -3,7 +3,7 @@
  */
 
 #include <ploutus/exchange/td_pats_t.h>
-#include <ploutus/signal/market_data_t.h>
+#include "types/market_data_t.h"
 #include <protobuf/order_t.pb.h>
 
 #include <catch.hpp>
@@ -17,7 +17,7 @@ using namespace ploutus::protobuf;
 using namespace ploutus::i;
 using namespace std;
 
-using signal_md_t = ploutus::signal::market_data_t;
+using signal_md_t = ploutus::types::market_data_t;
 using pb_md_t = ploutus::protobuf::market_data_t;
 
 namespace

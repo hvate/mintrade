@@ -16,7 +16,7 @@
 #include <ploutus/signal/signal_t.h>
 #include <protobuf/subscription_t.pb.h>
 #include <ploutus/interface/sender_i.h>
-#include <ploutus/signal/market_data_t.h>
+#include "types/market_data_t.h"
 #include <ploutus/interface/receptor_i.h>
 #include <ploutus/utils/signal_parser_t.h>
 #include <ploutus/exchange/md_replayer_t.h>
@@ -33,7 +33,7 @@ using ploutus::i::sender_i;
 using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using ploutus::signal::signal_t;
-using ploutus::signal::market_data_t;
+using ploutus::types::market_data_t;
 using ploutus::utils::signal_parser_t;
 using ploutus::signal::signal_server_t;
 using ploutus::exchange::md_replayer_t;

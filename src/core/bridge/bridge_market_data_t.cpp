@@ -24,7 +24,7 @@ using ploutus::protobuf::unsubscription_result_t;
 using ploutus::os::ifstream;
 using ploutus::time::str2nano;
 using ploutus::time::nano_in_day;
-using ploutus::signal::market_data_t;
+using ploutus::types::market_data_t;
 using ploutus::trade::trade_server_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::exchange::md_monitor_t;

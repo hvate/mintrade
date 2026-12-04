@@ -10,7 +10,7 @@
 #include <ploutus/interface/sender_i.h>
 #include <ploutus/interface/receptor_i.h>
 #include <ploutus/protobuf/msg_t.h>
-#include <ploutus/signal/market_data_t.h>
+#include "types/market_data_t.h"
 #include <ploutus/signal/signal_t.h>
 #include <ploutus/utils/symbol_parser_t.h>
 #include <protobuf/subscription_t.pb.h>
@@ -29,7 +29,7 @@ namespace regression_test
         return static_cast<uint64_t>(hour * 3600 + minute * 60 + second) * 1000000000ULL;
     }
 
-    inline void fill_native_md(ploutus::signal::market_data_t& md,
+    inline void fill_native_md(ploutus::types::market_data_t& md,
                                const std::string& contract,
                                double bid,
                                double ask,
@@ -140,7 +140,7 @@ namespace regression_test
                 }
             }
 
-            ploutus::signal::market_data_t* md_for_port(const std::string& port)
+            ploutus::types::market_data_t* md_for_port(const std::string& port)
             {
                 auto it = symbol_md_.find(port);
                 return it == symbol_md_.end() ? nullptr : &it->second;
@@ -162,7 +162,7 @@ namespace regression_test
             }
 
         private:
-            std::map<std::string, ploutus::signal::market_data_t> symbol_md_;
+            std::map<std::string, ploutus::types::market_data_t> symbol_md_;
             std::map<std::string, ploutus::signal::signal_t> signal_md_;
     };
 

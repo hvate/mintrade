@@ -28,7 +28,7 @@
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
 #include "ploutus/time/trading_hours_t.h"
-#include "ploutus/signal/market_data_t.h"
+#include "types/market_data_t.h"
 
 #include <map>
 #include <mutex>
@@ -183,7 +183,7 @@ namespace ploutus
                     void fast_result_logic(int64_t volume, double price);
                     /** FAST 静态交易逻辑：late_exec sleep 后 IOC/市价发单；可在独立线程调用。 */
                     static void fast_trading_logic(std::string LOG, regression_stat_t stat, symbol_info_t symbol, take_param_t param, 
-                        signal_stat_t* signal, bigsig_stat_t* bigsig, ploutus::signal::market_data_t* md, std::shared_ptr<regression_t> strategy);
+                        signal_stat_t* signal, bigsig_stat_t* bigsig, ploutus::types::market_data_t* md, std::shared_ptr<regression_t> strategy);
 
                     /** PATS 模式：GFD 双边挂单 + 动态撤单维护报价带。 */
                     void pats_md_logic();
@@ -282,7 +282,7 @@ namespace ploutus
 
                     uint64_t exch_time_;                                   // 末次 PUB_MKT 的 exchange 时间戳（纳秒）
                     std::vector<bar_t> bar_data_;                          // BAR_INTERVAL/VOLUME_BAR 等模式的 K 线缓冲
-                    ploutus::signal::market_data_t* md_;                   // ACK_MKT 绑定；各 *_md_logic 读盘口
+                    ploutus::types::market_data_t* md_;                   // ACK_MKT 绑定；各 *_md_logic 读盘口
                     std::vector<double> sample_signals_;                   // 与 signals_ 对齐的最近样本值缓存
                     std::vector<uint64_t> losswin_order_id_;               // losswin bracket 主单 local_id；log_summary 用
                     std::map<std::string, double> sig2coeff_;              // 因子名 → regression 加权系数（signals.conf）

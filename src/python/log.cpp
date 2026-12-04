@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * log.cpp — 日志重置与输出 C ABI。
  */
-
 #include "export.h"
 #include "ploutus/log/logger_t.h"
 

@@ -5,6 +5,9 @@ All rights reserved.
 
 prc — 策略与 Research 层（对应 src/core/pricer/）：Strategy、PricerX、TickDumper、QueryDumper 等。
 
+Strategy 经 Ts 下单（Ts 编排规则链 + 唯一账本 + 按单回报路由），回报由 send(..., receptor) 按单路由。
+PricerX 不经 Ts，PLC_ORD 直接到 Td。策略账由 position_monitor_t 本地增量维护，不回头查 Ts。
+
 Query callbacks (PricerX / CallbackTrader recv): POS_STS and CUSCAP_STS deliver query_position_t /
 query_customercapital_t even when the TD query fails. Check query_result_failed(response) before
 treating empty info as zero position or capital (optional succeed=false, like commission.succeed).
@@ -193,6 +196,7 @@ class DelayTester(Pricer):
             int(per))
         
 class Strategy(Pricer):
+    """regression_t 策略包装：ts 为 mkt.Ts，ss 为 mkt.Ss；下单经 Ts，仓位账本地维护。"""
     def __init__(self, strategy_name, tradingday, ts, ss):
         self._as_parameter_ = new_strategy(
             strategy_name,
@@ -375,6 +379,11 @@ class Tcon(Pricer):
         td_console_query_order(self._as_parameter_,"", self.QUERY_ORDER_POSITION)
 
 class PricerX(Pricer):
+    """回调式 pricer：不经 Ts，PLC_ORD 直接发到 Td，ORD_STS 走 self._recv。
+
+    平仓请用 place_order 传 CLOSE / CLOSE_TODAY / CLOSE_YESTERDAY 方向
+    （direction 默认 5 = NONE，此时按 is_open 决定 OPEN / CLOSE_TODAY）。
+    """
     QUERY_ORDER_DEPTH =  0
     QUERY_ORDER_INSTR = 1
     QUERY_ORDER_COMMISS = 2
@@ -401,7 +410,7 @@ class PricerX(Pricer):
     def place_order(self, contract, price, volume, is_open, is_ioc, is_etf, logical_id = 0, direction = 5):
         cb_place_order = c_mod.cb_place_order
         cb_place_order.restype = None
-        cb_place_order.argtypes = [c_void_p, c_char_p, c_double, c_int64, c_bool, c_bool, c_bool, c_int64]
+        cb_place_order.argtypes = [c_void_p, c_char_p, c_double, c_int64, c_bool, c_bool, c_bool, c_int, c_int]
         cb_place_order(
             self._as_parameter_,
             str.encode(contract.strip()),

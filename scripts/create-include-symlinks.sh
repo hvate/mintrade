@@ -5,8 +5,17 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CORE="${ROOT}/src/core"
 INC="${ROOT}/include/ploutus"
+CMAKE_FN="${ROOT}/cmake/PloutusCommon.cmake"
 
-modules=(time interface log exchange signal trade protobuf utils pricer bridge conf)
+# 模块表唯一来源：cmake/PloutusCommon.cmake 的 ploutus_ensure_public_include_symlinks()
+modules=($(sed -n '/function(ploutus_ensure_public_include_symlinks)/,/endfunction()/p' "${CMAKE_FN}" \
+    | sed -n '/set(_modules/,/)/p' \
+    | sed 's/set(_modules//' | tr -d '()' | tr '[:space:]' '\n' | grep -v '^$'))
+
+if [[ ${#modules[@]} -eq 0 ]]; then
+    echo "error: cannot parse module list from ${CMAKE_FN}" >&2
+    exit 1
+fi
 
 mkdir -p "${INC}"
 for mod in "${modules[@]}"; do

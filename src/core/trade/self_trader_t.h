@@ -7,16 +7,19 @@
 #ifndef __PLOUTUS_OMS_SELF_TRADER_T__
 #define __PLOUTUS_OMS_SELF_TRADER_T__
 
-#include "strategy_manager_t.h"
+#include "order_router_t.h"
 #include "protobuf/order_t.pb.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
-#include "ploutus/signal/market_data_t.h"
+#include "types/market_data_t.h"
 
+#include <map>
 #include <mutex>
 #include <atomic>
+#include <memory>
 #include <vector>
 #include <string>
+#include <cstdint>
 
 namespace ploutus
 {
@@ -81,9 +84,9 @@ namespace ploutus
                 std::map<lid_t, lid_t> tsid2lid_;            // Ts strategy local_id → self local_id
                 std::vector<lid_t> waiting_lids_;            // 待自撮合的 local_id 队列（按时间序）
                 std::shared_ptr<i::sender_i> ts_;            // 外层 trade_server；自成交后 relay ORD_STS
-                signal::market_data_t* market_data_;         // ACK_MKT 绑定；match_trade 定价
+                types::market_data_t* market_data_;         // ACK_MKT 绑定；match_trade 定价
                 std::map<lid_t, record_t> lid2record_;       // local_id → 委托记录
-                std::shared_ptr<strategy_manager_t> sm_;     // 登记 local_id → 本实例 receptor
+                std::shared_ptr<order_router_t> router_;     // 登记 local_id → 本实例 receptor
                 std::vector<lid_t> pending_forward_lids_;    // 已转发 Ts、待 NEW 绑定 ts id
         };
     }

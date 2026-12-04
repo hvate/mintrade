@@ -13,7 +13,7 @@
 #include "market_stat_t.h"
 #include "ploutus/time/utils.h"
 #include "ploutus/log/logger_t.h"
-#include "ploutus/signal/market_data_t.h"
+#include "types/market_data_t.h"
 
 #include <cmath>
 #include <string>
@@ -27,13 +27,13 @@ namespace ploutus
         namespace strategy
         {
             /** 买卖一均有效（价量 > 0）。 */
-            static inline bool is_valid(ploutus::signal::market_data_t* md)
+            static inline bool is_valid(ploutus::types::market_data_t* md)
             {
                 return (md->bid[0].price > 0 && md->ask[0].price > 0 && md->bid[0].volume > 0 && md->ask[0].volume > 0);
             }
             
             /** 有效时用买卖中间价；否则退化为单边价；均无效返回 NAN。 */
-            static inline double get_mid_px(ploutus::signal::market_data_t* md)
+            static inline double get_mid_px(ploutus::types::market_data_t* md)
             {
                 if (is_valid(md))
                 {
@@ -255,7 +255,7 @@ namespace ploutus
             }
             
             /** 价差 > 1 tick 用中间价，否则按量加权（take/fast 定价）。 */
-            static inline double get_weighted_px(ploutus::signal::market_data_t* md, double ticksize)
+            static inline double get_weighted_px(ploutus::types::market_data_t* md, double ticksize)
             {
                 double bp = md->bid[0].price;
                 double ap = md->ask[0].price;
@@ -283,7 +283,7 @@ namespace ploutus
             * 按 bar_size（秒）滚动更新 bar_data；新 bar 闭合时返回 true。
             * stime 为首个 bar 的日内起始偏移。
             */
-            static inline bool update_bar_data(std::vector<bar_t>& bar_data, uint64_t stime, uint64_t bar_size, ploutus::signal::market_data_t* md)
+            static inline bool update_bar_data(std::vector<bar_t>& bar_data, uint64_t stime, uint64_t bar_size, ploutus::types::market_data_t* md)
             {
                 uint64_t volume = md->volume;
                 double lastprice = md->lastprice;

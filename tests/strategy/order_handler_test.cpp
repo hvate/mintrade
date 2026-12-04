@@ -7,7 +7,7 @@
 #include "td_fake.h"
 
 #include <ploutus/protobuf/msg_t.h>
-#include <ploutus/signal/market_data_t.h>
+#include "types/market_data_t.h"
 #include <protobuf/order_t.pb.h>
 
 #include <catch.hpp>
@@ -36,7 +36,7 @@ TEST_CASE("order_handler_t test", "[order_handler]")
                 td,
                 fake_md);
         order_handler_t& oh = *poh;
-        ploutus::signal::market_data_t md;
+        ploutus::types::market_data_t md;
         msg_t msg{msg_t::ACK_MKT, &md};
         oh.recv(msg);
         md.bid[0].volume = md.ask[0].volume = 1;
@@ -132,7 +132,7 @@ TEST_CASE("order_handler_t batch cancel sends ABT_ORD", "[order_handler]")
             td,
             fake_md);
     order_handler_t& oh = *poh;
-    ploutus::signal::market_data_t md;
+    ploutus::types::market_data_t md;
     msg_t msg{msg_t::ACK_MKT, &md};
     oh.recv(msg);
     md.bid[0].volume = md.ask[0].volume = 1;
@@ -199,4 +199,99 @@ TEST_CASE("order_handler_t batch cancel sends ABT_ORD", "[order_handler]")
         REQUIRE(!td->dequeue(abort));
         REQUIRE(oh.get_cancel_count() == 1);
     }
+}
+
+TEST_CASE("order_handler_t reject rolls back theoretical position", "[order_handler]")
+{
+    auto td = make_shared<fake_td_t>();
+    auto fake_md = make_shared<fake_md_t>();
+
+    shared_ptr<position_monitor_t> pm(
+        new position_monitor_t("c", "fixed", 0.02, 2, 3));
+
+    auto poh = make_shared<order_handler_t>(
+            "c",
+            "c log",
+            2,
+            pm,
+            td,
+            fake_md);
+
+    order_handler_t& oh = *poh;
+
+    ploutus::types::market_data_t md;
+    msg_t msg{msg_t::ACK_MKT, &md};
+    oh.recv(msg);
+
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 30;
+
+    oh.gfd_limit_order(12345, 100, 25);
+
+    REQUIRE(oh.get_position().current_position == 0);
+    REQUIRE(oh.get_position().theo_position == 100);
+
+    order_result_t reject;
+    reject.set_local_id(0);
+    reject.set_contract("c");
+    reject.set_status(order_result_t::REJECT);
+    reject.set_reason(order_result_t::SELF_TRADE);
+    reject.set_done(true);
+    reject.set_target_px(25.0);
+    reject.set_target_vo(100);
+    reject.set_remain_volume(0);
+    reject.set_filled_volume(0);
+    reject.set_cancel_volume(0);
+    reject.set_time_condition(place_order_t::GFD);
+
+    msg_t reject_msg{msg_t::ORD_STS, &reject};
+    oh.recv(reject_msg);
+
+    REQUIRE(oh.get_position().current_position == 0);
+    REQUIRE(oh.get_position().theo_position == 0);
+    REQUIRE(oh.get_order_number() == 1);
+}
+
+TEST_CASE("order_handler_t processes reject before market data", "[order_handler]")
+{
+    auto td = make_shared<fake_td_t>();
+    auto fake_md = make_shared<fake_md_t>();
+
+    shared_ptr<position_monitor_t> pm(
+        new position_monitor_t("c", "fixed", 0.02, 2, 3));
+
+    auto poh = make_shared<order_handler_t>(
+            "c",
+            "c log",
+            2,
+            pm,
+            td,
+            fake_md);
+
+    order_handler_t& oh = *poh;
+
+    oh.gfd_limit_order(12345, 100, 25);
+
+    REQUIRE(oh.get_position().current_position == 0);
+    REQUIRE(oh.get_position().theo_position == 100);
+
+    order_result_t reject;
+    reject.set_local_id(0);
+    reject.set_contract("c");
+    reject.set_status(order_result_t::REJECT);
+    reject.set_reason(order_result_t::SELF_TRADE);
+    reject.set_done(true);
+    reject.set_target_px(25.0);
+    reject.set_target_vo(100);
+    reject.set_remain_volume(0);
+    reject.set_filled_volume(0);
+    reject.set_cancel_volume(0);
+    reject.set_time_condition(place_order_t::GFD);
+
+    msg_t reject_msg{msg_t::ORD_STS, &reject};
+    oh.recv(reject_msg);
+
+    REQUIRE(oh.get_position().current_position == 0);
+    REQUIRE(oh.get_position().theo_position == 0);
+    REQUIRE(oh.get_order_number() == 1);
 }

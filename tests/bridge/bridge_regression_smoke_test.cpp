@@ -12,10 +12,10 @@
 
 #include <catch.hpp>
 
+using fake::config_t;
 using namespace ploutus::bridge;
 using namespace ploutus::protobuf;
 using namespace regression_test;
-using fake::config_t;
 
 namespace
 {

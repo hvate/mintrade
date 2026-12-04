@@ -170,17 +170,17 @@ Python 侧：`mkt.Ss(md)` 封装对应 C++ 对象。
 
 ### `trade/`
 
-**Trade Server（交易服务，`trade_server_t`）**：接 TD、统一下单/撤单/查询、策略注册与风控协作。
+**Trade Server（交易服务，`trade_server_t`）**：接 TD、统一下单/撤单/查询、风控与账本。
 
 | 组件 | 说明 |
 |------|------|
-| `trade_server_t` | 同时实现 `sender_i` 与 `receptor_i`；单测 [`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp)（**23** 例） |
-| `strategy_manager_t` | 策略 receptor 路由；GFD/IOC **含 PARTIAL** 中间态均 `post_on_result` 转发 |
-| `order_manager_t` / `position_manager_t` | 订单表、持仓；`check_price_limit` + `EXCEED_PRICE_LIMIT`（`symbol_list.conf`） |
-| `self_trade_checker_t` | 自成交检查（拒单 `REJECT`+`done`） |
-| `self_trader_t` | 自成交压测：**本地 waiting 不经 Ts 风控**；转发 Ts 后走完整链（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §self_trader_t） |
+| `trade_server_t` | 同时实现 `sender_i` 与 `receptor_i`；编排规则链、账本、路由；单测 [`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp) |
+| `order_rules_t` | 5 条准入规则链：价格限制 → 手数上限 → 开平方向 → 保证金 → 自成交 |
+| `order_ledger_t` | 唯一权威账本：在途单、总仓/保证金、id 双向映射、按 owner 策略持仓 |
+| `order_router_t` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
+| `self_trader_t` | 自成交压测：**本地 waiting 不经 Ts 风控**；转发 Ts 后走完整规则链（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §self_trader_t） |
 
-Python 侧：`mkt.Ts(td)`；策略通过 `send(..., receptor)` 登记 ORD 路由，`register_strategy` 仅名表查询（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §策略名表 vs 按单 receptor 路由）。**线程**：Ts 非线程安全，单 receptor 线程驱动 send/recv（见 [TRADE_SERVER.md §线程与并发](../../docs/TRADE_SERVER.md#线程与并发)）。
+Python 侧：`mkt.Ts(td)`；回报路由**唯一机制**是 `send(..., receptor)` 登记的按单 receptor（无策略名表）。**线程**：Ts 外部并发安全——所有 public 入口持同一把递归锁，覆盖完整业务原子边界（见 [TRADE_SERVER.md §线程与并发](../../docs/TRADE_SERVER.md#线程与并发)）。旧的 `sm → pm → sc → om` 装饰器链源文件已删除。
 
 ### `pricer/`
 

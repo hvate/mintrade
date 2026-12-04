@@ -19,13 +19,13 @@ using namespace ploutus::pricer::strategy;
 
 void regression_t::init_bar_interval_param(const std::string& strategy, bar_interval_param_t& param)
 {
-    assert(strategy_parser_t::has_param(strategy, "take")
-           && strategy_parser_t::has_param(strategy, "adjust")
-           && strategy_parser_t::has_param(strategy, "stop_loss")
-           && strategy_parser_t::has_param(strategy, "take_profit")
-           && strategy_parser_t::has_param(strategy, "top_size")
-           && strategy_parser_t::has_param(strategy, "checkpoints")
-           && strategy_parser_t::has_param(strategy, "flat_time"));
+    strategy_parser_t::require_param(strategy, "take");
+    strategy_parser_t::require_param(strategy, "adjust");
+    strategy_parser_t::require_param(strategy, "stop_loss");
+    strategy_parser_t::require_param(strategy, "take_profit");
+    strategy_parser_t::require_param(strategy, "top_size");
+    strategy_parser_t::require_param(strategy, "checkpoints");
+    strategy_parser_t::require_param(strategy, "flat_time");
 
     param.take = strategy_parser_t::get_double_param(strategy, "take");
     param.standardized = false;

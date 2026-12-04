@@ -35,7 +35,7 @@ Ts（trade_server_t）
 Td（td_exchange / 仿真 TD）
 ```
 
-策略 **不直连 Md**：行情与因子均经 Ss 的本地订阅（`subscriber_t` 设置 `is_local=true`），与 [signal/README.md](../signal/README.md) 中 local 路径一致。`new_strategy` 会将 `order_handler_` 注册到 `trade_server_t::register_strategy`。
+策略 **不直连 Md**：行情与因子均经 Ss 的本地订阅（`subscriber_t` 设置 `is_local=true`），与 [signal/README.md](../signal/README.md) 中 local 路径一致。`new_strategy` 不做任何向 Ts 的注册；ORD 回报路由由每次 `PLC_ORD` 的 `send(msg, receptor)` 隐式建立。
 
 ```mermaid
 sequenceDiagram
@@ -125,7 +125,7 @@ Ts → order_handler_t → [losswin_handler_t] → regression_t
 
 **执行模式** `exec_mode`（字符串 → 枚举）：`LIMIT`、`AG_LIMIT`、`MARKET`、`GFD_LIMIT`。
 
-未知 `pricer_type` 会打日志并 `assert` 失败。
+未知 `pricer_type` 仅打 LOGE 并清空 `pricer_type`，不会 fail-fast。
 
 ---
 
@@ -161,7 +161,7 @@ strat.set_trade_size(1)
 | `prc.DelayTester(...)` | `new_delay_tester` |
 | `prc.SignalDumper` / `prc.ModelDumper` | 对应 dumper 工厂 |
 
-`Strategy` 继承 `Pricer`（`receptor_i` 包装）；构造后 `order_handler_` 已注册到 Ts，**无需** Python 再调 `register_strategy`（C++ 内完成）。
+`Strategy` 继承 `Pricer`（`receptor_i` 包装）；Ts 没有策略名表，回报路由由 `send(..., receptor)` 按单建立，无需任何注册步骤。策略账由本地 `position_monitor_t` 独立维护（PLC_ORD 预扣 + ORD_STS 增量），**不回头查询 Ts**。
 
 示例：[`src/examples/python/trade_server.py`](../../examples/python/trade_server.py)、[`run_factor_replay.py`](../../examples/python/run_factor_replay.py)。
 
@@ -248,7 +248,7 @@ JSON 对象：**顶层键 = 策略名**（与 `prc.Strategy` 第一个参数一�
 | `big_sig_*` | MR 系 | 大信号阈值与类型 |
 | `group` | 否 | 继承：缺省字段从 `group` 所列策略名合并 |
 
-各 `pricer_type` 另有专用字段（如 `BAR_INTERVAL` 的 `checkpoints`、`VOLUME_REVERSE` 的 `volume_thresh`），见对应 `regression_t_*_init.cpp` 内 `assert(has_param(...))`。
+各 `pricer_type` 另有专用字段（如 `BAR_INTERVAL` 的 `checkpoints`、`VOLUME_REVERSE` 的 `volume_thresh`），见对应 `regression_t_*_init.cpp` 内 `strategy_parser_t::require_param(...)`。
 
 ### 8.3 `strategy_parser_t`
 
@@ -276,7 +276,7 @@ JSON 对象：**顶层键 = 策略名**（与 `prc.Strategy` 第一个参数一�
 
 Bridge 层：**[`tests/bridge/`](../../tests/bridge/)**（**`[bridge]`×14**：smoke 4 + feed 5 + v3 2 + aggregate 3；其中 9 例带 `[regression]`）。
 
-`trade_server_t` 用例在 [`trade/trade_server_test.cpp`](../../tests/trade/trade_server_test.cpp)（**`[trade_server]`×23**）；装饰器链/限价/IOC 见 [`order_handler_chain_test.cpp`](../../tests/trade/order_handler_chain_test.cpp)（**`[order_handler_chain]`×10**、`[strategy_manager]`×2）。
+`trade_server_t` 用例在 [`trade/trade_server_test.cpp`](../../tests/trade/trade_server_test.cpp)（**33** 例：`[trade_server]`×29、`[self_trade]`×3、`[margin]`×4，另有 `[trade][position]`×1、`[trade][reconciliation]`×2）；策略侧下单/拒单回滚见 [`order_handler_test.cpp`](../../tests/strategy/order_handler_test.cpp)（`[order_handler]`×4），本地仓位账见 [`position_monitor_test.cpp`](../../tests/strategy/position_monitor_test.cpp)（`[strat_position]`×1）。
 
 运行（需 `-DPLOUTUS_BUILD_TESTS=ON`，在 `build-ut/ploutus/` 或 `build/ploutus/` 下）：
 
@@ -285,9 +285,11 @@ ctest -R ploutus_ut -V
 ./ut "[regression]"       # 20（策略 11 + bridge 9）
 ./ut "[bridge]"           # 14
 ./ut "[bridge][regression][feed]"
-./ut "[trade_server]"     # 23
-./ut "[order_handler_chain]"  # 10
-./ut "[order_handler]"    # 或其他模块标签
+./ut "[trade_server]"     # 29（文件内共 33 例）
+./ut "[self_trade]"       # 3：按合约自成交
+./ut "[margin]"           # 4：在途 / 持仓保证金
+./ut "[order_handler]"    # 4：策略侧下单 / 拒单回滚
+./ut "[strat_position]"   # 1：本地仓位账
 ```
 
 全量约 **~77** 例（不含 `[hide]` 性能用例），以 `./ut --list-tests` 为准。

@@ -5,7 +5,7 @@
  * receptor_i — 下行消息回调抽象；与 sender_i 配对构成 ploutus 全链路 IO 模型。
  *
  * receptor_chain_i  ：强引用链，适合长期持有的下游（如 order_handler → regression）。
- * receptor_wchain_i ：weak_ptr 链，避免 sender/receptor 循环引用（如 Trade Server 侧策略注册）。
+ * receptor_wchain_i ：weak_ptr 链，避免 sender/receptor 循环引用。
  */
 #ifndef __PLOUTUS_I_RECEPTOR_I__
 #define __PLOUTUS_I_RECEPTOR_I__
@@ -72,8 +72,8 @@ namespace ploutus
             };
 
             /**
-            * 弱引用责任链：chain_ 为 weak_ptr，避免 Ts/策略双向 shared_ptr 循环引用。
-            * 典型：trade_server_t 注册策略、order_handler 挂 losswin/regression 下游。
+            * 弱引用责任链：chain_ 为 weak_ptr，避免上下游 shared_ptr 循环引用。
+            * 典型：order_handler 挂 losswin/regression 下游。
             */
             class receptor_wchain_i : public receptor_i
             {

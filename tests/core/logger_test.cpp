@@ -3,15 +3,36 @@
  */
 
 #include <cstdio>
+#include <string>
 #include <fstream>
 #include <sstream>
-#include <string>
 
 #include <ploutus/log/logger_t.h>
 
 #include <catch.hpp>
 
 using namespace ploutus::log;
+
+namespace
+{
+    bool wait_for_log_content(const std::string& path, const std::string& needle)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+        while (std::chrono::steady_clock::now() < deadline)
+        {
+            std::ifstream in(path);
+            std::stringstream ss;
+            ss << in.rdbuf();
+            if (ss.str().find(needle) != std::string::npos)
+            {
+                return true;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        return false;
+    }
+}
+
 
 TEST_CASE("logger file sink writes messages", "[logger][core]")
 {
@@ -21,15 +42,9 @@ TEST_CASE("logger file sink writes messages", "[logger][core]")
     PLOUTUS_LOGI("bbb");
     logger_t::print("", logger_t::level_t::NONE);
 
-    std::ifstream in(path);
-    REQUIRE(in.is_open());
-    std::stringstream ss;
-    ss << in.rdbuf();
-    const std::string content = ss.str();
-    REQUIRE(content.find("aaa") != std::string::npos);
-    REQUIRE(content.find("bbb") != std::string::npos);
+    REQUIRE(wait_for_log_content(path, "aaa"));
+    REQUIRE(wait_for_log_content(path, "bbb"));
 
-    in.close();
     std::remove(path.c_str());
     logger_t::reset("", logger_t::level_t::INFO);
 }

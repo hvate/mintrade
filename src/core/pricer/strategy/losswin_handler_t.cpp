@@ -836,6 +836,7 @@ static bool is_risk_control_reject(const order_result_t& result)
         case order_result_t::EXCEED_MARGIN:
         case order_result_t::EXCEED_MAX_POS:
         case order_result_t::EXCEED_PRICE_LIMIT:
+        case order_result_t::POSITION_MISMATCH:
             return true;
         default:
             return false;
@@ -920,7 +921,7 @@ void losswin_handler_t::recv(const msg_t& msg)
 {
     if (msg.type == msg_t::ACK_MKT)
     {
-        market_data_ = static_cast<ploutus::signal::market_data_t*>(msg.buf);
+        market_data_ = static_cast<ploutus::types::market_data_t*>(msg.buf);
         PLOUTUS_LOGI("{} ACK_MKT {}", tag_, market_data_->contract);
         order_handler_->recv(msg);
         return;

@@ -85,9 +85,9 @@ C++ demo 默认 `PLOUTUS_CONFIG_DIR=src/examples/python`；使用 [`config/`](..
 | `conf.add` 名 | 典型文件 | 解析器 | 消费者 |
 |---------------|----------|--------|--------|
 | `signal` | `signals.conf` | `signal_parser_t` | Signal Server（`signal_server_t`） |
-| `symbol` | `symbol_list.conf` | `symbol_parser_t` | Ss、regression、`position_manager_t` |
+| `symbol` | `symbol_list.conf` | `symbol_parser_t` | Ss、regression、`order_ledger_t`（Ts 限价配置） |
 | `strategy` | `strategy_info.conf` / `strategy.conf` | `strategy_parser_t` | `regression_t::init()`、`prc.Strategy` |
-| `risk` | `risk.conf` | `risk_parser_t` | `position_manager_t`（Trade Server 风控） |
+| `risk` | `risk.conf` | `risk_parser_t` | `order_ledger_t`（Ts 账本 / 风控配置） |
 | `vars` | `all_vars_list.conf` | 通用 `conf_t` | 仅 `test_conf.py` 演示 `conf.dump` |
 
 `conf.merge(name, path)` 可叠加同名校验块；`conf.dump(name, path)` 导出合并结果（见 [`test_conf.py`](../src/examples/python/test_conf.py)）。
@@ -238,9 +238,9 @@ JSON **对象**：顶层 **键 = port 名**（如 `rb`）。解析器：[`symbol
 | `commission` | 是 | 手续费率或固定费（见 `mode`） |
 | `mode` | 是 | `percentage`（费率 × 名义）或 `fixed`（费率 × 成交量） |
 | `symbol` | 否 | 品种代码（**解析器不读**；常与 port 相同，便于人工阅读） |
-| `max_price` / `min_price` | 否 | 涨跌停；缺省 **NaN**；策略设 `has_max_min` 时建议填写；**Trade Server** `position_manager_t::check_price_limit` 在二者均有效时拒单（`EXCEED_PRICE_LIMIT`） |
+| `max_price` / `min_price` | 否 | 涨跌停；缺省 **NaN**；策略设 `has_max_min` 时建议填写；**Trade Server** `price_limit_rule_t` 读 `order_ledger_t` 快照，在二者均有效时拒单（`EXCEED_PRICE_LIMIT`） |
 
-**使用者**：Ss 订阅、`regression` 换算 tick/乘数、`position_manager` 持仓/保证金/限价风控、`td_console` 手续费 PnL。
+**使用者**：Ss 订阅、`regression` 换算 tick/乘数、`order_ledger_t` 持仓/保证金/限价快照（`order_rules_t` 规则链消费）、`td_console` 手续费 PnL。
 
 ### 仓库示例
 
@@ -579,7 +579,7 @@ Bar / TOP / losswin 系、`DAILY_PLAIN`、`INTRADAY_VOLUME` **无** bigsig。
 
 ## risk.conf
 
-JSON **对象**；[`position_manager_t::reload_config`](../src/core/trade/position_manager_t.cpp) 读取。解析器：[`risk_parser_t`](../src/core/utils/risk_parser_t.cpp)。
+JSON **对象**；[`order_ledger_t::reload_config`](../src/core/trade/order_ledger_t.cpp) 读取。解析器：[`risk_parser_t`](../src/core/utils/risk_parser_t.cpp)。
 
 ### 字段
 

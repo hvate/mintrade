@@ -17,7 +17,7 @@ ploutus 把量化交易拆成几层，每层只认 **`msg_t` 信封**（类型�
 | K 线和因子是一回事吗？ | **不是** | K 线在策略/pricer 的 `update_bar_data`；因子在 Signal Server 的 `calc_t` |
 | 因子怎么算、怎么给策略？ | `signal_server_t` | `signals.conf` → 算法 → `PUB_SIG`（本地订阅为空脉冲 + 读缓存） |
 | 策略什么时候下单？ | `regression_t` | 按 `pricer_type` 把信号变成目标价/数量，调 `order_handler_t`；**价格/手数细节**见 [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md) |
-| 谁审核订单、谁记持仓？ | `trade_server_t` | `position_manager_t` + `order_manager_t` + 自成交检查 |
+| 谁审核订单、谁记持仓？ | `trade_server_t` | `rule_chain_t`（5 条规则）+ `order_ledger_t`（唯一账本） |
 | 回放和实盘差在哪？ | Md/Td 来源 | 录播用 `MdReplayer` + 仿真 Td；实盘用 CTP 等 |
 
 **新人建议**：先通读本页总览图 → 按阶段 1–7 扫一遍 → 跑 [§相关 demo](#相关-demo-与命令) 里的一条命令 → 需要细节时再点文末专篇链接。
@@ -60,9 +60,9 @@ flowchart TB
 
     subgraph ts_path["阶段 5–7：Trade Server"]
         Ts["trade_server_t"]
-        PM["position_manager_t\nrisk.conf"]
-        OM["order_manager_t"]
-        STC["self_trade_checker_t"]
+        Rules["rule_chain_t\n价格/手数/方向/保证金/自成交"]
+        Ledger["order_ledger_t\n唯一账本 + id 映射"]
+        Router["order_router_t\nlocal_id → receptor"]
         Td["td_exchange_t\n柜台 Td"]
     end
 
@@ -80,14 +80,14 @@ flowchart TB
     SigW --> Reg
     Reg --> OH
     OH -->|"PLC_ORD"| Ts
-    Ts --> SM --> PM --> STC --> OM
+    Ts --> Rules --> Ledger --> Router
     Ts -->|"PLC_ORD"| Td
     Td -->|"ORD_STS"| Ts
     Ts -->|"ORD_STS"| OH
     OH --> Reg
 ```
 
-图中：`SM`=`strategy_manager_t`，`PM`=`position_manager_t`，`STC`=`self_trade_checker_t`，`OM`=`order_manager_t`（调用顺序外→内）。
+图中 Ts 内部：`Rules`=`rule_chain_t`（5 条准入规则），`Ledger`=`order_ledger_t`（唯一权威账本），`Router`=`order_router_t`（回报路由）。旧的 `sm → pm → sc → om` 装饰器链已删除，文件不参与编译。
 
 **要点**：
 
@@ -187,7 +187,7 @@ md.run()  # 阻塞，tick 经回调驱动
             static inline bool update_bar_data(std::vector<bar_t> & bar_data,
                                                uint64_t stime,
                                                uint64_t bar_size,
-                                               ploutus::signal::market_data_t * md)
+                                               ploutus::types::market_data_t * md)
             {
                 uint64_t md_time = ploutus::time::nano_in_day(uint64_t(md->timestamps.exchange));
                 double lastprice = md->lastprice;
@@ -257,59 +257,57 @@ PLOUTUS_TRADING_DAY=20161111 \
 
 ## 阶段 5：下单（order_handler → Trade Server → Td）
 
-策略经 `order_handler_t` 构造 `PLC_ORD`（`smart_limit_order`、`gfd_limit_order` 等）发给 `trade_server_t`；Ts 分配 **策略 local_id**、过装饰器链 **`strategy_manager_t` → `position_manager_t` → `self_trade_checker_t` → `order_manager_t`**，通过后转发 Td；`ORD_STS` 沿原路回到策略（Td id 在 `NEW` 时映射为策略 id）。风控拒单**不转发**柜台，策略立即收到 `ORD_STS`。
+策略经 `order_handler_t` 构造 `PLC_ORD`（`smart_limit_order`、`gfd_limit_order` 等）发给 `trade_server_t`；Ts 分配 **策略 local_id**、过规则链 **`price_limit` → `max_size` → `direction` → `margin` → `self_trade`**，通过后 `ledger_->place` + `router_->add` 再转发 Td；`ORD_STS` 由账本改写 id 后沿 router 回到策略（Td id 在 `NEW` 时映射为策略 id）。风控拒单**不转发**柜台，策略立即收到 `ORD_STS`。
 
 **专篇**（`exec_mode` 定价、smoke 数字例、local_id 映射、`init_query`）：[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md) §2–4、[TRADE_SERVER.md](TRADE_SERVER.md)。
 
 ---
 
-## 阶段 6：订单管理（`order_manager_t`）
+## 阶段 6：订单账本（`order_ledger_t`）
 
 > Trade Server 侧行为详见 [TRADE_SERVER.md](TRADE_SERVER.md)。
 
 ### 6.1 职责
 
-维护每张单的 **`state_t`**（`id2state_`）：
+`order_ledger_t` 是 Ts 的**唯一权威账本**，维护：
 
-| 字段 | 含义 |
+| 数据 | 含义 |
 |------|------|
-| `place_order` | 原始报单 |
-| `filled_volume` / `remain_volume` / `cancel_volume` | 成交量 |
-| `avg_filled_price` | 加权均价（Td 常为 0，Ts/OM 合并） |
-| `done` | 是否终态 |
-| `order_results` | 回报历史 |
+| `inflight_` | 在途单：策略 local_id、Td id、owner、方向、原始手数、当前 `order_result_t` |
+| `positions_` | 合约总仓 / 保证金视图（今昨仓、在途、占用保证金） |
+| `strategy_positions_` | 按 owner 拆分的策略持仓（有独立测试，但策略侧已不查询） |
+| `idmap_` / `ridmap_` / `id2result_` | 策略 id ↔ Td id 双向映射 |
+
+执行状态的唯一权威是 `inflight_order_t::result`（`order_result_t`）；早期散落的镜像字段（filled/cancel/done）已清理，均价 `last_known_avg_px` 只是粘性回退值。
 
 ### 6.2 状态流转（概念）
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PrePlace: PLC_ORD 进入 Ts
-    PrePlace --> Rejected: pre_place 失败
-    PrePlace --> PendingNew: 转发 Td
+    [*] --> PendingNew: PLC_ORD 过规则链后入账
     PendingNew --> Accepted: ORD_STS ACCEPT
     Accepted --> Partial: 部分成交
     Partial --> Filled: 全部成交
     Accepted --> Canceled: 撤单
     Partial --> Canceled: 撤单
-    Rejected --> [*]
+    Rejected --> [*]: 规则链拒绝（不入账）
     Filled --> [*]
     Canceled --> [*]
 ```
 
-### 6.3 `pre_on_result` 做什么
+### 6.3 回报处理 `apply`
 
-每次 `ORD_STS`（非 NEW/ACCEPT）进入 `order_manager_t::pre_on_result`：
+每次 `ORD_STS`（非 NEW）进入 `ledger_->apply`：
 
-- 更新成交量、剩余量、撤单量；
-- 重算 `avg_filled_price`；
-- 追加到 `order_results` 列表；
-- 若 `result.done()`，标记 `state.done = true`。
+- 按累计 filled/cancel **差额**幂等更新（重复回报 delta=0，回退回报返回 false 且 Ts 不再路由）；
+- 更新策略持仓均价（空仓新开 / 同向加仓 / 反向部分平 / 平完 / 反手五类分支）；
+- `result.done()` 后 `router_` erase receptor，`ledger_->clean` 清映射。
 
-策略侧 `order_handler_t::recv(ORD_STS)` 再更新 `position_monitor_t`（theo/current 仓位）并 `chain_recv` 给 `regression_t::*_result_logic`。
+策略侧 `order_handler_t::recv(ORD_STS)` 再更新本地 `position_monitor_t`（theo/current 仓位）并 `chain_recv` 给 `regression_t::*_result_logic`。
 
 ---
 
-## 阶段 7：仓位与风控（`position_manager_t` / `risk.conf`）
+## 阶段 7：风控与双账本（`rule_chain_t` / `order_ledger_t`）
 
 > `risk.conf` 字段与拒单码详见 [CONFIG.md](CONFIG.md)、[TRADE_SERVER.md](TRADE_SERVER.md)。
 
@@ -317,32 +315,37 @@ stateDiagram-v2
 
 | 字段 | 作用 |
 |------|------|
-| `total_margin` | 剩余可用保证金 |
+| `total_margin` | **本系统允许使用的总保证金预算**（非柜台 Available） |
 | `default_max_size` / `max_size` | 单合约最大持仓手数 |
 | `default_max_net_size` / `max_net_size` | 最大净持仓 |
 | `margin` | 每合约保证金率 |
 | `close_order` | 平仓顺序偏好 |
+| `max_price` / `min_price`（`symbol_list.conf`） | 涨跌停价格限制 |
 | `long_yesterday` / `long_today` / `short_*` | 初始持仓（仿真/回放） |
 
-加载：`position_manager_t::reload_config()` / `reload_position()`；Ts 暴露 `reload_config()`、`log_position()`。
+加载：`order_ledger_t::reload_config()` / `reload_position()`；Ts 暴露同名 `reload_config()`、`log_position()`。
 
-### 7.2 下单前检查 `pre_place_order`
+### 7.2 准入规则链 `rule_chain_t::check`
 
-顺序（见 [`position_manager_t.cpp`](../src/core/trade/position_manager_t.cpp)）：
+按注册顺序执行，任一失败即拒单（见 [`order_rules_t.cpp`](../src/core/trade/order_rules_t.cpp)）：
 
-1. `check_price_limit` → 失败则 `EXCEED_PRICE_LIMIT`
-2. `check_max_size` → 失败则 `EXCEED_MAX_POS`
-3. `get_direction`（OPEN / CLOSE_TODAY / CLOSE_YESTERDAY）
-4. 若 OPEN：`check_margin` → 失败则 `EXCEED_MARGIN`
-5. `add_processing_volume` 预占在途量；`g_processing_volume_committed = true`
+| 顺序 | 规则 | 拒单码 |
+|------|------|--------|
+| 1 | `price_limit_rule_t` | `EXCEED_PRICE_LIMIT` |
+| 2 | `max_size_rule_t` | `EXCEED_MAX_POS` |
+| 3 | `direction_rule_t` | `EXCEED_MAX_POS` |
+| 4 | `margin_rule_t` | `EXCEED_MARGIN` |
+| 5 | `self_trade_rule_t` | `EXCEED_MAX_POS` |
 
-### 7.3 回报后更新持仓 `pre_on_result`
+`decision_t` 同时携带方向决策，经 `decision_state_t` 在规则间传递（规则链按声明顺序执行是隐式契约）。
 
-按 `direction`（OPEN / CLOSE_TODAY / CLOSE_YESTERDAY）更新：
+### 7.3 成交后更新账本 `apply`
 
-- `bought` / `shorten`（今仓）
-- `bought_yesterday` / `shorten_yesterday`
+按 `direction`（OPEN / CLOSE_TODAY / CLOSE_YESTERDAY）更新今昨仓与在途：
+
+- `bought` / `shorten`（今仓）、`bought_yesterday` / `shorten_yesterday`
 - `buying` / `shorting` / `selling` / `covering`（在途）
+- 保证金占用按剩余敞口重算，平仓/撤单释放占用
 
 ### 7.4 拒单原因码
 
@@ -350,20 +353,19 @@ stateDiagram-v2
 |-------------------|------|----------|
 | `NO_ERROR` | 正常 | — |
 | `EXCEED_PRICE_LIMIT` | 限价越界 | `symbol_list.conf` 的 `max_price`/`min_price` |
-| `EXCEED_MAX_POS` | 超最大持仓 | `max_size` 为 0、port 未配 |
+| `EXCEED_MAX_POS` | 超最大持仓 | `max_size` 为 0、port 未配、方向不匹配、自成交 |
 | `EXCEED_MARGIN` | 保证金不足 | `total_margin` 过小 |
-| `SELF_TRADE` | 自成交 | `self_trade_checker_t` 拦截 |
 
 风控拒单：**不转发 Td**，策略立即收到 `ORD_STS`（`done=true`）。
 
-### 7.5 策略侧 vs Ts 侧持仓
+### 7.5 策略侧 vs Ts 侧持仓（两份独立账本）
 
 | 层次 | 组件 | 用途 |
 |------|------|------|
-| Trade Server | `position_manager_t` | 真实风控、保证金、今昨仓 |
+| Trade Server | `order_ledger_t` | 真实风控、保证金、总仓、id 映射 |
 | 策略 | `position_monitor_t` | 理论仓 `theo_position`、当前仓 `current_position`、PnL 估算 |
 
-两者通过回报同步；策略在 tick 上做的 `theo_position` 用于防止重复发单。
+策略账为**本地权威**：靠 `PLC_ORD` 预扣 + `ORD_STS` 增量维护，**不回头查询 Ts**。这是明确的架构取舍——回报丢失会导致策略账漂移且无兜底对账；Ts 侧风控用总账，资金安全不受影响。
 
 ---
 
@@ -381,7 +383,7 @@ sequenceDiagram
     participant Reg as regression_t
     participant OH as order_handler_t
     participant Ts as trade_server_t
-    participant PM as position_manager_t
+    participant Ledger as order_ledger_t
     participant Td as td_exchange_t
 
     Note over Reg,Ss: 已 start()，SUB_SYM + SUB_SIG 完成
@@ -400,14 +402,15 @@ sequenceDiagram
     Reg->>OH: smart_limit_order(vol)
     OH->>OH: position_monitor on_order_placed
     OH->>Ts: send PLC_ORD
-    Ts->>PM: pre_place_order 风控
+    Ts->>Ts: rules_.check 规则链
     alt 拒单
         Ts->>OH: recv ORD_STS REJECT
     else 通过
+        Ts->>Ledger: place + router.add
         Ts->>Td: PLC_ORD
-        Td->>Ts: ORD_STS NEW（映射 id，不上报）
+        Td->>Ts: ORD_STS NEW（map_id，不上报）
         Td->>Ts: ORD_STS ACCEPT / FILLED
-        Ts->>PM: on_result 更新持仓
+        Ts->>Ledger: apply 更新账本
         Ts->>OH: recv ORD_STS（策略 local_id）
         OH->>Reg: chain_recv → take_result_logic
     end
@@ -518,7 +521,7 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | `symbol_list.conf` | `symbol_parser_t` | Md、Ss、策略、风控 |
 | `strategy_info.conf` | `strategy_parser_t` | `regression_t` 系数、`pricer_type` |
 | `strategy.conf` | `strategy_parser_t` | 部分策略参数 |
-| `risk.conf` | `risk_parser_t` | `position_manager_t` |
+| `risk.conf` | `risk_parser_t` | `order_ledger_t` / `margin_rule_t` / `max_size_rule_t` |
 
 | 链路阶段 | 核心源文件 |
 |----------|------------|
@@ -531,5 +534,6 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | bar 逻辑 | `regression_t_bar_interval_logic.cpp`、`regression_t_volume_bar_logic.cpp` |
 | 下单 | `src/core/pricer/strategy/order_handler_t.cpp` |
 | Trade Server | `src/core/trade/trade_server_t.cpp` |
-| 订单管理 | `src/core/trade/order_manager_t.cpp` |
-| 仓位风控 | `src/core/trade/position_manager_t.cpp` |
+| 准入规则 | `src/core/trade/order_rules_t.cpp` |
+| 账本 / id 映射 | `src/core/trade/order_ledger_t.cpp` |
+| 回报路由 | `src/core/trade/order_router_t.cpp` |

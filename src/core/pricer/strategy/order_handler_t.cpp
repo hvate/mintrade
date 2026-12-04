@@ -25,7 +25,7 @@ using ploutus::i::sender_i;
 using ploutus::i::receptor_i;
 
 using ploutus::time::nano_to_string;
-using ploutus::signal::market_data_t;
+using ploutus::types::market_data_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::utils::strategy_parser_t;
 
@@ -205,15 +205,37 @@ void order_handler_t::recv(const msg_t& msg)
         return;
     }
 
-    if (!market_data_)
+    if (msg.type != msg_t::ORD_STS)
     {
-        PLOUTUS_LOGW("[order_handler_t] market_data_ is null, skipping");
         return;
     }
 
-    auto timestamp = market_data_->timestamps.exchange.load();
-    std::string last_md_time = nano_to_string(timestamp);
+    std::string last_md_time = "no_market_data";
+    if (market_data_)
+    {
+        last_md_time = nano_to_string(market_data_->timestamps.exchange.load());
+    }
+
+    auto update_price_if_ready = [this]()
+    {
+        if (market_data_)
+        {
+            position_monitor_->on_price_updated(get_mid_px(market_data_));
+        }
+    };
+
     auto result = *static_cast<const order_result_t*>(msg.buf);
+    std::string result_signature;
+    result.SerializeToString(&result_signature);
+    {
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        if (!processed_results_.insert(result_signature).second)
+        {
+            PLOUTUS_LOGW("{} [duplicate ORD_STS ignored] local_id={} status={}",
+                tag_, result.local_id(), static_cast<int>(result.status()));
+            return;
+        }
+    }
     int target_volume = result.remain_volume() + result.filled_volume() + result.cancel_volume();
     std::string side = target_volume > 0 ? "BUY" : "SELL";
 
@@ -224,9 +246,9 @@ void order_handler_t::recv(const msg_t& msg)
             PLOUTUS_LOGW("{} [order rejected in NEW]: order_num: {} reason: {}, px: {}, qty: {} md time: {}",
                 tag_, order_number_, result.reason(), result.target_px(), result.target_vo(), last_md_time);
 
-            position_monitor_->on_order_rejected(result.remain_volume());
+            position_monitor_->on_order_rejected(result.target_vo());
             order_number_++;
-            position_monitor_->on_price_updated(get_mid_px(market_data_));
+            update_price_if_ready();
             chain_recv(msg);
         }
         else if (!only_chain_traded_)
@@ -240,18 +262,18 @@ void order_handler_t::recv(const msg_t& msg)
         PLOUTUS_LOGW("{} [order rejected]: order_num: {} reason: {}, px: {}, qty: {} md time: {}",
             tag_, order_number_, result.reason(), result.target_px(), result.target_vo(), last_md_time);
 
-        position_monitor_->on_order_rejected(result.remain_volume());
+        position_monitor_->on_order_rejected(result.target_vo());
         if (result.done())
         {
             order_number_++;
         }
-        position_monitor_->on_price_updated(get_mid_px(market_data_));
+        update_price_if_ready();
         chain_recv(msg);
         return;
     }
     else if (result.status() == order_result_t::ACCEPT)
     {
-        PLOUTUS_LOGI("{} [receive order response]: order_num: {} type: {} " 
+        PLOUTUS_LOGI("{} [receive order response]: order_num: {} type: {} "
             "symbol: {} side: {} target_px: {} target_qty: {} {} {} {} md timestamp: {}",
             tag_, order_number_, "ACCEPT", result.contract(), side, result.target_px(), 
             target_volume, result.remain_volume(), result.filled_volume(), result.cancel_volume(), last_md_time);
@@ -263,7 +285,7 @@ void order_handler_t::recv(const msg_t& msg)
         }
         return;
     }
-    PLOUTUS_LOGI("{} [receive order response]: order_num: {} local_id: {} type: {} symbol: {} side: {} " 
+    PLOUTUS_LOGI("{} [receive order response]: order_num: {} local_id: {} type: {} symbol: {} side: {} "
         "target_price: {} filled_price: {} target_qty: {} filled_qty: {}@{} cancel_qty: {} remain_qty: {} md_timestamp: {}",
         tag_, order_number_, result.local_id(), _status_name(result, tag_), result.contract(), side, result.target_px(), 
         result.avg_filled_px(), target_volume, result.filled_volume(), result.avg_filled_px(), result.cancel_volume(), result.remain_volume(), last_md_time);
@@ -290,7 +312,7 @@ void order_handler_t::recv(const msg_t& msg)
         PLOUTUS_UNREACHABLE("order_handler_t: unexpected time_condition {}", static_cast<int>(result.time_condition()));
     }
 
-    position_monitor_->on_price_updated(get_mid_px(market_data_));
+    update_price_if_ready();
     chain_recv(msg);
 }
 
@@ -330,7 +352,7 @@ void order_handler_t::remove_order(uint64_t local_id)
 
 void order_handler_t::gfd_limit_order(uint64_t timestamp, int64_t volume, double price)
 {
-    PLOUTUS_LOGI("[smart_order_gfd]: order_num: {} symbol: {} side: {} target_price: {} target_qty: {} md_timestamp: {} ", 
+    PLOUTUS_LOGI("[smart_order_gfd]: order_num: {} symbol: {} side: {} target_price: {} target_qty: {} md_timestamp: {} ",
         order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), price, volume, nano_to_string(timestamp));
     place_limit_order(timestamp, volume, price, place_order_t::GFD);
 }
@@ -557,7 +579,7 @@ bool order_handler_t::has_ask(double ask)
     return false;
 }
 
-static double _pick_price(int64_t volume, const ploutus::signal::market_data_t* md, double ticksize)
+static double _pick_price(int64_t volume, const ploutus::types::market_data_t* md, double ticksize)
 {
     // 买：ask1+2tick；卖：bid1-2tick，作为 IOC 限价穿透价
     return volume > 0 ? md->ask[0].price + 2 * ticksize : md->bid[0].price - 2 * ticksize;
@@ -614,6 +636,7 @@ void order_handler_t::aggressive_limit_order(uint64_t timestamp, int64_t volume)
 /**
  * 发单路径：on_order_placed 预扣理论持仓 → 构造 place_order_t → trade_server_->send(PLC_ORD)。
  * Ts recv 侧分配 local_id（通常纳秒时间戳），NEW/ACCEPT 回报中带同一 id；本类不在发单前知晓 local_id。
+ * 策略账为本地权威：各自按 PLC_ORD / ORD_STS 增量维护，不回头查询 Ts。
  */
 void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond)
 {

@@ -6,7 +6,7 @@
  *
  * 在整条 Pricer 链路中的位置：
  *   regression_t::take_md_logic / prepare_* → 本类 smart_* / gfd_limit_order / place_limit_order
- *   → trade_server_t::recv(PLC_ORD / ABT_ORD) 分配策略 local_id、过风控链 → td 柜台
+ *   → trade_server_t::recv(PLC_ORD / ABT_ORD) 分配策略 local_id、过规则链与账本 → td 柜台
  *   → ORD_STS 沿 Ts→策略原路返回 → 本类 recv() 更新 position_monitor_ 与挂单表
  *   → chain_recv() 转发至下游（losswin_handler_t 或 regression_t）。
  *
@@ -29,12 +29,14 @@
 #include "protobuf/order_t.pb.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
-#include "ploutus/signal/market_data_t.h"
+#include "types/market_data_t.h"
 
 #include <map>
 #include <mutex>
 #include <atomic>
 #include <memory>
+#include <string>
+#include <unordered_set>
 
 namespace ploutus
 {
@@ -176,6 +178,7 @@ namespace ploutus
                         int64_t     stat;           // -1 表示已发起撤单（cancel_limit_order 发 ABT 时置位）
                     };
 
+
                 private:
                     double ticksize_;                         // 定价与 cancel/has_* 的 tick 对齐
                     std::string tag_;                         // 日志前缀 "[order_handler <strat>]"
@@ -184,12 +187,13 @@ namespace ploutus
                     std::recursive_mutex mutex_;              // 保护 bid_orders_/ask_orders_
                     std::map<uint64_t, order_info_t> bid_orders_;  // local_id → 买单（volume>0 侧）
                     std::map<uint64_t, order_info_t> ask_orders_;  // local_id → 卖单
+                    std::unordered_set<std::string> processed_results_; // 完全相同的重复 ORD_STS 只处理一次
                     std::weak_ptr<ploutus::i::sender_i> signal_server_;  // 发 SUB_SYM/UNS_SYM
                     std::shared_ptr<ploutus::i::sender_i> trade_server_; // 发 PLC_ORD/ABT_ORD，通常为 trade_server_t
                     std::shared_ptr<position_monitor_t> position_monitor_; // 理论/实际持仓与 PnL，regression 读 get_position()
 
                 private:
-                    signal::market_data_t* market_data_;      // ACK_MKT 绑定，定价与 recv 时间戳来源
+                    types::market_data_t* market_data_;      // ACK_MKT 绑定，定价与 recv 时间戳来源
                     std::atomic<uint64_t> order_number_;      // 已完结订单计数（done 时递增），日志 orderNum
                     std::atomic<uint64_t> cancel_count_;      // cancel_limit_order 调用次数
                     std::atomic<bool> only_chain_traded_;     // 见 set_chain；控制 NEW/ACCEPT 是否 chain_recv

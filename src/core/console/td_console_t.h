@@ -4,7 +4,7 @@
  *
  * td_console_t — 交互式/脚本化交易控制台（Tcon）。
  * 职责：
- * - 仅 Td 模式：place_order / cancel_order / query_order 直连 trade_server_t
+ * - 仅 Td 模式：place_order / cancel_order / query_order 直连 Td sender
  * - Ss+Td 模式：add_contract 订阅行情，封装 order_handler_t / losswin_handler_t 发单
  * - place_flat_order：POS_STS 查仓 → PUB_MKT 驱动 losswin 止损平仓
  * - change_position：调用方传入目标量 → PUB_MKT 驱动 losswin 止损换仓
@@ -18,7 +18,7 @@
 #include "protobuf/query_t.pb.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
-#include "ploutus/signal/market_data_t.h"
+#include "types/market_data_t.h"
 #include "ploutus/signal/signal_server_t.h"
 #include "pricer/strategy/order_handler_t.h"
 #include "pricer/strategy/losswin_handler_t.h"
@@ -30,7 +30,7 @@
 
 namespace ploutus
 {
-    namespace exchange
+    namespace console
     {
         /**
         * 交易控制台：receptor_i，接收 Ss 行情与 Td 回报，向上层 Python/C++ 脚本暴露发单 API。
@@ -119,10 +119,10 @@ namespace ploutus
                 std::map<std::string, change_order_t> change_orders_;   // 待换仓合约；订阅行情后执行
                 std::shared_ptr<ploutus::signal::signal_server_t> ss_;  // 带 Ss 模式；订阅行情
                 std::map<std::string, std::shared_ptr<ploutus::pricer::strategy::losswin_handler_t>> losswins_;      // 合约 → bracket 处理器
-                std::map<std::string, std::shared_ptr<ploutus::signal::market_data_t>> market_data_by_contract_;     // 合约 → ACK 行情副本
+                std::map<std::string, std::shared_ptr<ploutus::types::market_data_t>> market_data_by_contract_;     // 合约 → ACK 行情副本
                 std::map<std::string, std::shared_ptr<ploutus::pricer::strategy::order_handler_t>> order_handlers_;  // ORDERHAND 合约 → 发单器
         };
-    }
-}
+    } // namespace console
+} // namespace ploutus
 
 #endif

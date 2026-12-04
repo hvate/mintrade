@@ -23,7 +23,7 @@
 #include "ploutus/protobuf/msg_t.h"
 #include "protobuf/market_data_t.pb.h"
 #include "ploutus/interface/sender_i.h"
-#include "ploutus/signal/market_data_t.h"
+#include "types/market_data_t.h"
 
 #include <queue>
 #include <memory>
@@ -74,7 +74,7 @@ namespace ploutus
                 std::queue<std::shared_ptr<order_t>> orders_;     // 待推送回报 FIFO；process_orders 逐单 recv
                 std::map<int64_t, std::shared_ptr<i::receptor_i>> receptors_;          // local_id → 回报 receptor
                 std::map<int64_t, ploutus::protobuf::order_result_t> results_;         // local_id → GFD 在途单快照
-                std::map<std::string, ploutus::signal::market_data_t*> market_data_;   // 合约 → ACK_MKT 绑定的行情
+                std::map<std::string, ploutus::types::market_data_t*> market_data_;   // 合约 → ACK_MKT 绑定的行情
         };
     }
 }

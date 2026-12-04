@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * callback.cpp — 回调式 Md/Td 的 C ABI（cb_market / cb_trader），由 Python 接管行情与报单回调。
  */
-
 #include "export.h"
 #include "protobuf/query_t.pb.h"
 #include <ploutus/pricer/callback_market_t.h>

@@ -1,8 +1,9 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * conf.cpp — conf.add / merge / dump 的 C ABI。
  */
-
 #include "export.h"
 #include "ploutus/conf/conf_t.h"
 

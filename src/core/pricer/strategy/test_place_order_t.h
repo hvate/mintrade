@@ -5,7 +5,7 @@
  * test_place_order_t — 手工/冒烟用下单探针：订阅 trade_symbol，在盘口区间内循环发限价单。
  *
  * 从 strategy_info.conf 读 trade_symbol，经 Ss 订阅行情后由 recv(PUB_MKT) 驱动 place_order。
- * 用于验证 Ts 风控链、ORD_STS 回报与合约元数据解析，非 regression 策略。
+ * 用于验证 Ts 准入规则链、ORD_STS 回报与合约元数据解析，非 regression 策略。
  */
 #ifndef __PLOUTUS_PRICER_STRATEGY_TEST_PLACE_ORDER_T__
 #define __PLOUTUS_PRICER_STRATEGY_TEST_PLACE_ORDER_T__

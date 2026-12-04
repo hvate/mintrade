@@ -7,7 +7,7 @@
  * - send(PLC_ORD)：NEW → ACCEPT → FILLED 或 CANCEL；uniform(0,1)>=pass_ 时走撤单路径
  * - 忽略 ABT_ORD / QUE_ORD（无真实柜台查询与撤单语义）
  * - seed 控制随机可复现；pass_=1 恒成交、pass_=0 恒撤单
- * 线程契约：非线程安全；单 receptor 线程驱动 send（与 trade_server_t 同线程回调链）。
+ * 线程契约：非线程安全；回测/压测由调用方串行驱动 send。
  * 详见 exchange/README.md §td_rander_t。
  */
 #ifndef __PLOUTUS_EXCHANGE_TD_RANDER_T__

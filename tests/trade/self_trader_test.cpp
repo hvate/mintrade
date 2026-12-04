@@ -2,18 +2,16 @@
  * Unit tests for ploutus::trade::self_trader_t.
  */
 
+#include <catch.hpp>
+#include "fakeit.hpp"
 #include <ploutus/trade/self_trader_t.h>
 
-#include <catch.hpp>
-
-#include "fakeit.hpp"
-
-using namespace ploutus;
-using namespace ploutus::trade;
-using namespace ploutus::protobuf;
-using namespace ploutus::signal;
 using namespace std;
 using namespace fakeit;
+using namespace ploutus;
+using namespace ploutus::trade;
+using namespace ploutus::signal;
+using namespace ploutus::protobuf;
 
 namespace
 {

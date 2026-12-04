@@ -7,6 +7,7 @@
 #include <sstream>
 #include <string>
 #include <cmath>
+#include <map>
 #include <queue>
 
 using namespace ploutus::exchange::ftdc;
@@ -58,6 +59,7 @@ namespace
          int64_t cancel;
          double price;
          int64_t filled_volume;
+         int64_t cancel_volume;
          bool Done;
      };
 
@@ -177,10 +179,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           {
               id,
               status,
-              0,
+              filled_volume,
               0,
               0,
               filled_volume,
+              0,
               done
           };
           OnRtnOrder(&order);
@@ -200,7 +203,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               volume,
               cancel,
               price,
-              volume,
+              cumulative_traded_[id] += volume,
+              cumulative_cancel_[id] += cancel,
               done
           };
           OnRtnOrder(&order);
@@ -258,6 +262,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       queue<cancel_order_t> aborts_;
       bool auto_accept_;
       uint64_t id_;
+      std::map<uint64_t, int64_t> cumulative_traded_;
+      std::map<uint64_t, int64_t> cumulative_cancel_;
 
    private:
       virtual void do_proto2td_action(
@@ -323,7 +329,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           result.set_cancel(order.cancel);
           result.set_price(order.price);
           result.set_filled_volume(order.filled_volume);
-          result.set_cancel_volume(order.cancel);
+          result.set_cancel_volume(order.cancel_volume != 0 ? order.cancel_volume : order.cancel);
           result.set_avg_filled_px(order.price);
           result.set_status(order_result_t::status_t(order.Status));
           result.set_done(order.Done);

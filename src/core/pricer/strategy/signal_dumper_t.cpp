@@ -18,7 +18,7 @@ using ploutus::protobuf::msg_t;
 using ploutus::signal::signal_t;
 using ploutus::time::clock_range_t;
 using ploutus::protobuf::storage_t;
-using ploutus::signal::market_data_t;
+using ploutus::types::market_data_t;
 using ploutus::utils::signal_parser_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::protobuf::market_update_t;

@@ -5,9 +5,9 @@
 #include "td_fake.h"
 #include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
 
-using namespace ploutus::exchange::ftdc;
-using namespace fake;
 using namespace std;
+using namespace fake;
+using namespace ploutus::exchange::ftdc;
 
 namespace
 {

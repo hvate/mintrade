@@ -21,19 +21,19 @@ using namespace ploutus::pricer::strategy;
 
 void regression_t::init_daily_param(const std::string& strategy, daily_param_t& param)
 {
-    assert(strategy_parser_t::has_param(strategy, "ma5")
-           && strategy_parser_t::has_param(strategy, "mr_ratio")
-           && strategy_parser_t::has_param(strategy, "ma_ratio")
-           && strategy_parser_t::has_param(strategy, "volume_prev1")
-           && strategy_parser_t::has_param(strategy, "volume_prev2")
-           && strategy_parser_t::has_param(strategy, "volume_ratio")
-           && strategy_parser_t::has_param(strategy, "take")
-           && strategy_parser_t::has_param(strategy, "low_take")
-           && strategy_parser_t::has_param(strategy, "capital")
-           && strategy_parser_t::has_param(strategy, "stop_loss")
-           && strategy_parser_t::has_param(strategy, "px_enter")
-           && strategy_parser_t::has_param(strategy, "pos")
-           && strategy_parser_t::has_param(strategy, "fund_bias"));
+    strategy_parser_t::require_param(strategy, "ma5");
+    strategy_parser_t::require_param(strategy, "mr_ratio");
+    strategy_parser_t::require_param(strategy, "ma_ratio");
+    strategy_parser_t::require_param(strategy, "volume_prev1");
+    strategy_parser_t::require_param(strategy, "volume_prev2");
+    strategy_parser_t::require_param(strategy, "volume_ratio");
+    strategy_parser_t::require_param(strategy, "take");
+    strategy_parser_t::require_param(strategy, "low_take");
+    strategy_parser_t::require_param(strategy, "capital");
+    strategy_parser_t::require_param(strategy, "stop_loss");
+    strategy_parser_t::require_param(strategy, "px_enter");
+    strategy_parser_t::require_param(strategy, "pos");
+    strategy_parser_t::require_param(strategy, "fund_bias");
 
     param.ma5 = strategy_parser_t::get_double_param(strategy, "ma5");
     param.ma_ratio = strategy_parser_t::get_double_param(strategy, "ma_ratio");

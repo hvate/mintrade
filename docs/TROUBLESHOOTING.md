@@ -235,7 +235,7 @@ cmake --build . --target ut
 ctest --output-on-failure -R ploutus_ut
 ```
 
-默认约 **~77** 个用例（不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（20）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（23）、`./ut "[position_manager]"`（7）、`./ut "[order_handler_chain]"`（10）。
+默认约 **~77** 个用例（不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（20）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（29，`trade_server_test.cpp` 共 33 例）、`./ut "[self_trade]"`（3）、`./ut "[margin]"`（4）、`./ut "[order_handler]"`（4）、`./ut "[strat_position]"`（1）。
 
 完整说明（`regression_fixture.h`、`config_fake::init_conf_zero_risk`、目录布局）：[tests/README.md](../tests/README.md)。
 

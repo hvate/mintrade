@@ -27,7 +27,7 @@ using ploutus::utils::signal_parser_t;
 
 using ploutus::signal::signal_t;
 using ploutus::exchange::td_sim_i;
-using ploutus::signal::market_data_t;
+using ploutus::types::market_data_t;
 using ploutus::trade::trade_server_t;
 
 using ploutus::os::ifstream;
