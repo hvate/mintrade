@@ -106,6 +106,33 @@ void regression_t::update_mkt_status()
     return;
 }
 
+/** 把行情消息送进订单责任链；有 losswin 时从链头进入，否则直达 order_handler。 */
+void regression_t::forward_to_order_chain(const msg_t& msg)
+{
+    if (losswin_handler_)
+    {
+        losswin_handler_->recv(msg);
+        return;
+    }
+
+    if (order_handler_)
+    {
+        order_handler_->recv(msg);
+    }
+}
+
+/** ORD_STS 经 order_handler 链到达后，仅在终态用累计成交驱动各 pricer 的 result_logic。 */
+void regression_t::on_ord_sts(const msg_t& msg)
+{
+    const auto& result = *static_cast<const order_result_t*>(msg.buf);
+    if (!result.done())
+    {
+        return;
+    }
+
+    dispatch_result_logic(result.filled_volume(), result.avg_filled_px());
+}
+
 /** 组装 order_handler → losswin_handler（可选）→ regression_t 责任链。 */
 void regression_t::setup_order_chain()
 {
@@ -141,226 +168,164 @@ regression_t::~regression_t()
  */
 void regression_t::recv(const msg_t& msg)
 {
-    if (msg.type == msg_t::ACK_SIG)
+    switch (msg.type)
     {
-        auto signal = static_cast<signal_t*>(msg.buf);
-        PLOUTUS_LOGD("{} subscribed signal {} {}", LOG_, signal->name, signal->is_accept ? " successfully" : " failed");
-        if (!signal->is_accept)
-        {
-            PLOUTUS_LOGE("{} subscribe signal {} FAILED, signal_ready={} (stays INIT)", LOG_, signal->name, stat_.signal_ready);
-        }
-        else
-        {
-            stat_.signal_ready -= 1;
-            signal->time = 0L;
-            signals_.push_back(signal);
-            PLOUTUS_LOGD("{} subscribed signal {} successfully", LOG_, signal->name);
-        }
-
-        update_trading_status();
-        return;
-    }
-    else if (msg.type == msg_t::ACK_MKT)
-    {
-        auto md = static_cast<market_data_t*>(msg.buf);
-        if (md->is_accept)
-        {
-            stat_.market_ready = true;
-            PLOUTUS_LOGI("{} subscribe market data {} successfully", LOG_, md->contract);
-            md_ = md;
-            md_->timestamps.exchange = 0L;
-            if (stat_.use_losswin)
-            {
-                losswin_handler_->recv(msg);
-            }
-            else
-            {
-                order_handler_->recv(msg);
-            }
-
-            update_trading_status();
-        }
-        else
-        {
-            PLOUTUS_LOGE("{} cannot subscribe market data {}", LOG_, md->contract);
-        }
-        return;
-    }
-    else if (msg.type == msg_t::PUB_MKT)
-    {
-        stat_.count += 1;
-        if (!md_)
-        {
-            PLOUTUS_LOGW("[regression_t] md_ is null, skipping");
+        case msg_t::ACK_SIG:  on_ack_sig(msg);  return;
+        case msg_t::ACK_MKT:  on_ack_mkt(msg);  return;
+        case msg_t::PUB_MKT:  on_pub_mkt(msg);  return;
+        case msg_t::PUB_SIG:  on_pub_sig(msg);  return;
+        case msg_t::ORD_STS:  on_ord_sts(msg);  return;
+        case msg_t::AKU_MKT:  PLOUTUS_LOGI("{} [unsubscribe market data]", LOG_); return;
+        case msg_t::AKU_SIG:  PLOUTUS_LOGI("{} [unsubscribe signals]", LOG_);     return;
+        default:
+            PLOUTUS_LOGE("{} unexpected msg type {}", LOG_, int(msg.type));
             return;
-        }
-        uint64_t md_time = uint64_t(md_->timestamps.exchange);
-        PLOUTUS_LOGD("{} recv PUB_MKT msg contract {} timestamp {}", LOG_, md_->contract, nano_to_string(md_time));
-
-        print_md();
-        // TOP/BAR_INTERVAL/VOLUME_REVERSE/VOLUME_BAR/INTRADAY_VOLUME 等 use_losswin 模式经 losswin_handler 转发
-        if (stat_.use_losswin)
-        {
-            losswin_handler_->recv(msg);
-        }
-        else
-        {
-            order_handler_->recv(msg);
-        }
-
-        update_trading_status();
-        if (exch_time_ != md_time)
-        {
-            exch_time_ = md_time;
-            update_time_status();
-        }
-
-        update_mkt_status();
-
-        if (stat_.pricer_type == regression_stat_t::NEXT_TICK_MR || stat_.pricer_type == regression_stat_t::NEXT_TICK_MR_BIG_SIG)
-        {
-            take_md_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::SAME_TICK_TAKER)
-        {
-            same_tick_md_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::SAME_TICK_PATS)
-        {
-            pats_md_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::EARLY_NEXT_TICK_MR)
-        {
-            fast_md_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::NEXT_TICK_SWING)
-        {
-            swing_md_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::BAR_INTERVAL)
-        {
-            bar_interval_md_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::VOLUME_REVERSE)
-        {
-            volume_reverse_md_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::VOLUME_BAR)
-        {
-            volume_bar_md_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::NEXT_TICK_TOP)
-        {
-            top_md_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::DAILY_PLAIN)
-        {
-            daily_plain_md_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::BAR_TOP)
-        {
-            bartop_md_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::INTRADAY_VOLUME)
-        {
-            intraday_volume_md_logic();
-        }
     }
-    else if (msg.type == msg_t::PUB_SIG)
+}
+ 
+void regression_t::on_ack_sig(const msg_t& msg)
+{
+    auto signal = static_cast<signal_t*>(msg.buf);
+    if (!signal->is_accept)
     {
-        bool updated = false;
-        uint64_t md_time = uint64_t(md_->timestamps.exchange);
-        PLOUTUS_LOGD("{} recv PUB_SIG msg contract {} timestamp {} ", LOG_, md_->contract, nano_to_string(md_time));
-
-        uint64_t lastupdate = update_signal(param_.signal_param, updated);
-        if (exch_time_ != lastupdate)
-        {
-            exch_time_ = lastupdate;
-            update_time_status();
-        }
-
-        if (stat_.use_bigsig && updated)
-        {
-            update_bigsig(param_.bigsig_param, param_.signal_param.cmpl_signal);
-        }
-
-        if (stat_.pricer_type == regression_stat_t::EARLY_NEXT_TICK_MR)
-        {
-            fast_signal_logic();
-        }
-        else if (stat_.pricer_type == regression_stat_t::SAME_TICK_TAKER)
-        {
-            same_tick_signal_logic();
-        }
-    }
-    else if (msg.type == msg_t::ORD_STS)
-    {
-        auto result = *static_cast<const order_result_t*>(msg.buf);
-        auto filled_px     = result.avg_filled_px();
-        auto filled_volume = result.filled_volume();
-
-        if (result.done())
-        {
-            if (stat_.pricer_type == regression_stat_t::NEXT_TICK_MR || stat_.pricer_type == regression_stat_t::NEXT_TICK_MR_BIG_SIG || stat_.pricer_type == regression_stat_t::SAME_TICK_TAKER)
-            {
-                take_result_logic(filled_volume, filled_px);
-            }
-            else if (stat_.pricer_type == regression_stat_t::SAME_TICK_PATS)
-            {
-                pats_result_logic(filled_volume, filled_px);
-            }
-            else if (stat_.pricer_type == regression_stat_t::EARLY_NEXT_TICK_MR)
-            {
-                fast_result_logic(filled_volume, filled_px);
-            }
-            else if (stat_.pricer_type == regression_stat_t::NEXT_TICK_SWING)
-            {
-                swing_result_logic(filled_volume, filled_px);
-            }
-            else if (stat_.pricer_type == regression_stat_t::BAR_INTERVAL)
-            {
-                bar_interval_result_logic(filled_volume, filled_px);
-            }
-            else if (stat_.pricer_type == regression_stat_t::VOLUME_REVERSE)
-            {
-                volume_reverse_result_logic(filled_volume, filled_px);
-            }
-            else if (stat_.pricer_type == regression_stat_t::VOLUME_BAR)
-            {
-                volume_bar_result_logic(filled_volume, filled_px);
-            }
-            else if (stat_.pricer_type == regression_stat_t::NEXT_TICK_TOP)
-            {
-                top_result_logic(filled_volume, filled_px);
-            }
-            else if (stat_.pricer_type == regression_stat_t::DAILY_PLAIN)
-            {
-                daily_plain_result_logic(filled_volume, filled_px);
-            }
-            else if (stat_.pricer_type == regression_stat_t::BAR_TOP)
-            {
-                bartop_result_logic(filled_volume, filled_px);
-            }
-            else if (stat_.pricer_type == regression_stat_t::INTRADAY_VOLUME)
-            {
-                intraday_volume_result_logic(filled_volume, filled_px);
-            }
-        }
-    }
-    else if (msg.type == msg_t::AKU_MKT)
-    {
-        PLOUTUS_LOGI("{} [unsubscribe market data]", LOG_);
-    }
-    else if (msg.type == msg_t::AKU_SIG)
-    {
-        PLOUTUS_LOGI("{} [unsubscribe signals]", LOG_);
+        PLOUTUS_LOGE("{} subscribe signal {} FAILED, signal_ready={} (stays INIT)",
+                     LOG_, signal->name, stat_.signal_ready);
     }
     else
     {
-        PLOUTUS_LOGE("{} unexpected msg type", LOG_);
+        stat_.signal_ready -= 1;
+        signal->time = 0L;
+        signals_.push_back(signal);
+        PLOUTUS_LOGD("{} subscribed signal {} successfully", LOG_, signal->name);
+    }
+    update_trading_status();
+}
+
+void regression_t::on_ack_mkt(const msg_t& msg)
+{
+    auto md = static_cast<market_data_t*>(msg.buf);
+    if (!md->is_accept)
+    {
+        PLOUTUS_LOGE("{} cannot subscribe market data {}", LOG_, md->contract);
         return;
     }
+
+    stat_.market_ready = true;
+    PLOUTUS_LOGI("{} subscribe market data {} successfully", LOG_, md->contract);
+    md_ = md;
+    md_->timestamps.exchange = 0L;
+    forward_to_order_chain(msg);
+    update_trading_status();
 }
+ 
+void regression_t::on_pub_mkt(const msg_t& msg)
+{
+    stat_.count += 1;
+
+    if (!md_)
+    {
+        PLOUTUS_LOGW("[regression_t] md_ is null, skipping PUB_MKT");
+        return;
+    }
+
+    const uint64_t md_time = uint64_t(md_->timestamps.exchange);
+    PLOUTUS_LOGD("{} recv PUB_MKT msg contract {} timestamp {}",
+                 LOG_, md_->contract, nano_to_string(md_time));
+
+    print_md();
+    forward_to_order_chain(msg);
+    update_trading_status();
+
+    if (exch_time_ != md_time)
+    {
+        exch_time_ = md_time;
+        update_time_status();
+    }
+    update_mkt_status();
+
+    dispatch_md_logic();
+}
+
+void regression_t::on_pub_sig(const msg_t& msg)
+{
+    if (!md_)
+    {
+        PLOUTUS_LOGW("[regression_t] md_ is null, skipping PUB_SIG");
+        return;
+    }
+
+    bool updated = false;
+    const uint64_t md_time = uint64_t(md_->timestamps.exchange);
+    PLOUTUS_LOGD("{} recv PUB_SIG msg contract {} timestamp {}", LOG_, md_->contract, nano_to_string(md_time));
+
+    const uint64_t lastupdate = update_signal(param_.signal_param, updated);
+    if (exch_time_ != lastupdate)
+    {
+        exch_time_ = lastupdate;
+        update_time_status();
+    }
+
+    if (stat_.use_bigsig && updated)
+    {
+        update_bigsig(param_.bigsig_param, param_.signal_param.cmpl_signal);
+    }
+
+    switch (stat_.pricer_type)
+    {
+        case regression_stat_t::EARLY_NEXT_TICK_MR: fast_signal_logic();      break;
+        case regression_stat_t::SAME_TICK_TAKER:    same_tick_signal_logic(); break;
+        default: break;
+    }
+}
+
+
+void regression_t::dispatch_md_logic()
+{
+    switch (stat_.pricer_type)
+    {
+        case regression_stat_t::NEXT_TICK_MR:
+        case regression_stat_t::NEXT_TICK_MR_BIG_SIG: take_md_logic();              break;
+        case regression_stat_t::SAME_TICK_TAKER:      same_tick_md_logic();         break;
+        case regression_stat_t::SAME_TICK_PATS:       pats_md_logic();              break;
+        case regression_stat_t::EARLY_NEXT_TICK_MR:   fast_md_logic();              break;
+        case regression_stat_t::NEXT_TICK_SWING:      swing_md_logic();             break;
+        case regression_stat_t::BAR_INTERVAL:         bar_interval_md_logic();      break;
+        case regression_stat_t::VOLUME_REVERSE:       volume_reverse_md_logic();    break;
+        case regression_stat_t::VOLUME_BAR:           volume_bar_md_logic();        break;
+        case regression_stat_t::NEXT_TICK_TOP:        top_md_logic();               break;
+        case regression_stat_t::DAILY_PLAIN:          daily_plain_md_logic();       break;
+        case regression_stat_t::BAR_TOP:              bartop_md_logic();            break;
+        case regression_stat_t::INTRADAY_VOLUME:      intraday_volume_md_logic();   break;
+        default:
+            PLOUTUS_LOGW("{} unhandled pricer_type {} on PUB_MKT", LOG_, int(stat_.pricer_type));
+            break;
+    }
+}
+
+
+void regression_t::dispatch_result_logic(int64_t filled_volume, double filled_px)
+{
+    switch (stat_.pricer_type)
+    {
+        case regression_stat_t::NEXT_TICK_MR:
+        case regression_stat_t::SAME_TICK_TAKER:      
+        case regression_stat_t::BAR_TOP:              bartop_result_logic(filled_volume, filled_px);          break;
+        case regression_stat_t::NEXT_TICK_MR_BIG_SIG: take_result_logic(filled_volume, filled_px);            break;
+        case regression_stat_t::SAME_TICK_PATS:       pats_result_logic(filled_volume, filled_px);            break;
+        case regression_stat_t::EARLY_NEXT_TICK_MR:   fast_result_logic(filled_volume, filled_px);            break;
+        case regression_stat_t::NEXT_TICK_SWING:      swing_result_logic(filled_volume, filled_px);           break;
+        case regression_stat_t::BAR_INTERVAL:         bar_interval_result_logic(filled_volume, filled_px);    break;
+        case regression_stat_t::VOLUME_BAR:           volume_bar_result_logic(filled_volume, filled_px);      break;
+        case regression_stat_t::VOLUME_REVERSE:       volume_reverse_result_logic(filled_volume, filled_px);  break;
+        case regression_stat_t::NEXT_TICK_TOP:        top_result_logic(filled_volume, filled_px);             break;
+        case regression_stat_t::DAILY_PLAIN:          daily_plain_result_logic(filled_volume, filled_px);     break;
+        case regression_stat_t::INTRADAY_VOLUME:      intraday_volume_result_logic(filled_volume, filled_px); break;
+        default:
+            PLOUTUS_LOGW("{} unhandled pricer_type {} on ORD_STS", LOG_, int(stat_.pricer_type));
+            break;
+    }
+}
+
 
 /**
  * trading_status 状态机：INIT→READY→TRADING↔PSEUDO_TRADING→STOPPED→INIT。
@@ -554,75 +519,154 @@ void regression_t::close_all_position()
     order_handler_->smart_market_order(exch_time_, -position.current_position);
 }
 
-/** 遍历 signals_ 加权合成 signal_value，更新 last_signal/cmpl_signal；@return 最新 exchange 时间。 */
+
+/**
+ * 聚合所有已订阅因子，维护 last_signal（最新快照）与 cmpl_signal（确认快照），
+ * 返回最新交易所信号时间。
+ */
 uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated)
 {
-    signal_stat_t& last_signal = signal_param.last_signal;
-    signal_stat_t& cmpl_signal = signal_param.cmpl_signal;
+    updated = false;
 
-    double val = 0;
-    uint64_t last = 0L;
-    uint64_t last_local = 0L;
-    std::string all_signals = "";
-    std::string updated_signals = "";
-    uint64_t md_time = md_->timestamps.exchange;
-    uint64_t local_time = md_->timestamps.dataserver;
+    if (!md_)
+    {
+        PLOUTUS_LOGE("{} update_signal: md_ is null, skip", LOG_);
+        return signal_param.last_signal.lastupdate;
+    }
+
+    if (signals_.empty())
+    {
+        PLOUTUS_LOGW("{} update_signal: no signals, skip", LOG_);
+        return signal_param.last_signal.lastupdate;
+    }
+
+    const uint64_t md_time    = md_->timestamps.exchange;
+    const uint64_t local_time = md_->timestamps.dataserver;
+
+    double   val        = 0.0;
+    uint64_t last_exch  = 0;
+    uint64_t last_local = 0;
+    bool     has_valid  = false;
+
+    std::string all_signals;
+    std::string updated_signals;
 
     for (auto& it : signals_)
     {
-        if (it->time > last)
+        if (!it)
         {
-            last = it->time;
-            updated_signals = "";
+            continue;
         }
 
+        auto coeff_it = sig2coeff_.find(it->name);
+        if (coeff_it == sig2coeff_.end())
+        {
+            // 不要用 sig2coeff_[name] 静默插入 0 权重
+            PLOUTUS_LOGE("{} update_signal: missing coefficient for signal {}, skip", LOG_, it->name);
+            continue;
+        }
+
+        const double raw = double(it->value);
+        if (!std::isfinite(raw))
+        {
+            PLOUTUS_LOGW("{} update_signal: invalid value {}={}, skip", LOG_, it->name, raw);
+            continue;
+        }
+
+        // 时间戳取最大，兼容乱序；updated_signals 只记录“最新交易所时间”那批信号
+        if (it->time > last_exch)
+        {
+            last_exch = it->time;
+            updated_signals.clear();
+        }
+        if (it->time == last_exch)
+        {
+            updated_signals += (updated_signals.empty() ? "" : ", ")
+                             + it->name + ": " + std::to_string(raw);
+        }
         if (it->local_time > last_local)
         {
             last_local = it->local_time;
         }
 
-        if (it->time == last)
-        {
-            updated_signals += (updated_signals == "" ? "" : ", ") + it->name + ": " + std::to_string(double(it->value));
-        }
-
-        val += sig2coeff_[it->name] * double(it->value);
-        all_signals += (all_signals == "" ? "" : ", ") + it->name + ": " + std::to_string(sig2coeff_[it->name] * double(it->value));
+        const double weighted = coeff_it->second * raw;
+        val += weighted;
+        all_signals += (all_signals.empty() ? "" : ", ")
+                     + it->name + ": " + std::to_string(weighted);
+        has_valid = true;
     }
-    PLOUTUS_LOGD("{} [received_signal] md_time {} local_time {} signal_lastupdate {} last_local {} signals: {{{}}} [signals] signal_val {} {{{}}}",
-        LOG_, nano_to_string(md_time), nano_to_string(last_local), nano_to_string(last), nano_to_string(last_local), updated_signals, val, all_signals);
 
-    updated = update_cmpl_signal(last, last_local, last_signal, cmpl_signal, signal_param.use_exch_time, LOG_);
-
-    if (signal_param.use_exch_time)
+    if (!has_valid)
     {
-        if (last > last_signal.lastupdate)
-        {
-            copy_signal(last_signal, cmpl_signal, LOG_);
-            updated = true;
-        }
+        PLOUTUS_LOGW("{} update_signal: no valid signal, skip", LOG_);
+        return signal_param.last_signal.lastupdate;
+    }
+
+    if (!std::isfinite(val))
+    {
+        PLOUTUS_LOGE("{} update_signal: aggregated signal is not finite ({}), skip", LOG_, val);
+        return signal_param.last_signal.lastupdate;
+    }
+
+    PLOUTUS_LOGD("{} [received_signal] md_time {} local_time {} signal_lastupdate {} last_local {} signals: {{{}}} [signals] signal_val {} {{{}}}",
+        LOG_, nano_to_string(md_time), nano_to_string(local_time), nano_to_string(last_exch),
+        nano_to_string(last_local), updated_signals, val, all_signals);
+
+    // ---- 1. 构造本轮最新快照（时间戳单调，不覆盖未变化字段）----
+    signal_stat_t current = signal_param.last_signal;
+    current.lastupdate = std::max(signal_param.last_signal.lastupdate, last_exch);
+    current.local_time = std::max(signal_param.last_signal.local_time, last_local);
+    current.md_time    = md_time;
+    current.mid_px     = get_mid_px(md_);
+    current.raw_value  = val;
+
+    if (!std::isfinite(current.mid_px) || current.mid_px <= 0)
+    {
+        PLOUTUS_LOGE("{} update_signal: invalid mid_px {}, keep last_signal", LOG_, current.mid_px);
+        return signal_param.last_signal.lastupdate;
+    }
+
+    if (signal_param.is_delta_model)
+    {
+        current.signal_value = val;
     }
     else
     {
-        if (last_local > last_signal.local_time + 350000000)
+        if (symbol_.ticksize <= 0)
         {
-            copy_signal(last_signal, cmpl_signal, LOG_);
-            updated = true;
+            PLOUTUS_LOGE("{} update_signal: invalid ticksize {}, keep last_signal", LOG_, symbol_.ticksize);
+            return signal_param.last_signal.lastupdate;
         }
+        const double arg = std::clamp(val / 1000.0, -50.0, 50.0);   // 防 exp 溢出
+        current.signal_value = ((std::exp(arg) - 1.0) * current.mid_px) / symbol_.ticksize;
     }
 
-    last_signal.lastupdate = last;
-    last_signal.local_time = last_local;
-    last_signal.mid_px = get_mid_px(md_);
-    last_signal.md_time = md_->timestamps.exchange;
-    last_signal.signal_value = (signal_param.is_delta_model ? val : ((exp(val/1000.0)-1) * last_signal.mid_px) / symbol_.ticksize);
-    last_signal.raw_value = val;
+    if (!std::isfinite(current.signal_value))
+    {
+        PLOUTUS_LOGE("{} update_signal: signal_value is not finite, keep last_signal", LOG_);
+        return signal_param.last_signal.lastupdate;
+    }
 
-    PLOUTUS_LOGD("{} [last_signal] lastupdate{} md_time {} local_time {} signal_val {} raw_val {} mid_px {}",
-        LOG_, nano_to_string(last_signal.lastupdate), nano_to_string(last_signal.md_time),
-        nano_to_string(last_signal.local_time), last_signal.signal_value, last_signal.raw_value, last_signal.mid_px);
-    return last_signal.lastupdate;
+    // ---- 单次确认：源是 current，基准是 cmpl_signal ----
+    updated = update_cmpl_signal(current.lastupdate, current.local_time,
+                                 current, signal_param.cmpl_signal,
+                                 signal_param.use_exch_time, LOG_);
+
+    // ---- 最后刷新最新快照 ----
+    signal_param.last_signal = current;
+
+    PLOUTUS_LOGD("{} [last_signal] lastupdate {} md_time {} local_time {} signal_val {} raw_val {} mid_px {} updated {}",
+        LOG_, nano_to_string(signal_param.last_signal.lastupdate),
+        nano_to_string(signal_param.last_signal.md_time),
+        nano_to_string(signal_param.last_signal.local_time),
+        signal_param.last_signal.signal_value,
+        signal_param.last_signal.raw_value,
+        signal_param.last_signal.mid_px,
+        updated);
+
+    return signal_param.last_signal.lastupdate;
 }
+
 
 /** 开盘样本估计 bigsig 阈值；超阈值时更新 bigsig_stat_t 并校验 valid_check 连续性。 */
 void regression_t::update_bigsig(bigsig_param_t& param, const signal_stat_t& signal)

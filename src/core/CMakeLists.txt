@@ -65,7 +65,7 @@ set(_ploutus_cpp_srcs
     pricer/strategy/regression_t_intraday_volume_logic.cpp
     pricer/strategy/regression_t_initialization.cpp
     bridge/bridge_t.cpp
-    bridge/bridge_market_data_t.cpp
+    bridge/bridge_marketdata_t.cpp
     bridge/regression_t.cpp
     bridge/regression_v3_t.cpp
     bridge/regression_fast_t.cpp

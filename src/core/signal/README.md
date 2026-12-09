@@ -637,8 +637,8 @@ Bridge `ss_t` 在读到 `market_update` 时直接赋值预录因子：
 
 | `multithread` | `map_reducer_t` 实现 | 行为 |
 |---------------|----------------------|------|
-| `true`（默认） | `mimpl_t` + `lf_thread_pool` | 每个 calc 的 `recv(PUB_MKT)` 可并行；batch 内 `future::wait` 收束 |
-| `false` | `impl_t` | 单线程顺序 map |
+| `true`（默认） | `parallel_dispatcher_t` + `lf_thread_pool` | 各 calc 并行处理 `PUB_MKT`，批次结束前通过 `future::wait` 等待完成 |
+| `false` | `inline_dispatcher_t` | 在调用线程依次分发 |
 
 Python：`mkt.Ss(md, multithread=True)`（[`mkt.py`](../../python/scripts/mkt.py)）。
 

@@ -27,40 +27,43 @@ namespace ploutus
                 regression_t& operator = (const regression_t&) = delete;
                 ~regression_t() = default;
 
-                /** 导出策略状态字符串（PnL、持仓等），供 Python 读取。 */
+                /** 取出最近一笔下单请求的序列化内容，并清空缓冲区。 */
+                std::string take_serialized_order();
+
+                /** 兼容使用旧接口名的回测调用方。 */
                 std::string spit();
 
                 /**
                  * 注入 protobuf 序列化消息；type 为 msg_t 枚举。
-                 * 副作用：core_->recv() 驱动 pricer regression 逻辑。
+                 * 副作用：strategy_->recv() 驱动 pricer regression 逻辑。
                 */
                 void feed(int type, const std::string& buffer);
 
-                /** 委托 core_->is_stop()。 */
+                /** 委托 strategy_->is_stop()。 */
                 bool is_stop();
 
-                /** 委托 core_（pricer regression_t）get_pnl()。 */
+                /** 委托 strategy_（pricer regression_t）get_pnl()。 */
                 double get_pnl();
 
             private:
-                template <typename P>
-                void core_feed(int type, const std::string& buffer)
+                template <typename Message>
+                void forward_serialized_report(int type, const std::string& buffer)
                 {
-                    P p;
-                    p.ParseFromString(buffer);
-                    protobuf::msg_t pub = {decltype(protobuf::msg_t::type)(type), &p};
-                    core_->recv(pub);
+                    Message payload;
+                    payload.ParseFromString(buffer);
+                    protobuf::msg_t report = {decltype(protobuf::msg_t::type)(type), &payload};
+                    strategy_->recv(report);
                 }
 
             private:
-                class td_t;
-                class ss_t;
-                using core_t = pricer::strategy::regression_t;
+                class simulated_order_gateway_t;
+                class injected_market_feed_t;
+                using strategy_t = pricer::strategy::regression_t;
 
             private:
-                std::shared_ptr<td_t> td_;     // mock Trade Server；feed 注入 ORD_STS
-                std::shared_ptr<ss_t> ss_;     // mock Signal Server；feed 注入 PUB_MKT/PUB_SIG
-                std::shared_ptr<core_t> core_; // 实际 pricer::regression_t 策略实例
+                std::shared_ptr<simulated_order_gateway_t> order_gateway_;     // mock Trade Server；feed 注入 ORD_STS
+                std::shared_ptr<injected_market_feed_t> market_feed_;     // mock Signal Server；feed 注入 PUB_MKT/PUB_SIG
+                std::shared_ptr<strategy_t> strategy_; // 实际 pricer::regression_t 策略实例
         };
     }
 }

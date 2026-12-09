@@ -42,12 +42,21 @@ namespace ploutus
 
     /* ---------------- 链外路由 ---------------- */
 
+    // 回报转发使用独立接收者时，账本仍按原下单者归集仓位。
+    class order_owner_receptor_i : public receptor_i
+    {
+        public:
+            virtual std::shared_ptr<receptor_i> order_owner() const = 0;
+    };
+
     class order_router_t final
     {
         public:
             void add(const uint64_t id, const std::shared_ptr<receptor_i>& receptor);
 
             bool has_receptor_for_test(const uint64_t id) const;
+
+            bool owns(uint64_t id, const std::shared_ptr<receptor_i>& receptor) const;
 
             void remove(const uint64_t id);
 

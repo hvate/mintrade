@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * map_reducer_t 实现 — impl_t 单线程分发，mimpl_t 用 lf_thread_pool 并行回调各 receptor。
+ * map_reducer_t 实现 — inline_dispatcher_t 单线程分发，parallel_dispatcher_t 用 lf_thread_pool 并行回调各 receptor。
  */
 
 #include "map_reducer_t.h"
@@ -26,19 +26,19 @@ static const char* const _LOG = "[SignalMapReducer]";
 
 namespace
 {
-    typedef std::tuple<const market_data_t*, std::shared_ptr<receptor_i>, std::shared_ptr<std::promise<void>>> _context_t;
-    typedef ploutus::utils::lf_thread_pool<_context_t> _thread_pool_t;
+    typedef std::tuple<const market_data_t*, std::shared_ptr<receptor_i>, std::shared_ptr<std::promise<void>>> market_dispatch_task_t;
+    typedef ploutus::utils::lf_thread_pool<market_dispatch_task_t> market_dispatch_pool_t;
 } // namespace
 
-class map_reducer_t::impl_t
+class map_reducer_t::inline_dispatcher_t
 {
     public:
-        explicit impl_t(const std::string& contract) 
+        explicit inline_dispatcher_t(const std::string& contract)
           : state_(kNoAck), contract_(contract)
         {
         }
 
-        virtual ~impl_t()
+        virtual ~inline_dispatcher_t()
         {
         }
 
@@ -216,17 +216,17 @@ class map_reducer_t::impl_t
         std::multimap<std::shared_ptr<receptor_i>, std::shared_ptr<batcher_i>> rcv2batcher_;
 };
 
-class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thread_pool_t
+class map_reducer_t::parallel_dispatcher_t final : public map_reducer_t::inline_dispatcher_t, private market_dispatch_pool_t
 {
     public:
-        explicit mimpl_t(const std::string& contract)
-          : impl_t(contract), max_threads_(std::thread::hardware_concurrency())
+        explicit parallel_dispatcher_t(const std::string& contract)
+          : inline_dispatcher_t(contract), max_threads_(std::thread::hardware_concurrency())
         {
         }
 
-        virtual ~mimpl_t() override
+        virtual ~parallel_dispatcher_t() override
         {
-            _thread_pool_t::kill_all();
+            market_dispatch_pool_t::kill_all();
         }
 
     private:
@@ -234,7 +234,7 @@ class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thre
         {
             if (promises_.size() < max_threads_)
             {
-                _thread_pool_t::spawn();
+                market_dispatch_pool_t::spawn();
             }
             promises_.push_back(std::shared_ptr<std::promise<void>>(new std::promise<void>));
         }
@@ -244,18 +244,18 @@ class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thre
             promises_.pop_back();
             if (promises_.size() < max_threads_)
             {
-                _thread_pool_t::kill();
+                market_dispatch_pool_t::kill();
             }
         }
 
         virtual void each_map(const market_data_t& market_data, const std::shared_ptr<receptor_i>& rcv, size_t index) override
         {
             *promises_[index] = std::promise<void>();
-            _context_t context{ &market_data, rcv, promises_[index++] };
-            _thread_pool_t::notify_task(context);
+            market_dispatch_task_t context{ &market_data, rcv, promises_[index++] };
+            market_dispatch_pool_t::notify_task(context);
         }
 
-        virtual void handle_task(_context_t context) override
+        virtual void handle_task(market_dispatch_task_t context) override
         {
             auto market_data = std::get<0>(context);
             auto rcv = std::get<1>(context);
@@ -279,7 +279,7 @@ class map_reducer_t::mimpl_t final : public map_reducer_t::impl_t, private _thre
 };
 
 map_reducer_t::map_reducer_t(const std::string& contract, bool multi_thread)
-  : impl_(multi_thread ? new mimpl_t(contract) : new impl_t(contract))
+  : dispatcher_(multi_thread ? new parallel_dispatcher_t(contract) : new inline_dispatcher_t(contract))
 {
 }
 
@@ -289,22 +289,22 @@ map_reducer_t::~map_reducer_t(void)
 
 void map_reducer_t::add(const std::shared_ptr<receptor_i>& rcv, const std::shared_ptr<batcher_i>& batcher)
 {
-    impl_->add(rcv, batcher);
+    dispatcher_->add(rcv, batcher);
 }
 
 void map_reducer_t::del(const std::set<std::shared_ptr<receptor_i>>& rcvs)
 {
-    impl_->del(rcvs);
+    dispatcher_->del(rcvs);
 }
 
 bool map_reducer_t::empty()
 {
-    return impl_->empty();
+    return dispatcher_->empty();
 }
 
 void map_reducer_t::recv(const protobuf::msg_t& msg)
 {
-    impl_->recv(msg);
+    dispatcher_->recv(msg);
 }
 
 std::shared_ptr<map_reducer_t> map_reducer_t::new_map_reducer(const std::string& contract, const std::shared_ptr<sender_i>& md, bool multi_thread)

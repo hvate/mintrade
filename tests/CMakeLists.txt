@@ -54,7 +54,7 @@ endif()
 if(TARGET ctp)
     list(APPEND _ut_srcs
         adapters/ctp_md_mapping_test.cpp
-        adapters/ctp_td_orderref_test.cpp
+        adapters/ctp_order_report_test.cpp
     )
 endif()
 if(TARGET rem)

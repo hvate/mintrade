@@ -2,25 +2,30 @@
  * Unit tests for ploutus::trade::trade_server_t.
  */
 
-#include <catch.hpp>
 #include "td_fake.h"
 #include "config_fake.h"
 
 #include <protobuf/order_t.pb.h>
 #include <protobuf/query_t.pb.h>
 #include <ploutus/trade/trade_server_t.h>
+#include <ploutus/interface/order_recovery_i.h>
+#include <ploutus/trade/self_trader_t.h>
 #include <ploutus/pricer/strategy/order_handler_t.h>
 
 #include <cmath>
+#include <functional>
+#include <limits>
 #include <memory>
 #include <vector>
+#include <catch.hpp>
 
 using namespace std;
-using fake::config_t;
 using namespace ploutus;
 using namespace ploutus::i;
 using namespace ploutus::trade;
 using namespace ploutus::protobuf;
+
+using fake::config_t;
 
 namespace
 {
@@ -32,6 +37,10 @@ namespace
                 if (msg.type == msg_t::ORD_STS)
                 {
                     results_.push_back(*static_cast<const order_result_t*>(msg.buf));
+                    if (on_result)
+                    {
+                        on_result(results_.back());
+                    }
                 }
             }
 
@@ -39,11 +48,25 @@ namespace
 
             void clear() { results_.clear(); }
 
+            std::function<void(const order_result_t&)> on_result;
+
         private:
             vector<order_result_t> results_;
     };
 
-    class recording_td_t final : public sender_i
+    class report_recording_td_t : public sender_i
+    {
+        public:
+            void report(order_result_t& result)
+            {
+                recipients.at(result.local_id())->recv(msg_t{msg_t::ORD_STS, &result});
+            }
+
+        protected:
+            std::map<uint64_t, shared_ptr<receptor_i>> recipients;
+    };
+
+    class recording_td_t final : public report_recording_td_t
     {
         public:
             uint64_t last_td_local_id() const { return last_td_local_id_; }
@@ -63,6 +86,7 @@ namespace
                 {
                     auto& place = *static_cast<place_order_t*>(req.buf);
                     last_td_local_id_ = ++next_td_id_;
+                    recipients[last_td_local_id_] = receptor;
                     order_result_t result;
                     result.set_contract(place.contract());
                     result.set_local_id(last_td_local_id_);
@@ -110,7 +134,7 @@ namespace
             }
 
         private:
-            uint64_t next_td_id_ = 0;
+            uint64_t next_td_id_ = 1000;
             uint64_t last_td_local_id_ = 0;
             uint64_t last_cancel_local_id_ = 0;
             bool cancel_seen_ = false;
@@ -154,14 +178,12 @@ namespace
         return fill;
     }
 
-    class batch_recording_td_t final : public sender_i
+    class batch_recording_td_t final : public report_recording_td_t
     {
         public:
             const vector<uint64_t>& td_local_ids() const { return td_local_ids_; }
-            uint64_t nested_strategy_local_id() const { return nested_strategy_local_id_; }
-            uint64_t nested_td_local_id() const { return nested_td_local_id_; }
 
-            void enable_nested_plc_on_first_batch_new(
+            void enable_nested_submission(
                 const shared_ptr<trade_server_t>& ts,
                 const shared_ptr<strategy_collector_t>& strat)
             {
@@ -172,50 +194,19 @@ namespace
 
             void send(msg_t& req, shared_ptr<receptor_i> receptor) override
             {
-                if (req.type == msg_t::PLC_ORD)
+                REQUIRE(req.type == msg_t::PLC_ORD);
+                const auto& order = *static_cast<const place_order_t*>(req.buf);
+                const auto td_id = ++next_td_id_;
+                td_local_ids_.push_back(td_id);
+                recipients[td_id] = receptor;
+                emit_new_accept(td_id, order, receptor);
+
+                auto ts = ts_.lock();
+                if (nested_plc_ && td_local_ids_.size() == 1 && ts && strat_)
                 {
-                    auto& place = *static_cast<place_order_t*>(req.buf);
-                    const uint64_t td_id = ++next_td_id_;
-                    if (nested_plc_ && nested_td_local_id_ == 0)
-                    {
-                        nested_td_local_id_ = td_id;
-                    }
-
-                    emit_new_accept(td_id, place, receptor);
-                    return;
-                }
-
-                if (req.type == msg_t::BAT_PLC_ORD)
-                {
-                    auto& batch = *static_cast<batch_place_order_t*>(req.buf);
-                    td_local_ids_.clear();
-
-                    for (int i = 0; i < batch.order_list_size(); ++i)
-                    {
-                        auto& place = *batch.mutable_order_list(i);
-                        const uint64_t td_id = ++next_td_id_;
-                        td_local_ids_.push_back(td_id);
-                        emit_new_accept(td_id, place, receptor);
-
-                        if (nested_plc_ && i == 0 && ts_ && strat_)
-                        {
-                            auto nested = make_order("rb1705", 3, 101.0);
-                            msg_t nested_msg = {msg_t::PLC_ORD, &nested};
-                            ts_->send(nested_msg, strat_);
-                            if (!strat_->results().empty())
-                            {
-                                nested_strategy_local_id_ = strat_->results().back().local_id();
-                            }
-                        }
-                    }
-
-                    return;
-                }
-
-                if (req.type == msg_t::ABT_ORD)
-                {
-                    cancel_seen_ = true;
-                    last_cancel_local_id_ = static_cast<cancel_order_t*>(req.buf)->local_id();
+                    auto nested = make_order("rb1705", 3, 101.0);
+                    msg_t request = { msg_t::PLC_ORD, &nested };
+                    ts->send(request, strat_);
                 }
             }
 
@@ -247,12 +238,90 @@ namespace
             uint64_t next_td_id_ = 0;
             vector<uint64_t> td_local_ids_;
             bool nested_plc_ = false;
-            bool cancel_seen_ = false;
-            uint64_t last_cancel_local_id_ = 0;
-            uint64_t nested_strategy_local_id_ = 0;
-            uint64_t nested_td_local_id_ = 0;
-            shared_ptr<trade_server_t> ts_;
+            weak_ptr<trade_server_t> ts_;
             shared_ptr<strategy_collector_t> strat_;
+    };
+
+    class controlled_td_t final : public sender_i
+    {
+        public:
+            struct submission_t
+            {
+                place_order_t order;
+                weak_ptr<receptor_i> receptor;
+            };
+
+            void send(msg_t& request, shared_ptr<receptor_i> receptor) override
+            {
+                if (request.type == msg_t::PLC_ORD)
+                {
+                    submissions.push_back({*static_cast<const place_order_t*>(request.buf), receptor});
+                }
+                else if (request.type == msg_t::ABT_ORD)
+                {
+                    cancels.push_back(*static_cast<const cancel_order_t*>(request.buf));
+                }
+            }
+
+            void accept(size_t index, uint64_t td_id)
+            {
+                const auto& submitted = submissions.at(index);
+                const auto receptor = submitted.receptor.lock();
+                REQUIRE(receptor != nullptr);
+                const auto& order = submitted.order;
+                auto report = make_fill(td_id, order.contract(), order.volume(), order.price(), order.direction());
+                report.set_status(order_result_t::ACCEPT);
+                report.set_done(false);
+                report.set_filled_volume(0);
+                report.set_remain_volume(order.volume());
+                report.set_exchange_id("exchange-b");
+                receptor->recv(msg_t{ msg_t::ORD_STS, &report });
+            }
+
+            vector<submission_t> submissions;
+            vector<cancel_order_t> cancels;
+    };
+
+    class uncertain_td_t final : public sender_i, public order_recovery_i
+    {
+        public:
+            void send(msg_t& request, shared_ptr<receptor_i> receptor) override
+            {
+                if (request.type == msg_t::PLC_ORD)
+                {
+                    ++placements;
+                    const auto& order = *static_cast<const place_order_t*>(request.buf);
+                    report = make_fill(17, order.contract(), order.volume(), order.price(), order.direction());
+                    report.set_status(order_result_t::NEW);
+                    report.set_done(false);
+                    report.set_filled_volume(0);
+                    report.set_remain_volume(order.volume());
+                    report.set_broker_session("session-a");
+                    recipient = receptor;
+                    receptor->recv(msg_t{msg_t::ORD_STS, &report});
+                }
+                else
+                {
+                    ++cancels;
+                }
+                throw std::runtime_error("broker response lost");
+            }
+
+            void reconcile_order(uint64_t td_id, const string& session, const string& contract,
+                                 const shared_ptr<receptor_i>& receptor) override
+            {
+                if (td_id == 17 && session == "session-a" && contract == report.contract() && receptor == recipient)
+                {
+                    std::call_once(first_query, [this] { queried.set_value(); });
+                }
+            }
+
+            std::once_flag first_query;
+            std::promise<void> queried;
+            shared_ptr<receptor_i> recipient;
+            order_result_t report;
+            unsigned placements = 0;
+            unsigned cancels = 0;
     };
 
     static batch_place_order_t make_batch(const vector<place_order_t>& orders)
@@ -279,6 +348,7 @@ TEST_CASE("trade_server place order maps td id to strategy id", "[trade][trade_s
     auto order = make_order("rb1705", 10, 100.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
@@ -293,8 +363,8 @@ TEST_CASE("trade_server place order maps td id to strategy id", "[trade][trade_s
     fill.set_filled_volume(10);
     fill.set_remain_volume(0);
     fill.set_avg_filled_px(100.0);
-    msg_t sts{msg_t::ORD_STS, &fill};
-    ts->recv(sts);
+    td->report(fill);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 2);
     REQUIRE(strat->results().back().local_id() == strategy_local_id);
@@ -312,6 +382,7 @@ TEST_CASE("trade_server cancel remaps strategy local id to td local id", "[trade
     auto order = make_order("rb1705", 5, 3200.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     const auto strategy_local_id = strat->results().back().local_id();
@@ -322,6 +393,7 @@ TEST_CASE("trade_server cancel remaps strategy local id to td local id", "[trade
     cancel.set_local_id(strategy_local_id);
     msg_t abt = {msg_t::ABT_ORD, &cancel};
     ts->send(abt, strat);
+    ts->wait_idle();
 
     REQUIRE(td->cancel_seen());
     REQUIRE(td->last_cancel_local_id() == td_local_id);
@@ -337,6 +409,7 @@ TEST_CASE("trade_server rejects order before forwarding to td", "[trade][trade_s
     auto order = make_order("rb1705", 100, 3200.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
@@ -351,6 +424,7 @@ TEST_CASE("trade_server rejects order before forwarding to td", "[trade][trade_s
     auto ok_order = make_order("rb1705", 10, 3200.0);
     msg_t ok_msg = {msg_t::PLC_ORD, &ok_order};
     ts->send(ok_msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 2);
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
@@ -366,7 +440,8 @@ TEST_CASE("trade_server rejects order before forwarding to td", "[trade][trade_s
     fill.set_filled_volume(10);
     fill.set_remain_volume(0);
     fill.set_avg_filled_px(3200.0);
-    ts->recv(msg_t{msg_t::ORD_STS, &fill});
+    td->report(fill);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 3);
     REQUIRE(strat->results().back().local_id() == success_local_id);
@@ -387,6 +462,7 @@ TEST_CASE("trade_server batch partial reject does not orphan rejected receptors"
     });
     msg_t msg = {msg_t::BAT_PLC_ORD, &batch};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 2);
     REQUIRE(strat->results()[0].status() == order_result_t::REJECT);
@@ -407,7 +483,8 @@ TEST_CASE("trade_server batch partial reject does not orphan rejected receptors"
     fill.set_filled_volume(5);
     fill.set_remain_volume(0);
     fill.set_avg_filled_px(101.0);
-    ts->recv(msg_t{msg_t::ORD_STS, &fill});
+    td->report(fill);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 3);
     REQUIRE(strat->results().back().local_id() == accepted_local_id);
@@ -426,6 +503,7 @@ TEST_CASE("trade_server rejects cancel for unmapped strategy local id", "[trade]
     cancel.set_local_id(999999);
     msg_t abt = {msg_t::ABT_ORD, &cancel};
     ts->send(abt, strat);
+    ts->wait_idle();
 
     REQUIRE_FALSE(td->cancel_seen());
     REQUIRE(strat->results().size() == 1);
@@ -446,6 +524,7 @@ TEST_CASE("trade_server EXT_ABT forwards cancel by exchange_id to td", "[trade][
     cancel.set_exchange_id("EX123456");
     msg_t ext_abt = {msg_t::EXT_ABT, &cancel};
     ts->send(ext_abt, strat);
+    ts->wait_idle();
 
     REQUIRE(td->ext_abt_seen());
     REQUIRE_FALSE(td->cancel_seen());
@@ -464,6 +543,7 @@ TEST_CASE("trade_server EXT_ABT does not remap local id when mapping exists", "[
     auto order = make_order("rb1705", 5, 3200.0);
     msg_t plc = {msg_t::PLC_ORD, &order};
     ts->send(plc, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     const auto strategy_local_id = strat->results().back().local_id();
@@ -475,6 +555,7 @@ TEST_CASE("trade_server EXT_ABT does not remap local id when mapping exists", "[
     cancel.set_exchange_id("EX789");
     msg_t ext_abt = {msg_t::EXT_ABT, &cancel};
     ts->send(ext_abt, strat);
+    ts->wait_idle();
 
     REQUIRE(td->ext_abt_seen());
     REQUIRE_FALSE(td->cancel_seen());
@@ -496,6 +577,7 @@ TEST_CASE("trade_server EXT_ABT forwards without id mapping and passes caller re
     cancel.set_exchange_id("EX_UNMAPPED");
     msg_t ext_abt = {msg_t::EXT_ABT, &cancel};
     ts->send(ext_abt, strat);
+    ts->wait_idle();
 
     REQUIRE(td->ext_abt_seen());
     REQUIRE_FALSE(td->cancel_seen());
@@ -517,6 +599,7 @@ TEST_CASE("trade_server forwards query to td", "[trade][trade_server]")
     query.set_kind(query_order_t::POSITION);
     msg_t msg = {msg_t::QUE_ORD, &query};
     ts->send(msg, query_rc);
+    ts->wait_idle();
 
     REQUIRE(td->query_forwarded());
     REQUIRE(td->last_query_receptor() == query_rc);
@@ -532,15 +615,19 @@ TEST_CASE("trade_server ignores duplicate position and capital query results", "
     position.add_info();
     msg_t pos = {msg_t::POS_STS, &position};
     ts->recv(pos);
+    ts->wait_idle();
     ts->recv(pos);
+    ts->wait_idle();
 
     query_customercapital_t capital;
     msg_t cap = {msg_t::CUSCAP_STS, &capital};
     ts->recv(cap);
+    ts->wait_idle();
     ts->recv(cap);
+    ts->wait_idle();
 }
 
-TEST_CASE("trade_server batch place maps td ids to strategy ids in order", "[trade][trade_server]")
+TEST_CASE("trade_server batch place preserves each order id", "[trade][trade_server]")
 {
     config_t::init_conf();
     auto td = make_shared<batch_recording_td_t>();
@@ -553,6 +640,7 @@ TEST_CASE("trade_server batch place maps td ids to strategy ids in order", "[tra
     });
     msg_t msg = {msg_t::BAT_PLC_ORD, &batch};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 2);
     REQUIRE(strat->results()[0].status() == order_result_t::ACCEPT);
@@ -569,7 +657,8 @@ TEST_CASE("trade_server batch place maps td ids to strategy ids in order", "[tra
     first_fill.set_filled_volume(5);
     first_fill.set_remain_volume(0);
     first_fill.set_avg_filled_px(100.0);
-    ts->recv(msg_t{msg_t::ORD_STS, &first_fill});
+    td->report(first_fill);
+    ts->wait_idle();
 
     order_result_t second_fill;
     second_fill.set_contract("rb1705");
@@ -579,7 +668,8 @@ TEST_CASE("trade_server batch place maps td ids to strategy ids in order", "[tra
     second_fill.set_filled_volume(6);
     second_fill.set_remain_volume(0);
     second_fill.set_avg_filled_px(101.0);
-    ts->recv(msg_t{msg_t::ORD_STS, &second_fill});
+    td->report(second_fill);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 4);
     REQUIRE(strat->results()[2].local_id() == first_strategy_id);
@@ -594,7 +684,7 @@ TEST_CASE("trade_server batch place supports nested single place during batch se
     auto td = make_shared<batch_recording_td_t>();
     auto ts = trade_server_t::new_trade_server(td);
     auto strat = make_shared<strategy_collector_t>();
-    td->enable_nested_plc_on_first_batch_new(ts, strat);
+    td->enable_nested_submission(ts, strat);
 
     auto batch = make_batch({
         make_order("rb1705", 5, 100.0),
@@ -602,13 +692,15 @@ TEST_CASE("trade_server batch place supports nested single place during batch se
     });
     msg_t msg = {msg_t::BAT_PLC_ORD, &batch};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 3);
     REQUIRE(strat->results()[0].status() == order_result_t::ACCEPT);
     REQUIRE(strat->results()[1].status() == order_result_t::ACCEPT);
     REQUIRE(strat->results()[2].status() == order_result_t::ACCEPT);
-    const auto nested_strategy_id = td->nested_strategy_local_id();
-    const auto nested_td_id = td->nested_td_local_id();
+    const auto nested_strategy_id = strat->results()[2].local_id();
+    REQUIRE(td->td_local_ids().size() == 3);
+    const auto nested_td_id = td->td_local_ids().back();
     REQUIRE(nested_strategy_id != 0);
     REQUIRE(nested_td_id != 0);
 
@@ -620,10 +712,200 @@ TEST_CASE("trade_server batch place supports nested single place during batch se
     nested_fill.set_filled_volume(3);
     nested_fill.set_remain_volume(0);
     nested_fill.set_avg_filled_px(101.0);
-    ts->recv(msg_t{msg_t::ORD_STS, &nested_fill});
+    td->report(nested_fill);
+    ts->wait_idle();
 
     REQUIRE(strat->results().back().local_id() == nested_strategy_id);
     REQUIRE(strat->results().back().status() == order_result_t::FILLED);
+}
+
+TEST_CASE("trade server correlates out-of-order reports and defers cancellation per order", "[trade][trade_server]")
+{
+    config_t::init_conf();
+    auto td = make_shared<controlled_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto first = make_shared<strategy_collector_t>();
+    auto second = make_shared<strategy_collector_t>();
+    auto third = make_shared<strategy_collector_t>();
+    const auto first_id = ts->submit_order(make_order("rb1705", 2, 99.0), first);
+    const auto second_id = ts->submit_order(make_order("rb1705", 3, 100.0), second);
+    ts->wait_idle();
+    REQUIRE(first_id != 0);
+    REQUIRE(first_id < second_id);
+    REQUIRE(td->submissions.size() == 2);
+
+    cancel_order_t cancel;
+    cancel.set_local_id(second_id);
+    msg_t request = { msg_t::ABT_ORD, &cancel };
+    ts->send(request, second);
+    ts->send(request, second);
+    ts->wait_idle();
+    REQUIRE(td->cancels.empty());
+
+    // B 的 ACCEPT 先到，A 没有回报。重复的 NEW 不会消耗另一个关联。
+    td->accept(1, 202);
+    const auto second_td_receptor = td->submissions[1].receptor.lock();
+    REQUIRE(second_td_receptor != nullptr);
+    order_result_t duplicate_new;
+    duplicate_new.set_local_id(202);
+    duplicate_new.set_status(order_result_t::NEW);
+    duplicate_new.set_done(false);
+    second_td_receptor->recv(msg_t{ msg_t::ORD_STS, &duplicate_new });
+    second_td_receptor->recv(msg_t{ msg_t::ORD_STS, &duplicate_new });
+    ts->wait_idle();
+    REQUIRE(first->results().empty());
+    REQUIRE(second->results().size() == 1);
+    REQUIRE(second->results().back().local_id() == second_id);
+    REQUIRE(td->cancels.size() == 1);
+    REQUIRE(td->cancels.back().local_id() == 202);
+    REQUIRE(td->cancels.back().exchange_id() == "exchange-b");
+    REQUIRE(ts->strategy_inflight_volume("rb1705", first) == 2);
+
+    const auto third_id = ts->submit_order(make_order("rb1705", 1, 101.0), third);
+    ts->wait_idle();
+    REQUIRE(third_id > second_id);
+    td->accept(2, 202);
+    ts->wait_idle();
+    REQUIRE(third->results().empty());
+
+    td->accept(2, 303);
+    auto fill = make_fill(202, "rb1705", 3, 100.0, place_order_t::OPEN);
+    second_td_receptor->recv(msg_t{ msg_t::ORD_STS, &fill });
+    second_td_receptor->recv(msg_t{ msg_t::ORD_STS, &duplicate_new });
+    ts->wait_idle();
+    REQUIRE(first->results().empty());
+    REQUIRE(second->results().size() == 2);
+    REQUIRE(second->results().back().local_id() == second_id);
+    REQUIRE(second->results().back().done());
+    REQUIRE(third->results().size() == 1);
+    REQUIRE(third->results().back().local_id() == third_id);
+    REQUIRE(ts->strategy_position("rb1705", second).volume == 3);
+
+    // A 没拿到柜台单号，仍可通过原接收者收到明确拒单并释放占用。
+    const auto first_td_receptor = td->submissions[0].receptor.lock();
+    REQUIRE(first_td_receptor != nullptr);
+    auto reject = make_fill(0, "rb1705", 2, 99.0, place_order_t::OPEN);
+    reject.clear_local_id();
+    reject.set_status(order_result_t::REJECT);
+    reject.set_filled_volume(0);
+    reject.set_cancel_volume(2);
+    first_td_receptor->recv(msg_t{ msg_t::ORD_STS, &reject });
+    ts->wait_idle();
+    REQUIRE(first->results().size() == 1);
+    REQUIRE(first->results().back().local_id() == first_id);
+    REQUIRE(first->results().back().status() == order_result_t::REJECT);
+    REQUIRE(ts->strategy_inflight_volume("rb1705", first) == 0);
+}
+
+TEST_CASE("trade server waits for cancel identifiers and checks the order owner", "[trade][trade_server]")
+{
+    config_t::init_conf();
+    auto td = make_shared<controlled_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto owner = make_shared<strategy_collector_t>();
+    auto stranger = make_shared<strategy_collector_t>();
+    const auto id = ts->submit_order(make_order("rb1705", 3, 100.0), owner);
+    ts->wait_idle();
+    auto recipient = td->submissions.front().receptor.lock();
+    REQUIRE(recipient != nullptr);
+
+    cancel_order_t cancel;
+    cancel.set_local_id(id);
+    msg_t request{msg_t::ABT_ORD, &cancel};
+    ts->send(request, stranger);
+    auto report = make_fill(55, "rb1705", 1, 100.0, place_order_t::OPEN);
+    report.set_target_vo(3);
+    report.set_status(order_result_t::PARTIAL);
+    report.set_remain_volume(2);
+    report.set_done(false);
+    report.set_cancel_ready(false);
+    recipient->recv(msg_t{msg_t::ORD_STS, &report});
+    ts->wait_idle();
+    REQUIRE(stranger->results().size() == 1);
+    REQUIRE(stranger->results().front().status() == order_result_t::REJECT);
+    REQUIRE(ts->strategy_position("rb1705", owner).volume == 1);
+    REQUIRE(td->cancels.empty());
+
+    ts->send(request, owner);
+    ts->send(request, owner);
+    auto stale = make_fill(55, "rb1705", 3, 100.0, place_order_t::OPEN);
+    ts->recv(msg_t{msg_t::ORD_STS, &stale});
+    ts->wait_idle();
+    REQUIRE(td->cancels.empty());
+    REQUIRE(ts->strategy_inflight_volume("rb1705", owner) == 2);
+
+    report.set_cancel_ready(true);
+    report.set_exchange_id("sys-55");
+    recipient->recv(msg_t{msg_t::ORD_STS, &report});
+    ts->send(request, owner);
+    ts->wait_idle();
+    REQUIRE(td->cancels.size() == 1);
+    REQUIRE(td->cancels.front().exchange_id() == "sys-55");
+}
+
+TEST_CASE("uncertain requests are reconciled without resubmitting the order", "[trade][trade_server]")
+{
+    config_t::init_conf();
+    auto td = make_shared<uncertain_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto owner = make_shared<strategy_collector_t>();
+    auto queried = td->queried.get_future();
+    const auto id = ts->submit_order(make_order("rb1705", 3, 100.0), owner);
+    ts->wait_idle();
+    REQUIRE(ts->pending_requests().at(id) == trade_server_t::pending_request_t::place);
+    REQUIRE(ts->strategy_inflight_volume("rb1705", owner) == 3);
+    REQUIRE(queried.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+    auto report = td->report;
+    report.set_status(order_result_t::ACCEPT);
+    td->recipient->recv(msg_t{msg_t::ORD_STS, &report});
+    ts->wait_idle();
+    REQUIRE(ts->pending_requests().empty());
+    REQUIRE(td->placements == 1);
+
+    cancel_order_t cancel;
+    cancel.set_local_id(id);
+    msg_t request{msg_t::ABT_ORD, &cancel};
+    ts->send(request, owner);
+    ts->send(request, owner);
+    td->recipient->recv(msg_t{msg_t::ORD_STS, &report});
+    ts->wait_idle();
+    REQUIRE(td->cancels == 1);
+    REQUIRE(ts->pending_requests().at(id) == trade_server_t::pending_request_t::cancel);
+    report.set_status(order_result_t::CANCEL_REJECTED);
+    td->recipient->recv(msg_t{msg_t::ORD_STS, &report});
+    ts->wait_idle();
+    REQUIRE(ts->pending_requests().empty());
+    REQUIRE(ts->strategy_inflight_volume("rb1705", owner) == 3);
+    ts->send(request, owner);
+    auto fill = make_fill(17, "rb1705", 3, 100.0, place_order_t::OPEN);
+    td->recipient->recv(msg_t{msg_t::ORD_STS, &fill});
+    ts->wait_idle();
+    REQUIRE(td->cancels == 2);
+    REQUIRE(ts->pending_requests().empty());
+    REQUIRE(ts->strategy_position("rb1705", owner).volume == 3);
+}
+
+TEST_CASE("last trade server handle can be released in the strategy callback", "[trade][trade_server]")
+{
+    config_t::init_conf();
+    auto td = make_shared<controlled_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto owner = make_shared<strategy_collector_t>();
+    ts->submit_order(make_order("rb1705", 1, 100.0), owner);
+    ts->wait_idle();
+    auto released = make_shared<std::promise<void>>();
+    auto done = released->get_future();
+    std::promise<void> report_delivered;
+    const auto delivered = report_delivered.get_future().share();
+    owner->on_result = [server = std::move(ts), released, delivered](const order_result_t&) mutable
+    {
+        delivered.wait();
+        server.reset();
+        released->set_value();
+    };
+    td->accept(0, 99);
+    report_delivered.set_value();
+    REQUIRE(done.wait_for(std::chrono::seconds(5)) == std::future_status::ready);
 }
 
 TEST_CASE("trade_server POS_STS does not double conf position", "[trade][trade_server]")
@@ -650,12 +932,15 @@ TEST_CASE("trade_server POS_STS does not double conf position", "[trade][trade_s
     auto* info = position.add_info();
     info->set_contract("rb1705");
     info->set_ydposition(10);
+    info->set_usemargin(2660.0);
     msg_t pos = {msg_t::POS_STS, &position};
     ts->recv(pos);
+    ts->wait_idle();
 
     auto order = make_order("rb1705", 5, 100.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
@@ -668,15 +953,25 @@ TEST_CASE("trade_server init_query chains capital query after POS_STS", "[trade]
     auto ts = trade_server_t::new_trade_server(td);
 
     ts->init_query();
+    ts->wait_idle();
 
     REQUIRE(td->query_kinds().size() == 1);
     REQUIRE(td->query_kinds()[0] == query_order_t::POSITION);
+
+    auto strat = make_shared<strategy_collector_t>();
+    auto order = make_order("rb1705", 1, 100.0);
+    msg_t request = { msg_t::PLC_ORD, &order };
+    ts->send(request, strat);
+    ts->wait_idle();
+    REQUIRE(strat->results().back().status() == order_result_t::REJECT);
+    REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MARGIN);
 
     query_position_t position;
     position.set_succeed(true);
     position.add_info();
     msg_t pos = {msg_t::POS_STS, &position};
     ts->recv(pos);
+    ts->wait_idle();
 
     REQUIRE(td->query_kinds().size() == 2);
     REQUIRE(td->query_kinds()[1] == query_order_t::CUSTOMERCAPITAL);
@@ -685,6 +980,11 @@ TEST_CASE("trade_server init_query chains capital query after POS_STS", "[trade]
     capital.set_succeed(true);
     msg_t cap = {msg_t::CUSCAP_STS, &capital};
     ts->recv(cap);
+    ts->wait_idle();
+
+    ts->send(request, strat);
+    ts->wait_idle();
+    REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
 }
 
 TEST_CASE("trade_server failed POS_STS retry applies position", "[trade][trade_server]")
@@ -708,6 +1008,7 @@ TEST_CASE("trade_server failed POS_STS retry applies position", "[trade][trade_s
     failed.set_succeed(false);
     msg_t failed_pos = {msg_t::POS_STS, &failed};
     ts->recv(failed_pos);
+    ts->wait_idle();
 
     query_position_t position;
     position.set_succeed(true);
@@ -716,10 +1017,12 @@ TEST_CASE("trade_server failed POS_STS retry applies position", "[trade][trade_s
     info->set_ydposition(10);
     msg_t pos = {msg_t::POS_STS, &position};
     ts->recv(pos);
+    ts->wait_idle();
 
     auto order = make_order("rb1705", 3, 100.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
@@ -727,7 +1030,7 @@ TEST_CASE("trade_server failed POS_STS retry applies position", "[trade][trade_s
     REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MAX_POS);
 }
 
-TEST_CASE("trade_server reload_position resets POS_STS slot", "[trade][trade_server]")
+TEST_CASE("trade_server reload_position accepts a fresh snapshot without accumulating it", "[trade][trade_server]")
 {
     config_t::init_conf();
     auto risk = R"(
@@ -735,7 +1038,8 @@ TEST_CASE("trade_server reload_position resets POS_STS slot", "[trade][trade_ser
         "total_margin": 123456,
         "default_max_net_size": 100,
         "default_max_size": 100,
-        "max_net_size": { "rb": 12 }
+        "max_net_size": { "rb": 12 },
+        "margin": { "rb": 0.14 }
     }
     )";
     config_t::_load_conf("risk", risk);
@@ -749,8 +1053,10 @@ TEST_CASE("trade_server reload_position resets POS_STS slot", "[trade][trade_ser
     auto* info = position.add_info();
     info->set_contract("rb1705");
     info->set_ydposition(5);
+    info->set_usemargin(1000.0);
     msg_t pos = {msg_t::POS_STS, &position};
     ts->recv(pos);
+    ts->wait_idle();
 
     query_position_t duplicate;
     duplicate.set_succeed(true);
@@ -759,25 +1065,28 @@ TEST_CASE("trade_server reload_position resets POS_STS slot", "[trade][trade_ser
     dup_info->set_ydposition(5);
     msg_t dup_pos = {msg_t::POS_STS, &duplicate};
     ts->recv(dup_pos);
+    ts->wait_idle();
 
     ts->reload_position();
+    ts->wait_idle();
 
     query_position_t second;
     second.set_succeed(true);
     auto* second_info = second.add_info();
     second_info->set_contract("rb1705");
     second_info->set_ydposition(5);
+    second_info->set_usemargin(1000.0);
     msg_t second_pos = {msg_t::POS_STS, &second};
     ts->recv(second_pos);
+    ts->wait_idle();
 
     auto order = make_order("rb1705", 3, 100.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
-    REQUIRE(strat->results().back().done());
-    REQUIRE(strat->results().back().status() == order_result_t::REJECT);
-    REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MAX_POS);
+    REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
 }
 
 TEST_CASE("trade_server failed CUSCAP_STS retry applies capital", "[trade][trade_server]")
@@ -801,6 +1110,7 @@ TEST_CASE("trade_server failed CUSCAP_STS retry applies capital", "[trade][trade
     failed.set_succeed(false);
     msg_t failed_cap = {msg_t::CUSCAP_STS, &failed};
     ts->recv(failed_cap);
+    ts->wait_idle();
 
     query_customercapital_t capital;
     capital.set_succeed(true);
@@ -808,10 +1118,12 @@ TEST_CASE("trade_server failed CUSCAP_STS retry applies capital", "[trade][trade
     cap_info->set_availablecapital(5000.0);
     msg_t cap = {msg_t::CUSCAP_STS, &capital};
     ts->recv(cap);
+    ts->wait_idle();
 
     auto order = make_order("rb1705", 10, 100.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
@@ -840,10 +1152,12 @@ TEST_CASE("trade_server CUSCAP_STS does not override conf total_margin", "[trade
     cap_info->set_availablecapital(5000.0);
     msg_t cap = {msg_t::CUSCAP_STS, &capital};
     ts->recv(cap);
+    ts->wait_idle();
 
     auto order = make_order("rb1705", 10, 100.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
@@ -874,10 +1188,12 @@ TEST_CASE("trade_server CUSCAP_STS assigns capital when total_margin zero", "[tr
     cap_info->set_availablecapital(5000.0);
     msg_t cap = {msg_t::CUSCAP_STS, &capital};
     ts->recv(cap);
+    ts->wait_idle();
 
     auto order = make_order("rb1705", 10, 100.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
@@ -906,8 +1222,10 @@ TEST_CASE("trade_server reload_position second CUSCAP_STS skipped when conf capi
     cap_info->set_availablecapital(5000.0);
     msg_t cap = {msg_t::CUSCAP_STS, &capital};
     ts->recv(cap);
+    ts->wait_idle();
 
     ts->reload_position();
+    ts->wait_idle();
 
     query_customercapital_t second;
     second.set_succeed(true);
@@ -915,10 +1233,12 @@ TEST_CASE("trade_server reload_position second CUSCAP_STS skipped when conf capi
     second_info->set_availablecapital(99999.0);
     msg_t second_cap = {msg_t::CUSCAP_STS, &second};
     ts->recv(second_cap);
+    ts->wait_idle();
 
     auto order = make_order("rb1705", 10, 100.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
@@ -949,8 +1269,10 @@ TEST_CASE("trade_server reload_position second CUSCAP_STS assigns not accumulate
     cap_info->set_availablecapital(5000.0);
     msg_t cap = {msg_t::CUSCAP_STS, &capital};
     ts->recv(cap);
+    ts->wait_idle();
 
     ts->reload_position();
+    ts->wait_idle();
 
     query_customercapital_t second;
     second.set_succeed(true);
@@ -958,10 +1280,12 @@ TEST_CASE("trade_server reload_position second CUSCAP_STS assigns not accumulate
     second_info->set_availablecapital(2000.0);
     msg_t second_cap = {msg_t::CUSCAP_STS, &second};
     ts->recv(second_cap);
+    ts->wait_idle();
 
     auto order = make_order("rb1705", 10, 100.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
@@ -975,10 +1299,24 @@ TEST_CASE("trade_server routes every order result to the send receptor", "[trade
     auto td = make_shared<recording_td_t>();
     auto ts = trade_server_t::new_trade_server(td);
     auto send_receptor = make_shared<strategy_collector_t>();
+    int64_t inflight_on_accept = 0;
+    int64_t position_on_fill = 0;
+    send_receptor->on_result = [&](const order_result_t& result)
+    {
+        if (result.status() == order_result_t::ACCEPT)
+        {
+            inflight_on_accept = ts->strategy_inflight_volume("rb1705", send_receptor);
+        }
+        else if (result.status() == order_result_t::FILLED)
+        {
+            position_on_fill = ts->strategy_position("rb1705", send_receptor).volume;
+        }
+    };
 
     auto order = make_order("rb1705", 10, 100.0);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, send_receptor);
+    ts->wait_idle();
 
     REQUIRE(send_receptor->results().size() == 1);
     REQUIRE(send_receptor->results().back().status() == order_result_t::ACCEPT);
@@ -993,11 +1331,15 @@ TEST_CASE("trade_server routes every order result to the send receptor", "[trade
     fill.set_filled_volume(10);
     fill.set_remain_volume(0);
     fill.set_avg_filled_px(100.0);
-    ts->recv(msg_t{msg_t::ORD_STS, &fill});
+    td->report(fill);
+    ts->wait_idle();
 
     REQUIRE(send_receptor->results().size() == 2);
     REQUIRE(send_receptor->results().back().local_id() == strategy_local_id);
     REQUIRE(send_receptor->results().back().status() == order_result_t::FILLED);
+    REQUIRE(inflight_on_accept == 10);
+    REQUIRE(position_on_fill == 10);
+    REQUIRE(ts->strategy_inflight_volume("rb1705", send_receptor) == 0);
 }
 
 TEST_CASE("trade_server ignores NEW without pending strategy id", "[trade][trade_server]")
@@ -1012,6 +1354,7 @@ TEST_CASE("trade_server ignores NEW without pending strategy id", "[trade][trade
     orphan_new.set_status(order_result_t::NEW);
     orphan_new.set_done(false);
     ts->recv(msg_t{msg_t::ORD_STS, &orphan_new});
+    ts->wait_idle();
 
     order_result_t orphan_fill;
     orphan_fill.set_contract("rb1705");
@@ -1021,6 +1364,7 @@ TEST_CASE("trade_server ignores NEW without pending strategy id", "[trade][trade
     orphan_fill.set_filled_volume(1);
     orphan_fill.set_remain_volume(0);
     ts->recv(msg_t{msg_t::ORD_STS, &orphan_fill});
+    ts->wait_idle();
 
     REQUIRE(strat->results().empty());
 }
@@ -1035,6 +1379,7 @@ TEST_CASE("trade_server self trade check is per contract", "[trade][trade_server
     auto sell = make_order("rb1705", -5, 3500.0);
     msg_t sell_msg = {msg_t::PLC_ORD, &sell};
     ts->send(sell_msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
@@ -1042,6 +1387,7 @@ TEST_CASE("trade_server self trade check is per contract", "[trade][trade_server
     auto buy = make_order("rb1710", 5, 3600.0);
     msg_t buy_msg = {msg_t::PLC_ORD, &buy};
     ts->send(buy_msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 2);
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
@@ -1057,6 +1403,7 @@ TEST_CASE("trade_server self trade check still rejects crossing same contract", 
     auto sell = make_order("rb1705", -5, 3500.0);
     msg_t sell_msg = {msg_t::PLC_ORD, &sell};
     ts->send(sell_msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
@@ -1064,6 +1411,7 @@ TEST_CASE("trade_server self trade check still rejects crossing same contract", 
     auto buy = make_order("rb1705", 5, 3600.0);
     msg_t buy_msg = {msg_t::PLC_ORD, &buy};
     ts->send(buy_msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 2);
     REQUIRE(strat->results().back().status() == order_result_t::REJECT);
@@ -1080,6 +1428,7 @@ TEST_CASE("trade_server self trade view follows remain volume and done", "[trade
     auto sell = make_order("rb1705", -10, 3500.0);
     msg_t sell_msg = {msg_t::PLC_ORD, &sell};
     ts->send(sell_msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
@@ -1100,11 +1449,13 @@ TEST_CASE("trade_server self trade view follows remain volume and done", "[trade
     partial.set_target_px(3500.0);
     partial.set_target_vo(-10);
     partial.set_avg_filled_px(3500.0);
-    ts->recv(msg_t{msg_t::ORD_STS, &partial});
+    td->report(partial);
+    ts->wait_idle();
 
     auto buy_after_partial = make_order("rb1705", 6, 3500.0);
     msg_t partial_msg = {msg_t::PLC_ORD, &buy_after_partial};
     ts->send(partial_msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 3);
     REQUIRE(strat->results().back().status() == order_result_t::REJECT);
@@ -1125,11 +1476,13 @@ TEST_CASE("trade_server self trade view follows remain volume and done", "[trade
     done.set_target_px(3500.0);
     done.set_target_vo(-10);
     done.set_avg_filled_px(3500.0);
-    ts->recv(msg_t{msg_t::ORD_STS, &done});
+    td->report(done);
+    ts->wait_idle();
 
     auto buy_after_done = make_order("rb1705", 10, 3500.0);
     msg_t done_msg = {msg_t::PLC_ORD, &buy_after_done};
     ts->send(done_msg, strat);
+    ts->wait_idle();
 
     REQUIRE(strat->results().size() == 5);
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
@@ -1156,35 +1509,43 @@ TEST_CASE("trade_server fill retains margin and close releases it", "[trade][tra
     auto open_order = make_order("rb1705", 10, 100.0);
     msg_t open_msg = {msg_t::PLC_ORD, &open_order};
     ts->send(open_msg, strat);
+    ts->wait_idle();
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
 
     auto open_fill = make_fill(td->last_td_local_id(), "rb1705", 10, 100.0, place_order_t::OPEN);
-    ts->recv(msg_t{msg_t::ORD_STS, &open_fill});
+    td->report(open_fill);
+    ts->wait_idle();
 
     auto rejected_add = make_order("rb1705", 1, 100.0);
     msg_t rejected_add_msg = {msg_t::PLC_ORD, &rejected_add};
     ts->send(rejected_add_msg, strat);
+    ts->wait_idle();
     REQUIRE(strat->results().back().status() == order_result_t::REJECT);
     REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MARGIN);
 
     auto close_order = make_order("rb1705", -5, 100.0);
-    close_order.set_direction(place_order_t::CLOSE_TODAY);
+    close_order.set_direction(place_order_t::CLOSE);
     msg_t close_msg = {msg_t::PLC_ORD, &close_order};
     ts->send(close_msg, strat);
+    ts->wait_idle();
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
+    REQUIRE(strat->results().back().direction() == place_order_t::CLOSE_TODAY);
 
     auto close_fill = make_fill(td->last_td_local_id(), "rb1705", -5, 100.0, place_order_t::CLOSE_TODAY);
-    ts->recv(msg_t{msg_t::ORD_STS, &close_fill});
+    td->report(close_fill);
+    ts->wait_idle();
 
     auto still_rejected = make_order("rb1705", 6, 100.0);
     msg_t still_rejected_msg = {msg_t::PLC_ORD, &still_rejected};
     ts->send(still_rejected_msg, strat);
+    ts->wait_idle();
     REQUIRE(strat->results().back().status() == order_result_t::REJECT);
     REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MARGIN);
 
     auto accepted_add = make_order("rb1705", 5, 100.0);
     msg_t accepted_add_msg = {msg_t::PLC_ORD, &accepted_add};
     ts->send(accepted_add_msg, strat);
+    ts->wait_idle();
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
 }
 
@@ -1208,6 +1569,7 @@ TEST_CASE("trade_server cancel releases inflight margin", "[trade][trade_server]
     auto first = make_order("rb1705", 10, 100.0);
     msg_t first_msg = {msg_t::PLC_ORD, &first};
     ts->send(first_msg, strat);
+    ts->wait_idle();
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
 
     order_result_t cancelled;
@@ -1225,11 +1587,13 @@ TEST_CASE("trade_server cancel releases inflight margin", "[trade][trade_server]
     cancelled.set_remain_volume(0);
     cancelled.set_target_px(100.0);
     cancelled.set_target_vo(10);
-    ts->recv(msg_t{msg_t::ORD_STS, &cancelled});
+    td->report(cancelled);
+    ts->wait_idle();
 
     auto second = make_order("rb1705", 10, 100.0);
     msg_t second_msg = {msg_t::PLC_ORD, &second};
     ts->send(second_msg, strat);
+    ts->wait_idle();
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
 }
 
@@ -1251,32 +1615,39 @@ TEST_CASE("trade_server converts broker available capital to total margin budget
     auto ts = trade_server_t::new_trade_server(td);
     auto strat = make_shared<strategy_collector_t>();
     ts->reset_margin(2800);
+    ts->wait_idle();
 
     auto open_order = make_order("rb1705", 10, 100.0);
     msg_t open_msg = {msg_t::PLC_ORD, &open_order};
     ts->send(open_msg, strat);
+    ts->wait_idle();
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
 
     auto open_fill = make_fill(td->last_td_local_id(), "rb1705", 10, 100.0, place_order_t::OPEN);
-    ts->recv(msg_t{msg_t::ORD_STS, &open_fill});
+    td->report(open_fill);
+    ts->wait_idle();
 
     query_customercapital_t capital;
     capital.set_succeed(true);
     capital.add_info()->set_availablecapital(100.0);
     ts->recv(msg_t{msg_t::CUSCAP_STS, &capital});
+    ts->wait_idle();
 
     auto close_order = make_order("rb1705", -5, 100.0);
     close_order.set_direction(place_order_t::CLOSE_TODAY);
     msg_t close_msg = {msg_t::PLC_ORD, &close_order};
     ts->send(close_msg, strat);
+    ts->wait_idle();
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
 
     auto close_fill = make_fill(td->last_td_local_id(), "rb1705", -5, 100.0, place_order_t::CLOSE_TODAY);
-    ts->recv(msg_t{msg_t::ORD_STS, &close_fill});
+    td->report(close_fill);
+    ts->wait_idle();
 
     auto reopen = make_order("rb1705", 5, 100.0);
     msg_t reopen_msg = {msg_t::PLC_ORD, &reopen};
     ts->send(reopen_msg, strat);
+    ts->wait_idle();
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
 }
 
@@ -1291,16 +1662,136 @@ TEST_CASE("order handler tracks position from order responses without querying T
         "rb1705", "local_position", 1.0, pm, ts, nullptr);
 
     handler->gfd_limit_order(12345, 5, 100.0);
+    ts->wait_idle();
     REQUIRE(handler->get_position().theo_position == 5);
     REQUIRE(handler->get_position().current_position == 0);
 
     auto fill = make_fill(td->last_td_local_id(), "rb1705", 5, 100.0, place_order_t::OPEN);
-    ts->recv(msg_t{ msg_t::ORD_STS, &fill });
+    td->report(fill);
+    ts->wait_idle();
     REQUIRE(handler->get_position().current_position == 5);
     REQUIRE(handler->get_position().theo_position == 0);
 
-    ts->recv(msg_t{ msg_t::ORD_STS, &fill });
+    td->report(fill);
+    ts->wait_idle();
     REQUIRE(handler->get_position().current_position == 5);
+}
+
+TEST_CASE("price limit rejects invalid prices without configured limits", "[trade][trade_server]")
+{
+    const price_limit_rule_t rule;
+    decision_state_t state;
+    ledger_view_t view;
+    auto order = make_order("rb1705", 1, 100.0);
+    const order_context_t context{ order, view };
+    for (const double price : { 0.0, -1.0, std::numeric_limits<double>::infinity(),
+            std::numeric_limits<double>::quiet_NaN() })
+    {
+        order.set_price(price);
+        const auto decision = rule.check(context, state);
+        REQUIRE_FALSE(decision.accept());
+        REQUIRE(decision.reason() == order_result_t::EXCEED_PRICE_LIMIT);
+    }
+    order.set_price(100.0);
+    REQUIRE(rule.check(context, state).accept());
+
+    view.min_price = 90.0;
+    view.max_price = 110.0;
+    order.set_price(111.0);
+    REQUIRE_FALSE(rule.check(context, state).accept());
+}
+
+TEST_CASE("unvalued configured positions and missing margin rates block new exposure", "[trade][margin]")
+{
+    config_t::init_conf();
+    config_t::_load_conf("symbol", R"({"rb": {"contract": "rb1705", "multiplier": 19}})");
+    const auto order = make_order("rb1705", 1, 100.0);
+    order_ledger_t flat_ledger(true);
+    REQUIRE(std::isfinite(estimate_margin(flat_ledger.view("rb1705"), order)));
+
+    config_t::_load_conf("risk", R"({"total_margin": 3000, "margin": {"rb": 0.14}, "long_yesterday": {"rb1705": 10}})");
+    order_ledger_t ledger(true);
+    REQUIRE_FALSE(std::isfinite(estimate_margin(ledger.view("rb1705"), order)));
+
+    query_position_t position;
+    auto* info = position.add_info();
+    info->set_contract("rb1705");
+    info->set_ydposition(10);
+    info->set_usemargin(2000.0);
+    ledger.on_position(position);
+
+    const auto valued = ledger.view("rb1705");
+    REQUIRE(valued.pos.bought_yesterday == 10);
+    REQUIRE(valued.total_margin_cost == Approx(2000.0));
+    REQUIRE(estimate_margin(valued, order) == Approx(2266.0));
+
+    config_t::_load_conf("risk", R"({"total_margin": 3000, "margin": {}})");
+    ledger.reload_config();
+    REQUIRE_FALSE(std::isfinite(estimate_margin(ledger.view("rb1705"), order)));
+}
+
+TEST_CASE("GFD strategy and trade ledger agree after late fill at a different price", "[trade][position]")
+{
+    config_t::init_conf();
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto pm = make_shared<ploutus::pricer::strategy::position_monitor_t>(
+        "rb1705", "fixed", 0.0, 1.0, 19.0);
+    auto handler = make_shared<ploutus::pricer::strategy::order_handler_t>(
+        "rb1705", "local_position", 1.0, pm, ts, nullptr);
+    handler->gfd_limit_order(12345, 3, 110.0);
+    ts->wait_idle();
+
+    auto report = make_fill(td->last_td_local_id(), "rb1705", 1, 100.0, place_order_t::OPEN);
+    report.set_time_condition(place_order_t::GFD);
+    report.set_target_vo(3);
+    report.set_target_px(110.0);
+    report.set_remain_volume(2);
+    report.set_status(order_result_t::PARTIAL);
+    report.set_done(false);
+    td->report(report);
+    ts->wait_idle();
+
+    auto duplicate = report;
+    duplicate.set_timestamp(42);
+    td->report(duplicate);
+    ts->wait_idle();
+    REQUIRE(handler->get_position().current_position == 1);
+    REQUIRE(handler->get_position().theo_position == 2);
+    REQUIRE(ts->strategy_position("rb1705", handler).volume == 1);
+
+    auto rejected_cancel = report;
+    rejected_cancel.set_status(order_result_t::CANCEL_REJECTED);
+    rejected_cancel.set_filled_volume(0);
+    td->report(rejected_cancel);
+    ts->wait_idle();
+    REQUIRE(handler->get_position().current_position == 1);
+    REQUIRE(ts->strategy_inflight_volume("rb1705", handler) == 2);
+
+    report.set_volume(0);
+    report.set_cancel(1);
+    report.set_cancel_volume(1);
+    report.set_remain_volume(1);
+    td->report(report);
+    ts->wait_idle();
+    REQUIRE(handler->get_position().theo_position == 1);
+    REQUIRE(ts->strategy_inflight_volume("rb1705", handler) == 1);
+
+    report.set_volume(1);
+    report.set_cancel(0);
+    report.set_filled_volume(2);
+    report.set_remain_volume(0);
+    report.set_price(110.0);
+    report.set_avg_filled_px(105.0);
+    report.set_done(true);
+    td->report(report);
+    ts->wait_idle();
+
+    REQUIRE(handler->get_position().current_position == 2);
+    REQUIRE(handler->get_position().theo_position == 0);
+    REQUIRE(handler->get_position().avg_filled_price == 105.0);
+    REQUIRE(ts->strategy_position("rb1705", handler).avg_filled_price == 105.0);
+    REQUIRE(ts->strategy_inflight_volume("rb1705", handler) == 0);
 }
 
 TEST_CASE("order ledger reconciles strategy owned positions and ignores duplicate fills", "[trade][reconciliation]")
@@ -1351,6 +1842,12 @@ TEST_CASE("order ledger reconciles strategy owned positions and ignores duplicat
     inconsistent.set_filled_volume(6);
     REQUIRE_FALSE(ledger.apply(1, inconsistent));
     REQUIRE(ledger.view("rb1705").pos.bought == 8);
+
+    ledger.bind_order_ids(101, 1);
+    ledger.remove_completed_order(101);
+    REQUIRE_FALSE(ledger.has_tracked_order(1));
+    REQUIRE(ledger.has_tracked_order(2));
+    REQUIRE(ledger.find_strategy_order_id(101) == 0);
 }
 
 TEST_CASE("order ledger closes and reverses strategy owned positions correctly", "[trade][reconciliation]")
@@ -1450,4 +1947,298 @@ TEST_CASE("order ledger adds occupied margin to broker available capital", "[tra
     capital.add_info()->set_availablecapital(100.0);
     ledger.on_capital(capital);
     REQUIRE(ledger.view("rb1705").margin_budget == Approx(2760.0));
+}
+
+TEST_CASE("margin reserves each open order and values positions independently of close orders", "[trade][margin]")
+{
+    config_t::init_conf();
+    config_t::_load_conf("risk", R"({"total_margin": 3000, "margin": {"rb": 0.14}})");
+    order_ledger_t ledger(true);
+    const auto check_margin = [&](double notional)
+    {
+        const auto view = ledger.view("rb1705");
+        REQUIRE(view.total_margin_cost == Approx(notional * view.margin_rate * view.multiplier));
+    };
+    const auto place = [&](uint64_t id, int64_t volume, double price, place_order_t::direction_t direction)
+    {
+        const auto order = make_order("rb1705", volume, price);
+        auto initial = make_fill(id, "rb1705", volume, price, direction);
+        initial.set_status(order_result_t::NEW);
+        initial.set_done(false);
+        initial.set_volume(0);
+        initial.set_filled_volume(0);
+        initial.set_remain_volume(volume);
+        ledger.place(id, decision_t(direction), order, initial);
+    };
+    const auto cancel = [&](uint64_t id, int64_t volume, int64_t filled, place_order_t::direction_t direction)
+    {
+        auto result = make_fill(id, "rb1705", filled, 100.0, direction);
+        result.set_status(order_result_t::CANCEL);
+        result.set_cancel_volume(volume);
+        result.set_volume(0);
+        REQUIRE(ledger.apply(id, result));
+    };
+
+    place(1, 2, 100.0, place_order_t::OPEN);
+    const auto view = ledger.view("rb1705");
+    const auto next = make_order("rb1705", 3, 200.0);
+    const double projected = estimate_margin(view, next);
+    place(2, 3, 200.0, place_order_t::OPEN);
+    REQUIRE(ledger.view("rb1705").total_margin_cost == Approx(projected));
+    check_margin(800.0);
+
+    auto partial = make_fill(1, "rb1705", 1, 90.0, place_order_t::OPEN);
+    partial.set_status(order_result_t::PARTIAL);
+    partial.set_done(false);
+    partial.set_remain_volume(1);
+    REQUIRE(ledger.apply(1, partial));
+    check_margin(800.0);
+    cancel(2, 3, 0, place_order_t::OPEN);
+    check_margin(200.0);
+    cancel(1, 1, 1, place_order_t::OPEN);
+    check_margin(100.0);
+
+    place(3, -1, 80.0, place_order_t::CLOSE_TODAY);
+    check_margin(100.0);
+    cancel(3, -1, 0, place_order_t::CLOSE_TODAY);
+    check_margin(100.0);
+    place(4, -1, 80.0, place_order_t::CLOSE_TODAY);
+    REQUIRE(ledger.apply(4, make_fill(4, "rb1705", -1, 80.0, place_order_t::CLOSE_TODAY)));
+    check_margin(0.0);
+}
+
+TEST_CASE("a smaller opposite position still needs margin at its own price", "[trade][margin]")
+{
+    ledger_view_t view;
+    view.pos.bought = 10;
+    view.pos.long_margin = 1400.0;
+    view.pos.margin_cost = view.total_margin_cost = 1400.0;
+    view.margin_rate = 0.14;
+    view.multiplier = 10.0;
+    view.margin_budget = 1400.0;
+    auto order = make_order("rb1705", -3, 300.0);
+    const order_context_t context{ order, view };
+    const margin_rule_t rule;
+    decision_state_t state;
+    REQUIRE(estimate_margin(view, order) == Approx(1400.0));
+    REQUIRE(rule.check(context, state).accept());
+
+    order.set_volume(-5);
+    REQUIRE(estimate_margin(view, order) == Approx(2100.0));
+    REQUIRE_FALSE(rule.check(context, state).accept());
+}
+
+TEST_CASE("broker position margin is summed separately and refreshed as a snapshot", "[trade][margin]")
+{
+    config_t::init_conf();
+    order_ledger_t ledger(true);
+    query_position_t position;
+    auto* yesterday_long = position.add_info();
+    yesterday_long->set_contract("rb1705");
+    yesterday_long->set_position(10);
+    yesterday_long->set_usemargin(1400.0);
+    auto* today_long = position.add_info();
+    today_long->set_contract("rb1705");
+    today_long->set_position(2);
+    today_long->set_todayposition(2);
+    today_long->set_usemargin(250.0);
+    auto* short_row = position.add_info();
+    short_row->set_contract("rb1705");
+    short_row->set_position(-5);
+    short_row->set_usemargin(1000.0);
+    short_row->set_frozonmargin(300.0);
+
+    ledger.on_position(position);
+    ledger.on_position(position);
+    const auto view = ledger.view("rb1705");
+    REQUIRE(view.pos.long_margin == Approx(1650.0));
+    REQUIRE(view.pos.short_margin == Approx(1000.0));
+    REQUIRE(view.pos.bought + view.pos.bought_yesterday == 12);
+    REQUIRE(view.total_margin_cost == Approx(1650.0));
+}
+
+TEST_CASE("net position limits cover either side filling first", "[trade][trade_server]")
+{
+    ledger_view_t view;
+    view.max_net_size = 5;
+    view.pos.buying = 5;
+    view.pos.shorting = -5;
+    auto order = make_order("rb1705", 1, 100.0);
+    const order_context_t context{ order, view };
+    decision_state_t state;
+    const max_size_rule_t rule;
+    REQUIRE_FALSE(rule.check(context, state).accept());
+
+    order.set_volume(-1);
+    REQUIRE_FALSE(rule.check(context, state).accept());
+    view.pos.shorting = -4;
+    REQUIRE(rule.check(context, state).accept());
+}
+
+TEST_CASE("explicit close selects and validates an available position bucket", "[trade][trade_server]")
+{
+    ledger_view_t view;
+    view.close_order = 10;
+    view.pos.bought_yesterday = 2;
+    view.pos.bought = 4;
+    auto order = make_order("rb1705", -3, 100.0);
+    order.set_direction(place_order_t::CLOSE);
+    const order_context_t context{ order, view };
+    decision_state_t state;
+    const direction_rule_t rule;
+    REQUIRE(rule.check(context, state).accept());
+    REQUIRE(state.direction == place_order_t::CLOSE_TODAY);
+
+    view.pos.selling = -2;
+    REQUIRE(rule.check(context, state).reason() == order_result_t::POSITION_MISMATCH);
+    order.set_direction(place_order_t::CLOSE_YESTERDAY);
+    REQUIRE_FALSE(rule.check(context, state).accept());
+    order.set_volume(-2);
+    REQUIRE(rule.check(context, state).accept());
+    REQUIRE(state.direction == place_order_t::CLOSE_YESTERDAY);
+
+    order.set_direction(place_order_t::CLOSE_TODAY);
+    view.allow_close_today = false;
+    REQUIRE_FALSE(rule.check(context, state).accept());
+}
+
+TEST_CASE("invalid terminal reports leave the order and its reservation active", "[trade][trade_server]")
+{
+    config_t::init_conf();
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto receptor = make_shared<strategy_collector_t>();
+    auto order = make_order("rb1705", 5, 100.0);
+    msg_t request = { msg_t::PLC_ORD, &order };
+    ts->send(request, receptor);
+    ts->wait_idle();
+    REQUIRE(receptor->results().size() == 1);
+
+    auto report = make_fill(td->last_td_local_id(), "rb1705", 2, 100.0, place_order_t::OPEN);
+    report.set_target_vo(5);
+    report.set_status(order_result_t::PARTIAL);
+    report.set_remain_volume(3);
+    td->report(report);
+    ts->wait_idle();
+    REQUIRE(receptor->results().size() == 1);
+    REQUIRE(ts->strategy_inflight_volume("rb1705", receptor) == 5);
+
+    report.set_remain_volume(0);
+    td->report(report);
+    ts->wait_idle();
+    REQUIRE(receptor->results().size() == 1);
+    REQUIRE(ts->strategy_inflight_volume("rb1705", receptor) == 5);
+
+    report.set_volume(0);
+    report.set_cancel_volume(3);
+    td->report(report);
+    ts->wait_idle();
+    REQUIRE(receptor->results().size() == 2);
+    REQUIRE(receptor->results().back().done());
+    REQUIRE(receptor->results().back().volume() == 2);
+    REQUIRE(receptor->results().back().cancel() == 3);
+    REQUIRE(ts->strategy_inflight_volume("rb1705", receptor) == 0);
+    REQUIRE(ts->strategy_position("rb1705", receptor).volume == 2);
+}
+
+TEST_CASE("self trader routes accepted and terminal reports through a real trade server", "[trade][self_trade]")
+{
+    config_t::init_conf();
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto self_trader = make_shared<self_trader_t>(ts);
+    auto receptor = make_shared<strategy_collector_t>();
+    ploutus::types::market_data_t market_data;
+    market_data.timestamps.exchange = 2;
+    self_trader->recv(msg_t{ msg_t::ACK_MKT, &market_data });
+
+    auto order = make_order("rb1705", 5, 100.0);
+    order.set_timestamp(1);
+    msg_t request = { msg_t::PLC_ORD, &order };
+    self_trader->send(request, receptor);
+    REQUIRE(receptor->results().size() == 1);
+    const auto local_id = receptor->results().front().local_id();
+    self_trader->recv(msg_t{ msg_t::PUB_MKT, nullptr });
+    ts->wait_idle();
+    REQUIRE(receptor->results().size() == 2);
+    REQUIRE(receptor->results().back().status() == order_result_t::ACCEPT);
+    REQUIRE(receptor->results().back().local_id() == local_id);
+
+    cancel_order_t cancel;
+    cancel.set_local_id(local_id);
+    msg_t cancel_request = { msg_t::ABT_ORD, &cancel };
+    auto stranger = make_shared<strategy_collector_t>();
+    self_trader->send(cancel_request, stranger);
+    ts->wait_idle();
+    REQUIRE_FALSE(td->cancel_seen());
+    REQUIRE(stranger->results().size() == 1);
+    self_trader->send(cancel_request, receptor);
+    ts->wait_idle();
+    REQUIRE(td->cancel_seen());
+    REQUIRE(td->last_cancel_local_id() == td->last_td_local_id());
+
+    auto fill = make_fill(td->last_td_local_id(), "rb1705", 5, 100.0, place_order_t::OPEN);
+    td->report(fill);
+    ts->wait_idle();
+    REQUIRE(receptor->results().size() == 3);
+    REQUIRE(receptor->results().back().status() == order_result_t::FILLED);
+    REQUIRE(receptor->results().back().local_id() == local_id);
+    REQUIRE(ts->strategy_position("rb1705", self_trader).volume == 5);
+
+    order.set_price(-1.0);
+    self_trader->send(request, receptor);
+    const auto rejected_local_id = receptor->results().back().local_id();
+    self_trader->recv(msg_t{ msg_t::PUB_MKT, nullptr });
+    ts->wait_idle();
+    REQUIRE(receptor->results().size() == 5);
+    REQUIRE(receptor->results().back().status() == order_result_t::REJECT);
+    REQUIRE(receptor->results().back().local_id() == rejected_local_id);
+}
+
+TEST_CASE("self trader preserves fill and cancel deltas on the same terminal report", "[trade][self_trade]")
+{
+    config_t::init_conf();
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto self_trader = make_shared<self_trader_t>(ts);
+    auto buyer = make_shared<strategy_collector_t>();
+    auto seller = make_shared<strategy_collector_t>();
+    ploutus::types::market_data_t market_data;
+    market_data.timestamps.exchange = 2;
+    self_trader->recv(msg_t{ msg_t::ACK_MKT, &market_data });
+
+    auto buy = make_order("rb1705", 5, 100.0);
+    buy.set_timestamp(1);
+    buy.set_time_condition(place_order_t::GFD);
+    auto sell = make_order("rb1705", -2, 90.0);
+    sell.set_timestamp(1);
+    msg_t buy_request = { msg_t::PLC_ORD, &buy };
+    msg_t sell_request = { msg_t::PLC_ORD, &sell };
+    self_trader->send(buy_request, buyer);
+    self_trader->send(sell_request, seller);
+    self_trader->recv(msg_t{ msg_t::PUB_MKT, nullptr });
+    ts->wait_idle();
+
+    REQUIRE(buyer->results().back().filled_volume() == 2);
+    REQUIRE(buyer->results().back().remain_volume() == 3);
+    REQUIRE(seller->results().back().done());
+
+    auto report = make_fill(td->last_td_local_id(), "rb1705", 1, 99.0, place_order_t::OPEN);
+    report.set_time_condition(place_order_t::GFD);
+    report.set_target_vo(3);
+    report.set_target_px(100.0);
+    report.set_status(order_result_t::PARTIAL);
+    report.set_cancel_volume(2);
+    td->report(report);
+    ts->wait_idle();
+
+    const auto& result = buyer->results().back();
+    REQUIRE(result.done());
+    REQUIRE(result.volume() == 1);
+    REQUIRE(result.cancel() == 2);
+    REQUIRE(result.price() == 99.0);
+    REQUIRE(result.filled_volume() == 3);
+    REQUIRE(result.cancel_volume() == 2);
+    REQUIRE(result.remain_volume() == 0);
+    REQUIRE(result.avg_filled_px() == Approx((95.0 * 2 + 99.0) / 3));
 }

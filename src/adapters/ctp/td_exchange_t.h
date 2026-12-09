@@ -10,13 +10,14 @@
 #include "ploutus/log/logger_t.h"
 #include "ploutus/protobuf/msg_t.h"
 #include "ploutus/interface/sender_i.h"
+#include "ploutus/interface/order_recovery_i.h"
 
 #include <memory>
 #include <string>
 
 namespace ctp
 {
-    class td_exchange_t final : public ploutus::i::sender_i
+    class td_exchange_t final : public ploutus::i::sender_i, public ploutus::i::order_recovery_i
     {
         public:
             td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password);
@@ -26,6 +27,9 @@ namespace ctp
             td_exchange_t& operator = (const td_exchange_t&) = delete;
             ~td_exchange_t();
             virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
+
+            void reconcile_order(uint64_t td_id, const std::string& session, const std::string& contract,
+                const std::shared_ptr<ploutus::i::receptor_i>& receptor) override;
 
         private:
             class exchange_imp_t;

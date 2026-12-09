@@ -26,10 +26,10 @@
 #define __PLOUTUS_PRICER_STRATEGY_ORDER_HANDLER_T__
 
 #include "position_monitor_t.h"
+#include "types/market_data_t.h"
 #include "protobuf/order_t.pb.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
-#include "types/market_data_t.h"
 
 #include <map>
 #include <mutex>
@@ -165,7 +165,7 @@ namespace ploutus
                     /** 终态 ORD_STS（done）时从 bid/ask 挂单表移除。 */
                     void remove_order(uint64_t local_id);
                     /** ORD_STS ACCEPT：按 target_volume 正负分 bid/ask 表，键为 Ts 分配的策略 local_id。 */
-                    void add_order(const ploutus::protobuf::order_result_t result);
+                    void add_order(const ploutus::protobuf::order_result_t& result);
 
                 private:
                     /** 本地 GFD 挂单快照；撤单与 has_bid/has_ask 查询用，IOC 单 ACCEPT 后通常很快 remove。 */
@@ -177,6 +177,19 @@ namespace ploutus
                         double      price;          // target_px
                         int64_t     stat;           // -1 表示已发起撤单（cancel_limit_order 发 ABT 时置位）
                     };
+                    
+                private:
+                    // --- ORD_STS 各阶段处理（由 recv 分派） ---
+                    void on_ord_new(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
+                    void on_ord_reject(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
+                    void on_ord_accept(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
+                    void on_ord_terminal(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
+                    void on_ord_cancel_rejected(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
+                
+                    // --- 公共小工具 ---
+                    void update_price_if_ready();
+                    std::string format_last_md_time() const;
+                    void reset_order_stat(uint64_t local_id);
 
 
                 private:
@@ -187,17 +200,17 @@ namespace ploutus
                     std::recursive_mutex mutex_;              // 保护 bid_orders_/ask_orders_
                     std::map<uint64_t, order_info_t> bid_orders_;  // local_id → 买单（volume>0 侧）
                     std::map<uint64_t, order_info_t> ask_orders_;  // local_id → 卖单
-                    std::unordered_set<std::string> processed_results_; // 完全相同的重复 ORD_STS 只处理一次
-                    std::weak_ptr<ploutus::i::sender_i> signal_server_;  // 发 SUB_SYM/UNS_SYM
-                    std::shared_ptr<ploutus::i::sender_i> trade_server_; // 发 PLC_ORD/ABT_ORD，通常为 trade_server_t
+                    std::unordered_set<std::string> processed_results_;    // 完全相同的重复 ORD_STS 只处理一次
+                    std::weak_ptr<ploutus::i::sender_i> signal_server_;    // 发 SUB_SYM/UNS_SYM
+                    std::shared_ptr<ploutus::i::sender_i> trade_server_;   // 发 PLC_ORD/ABT_ORD，通常为 trade_server_t
                     std::shared_ptr<position_monitor_t> position_monitor_; // 理论/实际持仓与 PnL，regression 读 get_position()
 
                 private:
-                    types::market_data_t* market_data_;      // ACK_MKT 绑定，定价与 recv 时间戳来源
-                    std::atomic<uint64_t> order_number_;      // 已完结订单计数（done 时递增），日志 orderNum
-                    std::atomic<uint64_t> cancel_count_;      // cancel_limit_order 调用次数
-                    std::atomic<bool> only_chain_traded_;     // 见 set_chain；控制 NEW/ACCEPT 是否 chain_recv
-                    std::atomic<uint64_t> last_order_time_;   // 最近一次 place_limit_order 的 timestamp（纳秒）
+                    types::market_data_t* market_data_{nullptr}; // ACK_MKT 绑定，定价与 recv 时间戳来源
+                    std::atomic<uint64_t> order_number_;         // 已完结订单计数（done 时递增），日志 orderNum
+                    std::atomic<uint64_t> cancel_count_;         // cancel_limit_order 调用次数
+                    std::atomic<bool> only_chain_traded_;        // 见 set_chain；控制 NEW/ACCEPT 是否 chain_recv
+                    std::atomic<uint64_t> last_order_time_;      // 最近一次 place_limit_order 的 timestamp（纳秒）
             };
         }
     }

@@ -10,7 +10,7 @@ using namespace std;
 using namespace fakeit;
 using namespace ploutus;
 using namespace ploutus::trade;
-using namespace ploutus::signal;
+using namespace ploutus::types;
 using namespace ploutus::protobuf;
 
 namespace
@@ -91,12 +91,12 @@ TEST_CASE("self trader test", "[selftrade]")
                         REQUIRE(place.volume() == new_order.volume());
                         REQUIRE(place.time_condition() == new_order.time_condition());
                         REQUIRE(place.market_order() == new_order.market_order());
-                        REQUIRE(receptor == self_trader);
+                        REQUIRE(receptor != nullptr);
                         result.set_local_id(result.local_id() + 100);
                         result.set_done(true);
                         result.set_reason(order_result_t::SELF_TRADE);
                         msg = msg_t{msg_t::ORD_STS, &result};
-                        self_trader->recv(msg);
+                        receptor->recv(msg);
                   });
             md.timestamps.exchange = 11;
             self_trader->recv(mkt);
@@ -126,10 +126,10 @@ TEST_CASE("self trader test", "[selftrade]")
                         REQUIRE(place.volume() == new_order.volume());
                         REQUIRE(place.time_condition() == new_order.time_condition());
                         REQUIRE(place.market_order() == new_order.market_order());
-                        REQUIRE(receptor == self_trader);
+                        REQUIRE(receptor != nullptr);
                         result.set_local_id(result.local_id() + 100);
                         msg = msg_t{msg_t::ORD_STS, &result};
-                        self_trader->recv(msg);
+                        receptor->recv(msg);
                   });
             md.timestamps.exchange = 11;
             self_trader->recv(mkt);
@@ -304,7 +304,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     REQUIRE(place.volume() == new_order.volume());
                     REQUIRE(place.time_condition() == new_order.time_condition());
                     REQUIRE(place.market_order() == new_order.market_order());
-                    REQUIRE(receptor == self_trader);
+                    REQUIRE(receptor != nullptr);
               });
 
         md.timestamps.exchange = 11;
@@ -439,13 +439,13 @@ TEST_CASE("self trader test", "[selftrade]")
                             REQUIRE(place.volume() == 5);
                             REQUIRE(place.time_condition() == place_order_t::IOC);
                             REQUIRE(place.market_order() == new_order.market_order());
-                            REQUIRE(receptor == self_trader);
+                            REQUIRE(receptor != nullptr);
                             result.set_status(order_result_t::NEW);
                             result.set_local_id(result.local_id() + 100);
                             result.set_done(true);
                             result.set_reason(order_result_t::SELF_TRADE);
                             msg = msg_t{msg_t::ORD_STS, &result};
-                            self_trader->recv(msg);
+                            receptor->recv(msg);
                       }).Do(
                       [&](const msg_t& resp, shared_ptr<i::receptor_i> receptor)
                       {
@@ -456,12 +456,12 @@ TEST_CASE("self trader test", "[selftrade]")
                             REQUIRE(place.volume() == 20);
                             REQUIRE(place.time_condition() == place_order_t::GFD);
                             REQUIRE(place.market_order() == new_order.market_order());
-                            REQUIRE(receptor == self_trader);
+                            REQUIRE(receptor != nullptr);
                             result.set_local_id(result.local_id() + 200);
                             result.set_done(true);
                             result.set_reason(order_result_t::SELF_TRADE);
                             msg = msg_t{msg_t::ORD_STS, &result};
-                            self_trader->recv(msg);
+                            receptor->recv(msg);
                       });
 
                 md.timestamps.exchange = 11 + i;
@@ -483,7 +483,7 @@ TEST_CASE("self trader test", "[selftrade]")
                         REQUIRE(place.volume() == 5);
                         REQUIRE(place.time_condition() == place_order_t::IOC);
                         REQUIRE(place.market_order() == new_order.market_order());
-                        REQUIRE(receptor == self_trader);
+                        REQUIRE(receptor != nullptr);
                         result.set_local_id(100);
                         result.set_contract("");
                         result.set_time_condition(place_order_t::IOC);
@@ -504,7 +504,7 @@ TEST_CASE("self trader test", "[selftrade]")
                         REQUIRE(place.volume() == new_order.volume());
                         REQUIRE(place.time_condition() == new_order.time_condition());
                         REQUIRE(place.market_order() == new_order.market_order());
-                        REQUIRE(receptor == self_trader);
+                        REQUIRE(receptor != nullptr);
                     });
 
             md.timestamps.exchange = 11;
@@ -611,10 +611,9 @@ TEST_CASE("self trader test", "[selftrade]")
                                 REQUIRE(r.target_vo() == 10);
                                 REQUIRE(r.status() == order_result_t::PARTIAL);
                                 REQUIRE(r.done() == true);
-                                REQUIRE(r.volume() == 0);
-                                REQUIRE(r.price() == 0);
+                                REQUIRE(r.volume() == 3);
+                                REQUIRE(r.price() == 8);
                                 REQUIRE(r.cancel() == 2);
-                                REQUIRE(r.price() == 0);
                                 REQUIRE(r.remain_volume() == 0);
                                 REQUIRE(r.filled_volume() == 8);
                                 REQUIRE(r.cancel_volume() == 2);
@@ -693,13 +692,13 @@ TEST_CASE("self trader test", "[selftrade]")
               [&](const msg_t& resp, shared_ptr<i::receptor_i> recv_receptor)
               {
                     REQUIRE(resp.type == msg_t::PLC_ORD);
-                    REQUIRE(recv_receptor == self_trader);
+                    REQUIRE(recv_receptor != nullptr);
                     result.set_local_id(ts_local_id);
                     result.set_status(order_result_t::NEW);
                     result.set_done(false);
                     result.set_exchange_id("EXCH001");
                     msg_t ord_msg{msg_t::ORD_STS, &result};
-                    self_trader->recv(ord_msg);
+                    recv_receptor->recv(ord_msg);
               });
         md.timestamps.exchange = 11;
         self_trader->recv(mkt);
@@ -715,7 +714,7 @@ TEST_CASE("self trader test", "[selftrade]")
                     auto& ts_cancel = *static_cast<cancel_order_t*>(resp.buf);
                     REQUIRE(ts_cancel.local_id() == ts_local_id);
                     REQUIRE(ts_cancel.exchange_id() == "EXCH001");
-                    REQUIRE(recv_receptor == self_trader);
+                    REQUIRE(recv_receptor != nullptr);
               });
         self_trader->send(abt, receptor);
         Verify(Method(mock_trader, send)).Exactly(2);

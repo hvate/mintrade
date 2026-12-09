@@ -24,11 +24,11 @@ namespace ploutus
                 std::string contract;
                 double max_price;
                 double min_price;
-                double ticksize;
-                double multiplier;
+                double ticksize;       // 最小变动价位
+                double multiplier;     // 合约乘数
                 double soft_alert;
-                double hard_alert;
-                bool   max_min_ready;
+                double hard_alert;     // 价格告警（单位:tick数）
+                bool   max_min_ready;  // 是否有涨跌停值
             };
 
             struct bigsig_param_t
@@ -273,8 +273,8 @@ namespace ploutus
 
             struct risk_param_t
             {
-                double max_loss;
-                double unrealized_max_loss;
+                double max_loss;            // 已实现亏损上限（单位:tick数）
+                double unrealized_max_loss; // 浮亏上限
             };
 
             struct regression_stat_t

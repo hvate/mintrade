@@ -73,6 +73,11 @@ using ploutus::signal::signal_server_t;
 
 namespace 
 {
+    trade_server_t& trade_server_from_handle(void* handle)
+    {
+        return static_cast<trade_server_t&>(**static_cast<std::shared_ptr<sender_i>*>(handle));
+    }
+
     void* fail_md(std::shared_ptr<ploutus::i::sender_i>* md, const char* msg, unsigned type)
     {
         PLOUTUS_LOGE("{} (type={})", msg, type);
@@ -273,34 +278,53 @@ extern "C"
     {
         assert(td);
         auto td_mkt = *(static_cast<std::shared_ptr<sender_i>*>(td));
-        auto ts = new std::shared_ptr<trade_server_t>;
-        *ts = trade_server_t::new_trade_server(td_mkt, allow_close_today);
-        return ts;
+        return new std::shared_ptr<sender_i>(trade_server_t::new_trade_server(td_mkt, allow_close_today));
     }
 
     C_MOD_API void trade_server_init_query(void* ts)
     {
-        (*static_cast<std::shared_ptr<trade_server_t>*>(ts))->init_query();
+        trade_server_from_handle(ts).init_query();
     }
 
     C_MOD_API void trade_server_reload_config(void* ts)
     {
-        (*static_cast<std::shared_ptr<trade_server_t>*>(ts))->reload_config();
+        trade_server_from_handle(ts).reload_config();
     }
 
     C_MOD_API void trade_server_reload_position(void* ts)
     {
-        (*static_cast<std::shared_ptr<trade_server_t>*>(ts))->reload_position();
+        trade_server_from_handle(ts).reload_position();
     }
 
     C_MOD_API void trade_server_log_position(void* ts, const char* contract)
     {
-        (*static_cast<std::shared_ptr<trade_server_t>*>(ts))->print_positions(contract);
+        trade_server_from_handle(ts).print_positions(contract);
+    }
+
+    C_MOD_API const char* trade_server_pending_requests(void* ts)
+    {
+        try
+        {
+            Json::Value orders(Json::objectValue);
+            for (const auto& pending : trade_server_from_handle(ts).pending_requests())
+            {
+                orders[std::to_string(pending.first)] = pending.second == trade_server_t::pending_request_t::place
+                    ? "place" : "cancel";
+            }
+            thread_local std::string response;
+            response = Json::FastWriter().write(orders);
+            return response.c_str();
+        }
+        catch (const std::exception& error)
+        {
+            PLOUTUS_LOGE("pending requests query failed: {}", error.what());
+            return nullptr;
+        }
     }
 
     C_MOD_API void trade_server_reset_margin(void* ts, long diff)
     {
-        (*static_cast<std::shared_ptr<trade_server_t>*>(ts))->reset_margin(diff);
+        trade_server_from_handle(ts).reset_margin(diff);
     }
 
     C_MOD_API void * new_signal_server(void* md, bool multithread)

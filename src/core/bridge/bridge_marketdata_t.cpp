@@ -2,11 +2,11 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * bridge_marketdata_t 实现 — ss_t 从二进制 storage 读行情、register_receptor 分发，run 主回放循环。
+ * bridge_marketdata_t 实现 — tick_replay_feed_t 从二进制 storage 读行情、register_receptor 分发，run 主回放循环。
  */
 
 #include "ploutus/time/utils.h"
-#include "bridge_market_data_t.h"
+#include "bridge_marketdata_t.h"
 #include "ploutus/protobuf/storage_t.h"
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/trade/trade_server_t.h"
@@ -35,14 +35,14 @@ static const uint64_t day_close = str2nano("15:00:00");
 static const uint64_t night_open = str2nano("21:00:00");
 static const uint64_t night_close = nano_in_day(str2nano("02:30:00"));
 
-class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor_t
+class bridge_marketdata_t::tick_replay_feed_t : public ploutus::i::sender_i, public md_monitor_t
 {
     public:
-        ss_t(const std::string& inputfile, std::shared_ptr<ploutus::exchange::td_sim_i> td)
+        tick_replay_feed_t(const std::string& inputfile, std::shared_ptr<ploutus::exchange::td_sim_i> td)
           : td_(td)
         {
             path filepath(inputfile);
-            ifs_.reset(new ifstream(filepath.string(), ifstream::binary));
+            input_stream_.reset(new ifstream(filepath.string(), ifstream::binary));
         }
 
         virtual void send(msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final
@@ -76,7 +76,7 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
 
                 auto contract = symbol_parser_t::get_contract(sub_mkt.name());
                 add_md(contract);
-                msg_t ack = { msg_t::ACK_MKT, &contract2md_[contract] };
+                msg_t ack = { msg_t::ACK_MKT, &market_data_by_contract_[contract] };
                 td_->recv(ack);
                 receptor->recv(ack);
                 register_receptor(contract, receptor);
@@ -107,24 +107,24 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
 
         void check_stat()
         {
-            for (auto const& it : contract2md_)
+            for (auto const& it : market_data_by_contract_)
             {
                 auto receptors = find_receptors(it.first);
                 PLOUTUS_LOGD("[bridge_marketdata_t] contract {} strat {}", it.first, receptors.size());
             }
         }
 
-        bool run_md(std::string& contract)
+        bool read_next_tick(std::string& contract)
         {
             std::string data;
             uint32_t size = 0;
             ploutus::protobuf::market_data_t md;
 
-            if (ifs_->read((char*)&size, sizeof(size)))
+            if (input_stream_->read((char*)&size, sizeof(size)))
             {
                 little_to_native_inplace(size);
                 data.resize(size);
-                ifs_->read(&data[0], size);
+                input_stream_->read(&data[0], size);
                 md.ParseFromString(data);
                 contract = md.contract();
                 update_md(md);
@@ -139,42 +139,42 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
             uint64_t md_time = md.timestamps().exchange();
             uint64_t local_time = md.timestamps().dataserver();
 
-            if (contract2md_.find(contract) != contract2md_.end())
+            if (market_data_by_contract_.find(contract) != market_data_by_contract_.end())
             {
-                contract2md_[contract].volume = md.volume();
-                contract2md_[contract].turnover = md.turnover();
-                contract2md_[contract].lastprice = md.lastprice();
-                contract2md_[contract].openinterest = md.openinterest();
-                contract2md_[contract].bid[0].price = md.bid(0).price();
-                contract2md_[contract].ask[0].price = md.ask(0).price();
-                contract2md_[contract].bid[0].volume = md.bid(0).volume();
-                contract2md_[contract].ask[0].volume = md.ask(0).volume();
-                contract2md_[contract].timestamps.exchange = md_time;
-                contract2md_[contract].timestamps.dataserver = local_time;
+                market_data_by_contract_[contract].volume = md.volume();
+                market_data_by_contract_[contract].turnover = md.turnover();
+                market_data_by_contract_[contract].lastprice = md.lastprice();
+                market_data_by_contract_[contract].openinterest = md.openinterest();
+                market_data_by_contract_[contract].bid[0].price = md.bid(0).price();
+                market_data_by_contract_[contract].ask[0].price = md.ask(0).price();
+                market_data_by_contract_[contract].bid[0].volume = md.bid(0).volume();
+                market_data_by_contract_[contract].ask[0].volume = md.ask(0).volume();
+                market_data_by_contract_[contract].timestamps.exchange = md_time;
+                market_data_by_contract_[contract].timestamps.dataserver = local_time;
 
                 if (md.has_max_price())
                 {
-                    contract2md_[contract].max_price = md.max_price();
+                    market_data_by_contract_[contract].max_price = md.max_price();
                 }
 
                 if (md.has_min_price())
                 {
-                    contract2md_[contract].min_price = md.min_price();
+                    market_data_by_contract_[contract].min_price = md.min_price();
                 }
 
                 if (md.has_lowest_price())
                 {
-                    contract2md_[contract].lowest_price = md.lowest_price();
+                    market_data_by_contract_[contract].lowest_price = md.lowest_price();
                 }
 
                 if (md.has_highest_price())
                 {
-                    contract2md_[contract].highest_price = md.highest_price();
+                    market_data_by_contract_[contract].highest_price = md.highest_price();
                 }
 
                 if (md.has_open_price())
                 {
-                    contract2md_[contract].open_price = md.open_price();
+                    market_data_by_contract_[contract].open_price = md.open_price();
                 }
             }
         }
@@ -182,26 +182,26 @@ class bridge_marketdata_t::ss_t : public ploutus::i::sender_i, public md_monitor
     private:
         void add_md(const std::string& contract)
         {
-            contract2md_[contract].contract = contract;
-            contract2md_[contract].timestamps.exchange = 0L;
-            contract2md_[contract].is_accept = true;
+            market_data_by_contract_[contract].contract = contract;
+            market_data_by_contract_[contract].timestamps.exchange = 0L;
+            market_data_by_contract_[contract].is_accept = true;
         }
 
     private:
-        std::shared_ptr<ifstream> ifs_;
+        std::shared_ptr<ifstream> input_stream_;
         std::shared_ptr<ploutus::exchange::td_sim_i> td_;
-        std::unordered_map<std::string, market_data_t> contract2md_;
+        std::unordered_map<std::string, market_data_t> market_data_by_contract_;
 };
 
 bridge_marketdata_t::bridge_marketdata_t(const std::string& inputfile, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td)
-  : bridge_t(td), tradingday_(tradingday), ss_(new ss_t(inputfile, td))
+  : bridge_t(td), trading_day_(tradingday), tick_feed_(new tick_replay_feed_t(inputfile, td))
 {
     PLOUTUS_LOGD("bridge regreession_multi load update_file {}", inputfile);
 }
 
 void bridge_marketdata_t::add_strategy(const std::string& strategy)
 {
-    std::shared_ptr<bridge_t::strat_t> strat = bridge_t::strat_t::new_strategy(strategy, tradingday_, trade_server_t::new_trade_server(td_, true), ss_);
+    std::shared_ptr<bridge_t::strat_t> strat = bridge_t::strat_t::new_strategy(strategy, trading_day_, trade_server_t::new_trade_server(td_, true), tick_feed_);
     strat->start();
     strat->show_pnl();
     strats_.push_back(strat);
@@ -212,14 +212,14 @@ uint64_t bridge_marketdata_t::run()
     std::string contract;
     std::vector<std::shared_ptr<ploutus::i::receptor_i>> receptors;
 
-    while(ss_->run_md(contract))
+    while(tick_feed_->read_next_tick(contract))
     {
-        if (ss_->empty())
+        if (tick_feed_->empty())
         {
             break;
         }
 
-        receptors = ss_->find_receptors(contract);
+        receptors = tick_feed_->find_receptors(contract);
         if (receptors.empty())
         {
             continue;

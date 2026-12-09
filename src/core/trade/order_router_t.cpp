@@ -25,6 +25,13 @@ namespace ploutus
     }
 
 
+    bool order_router_t::owns(uint64_t id, const std::shared_ptr<receptor_i>& receptor) const
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = receptors_.find(id);
+        return receptor && it != receptors_.end() && it->second.lock() == receptor;
+    }
+
     void order_router_t::remove(const uint64_t id)
     {
         std::unique_lock<std::mutex> lock(mutex_);

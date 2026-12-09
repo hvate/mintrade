@@ -91,7 +91,7 @@ int main(int argc, char** argv)
     feed_pb_md(bridge, "rb1705", 3200.0, 3210.0, t_md);
     feed_pb_md(bridge, "rb1705", 3201.0, 3211.0, t_md + 1000000000ULL);
 
-    const auto order_payload = bridge.spit();
+    const auto order_payload = bridge.take_serialized_order();
     std::cout << "--- result ---\n";
     std::cout << "stopped      : " << (bridge.is_stop() ? "yes" : "no") << "\n";
     std::cout << "pnl          : " << bridge.get_pnl() << "\n";

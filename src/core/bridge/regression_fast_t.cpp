@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * regression_fast_t 实现 — ss_t 读 storage update 文件，run 循环 feed core_ 直至 force_break 或文件结束。
+ * regression_fast_t 实现 — market_update_replay_t 读 storage update 文件，run 循环 feed strategy_ 直至 force_break 或文件结束。
  */
 
 #include "regression_fast_t.h"
@@ -39,7 +39,7 @@ static const uint64_t day_close = str2nano("15:00:00");
 static const uint64_t night_open = str2nano("21:00:00");
 static const uint64_t night_close = nano_in_day(str2nano("02:30:00"));
 
-class regression_fast_t::ss_t : public i::sender_i
+class regression_fast_t::market_update_replay_t : public i::sender_i
 {
     public:
         virtual void send(msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final
@@ -74,7 +74,7 @@ class regression_fast_t::ss_t : public i::sender_i
                 auto contract = symbol_parser_t::get_contract(sub_mkt.name());
                 add_md(contract);
                 msg_t ack = {msg_t::ACK_MKT, &name2md_[contract]};
-                td_->recv(ack);
+                simulated_td_->recv(ack);
                 receptor->recv(ack);
             }
             else if (msg.type == msg_t::SUB_SIG)
@@ -110,21 +110,21 @@ class regression_fast_t::ss_t : public i::sender_i
             }
             else
             {
-                PLOUTUS_UNREACHABLE("regression_fast_t::ss_t: unexpected msg type {}", msg.type);
+                PLOUTUS_UNREACHABLE("regression_fast_t::market_update_replay_t: unexpected msg type {}", msg.type);
             }
         }
 
         void load(const std::string& filename)
         {
             path filepath(filename);
-            ifs_.reset(new ifstream(filepath.string(), ifstream::binary));
+            input_stream_.reset(new ifstream(filepath.string(), ifstream::binary));
             unsub_symbol = false;
             unsub_signal = false;
         }
 
         void set_td(std::shared_ptr<ploutus::exchange::td_sim_i> td)
         {
-            td_ = td;
+            simulated_td_ = td;
         }
 
         void check_stat()
@@ -154,34 +154,34 @@ class regression_fast_t::ss_t : public i::sender_i
             }
         }
 
-        bool run(bool& sig_update, bool& mkt_update)
+        bool read_next_update(bool& signal_updated, bool& market_updated)
         {
             uint32_t size = 0;
             std::string data;
             ploutus::protobuf::market_update_t market_update;
-            if (ifs_->read((char*)&size, sizeof(size)))
+            if (input_stream_->read((char*)&size, sizeof(size)))
             {
                 little_to_native_inplace(size);
                 data.resize(size);
-                ifs_->read(&data[0], size);
+                input_stream_->read(&data[0], size);
                 market_update.ParseFromString(data);
-                update(market_update, sig_update, mkt_update);
+                update(market_update, signal_updated, market_updated);
                 return true;
             }
             return false;
         }
 
-        void update(const market_update_t& update, bool& sig_update, bool& mkt_update)
+        void update(const market_update_t& update, bool& signal_updated, bool& market_updated)
         {
             std::string contract = update.market_data().contract();
             if (related_.find(contract) == related_.end())
             {
-                sig_update = false;
-                mkt_update = false;
+                signal_updated = false;
+                market_updated = false;
                 return;
             }
 
-            //sig_update = true;
+            //signal_updated = true;
             //output to buf
             market_update_t market_update;
             auto md = market_update.mutable_market_data();
@@ -227,7 +227,7 @@ class regression_fast_t::ss_t : public i::sender_i
                 {
                     name2md_[contract].open_price = update.market_data().open_price();
                 }
-                mkt_update = true;
+                market_updated = true;
             }
 
             for (int i = 0; i < update.signals_size(); i++)
@@ -241,19 +241,19 @@ class regression_fast_t::ss_t : public i::sender_i
                     
                     auto signal = market_update.add_signals();
                     signal->CopyFrom(update.signals(i));
-                    sig_update = true;
+                    signal_updated = true;
                 }
             }
 
-            buf_.push_back(market_update);
+            cached_updates_.push_back(market_update);
             return;
         }
 
-        void read_market_update(int idx, bool& mkt_update, bool& sig_update)
+        void restore_cached_update(int idx, bool& market_updated, bool& signal_updated)
         {
-            mkt_update = false;
-            sig_update = false;
-            market_update_t update = buf_.at(idx);
+            market_updated = false;
+            signal_updated = false;
+            market_update_t update = cached_updates_.at(idx);
             std::string contract = update.market_data().contract();
 
             uint64_t md_time = update.market_data().timestamps().exchange();
@@ -281,7 +281,7 @@ class regression_fast_t::ss_t : public i::sender_i
                 {
                     name2md_[contract].min_price = update.market_data().min_price();
                 }
-                mkt_update = true;
+                market_updated = true;
             }
 
             for (int i = 0; i < update.signals_size(); i++)
@@ -292,7 +292,7 @@ class regression_fast_t::ss_t : public i::sender_i
                     name2signal_[update.signals(i).name()].local_time = local_time;
                     name2signal_[update.signals(i).name()].value = update.signals(i).value();
                     name2signal_[update.signals(i).name()].contract = update.market_data().contract();
-                    sig_update = true;
+                    signal_updated = true;
                 }
             }
         }
@@ -349,153 +349,153 @@ class regression_fast_t::ss_t : public i::sender_i
     public:
         bool unsub_symbol;
         bool unsub_signal;
-        std::vector<market_update_t> buf_;
+        std::vector<market_update_t> cached_updates_;
 
     private:
-        std::shared_ptr<std::ifstream> ifs_;
+        std::shared_ptr<std::ifstream> input_stream_;
         std::unordered_map<std::string,int> related_;
         std::unordered_map<std::string,int> sub_symbol_;
         std::unordered_map<std::string,int> sub_signal_;
-        std::shared_ptr<ploutus::exchange::td_sim_i> td_;
+        std::shared_ptr<ploutus::exchange::td_sim_i> simulated_td_;
         std::unordered_map<std::string,signal_t> name2signal_;
         std::unordered_map<std::string,market_data_t> name2md_;
 };
 
 regression_fast_t::regression_fast_t(const std::string& update_file, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td)
-  : tradingday_(tradingday), ss_(new ss_t), td_(td)
+  : trading_day_(tradingday), replay_feed_(new market_update_replay_t), simulated_td_(td)
 {
-    ss_->load(update_file);
-    ss_->set_td(td_);
+    replay_feed_->load(update_file);
+    replay_feed_->set_td(simulated_td_);
     PLOUTUS_LOGD("bridge regreession_fast load update_file {}", update_file);
 }
 
 uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_break)
 {
     int count = 0;
-    if (ss_->buf_.empty())
+    if (replay_feed_->cached_updates_.empty())
     {
-        core_ = core_t::new_strategy(strategy_name, tradingday_, trade_server_t::new_trade_server(td_, true), ss_);
-        core_->start();
+        strategy_ = strategy_t::new_strategy(strategy_name, trading_day_, trade_server_t::new_trade_server(simulated_td_, true), replay_feed_);
+        strategy_->start();
 
         PLOUTUS_LOGW("before run: bridge regression_fast loading a new file");
-        core_->show_pnl();
+        strategy_->show_pnl();
         
-        ss_->check_stat();
-        bool mkt_update = false;
-        bool sig_update = false;
+        replay_feed_->check_stat();
+        bool market_updated = false;
+        bool signal_updated = false;
 
-        while (ss_->run(sig_update, mkt_update))
+        while (replay_feed_->read_next_update(signal_updated, market_updated))
         {
             // first run never break since we need a completed cache
             // unless force_break_ is true(default value is false)
-            if (ss_->unsub_symbol && ss_->unsub_signal && force_break)
+            if (replay_feed_->unsub_symbol && replay_feed_->unsub_signal && force_break)
             {
                 break;
             }
             
-            if (mkt_update && !ss_->unsub_symbol)
+            if (market_updated && !replay_feed_->unsub_symbol)
             {
-                td_->recv(msg_t{msg_t::PUB_MKT, nullptr});
-                core_->recv(msg_t{msg_t::PUB_MKT, nullptr});
+                simulated_td_->recv(msg_t{msg_t::PUB_MKT, nullptr});
+                strategy_->recv(msg_t{msg_t::PUB_MKT, nullptr});
             }
 
-            if (sig_update && !ss_->unsub_signal)
+            if (signal_updated && !replay_feed_->unsub_signal)
             {
-                core_->recv(msg_t{msg_t::PUB_SIG, nullptr});
+                strategy_->recv(msg_t{msg_t::PUB_SIG, nullptr});
                 count++;
             }
 
-            td_->process_orders();
-            mkt_update = false;
-            sig_update = false;
+            simulated_td_->process_orders();
+            market_updated = false;
+            signal_updated = false;
         }
     }
     else
     {
-        ss_->reset();
-        td_->reset();
-        core_.reset();
-        core_ = core_t::new_strategy(strategy_name, tradingday_, trade_server_t::new_trade_server(td_, true), ss_);
-        core_->start();
+        replay_feed_->reset();
+        simulated_td_->reset();
+        strategy_.reset();
+        strategy_ = strategy_t::new_strategy(strategy_name, trading_day_, trade_server_t::new_trade_server(simulated_td_, true), replay_feed_);
+        strategy_->start();
 
-        PLOUTUS_LOGW("before run: bridge regression_fast reset size {}", ss_->buf_.size());
-        core_->show_pnl();
-        for (unsigned i = 0; i < ss_->buf_.size(); i++)
+        PLOUTUS_LOGW("before run: bridge regression_fast reset size {}", replay_feed_->cached_updates_.size());
+        strategy_->show_pnl();
+        for (unsigned i = 0; i < replay_feed_->cached_updates_.size(); i++)
         {
-            if (ss_->unsub_symbol && ss_->unsub_signal)
+            if (replay_feed_->unsub_symbol && replay_feed_->unsub_signal)
             {
                 break;
             }
-            bool mkt_update = false;
-            bool sig_update = false;
-            ss_->read_market_update(i, mkt_update, sig_update);
-            if (mkt_update && !ss_->unsub_symbol)
+            bool market_updated = false;
+            bool signal_updated = false;
+            replay_feed_->restore_cached_update(i, market_updated, signal_updated);
+            if (market_updated && !replay_feed_->unsub_symbol)
             {
-                td_->recv(msg_t{msg_t::PUB_MKT, nullptr});
-                core_->recv(msg_t{msg_t::PUB_MKT, nullptr});
+                simulated_td_->recv(msg_t{msg_t::PUB_MKT, nullptr});
+                strategy_->recv(msg_t{msg_t::PUB_MKT, nullptr});
             }
 
-            if (sig_update && !ss_->unsub_signal)
+            if (signal_updated && !replay_feed_->unsub_signal)
             {
-                core_->recv(msg_t{msg_t::PUB_SIG, nullptr});
+                strategy_->recv(msg_t{msg_t::PUB_SIG, nullptr});
                 count ++;
             }
 
-            td_->process_orders();
+            simulated_td_->process_orders();
         }
     }
 
     PLOUTUS_LOGW("after run: bridge regression_fast run {} updates", count);
-    core_->show_pnl();
-    return core_->get_lastupdate();
+    strategy_->show_pnl();
+    return strategy_->get_lastupdate();
 }
 
 void regression_fast_t::check_stat()
 {
-    ss_->check_stat();
+    replay_feed_->check_stat();
 }
 
 double regression_fast_t::get_total_pnl()
 {
-    return core_->get_pnl();
+    return strategy_->get_pnl();
 }
 
 uint64_t regression_fast_t::get_lastupdate()
 {
-    return core_->get_lastupdate();
+    return strategy_->get_lastupdate();
 }
 
 int regression_fast_t::get_rejected_order()
 {
-    return td_->get_rejected_order();
+    return simulated_td_->get_rejected_order();
 }
 
 int regression_fast_t::get_filled_order()
 {
-    return td_->get_filled_order();
+    return simulated_td_->get_filled_order();
 }
 
 int regression_fast_t::get_cancel_qty()
 {
-    return td_->get_cancel_qty();
+    return simulated_td_->get_cancel_qty();
 }
 
 int regression_fast_t::get_filled_qty()
 {
-    return td_->get_filled_qty();
+    return simulated_td_->get_filled_qty();
 }
 
 double regression_fast_t::get_slippage()
 {
-    return core_->get_slippage();
+    return strategy_->get_slippage();
 }
 
 double regression_fast_t::get_pos_signal()
 {
-    return core_->get_pos_signal();
+    return strategy_->get_pos_signal();
 }
 
 double regression_fast_t::get_neg_signal()
 {
-    return core_->get_neg_signal();
+    return strategy_->get_neg_signal();
 }

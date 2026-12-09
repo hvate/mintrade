@@ -6,9 +6,9 @@
 #include "config_fake.h"
 
 #include <protobuf/order_t.pb.h>
+#include <types/market_data_t.h>
+#include <console/td_console_t.h>
 #include <protobuf/subscription_t.pb.h>
-#include "types/market_data_t.h"
-#include "console/td_console_t.h"
 #include <ploutus/signal/signal_server_t.h>
 
 #include <memory>
@@ -16,12 +16,13 @@
 #include <catch.hpp>
 #include <algorithm>
 
-using fake::config_t;
 using namespace ploutus;
 using namespace ploutus::i;
-using namespace ploutus::signal;
-using namespace ploutus::exchange;
 using namespace ploutus::protobuf;
+
+using fake::config_t;
+using ploutus::console::td_console_t;
+using ploutus::signal::signal_server_t;
 
 namespace
 {

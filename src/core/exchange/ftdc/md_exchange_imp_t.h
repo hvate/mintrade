@@ -436,15 +436,15 @@ namespace ploutus
                         thread_pool_t::kill_all();
                     }
 
-                    void send(const msg_t& msg, const std::shared_ptr<receptor_i>& recptor)
+                    void send(const msg_t& msg, const std::shared_ptr<receptor_i>& receptor)
                     {
                         if (msg.type == msg_t::SUB_MKT)
                         {
-                            subscribe(*static_cast<const subscription_t*>(msg.buf), recptor);
+                            subscribe(*static_cast<const subscription_t*>(msg.buf), receptor);
                         }
                         else if (msg.type == msg_t::UNS_MKT)
                         {
-                            unsubscribe(*static_cast<const unsubscription_t*>(msg.buf), recptor);
+                            unsubscribe(*static_cast<const unsubscription_t*>(msg.buf), receptor);
                         }
                         else
                         {
@@ -458,7 +458,7 @@ namespace ploutus
                         // debug
                     }
 
-                    void subscribe(const subscription_t& subscription, const std::shared_ptr<receptor_i>& recptor)
+                    void subscribe(const subscription_t& subscription, const std::shared_ptr<receptor_i>& receptor)
                     {
                         const std::string& instrmt = subscription.name();
                         PLOUTUS_LOGD("[md_exchange_imp] subscribe contract {}", instrmt);
@@ -470,18 +470,18 @@ namespace ploutus
                             sub_result.set_name(instrmt);
                             sub_result.set_is_accept(true);
                             msg_t msg = { msg_t::ACK_MKT, &sub_result };
-                            recptor->recv(msg);
-                            register_receptor(instrmt, recptor);
+                            receptor->recv(msg);
+                            register_receptor(instrmt, receptor);
                             return;
                         }
 
                         if (subscribing_.find(instrmt) != subscribing_.end())
                         {
-                            subscribing_.insert(std::make_pair(instrmt, recptor));
+                            subscribing_.insert(std::make_pair(instrmt, receptor));
                             return;
                         }
 
-                        to_subscribe_.insert(std::make_pair(instrmt, recptor));
+                        to_subscribe_.insert(std::make_pair(instrmt, receptor));
 
                         if (to_subscribe_.size() >= 30)
                         {
@@ -489,15 +489,15 @@ namespace ploutus
                         }
                     }
 
-                    void unsubscribe(const unsubscription_t&, const std::shared_ptr<receptor_i>& recptor)
+                    void unsubscribe(const unsubscription_t&, const std::shared_ptr<receptor_i>& receptor)
                     {
                         bool complete = true;
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
                         std::set<std::string> unused_contracts;
-                        unregister_receptor(recptor, unused_contracts);
+                        unregister_receptor(receptor, unused_contracts);
                         for (auto it = subscribing_.begin(); it != subscribing_.end(); ++it)
                         {
-                            if (it->second == recptor)
+                            if (it->second == receptor)
                             {
                                 complete = false;
                                 PLOUTUS_LOGW("The receptor cannot not be fully unsubscribed because it is waiting for some subscription response");
@@ -509,7 +509,7 @@ namespace ploutus
                         auto it = to_subscribe_.begin();
                         while (it != to_subscribe_.end())
                         {
-                            if (it->second == recptor)
+                            if (it->second == receptor)
                             {
                                 it = to_subscribe_.erase(it);
                             }
@@ -537,7 +537,7 @@ namespace ploutus
                         unsubscription_result_t result;
                         result.set_is_complete(complete);
                         msg_t msg = { msg_t::AKU_MKT, &result };
-                        recptor->recv(msg);
+                        receptor->recv(msg);
                     }
 
                     static cpu_set_t do_get_host_cpu_set(const std::vector<uint32_t> affinity)

@@ -21,6 +21,7 @@
 #include "losswin_handler_t.h"
 #include "regression_stat_t.h"
 #include "position_monitor_t.h"
+#include "types/market_data_t.h"
 #include "protobuf/signal_t.pb.h"
 #include "ploutus/protobuf/msg_t.h"
 #include "ploutus/signal/signal_t.h"
@@ -28,7 +29,7 @@
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
 #include "ploutus/time/trading_hours_t.h"
-#include "types/market_data_t.h"
+
 
 #include <map>
 #include <mutex>
@@ -41,19 +42,6 @@ namespace ploutus
     {
         namespace strategy
         {
-            /**
-            * 单策略实例：继承 subscriber_t 管理 Ss 订阅，实现 receptor_i 收 PUB_MKT/PUB_SIG/ORD_STS。
-            *
-            * 生命周期：
-            *   1. new_strategy → init → setup_order_chain（order_handler ± losswin_handler）
-            *   2. start → subscribe_symbol/signal → 每 tick take_md_logic 等
-            *   3. stop/kill → close_all_position → unsubscribe
-            *
-            * exec_mode 分支（strategy_info.conf）：TAKE、FAST、PATS、SWING、BAR_INTERVAL、
-            *   VOLUME_REVERSE、VOLUME_BAR、TOP、DAILY、BARTOP、INTRADAY_VOLUME 等。
-            *
-            * 线程/并发：NOT thread-safe — recv 由单回调线程串行调用；m_ 防 close/take 等同线程重入。
-            */
             class regression_t : public ploutus::i::receptor_i, public subscriber_t, public std::enable_shared_from_this<regression_t>
             {
                 private:
@@ -271,6 +259,21 @@ namespace ploutus
                     void print_bigsig(const bigsig_stat_t& bigsig);
 
                 private:
+                    // ---- recv 子处理器 ----
+                    void on_ack_sig(const ploutus::protobuf::msg_t& msg);
+                    void on_ack_mkt(const ploutus::protobuf::msg_t& msg);
+                    void on_pub_mkt(const ploutus::protobuf::msg_t& msg);
+                    void on_pub_sig(const ploutus::protobuf::msg_t& msg);
+                    void on_ord_sts(const ploutus::protobuf::msg_t& msg);
+                
+                    // ---- 内层路由 ----
+                    void dispatch_md_logic();                                            // PUB_MKT → *_md_logic
+                    void dispatch_result_logic(int64_t filled_volume, double filled_px); // ORD_STS → *_result_logic
+
+                    // ---- 转发 ----
+                    void forward_to_order_chain(const ploutus::protobuf::msg_t& msg);
+
+                private:
                     param_t param_;                                        // exec_mode 对应参数联合体（take/top/daily 等）
                     std::string LOG_;                                      // 日志前缀 "[regression <strategy>]"
                     risk_param_t risk_;                                    // max_size/max_loss 等运行时风控限额
@@ -282,7 +285,7 @@ namespace ploutus
 
                     uint64_t exch_time_;                                   // 末次 PUB_MKT 的 exchange 时间戳（纳秒）
                     std::vector<bar_t> bar_data_;                          // BAR_INTERVAL/VOLUME_BAR 等模式的 K 线缓冲
-                    ploutus::types::market_data_t* md_;                   // ACK_MKT 绑定；各 *_md_logic 读盘口
+                    ploutus::types::market_data_t* md_;                    // ACK_MKT 绑定；各 *_md_logic 读盘口
                     std::vector<double> sample_signals_;                   // 与 signals_ 对齐的最近样本值缓存
                     std::vector<uint64_t> losswin_order_id_;               // losswin bracket 主单 local_id；log_summary 用
                     std::map<std::string, double> sig2coeff_;              // 因子名 → regression 加权系数（signals.conf）

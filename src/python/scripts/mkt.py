@@ -9,6 +9,8 @@ Ts 对应 C++ trade_server_t：规则链 + 唯一账本 + 按单回报路由，�
 配置入口为 reload_config / reload_position / reset_margin / log_position。
 '''
 
+import json
+
 from .c_mod import c_mod
 from ctypes import *
 from . import log
@@ -49,11 +51,21 @@ class Ts(Market):
         new_trade_server.restype = c_void_p
         new_trade_server.argtypes = [c_void_p, c_bool]
         self._as_parameter_ = new_trade_server(td, allow_close_today)
-        if not isinstance(td, TdRander):
+        if not isinstance(td, (TdRander, SimTd)):
             trade_server_init_query = c_mod.trade_server_init_query
             trade_server_init_query.restype = None
             trade_server_init_query.argtypes = [c_void_p]
             trade_server_init_query(self._as_parameter_)
+
+    def pending_requests(self):
+        """返回尚待柜台确认的请求，键为系统订单号，值为 place 或 cancel。"""
+        query = c_mod.trade_server_pending_requests
+        query.restype = c_char_p
+        query.argtypes = [c_void_p]
+        response = query(self._as_parameter_)
+        if response is None:
+            raise RuntimeError("无法查询待核对订单")
+        return {int(key): kind for key, kind in json.loads(response).items()}
 
     def reload_config(self):
         trade_server_reload_config = c_mod.trade_server_reload_config

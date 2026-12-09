@@ -27,18 +27,18 @@ flowchart LR
 
 | 组件 | 文件 | 职责 |
 |------|------|------|
-| `rule_chain_t` | `order_rules_t.*` | 准入规则链：价格限制 → 手数上限 → 开平方向 → 保证金 → 自成交 |
+| `rule_chain_t` | `order_rules_t.*` | 准入规则链：价格限制 → 开平方向和可平量 → 持仓上限 → 保证金 → 自成交 |
 | `order_ledger_t` | `order_ledger_t.*` | **唯一权威账本**：在途单、总仓/保证金、按 owner 的策略持仓、id 双向映射 |
 | `order_router_t` | `order_router_t.*` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
 
 构造（`new_trade_server`）按上述顺序注册 5 条规则。`allow_close_today` 传入账本，决定平今是否计入可用持仓。
 
-一次下单的原子边界（整段在同一把递归锁内）：
+一次下单在 Trade Server 工作线程上的执行顺序：
 
 ```
 ledger_->view(contract) → rules_.check(context)
   → ledger_->place(id, decision, ...) → router_->add(id, receptor)
-  → td_->send(msg, shared_from_this())
+  → td_adapter_->send(msg, td_order_receptor)
 ```
 
 风控拒单不进账本、不登记 receptor、不转发 Td，策略立即收到 `ORD_STS/REJECT`。
@@ -47,13 +47,13 @@ ledger_->view(contract) → rules_.check(context)
 
 ## `send`：策略 → Ts → Td
 
-所有 public 入口持同一把 `std::recursive_mutex`，覆盖完整业务原子边界（见 §线程与并发）。
+所有 public 入口只把命令投递到 mailbox 后立即返回，由唯一工作线程串行执行（见 §线程与并发）。
 
 | 入站 `msg_t` | 行为 |
 |--------------|------|
-| **`PLC_ORD`** | 用当前纳秒时间戳分配 **策略 local_id**；过规则链，通过后 `ledger_->place` + `router_->add`，再转发 Td；拒单则本地 `ORD_STS`（`REJECT`/`done`）回策略 |
-| **`BAT_PLC_ORD`** | 批量：每笔 `now+i` 为 local_id；逐笔独立风控，拒单单独回报；通过的单合并后转发 Td。**注意**：FTDC/CTP 默认不真正批量插入（仅 WIND；`do_batch_place_order_action` 空实现） |
-| **`ABT_ORD`** | 将策略 `local_id` **反查**为 Td local_id（`ledger_->rget`）后转发；无映射则本地 `REJECT` |
+| **`PLC_ORD`** | 分配系统订单号，风控通过后登记在途和回报路由。Td 持有逐单回报接收者。 |
+| **`BAT_PLC_ORD`** | 保留批量入口，按原顺序逐笔分配订单号、风控和转发。 |
+| **`ABT_ORD`** | 校验下单者与系统订单号。柜台撤单标识齐全后发送一次，收到明确撤单拒绝后允许重试。其他策略、未知或已结束的订单向请求方返回本地 `REJECT`。 |
 | **`EXT_ABT`** | 按 `exchange_id` 外部撤单；**不**查映射表，原样转发 Td；**`receptor` 透传**（调用方 receptor，非 Ts）。未知交易所单号时 Td 记入 `ext2receptor_`，回报可**绕过** Ts |
 | **`QUE_ORD`** | 查询请求 **透传** Td（`QueryDumper`、手工查询） |
 
@@ -65,9 +65,9 @@ ledger_->view(contract) → rules_.check(context)
 
 | 入站 `msg_t` | 行为 |
 |--------------|------|
-| **`ORD_STS`** | `status==NEW`：从 `pending_stack_` 取策略 id 并 `ledger_->map_id` 绑定，**不**上报策略；其它状态：`ledger_->translate` 取策略 id，改写 id 后 `ledger_->apply`，再 `router_->route` 回策略；`done==true` 后 `ledger_->clean` |
-| **`POS_STS`** | `succeed=true`：置 `query_pos_` 占槽后 `ledger_->on_position`（**conf 已灌仓则跳过**）；若 `init_query_awaiting_capital_` 则链式发 CUSTOMERCAPITAL。`succeed=false` **不占槽**（可重试）；已占槽后的重复成功回报忽略 |
-| **`CUSCAP_STS`** | `succeed=true`：置 `query_cap_` 后 `ledger_->on_capital`（**`total_margin>0` 时 conf 为准，跳过覆盖**）；`succeed=false` **不占槽**；已占槽后重复忽略 |
+| **`ORD_STS`** | 逐单回报接收者携带系统订单号。首条含 Td 单号的回报可建立映射。重复确认同一映射有效，编号冲突拒绝处理。策略收到 `apply_report` 的结果，`local_id` 是系统订单号，`volume` 和 `cancel` 是本次实际增量。 |
+| **`POS_STS`** | 首次成功回报通过 `ledger_->on_position` 应用，标记 `position_snapshot_applied_`。启动查询随后请求资金快照。查询失败可重试，重复成功回报忽略。 |
+| **`CUSCAP_STS`** | 首次成功回报通过 `ledger_->on_capital` 应用，标记 `capital_snapshot_applied_`。配置了正值 `total_margin` 时继续使用该预算。查询失败可重试，重复成功回报忽略。 |
 | 其它 | `unexpected msg` 警告 |
 
 `avg_filled_px`：Td 回报常为 0，Ts 合并时 **保留** 策略侧已有均价。
@@ -76,10 +76,16 @@ ledger_->view(contract) → rules_.check(context)
 
 ## local_id 映射（要点）
 
-1. 策略发 `PLC_ORD` 时，Ts 分配 **策略 local_id**（纳秒时间戳），入 `pending_stack_`。
-2. Td 回报 `ORD_STS` 且 `status=NEW` 时，从栈上取策略 id，与 Td 的 `local_id` **绑定**（`map_id`）。
-3. 后续 ACCEPT/FILLED/… 用 Td id 查表，改写为 **策略 id** 再回调策略。
-4. 策略撤单 `ABT_ORD` 带 **策略 id**；Ts 转为 Td id 再发柜台。
+1. 系统订单号来自进程内单调序列。C++ 调用方可用 `submit_order()` 取得已入队的单号，风控和柜台结果仍通过回报通知。
+2. 逐单接收者把系统订单号随回报投递给 Ts。Td 的 `local_id` 表示柜台侧编号，Ts 用它建立双向映射。直接向 Ts 投递的 `ORD_STS` 会被丢弃，即使该柜台单号已绑定。
+3. 策略回报和普通撤单的 `local_id` 都表示系统订单号。`exchange_id` 仍表示交易所单号。
+4. 终态清理映射和逐单接收者。发送异常且结果不明确时保留在途占用。进程重启后的订单恢复需要持久化映射和柜台对账。
+
+### 发送异常后的对账
+
+`pending_requests()` 可在 C++ 或 Python 的 `Ts` 实例上查询。返回值按系统订单号区分待确认的下单和撤单。交易服务保留订单占用，每三秒轮询一笔待核对订单。适配器通过 `order_recovery_i` 实现主动查询。
+
+CTP 使用下单交易日、前置号、会话号、合约和 OrderRef 匹配委托。有成交的委托须再按交易所、OrderSysID 和成交编号核对成交明细，回放通过原逐单接收者进入同一记账路径。重复成交按成交编号去重。撤单结果未知时，普通在途快照仍保留待确认标记，明确撤单拒绝或订单终态才能解除。缺少可核对的柜台身份、查询无匹配或适配器缺少查询能力时，待确认记录继续保留，供运营核对。
 
 单测覆盖：[`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp) — `./ut "[trade_server]"`。
 
@@ -87,15 +93,17 @@ ledger_->view(contract) → rules_.check(context)
 
 ## 启动查询 `init_query`
 
-真实 Td 构造 `mkt.Ts(td)` 时 Python **自动**调用 `trade_server_init_query()`（**`TdRander` 跳过**）：
+真实 Td 构造 `mkt.Ts(td)` 时 Python 自动调用 `trade_server_init_query()`。C++ 实盘入口在启动策略前调用 `init_query()`。成功收到持仓快照之前，已发起初始化的 Trade Server 拒绝新增开仓。仿真入口跳过启动查询。
 
-1. `init_query()` 重置 `query_pos_`/`query_cap_`，置 `init_query_awaiting_capital_`，发 `QUE_ORD` kind=`POSITION`
+1. `init_query()` 重置持仓和资金快照的应用状态，发出 `QUE_ORD` kind=`POSITION`，等待持仓回报触发资金查询。
 2. Td 回报 `POS_STS` → Ts `recv`：首次有效时若查询成功则 `ledger_->on_position`（**conf 已灌仓则跳过叠加**）；若 flag 仍为 true 则清 flag 并链式发 `QUE_ORD` kind=`CUSTOMERCAPITAL`
 3. Td 回报 `CUSCAP_STS` → `ledger_->on_capital`（**`total_margin>0` 时 conf 为准**）
 
 回报驱动串行，**无固定 sleep**。POS_STS 失败（`succeed=false`）仍链式发资金查询，但不调用 `on_position`，且**不占槽**（可重试）。各类型在**成功应用后**占槽；重复成功回报忽略。`reload_position()` 与再次 `init_query()` 重置占槽 flag。仿真 Td 通常无查询响应。
 
 柜台支持见 [VENDOR_SDK.md § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
+
+CTP 持仓回报的 `UseMargin` 按合约和多空方向汇总为持仓保证金期初值。开仓委托按委托价预占，成交部分将对应预占转入持仓保证金，撤销的余量释放预占。平仓成交按同侧持仓的平均每手保证金释放金额。每个合约取多空合并金额较大的一侧。持仓查询未返回已有仓位的有效保证金金额，或查询数量与配置持仓不匹配时，风控拒绝新增开仓。
 
 手动：
 
@@ -138,26 +146,21 @@ Ts **没有**按策略名的 receptor 名表——唯一路由机制是 `send(ms
 
 ## 线程与并发
 
-`trade_server_t` **外部并发安全**：所有 public 入口（`send` / `recv` / `close` 类配置接口 / 查询接口）在函数首行持同一把 `std::recursive_mutex`，覆盖完整业务原子边界。
-
-### 设计模型
+`trade_server_t` 当前是 **Actor / 单写者**：所有 public 入口只把「命令」投递到 `mailbox_` 后立即返回；唯一工作线程 `run()` 串行取出并执行，状态只在单线程内修改。因此无业务锁、无锁内回调、无 ABBA。
 
 | 方向 | 调用方 | 说明 |
 |------|--------|------|
-| 上行 | 策略 `send(PLC_ORD / ABT_ORD / …)` | 发单、撤单、查询 |
-| 下行 | Td `recv(ORD_STS / POS_STS / …)` | 柜台回报进入 Ts，再路由至策略 receptor |
+| 上行 | 策略 `send(PLC_ORD / ABT_ORD / …)` | 拷贝 payload 后 post，工作线程内完成 `view → rules.check → ledger.place → router.add → td_->send` |
+| 下行 | Td `recv(ORD_STS / POS_STS / …)` | 回报拷贝后投递。工作线程校验并落账，清理已结束的订单，再发布已确认回报。 |
 
-实盘中这两条路径来自**不同线程**：策略线程调 `send`，FTDC/CTP 的 API 回调线程调 `recv`。递归锁保证 `view → rules.check → ledger.place → router.add` 与 `ledger.apply → router.route` 各自原子，杜绝 TOCTOU 超仓。
+实盘中策略线程和柜台回调线程都可以投递消息，串行点在工作线程。Td 可同步或异步回调逐单接收者。策略在回报回调里再次发单时，新请求进入同一个队列。
 
-### 为什么用递归锁
+### 同步等待（测试 / 关停）
 
-- 同线程重入：`td_->send()` 在 FTDC 里会**同步回调** `ts->recv(NEW)`；回测 Td（`td_rander` 三次回调、self_trader）也同步回调。`recursive_mutex` 承接这些重入，不死锁。
-- 跨线程：API 回报线程阻塞等待正在进行的 `send()` 释放锁，串行化而非丢单。
-- 锁序单向：`Ts.mutex_ → FTDC.plc_mutex_`（`plc_mutex_` 只在 `send` 的 PLC/BAT 分支获取，而它只由已持 Ts 锁的 `Ts::send()` 发起），无 ABBA 风险。`cmd_cv_` 的等待只在登录阶段，不在下单/回报链路上。
-
-### 代价与演进
-
-持锁期间会调用 `td_->send()` 与 `receptor->recv()`——即**临界区内做外部 IO**。正确性优先，但慢柜台回调会阻塞其他入口。若将来需要更高并发，方向是把 Ts 改成 Actor（单写者队列 + 状态操作与外部 IO 分离），属于独立架构升级，当前单账户量级无此必要。
+- `wait_idle()` 阻塞至 Actor 静默：`mailbox_` 为空且无命令正在执行（`active_jobs_ == 0`）。
+- 它覆盖工作线程执行期间**内嵌投递**的后续命令（例如批量发单中嵌套的 `PLC_ORD`），不是简单的 mailbox 尾部 barrier。
+- 不得在工作线程调用；误用会抛 `std::logic_error`。
+- 单测在所有异步入口（`send` / `recv` / `init_query` / `reload_position` / `reset_margin` 等）后调用它，再断言副作用。
 
 文档与头文件注释见 [`trade_server_t.h`](../src/core/trade/trade_server_t.h) 文件头与类注释。
 
@@ -195,8 +198,8 @@ md.run()
 | 规则 | reason | 检查 |
 |------|--------|------|
 | `price_limit_rule_t` | `EXCEED_PRICE_LIMIT` | 限价超出 `symbol_list.conf` 的 `max_price`/`min_price`；运行时可用 `update_price_limits(contract, max, min)` 覆盖 |
-| `max_size_rule_t` | `EXCEED_MAX_POS` | `max_size` / `default_max_size`、`max_net_size` 配置 |
-| `direction_rule_t` | `EXCEED_MAX_POS` | 开平方向与持仓不匹配 |
+| `direction_rule_t` | `POSITION_MISMATCH` | 显式平今、平昨校验对应可平量。通用平仓优先选能承接整笔的昨仓，其次是允许平的今仓。 |
+| `max_size_rule_t` | `EXCEED_MAX_POS` | 开仓检查单侧手数，净仓上限按各侧分别先成交的情形检查。 |
 | `margin_rule_t` | `EXCEED_MARGIN` | `total_margin`（总预算）、`margin` map |
 | `self_trade_rule_t` | `EXCEED_MAX_POS` | 自成交检查 |
 
@@ -211,8 +214,8 @@ md.run()
 | 阶段 | 行为 |
 |------|------|
 | 本地 waiting | `PLC_ORD` 在 `self_trader_t` 内合成 `ORD_STS/NEW`，**不**调用 `ts_->send` |
-| 转发 Ts | `place_order_no_lock` → `ts_->send(PLC_ORD)`，经 Ts 规则链 |
-| 撤单 | waiting 单本地 cancel；已映射 Ts id 时 `ABT_ORD` 用 Ts local_id 转发；未知 id → `REJECT`+`done` |
+| 转发 Ts | 每笔转发订单携带独立的回报接收者，将首条 Ts 回报与本地订单号关联。 |
+| 撤单 | 待本地撮合的单直接撤销。已转发但尚未获得 Ts 单号的单，等首条有效回报后再发送撤单。已有 Ts 单号时直接转发。 |
 
 自成交规则仍作用于**经 Ts 转发**的挂单；本地 waiting 占位由 `self_trader_t` 自行维护。单测：`[selftrade]`（[`self_trader_test.cpp`](../tests/trade/self_trader_test.cpp)）。
 
@@ -224,7 +227,6 @@ md.run()
 |----|------|
 | **`SUB_STR` / `ACK_STR`** | [`msg_t.h`](../src/core/protobuf/msg_t.h) 已预留 `0x300x`，Ts **未**实现字符串通道 |
 | **FIX `broker_t`** | 并行 WIP 路径，默认构建未编入 `ploutus_core` |
-| **Actor 化单写者队列** | 若未来需临界区外做 IO，见 §线程与并发「代价与演进」 |
 
 ---
 

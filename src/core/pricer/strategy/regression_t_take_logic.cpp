@@ -229,47 +229,71 @@ void regression_t::take_trading_logic()
  */
 void regression_t::prepare_take_order(int64_t& volume, int64_t& cancel)
 {
-    auto& param = param_.data.take;
+    volume = 0;
+    cancel = 0;
+
+    auto& param  = param_.data.take;
     auto& bigsig = param_.bigsig_param.bigsig;
     auto& signal = param_.signal_param.cmpl_signal;
+
+    if (signal.lastupdate == 0)
+    {
+        PLOUTUS_LOGW("{} [take] cmpl_signal not ready, skip", LOG_);
+        return;
+    }
+
+    if (!std::isfinite(signal.mid_px) || signal.mid_px <= 0 || !std::isfinite(signal.signal_value))
+    {
+        PLOUTUS_LOGE("{} [take] invalid cmpl_signal mid_px {} value {}, skip", LOG_, signal.mid_px, signal.signal_value);
+        return;
+    }
+
+    // ---- ticksize / 盘口有效性 ----
+    if (symbol_.ticksize <= 0)
+    {
+        PLOUTUS_LOGE("{} [take] invalid ticksize {}, skip", LOG_, symbol_.ticksize);
+        return;
+    }
     
-    double tgt_px = signal.signal_value * symbol_.ticksize + signal.mid_px;
+    double bid = md_->bid[0].price;
+    double ask = md_->ask[0].price;
+    if (!std::isfinite(bid) || !std::isfinite(ask) || bid <= 0 || ask <= 0 || ask < bid)
+    {
+        PLOUTUS_LOGW("{} [take] invalid bid/ask {}/{}, skip", LOG_, bid, ask);
+        return;
+    }
+
     double base_px = get_mid_px(md_);
-    double spread = (md_->ask[0].price - md_->bid[0].price) / symbol_.ticksize;
+    if (!std::isfinite(base_px) || base_px <= 0)
+    {
+        PLOUTUS_LOGW("{} [take] invalid mid_px from md {}, skip", LOG_, base_px);
+        return;
+    }
+
     uint64_t md_time = md_->timestamps.exchange;
+    double spread    = (md_->ask[0].price - md_->bid[0].price) / symbol_.ticksize;
+    
+    // ---- 合并 NEXT_TICK_MR / SAME_TICK_TAKER，仅参考 mid 不同 ----
+    double ref_mid = (stat_.pricer_type == regression_stat_t::SAME_TICK_TAKER) ? base_px : signal.mid_px;
+    double tgt_px  = signal.signal_value * symbol_.ticksize + signal.mid_px;
+
+    double buy_take_px      = base_px + (spread-1 + param.take) * symbol_.ticksize;
+    double sell_take_px     = base_px - (spread-1 + param.take) * symbol_.ticksize;
+    double sell_low_take_px = base_px - (spread-1 + param.low_take) * symbol_.ticksize;
+    double buy_low_take_px  = base_px + (spread-1 + param.low_take) * symbol_.ticksize;
     
     PLOUTUS_LOGD("{} [trading_logic] signal_value {} signal_lastupdate {} signal_md_time {} " 
         "signal_mid_px {} bigsig_value {} bigsig_time {} md_time {} base_px {} spread {} tgt_px {} take {} low take {}" ,
         LOG_, signal.signal_value, nano_to_string(signal.lastupdate), nano_to_string(signal.md_time), signal.mid_px,
         bigsig.bigsig_value, nano_to_string(bigsig.bigsig_time), nano_to_string(md_time), base_px, spread, tgt_px, param.take, param.low_take);
 
-    volume = 0;
-    cancel = 0;
-
-    bool buy_signal = false;
-    bool sell_signal = false;
+    bool buy_signal   = false;
+    bool sell_signal  = false;
     bool short_signal = false;
     bool cover_signal = false;
 
-    double buy_take_px  = base_px + (spread-1 + param.take) * symbol_.ticksize;
-    double sell_take_px = base_px - (spread-1 + param.take) * symbol_.ticksize;
-    double sell_low_take_px = base_px - (spread-1 + param.low_take) * symbol_.ticksize;
-    double buy_low_take_px  = base_px + (spread-1 + param.low_take) * symbol_.ticksize;
-
-    if (stat_.pricer_type == regression_stat_t::NEXT_TICK_MR)
+    if (stat_.pricer_type == regression_stat_t::NEXT_TICK_MR || stat_.pricer_type == regression_stat_t::SAME_TICK_TAKER)
     {
-        buy_signal   = (tgt_px > buy_take_px);
-        short_signal = (tgt_px < sell_take_px);
-        cover_signal = (tgt_px > buy_low_take_px);
-        sell_signal  = (tgt_px < sell_low_take_px);
-    }
-    else if (stat_.pricer_type == regression_stat_t::SAME_TICK_TAKER)
-    {
-        tgt_px = signal.signal_value * symbol_.ticksize + get_mid_px(md_);
-        buy_take_px  = base_px + (spread-1 + param.take) * symbol_.ticksize;
-        sell_take_px = base_px - (spread-1 + param.take) * symbol_.ticksize;
-        sell_low_take_px = base_px - (spread-1 + param.low_take) * symbol_.ticksize;
-        buy_low_take_px  = base_px + (spread-1 + param.low_take) * symbol_.ticksize;
         buy_signal   = (tgt_px > buy_take_px);
         short_signal = (tgt_px < sell_take_px);
         cover_signal = (tgt_px > buy_low_take_px);
@@ -277,41 +301,38 @@ void regression_t::prepare_take_order(int64_t& volume, int64_t& cancel)
     }
     else if (stat_.pricer_type == regression_stat_t::NEXT_TICK_MR_BIG_SIG)
     {
-        buy_signal   = (tgt_px > buy_take_px  && bigsig.bigsig_value >= 0);
-        short_signal = (tgt_px < sell_take_px && bigsig.bigsig_value <= 0);
-        cover_signal = (tgt_px > buy_low_take_px  || bigsig.bigsig_value > 0);
-        sell_signal  = (tgt_px < sell_low_take_px || bigsig.bigsig_value < 0);
+        bool bigsig_ready = param_.bigsig_param.is_ready;
+        buy_signal   = bigsig_ready && (tgt_px > buy_take_px  && bigsig.bigsig_value >= 0);
+        short_signal = bigsig_ready && (tgt_px < sell_take_px && bigsig.bigsig_value <= 0);
+        cover_signal = (tgt_px > buy_low_take_px)  || (bigsig_ready && bigsig.bigsig_value > 0);
+        sell_signal  = (tgt_px < sell_low_take_px) || (bigsig_ready && bigsig.bigsig_value < 0);
     }
     else
     {
         PLOUTUS_LOGE("{} [take_logic] wrong pricer_type {}", LOG_, int(stat_.pricer_type));
+        return;
     }
 
     int64_t max_size = stat_.size;
     auto position = order_handler_->get_position();
-    int64_t theo_pos = position.theo_position; //should be 0 when exec is IOC
-    int64_t curr_pos = position.current_position;
-    bool allow_buy  = (curr_pos + theo_pos < max_size);
-    bool allow_sell = (curr_pos + theo_pos > -max_size);
+    const int64_t theo_pos = position.theo_position;         //should be 0 when exec is IOC
+    const int64_t curr_pos = position.current_position;
+    const bool allow_buy   = (curr_pos + theo_pos < max_size);
+    const bool allow_sell  = (curr_pos + theo_pos > -max_size);
 
-    int buy_limit  = ( max_size - curr_pos);
-    int sell_limit = (-max_size - curr_pos);
+    const int buy_limit  = ( max_size - curr_pos);
+    const int sell_limit = (-max_size - curr_pos);
 
+    // ---- 同向挂单扣减额度，反向挂单先撤 ----
     if (buy_signal && allow_buy)
     {
-        volume = buy_limit;
-        if (theo_pos < 0)
-        {
-            cancel = theo_pos;
-        }
+        if (theo_pos < 0) cancel = theo_pos;                 // 反向（卖）挂单撤销
+        volume = buy_limit - std::max<int64_t>(theo_pos, 0); // 同向（买）挂单扣减
     }
     else if (short_signal && allow_sell)
     {
-        volume = sell_limit;
-        if (theo_pos > 0)
-        {
-            cancel = theo_pos;
-        }
+        if (theo_pos > 0) cancel = theo_pos;                  // 反向（买）挂单撤销
+        volume = sell_limit - std::min<int64_t>(theo_pos, 0); // 同向（卖）挂单扣减，注意符号
     }
     else if ((sell_signal && curr_pos + theo_pos > 0) || (cover_signal && curr_pos + theo_pos < 0))
     {

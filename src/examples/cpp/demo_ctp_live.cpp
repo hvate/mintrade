@@ -2,61 +2,255 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Unified CTP live demo — three tiers in one binary (demo_ctp_live).
- *
- * Modes (CLI flag or PLOUTUS_CTP_MODE):
- *   connect  — CTP Md+Td login, market subscribe, optional position query; no strategy
- *   strategy — Md -> Ss -> regression -> Ts -> Td (PLOUTUS_DEMO_DRY_RUN supported)
- *   full     — same as strategy with verbose pipeline documentation output
+ * CTP 实盘入口 — Md -> Ss -> regression -> Ts -> Td，订单真实发往柜台。
+ * 自包含：不依赖 demo_ctp_common.hpp 的 connect / full / dry-run 分支。
+ * 配置路径全部写死在代码中，部署时无需 export 任何配置路径环境变量。
  *
  * Build: PLOUTUS_BUILD_CPP_EXAMPLES=ON, PLOUTUS_BUILD_CTP=ON.
- * Config: PLOUTUS_CTP_CONFIG or PLOUTUS_CTP_MD_* / PLOUTUS_CTP_TD_* (see ctp_config.example.json)
  *
  * Runtime:
- *   export PLOUTUS_CONFIG_DIR=src/examples/python
- *   build/ploutus/demo_ctp_live --connect
- *   build/ploutus/demo_ctp_live --strategy
- *   PLOUTUS_DEMO_DRY_RUN=1 build/ploutus/demo_ctp_live --full
+ *   build/ploutus/demo_ctp_live
+ *
+ * 固定路径：
+ *   CTP 连接配置   : /shared/ctp_config.json
+ *   策略/信号配置  : /shared/  (signals.conf / symbol_list.conf /
+ *                              strategy_info.conf / risk.conf / instrs.txt)
+ *   日志文件       : /shared/log/trade_YYYYMMDDHHMM.log（启动时按本地时间生成）
+ *                    PLOUTUS_LOG* 写文件；PLOUTUS_LOGC 文件+控制台双写；
+ *                    std::cout 的进度输出仍只在控制台。
+ *
+ * 仍保留的运行参数环境变量（非配置路径）：
+ *   PLOUTUS_RUN_SECONDS       运行时长（秒；0 = 直到策略自行停止）
+ *   PLOUTUS_STRATEGY          策略名（默认 regression.smoke）
+ *   PLOUTUS_TRADING_DAY       交易日（本入口未刷新为当天，默认 20161111）
+ *   PLOUTUS_STATUS_INTERVAL   状态打印间隔（秒，默认 60）
  */
 
-#include "demo_ctp_common.hpp"
+#include "demo_ctp_config.hpp"
+
+#include <boost/filesystem.hpp>
+#include <ploutus/trade/trade_server_t.h>
+#include <ploutus/signal/signal_server_t.h>
+#include <ploutus/pricer/strategy/regression_t.h>
+
+#include "md_exchange_t.h"
+#include "td_exchange_t.h"
+
+
+#include <cmath>
+#include <ctime>
+#include <chrono>
+#include <memory>
+#include <string>
+#include <thread>
+#include <cstdlib>
+#include <iomanip>
+#include <iostream>
 
 using namespace ploutus::examples;
-using namespace ploutus::examples::ctp_demo;
+using ploutus::i::sender_i;
+using ploutus::log::logger_t;
+using ploutus::trade::trade_server_t;
+using ploutus::signal::signal_server_t;
+using ploutus::pricer::strategy::regression_t;
 
-int main(int argc, char** argv)
+namespace
 {
-    init_logging();
+    constexpr const char* CONFIG_DIR = "/shared/";
+    constexpr const char* LOG_DIR = "/shared/log/";
+    constexpr const char* CTP_CONFIG_FILE = "/shared/ctp_config.json";
 
-    ctp_live_mode_t mode = ctp_live_mode_t::connect;
-    if (!parse_ctp_live_mode(argc, argv, mode))
+    std::string make_log_file()
     {
-        return 1;
+        const auto now = std::chrono::system_clock::now();
+        const std::time_t t = std::chrono::system_clock::to_time_t(now);
+        std::tm tm{};
+        localtime_r(&t, &tm);
+        char stamp[16];
+        std::strftime(stamp, sizeof(stamp), "%Y%m%d%H%M", &tm);
+        return std::string(LOG_DIR) + "trade_" + stamp + ".log";
     }
+
+    void init_live_logging()
+    {
+        boost::system::error_code ec;
+        boost::filesystem::create_directories(LOG_DIR, ec);
+        if (ec)
+        {
+            std::cerr << "cannot create log dir " << LOG_DIR << ": " << ec.message() << "\n";
+            return;
+        }
+
+        const auto log_file = make_log_file();
+        logger_t::reset(log_file, logger_t::level_t::VERB);
+        std::cout << "log file        : " << log_file << "\n";
+    }
+
+    std::shared_ptr<sender_i> make_ctp_td(const ctp_endpoint_t& ep)
+    {
+        if (!ep.appid.empty() || !ep.authcode.empty())
+        {
+            return std::make_shared<ctp::td_exchange_t>(
+                ep.ip, ep.broker, ep.user, ep.password, ep.appid, ep.authcode);
+        }
+        return std::make_shared<ctp::td_exchange_t>(
+            ep.ip, ep.broker, ep.user, ep.password);
+    }
+
+    void print_signal_summary(const std::shared_ptr<regression_t>& strat)
+    {
+        const double pos = strat->get_pos_signal();
+        const double neg = strat->get_neg_signal();
+        std::cout << "pos_signal     : ";
+        if (std::isnan(pos))
+        {
+            std::cout << "n/a\n";
+        }
+        else
+        {
+            std::cout << pos << "\n";
+        }
+        std::cout << "neg_signal     : ";
+        if (std::isnan(neg))
+        {
+            std::cout << "n/a\n";
+        }
+        else
+        {
+            std::cout << neg << "\n";
+        }
+    }
+
+    void print_live_warning()
+    {
+        std::cout << "\n*** LIVE TRADING DEMO ***\n"
+                  << "Real CTP Md + Td — orders go to the broker. Use SimNow / simulation account.\n"
+                  << "Strategy: " << strategy_name() << " (see " << CONFIG_DIR << "strategy_info.conf).\n\n";
+    }
+
+    int run_live(const ctp_runtime_config_t& ctp_cfg)
+    {
+        ensure_trading_day_is_today();
+        print_banner("C++ demo: CTP live — Md -> Ss -> regression -> Ts -> Td");
+        print_live_warning();
+
+        load_backtest_configs();
+
+        const int run_seconds = std::atoi(getenv_or("PLOUTUS_RUN_SECONDS", "0").c_str());
+        const int status_interval = std::atoi(getenv_or("PLOUTUS_STATUS_INTERVAL", "60").c_str());
+        if (run_seconds > 0)
+        {
+            std::cout << "run duration   : " << run_seconds << " s (then stop)\n";
+        }
+        else
+        {
+            std::cout << "run duration   : until strategy stops (set PLOUTUS_RUN_SECONDS to limit)\n";
+        }
+        std::cout << "dry run         : no (real CTP Td)\n";
+
+        auto md = std::make_shared<ctp::md_exchange_t>(
+            ctp_cfg.md.ip, ctp_cfg.md.broker, ctp_cfg.md.user, ctp_cfg.md.password);
+        auto td = make_ctp_td(ctp_cfg.td);
+
+        auto ss = signal_server_t::new_signal_server(md, false);
+        auto ts = trade_server_t::new_trade_server(td);
+        ts->init_query();
+        auto strat = regression_t::new_strategy(strategy_name(), trading_day(), ts, ss);
+
+        std::cout << "\n--- pipeline ---\n";
+        std::cout << "1. CTP Md              : live market data\n";
+        std::cout << "2. Signal Server (Ss)  : factors from signals.conf\n";
+        std::cout << "3. Trade Server (Ts)   : CTP Td (real orders)\n";
+        std::cout << "4. regression strategy : " << strategy_name() << "\n";
+        std::cout << "trade contract : " << strat->get_trade_contract() << "\n\n";
+
+        std::cout << "--- run (strat.start; CTP callbacks drive the loop) ---\n";
+        strat->start();
+
+        const auto t0 = std::chrono::steady_clock::now();
+        auto last_status = t0;
+        while (!strat->is_stop())
+        {
+            const auto now = std::chrono::steady_clock::now();
+            if (run_seconds > 0)
+            {
+                const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - t0).count();
+                if (elapsed >= run_seconds)
+                {
+                    std::cout << "\n--- PLOUTUS_RUN_SECONDS reached, stopping ---\n";
+                    strat->stop();
+                    break;
+                }
+            }
+
+            if (status_interval > 0)
+            {
+                const auto since_status =
+                    std::chrono::duration_cast<std::chrono::seconds>(now - last_status).count();
+                if (since_status >= status_interval)
+                {
+                    last_status = now;
+                    std::cout << "\n--- status (" << since_status << "s) ---\n";
+                    std::cout << "strategy ticks : " << strat->get_count() << "\n";
+                    std::cout << "total pnl      : " << std::fixed << std::setprecision(2)
+                              << strat->get_pnl() << "\n";
+                    print_signal_summary(strat);
+                }
+            }
+
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
+
+        std::cout << "\n--- session summary ---\n";
+        std::cout << "strategy ticks : " << strat->get_count() << "\n";
+        std::cout << "stopped        : " << (strat->is_stop() ? "yes" : "no") << "\n";
+        std::cout << "total pnl      : " << std::fixed << std::setprecision(2) << strat->get_pnl() << "\n";
+        std::cout << "last update ns : " << strat->get_lastupdate() << "\n";
+        print_signal_summary(strat);
+
+        std::cout << "\n--- strategy status ---\n";
+        strat->show_status();
+
+        std::cout << "\n--- positions ---\n";
+        strat->show_position();
+
+        std::cout << "\n--- pnl detail ---\n";
+        strat->show_pnl();
+
+        return 0;
+    }
+}
+
+int main()
+{
+    init_live_logging();
+
+    // 配置路径写死：覆盖任何外部同名变量，避免部署时误指向别的目录。
+    setenv("PLOUTUS_CONFIG_DIR", CONFIG_DIR, 1);
+
+    // exchange key 由 /shared/ctp_config.json 的 run 块决定；
+    // 清掉外部同名变量，防止误指向别的 exchanges 条目。
+    unsetenv("PLOUTUS_CTP_MD_KEY");
+    unsetenv("PLOUTUS_CTP_TD_KEY");
+
+    // 强制实盘：即便外部设了 PLOUTUS_DEMO_DRY_RUN=1 也覆盖为 0。
+    setenv("PLOUTUS_DEMO_DRY_RUN", "0", 1);
 
     ctp_runtime_config_t ctp_cfg;
     std::string err;
-    if (!load_ctp_config(ctp_cfg, err))
+    // 直接传固定路径，绕开 load_ctp_config() 对 PLOUTUS_CTP_CONFIG 的读取。
+    if (!load_ctp_config_from_json(CTP_CONFIG_FILE, ctp_cfg, err))
     {
         std::cerr << "CTP config error: " << err << "\n\n"
-                  << "Set PLOUTUS_CTP_CONFIG to a JSON file (see ctp_config.example.json)\n"
-                  << "or export PLOUTUS_CTP_MD_* and PLOUTUS_CTP_TD_* variables.\n";
+                  << "Expected CTP config : " << CTP_CONFIG_FILE << "\n"
+                  << "Expected config dir : " << CONFIG_DIR << "\n";
         return 1;
     }
 
     print_ctp_config_summary(ctp_cfg);
-    const auto config_source = getenv_or("PLOUTUS_CTP_CONFIG", "(environment variables)");
-    std::cout << "ctp config from : " << config_source << "\n";
-    std::cout << "ctp mode        : " << mode_name(mode) << "\n";
+    std::cout << "ctp config from : " << CTP_CONFIG_FILE << "\n";
+    std::cout << "config dir      : " << CONFIG_DIR << "\n";
+    std::cout << "ctp mode        : live (real CTP Td, dry-run disabled)\n";
 
-    switch (mode)
-    {
-        case ctp_live_mode_t::connect:
-            return run_connect_mode(ctp_cfg);
-        case ctp_live_mode_t::strategy:
-            return run_strategy_mode(ctp_cfg, false);
-        case ctp_live_mode_t::full:
-            return run_strategy_mode(ctp_cfg, true);
-    }
-    return 1;
+    return run_live(ctp_cfg);
 }

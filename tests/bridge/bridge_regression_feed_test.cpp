@@ -75,7 +75,7 @@ TEST_CASE("bridge regression_t spit consumes recorded place order", "[bridge][re
 
     feed_strong_smoke_tick(bridge, t_sig, t_md);
 
-    const std::string first = bridge.spit();
+    const std::string first = bridge.take_serialized_order();
     REQUIRE_FALSE(first.empty());
     REQUIRE(bridge.spit().empty());
 }

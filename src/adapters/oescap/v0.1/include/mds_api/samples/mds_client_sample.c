@@ -24,11 +24,11 @@
  */
 
 
-#include    <mds_api/mds_api.h>
-#include    <mds_api/parser/mds_protocol_parser.h>
-#include    <mds_api/parser/json_parser/mds_json_parser.h>
-#include    <sutil/time/spk_times.h>
-#include    <sutil/logger/spk_log.h>
+#include<mds_api/mds_api.h>
+#include<sutil/time/spk_times.h>
+#include<sutil/logger/spk_log.h>
+#include<mds_api/parser/mds_protocol_parser.h>
+#include<mds_api/parser/json_parser/mds_json_parser.h>
 
 
 /* ===================================================================
@@ -45,29 +45,35 @@
  * @return  等于0，成功；小于0，失败（错误号）
  */
 static inline int32
-_MdsApiSample_PrintMsg(MdsApiSessionInfoT *pSessionInfo,
-        SMsgHeadT *pMsgHead, void *pMsgBody, FILE *pOutputFp) {
-    char                encodeBuf[8192] = {0};
-    char                *pStrMsg = (char *) NULL;
+_MdsApiSample_PrintMsg(MdsApiSessionInfoT *pSessionInfo, SMsgHeadT *pMsgHead, void *pMsgBody, FILE *pOutputFp) 
+{
+    char  encodeBuf[8192] = {0};
+    char* pStrMsg = (char *) NULL;
 
-    if (pSessionInfo->protocolType == SMSG_PROTO_BINARY) {
+    if (pSessionInfo->protocolType == SMSG_PROTO_BINARY) 
+    {
         /* 将行情消息转换为JSON格式的文本数据 */
-        pStrMsg = (char *) MdsJsonParser_EncodeRsp(
+        pStrMsg = (char*) MdsJsonParser_EncodeRsp(
                 pMsgHead, (MdsMktRspMsgBodyT *) pMsgBody,
                 encodeBuf, sizeof(encodeBuf),
                 pSessionInfo->channel.remoteAddr);
-        if (unlikely(! pStrMsg)) {
+
+        if (unlikely(!pStrMsg)) 
+        {
             SLOG_ERROR("编码接收到的行情消息失败! "
-                    "msgFlag: %" __SPK_FMT_HH__ "u, " \
-                    "msgType: %" __SPK_FMT_HH__ "u, msgSize: %d",
-                    pMsgHead->msgFlag, pMsgHead->msgId, pMsgHead->msgSize);
+                "msgFlag: %" __SPK_FMT_HH__ "u, " \
+                "msgType: %" __SPK_FMT_HH__ "u, msgSize: %d",
+                pMsgHead->msgFlag, pMsgHead->msgId, pMsgHead->msgSize);
             return NEG(EBADMSG);
         }
-    } else {
-        pStrMsg = (char *) pMsgBody;
+    } 
+    else 
+    {
+        pStrMsg = (char*) pMsgBody;
     }
 
-    if (pMsgHead->msgSize > 0) {
+    if (pMsgHead->msgSize > 0) 
+    {
         pStrMsg[pMsgHead->msgSize - 1] = '\0';
         fprintf(pOutputFp,
                 "{" \
@@ -76,7 +82,9 @@ _MdsApiSample_PrintMsg(MdsApiSessionInfoT *pSessionInfo,
                 "}\n",
                 pMsgHead->msgId,
                 pStrMsg);
-    } else {
+    } 
+    else 
+    {
         fprintf(pOutputFp,
                 "{" \
                 "\"msgType\":%" __SPK_FMT_HH__ "u, " \
@@ -98,8 +106,8 @@ _MdsApiSample_PrintMsg(MdsApiSessionInfoT *pSessionInfo,
  * @return  大于等于0，成功；小于0，失败（错误号）
  */
 static inline int32
-_MdsApiSample_OnSnapshotFullRefresh(MdsApiSessionInfoT *pSessionInfo,
-        SMsgHeadT *pMsgHead, MdsMktDataSnapshotT *pRspBody) {
+_MdsApiSample_OnSnapshotFullRefresh(MdsApiSessionInfoT *pSessionInfo, SMsgHeadT *pMsgHead, MdsMktDataSnapshotT *pRspBody) 
+{
     //TODO 证券行情全幅消息处理
 
     /* 打印行情消息到控制台 */

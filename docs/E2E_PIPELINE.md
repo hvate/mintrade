@@ -301,7 +301,7 @@ stateDiagram-v2
 
 - 按累计 filled/cancel **差额**幂等更新（重复回报 delta=0，回退回报返回 false 且 Ts 不再路由）；
 - 更新策略持仓均价（空仓新开 / 同向加仓 / 反向部分平 / 平完 / 反手五类分支）；
-- `result.done()` 后 `router_` erase receptor，`ledger_->clean` 清映射。
+- `result.done()` 后，路由器移除回报接收者，账本通过 `remove_completed_order` 清理映射。
 
 策略侧 `order_handler_t::recv(ORD_STS)` 再更新本地 `position_monitor_t`（theo/current 仓位）并 `chain_recv` 给 `regression_t::*_result_logic`。
 
@@ -408,7 +408,7 @@ sequenceDiagram
     else 通过
         Ts->>Ledger: place + router.add
         Ts->>Td: PLC_ORD
-        Td->>Ts: ORD_STS NEW（map_id，不上报）
+        Td->>Ts: ORD_STS NEW（bind_order_ids，不上报）
         Td->>Ts: ORD_STS ACCEPT / FILLED
         Ts->>Ledger: apply 更新账本
         Ts->>OH: recv ORD_STS（策略 local_id）

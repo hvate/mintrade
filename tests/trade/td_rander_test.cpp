@@ -2,20 +2,20 @@
  * Unit tests for ploutus::exchange::td_rander_t.
  */
 
-#include <ploutus/exchange/td_rander_t.h>
 #include <protobuf/order_t.pb.h>
+#include <ploutus/exchange/td_rander_t.h>
 
-#include <catch.hpp>
 
-#include <algorithm>
 #include <memory>
 #include <vector>
+#include <algorithm>
+#include <catch.hpp>
 
+using namespace std;
 using namespace ploutus;
+using namespace ploutus::i;
 using namespace ploutus::exchange;
 using namespace ploutus::protobuf;
-using namespace ploutus::i;
-using namespace std;
 
 namespace
 {

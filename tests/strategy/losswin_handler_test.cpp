@@ -2,26 +2,26 @@
  * Unit tests for strategy losswin_handler_t.
  */
 
-#include "md/md_fake.h"
-#include "pricer/strategy/losswin_handler_t.h"
-#include "pricer/strategy/order_handler_t.h"
 #include "td_fake.h"
-
-#include <ploutus/protobuf/msg_t.h>
-#include "types/market_data_t.h"
+#include "md/md_fake.h"
+#include <types/market_data_t.h>
 #include <protobuf/order_t.pb.h>
+#include <ploutus/protobuf/msg_t.h>
+#include <pricer/strategy/order_handler_t.h>
+#include <pricer/strategy/losswin_handler_t.h>
 
-#include <catch.hpp>
-#include <memory>
+
 #include <queue>
+#include <memory>
+#include <catch.hpp>
 
-using namespace ploutus::pricer::strategy;
-using namespace ploutus::i;
-using namespace ploutus::signal;
-using namespace ploutus::protobuf;
 using namespace std;
-using fake_td_t = strategy::fake::td_exchange_t;
+using namespace ploutus::i;
+using namespace ploutus::protobuf;
+using namespace ploutus::pricer::strategy;
+
 using fake_md_t = fake::md_exchange_t;
+using fake_td_t = strategy::fake::td_exchange_t;
 
 namespace
 {

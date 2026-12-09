@@ -28,7 +28,7 @@ namespace
 
     struct rsp_info_t
     {
-        int ErrorID;
+        int  ErrorID;
         char ErrorMsg[128];
     };
 
@@ -645,7 +645,7 @@ class x1td_exchange_t::exchange_imp_t : private _imp_t
       {
           strcpy_s(to.InstrumentID, from.contract().c_str());
           to.BuySellType = do_proto2td_direction(from, X1_FTDC_SPD_BUY, X1_FTDC_SPD_SELL);
-          to.OpenCloseType = do_proto2td_offsetflag(from, X1_FTDC_SPD_OPEN, X1_FTDC_SPD_CLOSE, X1_FTDC_SPD_CLOSETODAY, X1_FTDC_SPD_CLOSETODAY);
+          to.OpenCloseType = do_proto2td_offsetflag(from, X1_FTDC_SPD_OPEN, X1_FTDC_SPD_CLOSE, X1_FTDC_SPD_CLOSETODAY, X1_FTDC_SPD_CLOSE);
           to.LocalOrderID = local_id_++;
           to.InsertPrice = from.price();
           to.OrderAmount = std::abs(from.volume());

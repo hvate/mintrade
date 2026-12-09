@@ -18,12 +18,11 @@ namespace ploutus
     {
         const double price = context.order.price();
         const ledger_view_t& view = context.ledger;
-        if (price <= 0.0 || view.min_price <= 0.0 || view.max_price <= 0.0 || view.max_price < view.min_price)
-        {
-            return decision_t{};
-        }
+        const bool invalid_price = !std::isfinite(price) || price <= 0.0;
+        const bool limits_disabled = view.min_price <= 0.0 || view.max_price <= 0.0
+            || view.max_price < view.min_price;
 
-        if (!std::isfinite(price) || price < view.min_price || price > view.max_price)
+        if (invalid_price || (!limits_disabled && (price < view.min_price || price > view.max_price)))
         {
             return { false, order_result_t::EXCEED_PRICE_LIMIT, place_order_t::OPEN };
         }
@@ -31,7 +30,7 @@ namespace ploutus
     }
 
 
-    decision_t max_size_rule_t::check(const order_context_t& context, decision_state_t&) const
+    decision_t max_size_rule_t::check(const order_context_t& context, decision_state_t& state) const
     {
         const position_snapshot_t& pos = context.ledger.pos;
         const int64_t volume = context.order.volume();
@@ -39,7 +38,7 @@ namespace ploutus
         const int64_t long_exposure = pos.bought_yesterday + pos.bought + pos.buying;
         const int64_t short_exposure = pos.shorten_yesterday + pos.shorten + pos.shorting;
 
-        if (context.ledger.max_size > 0)
+        if (context.ledger.max_size > 0 && state.direction == place_order_t::OPEN)
         {
             if (volume > 0 && long_exposure + volume > context.ledger.max_size)
             {
@@ -54,8 +53,12 @@ namespace ploutus
 
         if (context.ledger.max_net_size > 0)
         {
-            const int64_t net_after = long_exposure + short_exposure + volume;
-            if (std::abs(net_after) > context.ledger.max_net_size)
+            // 对侧在途订单可能一手不成交，不能提前抵扣本侧敞口。
+            const int64_t net_position = pos.bought_yesterday + pos.bought + pos.shorten_yesterday + pos.shorten;
+            const int64_t maximum_net = net_position + pos.buying + pos.covering + pos.covering_yesterday;
+            const int64_t minimum_net = net_position + pos.shorting + pos.selling + pos.selling_yesterday;
+            if ((volume > 0 && maximum_net + volume > context.ledger.max_net_size)
+                || (volume < 0 && minimum_net + volume < -context.ledger.max_net_size))
             {
                 return { false, order_result_t::EXCEED_MAX_POS, place_order_t::OPEN };
             }
@@ -66,38 +69,53 @@ namespace ploutus
 
     decision_t direction_rule_t::check(const order_context_t& context, decision_state_t& state) const
     {
-        const ledger_view_t& view = context.ledger;
+        const ledger_view_t& view      = context.ledger;
         const position_snapshot_t& pos = view.pos;
-        const int64_t volume = context.order.volume();
-        const auto origin = context.order.direction();
+        const int64_t volume           = context.order.volume();
+        const auto origin              = context.order.direction();
 
         state.direction = place_order_t::OPEN;
-        if (view.close_order == 10)
-        {
-            state.direction = origin;
-            return decision_t{};
-        }
-
         if (volume == 0)
         {
-            return decision_t{};
+            return { false, order_result_t::POSITION_MISMATCH, origin };
         }
 
         bool has_tdpos = false;
         bool has_ydpos = false;
         if (volume > 0)
         {
-            has_tdpos = view.allow_close_today && pos.shorten + pos.covering + volume <= 0;
-            has_ydpos = pos.shorten_yesterday + pos.covering_yesterday + volume <= 0;
+            has_tdpos = view.allow_close_today && (pos.shorten + pos.covering + volume <= 0);
+            has_ydpos = (pos.shorten_yesterday + pos.covering_yesterday + volume) <= 0;
         }
         else
         {
-            has_tdpos = view.allow_close_today && pos.bought + pos.selling + volume >= 0;
-            has_ydpos = pos.bought_yesterday + pos.selling_yesterday + volume >= 0;
+            has_tdpos = view.allow_close_today && (pos.bought + pos.selling + volume >= 0);
+            has_ydpos = (pos.bought_yesterday + pos.selling_yesterday + volume) >= 0;
         }
 
-        const margin_estimate_t margin = estimate_margin(view, context.order);
-        const bool margin_ok = margin.hedged || margin.total_cost <= view.margin_budget;
+        if (origin != place_order_t::OPEN)
+        {
+            if (has_ydpos && (origin == place_order_t::CLOSE || origin == place_order_t::CLOSE_YESTERDAY))
+            {
+                state.direction = place_order_t::CLOSE_YESTERDAY;
+                return decision_t{};
+            }
+
+            if (has_tdpos && (origin == place_order_t::CLOSE || origin == place_order_t::CLOSE_TODAY))
+            {
+                state.direction = place_order_t::CLOSE_TODAY;
+                return decision_t{};
+            }
+            return { false, order_result_t::POSITION_MISMATCH, origin };
+        }
+
+        if (view.close_order == 10)
+        {
+            return decision_t{};
+        }
+
+        const double margin = estimate_margin(view, context.order);
+        const bool margin_ok = std::isfinite(margin) && margin <= view.margin_budget;
 
         if (!margin_ok)
         {
@@ -138,8 +156,8 @@ namespace ploutus
         {
             return decision_t{};
         }
-        const margin_estimate_t margin = estimate_margin(context.ledger, context.order);
-        if (margin.hedged || margin.total_cost <= context.ledger.margin_budget)
+        const double margin = estimate_margin(context.ledger, context.order);
+        if (std::isfinite(margin) && margin <= context.ledger.margin_budget)
         {
             return decision_t{};
         }

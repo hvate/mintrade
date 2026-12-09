@@ -46,7 +46,7 @@ namespace ploutus
 
             public:
                 dist_thread_pool() 
-                  : threads_{}
+                  : cur_thread_{0}, threads_{}
                 {
                 }
 

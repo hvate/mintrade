@@ -161,7 +161,7 @@ mkt.Ts(real Td) 构造时
     → trade_server_init_query() / trade_server_t::init_query()
     → QUE_ORD kind=POSITION（无 sleep）
     → POS_STS 到达后（成功或失败）链式发 QUE_ORD kind=CUSTOMERCAPITAL
-    → query_pos_ / query_cap_ 成功占槽后忽略重复回报；succeed=false 不占槽可重试
+    → 快照成功应用后忽略同类重复回报；succeed=false 时可重试
     → risk.conf 已灌仓/资金时 on_position / on_capital 跳过覆盖（见 TRADE_SERVER.md）
 ```
 

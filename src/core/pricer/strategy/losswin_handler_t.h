@@ -12,9 +12,9 @@
 #define __PLOUTUS_PRICER_STRATEGY_LOSSWIN_HANDLER_T__
 
 #include "order_handler_t.h"
+#include "types/market_data_t.h"
 #include "protobuf/order_t.pb.h"
 #include "ploutus/interface/receptor_i.h"
-#include "types/market_data_t.h"
 
 #include <map>
 #include <set>

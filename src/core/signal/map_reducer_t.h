@@ -59,9 +59,9 @@ namespace ploutus
                 void add(const std::shared_ptr<receptor_i>& rcv, const std::shared_ptr<batcher_i>& batcher);
 
             private:
-                class impl_t;
-                class mimpl_t;
-                std::unique_ptr<impl_t> impl_;
+                class inline_dispatcher_t;
+                class parallel_dispatcher_t;
+                std::unique_ptr<inline_dispatcher_t> dispatcher_;
         };
     }
 }

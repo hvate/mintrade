@@ -63,6 +63,7 @@ message order_result_t
         ACCEPT = 1;
         FILLED = 2;
         PARTIAL = 3;
+        CANCEL_REJECTED = 4;
         CANCEL = 5;
         REJECT = 6;
     }
@@ -90,6 +91,8 @@ message order_result_t
     required double   target_px = 17;
     required sfixed64 target_vo = 18;
     optional int32    logical_id = 19;
+    optional bool cancel_ready = 20 [default = true]; // 柜台已具备撤单所需标识
+    optional string broker_session = 21; // 柜台下单会话，用于查询时匹配原订单
 }
 
 message money_transfer_t 

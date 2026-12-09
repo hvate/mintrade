@@ -4,10 +4,12 @@
  */
 
 #include "td_exchange_t.h"
+#include "ctp_order_report.h"
 #include "ThostFtdcTraderApi.h"
 #include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
 #include <map>
+#include <optional>
 
 using namespace ctp;
 using namespace ploutus::exchange::ftdc;
@@ -29,7 +31,7 @@ namespace
 class td_exchange_t::exchange_imp_t : private _imp_t
 {
     private:
-        CThostFtdcTraderApi* createTraderApi()
+        CThostFtdcTraderApi* create_trader_api()
         {
             return CThostFtdcTraderApi::CreateFtdcTraderApi();
         }
@@ -41,7 +43,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         }
 
         exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& appid, const std::string& authcode)
-          : exchange_imp_t(ip, broker, user, password, createTraderApi())
+          : exchange_imp_t(ip, broker, user, password, create_trader_api())
         {
                 appid_ = appid;
                 authcode_ = authcode;
@@ -49,6 +51,80 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         using _imp_t::run;
         using _imp_t::send;
+
+        void reconcile_order(uint64_t td_id, const std::string& session, const std::string& contract,
+                             const std::shared_ptr<receptor_i>& receptor)
+        {
+            if (session.empty())
+            {
+                return;
+            }
+
+            const int id = next_request_id();
+            const auto now = std::chrono::steady_clock::now();
+            recovery_query_t query;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                for (auto it = recovery_queries_.begin(); it != recovery_queries_.end();)
+                {
+                    auto& previous = it->second;
+                    const auto owner = previous.receptor.lock();
+                    if (!owner)
+                    {
+                        it = recovery_queries_.erase(it);
+                        continue;
+                    }
+
+                    if (owner == receptor)
+                    {
+                        if (!previous.awaiting_trades && now - previous.sent < std::chrono::seconds(20))
+                        {
+                            return;
+                        }
+
+                        if (previous.awaiting_trades)
+                        {
+                            query.order = previous.order;
+                        }
+                        recovery_queries_.erase(it);
+                        break;
+                    }
+                    ++it;
+                }
+                query.receptor = receptor;
+                query.order_ref = format_order_ref(td_id);
+                query.session = session;
+                query.contract = contract;
+                query.sent = now;
+                recovery_queries_.emplace(id, query);
+            }
+
+            int rc;
+            if (query.order)
+            {
+                CThostFtdcQryTradeField request{};
+                strcpy_s(request.BrokerID, broker_.c_str());
+                strcpy_s(request.InvestorID, user_.c_str());
+                strcpy_s(request.InstrumentID, contract.c_str());
+                strcpy_s(request.ExchangeID, query.order->ExchangeID);
+                rc = phost_->ReqQryTrade(&request, id);
+            }
+            else
+            {
+                CThostFtdcQryOrderField request{};
+                strcpy_s(request.BrokerID, broker_.c_str());
+                strcpy_s(request.InvestorID, user_.c_str());
+                strcpy_s(request.InstrumentID, contract.c_str());
+                rc = phost_->ReqQryOrder(&request, id);
+            }
+
+            if (rc != 0)
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                recovery_queries_.erase(id);
+                PLOUTUS_LOGW("[CTP] reconciliation query {} failed rc={}", id, rc);
+            }
+        }
 
         virtual bool needs_authenticate() const override { return !appid_.empty(); }
 
@@ -104,6 +180,13 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
             if (bIsLast)
             {
+                {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    if (recovery_queries_.erase(nRequestID))
+                    {
+                        return;
+                    }
+                }
                 fail_query_rsp(nRequestID, pRspInfo ? pRspInfo->ErrorID : -1);
             }
         }
@@ -358,6 +441,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         virtual void OnRspQryOrder(CThostFtdcOrderField* pOrder, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
         {
             PLOUTUS_LOGD("OnRspQryOrder back {} {}", nRequestID, bIsLast);
+            if (on_recovery_order(nRequestID, pOrder, pRspInfo, bIsLast))
+            {
+                return;
+            }
+
             auto placeorder_data = find_pending_placeorder(nRequestID);
             if (!placeorder_data)
             {
@@ -425,6 +513,126 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         }
 
     private:
+        struct recovery_query_t
+        {
+            std::weak_ptr<receptor_i> receptor;
+            std::string session;
+            std::string order_ref;
+            std::string contract;
+            std::chrono::steady_clock::time_point sent;
+            std::optional<CThostFtdcOrderField> order;
+            std::map<std::string, CThostFtdcTradeField> trades;
+            bool awaiting_trades = false;
+        };
+
+        std::map<int, recovery_query_t> recovery_queries_;
+
+        static std::string session_key(const char* day, int front, int session)
+        {
+            return std::string(day) + "/" + std::to_string(front) + "/" + std::to_string(session);
+        }
+
+        void stamp_order_session(order_result_t& report) override
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            report.set_broker_session(session_key(login_rsp_.TradingDay, login_rsp_.FrontID, login_rsp_.SessionID));
+            report.set_cancel_ready(false);
+        }
+
+        bool on_recovery_order(int id, const CThostFtdcOrderField* row, const CThostFtdcRspInfoField* error, bool last)
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            auto it = recovery_queries_.find(id);
+            if (it == recovery_queries_.end())
+            {
+                return false;
+            }
+
+            if (error && error->ErrorID)
+            {
+                recovery_queries_.erase(it);
+                return true;
+            }
+
+            auto& query = it->second;
+            if (row && ctp::order_ref_digits(query.order_ref) == ctp::order_ref_digits(row->OrderRef) && query.contract == row->InstrumentID
+                && query.session == session_key(row->TradingDay, row->FrontID, row->SessionID))
+            {
+                query.order = *row;
+                strcpy_s(query.order->OrderRef, query.order_ref.c_str());
+            }
+
+            if (!last)
+            {
+                return true;
+            }
+
+            if (query.order && query.order->VolumeTraded > 0 && query.order->OrderSysID[0] && query.order->ExchangeID[0])
+            {
+                query.awaiting_trades = true;
+                return true;
+            }
+
+            auto completed = std::move(query);
+            recovery_queries_.erase(it);
+            lock.unlock();
+            auto receptor = completed.receptor.lock();
+            if (receptor && completed.order && completed.order->VolumeTraded == 0)
+            {
+                replay_order_report(*completed.order, receptor);
+            }
+            return true;
+        }
+
+        void OnRspQryTrade(CThostFtdcTradeField* row, CThostFtdcRspInfoField* error, int id, bool last) override
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            auto it = recovery_queries_.find(id);
+            if (it == recovery_queries_.end() || !it->second.order)
+            {
+                return;
+            }
+
+            if (error && error->ErrorID)
+            {
+                recovery_queries_.erase(it);
+                return;
+            }
+
+            auto& query = it->second;
+            const auto& order = *query.order;
+            if (row && ctp::belongs_to_exchange_order(order, *row))
+            {
+                auto trade = *row;
+                strcpy_s(trade.OrderRef, query.order_ref.c_str());
+                query.trades.emplace(trade.TradeID, trade);
+            }
+
+            if (!last)
+            {
+                return;
+            }
+
+            auto completed = std::move(query);
+            recovery_queries_.erase(it);
+            lock.unlock();
+            auto receptor = completed.receptor.lock();
+            int64_t volume = 0;
+            for (const auto& entry : completed.trades)
+            {
+                volume += entry.second.Volume;
+            }
+
+            if (receptor && volume == completed.order->VolumeTraded)
+            {
+                for (const auto& entry : completed.trades)
+                {
+                    replay_order_report(entry.second, receptor);
+                }
+                replay_order_report(*completed.order, receptor);
+            }
+        }
+
         virtual int do_query_action_with_id(query_order_t& query, CThostFtdcTraderApi* api, int id) override final
         {
             if(query.kind() == query_order_t::DEPTH)
@@ -508,6 +716,9 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual void do_proto2td_action(const CThostFtdcRspUserLoginField& rsp, const cancel_order_t& from, CThostFtdcInputOrderActionField& to) override final
         {
+            const std::string order_ref = format_order_ref(from.local_id());
+            strcpy_s(to.OrderRef, order_ref.c_str());
+
             std::unique_lock<std::mutex> lock(mutex_);
             auto id = id_jys.find(from.local_id());
             if(id != id_jys.end())
@@ -533,6 +744,16 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             }
         }
 
+        int do_submit_order(CThostFtdcInputOrderField& order, int request_id) override final
+        {
+            return phost_->ReqOrderInsert(&order, request_id);
+        }
+
+        int do_submit_cancel(CThostFtdcInputOrderActionField& action, int request_id) override final
+        {
+            return phost_->ReqOrderAction(&action, request_id);
+        }
+
         virtual std::string do_proto2td_order(const place_order_t& from, CThostFtdcInputOrderField& to) override final
         {
             const double ZERO = 0.0;
@@ -551,23 +772,9 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             to.ForceCloseReason = THOST_FTDC_FCC_NotForceClose;
             to.IsAutoSuspend = 0;
 
-            //TODO
-            std::ostringstream oss;
-            oss << std::setfill(' ')
-                << std::setw(sizeof(TThostFtdcOrderRefType) - 1)
-                << id_++;
-            strcpy_s(to.OrderRef, oss.str().c_str());
-            return oss.str();
-        }
-
-        virtual std::string do_format_exch_id(const std::string& exch_id)
-        {
-            //TODO
-            std::ostringstream oss;
-            oss << std::setfill(' ')
-                << std::setw(sizeof(TThostFtdcOrderRefType) - 1)
-                << exch_id;
-            return oss.str();
+            const std::string order_ref = format_order_ref(id_++);
+            strcpy_s(to.OrderRef, order_ref.c_str());
+            return order_ref;
         }
 
         virtual std::string do_get_exch_order_id(const CThostFtdcOrderField& order) override final
@@ -585,9 +792,19 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             return trade.OrderRef;
         }
 
+        std::string do_get_td_trade_key(const CThostFtdcTradeField& trade) override final
+        {
+            return trade.TradeID;
+        }
+
         virtual std::string do_get_td_order_id(const CThostFtdcOrderField& order) override final
         {
             return order.OrderRef;
+        }
+
+        virtual std::string do_get_td_order_id(const CThostFtdcInputOrderActionField& action) override final
+        {
+            return action.OrderRef;
         }
 
         virtual bool do_td2proto_result(const CThostFtdcInputOrderField& order, const CThostFtdcRspInfoField& resp, order_result_t& result) override final
@@ -600,6 +817,20 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             return resp.ErrorID != 0;  // 拒单推 REJECT；成功静默
         }
 
+        bool register_cancel_identifiers(order_result_t& result, const char* exchange, const char* system_id)
+        {
+            if (!exchange[0] || !system_id[0] || !result.exchange_id().empty() || result.done() || result.cancel_volume() != 0)
+            {
+                return false;
+            }
+
+            std::lock_guard<std::mutex> lock(mutex_);
+            id_jys[result.local_id()] = exchange;
+            result.set_exchange_id(system_id);
+            result.set_cancel_ready(true);
+            return true;
+        }
+
         virtual bool do_td2proto_result(const CThostFtdcTradeField& trade, order_result_t& result) override final
         {
             PLOUTUS_LOGD("Receive trade result response, ExchangeID:{} TradeID:{} Direction:{} " 
@@ -607,31 +838,9 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 trade.ExchangeID, trade.TradeID, trade.Direction, trade.OrderSysID, trade.ExchangeInstID, 
                 trade.Price, trade.Volume, trade.TradeDate, trade.TradeTime, trade.OrderLocalID, trade.SequenceNo);
 
-            int64_t current = trade.Direction == THOST_FTDC_D_Buy ? trade.Volume : -trade.Volume;
-            result.set_volume(current);
-            result.set_price(trade.Price);
-            result.set_status(order_result_t::PARTIAL);
-            result.set_filled_volume(result.filled_volume() + current);
-            result.set_remain_volume(result.remain_volume() - current);
-
-            if(result.remain_volume() != 0)
-            {
-                return true;
-            }
-
-            result.set_done(true);
-            if (result.filled_volume() == 0)
-            {
-                result.set_status(order_result_t::CANCEL);
-            }
-            else if (result.cancel_volume() == 0)
-            {
-                result.set_status(order_result_t::FILLED);
-            }
-            else
-            {
-                result.set_status(order_result_t::PARTIAL);
-            }
+            const int64_t volume = trade.Direction == THOST_FTDC_D_Buy ? trade.Volume : -trade.Volume;
+            ctp::apply_fill_report(volume, trade.Price, result);
+            register_cancel_identifiers(result, trade.ExchangeID, trade.OrderSysID);
             return true;
         }
 
@@ -679,13 +888,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 }
                 else if ( order.OrderStatus == THOST_FTDC_OST_Canceled)
                 {
-                    signed sign = order.Direction == THOST_FTDC_D_Buy ? 1 : -1;
-                    result.set_status(order_result_t::CANCEL);
-                    result.set_cancel(order.VolumeTotal * sign);
-                    result.set_cancel_volume(order.VolumeTotal * sign);
-                    result.set_remain_volume(0);
-                    result.set_done(true);
-                    return true;
+                    const int64_t sign = order.Direction == THOST_FTDC_D_Buy ? 1 : -1;
+                    return ctp::apply_cancel_report(sign * order.VolumeTraded, result);
                 }
             }
             else if (order.OrderSubmitStatus == THOST_FTDC_OSS_InsertRejected)
@@ -699,72 +903,25 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             }
             else if (order.OrderSubmitStatus == THOST_FTDC_OSS_CancelRejected)
             {
-                return false;
+                result.set_status(order_result_t::CANCEL_REJECTED);
+                result.set_done(false);
+                return true;
             }
-            else if(order.OrderSubmitStatus == THOST_FTDC_OSS_Accepted)
+            else if (order.OrderSubmitStatus == THOST_FTDC_OSS_Accepted)
             {
-                signed sign = order.Direction == THOST_FTDC_D_Buy ? 1 : -1;
-                if (order.OrderStatus == THOST_FTDC_OST_Canceled)
+                if (order.OrderStatus == THOST_FTDC_OST_Canceled
+                    || order.OrderStatus == THOST_FTDC_OST_PartTradedNotQueueing
+                    || order.OrderStatus == THOST_FTDC_OST_NoTradeNotQueueing)
                 {
-                    if (order.VolumeTraded == 0)
-                    {
-                        result.set_status(order_result_t::CANCEL);
-                        result.set_cancel(order.VolumeTotal * sign);
-                        result.set_cancel_volume(order.VolumeTotal * sign);
-                        result.set_remain_volume(0);
-                        result.set_done(true);
-                        return true;
-                    }
-                    else
-                    {
-                        result.set_cancel(order.VolumeTotal * sign);
-                        result.set_cancel_volume(result.cancel_volume() + result.cancel());
-                        result.set_remain_volume(result.remain_volume() - result.cancel());
-                        if(result.remain_volume() == 0)
-                        {
-                            result.set_done(true);
-                            result.set_status(order_result_t::CANCEL);
-                        }
-                        return true;
-                    }
-                }
-                else if(order.OrderStatus == THOST_FTDC_OST_PartTradedNotQueueing)
-                {
-                    // P0：不在队列的部成。remain 不得写成成交量；撤余收口 done。
-                    // VolumeTotal 为未排队余量；柜台给 0 时回退 orig-traded。
-                    const int cancel_abs = (order.VolumeTotal != 0) ? order.VolumeTotal
-                        : (order.VolumeTotalOriginal - order.VolumeTraded);
-                    result.set_filled_volume(sign * order.VolumeTraded);
-                    result.set_cancel(sign * cancel_abs);
-                    result.set_cancel_volume(sign * cancel_abs);
-                    result.set_remain_volume(0);
-                    result.set_done(true);
-                    result.set_status(order.VolumeTraded > 0
-                        ? order_result_t::PARTIAL
-                        : order_result_t::CANCEL);
-                    return true;
-                }
-                else if(order.OrderStatus == THOST_FTDC_OST_NoTradeNotQueueing)
-                {
-                    result.set_status(order_result_t::CANCEL);
-                    result.set_cancel(order.VolumeTotal * sign);
-                    result.set_cancel_volume(order.VolumeTotal * sign);
-                    result.set_remain_volume(0);
-                    result.set_done(true);
-                    return true;
+                    const int64_t sign = order.Direction == THOST_FTDC_D_Buy ? 1 : -1;
+                    return ctp::apply_cancel_report(sign * order.VolumeTraded, result);
                 }
             }
 
-            if (result.exchange_id().length() == 0)
+            if (register_cancel_identifiers(result, order.ExchangeID, order.OrderSysID))
             {
-                if(strlen(order.OrderSysID) != 0)
-                {
-                    std::unique_lock<std::mutex> lock(mutex_);
-                    id_jys[result.local_id()] = std::string(order.ExchangeID);
-                    result.set_status(order_result_t::ACCEPT);
-                    result.set_exchange_id(order.OrderSysID);
-                    return true;
-                }
+                result.set_status(result.filled_volume() ? order_result_t::PARTIAL : order_result_t::ACCEPT);
+                return true;
             }
             return false;
         }
@@ -817,6 +974,15 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             pending_instr_.erase(id);
             pending_commiss_.erase(id);
             pending_customercapital_.erase(id);
+        }
+
+        static std::string format_order_ref(const uint64_t id)
+        {
+            std::ostringstream oss;
+            oss << std::setfill(' ')
+                << std::setw(sizeof(TThostFtdcOrderRefType) - 1)
+                << id;
+            return oss.str();
         }
 
         void put_pending_depth(int id, std::shared_ptr<query_depth_result> buf)
@@ -964,9 +1130,27 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         }
 };
 
-void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
+void td_exchange_t::reconcile_order(uint64_t td_id, const std::string& session, const std::string& contract,
+                                    const std::shared_ptr<receptor_i>& receptor)
 {
-    return impl_->send(req, recptor);
+    impl_->reconcile_order(td_id, session, contract, receptor);
+}
+
+void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
+{
+    if (req.type == msg_t::BAT_PLC_ORD)
+    {
+        const auto& batch = *static_cast<const batch_place_order_t*>(req.buf);
+        for (const auto& order : batch.order_list())
+        {
+            auto single = order;
+            msg_t request = { msg_t::PLC_ORD, &single };
+            impl_->send(request, receptor);
+        }
+        return;
+    }
+
+    impl_->send(req, receptor);
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password)

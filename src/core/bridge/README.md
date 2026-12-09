@@ -23,7 +23,7 @@ Python 封装：[`backtest.py`](../../python/scripts/backtest.py)（`RegressionF
   ├─ *.new（纯 tick）           → bridge_marketdata_t
   └─ *.market_update（tick+因子）→ regression_fast_t（路径 B 主实现）
 
-bridge 内嵌 Signal Server 替身（ss_t）或外部 Signal Server（regressionv3_t / 路径 A）
+bridge 使用内嵌回放源或外部 Signal Server（regressionv3_t / 路径 A）
     ↓ SUB_SYM / SUB_SIG（is_local=true）
 pricer::strategy::regression_t
     ↓ PLC_ORD / ABT_ORD
@@ -37,7 +37,7 @@ process_orders() → ORD_STS 回策略
 | 对比 | bridge | 实盘 / 单次回放 |
 |------|--------|-----------------|
 | TD | **`td_sim_i`**（`simulator.TdMarket` / `TdPats`） | 柜台 `td_exchange` 或 `TdRander` |
-| Signal Server | 录播替身 `ss_t` 或注入的 `sender_i` | `mkt.Ss(md)` 实时算因子 |
+| Signal Server | 内嵌回放源或注入的 `sender_i` | `mkt.Ss(md)` 实时算因子 |
 | 策略 | 同一套 `regression_t::new_strategy` | `prc.Strategy(name, day, ts, ss)` |
 
 ---
@@ -65,10 +65,10 @@ src/core/bridge/
 | 类 | 继承 / 形态 | 职责 |
 |----|-------------|------|
 | `bridge_t` | 抽象基类 | 持有 `td_sim_i` 与 `vector<shared_ptr<strategy::regression_t>>`；`get_total_pnl()`、`get_*_order()` 等汇总策略与 **TD** 统计 |
-| `bridge_marketdata_t` | `public bridge_t` | 内嵌 `ss_t`（`sender_i` + `md_monitor_t`）读 tick 文件；`add_strategy` + `run()` 支持**多策略**同录播 |
-| `regression_fast_t` | 独立类（非 `bridge_t`） | 内嵌 `ss_t` 读 `market_update`；`run(strategy_name)` 驱动单策略；`buf_` 缓存后可 **reset 重跑**（参数扫描） |
+| `bridge_marketdata_t` | `public bridge_t` | 内嵌 `tick_replay_feed_t` 读 tick 文件，支持多策略消费同一份录播 |
+| `regression_fast_t` | 独立类 | 内嵌 `market_update_replay_t` 读并缓存 `market_update`，可重复运行单策略以扫描参数 |
 | `regressionv3_t` | 独立类 | 构造时注入**外部** `sender_i`（真实 Signal Server）；`new_strategy` + 统计查询，**无**自带录播 `run()`（由 `MdReplayer` 等外部驱动） |
-| `bridge::regression_t` | 独立类 | 轻量包装：内置 shim `td_t`/`ss_t`；`feed(PUB_MKT/PUB_SIG/ORD_STS)`；`spit()` 取 shim 记录的 `place_order`；**仅 C++ 单测/demo** |
+| `bridge::regression_t` | 独立类 | `feed()` 注入行情、因子和订单回报，`take_serialized_order()` 取出并清空最近一笔下单请求 |
 
 ### 3.1 `regression_fast_t` vs `regressionv3_t`
 
@@ -79,13 +79,14 @@ src/core/bridge/
 | Python | `RegressionFast` | `Regression`（路径 A 常与 `run_factor_replay` 同用） |
 | C++ demo | `demo_market_update_backtest` | `demo_historical_tick_replay`（直接用 `regression_t`，非 v3 类） |
 
-各变体创建策略的固定模式（见 `bridge_market_data_t.cpp`、`regression_fast_t.cpp`、`regression_v3_t.cpp`）：
+各变体创建策略的固定模式（见 `bridge_marketdata_t.cpp`、`regression_fast_t.cpp`、`regression_v3_t.cpp`）：
 
 ```cpp
-core_t::new_strategy(strategy_name, tradingday,
-    trade_server_t::new_trade_server(td_, /*allow_close_today=*/true),
-    ss_);
-core_->start();
+auto strategy = ploutus::pricer::strategy::regression_t::new_strategy(
+    strategy_name, trading_day,
+    trade_server_t::new_trade_server(simulated_td, /*allow_close_today=*/true),
+    replay_feed);
+strategy->start();
 ```
 
 `trade_server_t` 同时实现 `sender_i` / `receptor_i`，将策略 `order_handler_t` 与仿真 TD 衔接（详见 [`trade/trade_server_t.*`](../trade/trade_server_t.h)）。
@@ -101,7 +102,7 @@ core_->start();
 ```mermaid
 sequenceDiagram
     participant File as market_update 文件
-    participant SS as ss_t（Signal Server 替身）
+    participant SS as market_update_replay_t
     participant Strat as strategy::regression_t
     participant Ts as Trade Server（trade_server_t）
     participant Td as td_sim_i
@@ -125,13 +126,13 @@ sequenceDiagram
 
 要点：
 
-- **本地订阅语义**与 [signal/README.md](../signal/README.md) 一致：`PUB_MKT` / `PUB_SIG` 常为 **空 buf 脉冲**，策略从 `ss_t` 内嵌 map 读快照。
+- **本地订阅语义**与 [signal/README.md](../signal/README.md) 一致：`PUB_MKT` / `PUB_SIG` 常为空载荷通知，策略从回放源维护的快照读取数据。
 - 每个 tick 末尾调用 **`td_->process_orders()`**，仿真 TD 按最新盘口撮合挂单。
-- `regression_fast_t::run` 首次读文件填满 `buf_`；再次 `run` 时 `reset()` TD/策略后**重放缓存**，避免重复 IO。
+- `regression_fast_t::run` 首次读取文件时填充 `cached_updates_`。再次运行时重置仿真柜台和策略，再从缓存回放。
 
 ### 4.2 `bridge_marketdata_t`
 
-- `ss_t` 继承 `md_monitor_t`，按合约维护 receptor 列表。
+- `tick_replay_feed_t` 继承 `md_monitor_t`，按合约维护 receptor 列表。
 - 读入 tick 后，对订阅该合约的策略 receptor 广播 `PUB_MKT`，再 `process_orders()`。
 - 适合**无预计算因子**、仅验证行情驱动逻辑或多策略并行。
 
@@ -139,11 +140,11 @@ sequenceDiagram
 
 | `feed` 类型 | 行为 |
 |-------------|------|
-| `PUB_MKT` | 反序列化 `market_data_t` → `core_->recv` |
-| `PUB_SIG` | 更新 `ss_t` 信号 map（含 `more` 链）→ `core_->recv(PUB_SIG, nullptr)` |
-| `ORD_STS` | 反序列化 `order_result_t` → `core_->recv` |
+| `PUB_MKT` | 反序列化 `market_data_t`，更新行情快照并通知策略 |
+| `PUB_SIG` | 更新 `injected_market_feed_t` 的信号快照（含 `more` 链），再通知策略 |
+| `ORD_STS` | 反序列化 `order_result_t` 并交给策略处理 |
 
-内嵌 `td_t` 在收到 `PLC_ORD` 时回 `ORD_STS NEW`（字段来自 `place_order`），并序列化订单到 `spit()` 缓冲区。`IOC` 单在同次 `send` 内继续发 `ACCEPT`→`FILLED`；`GFD` 单入队，在随后 `feed(PUB_MKT)` 驱动策略后调用 `process_pending()` 撮合（对齐 `td_market_t` 的 tick 末 `process_orders` 时序）。`feed(ORD_STS)` 仍可手动注入回报。
+内嵌 `simulated_order_gateway_t` 收到 `PLC_ORD` 时发 `ORD_STS/NEW` 并缓存序列化订单。`IOC` 单在同次调用中发 `ACCEPT` 和 `FILLED`，`GFD` 单在行情驱动策略后通过 `fill_pending_orders()` 撮合。调用方通过 `take_serialized_order()` 取出最近一笔订单，旧接口 `spit()` 仍可使用。
 
 ---
 
@@ -154,7 +155,7 @@ sequenceDiagram
 | 策略 | [`pricer/strategy/regression_t`](../pricer/strategy/) | 被 `new_strategy` 实例化；逻辑与实盘相同 |
 | 交易 | [`trade/trade_server_t`](../trade/trade_server_t.h) | `new_trade_server(td_sim, true)` 注册策略、转发下单/回报 |
 | 仿真 | [`exchange/td_sim_i`](../exchange/td_sim_i.h) | 接收 `PUB_MKT`、撮合、`process_orders()`；统计拒单/成交 |
-| 信号 | [`signal/signal_server_t`](../signal/) | 实盘 Signal Server；`regressionv3_t` 注入真实 Signal Server，fast/marketdata 用 `ss_t` 替身 |
+| 信号 | [`signal/signal_server_t`](../signal/) | `regressionv3_t` 注入真实 Signal Server，其他回测路径从内嵌回放源取数据 |
 
 **Python 绑定**（[`src/python/backtest.cpp`](../../python/backtest.cpp) → [`backtest.py`](../../python/scripts/backtest.py)）：
 
@@ -175,7 +176,7 @@ sequenceDiagram
 
 ```
 bridge/bridge_t.cpp
-bridge/bridge_market_data_t.cpp
+bridge/bridge_marketdata_t.cpp
 bridge/regression_t.cpp
 bridge/regression_v3_t.cpp
 bridge/regression_fast_t.cpp
@@ -254,7 +255,7 @@ using ploutus::protobuf::msg_t;
 regression_t bridge("regression.smoke");
 bridge.feed(msg_t::PUB_SIG, serialized_signal);
 bridge.feed(msg_t::PUB_MKT, serialized_md);
-// bridge.spit() 可能含 place_order 序列化结果
+// bridge.take_serialized_order() 取出最近一笔 place_order 序列化结果。
 double pnl = bridge.get_pnl();
 ```
 

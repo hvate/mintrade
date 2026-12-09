@@ -437,7 +437,7 @@ void losswin_handler_t::handle_market()
     std::set<uint64_t> places{};
     to_places_.swap(places);
 
-    for (auto& local_id : places)
+    for (auto local_id : places)
     {
         auto it = records_.by_lid().find(local_id);
         if (it == records_.by_lid().end())
@@ -446,17 +446,10 @@ void losswin_handler_t::handle_market()
             continue;
         }
         
-        auto& record = *it;
-
-        uint64_t new_lid;
-        if (record.is_market)
-        {
-            new_lid = place_market_order(timestamp, record.volume, record.profit_px, record.loss_px);
-        }
-        else
-        {
-            new_lid = place_limit_order(timestamp, record.volume, record.target_px, record.profit_px, record.loss_px);
-        }
+        auto record = *it;
+        uint64_t new_lid = record.is_market 
+            ? place_market_order(timestamp, record.volume, record.profit_px, record.loss_px) 
+            : place_limit_order(timestamp, record.volume, record.target_px, record.profit_px, record.loss_px);
 
         // 将新订单的 lid 关联到原 record（这样原 record 的 related_ids 包含新订单）
          records_.by_lid().modify(it, [new_lid](record_t& r) {
@@ -624,18 +617,15 @@ bool losswin_handler_t::handle_base_order(const order_result_t& result, order_re
     local_result = result;
     local_result.set_local_id(last_record.lid);
     auto volume = result.filled_volume() - last_result.filled_volume();
+    records_.by_rid().modify(last_it, [&local_result](record_t& r) { r.result = local_result; });
 
     bool ret = false;
-    if (volume)
+    if (volume && !last_record.is_stopped)
     {
-        if (last_record.is_stopped == false)
-        {
-            place_profit(last_record, -volume);
-        }
+        place_profit(last_record, -volume);
         ret = true;
     }
 
-    records_.by_rid().modify(last_it, [&local_result](record_t& r) { r.result = local_result; });
     return ret;
 }
 
@@ -919,34 +909,38 @@ bool losswin_handler_t::handle_result(const order_result_t& result, order_result
 
 void losswin_handler_t::recv(const msg_t& msg)
 {
-    if (msg.type == msg_t::ACK_MKT)
+    switch (msg.type)
     {
-        market_data_ = static_cast<ploutus::types::market_data_t*>(msg.buf);
-        PLOUTUS_LOGI("{} ACK_MKT {}", tag_, market_data_->contract);
-        order_handler_->recv(msg);
-        return;
-    }
-    else if (msg.type == msg_t::PUB_MKT)
-    {
-        order_handler_->recv(msg);
-        std::unique_lock<std::recursive_mutex> lock(mutex_);
-        handle_market();
-        return;
-    } 
-    else if (msg.type == msg_t::ORD_STS)
-    {
-        order_result_t local_result;
-        if (handle_result(*static_cast<const order_result_t*>(msg.buf), local_result))
+        case msg_t::PUB_MKT:
         {
-            msg_t local_message = { msg_t::ORD_STS, &local_result };
-            chain_recv(local_message);
+            order_handler_->recv(msg);
+            std::unique_lock<std::recursive_mutex> lock(mutex_);
+            handle_market();
+        } 
+        break;
+
+        case msg_t::ACK_MKT:
+        {
+            market_data_ = static_cast<ploutus::types::market_data_t*>(msg.buf);
+            PLOUTUS_LOGI("{} ACK_MKT {}", tag_, market_data_->contract);
+            order_handler_->recv(msg);
         }
-        return;
-    }
-    else
-    {
-        PLOUTUS_LOGD("msg.type {}", msg.type);
-        return;
+        break;
+
+        case msg_t::ORD_STS:
+        {
+            order_result_t local_result;
+            if (handle_result(*static_cast<const order_result_t*>(msg.buf), local_result))
+            {
+                msg_t local_message = { msg_t::ORD_STS, &local_result };
+                chain_recv(local_message);
+            }
+        }
+        break;
+
+        default:
+            PLOUTUS_LOGD("msg.type {}", msg.type);
+            break;
     }
 }
 

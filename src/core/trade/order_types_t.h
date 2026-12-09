@@ -55,27 +55,41 @@ namespace ploutus
         int64_t covering_yesterday = 0; // 买入平昨空在途
         int64_t selling = 0;            // 卖出平今多在途
         int64_t covering = 0;           // 买入平今空在途
-        double  margin_price = 0;       // 保证金估算单价
+        double  long_margin = 0;        // 多头持仓保证金金额
+        double  short_margin = 0;       // 空头持仓保证金金额
+        bool    long_margin_known = true;
+        bool    short_margin_known = true;
+        double  buying_value = 0;       // 多头在途开仓委托估值
+        double  shorting_value = 0;     // 空头在途开仓委托估值
         double  margin_cost = 0;        // 本合约保证金占用
         bool    already_open = false;   // 本合约是否开仓
     };
 
+    /* best_buy  是否存在剩余量 > 0 的未成交买单
+     * best_sell 这些买单中的最高买价
+     * has_buy   是否存在剩余量 < 0 的未成交卖单
+     * has_sell  这些卖单中的最低卖价
+     */
     struct self_trade_view_t
     {
-        double best_buy = 0.0;
+        double best_buy  = 0.0;
         double best_sell = 0.0;
-        bool   has_buy = false;
-        bool   has_sell = false;
+        bool   has_buy   = false;
+        bool   has_sell  = false;
     };
 
+    /* margin_budget     全局总保证金预算
+     * total_margin_cost 所有合约当前保证金占用之和
+     * margin_rate       本合约保证金率
+     * multiplier        合约乘数，用于把价格×手数换算成金额
+     */
     struct ledger_view_t
     {
         position_snapshot_t pos;
-        // 本系统允许使用的总保证金预算；准入时与预计占用保证金比较。
         double margin_budget = 0;
         double total_margin_cost = 0;
         self_trade_view_t self_trade;
-        double margin_rate = 0;
+        double margin_rate = -1;
         double multiplier = 1;
         int    max_size = 0;
         int    max_net_size = 0;
@@ -97,13 +111,8 @@ namespace ploutus
         place_order_t::direction_t direction = place_order_t::OPEN;
     };
 
-    struct margin_estimate_t
-    {
-        double total_cost = 0;
-        bool   hedged = false;
-    };
-
-    margin_estimate_t estimate_margin(const ledger_view_t& view, const place_order_t& order);
+    double contract_margin_cost(const position_snapshot_t& position, double rate, double multiplier);
+    double estimate_margin(const ledger_view_t& view, const place_order_t& order);
 
     } // namespace trade
 } // namespace ploutus

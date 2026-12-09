@@ -668,7 +668,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       {
           strcpy(to.m_Account, account_.c_str());
           auto side = do_proto2td_direction(from, 1, 2);
-          auto direct = do_proto2td_offsetflag(from, 0, 2, 2, 4);
+          auto direct = do_proto2td_offsetflag(from, 0, 2, 2, 2);
           // BUY 1 SELL 2
           // OPEN 0 CLOSE 2 CLOSE_TODAY 2
           // m_side: BUY_OPEN 1 BUY_CLOSE 3 SELL_OPEN 4 SELL_CLOSE 2
@@ -786,6 +786,10 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
       virtual bool do_td2proto_result(const EES_OrderMarketRejectField& order, order_result_t& result) override final
       {
+          const auto unfilled = result.remain_volume();
+          result.set_cancel(unfilled);
+          result.set_cancel_volume(result.cancel_volume() + unfilled);
+          result.set_remain_volume(0);
           result.set_status(order_result_t::REJECT);
           result.set_done(true);
           return true;

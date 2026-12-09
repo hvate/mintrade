@@ -8,7 +8,8 @@
 #include "order_types_t.h"
 
 #include <algorithm>
-#include <cstdlib>
+#include <cmath>
+#include <limits>
 
 namespace ploutus
 {
@@ -47,22 +48,55 @@ namespace ploutus
     }
 
 
-    margin_estimate_t estimate_margin(const ledger_view_t& view, const place_order_t& order)
+    double contract_margin_cost(const position_snapshot_t& position, double rate, double multiplier)
     {
-        const position_snapshot_t& pos = view.pos;
-        const int64_t volume = order.volume();
-        const int64_t buy = pos.bought_yesterday + pos.bought + pos.buying;
-        const int64_t short_side = std::abs(pos.shorten_yesterday + pos.shorten + pos.shorting);
-        const int64_t projected_buy = buy + std::max<int64_t>(volume, 0);
-        const int64_t projected_short = short_side + std::max<int64_t>(-volume, 0);
-        const int64_t projected_exposure = std::max(projected_buy, projected_short);
-        const double  projected_cost = view.margin_rate * static_cast<double>(projected_exposure) * order.price() * view.multiplier;
-        const double  other_cost = std::max(0.0, view.total_margin_cost - pos.margin_cost);
+        if (position.bought_yesterday == 0 && position.bought == 0 && position.buying == 0
+            && position.shorten_yesterday == 0 && position.shorten == 0 && position.shorting == 0)
+        {
+            return 0.0;
+        }
 
-        margin_estimate_t result;
-        result.total_cost = other_cost + projected_cost;
-        result.hedged = (volume < 0 && buy >= projected_short) || (volume > 0 && projected_buy <= short_side);
-        return result;
+        if (!position.long_margin_known || !position.short_margin_known
+            || !std::isfinite(position.long_margin) || !std::isfinite(position.short_margin))
+        {
+            return std::numeric_limits<double>::infinity();
+        }
+
+        if (position.buying == 0 && position.shorting == 0)
+        {
+            return std::max(position.long_margin, position.short_margin);
+        }
+
+        if (!std::isfinite(rate) || rate < 0.0 || !std::isfinite(multiplier) || multiplier <= 0.0)
+        {
+            return std::numeric_limits<double>::infinity();
+        }
+
+        return std::max(position.long_margin + position.buying_value * rate * multiplier,
+                        position.short_margin + position.shorting_value * rate * multiplier);
+    }
+
+    double estimate_margin(const ledger_view_t& view, const place_order_t& order)
+    {
+        auto projected = view.pos;
+        const auto volume = order.volume();
+        if (volume > 0)
+        {
+            projected.buying += volume;
+            projected.buying_value += order.price() * static_cast<double>(volume);
+        }
+        else
+        {
+            projected.shorting += volume;
+            projected.shorting_value -= order.price() * static_cast<double>(volume);
+        }
+
+        if (!std::isfinite(view.total_margin_cost))
+        {
+            return view.total_margin_cost;
+        }
+        return view.total_margin_cost - view.pos.margin_cost
+            + contract_margin_cost(projected, view.margin_rate, view.multiplier);
     }
     } // namespace trade
 } // namespace ploutus

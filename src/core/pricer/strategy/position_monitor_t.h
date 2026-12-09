@@ -26,19 +26,19 @@ namespace ploutus
                 public:
                     struct position_t
                     {
-                        double realized_pnl = 0.0;           // 已实现盈亏（成交累计）
-                        double unrealized_pnl = 0.0;         // 未实现盈亏（mid 标记）
-                        double theo_r_pnl = 0.0;             // 理论已实现（按 target_px）
-                        double theo_u_pnl = 0.0;             // 理论未实现
-                        int64_t current_position = 0;        // 实际持仓（手）；成交后更新
-                        int64_t theo_position = 0;           // 理论持仓；place_order 前预扣
-                        double theo_price = NAN;             // 理论均价
-                        double avg_filled_price = NAN;       // 实际成交均价
-                        double avg_target_price = NAN;       // 目标均价（滑点对比）
-                        uint64_t total_volume = 0L;          // 累计成交手数
-                        double total_commission = 0.0;       // 实际手续费累计
-                        double total_theo_commission =0.0;   // 理论手续费累计
-                        double avg_slippage = 0.0;           // 平均滑点（tick）；每笔成交更新
+                        double   realized_pnl = 0.0;           // 已实现盈亏（成交累计）
+                        double   unrealized_pnl = 0.0;         // 未实现盈亏（mid 标记）
+                        double   theo_r_pnl = 0.0;             // 理论已实现（按 target_px）
+                        double   theo_u_pnl = 0.0;             // 理论未实现
+                        int64_t  current_position = 0;         // 实际持仓（手）；成交后更新
+                        int64_t  theo_position = 0;            // 理论持仓；place_order 前预扣
+                        double   theo_price = NAN;             // 理论均价
+                        double   avg_filled_price = NAN;       // 实际成交均价
+                        double   avg_target_price = NAN;       // 目标均价（滑点对比）
+                        uint64_t total_volume = 0L;            // 累计成交手数
+                        double   total_commission = 0.0;       // 实际手续费累计
+                        double   total_theo_commission =0.0;   // 理论手续费累计
+                        double   avg_slippage = 0.0;           // 平均滑点（tick）；每笔成交更新
 
                         /** 已实现 + 未实现 − 实际手续费。 */
                         double get_total_pnl() const

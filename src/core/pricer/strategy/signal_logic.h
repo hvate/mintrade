@@ -44,21 +44,21 @@ namespace ploutus
             * 否则 local_time 超过 last 350ms 视为新完成快照。
             * @return 是否更新了 cmpl
             */
-            inline bool update_cmpl_signal(uint64_t exch_time, uint64_t local_time, signal_stat_t& last, signal_stat_t& cmpl, bool use_exch_time, std::string& tag)
+            inline bool update_cmpl_signal(uint64_t exch_time, uint64_t local_time, signal_stat_t& curr, signal_stat_t& cmpl, bool use_exch_time, std::string& tag)
             {
                 if (use_exch_time)
                 {
-                    if (exch_time > last.lastupdate)
+                    if (exch_time > cmpl.lastupdate)
                     {
-                        copy_signal(last, cmpl, tag);
+                        copy_signal(curr, cmpl, tag);
                         return true;
                     }
                 }
                 else
                 {
-                    if (local_time > last.local_time + 350000000)
+                    if (local_time > cmpl.local_time + 350000000)
                     {
-                        copy_signal(last, cmpl, tag);
+                        cmpl = curr;
                         return true;
                     }
                 }

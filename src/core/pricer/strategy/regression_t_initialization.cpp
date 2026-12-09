@@ -386,7 +386,7 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
 
     stat_.resume_time = 0L;
     stat_.freeze_seconds = strategy_parser_t::get_uint64_param(strategy_name, "freeze_seconds");
-    PLOUTUS_LOGI("{} resume time, {} freeze seconds {}", LOG_, stat_.resume_time, stat_.freeze_seconds);
+    PLOUTUS_LOGI("{} resume time {}, freeze seconds {}", LOG_, stat_.resume_time, stat_.freeze_seconds);
     
     if (stat_.use_signal)
     {
@@ -420,10 +420,9 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
     {
         stat_.exec_mode = regression_stat_t::GFD_LIMIT;
     }
-    else
+    else 
     {
         PLOUTUS_LOGE("{} UNKNOWN exec mode {}", LOG_, exec_mode);
     }
-
     show_status();
 }

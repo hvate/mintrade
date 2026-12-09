@@ -172,7 +172,7 @@ sequenceDiagram
     participant Td as td_exchange_imp_t
     participant CTP as 厂商 Td API
 
-    Ts->>Td: send(PLC_ORD, Ts as receptor)
+    Ts->>Td: send(PLC_ORD, per-order receptor)
     Td->>Ts: recv(ORD_STS NEW)
     Td->>CTP: ReqOrderInsert
     CTP-->>Td: OnRspOrderInsert / OnRtnOrder / OnRtnTrade
@@ -240,7 +240,7 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 
 1. `do_proto2td_order` 生成柜台 OrderRef  
 2. `do_add_order_and_result` 写入 `ord2result_` / `ord2receptor_` / `id2ord_`  
-3. 同步 `receptor->recv(ORD_STS NEW)`（供 Ts `pending_stack_` 映射）  
+3. 通过逐单接收者发送 `ORD_STS/NEW`。接收者已携带系统订单号，Ts 用回报中的 Td 单号建立双向映射。
 4. `ReqOrderInsert`
 
 **`BAT_PLC_ORD`**：同样登记并推 NEW；`ReqOrderInsert` 在模板中注释掉，改为 `do_batch_place_order_action`——**默认空实现**。`msg_t.h` 写明仅 WIND；本仓库无 WIND 适配器。

@@ -22,6 +22,7 @@
 #include <mutex>
 #include <vector>
 #include <memory>
+#include <optional>
 #include <string>
 #include <cstdint>
 #include <cstdlib>
@@ -89,20 +90,27 @@ namespace ploutus
                 const place_order_t& order, const order_result_t& initial_result,
                 const uint64_t owner = 0);
 
-            /* NEW 只做映射，不进账本；其它状态按累计成交/撤单差额原子清算 */
+            /* 校验累计量并返回给策略的订单状态。本次成交、撤单量以账本实际增量为准。 */
+            std::optional<order_result_t> apply_report(uint64_t strategy_id, const order_result_t& incoming);
+
+            /* 保留只关心是否成功应用的账本接口。 */
             bool apply(const uint64_t strategy_id, const order_result_t& incoming);
 
             void on_position(const query_position_t& position);
 
             void on_capital(const query_customercapital_t& capital);
 
-            void map_id(const uint64_t td_id, const uint64_t strategy_id);
+            void bind_order_ids(const uint64_t td_id, const uint64_t strategy_id);
 
-            uint64_t translate(const uint64_t td_id) const;
+            bool try_bind_order_ids(uint64_t td_id, uint64_t strategy_id);
 
-            bool rget(const uint64_t strategy_id, uint64_t& td_id) const;
+            uint64_t find_strategy_order_id(const uint64_t td_id) const;
 
-            void clean(const uint64_t td_id);
+            bool find_td_order_id(const uint64_t strategy_id, uint64_t& td_id) const;
+
+            void remove_completed_order(const uint64_t td_id);
+
+            void remove_completed_strategy_order(uint64_t strategy_id);
 
             order_result_t result_for(const uint64_t strategy_id) const;
 
@@ -110,66 +118,59 @@ namespace ploutus
 
             bool has_tracked_order(const uint64_t strategy_id) const;
 
+            // 兼容使用旧账本方法名的 C++ 调用方。
+            void map_id(uint64_t td_id, uint64_t strategy_id);
+            uint64_t translate(uint64_t td_id) const;
+            bool rget(uint64_t strategy_id, uint64_t& td_id) const;
+            void clean(uint64_t td_id);
+
         private:
-            struct owner_t
+            struct order_owner_t
             {
                 uint64_t id = 0;
                 std::weak_ptr<receptor_i> receptor;
             };
 
-            struct position_t
-            {
-                int64_t bought_yesterday = 0;
-                int64_t shorten_yesterday = 0;
-                int64_t bought = 0;
-                int64_t shorten = 0;
-                int64_t buying = 0;
-                int64_t shorting = 0;
-                int64_t selling_yesterday = 0;
-                int64_t covering_yesterday = 0;
-                int64_t selling = 0;
-                int64_t covering = 0;
-                double  margin_price = 0;
-                double  margin_cost = 0;
-                bool    already_open = false;
-            };
+            using position_t = position_snapshot_t;
 
-            struct config_t
+            struct risk_limits_t
             {
                 // 本系统允许使用的总保证金预算，不是柜台 Available，也不是当前闲置资金。
                 double margin_budget = 0;
                 int default_max_size = 0;
                 int default_max_net_size = 0;
-                std::map<std::string, int>    contract2max_size;
-                std::map<std::string, int>    contract2max_net_size;
-                std::map<std::string, double> contract2margin;
-                std::map<std::string, int>    contract2close_order;
-                std::map<std::string, double> contract2max_price;
-                std::map<std::string, double> contract2min_price;
+                std::map<std::string, int>    max_position_by_contract;
+                std::map<std::string, int>    max_net_position_by_contract;
+                std::map<std::string, double> margin_rate_by_contract;
+                std::map<std::string, int>    close_order_policy_by_contract;
+                std::map<std::string, double> max_price_by_contract;
+                std::map<std::string, double> min_price_by_contract;
             };
 
             self_trade_view_t build_self_trade_view(const std::string& contract) const;
 
-            static position_snapshot_t snapshot(const position_t& position);
-
             double total_margin_cost() const;
+
+            void erase_order_by_strategy_id(uint64_t strategy_id);
+
+            double margin_rate(const std::string& contract) const;
 
             double calc_margin_cost(const std::string& contract, const position_t& position) const;
 
-            static void add_processing(position_t& position, const place_order_t::direction_t direction, const int64_t volume, const bool undo);
+            static void reserve_order_volume(position_t& position, place_order_t::direction_t direction, int64_t volume);
 
         private:
             mutable std::mutex mutex_;
-            config_t config_;
+            risk_limits_t risk_limits_;
             uint64_t next_owner_id_   = 1;
             bool allow_close_today_   = true;
             bool capital_from_conf_   = false;
             bool positions_from_conf_ = false;
-            std::map<uint64_t, uint64_t> idmap_;
-            std::map<uint64_t, uint64_t> ridmap_;
+            std::map<uint64_t, uint64_t> strategy_order_ids_by_td_id_;
+            std::map<uint64_t, uint64_t> td_order_ids_by_strategy_id_;
             std::map<std::string, position_t> positions_;
-            std::map<const receptor_i*, owner_t> owners_;
-            std::map<uint64_t, inflight_order_t> inflight_;
+            std::map<const receptor_i*, order_owner_t> order_owners_;
+            std::map<uint64_t, inflight_order_t> inflight_orders_;
             std::map<uint64_t, std::map<std::string, strategy_position_state_t>> strategy_positions_;
     };
 

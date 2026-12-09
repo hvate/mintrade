@@ -7,10 +7,10 @@
 #include "strategy_parser_t.h"
 #include "ploutus/log/logger_t.h"
 
-#include <algorithm>
-#include <iterator>
-#include <stdexcept>
 #include <vector>
+#include <iterator>
+#include <algorithm>
+#include <stdexcept>
 
 using ploutus::conf::conf_t;
 using namespace ploutus::utils;
