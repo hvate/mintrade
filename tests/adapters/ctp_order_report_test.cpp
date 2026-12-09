@@ -104,3 +104,28 @@ TEST_CASE("CTP trade reconciliation checks the exchange order identity", "[adapt
     std::strcpy(trade.ExchangeID, "DCE");
     REQUIRE_FALSE(ctp::belongs_to_exchange_order(order, trade));
 }
+
+TEST_CASE("CTP order report must come from the session that placed the order", "[adapter][ctp][session]")
+{
+    const std::string session = "20261209/3/123456";
+
+    REQUIRE(ctp::order_session_matches(session, 3, 123456));
+    // 同一 OrderRef 来自其他终端或重连前的旧会话
+    REQUIRE_FALSE(ctp::order_session_matches(session, 3, 654321));
+    REQUIRE_FALSE(ctp::order_session_matches(session, 4, 123456));
+    // 后缀相同但数字不同，不能误判
+    REQUIRE_FALSE(ctp::order_session_matches(session, 3, 23456));
+    // 未登记会话的订单无从核对
+    REQUIRE(ctp::order_session_matches("", 3, 654321));
+}
+
+TEST_CASE("CTP trade report must match the order's exchange order id", "[adapter][ctp][session]")
+{
+    REQUIRE(ctp::trade_matches_order("      1001", "SHFE", "      1001", "SHFE"));
+    REQUIRE(ctp::trade_matches_order("      1001", "SHFE", "      1001", ""));
+    // 其他会话撞上 OrderRef 的成交
+    REQUIRE_FALSE(ctp::trade_matches_order("      2002", "SHFE", "      1001", "SHFE"));
+    REQUIRE_FALSE(ctp::trade_matches_order("      1001", "DCE", "      1001", "SHFE"));
+    // 交易所订单号尚未登记时无法确认归属
+    REQUIRE_FALSE(ctp::trade_matches_order("      1001", "SHFE", "", ""));
+}

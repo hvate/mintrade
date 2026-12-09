@@ -539,6 +539,32 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             report.set_cancel_ready(false);
         }
 
+        // 私有流断点续传：断线期间的委托 / 成交回报在重连后补发。
+        // 续传会带来其他会话的历史回报，由下面两项归属核对挡掉。
+        int private_topic_resume() const override
+        {
+            return THOST_TERT_RESUME;
+        }
+
+        bool do_order_report_matches(const CThostFtdcOrderField& order, const order_result_t& tracked) override
+        {
+            return ctp::order_session_matches(tracked.broker_session(), order.FrontID, order.SessionID);
+        }
+
+        bool do_trade_report_matches(const CThostFtdcTradeField& trade, const order_result_t& tracked) override
+        {
+            std::string known_exchange;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                const auto it = id_jys.find(tracked.local_id());
+                if (it != id_jys.end())
+                {
+                    known_exchange = it->second;
+                }
+            }
+            return ctp::trade_matches_order(trade.OrderSysID, trade.ExchangeID, tracked.exchange_id(), known_exchange);
+        }
+
         bool on_recovery_order(int id, const CThostFtdcOrderField* row, const CThostFtdcRspInfoField* error, bool last)
         {
             std::unique_lock<std::mutex> lock(mutex_);

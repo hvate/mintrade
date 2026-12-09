@@ -188,6 +188,16 @@ namespace ploutus
                             return;
                         }
 
+                        // 恢复查询（expected 非空）已按原会话匹配；实时回报需核对归属，
+                        // 不属于该订单的委托回报按外部委托处理，成交回报直接忽略。
+                        if (result && !expected && !report_matches_order(rep, *result))
+                        {
+                            PLOUTUS_LOGW("[report] ignore report not belonging to tracked order local_id:{} type:{}",
+                                adapter_order_id, static_cast<int>(rep.type));
+                            receptor.reset();
+                            result.reset();
+                        }
+
                         if (result)
                         {
                             PLOUTUS_LOGD("handle internal report local_id:{}", adapter_order_id);
@@ -435,7 +445,7 @@ namespace ploutus
                         PLOUTUS_LOGI("Connect to TD server: {}", ip_.c_str());
                         phost_->RegisterFront(const_cast<char*>(&ip_[0]));
                         phost_->SubscribePublicTopic(static_cast<tert_t>(resume_));
-                        phost_->SubscribePrivateTopic(static_cast<tert_t>(resume_));
+                        phost_->SubscribePrivateTopic(static_cast<tert_t>(private_topic_resume()));
                         phost_->Init();
 
                         std::unique_lock<std::mutex> lock(mutex_);
@@ -828,6 +838,25 @@ namespace ploutus
                         return {};
                     }
 
+                    // 回报归属核对：按柜台编号找到的在途订单，还需确认回报确实属于它
+                    // （柜台编号可能只在会话内唯一）。默认不核对。
+                    virtual bool do_order_report_matches(const td_order_field_t&, const order_result_t&)
+                    {
+                        return true;
+                    }
+
+                    virtual bool do_trade_report_matches(const td_trade_field_t&, const order_result_t&)
+                    {
+                        return true;
+                    }
+
+                    // 私有流（委托 / 成交回报）的续传方式，默认与公有流一致。
+                    // 柜台可覆盖为断点续传，使断线期间的回报在重连后补发。
+                    virtual int private_topic_resume() const
+                    {
+                        return resume_;
+                    }
+
                     virtual std::string do_get_td_order_id(const td_order_field_t& order) = 0;
                     virtual std::string do_get_exch_order_id(const td_order_field_t& order) = 0;
                     virtual std::string do_get_td_place_id(const td_input_order_field_t& order) = 0;
@@ -873,6 +902,20 @@ namespace ploutus
                     std::string do_get_exch_id(const report_t& rep)
                     {
                         return do_get_exch_order_id(rep.data.order);
+                    }
+
+                    bool report_matches_order(const report_t& rep, const order_result_t& tracked)
+                    {
+                        switch (rep.type)
+                        {
+                            case report_t::ORDER:
+                                return do_order_report_matches(rep.data.order, tracked);
+                            case report_t::TRADE:
+                                return do_trade_report_matches(rep.data.traded, tracked);
+                            default:
+                                // 报单 / 撤单应答只发给发起会话
+                                return true;
+                        }
                     }
 
                     std::string get_report_order_id(const report_t& rep)
