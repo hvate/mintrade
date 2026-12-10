@@ -69,7 +69,7 @@ void callback_market_t::subscribe(const std::string& contract, int data_type)
     auto market = market_.lock();
     if (!market)
     {
-        PLOUTUS_LOGD("[callback_market_t] Null market");
+        PLOUTUS_LOGD("[callback_market] Null market");
         return;
     }
 
@@ -85,7 +85,7 @@ void callback_market_t::unsubscribe()
     auto market = market_.lock();
     if (!market)
     {
-        PLOUTUS_LOGD("[callback_market_t] Null market");
+        PLOUTUS_LOGD("[callback_market] Null market");
         return;
     }
     unsubscription_t unsubscription; 

@@ -50,11 +50,11 @@ class bridge_marketdata_t::tick_replay_feed_t : public ploutus::i::sender_i, pub
             if (msg.type == msg_t::SUB_SYM)
             {
                 auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);
-                PLOUTUS_LOGD("sub sym {}", sub_mkt.name());
+                PLOUTUS_LOGD("[bridge_marketdata] sub sym {}", sub_mkt.name());
 
                 if (!sub_mkt.is_local())
                 {
-                    PLOUTUS_LOGW("[bridge_marketdata_t] reject non-local symbol subscription {}", sub_mkt.name());
+                    PLOUTUS_LOGW("[bridge_marketdata] reject non-local symbol subscription {}", sub_mkt.name());
                     market_data_t md;
                     md.contract = sub_mkt.name();
                     md.is_accept = false;
@@ -65,7 +65,7 @@ class bridge_marketdata_t::tick_replay_feed_t : public ploutus::i::sender_i, pub
 
                 if (!symbol_parser_t::has_contract(sub_mkt.name()))
                 {
-                    PLOUTUS_LOGW("[bridge_marketdata_t] reject invalid symbol subscription {}", sub_mkt.name());
+                    PLOUTUS_LOGW("[bridge_marketdata] reject invalid symbol subscription {}", sub_mkt.name());
                     market_data_t md;
                     md.contract = sub_mkt.name();
                     md.is_accept = false;
@@ -86,7 +86,7 @@ class bridge_marketdata_t::tick_replay_feed_t : public ploutus::i::sender_i, pub
             }
             else if (msg.type == msg_t::UNS_SYM)
             {
-                PLOUTUS_LOGI("[bridge_marketdata_t] unsubscribe symbol");
+                PLOUTUS_LOGI("[bridge_marketdata] unsubscribe symbol");
                 std::set<std::string> unused_contracts;
                 unregister_receptor(receptor, unused_contracts);
 
@@ -100,7 +100,7 @@ class bridge_marketdata_t::tick_replay_feed_t : public ploutus::i::sender_i, pub
             }
             else
             {
-                PLOUTUS_LOGD("msg type {}", msg.type);
+                PLOUTUS_LOGD("[bridge_marketdata] msg type {}", msg.type);
                 return;
             }
         }
@@ -110,7 +110,7 @@ class bridge_marketdata_t::tick_replay_feed_t : public ploutus::i::sender_i, pub
             for (auto const& it : market_data_by_contract_)
             {
                 auto receptors = find_receptors(it.first);
-                PLOUTUS_LOGD("[bridge_marketdata_t] contract {} strat {}", it.first, receptors.size());
+                PLOUTUS_LOGD("[bridge_marketdata] contract {} strat {}", it.first, receptors.size());
             }
         }
 
@@ -196,7 +196,7 @@ class bridge_marketdata_t::tick_replay_feed_t : public ploutus::i::sender_i, pub
 bridge_marketdata_t::bridge_marketdata_t(const std::string& inputfile, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td)
   : bridge_t(td), trading_day_(tradingday), tick_feed_(new tick_replay_feed_t(inputfile, td))
 {
-    PLOUTUS_LOGD("bridge regreession_multi load update_file {}", inputfile);
+    PLOUTUS_LOGD("[bridge_marketdata] bridge regreession_multi load update_file {}", inputfile);
 }
 
 void bridge_marketdata_t::add_strategy(const std::string& strategy)

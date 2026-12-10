@@ -30,7 +30,7 @@ position_monitor_t::position_monitor_t(const std::string& contract, const std::s
   : position_monitor_t(contract, symbol_parser_t::get_commission_mode(symbol), 
         symbol_parser_t::get_commission_rate(symbol), symbol_parser_t::get_ticksize(symbol), symbol_parser_t::get_multiplier(symbol))
 {
-    PLOUTUS_LOGI("symbol {} contract {} commission_mode {} commission_rate {} ticksize {} multiplier {}",
+    PLOUTUS_LOGI("[position_monitor] symbol {} contract {} commission_mode {} commission_rate {} ticksize {} multiplier {}",
         symbol, contract, symbol_parser_t::get_commission_mode(symbol), commission_rate_, ticksize_, multiplier_);
 }
 
@@ -122,8 +122,8 @@ void position_monitor_t::on_trade_done(int64_t filled_volume, int64_t cancel_vol
 void position_monitor_t::log(const std::string& prefix)
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    PLOUTUS_LOGI("{} contract {} <'position': {}, 'theo_position': {}, 'theo_price': {}, 'avg_filled_price': {}, 'realized_pnl': {}"
-        ", 'unrealized_pnl': {}, 'total_volume': {}, 'total_commission': {}, 'avg_target_price: {}, 'theo_r_pnl': {}, 'theo_u_pnl': {}, 'avg_slippage': {}>",
+    PLOUTUS_LOGI("[position_monitor] {} contract {} <'position': {}, 'theo_position': {}, 'theo_price': {}, 'avg_filled_price': {}, 'realized_pnl': {}"
+        ", 'unrealized_pnl': {}, 'total_volume': {}, 'total_commission': {}, 'avg_target_price={}, 'theo_r_pnl': {}, 'theo_u_pnl': {}, 'avg_slippage': {}>",
         prefix, contract_, position_.current_position, position_.theo_position, position_.theo_price, position_.avg_filled_price, position_.realized_pnl, 
         position_.unrealized_pnl, position_.total_volume, position_.total_commission, position_.avg_target_price, position_.theo_r_pnl, position_.theo_u_pnl, position_.avg_slippage);
 }
@@ -152,11 +152,10 @@ bool position_monitor_t::adopt_position(const int64_t volume, const double fille
     {
         return false;
     }
+    // theo_position 是在途量（下单加、成交 / 撤单减），采纳的是已成交持仓，不动在途
     position_.current_position = volume;
-    position_.theo_position = volume;
     position_.avg_filled_price = filled_price;
     position_.avg_target_price = filled_price;
-    position_.theo_price = filled_price;
     return true;
 }
 

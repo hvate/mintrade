@@ -86,26 +86,32 @@ static inline int _to_position(const position_effect_t& pe, const side_t& s)
 {
     if (pe == position_effect_t::OPEN)
     {
-        if (s == side_t::BUY)
+        switch (s)
         {
-            return 1;
-        }
-        else if (s == side_t::SELL)
-        {
-            return -1;
+            case side_t::BUY:
+                return 1;
+
+            case side_t::SELL:
+                return -1;
+
+            default:
+                break;
         }
     }
 
     // CLOSE / CLOSE_TODAY / CLOSE_YESTERDAY → 反向
     if (pe == position_effect_t::CLOSE || pe == position_effect_t::CLOSE_TODAY)
     {
-        if (s == side_t::BUY) 
+        switch (s)
         {
-            return 1;
-        }
-        else if (s == side_t::SELL) 
-        {
-            return -1;
+            case side_t::BUY:
+                return 1;
+
+            case side_t::SELL:
+                return -1;
+
+            default:
+                break;
         }
     }
     return 0;
@@ -115,19 +121,21 @@ void broker_t::recv(std::shared_ptr<ploutus::fix::message_i> rsp)
 {
     assert(rsp->msg_type() == msg_type_t::EXECUTION_REPORT);
     const auto& rpt = static_cast<const execution_report_t&>(*rsp);
-    if (rpt.exec_type() == exec_type_t::REJECTED)
+    switch (rpt.exec_type())
     {
-        assert(rpt.ord_status() == ord_status_t::REJECTED);
-        _notify_client(client_, false, 0, 0, calendar_time_t());
-    }
-    else if (rpt.exec_type() == exec_type_t::TRADE)
-    {
-        assert(rpt.ord_status() == ord_status_t::FILLED);
-        _notify_client(client_, true, to_position(*rpt.position_effect(), rpt.side()), *rpt.last_px(), calendar_time_t(*rpt.transact_time()));
-    }
-    else
-    {
-        assert(rpt.exec_type() == exec_type_t::NEW);
-        assert(rpt.ord_status() == ord_status_t::NEW);
+        case exec_type_t::REJECTED:
+            assert(rpt.ord_status() == ord_status_t::REJECTED);
+            _notify_client(client_, false, 0, 0, calendar_time_t());
+            break;
+
+        case exec_type_t::TRADE:
+            assert(rpt.ord_status() == ord_status_t::FILLED);
+            _notify_client(client_, true, to_position(*rpt.position_effect(), rpt.side()), *rpt.last_px(), calendar_time_t(*rpt.transact_time()));
+            break;
+
+        default:
+            assert(rpt.exec_type() == exec_type_t::NEW);
+            assert(rpt.ord_status() == ord_status_t::NEW);
+            break;
     }
 }

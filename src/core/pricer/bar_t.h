@@ -77,7 +77,7 @@ namespace ploutus
                 double   low_;
                 double   close_;
                 uint64_t volume_;
-                uint64_t oi_;
+                uint64_t open_interest_;
         };
 
         class bar_type_t : public db::etype_i

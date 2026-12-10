@@ -119,7 +119,7 @@ void callback_pricer_t::subscribe(const std::string& contract, int data_type)
     subscription_t subscription;
     subscription.set_name(contract);
     subscription.set_data_type(data_type);
-    PLOUTUS_LOGD("subscribe contract = {}", contract);
+    PLOUTUS_LOGD("[callback_pricer] subscribe contract={}", contract);
     msg_t msg = { msg_t::SUB_MKT, &subscription };
     market->send(msg, shared_from_this());
 }

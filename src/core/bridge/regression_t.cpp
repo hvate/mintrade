@@ -10,7 +10,7 @@
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
-#include "ploutus/protobuf/order_result_op_t.h"
+#include "ploutus/protobuf/order_result_ops.h"
 
 #include <cmath>
 #include <utility>
@@ -25,7 +25,7 @@ using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::order_result_t;
-using ploutus::protobuf::order_result_op_t;
+using ploutus::protobuf::init_order_result;
 using ploutus::protobuf::subscription_signal_t;
 using native_md_t = ploutus::types::market_data_t;
 
@@ -37,11 +37,11 @@ class regression_t::injected_market_feed_t : public i::sender_i
             if (msg.type == msg_t::SUB_SYM)
             {
                 auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);
-                PLOUTUS_LOGD("sub sym {}", sub_mkt.name());
+                PLOUTUS_LOGD("[regression] sub sym {}", sub_mkt.name());
 
                 if (!symbol_parser_t::has_contract(sub_mkt.name()))
                 {
-                    PLOUTUS_LOGW("[regression_t] reject invalid symbol subscription {}", sub_mkt.name());
+                    PLOUTUS_LOGW("[regression] reject invalid symbol subscription {}", sub_mkt.name());
                     native_md_t md;
                     md.is_accept = false;
                     md.contract = sub_mkt.name();
@@ -143,8 +143,8 @@ class regression_t::simulated_order_gateway_t : public i::sender_i
             auto& place_order = *static_cast<place_order_t*>(msg.buf);
             place_order.SerializeToString(&serialized_order_);
 
-            order_result_op_t result;
-            result.init(place_order, now, now, "bridge_regression_td");
+            order_result_t result;
+            init_order_result(result, place_order, now, now, "bridge_regression_td");
             result.set_price(NAN);
             result.set_volume(0);
             result.set_cancel(0);
@@ -180,7 +180,7 @@ class regression_t::simulated_order_gateway_t : public i::sender_i
     private:
         struct pending_order_t
         {
-            order_result_op_t result;
+            order_result_t result;
             place_order_t place_order;
             std::shared_ptr<ploutus::i::receptor_i> receptor;
         };
@@ -215,7 +215,7 @@ class regression_t::simulated_order_gateway_t : public i::sender_i
 regression_t::regression_t(const std::string& param)
   : order_gateway_(new simulated_order_gateway_t), market_feed_(new injected_market_feed_t), strategy_(strategy_t::new_strategy(param, "", order_gateway_, market_feed_))
 {
-    PLOUTUS_LOGI("bridge load strategy {} ", param);
+    PLOUTUS_LOGI("[regression] bridge load strategy {}", param);
     strategy_->start();
 }
 

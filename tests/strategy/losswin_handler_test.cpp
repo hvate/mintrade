@@ -3,6 +3,7 @@
  */
 
 #include "td_fake.h"
+#include "config_fake.h"
 #include "md/md_fake.h"
 #include <types/market_data_t.h>
 #include <protobuf/order_t.pb.h>
@@ -14,6 +15,12 @@
 #include <queue>
 #include <memory>
 #include <catch.hpp>
+#include <map>
+#include <set>
+#include <utility>
+#include <chrono>
+#include <future>
+#include <functional>
 
 using namespace std;
 using namespace ploutus::i;
@@ -55,6 +62,41 @@ namespace
             }
         private:
             bool reject_next_ = false;
+    };
+
+    /**
+     * 每次下单 / 撤单时，从另一个线程去拿 losswin 的锁（stop_order 一个不存在的单只加锁就返回）。
+     * 拿不到说明发单线程还持着 losswin 的锁：真实柜台在自己的锁里回调 NEW，就会形成锁序环。
+     */
+    class probe_td_t : public fake_td_t
+    {
+        public:
+            probe_td_t(): fake_td_t{false}
+            {
+            }
+
+            void send(msg_t& msg, shared_ptr<receptor_i> receptor) override
+            {
+                if (probe_ && (msg.type == msg_t::PLC_ORD || msg.type == msg_t::ABT_ORD))
+                {
+                    ++sends_;
+                    auto done = std::async(std::launch::async, probe_);
+                    if (done.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+                    {
+                        ++held_;
+                    }
+
+                    // std::async 的 future 析构会等线程结束；锁还被本线程持着时不能在这里等
+                    pending_.push_back(std::move(done));
+                }
+
+                fake_td_t::send(msg, receptor);
+            }
+
+            std::function<void()> probe_;
+            int sends_ = 0;
+            int held_ = 0;
+            std::vector<std::future<void>> pending_;
     };
 
     class test_t : public receptor_i
@@ -593,4 +635,216 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
         td->on_order(id + 1, order_result_t::ACCEPT, 0, false);
         td->on_order(id + 1, order_result_t::FILLED, -1, true);
     }
+}
+
+namespace
+{
+    // 模拟经 Ts 下单：Ts 不转发 Td 的 NEW，策略收到的第一条回报就是 ACCEPT 或成交。
+    class ts_without_new_t : public sender_i
+    {
+        public:
+            void send(msg_t& msg, shared_ptr<receptor_i> receptor) override
+            {
+                if (msg.type == msg_t::PLC_ORD)
+                {
+                    const auto& order = *static_cast<place_order_t*>(msg.buf);
+                    orders_[next_id_] = { order, receptor };
+                    placed_.push(next_id_++);
+                }
+                else if (msg.type == msg_t::ABT_ORD)
+                {
+                    canceled_.push(static_cast<cancel_order_t*>(msg.buf)->local_id());
+                }
+            }
+
+            uint64_t take_placed(place_order_t& order)
+            {
+                REQUIRE(!placed_.empty());
+                const auto id = placed_.front();
+                placed_.pop();
+                order = orders_[id].first;
+                return id;
+            }
+
+            bool has_placed() const { return !placed_.empty(); }
+
+            bool take_canceled(uint64_t& id)
+            {
+                if (canceled_.empty())
+                {
+                    return false;
+                }
+                id = canceled_.front();
+                canceled_.pop();
+                return true;
+            }
+
+            void report(uint64_t id, order_result_t::status_t status, int64_t filled, double price, bool done)
+            {
+                const auto& order = orders_[id].first;
+                order_result_t result;
+                result.set_local_id(id);
+                result.set_contract(order.contract());
+                result.set_status(status);
+                result.set_target_px(order.price());
+                result.set_target_vo(order.volume());
+                result.set_filled_volume(filled);
+                result.set_cancel_volume(done ? order.volume() - filled : 0);
+                result.set_remain_volume(done ? 0 : order.volume() - filled);
+                result.set_avg_filled_px(price);
+                result.set_price(price);
+                result.set_done(done);
+                msg_t msg{ msg_t::ORD_STS, &result };
+                orders_[id].second->recv(msg);
+            }
+
+        private:
+            uint64_t next_id_ = 1;
+            map<uint64_t, pair<place_order_t, shared_ptr<receptor_i>>> orders_;
+            queue<uint64_t> placed_;
+            queue<uint64_t> canceled_;
+    };
+} // namespace
+
+TEST_CASE("losswin handler binds orders when Ts does not forward NEW", "[losswin]")
+{
+    auto ts = make_shared<ts_without_new_t>();
+    auto fake_md = make_shared<fake_md_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto poh = make_shared<order_handler_t>("c", "c log", 2, pm, ts, fake_md);
+    auto losswin = make_shared<losswin_handler_t>(poh, 2);
+    auto test = make_shared<test_t>();
+    poh->set_chain(losswin, false);
+    losswin->set_chain(test);
+
+    ploutus::types::market_data_t md;
+    msg_t msg{msg_t::ACK_MKT, &md};
+    losswin->recv(msg);
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 10;
+    msg.type = msg_t::PUB_MKT;
+    losswin->recv(msg);
+
+    place_order_t place;
+    const auto lid = losswin->place_limit_order(0, 10, 10, 20, 5);
+    const auto base_id = ts->take_placed(place);
+    REQUIRE(place.volume() == 10);
+
+    // 第一条回报就是 ACCEPT：据此绑定主单
+    ts->report(base_id, order_result_t::ACCEPT, 0, 0, false);
+
+    // 部分成交后补出止盈腿
+    ts->report(base_id, order_result_t::PARTIAL, 4, 10, false);
+    order_result_t result;
+    REQUIRE(test->dequeue(result));
+    REQUIRE(result.local_id() == lid);
+    REQUIRE(ts->has_placed());
+    const auto profit_id = ts->take_placed(place);
+    REQUIRE(place.price() == 20);
+    REQUIRE(place.volume() == -4);
+
+    // 止盈腿第一条回报同样没有 NEW；stop_order 必须同时撤掉主单与止盈腿
+    ts->report(profit_id, order_result_t::ACCEPT, 0, 0, false);
+    losswin->stop_order(lid);
+    uint64_t canceled = 0;
+    std::set<uint64_t> canceled_ids;
+    while (ts->take_canceled(canceled))
+    {
+        canceled_ids.insert(canceled);
+    }
+    const std::set<uint64_t> expected{ base_id, profit_id };
+    REQUIRE(canceled_ids == expected);
+}
+
+TEST_CASE("get_losswin keeps one instance per order handler and key", "[losswin]")
+{
+    fake::config_t::init_conf();
+    auto td = make_shared<fake_td_t>(false);
+    auto fake_md = make_shared<fake_md_t>();
+    auto make_handler = [&]()
+    {
+        shared_ptr<position_monitor_t> pm(new position_monitor_t("rb1705", "fixed", 0.02, 2, 3));
+        return make_shared<order_handler_t>("rb1705", "rb log", 2, pm, td, fake_md);
+    };
+    auto handler_a = make_handler();
+    auto handler_b = make_handler();
+
+    auto a1 = losswin_handler_t::get_losswin("s", handler_a);
+    auto a2 = losswin_handler_t::get_losswin("s", handler_a);
+    auto b1 = losswin_handler_t::get_losswin("s", handler_b);
+
+    REQUIRE(a1 == a2);
+    REQUIRE(a1 != b1);
+    REQUIRE(a1->get_order_handler() == handler_a);
+    REQUIRE(b1->get_order_handler() == handler_b);
+}
+
+TEST_CASE("losswin handler does not hold its lock while sending orders", "[losswin]")
+{
+    auto td = make_shared<probe_td_t>();
+    auto fake_md = make_shared<fake_md_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto poh = make_shared<order_handler_t>("c", "c log", 2, pm, td, fake_md);
+    auto losswin = make_shared<losswin_handler_t>(poh, 2);
+    auto test = make_shared<test_t>();
+    poh->set_chain(losswin, false);
+    losswin->set_chain(test);
+    td->probe_ = [losswin]() { losswin->stop_order(999999); };
+
+    ploutus::types::market_data_t md;
+    msg_t msg{msg_t::ACK_MKT, &md};
+    losswin->recv(msg);
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 10;
+    msg.type = msg_t::PUB_MKT;
+    losswin->recv(msg);
+
+    place_order_t place;
+    cancel_order_t abort;
+
+    // 主单
+    const auto id = losswin->place_limit_order(0, 10, 10, 20, 5);
+    REQUIRE(td->dequeue(place));
+    td->on_order(id, order_result_t::ACCEPT, 0, 0, 0, false);
+
+    // 成交回报里补止盈腿（原来在 handle_result 的锁里下单）
+    td->on_order(id, order_result_t::PARTIAL, 4, false);
+    REQUIRE(td->dequeue(place));
+    REQUIRE(place.price() == 20);
+    REQUIRE(place.volume() == -4);
+    td->on_order(id + 1, order_result_t::ACCEPT, 0, false);
+
+    // 行情跌破止损价：handle_market 撤主单和止盈腿（原来在 PUB_MKT 的锁里撤单）
+    md.bid[0].price = md.ask[0].price = 4;
+    losswin->recv(msg);
+    std::set<uint64_t> canceled;
+    while (td->dequeue(abort))
+    {
+        canceled.insert(abort.local_id());
+    }
+    REQUIRE((canceled == std::set<uint64_t>{ id, id + 1 }));
+
+    // 撤完后补平仓单（下一笔行情时发出）
+    td->on_order(id + 1, order_result_t::CANCEL, 0, 0, 0, true);
+    td->on_order(id, order_result_t::PARTIAL, 4, 6, 10, true);
+    losswin->recv(msg);
+    REQUIRE(td->dequeue(place));
+    REQUIRE(place.volume() == -4);
+    td->on_order(id + 2, order_result_t::ACCEPT, 0, 0, 0, false);   // 柜台单号：主单 id、止盈 id+1、平仓 id+2
+
+    // 新开一单后 terminate：撤单也在锁外
+    losswin->place_limit_order(0, 10, 3, 20, 1);
+    REQUIRE(td->dequeue(place));
+    td->on_order(id + 3, order_result_t::ACCEPT, 0, 0, 0, false);
+    losswin->terminate(1);
+    REQUIRE(td->dequeue(abort));
+    REQUIRE(abort.local_id() == id + 3);
+
+    for (auto& done : td->pending_)
+    {
+        done.wait();
+    }
+
+    REQUIRE(td->sends_ >= 7);
+    REQUIRE(td->held_ == 0);
 }

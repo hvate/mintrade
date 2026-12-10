@@ -19,6 +19,7 @@
 #include <map>
 #include <set>
 #include <mutex>
+#include <deque>
 #include <queue>
 #include <atomic>
 #include <memory>
@@ -35,6 +36,11 @@ namespace ploutus
             * 止盈止损处理器：receptor_wchain_i，NEW/ACCEPT 也 chain 供 regression 跟踪 bracket。
             *
             * 生命周期：place_limit_order 建 record → ORD_STS 更新 → 触发 profit/loss/flat 子单。
+            *
+            * 锁与发单：mutex_ 内只改状态，下单 / 撤单先记进 outbox_，放锁后由 flush_orders 发出。
+            * 持锁调 order_handler 会和柜台锁（如 FTDC plc_mutex_，持锁回调 NEW 进来）形成锁序环。
+            * NEW 回报按 pending_keys_ 的先后绑定，所以真正发单的顺序必须与登记顺序一致：
+            * 同一时刻只有一个线程在发，其它线程（或发单时同步回调进来的本线程）登记的单交给它按序发完。
             */
             class losswin_handler_t : public i::receptor_wchain_i, public std::enable_shared_from_this<losswin_handler_t>
             {
@@ -44,14 +50,14 @@ namespace ploutus
                     {
                         uint64_t rid = 0;                // 组内关联键；同 bracket 各腿共享，dual_unique_index 反查用
                         uint64_t lid = 0;                // 本腿 Ts 分配的策略 local_id
-                        bool     is_term;                // 是否 flatten/终止腿（非 target/profit/loss 主逻辑）
-                        bool     is_profit;              // true 止盈腿；false 为止损或 target 主单
-                        bool     is_stopped;             // 已发起撤单（stop_order 标记）
-                        bool     is_market;              // 主单是否 IOC/市价路径（影响 flat 定价）
-                        int64_t  volume;                 // 剩余目标量（手）；回报后递减
-                        double   target_px;              // 主单目标价
-                        double   profit_px;              // 止盈限价
-                        double   loss_px;                // 止损限价
+                        bool     is_term = false;        // 是否 flatten/终止腿（非 target/profit/loss 主逻辑）
+                        bool     is_profit = false;      // true 止盈腿；false 为止损或 target 主单
+                        bool     is_stopped = false;     // 已发起撤单（stop_order 标记）
+                        bool     is_market = false;      // 主单是否 IOC/市价路径（影响 flat 定价）
+                        int64_t  volume = 0;             // 剩余目标量（手）；回报后递减
+                        double   target_px = 0.0;        // 主单目标价
+                        double   profit_px = 0.0;        // 止盈限价
+                        double   loss_px = 0.0;          // 止损限价
                         std::vector<uint64_t> related_ids;         // 同组其他腿 local_id 列表
                         ploutus::protobuf::order_result_t result;  // 合并后的柜台回报快照
                     };
@@ -72,7 +78,7 @@ namespace ploutus
                     explicit losswin_handler_t(std::shared_ptr<order_handler_t> order_handler);
                     /** 同上，multiplier 用于 PnL/价位 tick 换算。 */
                     losswin_handler_t(std::shared_ptr<order_handler_t> order_handler, double multiplier);
-                    /** 按 key 缓存单例 losswin（同策略共享 bracket 状态）。 */
+                    /** 按 (order_handler 实例, key) 缓存 losswin（同策略共享 bracket 状态）；只存 weak_ptr。 */
                     static std::shared_ptr<losswin_handler_t> get_losswin(const std::string& key, std::shared_ptr<order_handler_t> order_handler);
 
                     ~losswin_handler_t();
@@ -101,7 +107,7 @@ namespace ploutus
                      * 按 adjust[5] 五档价位批量下 bracket 组；order_id 输出各单 local_id。
                      * @param adjust 由 utils::init_adjust 填充的目标/止盈/止损价位数组
                     */
-                    void place_adjust_orders(uint64_t timestamp, int64_t volume, double target_px, double take_profit, double stop_loss, double ticksize, double (&adjust)[5], std::vector<uint64_t>& order_id, std::string& tag);
+                    void place_adjust_orders(uint64_t timestamp, int64_t volume, double target_px, double take_profit, double stop_loss, double ticksize, double (&adjust)[5], std::vector<uint64_t>& order_id, const std::string& tag);
                     /** 撤销指定 local_id 及其关联 profit/loss 单。 */
                     void stop_order(uint64_t local_id);
                     /** 设置 term_ticks_：N tick 后强制 flatten 全部 bracket。 */
@@ -134,7 +140,26 @@ namespace ploutus
                     int64_t calc_order_position(uint64_t local_id);
 
                     void handle_market();
-                    /** 处理 NEW/ACCEPT 以外的回报，更新 record 并可能 spawn 子单。 */
+                    /** 待发的下单 / 撤单动作；持 mutex_ 时只登记，放锁后 flush_orders 发出。 */
+                    struct action_t
+                    {
+                        enum kind_t { MARKET, GFD, IOC, CANCEL };
+                        kind_t   kind = MARKET;
+                        uint64_t timestamp = 0;
+                        int64_t  volume = 0;
+                        double   price = 0;
+                        uint64_t order_id = 0;   // CANCEL：要撤的 Ts local_id
+                    };
+                    /** 登记一笔下单：pending 与 outbox 同在 mutex_ 内入队，保证两边顺序一致。须持 mutex_。 */
+                    void queue_order(record_t record, action_t::kind_t kind, uint64_t timestamp, int64_t volume, double price);
+                    /** 登记撤单。须持 mutex_。 */
+                    void queue_cancel(uint64_t order_id);
+                    /** 发出 outbox_ 里的动作；调用方不能持 mutex_。已有线程在发时直接返回，由它发完。 */
+                    void flush_orders();
+                    /** 登记已发出、待 NEW 回报绑定 rid 的单。 */
+                    void enqueue_pending(record_t record);
+                    /** 第一条回报不是 NEW 时（经 Ts 下单）用它绑定 pending 单。 */
+                    void bind_if_first_report(const ploutus::protobuf::order_result_t& result);
                     void handle_new_order(const ploutus::protobuf::order_result_t& result);
                     /** 合并柜台回报到 local_result；@return 是否应继续处理。 */
                     bool handle_result(const ploutus::protobuf::order_result_t& result, ploutus::protobuf::order_result_t& local_result);
@@ -147,10 +172,9 @@ namespace ploutus
                         public:
                             void insert(const record_t& record) 
                             {
+                                // rid 在入表前已由回报确定（Ts 单号可以为 0，不能用 0 表示未分配）
                                 by_lid_[record.lid] = record;
-                                if (record.rid != 0) {
-                                    by_rid_[record.rid] = record.lid;
-                                }
+                                by_rid_[record.rid] = record.lid;
                             }
 
                             void erase_by_lid(uint64_t lid) 
@@ -160,8 +184,9 @@ namespace ploutus
                                     return;
                                 }
                                 
-                                if (it->second.rid != 0) {
-                                    by_rid_.erase(it->second.rid);
+                                const auto rid_it = by_rid_.find(it->second.rid);
+                                if (rid_it != by_rid_.end() && rid_it->second == lid) {
+                                    by_rid_.erase(rid_it);
                                 }
                                 by_lid_.erase(it);
                             }
@@ -180,15 +205,12 @@ namespace ploutus
 
                                 if (it->second.rid != old_rid) 
                                 {
-                                    if (old_rid != 0) 
+                                    const auto rid_it = by_rid_.find(old_rid);
+                                    if (rid_it != by_rid_.end() && rid_it->second == lid) 
                                     {
-                                        by_rid_.erase(old_rid);
+                                        by_rid_.erase(rid_it);
                                     }
-
-                                    if (it->second.rid != 0) 
-                                    {
-                                        by_rid_[it->second.rid] = it->second.lid;
-                                    }
+                                    by_rid_[it->second.rid] = it->second.lid;
                                 }
                             }
 
@@ -299,7 +321,9 @@ namespace ploutus
                     std::recursive_mutex mutex_;
                     dual_unique_index_t records_;                        // 活跃 bracket 双索引；remove 时 erase
                     std::set<uint64_t> to_places_;                       // 下一 tick handle_market 待下单的 lid 集合
-                    std::queue<uint64_t> pending_lids_;                  // 按下单顺序存放 lid
+                    std::queue<uint64_t> pending_keys_;                  // 已发单、待 NEW 回报确认的 key（按下单顺序）
+                    std::deque<action_t> outbox_;                        // 待发动作，顺序与 pending_keys_ 一致
+                    bool flushing_ = false;                              // 有线程正在 flush_orders 发单（mutex_ 保护）
                     std::shared_ptr<order_handler_t> order_handler_;     // 实际发单与行情订阅代理
 
                     double multiplier_;                                  // 合约乘数；PnL/价位 tick 换算
@@ -313,7 +337,8 @@ namespace ploutus
                     std::set<uint64_t> terms_;                           // 已进入终止流程的 rid 集合
                     std::atomic<int64_t> term_flat_{0};                  // 终止 flatten 在途标志
                     std::atomic<uint64_t> term_ticks_{0};                // terminate(N) 设置；N tick 后 place_terminate
-                    std::unordered_map<uint64_t, record_t> pending_orders_;       // key=lid, value=record_t
+                    std::unordered_map<uint64_t, record_t> pending_orders_;       // key=pending key（与 lid 无关）
+                    uint64_t next_pending_key_ = 0;                               // pending_orders_ 的 key 计数
                     std::unordered_map<uint64_t, record_t> profits_, flats_;      // 已 spawn 的止盈/flatten 腿缓存（按 lid）
                     std::unordered_map<uint64_t, int64_t> to_profits_, to_flats_; // 待补止盈/flat 量（主单成交后扣减）
             };

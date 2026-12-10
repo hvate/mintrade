@@ -13,6 +13,7 @@
 #include <ploutus/exchange/md_replayer_t.h>
 #include <ploutus/exchange/td_rander_t.h>
 #include <ploutus/pricer/cond_trader_t.h>
+#include <ploutus/trade/trade_server_t.h>
 
 #include <atomic>
 
@@ -23,6 +24,7 @@ using ploutus::exchange::td_rander_t;
 using ploutus::pricer::cond_trader_t;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::trade::trade_server_t;
 
 namespace
 {
@@ -94,26 +96,46 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    load_backtest_configs();
+
     auto td_inner = std::make_shared<td_rander_t>(seed, pass_rate);
     auto td = std::make_shared<order_tap_t>(td_inner);
+    // 条件单必须经过 Ts 风控；order_tap_t 只在 Ts 放行后统计真正到达 Td 的报单
+    auto ts = trade_server_t::new_trade_server(td);
 
     std::vector<boost::filesystem::path> files{boost::filesystem::path(tick_file)};
     auto md = std::make_shared<md_replayer_t>(files);
 
     const int orders_before = td->orders_sent();
     auto trader = cond_trader_t::new_cond_trader(
-        md, td, contract, price_cond, volume, trade_price, mode);
+        md, ts, contract, price_cond, volume, trade_price, mode);
+    if (!trader)
+    {
+        std::cerr << "ERROR: cond_trader create failed\n";
+        return 1;
+    }
 
     const size_t ticks = md->run(0);
+    ts->wait_idle();
 
     std::cout << "--- result ---\n";
     std::cout << "ticks replayed : " << ticks << "\n";
     std::cout << "orders sent    : " << td->orders_sent() << "\n";
+    std::cout << "cond status    : " << cond_trader_t::status_name(trader->status())
+              << " filled " << trader->filled_volume() << "/" << volume << "\n";
+
+    // 经 Ts 后订单可能被风控拒绝（如 risk.conf 未配保证金率、无仓可平），
+    // 只要条件单收到了最终回报就说明 触发 → Ts → 回报 链路是通的
+    const auto status = trader->status();
+    if (status == cond_trader_t::WAITING || status == cond_trader_t::SENT)
+    {
+        std::cerr << "ERROR: cond_trader did not get an order result\n";
+        return 1;
+    }
 
     if (td->orders_sent() <= orders_before)
     {
-        std::cerr << "ERROR: cond_trader did not emit any PLC_ORD\n";
-        return 1;
+        std::cout << "note: order stopped by Ts risk rules, see reject reason above\n";
     }
 
     (void)trader;

@@ -73,7 +73,6 @@ DEMO_pricer=(
     demo_td_console_orders
     demo_regression_construct
     demo_pricer_order_handler
-    demo_place_order
     demo_strategy_dry_run
 )
 
@@ -99,7 +98,6 @@ DEMO_core=(
     demo_td_console_orders
     demo_regression_construct
     demo_pricer_order_handler
-    demo_place_order
     demo_strategy_dry_run
     demo_historical_tick_replay
     demo_market_update_backtest

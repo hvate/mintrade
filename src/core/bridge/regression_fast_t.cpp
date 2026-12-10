@@ -47,11 +47,11 @@ class regression_fast_t::market_update_replay_t : public i::sender_i
             if (msg.type == msg_t::SUB_SYM)
             {
                 auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);
-                PLOUTUS_LOGD("sub sym {}", sub_mkt.name());
+                PLOUTUS_LOGD("[regression_fast] sub sym {}", sub_mkt.name());
 
                 if (!sub_mkt.is_local())
                 {
-                    PLOUTUS_LOGW("[regression_fast_t] reject non-local symbol subscription {}", sub_mkt.name());
+                    PLOUTUS_LOGW("[regression_fast] reject non-local symbol subscription {}", sub_mkt.name());
                     market_data_t md;
                     md.contract = sub_mkt.name();
                     md.is_accept = false;
@@ -62,7 +62,7 @@ class regression_fast_t::market_update_replay_t : public i::sender_i
 
                 if (!symbol_parser_t::has_contract(sub_mkt.name()))
                 {
-                    PLOUTUS_LOGW("[regression_fast_t] reject invalid symbol subscription {}", sub_mkt.name());
+                    PLOUTUS_LOGW("[regression_fast] reject invalid symbol subscription {}", sub_mkt.name());
                     market_data_t md;
                     md.contract = sub_mkt.name();
                     md.is_accept = false;
@@ -80,11 +80,11 @@ class regression_fast_t::market_update_replay_t : public i::sender_i
             else if (msg.type == msg_t::SUB_SIG)
             {
                 auto& sub_sig = *static_cast<subscription_signal_t*>(msg.buf);
-                PLOUTUS_LOGD("sub signal {}", sub_sig.subscription().name());
+                PLOUTUS_LOGD("[regression_fast] sub signal {}", sub_sig.subscription().name());
 
                 if (!sub_sig.is_local())
                 {
-                    PLOUTUS_LOGW("[regression_fast_t] reject non-local signal subscription {}", sub_sig.subscription().name());
+                    PLOUTUS_LOGW("[regression_fast] reject non-local signal subscription {}", sub_sig.subscription().name());
                     signal_t signal;
                     signal.name = sub_sig.subscription().name();
                     signal.is_accept = false;
@@ -100,12 +100,12 @@ class regression_fast_t::market_update_replay_t : public i::sender_i
             }
             else if (msg.type == msg_t::UNS_SYM)
             {
-                PLOUTUS_LOGI("[regression_fast_t] unsubscribe symbol");
+                PLOUTUS_LOGI("[regression_fast] unsubscribe symbol");
                 unsub_symbol = true;
             }
             else if (msg.type == msg_t::UNS_SIG)
             {
-                PLOUTUS_LOGI("[regression_fast_t] unsubscribe signal");
+                PLOUTUS_LOGI("[regression_fast] unsubscribe signal");
                 unsub_signal = true;
             }
             else
@@ -129,22 +129,22 @@ class regression_fast_t::market_update_replay_t : public i::sender_i
 
         void check_stat()
         {
-            PLOUTUS_LOGD("related map size {}", related_.size());
+            PLOUTUS_LOGD("[regression_fast] related map size {}", related_.size());
             for (auto& it : related_)
             {
-                PLOUTUS_LOGD("related contract {}", it.first);
+                PLOUTUS_LOGD("[regression_fast] related contract {}", it.first);
             }
             
-            PLOUTUS_LOGD("signal map size {}", name2signal_.size());
+            PLOUTUS_LOGD("[regression_fast] signal map size {}", name2signal_.size());
             for (auto& it : name2signal_)
             {
-                PLOUTUS_LOGD("subscribed signal {}", it.first); 
+                PLOUTUS_LOGD("[regression_fast] subscribed signal {}", it.first); 
             }
 
-            PLOUTUS_LOGD("symbol map size {}", name2md_.size());
+            PLOUTUS_LOGD("[regression_fast] symbol map size {}", name2md_.size());
             for (auto& it : name2md_)
             {
-                PLOUTUS_LOGD("subscribed symbol {}", it.first);
+                PLOUTUS_LOGD("[regression_fast] subscribed symbol {}", it.first);
             }
 
             if (related_.size()>0)
@@ -366,7 +366,7 @@ regression_fast_t::regression_fast_t(const std::string& update_file, const std::
 {
     replay_feed_->load(update_file);
     replay_feed_->set_td(simulated_td_);
-    PLOUTUS_LOGD("bridge regreession_fast load update_file {}", update_file);
+    PLOUTUS_LOGD("[regression_fast] bridge regreession_fast load update_file {}", update_file);
 }
 
 uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_break)
@@ -377,7 +377,7 @@ uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_bre
         strategy_ = strategy_t::new_strategy(strategy_name, trading_day_, trade_server_t::new_trade_server(simulated_td_, true), replay_feed_);
         strategy_->start();
 
-        PLOUTUS_LOGW("before run: bridge regression_fast loading a new file");
+        PLOUTUS_LOGW("[regression_fast] before run: bridge regression_fast loading a new file");
         strategy_->show_pnl();
         
         replay_feed_->check_stat();
@@ -418,7 +418,7 @@ uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_bre
         strategy_ = strategy_t::new_strategy(strategy_name, trading_day_, trade_server_t::new_trade_server(simulated_td_, true), replay_feed_);
         strategy_->start();
 
-        PLOUTUS_LOGW("before run: bridge regression_fast reset size {}", replay_feed_->cached_updates_.size());
+        PLOUTUS_LOGW("[regression_fast] before run: bridge regression_fast reset size {}", replay_feed_->cached_updates_.size());
         strategy_->show_pnl();
         for (unsigned i = 0; i < replay_feed_->cached_updates_.size(); i++)
         {
@@ -445,7 +445,7 @@ uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_bre
         }
     }
 
-    PLOUTUS_LOGW("after run: bridge regression_fast run {} updates", count);
+    PLOUTUS_LOGW("[regression_fast] after run: bridge regression_fast run {} updates", count);
     strategy_->show_pnl();
     return strategy_->get_lastupdate();
 }

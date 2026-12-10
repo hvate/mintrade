@@ -1,0 +1,50 @@
+00:00:00.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=0 slip=0
+09:45:20.000 PLC id=0 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+09:45:20.000 PLC id=1 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+09:45:20.000 PLC id=2 vol=2 px=2936.5 tc=1 mkt=0 dir=0
+09:45:20.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-324.31 slip=1
+09:45:26.000 FILL id=1
+09:45:26.000 PLC id=3 vol=2 px=2936.5 tc=1 mkt=0 dir=0
+09:45:26.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-1294.63 slip=0.5
+09:45:34.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-2586.63 slip=0.5
+09:45:58.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-1294.63 slip=0.5
+09:46:06.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-2.62781 slip=0.5
+09:46:14.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=1289.37 slip=0.5
+09:46:26.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=2581.37 slip=0.5
+09:46:40.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=1289.37 slip=0.5
+09:46:50.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-2.62781 slip=0.5
+09:46:56.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-1294.63 slip=0.5
+09:47:02.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-2586.63 slip=0.5
+09:47:06.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-3878.63 slip=0.5
+09:47:10.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-5170.63 slip=0.5
+09:47:16.000 ABT id=2
+09:47:16.000 ABT id=3
+09:47:16.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-6462.63 slip=0.5
+09:47:18.000 PLC id=4 vol=2 px=3242.5 tc=0 mkt=0 dir=0
+09:47:18.000 PLC id=5 vol=2 px=3242.5 tc=0 mkt=0 dir=0
+09:47:18.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-9695.36 slip=0.375
+10:30:00.000 PLC id=6 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+10:30:00.000 PLC id=7 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+10:30:00.000 PLC id=8 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+10:30:00.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-10019.7 slip=0.4
+10:30:04.000 FILL id=7
+10:30:04.000 PLC id=9 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+10:30:04.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-10990 slip=0.333333
+10:30:10.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-12282 slip=0.333333
+10:30:16.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-13574 slip=0.333333
+10:30:44.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-12282 slip=0.333333
+10:30:52.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-10990 slip=0.333333
+10:30:58.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-9697.98 slip=0.333333
+10:31:06.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-8405.98 slip=0.333333
+10:31:36.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-9697.98 slip=0.333333
+10:31:42.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-10990 slip=0.333333
+10:31:50.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-12282 slip=0.333333
+10:31:54.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-13574 slip=0.333333
+10:32:02.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-14866 slip=0.333333
+10:32:10.000 ABT id=8
+10:32:10.000 ABT id=9
+10:32:10.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-16158 slip=0.333333
+10:32:12.000 PLC id=10 vol=-2 px=2970.5 tc=0 mkt=0 dir=0
+10:32:12.000 PLC id=11 vol=-2 px=2970.5 tc=0 mkt=0 dir=0
+10:32:12.000 STATE pos_sig=0 neg_sig=0 stop=0 pnl=-19390.5 slip=0.3125
+14:55:00.000 STATE pos_sig=0 neg_sig=0 stop=1 pnl=-19390.5 slip=0.3125

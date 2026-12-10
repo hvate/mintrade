@@ -11,6 +11,8 @@
 #include "pricer/strategy/order_handler_t.h"
 
 #include <memory>
+#include <string>
+#include <vector>
 #include <catch.hpp>
 
 using namespace std;
@@ -295,4 +297,100 @@ TEST_CASE("order_handler_t processes reject before market data", "[order_handler
     REQUIRE(oh.get_position().current_position == 0);
     REQUIRE(oh.get_position().theo_position == 0);
     REQUIRE(oh.get_order_number() == 1);
+}
+
+namespace
+{
+    /** 只记录 ABT_ORD 的 Ts 替身：回报由测试直接喂给 order_handler_t::recv。 */
+    class cancel_recorder_t : public sender_i
+    {
+        public:
+            void send(msg_t& msg, std::shared_ptr<receptor_i>) override
+            {
+                if (msg.type == msg_t::ABT_ORD)
+                {
+                    cancels.push_back(*static_cast<const cancel_order_t*>(msg.buf));
+                }
+            }
+
+            std::vector<cancel_order_t> cancels;
+    };
+
+    /** 还挂着的 GFD 买单的非终态回报（3 手，已成交 filled，剩余 3 - filled）。 */
+    order_result_t live_gfd_report(uint64_t id, order_result_t::status_t status, int64_t filled, int64_t fill_now)
+    {
+        order_result_t result;
+        result.set_local_id(id);
+        result.set_exchange_id("E" + std::to_string(id));
+        result.set_contract("c");
+        result.set_status(status);
+        result.set_done(false);
+        result.set_direction(place_order_t::OPEN);
+        result.set_time_condition(place_order_t::GFD);
+        result.set_target_px(25);
+        result.set_target_vo(3);
+        result.set_filled_volume(filled);
+        result.set_cancel_volume(0);
+        result.set_remain_volume(3 - filled);
+        result.set_volume(fill_now);
+        result.set_cancel(0);
+        result.set_price(25);
+        return result;
+    }
+}
+
+// CTP 下 GFD 单进场即部分成交时，第一条带 OrderSysID 的回报就是 PARTIAL（td_exchange_t 里 ACCEPT / PARTIAL 二选一），
+// 成交回报也可能先于委托回报到达，策略看到的第一条都不是 ACCEPT。
+// 以前这种单子不进挂单表：stop 时 cancel_all_orders 漏撤，单独撤它也只打一条 ERROR 就返回，余量留在柜台上。
+TEST_CASE("order_handler_t can cancel an order whose first report is PARTIAL", "[order_handler]")
+{
+    auto ts = make_shared<cancel_recorder_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto oh = make_shared<order_handler_t>("c", "c log", 2, pm, ts, nullptr);
+
+    ploutus::types::market_data_t md;
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 30;
+    oh->recv(msg_t{msg_t::ACK_MKT, &md});
+
+    auto partial = live_gfd_report(77, order_result_t::PARTIAL, 1, 1);
+    oh->recv(msg_t{msg_t::ORD_STS, &partial});
+    REQUIRE(oh->has_bid());
+
+    SECTION("cancel_all_orders cancels it")
+    {
+        oh->cancel_all_orders();
+        REQUIRE(ts->cancels.size() == 1);
+        REQUIRE(ts->cancels[0].local_id() == 77);
+        REQUIRE(ts->cancels[0].exchange_id() == "E77");
+    }
+
+    SECTION("cancel_limit_order cancels it once")
+    {
+        oh->cancel_limit_order(77);
+        oh->cancel_limit_order(77);
+        REQUIRE(ts->cancels.size() == 1);
+        REQUIRE(ts->cancels[0].local_id() == 77);
+    }
+
+    SECTION("a later report keeps the cancel in flight")
+    {
+        oh->cancel_limit_order(77);
+        auto more = live_gfd_report(77, order_result_t::PARTIAL, 2, 1);
+        oh->recv(msg_t{msg_t::ORD_STS, &more});
+        // 撤单还在路上，后来的成交回报不能把"已发撤单"标记清掉，否则会重复撤
+        oh->cancel_all_orders();
+        REQUIRE(ts->cancels.size() == 1);
+    }
+
+    SECTION("the order leaves the book once done")
+    {
+        auto done = live_gfd_report(77, order_result_t::FILLED, 3, 2);
+        done.set_remain_volume(0);
+        done.set_done(true);
+        oh->recv(msg_t{msg_t::ORD_STS, &done});
+        REQUIRE_FALSE(oh->has_bid());
+        oh->cancel_all_orders();
+        REQUIRE(ts->cancels.empty());
+    }
 }

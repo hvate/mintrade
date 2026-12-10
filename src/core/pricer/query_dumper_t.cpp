@@ -55,35 +55,44 @@ query_dumper_t::~query_dumper_t(void)
 
 void query_dumper_t::recv(const protobuf::msg_t& msg)
 {
-    if(msg.type == msg_t::DEPTH_STS)
+    switch (msg.type)
     {
-        const query_depth_result& qd = *((const query_depth_result*)msg.buf);
-        storage_->append(qd);
-    }
-    else if(msg.type == msg_t::INSTR_STS)
-    {
-        const query_instrument_result& qd = *((const query_instrument_result*)msg.buf);
-        storage_->append(qd);
-    }
-    else if(msg.type == msg_t::COMIS_STS)
-    {
-        const query_commission_result& qd = *((const query_commission_result*)msg.buf);
-        storage_->append(qd);
-    }
-    else if(msg.type == msg_t::POS_STS)
-    {
-        const query_position_t& qd = *((const query_position_t*)msg.buf);
-        if (qd.has_succeed() && !qd.succeed())
+        case msg_t::DEPTH_STS:
         {
-            PLOUTUS_LOGW("[query_dumper] position query failed, skip append");
-            return;
+            const query_depth_result& qd = *((const query_depth_result*)msg.buf);
+            storage_->append(qd);
+            break;
         }
 
-        storage_->append(qd);
-    }
-    else
-    {
-        return;
+        case msg_t::INSTR_STS:
+        {
+            const query_instrument_result& qd = *((const query_instrument_result*)msg.buf);
+            storage_->append(qd);
+            break;
+        }
+
+        case msg_t::COMIS_STS:
+        {
+            const query_commission_result& qd = *((const query_commission_result*)msg.buf);
+            storage_->append(qd);
+            break;
+        }
+
+        case msg_t::POS_STS:
+        {
+            const query_position_t& qd = *((const query_position_t*)msg.buf);
+            if (qd.has_succeed() && !qd.succeed())
+            {
+                PLOUTUS_LOGW("[query_dumper] position query failed, skip append");
+                return;
+            }
+
+            storage_->append(qd);
+            break;
+        }
+
+        default:
+            return;
     }
 }
 

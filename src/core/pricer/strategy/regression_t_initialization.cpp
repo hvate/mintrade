@@ -10,13 +10,13 @@
  *   → setup_order_chain() → recv() 消费 MKT_DATA / PUB_SIG 等消息。
  *
  * 配置关联（strategy_info.conf，示例 regression.smoke）：
- *   - pricer_type：决定 stat_.use_signal / use_bigsig / use_losswin 及 param_.type 分支
+ *   - pricer_type：决定建哪个 pricer_mode_t 子类（modes/），由它设 stat_.use_signal / use_bigsig / use_losswin 及 param_
  *   - trade_symbol, size, max_loss, unrealized_max_loss, freeze_seconds
  *   - take / stop_loss / take_profit（SWING）、model_type, signal_time, signals{名:系数}
  *   - big_sig_type, big_sig_pos, big_sig_neg, signal_sample_size, big_sig_valid_check
  *   - stime, etime, trading_hours, force_flat_seconds, force_flat_times
  *   - exec_mode, soft_alert, hard_alert, has_max_min
- *   各 pricer 子类型另有 bar_size、take 等字段，见 init_*_param（同目录 regression_t_*_logic.cpp）。
+ *   各 pricer 子类型另有 bar_size、take 等字段，见 modes/<模式>_mode_t.cpp 的 init_*_param。
  *
  * 订阅副作用：init_trade_symbol → SUB_SYM；init_signal → SUB_SIG（经 signal_server / ss_t）。
  * 详见 regression_t.h、subscriber_t.cpp、src/examples/cpp/fixtures/model_dumper/strategy_info.conf。
@@ -29,11 +29,60 @@
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
 
+#include <array>
+#include <optional>
+#include <stdexcept>
+#include <utility>
+
 using namespace ploutus::pricer::strategy;
 using ploutus::time::trading_hours_t;
 using ploutus::utils::signal_parser_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::utils::strategy_parser_t;
+
+namespace
+{
+    template <typename value_t, std::size_t size>
+    using name_table_t = std::array<std::pair<const char*, value_t>, size>;
+
+    // strategy_info.conf 的 pricer_type 名字 → 枚举
+    const name_table_t<regression_stat_t::pricer_type_t, 13> k_pricer_types{{
+        {"SAME_TICK_PATS",       regression_stat_t::SAME_TICK_PATS},
+        {"SAME_TICK_TAKER",      regression_stat_t::SAME_TICK_TAKER},
+        {"NEXT_TICK_MR",         regression_stat_t::NEXT_TICK_MR},
+        {"NEXT_TICK_MR_BIG_SIG", regression_stat_t::NEXT_TICK_MR_BIG_SIG},
+        {"NEXT_TICK_SWING",      regression_stat_t::NEXT_TICK_SWING},
+        {"EARLY_NEXT_TICK_MR",   regression_stat_t::EARLY_NEXT_TICK_MR},
+        {"NEXT_TICK_TOP",        regression_stat_t::NEXT_TICK_TOP},
+        {"BAR_TOP",              regression_stat_t::BAR_TOP},
+        {"DAILY_PLAIN",          regression_stat_t::DAILY_PLAIN},
+        {"BAR_INTERVAL",         regression_stat_t::BAR_INTERVAL},
+        {"VOLUME_REVERSE",       regression_stat_t::VOLUME_REVERSE},
+        {"VOLUME_BAR",           regression_stat_t::VOLUME_BAR},
+        {"INTRADAY_VOLUME",      regression_stat_t::INTRADAY_VOLUME},
+    }};
+
+    // strategy_info.conf 的 exec_mode 名字 → 枚举
+    const name_table_t<regression_stat_t::exec_mode_t, 4> k_exec_modes{{
+        {"LIMIT",     regression_stat_t::LIMIT},
+        {"AG_LIMIT",  regression_stat_t::AG_LIMIT},
+        {"MARKET",    regression_stat_t::MARKET},
+        {"GFD_LIMIT", regression_stat_t::GFD_LIMIT},
+    }};
+
+    template <typename value_t, std::size_t size>
+    std::optional<value_t> find_by_name(const name_table_t<value_t, size>& table, const std::string& name)
+    {
+        for (const auto& entry : table)
+        {
+            if (name == entry.first)
+            {
+                return entry.second;
+            }
+        }
+        return std::nullopt;
+    }
+} // namespace
 
 /**
  * 解析交易合约元数据并订阅该 symbol 的行情。
@@ -125,18 +174,6 @@ void regression_t::init_bigsig_param(const std::string& strategy, bigsig_param_t
     param.bigsig = {0L, 0L, NAN, NAN, false};
 }
 
-/** SWING pricer 专用：take / stop_loss / take_profit，trailing_px 运行时更新。 */
-void regression_t::init_swing_param(const std::string& strategy, swing_param_t& param)
-{
-    strategy_parser_t::require_param(strategy, "take");
-    strategy_parser_t::require_param(strategy, "stop_loss");
-    strategy_parser_t::require_param(strategy, "take_profit");
-    param.take = strategy_parser_t::get_double_param(strategy, "take");
-    param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");
-    param.take_profit = strategy_parser_t::get_double_param(strategy, "take_profit");
-    param.trailing_px = NAN;
-}
-
 /**
  * 信号模型与时间戳语义，不发起订阅（订阅在 init_signal）。
  *
@@ -196,7 +233,7 @@ void regression_t::init_signal(const std::string& strategy)
         }
     }
 
-    PLOUTUS_LOGI("{} {} signals has been be subscribed related size {}", LOG_, sig2coeff_.size(), related.size());
+    PLOUTUS_LOGI("{} {} signals has been be subscribed related size {}", tag_, sig2coeff_.size(), related.size());
 }
 
 /**
@@ -237,17 +274,17 @@ static inline void init_trading_hours(const std::string& strategy, trading_hours
 /**
  * 策略总初始化：由 new_strategy() 在构造后立即调用。
  *
- * 顺序概要：stat_ 默认值 → pricer_type 分支（设 use_* 与子 param）→ 合约/风控/冻结
+ * 顺序概要：stat_ 默认值 → 按 pricer_type 建 mode_，由它设 use_* 与本模式 param → 合约/风控/冻结
  * → 条件 init_signal* / init_bigsig → 交易时段 → exec_mode → show_status。
  * init_trade_symbol 会改 trading_status，故 stat_.trading_status=INIT 须在其之前设置。
  */
 void regression_t::init(const std::string& strategy_name, const std::string& tradingday)
 {
-    PLOUTUS_LOGI("[Strategy]: Initializing strategy {}", strategy_name);
+    PLOUTUS_LOGI("[regression][strategy] Initializing strategy {}", strategy_name);
     stat_.count = 0L;
     stat_.tradingday = tradingday;
     stat_.strategy_name = strategy_name;
-    LOG_ = "[Strategy " + strategy_name + "]";
+    tag_ = "[regression:" + strategy_name + "]";
 
     // 须在 init_trade_symbol 之前：后者可能更新 trading_status
     stat_.market_ready = false;
@@ -260,122 +297,17 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
 
     stat_.use_losswin = false;
 
-    /* --- 同 tick / MR / PATS / Swing：signal + bigsig，无 losswin --- */
-    if (pricer_type == std::string("SAME_TICK_PATS"))
+    const auto pricer = find_by_name(k_pricer_types, pricer_type);
+    if (!pricer)
     {
-        stat_.pricer_type = regression_stat_t::SAME_TICK_PATS;
-        stat_.use_signal = true;
-        stat_.use_bigsig = true;
+        // 没有模式就没有交易逻辑，继续运行只会收行情不下单；直接让 new_strategy 失败
+        PLOUTUS_LOGE("{} UNKNOWN pricer type {}", tag_, pricer_type);
+        throw std::runtime_error("regression_t: unknown pricer_type " + pricer_type + " for strategy " + strategy_name);
     }
-    else if (pricer_type == std::string("SAME_TICK_TAKER"))
-    {
-        stat_.pricer_type = regression_stat_t::SAME_TICK_TAKER;
-        stat_.use_signal = true;
-        stat_.use_bigsig = true;
-        param_.type = param_t::TAKE;
-        init_take_param(strategy_name, param_.data.take);
-    }
-    else if (pricer_type == std::string("NEXT_TICK_MR"))
-    {
-        stat_.pricer_type = regression_stat_t::NEXT_TICK_MR;
-        stat_.use_signal = true;
-        stat_.use_bigsig = true;
-        param_.type = param_t::TAKE;
-        init_take_param(strategy_name, param_.data.take);
-    }
-    else if (pricer_type == std::string("NEXT_TICK_MR_BIG_SIG"))
-    {
-        stat_.pricer_type = regression_stat_t::NEXT_TICK_MR_BIG_SIG;
-        stat_.use_signal = true;
-        stat_.use_bigsig = true;
-        param_.type = param_t::TAKE;
-        init_take_param(strategy_name, param_.data.take);
-    }
-    else if (pricer_type == std::string("NEXT_TICK_SWING"))
-    {
-        stat_.pricer_type = regression_stat_t::NEXT_TICK_SWING;
-        stat_.use_signal = true;
-        stat_.use_bigsig = true;
-        param_.type = param_t::SWING;
-        init_swing_param(strategy_name, param_.data.swing);
-    }
-    /* --- Bar / Volume / TOP：signal + losswin，无 bigsig --- */
-    else if (pricer_type == std::string("BAR_INTERVAL"))
-    {
-        stat_.pricer_type = regression_stat_t::BAR_INTERVAL;
-        stat_.use_signal = true;
-        stat_.use_losswin = true;
-        param_.type = param_t::BAR_INTERVAL;
-        init_bar_interval_param(strategy_name, param_.data.bar_interval);
-    }
-    else if (pricer_type == std::string("VOLUME_BAR"))
-    {
-        stat_.pricer_type = regression_stat_t::VOLUME_BAR;
-        stat_.use_signal = true;
-        stat_.use_losswin = true;
-        param_.type = param_t::VOLUME_BAR;
-        init_volume_bar_param(strategy_name, param_.data.volume_bar);
-    }
-    else if (pricer_type == std::string("VOLUME_REVERSE"))
-    {
-        stat_.pricer_type = regression_stat_t::VOLUME_REVERSE;
-        stat_.use_signal = true;
-        stat_.use_losswin = true;
-        param_.type = param_t::VOLUME_REVERSE;
-        init_volume_reverse_param(strategy_name, param_.data.volume_reverse);
-    }
-    else if (pricer_type == std::string("NEXT_TICK_TOP"))
-    {
-        stat_.pricer_type = regression_stat_t::NEXT_TICK_TOP;
-        stat_.use_signal = true;
-        stat_.use_losswin = true;
-        param_.type = param_t::TOP;
-        init_top_param(strategy_name, param_.data.top);
-    }
-    /* --- 早期 MR：同 NEXT_TICK_MR 能力集（signal + bigsig + take） --- */
-    else if (pricer_type == std::string("EARLY_NEXT_TICK_MR"))
-    {
-        stat_.pricer_type = regression_stat_t::EARLY_NEXT_TICK_MR;
-        stat_.use_signal = true;
-        stat_.use_bigsig = true;
-        param_.type = param_t::TAKE;
-        init_take_param(strategy_name, param_.data.take);
-    }
-    /* --- 无信号回归：DAILY_PLAIN 纯日内逻辑 --- */
-    else if (pricer_type == std::string("DAILY_PLAIN"))
-    {
-        stat_.pricer_type = regression_stat_t::DAILY_PLAIN;
-        stat_.use_signal = false;
-        stat_.use_bigsig = false;
-        param_.type = param_t::DAILY;
-        init_daily_param(strategy_name, param_.data.daily);
-    }
-    /* --- BAR_TOP：signal，无 bigsig / losswin；额外读 bar_size --- */
-    else if (pricer_type == std::string("BAR_TOP"))
-    {
-        stat_.pricer_type = regression_stat_t::BAR_TOP;
-        stat_.use_signal = true;
-        param_.type = param_t::BARTOP;
-        strategy_parser_t::require_param(strategy_name, "bar_size");
-        param_.bar_size = strategy_parser_t::get_uint64_param(strategy_name, "bar_size");
-        init_bartop_param(strategy_name, param_.data.bartop);
-    }
-    /* --- INTRADAY_VOLUME：无 signal/bigsig，losswin；不等待因子 ACK --- */
-    else if (pricer_type == std::string("INTRADAY_VOLUME"))
-    {
-        stat_.pricer_type = regression_stat_t::INTRADAY_VOLUME;
-        stat_.use_signal = false;
-        stat_.use_bigsig = false;
-        stat_.use_losswin = true;
-        stat_.signal_ready = 0;
-        param_.type = param_t::INTRADAY_VOLUME;
-        init_intraday_volume_param(strategy_name, param_.data.intraday_volume);
-    }
-    else
-    {
-        PLOUTUS_LOGE("{} UNKNOWN pricer type {}", LOG_, pricer_type);
-        pricer_type = "";
-    }
+    stat_.pricer_type = *pricer;
+    // 本模式的参数段与 use_signal / use_bigsig / use_losswin 由模式自己读、自己设（modes/）
+    mode_ = pricer_mode_t::create(*pricer, *this);
+    mode_->init(strategy_name);
 
     setup_order_chain();
     init_trade_symbol(strategy_name, symbol_);
@@ -386,7 +318,7 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
 
     stat_.resume_time = 0L;
     stat_.freeze_seconds = strategy_parser_t::get_uint64_param(strategy_name, "freeze_seconds");
-    PLOUTUS_LOGI("{} resume time {}, freeze seconds {}", LOG_, stat_.resume_time, stat_.freeze_seconds);
+    PLOUTUS_LOGI("{} resume time {}, freeze seconds {}", tag_, stat_.resume_time, stat_.freeze_seconds);
     
     if (stat_.use_signal)
     {
@@ -404,25 +336,13 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
 
     strategy_parser_t::require_param(strategy_name, "exec_mode");
     std::string exec_mode = strategy_parser_t::get_string_param(strategy_name, "exec_mode");
-    if (exec_mode == "LIMIT")
+    if (const auto mode = find_by_name(k_exec_modes, exec_mode))
     {
-        stat_.exec_mode = regression_stat_t::LIMIT;
+        stat_.exec_mode = *mode;
     }
-    else if (exec_mode == "AG_LIMIT")
+    else
     {
-        stat_.exec_mode = regression_stat_t::AG_LIMIT;
-    }
-    else if (exec_mode == "MARKET")
-    {
-        stat_.exec_mode = regression_stat_t::MARKET;
-    }
-    else if (exec_mode == "GFD_LIMIT")
-    {
-        stat_.exec_mode = regression_stat_t::GFD_LIMIT;
-    }
-    else 
-    {
-        PLOUTUS_LOGE("{} UNKNOWN exec mode {}", LOG_, exec_mode);
+        PLOUTUS_LOGE("{} UNKNOWN exec mode {}", tag_, exec_mode);
     }
     show_status();
 }

@@ -23,7 +23,7 @@ namespace ploutus
         namespace strategy
         {
             /** 去重复制：lastupdate 未变则跳过。 */
-            inline void copy_signal(signal_stat_t& from, signal_stat_t& to, std::string& tag)
+            inline void copy_signal(signal_stat_t& from, signal_stat_t& to, const std::string& tag)
             {
                 if (to.lastupdate == from.lastupdate)
                     return;
@@ -34,7 +34,7 @@ namespace ploutus
                 to.lastupdate = from.lastupdate;
                 to.local_time = from.local_time;
                 to.signal_value = from.signal_value;
-                PLOUTUS_LOGD("{} [copy_signal] signal_time {} md_time {} local_time {} signal_val {} raw_val {} mid_px {} ", 
+                PLOUTUS_LOGD("{}[copy_signal] signal_time {} md_time {} local_time {} signal_val {} raw_val {} mid_px {}", 
                     tag, ploutus::time::nano_to_string(to.lastupdate), ploutus::time::nano_to_string(to.md_time), 
                     ploutus::time::nano_to_string(to.local_time), to.signal_value, to.raw_value, to.mid_px);
             }
@@ -44,7 +44,7 @@ namespace ploutus
             * 否则 local_time 超过 last 350ms 视为新完成快照。
             * @return 是否更新了 cmpl
             */
-            inline bool update_cmpl_signal(uint64_t exch_time, uint64_t local_time, signal_stat_t& curr, signal_stat_t& cmpl, bool use_exch_time, std::string& tag)
+            inline bool update_cmpl_signal(uint64_t exch_time, uint64_t local_time, signal_stat_t& curr, signal_stat_t& cmpl, bool use_exch_time, const std::string& tag)
             {
                 if (use_exch_time)
                 {
@@ -66,7 +66,7 @@ namespace ploutus
             }
 
             /** 行情与因子同 exchange/local 时间戳时立即复制（same_tick 分支）。 */
-            inline bool update_cmpl_signal_same_tick(uint64_t exch_time, uint64_t local_time, signal_stat_t& last, signal_stat_t& cmpl, bool use_exch_time, std::string& tag)
+            inline bool update_cmpl_signal_same_tick(uint64_t exch_time, uint64_t local_time, signal_stat_t& last, signal_stat_t& cmpl, bool use_exch_time, const std::string& tag)
             {
                 if (use_exch_time)
                 {
@@ -88,7 +88,7 @@ namespace ploutus
             }
             
             /** 正负样本均值比生成方向信号；take 为阈值。 */
-            inline int64_t get_mean_signal(std::vector<double>& samples, double take, double& pos_mean, double& neg_mean, std::string& tag)
+            inline int64_t get_mean_signal(std::vector<double>& samples, double take, double& pos_mean, double& neg_mean, const std::string& tag)
             {
                 pos_mean = NAN;
                 neg_mean = NAN;
@@ -96,7 +96,7 @@ namespace ploutus
                 get_mean_sample(samples, pos_mean, neg_mean, tag);
                 if (pos_mean == 0 || neg_mean == 0)
                 {
-                    PLOUTUS_LOGE("{} [get_mean_signal] ERROR: pos_mean {} neg_mean {}", tag, pos_mean, neg_mean);
+                    PLOUTUS_LOGE("{}[get_mean_signal] ERROR: pos_mean {} neg_mean {}", tag, pos_mean, neg_mean);
                     return 0;
                 }
 
@@ -110,7 +110,7 @@ namespace ploutus
                     signal_value = -std::abs(neg_mean)/std::abs(pos_mean)+1;
                 }
 
-                PLOUTUS_LOGW("{} [get_mean_signal] pos/neg {}/{} signal_value {} take {}", tag, pos_mean, neg_mean, signal_value, take);
+                PLOUTUS_LOGW("{}[get_mean_signal] pos/neg {}/{} signal_value {} take {}", tag, pos_mean, neg_mean, signal_value, take);
 
                 if (signal_value > take)
                 {
@@ -127,10 +127,10 @@ namespace ploutus
             }
             
             /** 价格变动率 (end/start - 1) 与 take 比较得方向。 */
-            inline int64_t get_px_signal(double start_px, double end_px, double take, std::string& tag)
+            inline int64_t get_px_signal(double start_px, double end_px, double take, const std::string& tag)
             {
                 double signal_value = end_px/start_px - 1;
-                PLOUTUS_LOGW("{} [get_px_signal] start_px/end_px {}/{} signal_value{} take {}", tag, start_px, end_px, signal_value, take);
+                PLOUTUS_LOGW("{}[get_px_signal] start_px/end_px {}/{} signal_value{} take {}", tag, start_px, end_px, signal_value, take);
 
                 if (signal_value > take)
                 {
@@ -147,18 +147,18 @@ namespace ploutus
             }
 
             /** Top-N 极值样本比 + 趋势/阈值过滤（top_md_logic）。 */
-            inline int64_t get_top_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, double pos_thresh, double neg_thresh, bool up_trend, bool down_trend, std::string& tag)
+            inline int64_t get_top_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, double pos_thresh, double neg_thresh, bool up_trend, bool down_trend, const std::string& tag)
             {
                 top_pos = NAN;
                 top_neg = NAN;
                 get_top_sample(samples, 5, top_pos, top_neg, tag);
                 if (top_pos == 0 || top_neg == 0)
                 {
-                    PLOUTUS_LOGE("{} [get_stdsum_signal] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
+                    PLOUTUS_LOGE("{}[get_stdsum_signal] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
                     return 0;
                 }
 
-                PLOUTUS_LOGW("{} [get_top_signal] top_pos/top_neg {}/{} take {} pos_thresh/neg_thresh {}/{} up/down {}/{}", tag, top_pos, top_neg, take, pos_thresh, neg_thresh, up_trend, down_trend);
+                PLOUTUS_LOGW("{}[get_top_signal] top_pos/top_neg {}/{} take {} pos_thresh/neg_thresh {}/{} up/down {}/{}", tag, top_pos, top_neg, take, pos_thresh, neg_thresh, up_trend, down_trend);
 
                 if ((std::abs(top_pos/top_neg)-1 > take) && up_trend)
                 {
@@ -178,18 +178,18 @@ namespace ploutus
             }
             
             /** 标准化 top 样本之和与 take 比较（top_sum_logic）。 */
-            inline int64_t get_stdsum_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, std::string& tag)
+            inline int64_t get_stdsum_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, const std::string& tag)
             {
                 top_pos = NAN;
                 top_neg = NAN;
                 get_top_sample_std(samples, 5, top_pos, top_neg, tag);
                 if (top_pos == 0 || top_neg == 0)
                 {
-                    PLOUTUS_LOGE("{} [get_stdsum_signal] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
+                    PLOUTUS_LOGE("{}[get_stdsum_signal] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
                     return 0;
                 }
 
-                PLOUTUS_LOGW("{} [get_stdsum_signal] top_pos/top_neg {}/{} take {}", tag, top_pos, top_neg, take);
+                PLOUTUS_LOGW("{}[get_stdsum_signal] top_pos/top_neg {}/{} take {}", tag, top_pos, top_neg, take);
 
                 if (top_pos+top_neg > take)
                 {
@@ -203,7 +203,7 @@ namespace ploutus
             }
                 
             /** 标准化 top 极值比 + 趋势过滤（top_std_logic）。 */
-            inline int64_t get_std_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, double pos_thresh, double neg_thresh, bool up_trend, bool down_trend, std::string& tag)
+            inline int64_t get_std_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, double pos_thresh, double neg_thresh, bool up_trend, bool down_trend, const std::string& tag)
             {
                 top_pos = NAN;
                 top_neg = NAN;
@@ -211,7 +211,7 @@ namespace ploutus
                 get_top_sample_std(samples, 5, top_pos, top_neg, tag);
                 if (top_pos == 0 || top_neg == 0)
                 {
-                    PLOUTUS_LOGE("{} [get_std_signal] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
+                    PLOUTUS_LOGE("{}[get_std_signal] ERROR: top_pos {} top_neg {}", tag, top_pos, top_neg);
                     return 0;
                 }
 
@@ -225,7 +225,7 @@ namespace ploutus
                     signal_value = -std::abs(top_neg)/std::abs(top_pos)+1;
                 }
 
-                PLOUTUS_LOGW("{} [get_std_signal] top_pos/top_neg {}/{} signal_value{} take {}", tag, top_pos, top_neg, signal_value, take);
+                PLOUTUS_LOGW("{}[get_std_signal] top_pos/top_neg {}/{} signal_value{} take {}", tag, top_pos, top_neg, signal_value, take);
 
                 if (signal_value > take && up_trend)
                 {

@@ -13,6 +13,8 @@
 
 #include <mutex>
 #include <cmath>
+#include <cstdint>
+#include <string>
 
 namespace ploutus
 {

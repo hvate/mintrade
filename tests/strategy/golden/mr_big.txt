@@ -1,0 +1,1943 @@
+00:00:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=0 slip=0
+09:00:02.000 PLC id=0 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+09:00:10.000 FILL id=0
+09:00:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-324.382 slip=0
+09:00:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-970.382 slip=0
+09:00:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-1616.38 slip=0
+09:00:36.000 PLC id=1 vol=-2 px=3242.5 tc=1 mkt=0 dir=0
+09:00:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-2262.38 slip=0
+09:00:58.000 ABT id=1
+09:01:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-1616.38 slip=0
+09:01:10.000 PLC id=2 vol=-4 px=3259.5 tc=1 mkt=0 dir=0
+09:01:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-970.382 slip=0
+09:01:16.000 FILL id=2
+09:01:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-973.132 slip=0
+09:01:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-1619.13 slip=0
+09:01:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-2265.13 slip=0
+09:01:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-2911.13 slip=0
+09:01:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-3557.13 slip=0
+09:01:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-4203.13 slip=0
+09:02:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-3557.13 slip=0
+09:02:20.000 PLC id=3 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+09:02:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-2911.13 slip=0
+09:02:28.000 FILL id=3
+09:02:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-2589.53 slip=0
+09:02:50.000 PLC id=4 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+09:03:22.000 ABT id=4
+09:03:28.000 PLC id=5 vol=2 px=3344.5 tc=1 mkt=0 dir=0
+09:04:00.000 ABT id=5
+09:04:08.000 PLC id=6 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+09:04:18.000 ABT id=6
+09:04:32.000 PLC id=7 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+09:05:08.000 FILL id=7
+09:05:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-2913.92 slip=0
+09:05:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-3559.92 slip=0
+09:05:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-4205.92 slip=0
+09:05:36.000 PLC id=8 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+09:05:40.000 PLC id=9 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+09:05:52.000 FILL id=8
+09:05:52.000 FILL id=9
+09:05:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-4208.72 slip=0
+09:05:58.000 PLC id=10 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+09:05:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-4854.72 slip=0
+09:06:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-5500.72 slip=0
+09:06:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-6146.72 slip=0
+09:06:14.000 ABT id=10
+09:06:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-6792.72 slip=0
+09:06:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-7438.72 slip=0
+09:06:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-8084.72 slip=0
+09:06:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-8730.72 slip=0
+09:06:44.000 PLC id=11 vol=-2 px=3208.5 tc=1 mkt=0 dir=0
+09:07:00.000 FILL id=11
+09:07:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-8409.08 slip=0
+09:07:18.000 PLC id=12 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+09:07:42.000 ABT id=12
+09:07:54.000 PLC id=13 vol=-2 px=3225.5 tc=1 mkt=0 dir=0
+09:08:14.000 ABT id=13
+09:08:20.000 PLC id=14 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+09:08:28.000 FILL id=14
+09:08:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-8733.39 slip=0
+09:08:42.000 PLC id=15 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+09:08:52.000 PLC id=16 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+09:08:52.000 FILL id=15
+09:08:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-8411.7 slip=0.1
+09:08:54.000 ABT id=16
+09:08:58.000 PLC id=17 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+09:09:30.000 ABT id=17
+09:09:42.000 PLC id=18 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+09:09:48.000 FILL id=18
+09:09:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-8736.02 slip=0.0909091
+09:09:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-9382.02 slip=0.0909091
+09:09:56.000 PLC id=19 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+09:10:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-10028 slip=0.0909091
+09:10:02.000 PLC id=20 vol=-2 px=3089.5 tc=1 mkt=0 dir=0
+09:10:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-10674 slip=0.0909091
+09:10:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-11320 slip=0.0909091
+09:10:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-11966 slip=0.0909091
+09:10:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-11320 slip=0.0909091
+09:10:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-10674 slip=0.0909091
+09:10:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-10028 slip=0.0909091
+09:11:04.000 PLC id=21 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+09:11:04.000 ABT id=19
+09:11:04.000 ABT id=20
+09:11:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-9382.02 slip=0.0909091
+09:11:14.000 FILL id=21
+09:11:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-9060.33 slip=0.0833333
+09:11:26.000 PLC id=22 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+09:11:36.000 ABT id=22
+09:11:40.000 PLC id=23 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+09:11:44.000 FILL id=23
+09:11:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-9384.63 slip=0.0769231
+09:11:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-10030.6 slip=0.0769231
+09:11:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-10676.6 slip=0.0769231
+09:12:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-11322.6 slip=0.0769231
+09:12:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-11968.6 slip=0.0769231
+09:12:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-11322.6 slip=0.0769231
+09:12:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-10676.6 slip=0.0769231
+09:12:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-10030.6 slip=0.0769231
+09:12:48.000 PLC id=24 vol=-2 px=3089.5 tc=1 mkt=0 dir=0
+09:12:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-9384.63 slip=0.0769231
+09:12:54.000 PLC id=25 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+09:12:54.000 FILL id=24
+09:12:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-9062.93 slip=0.142857
+09:12:56.000 ABT id=25
+09:13:14.000 PLC id=26 vol=-2 px=3157.5 tc=1 mkt=0 dir=0
+09:13:50.000 ABT id=26
+09:14:00.000 PLC id=27 vol=-2 px=3089.5 tc=1 mkt=0 dir=0
+09:14:24.000 FILL id=27
+09:14:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-9387.24 slip=0.133333
+09:14:28.000 PLC id=28 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+09:14:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-10033.2 slip=0.133333
+09:14:34.000 PLC id=29 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+09:14:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-10679.2 slip=0.133333
+09:14:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-11325.2 slip=0.133333
+09:14:46.000 PLC id=30 vol=2 px=3157.5 tc=1 mkt=0 dir=0
+09:14:46.000 ABT id=28
+09:14:46.000 ABT id=29
+09:14:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-11971.2 slip=0.133333
+09:14:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-12617.2 slip=0.133333
+09:14:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-13263.2 slip=0.133333
+09:15:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-13909.2 slip=0.133333
+09:15:04.000 PLC id=31 vol=2 px=3208.5 tc=1 mkt=0 dir=0
+09:15:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-14555.2 slip=0.133333
+09:15:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-13909.2 slip=0.133333
+09:15:40.000 FILL id=31
+09:15:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-13587.6 slip=0.125
+09:16:04.000 ABT id=30
+09:16:08.000 PLC id=32 vol=-2 px=3191.5 tc=1 mkt=0 dir=0
+09:16:20.000 FILL id=32
+09:16:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-13911.9 slip=0.117647
+09:16:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-14557.9 slip=0.117647
+09:16:28.000 PLC id=33 vol=2 px=3208.5 tc=1 mkt=0 dir=0
+09:16:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-15203.9 slip=0.117647
+09:16:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-15849.9 slip=0.117647
+09:16:40.000 ABT id=33
+09:16:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-16495.9 slip=0.117647
+09:16:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-17141.9 slip=0.117647
+09:16:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-17787.9 slip=0.117647
+09:16:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-18433.9 slip=0.117647
+09:17:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-19079.9 slip=0.117647
+09:17:12.000 PLC id=34 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+09:17:14.000 PLC id=35 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+09:17:14.000 FILL id=34
+09:17:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-18758.3 slip=0.166667
+09:17:26.000 ABT id=35
+09:17:46.000 PLC id=36 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+09:18:00.000 FILL id=36
+09:18:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-19082.7 slip=0.157895
+09:18:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-18436.7 slip=0.157895
+09:18:16.000 PLC id=37 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+09:18:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-17790.7 slip=0.157895
+09:18:24.000 FILL id=37
+09:18:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-17469.1 slip=0.15
+09:18:26.000 PLC id=38 vol=2 px=3293.5 tc=1 mkt=0 dir=0
+09:18:46.000 PLC id=39 vol=-2 px=3378.5 tc=1 mkt=0 dir=0
+09:18:46.000 ABT id=38
+09:18:56.000 FILL id=39
+09:18:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-17793.5 slip=0.142857
+09:19:10.000 PLC id=40 vol=2 px=3378.5 tc=1 mkt=0 dir=0
+09:19:12.000 PLC id=41 vol=2 px=3361.5 tc=1 mkt=0 dir=0
+09:19:12.000 FILL id=40
+09:19:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-17472 slip=0.181818
+09:19:20.000 FILL id=41
+09:19:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-17796.4 slip=0.173913
+09:19:22.000 PLC id=42 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+09:19:26.000 PLC id=43 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+09:19:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-18442.4 slip=0.173913
+09:19:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-19088.4 slip=0.173913
+09:19:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-19734.4 slip=0.173913
+09:19:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-20380.4 slip=0.173913
+09:19:58.000 PLC id=44 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+09:19:58.000 ABT id=42
+09:19:58.000 ABT id=43
+09:20:12.000 PLC id=45 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+09:20:12.000 FILL id=44
+09:20:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-20058.8 slip=0.208333
+09:20:20.000 FILL id=45
+09:20:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-20383.2 slip=0.2
+09:20:24.000 PLC id=46 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+09:20:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-21029.2 slip=0.2
+09:20:28.000 PLC id=47 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+09:20:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-21675.2 slip=0.2
+09:20:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-22321.2 slip=0.2
+09:21:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-21675.2 slip=0.2
+09:21:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-21029.2 slip=0.2
+09:21:18.000 FILL id=47
+09:21:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-20707.6 slip=0.192308
+09:21:24.000 FILL id=46
+09:21:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-21032 slip=0.185185
+09:21:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-21678 slip=0.185185
+09:21:34.000 PLC id=48 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+09:21:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-22324 slip=0.185185
+09:21:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-22970 slip=0.185185
+09:21:48.000 ABT id=48
+09:21:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-23616 slip=0.185185
+09:22:06.000 PLC id=49 vol=-2 px=3242.5 tc=1 mkt=0 dir=0
+09:22:08.000 PLC id=50 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+09:22:08.000 FILL id=49
+09:22:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-23294.3 slip=0.214286
+09:22:18.000 FILL id=50
+09:22:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-23618.7 slip=0.206897
+09:22:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-24264.7 slip=0.206897
+09:22:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-24910.7 slip=0.206897
+09:22:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-24264.7 slip=0.206897
+09:23:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-23618.7 slip=0.206897
+09:23:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-22972.7 slip=0.206897
+09:23:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-22326.7 slip=0.206897
+09:23:18.000 PLC id=51 vol=2 px=3208.5 tc=1 mkt=0 dir=0
+09:23:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-21680.7 slip=0.206897
+09:23:22.000 PLC id=52 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+09:23:22.000 FILL id=51
+09:23:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-21359.1 slip=0.233333
+09:23:24.000 ABT id=52
+09:23:46.000 PLC id=53 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+09:24:18.000 ABT id=53
+09:24:26.000 PLC id=54 vol=2 px=3174.5 tc=1 mkt=0 dir=0
+09:24:56.000 ABT id=54
+09:25:02.000 PLC id=55 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+09:25:14.000 ABT id=55
+09:25:32.000 PLC id=56 vol=-2 px=3072.5 tc=1 mkt=0 dir=0
+09:26:04.000 FILL id=56
+09:26:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-21683.3 slip=0.225806
+09:26:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-22329.3 slip=0.225806
+09:26:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-22975.3 slip=0.225806
+09:26:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-23621.3 slip=0.225806
+09:26:32.000 PLC id=57 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+09:26:36.000 PLC id=58 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+09:26:44.000 FILL id=57
+09:26:44.000 FILL id=58
+09:26:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-23624 slip=0.212121
+09:26:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-24270 slip=0.212121
+09:26:56.000 PLC id=59 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+09:27:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-24916 slip=0.212121
+09:27:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-25562 slip=0.212121
+09:27:12.000 ABT id=59
+09:27:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-26208 slip=0.212121
+09:27:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-26854 slip=0.212121
+09:27:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-27500 slip=0.212121
+09:27:40.000 PLC id=60 vol=-2 px=3021.5 tc=1 mkt=0 dir=0
+09:27:46.000 PLC id=61 vol=-2 px=3038.5 tc=1 mkt=0 dir=0
+09:27:46.000 FILL id=60
+09:27:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-27178.3 slip=0.235294
+09:27:54.000 FILL id=61
+09:27:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-27502.5 slip=0.228571
+09:27:56.000 PLC id=62 vol=2 px=3038.5 tc=1 mkt=0 dir=0
+09:28:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-28148.5 slip=0.228571
+09:28:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-28794.5 slip=0.228571
+09:28:14.000 ABT id=62
+09:28:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-29440.5 slip=0.228571
+09:28:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-30086.5 slip=0.228571
+09:28:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-29440.5 slip=0.228571
+09:28:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-28794.5 slip=0.228571
+09:29:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-28148.5 slip=0.228571
+09:29:14.000 PLC id=63 vol=4 px=3038.5 tc=1 mkt=0 dir=0
+09:29:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-27502.5 slip=0.228571
+09:29:38.000 PLC id=64 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+09:29:38.000 ABT id=63
+09:29:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-28148.5 slip=0.228571
+09:29:46.000 ABT id=64
+09:29:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-28794.5 slip=0.228571
+09:29:50.000 PLC id=65 vol=2 px=3072.5 tc=1 mkt=0 dir=0
+09:29:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-29440.5 slip=0.228571
+09:29:54.000 PLC id=66 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+09:29:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-30086.5 slip=0.228571
+09:30:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-30732.5 slip=0.228571
+09:30:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-31378.5 slip=0.228571
+09:30:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-32024.5 slip=0.228571
+09:30:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-32670.5 slip=0.228571
+09:30:26.000 PLC id=67 vol=2 px=3174.5 tc=1 mkt=0 dir=0
+09:30:26.000 ABT id=65
+09:30:26.000 ABT id=66
+09:30:48.000 PLC id=68 vol=2 px=3157.5 tc=1 mkt=0 dir=0
+09:30:48.000 FILL id=67
+09:30:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-32348.9 slip=0.25
+09:30:52.000 ABT id=68
+09:30:58.000 PLC id=69 vol=-2 px=3157.5 tc=1 mkt=0 dir=0
+09:31:38.000 FILL id=69
+09:31:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-32673.2 slip=0.243243
+09:31:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-33319.2 slip=0.243243
+09:31:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-33965.2 slip=0.243243
+09:31:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-34611.2 slip=0.243243
+09:31:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-35257.2 slip=0.243243
+09:32:02.000 PLC id=70 vol=2 px=3242.5 tc=1 mkt=0 dir=0
+09:32:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-35903.2 slip=0.243243
+09:32:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-36549.2 slip=0.243243
+09:32:16.000 ABT id=70
+09:32:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-37195.2 slip=0.243243
+09:32:34.000 PLC id=71 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+09:32:38.000 PLC id=72 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+09:32:40.000 FILL id=71
+09:32:40.000 FILL id=72
+09:32:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-37198 slip=0.230769
+09:32:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-37844 slip=0.230769
+09:32:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-38490 slip=0.230769
+09:33:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-37844 slip=0.230769
+09:33:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-37198 slip=0.230769
+09:33:42.000 PLC id=73 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+09:33:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-36552 slip=0.230769
+09:33:46.000 FILL id=73
+09:33:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-36230.4 slip=0.225
+09:34:12.000 PLC id=74 vol=-2 px=3378.5 tc=1 mkt=0 dir=0
+09:34:50.000 ABT id=74
+09:34:54.000 PLC id=75 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+09:35:26.000 ABT id=75
+09:35:30.000 PLC id=76 vol=2 px=3293.5 tc=1 mkt=0 dir=0
+09:35:44.000 ABT id=76
+09:35:58.000 PLC id=77 vol=2 px=3361.5 tc=1 mkt=0 dir=0
+09:36:28.000 FILL id=77
+09:36:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-36554.8 slip=0.219512
+09:36:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-37200.8 slip=0.219512
+09:36:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-37846.8 slip=0.219512
+09:36:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-38492.8 slip=0.219512
+09:36:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-39138.8 slip=0.219512
+09:36:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-39784.8 slip=0.219512
+09:37:00.000 PLC id=78 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+09:37:04.000 PLC id=79 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+09:37:22.000 FILL id=78
+09:37:22.000 FILL id=79
+09:37:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-39787.5 slip=0.209302
+09:37:24.000 PLC id=80 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+09:37:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-40433.5 slip=0.209302
+09:37:40.000 ABT id=80
+09:37:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-41079.5 slip=0.209302
+09:37:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-41725.5 slip=0.209302
+09:38:08.000 PLC id=81 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+09:38:12.000 PLC id=82 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+09:38:12.000 FILL id=81
+09:38:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-41403.9 slip=0.227273
+09:38:18.000 FILL id=82
+09:38:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-41728.3 slip=0.222222
+09:38:24.000 PLC id=83 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+09:38:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-42374.3 slip=0.222222
+09:38:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-43020.3 slip=0.222222
+09:38:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-43666.3 slip=0.222222
+09:38:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-44312.3 slip=0.222222
+09:38:44.000 ABT id=83
+09:38:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-44958.3 slip=0.222222
+09:38:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-45604.3 slip=0.222222
+09:39:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-46250.3 slip=0.222222
+09:39:16.000 PLC id=84 vol=-2 px=3208.5 tc=1 mkt=0 dir=0
+09:39:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-45604.3 slip=0.222222
+09:39:20.000 ABT id=84
+09:39:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-44958.3 slip=0.222222
+09:39:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-44312.3 slip=0.222222
+09:39:42.000 PLC id=85 vol=-2 px=3242.5 tc=1 mkt=0 dir=0
+09:39:46.000 PLC id=86 vol=-2 px=3242.5 tc=1 mkt=0 dir=0
+09:39:48.000 FILL id=85
+09:39:48.000 FILL id=86
+09:39:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-44315.1 slip=0.212766
+09:39:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-43669.1 slip=0.212766
+09:40:08.000 PLC id=87 vol=4 px=3208.5 tc=1 mkt=0 dir=0
+09:40:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-43023.1 slip=0.212766
+09:40:14.000 FILL id=87
+09:40:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-43025.8 slip=0.204082
+09:40:18.000 PLC id=88 vol=-2 px=3208.5 tc=1 mkt=0 dir=0
+09:40:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-43671.8 slip=0.204082
+09:40:22.000 PLC id=89 vol=-2 px=3191.5 tc=1 mkt=0 dir=0
+09:40:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-44317.8 slip=0.204082
+09:40:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-44963.8 slip=0.204082
+09:40:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-45609.8 slip=0.204082
+09:40:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-46255.8 slip=0.204082
+09:40:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-46901.8 slip=0.204082
+09:40:54.000 PLC id=90 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+09:40:54.000 ABT id=88
+09:40:54.000 ABT id=89
+09:40:58.000 ABT id=90
+09:40:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-47547.8 slip=0.204082
+09:41:02.000 PLC id=91 vol=-2 px=3089.5 tc=1 mkt=0 dir=0
+09:41:04.000 PLC id=92 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+09:41:04.000 FILL id=91
+09:41:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-47226.1 slip=0.22
+09:41:18.000 FILL id=92
+09:41:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-47550.4 slip=0.215686
+09:41:20.000 PLC id=93 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+09:41:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-48196.4 slip=0.215686
+09:41:28.000 PLC id=94 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+09:41:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-48842.4 slip=0.215686
+09:42:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-48196.4 slip=0.215686
+09:42:10.000 FILL id=94
+09:42:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-47874.7 slip=0.211538
+09:42:14.000 FILL id=93
+09:42:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-48199 slip=0.207547
+09:42:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-48845 slip=0.207547
+09:42:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-49491 slip=0.207547
+09:42:30.000 PLC id=95 vol=-2 px=3072.5 tc=1 mkt=0 dir=0
+09:42:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-50137 slip=0.207547
+09:42:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-50783 slip=0.207547
+09:42:50.000 ABT id=95
+09:43:02.000 PLC id=96 vol=-2 px=3038.5 tc=1 mkt=0 dir=0
+09:43:06.000 PLC id=97 vol=-2 px=3055.5 tc=1 mkt=0 dir=0
+09:43:06.000 FILL id=96
+09:43:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-50461.3 slip=0.222222
+09:43:14.000 FILL id=97
+09:43:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-50785.6 slip=0.218182
+09:43:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-51431.6 slip=0.218182
+09:43:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-52077.6 slip=0.218182
+09:43:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-52723.6 slip=0.218182
+09:43:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-52077.6 slip=0.218182
+09:44:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-51431.6 slip=0.218182
+09:44:14.000 PLC id=98 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+09:44:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-50785.6 slip=0.218182
+09:44:20.000 PLC id=99 vol=2 px=3038.5 tc=1 mkt=0 dir=0
+09:44:20.000 FILL id=98
+09:44:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-50463.9 slip=0.232143
+09:44:22.000 ABT id=99
+09:44:40.000 PLC id=100 vol=2 px=3004.5 tc=1 mkt=0 dir=0
+09:45:54.000 ABT id=100
+09:46:00.000 PLC id=101 vol=-2 px=3140.5 tc=1 mkt=0 dir=0
+09:46:14.000 ABT id=101
+09:46:28.000 PLC id=102 vol=-2 px=3089.5 tc=1 mkt=0 dir=0
+09:46:40.000 FILL id=102
+09:46:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-50788.2 slip=0.22807
+09:46:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-51434.2 slip=0.22807
+09:46:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-52080.2 slip=0.22807
+09:47:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-52726.2 slip=0.22807
+09:47:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-53372.2 slip=0.22807
+09:47:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-54018.2 slip=0.22807
+09:47:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-54664.2 slip=0.22807
+09:47:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-55310.2 slip=0.22807
+09:47:28.000 PLC id=103 vol=2 px=3225.5 tc=1 mkt=0 dir=0
+09:47:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-55956.2 slip=0.22807
+09:47:32.000 PLC id=104 vol=2 px=3225.5 tc=1 mkt=0 dir=0
+09:47:52.000 PLC id=105 vol=2 px=3225.5 tc=1 mkt=0 dir=0
+09:47:52.000 ABT id=103
+09:47:52.000 ABT id=104
+09:47:56.000 FILL id=105
+09:47:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-55634.6 slip=0.224138
+09:48:06.000 PLC id=106 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+09:48:16.000 FILL id=106
+09:48:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-55958.9 slip=0.220339
+09:48:38.000 PLC id=107 vol=-4 px=3208.5 tc=1 mkt=0 dir=0
+09:48:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-55312.9 slip=0.220339
+09:48:46.000 FILL id=107
+09:48:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-55315.6 slip=0.213115
+09:48:52.000 PLC id=108 vol=2 px=3225.5 tc=1 mkt=0 dir=0
+09:48:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-55961.6 slip=0.213115
+09:48:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-56607.6 slip=0.213115
+09:49:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-57253.6 slip=0.213115
+09:49:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-57899.6 slip=0.213115
+09:49:10.000 ABT id=108
+09:49:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-58545.6 slip=0.213115
+09:49:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-59191.6 slip=0.213115
+09:49:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-59837.6 slip=0.213115
+09:49:44.000 PLC id=109 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+09:49:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-59191.6 slip=0.213115
+09:49:48.000 ABT id=109
+09:49:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-58545.6 slip=0.213115
+09:50:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-57899.6 slip=0.213115
+09:50:10.000 PLC id=110 vol=4 px=3259.5 tc=1 mkt=0 dir=0
+09:50:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-57253.6 slip=0.213115
+09:50:36.000 ABT id=110
+09:50:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-57899.6 slip=0.213115
+09:50:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-58545.6 slip=0.213115
+09:50:46.000 PLC id=111 vol=2 px=3293.5 tc=1 mkt=0 dir=0
+09:50:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-59191.6 slip=0.213115
+09:50:52.000 PLC id=112 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+09:50:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-59837.6 slip=0.213115
+09:51:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-60483.6 slip=0.213115
+09:51:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-61129.6 slip=0.213115
+09:51:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-61775.6 slip=0.213115
+09:51:22.000 PLC id=113 vol=2 px=3378.5 tc=1 mkt=0 dir=0
+09:51:22.000 ABT id=111
+09:51:22.000 ABT id=112
+09:51:34.000 PLC id=114 vol=2 px=3361.5 tc=1 mkt=0 dir=0
+09:51:34.000 FILL id=113
+09:51:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-61454 slip=0.225806
+09:51:42.000 FILL id=114
+09:51:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-61778.4 slip=0.222222
+09:51:48.000 PLC id=115 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+09:51:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-62424.4 slip=0.222222
+09:51:54.000 PLC id=116 vol=-2 px=3344.5 tc=1 mkt=0 dir=0
+09:51:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-63070.4 slip=0.222222
+09:52:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-63716.4 slip=0.222222
+09:52:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-64362.4 slip=0.222222
+09:52:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-63716.4 slip=0.222222
+09:52:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-63070.4 slip=0.222222
+09:52:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-62424.4 slip=0.222222
+09:52:58.000 PLC id=117 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+09:52:58.000 ABT id=115
+09:52:58.000 ABT id=116
+09:52:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-61778.4 slip=0.222222
+09:53:06.000 FILL id=117
+09:53:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-61456.9 slip=0.21875
+09:53:20.000 PLC id=118 vol=-2 px=3378.5 tc=1 mkt=0 dir=0
+09:53:30.000 ABT id=118
+09:53:32.000 PLC id=119 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+09:53:38.000 FILL id=119
+09:53:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-61781.3 slip=0.215385
+09:53:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-62427.3 slip=0.215385
+09:53:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-63073.3 slip=0.215385
+09:53:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-63719.3 slip=0.215385
+09:54:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-64365.3 slip=0.215385
+09:54:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-65011.3 slip=0.215385
+09:54:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-64365.3 slip=0.215385
+09:54:44.000 PLC id=120 vol=-4 px=3276.5 tc=1 mkt=0 dir=0
+09:54:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-63719.3 slip=0.215385
+09:54:50.000 PLC id=121 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+09:54:50.000 ABT id=120
+09:54:52.000 FILL id=121
+09:54:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-63397.7 slip=0.212121
+09:55:12.000 PLC id=122 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+09:55:46.000 ABT id=122
+09:55:50.000 PLC id=123 vol=-2 px=3191.5 tc=1 mkt=0 dir=0
+09:56:22.000 ABT id=123
+09:56:28.000 PLC id=124 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+09:56:44.000 ABT id=124
+09:56:54.000 PLC id=125 vol=2 px=3174.5 tc=1 mkt=0 dir=0
+09:57:16.000 FILL id=125
+09:57:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-63722 slip=0.208955
+09:57:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-64368 slip=0.208955
+09:57:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-65014 slip=0.208955
+09:57:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-65660 slip=0.208955
+09:57:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-66306 slip=0.208955
+09:57:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-66952 slip=0.208955
+09:57:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-67598 slip=0.208955
+09:57:56.000 PLC id=126 vol=-2 px=3055.5 tc=1 mkt=0 dir=0
+09:57:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-68244 slip=0.208955
+09:58:00.000 PLC id=127 vol=-2 px=3055.5 tc=1 mkt=0 dir=0
+09:58:18.000 FILL id=126
+09:58:18.000 FILL id=127
+09:58:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-68246.6 slip=0.202899
+09:58:20.000 PLC id=128 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+09:58:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-68892.6 slip=0.202899
+09:58:34.000 ABT id=128
+09:58:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-69538.6 slip=0.202899
+09:58:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-70184.6 slip=0.202899
+09:58:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-70830.6 slip=0.202899
+09:59:02.000 PLC id=129 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+09:59:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-70184.6 slip=0.202899
+09:59:14.000 PLC id=130 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+09:59:14.000 FILL id=129
+09:59:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-69862.9 slip=0.214286
+09:59:20.000 ABT id=130
+09:59:40.000 PLC id=131 vol=2 px=3021.5 tc=1 mkt=0 dir=0
+09:59:48.000 FILL id=131
+09:59:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-70187.2 slip=0.211268
+10:00:08.000 PLC id=132 vol=-2 px=3038.5 tc=1 mkt=0 dir=0
+10:00:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-69541.2 slip=0.211268
+10:00:16.000 FILL id=132
+10:00:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-69219.4 slip=0.208333
+10:00:18.000 PLC id=133 vol=2 px=3038.5 tc=1 mkt=0 dir=0
+10:00:38.000 ABT id=133
+10:00:42.000 PLC id=134 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+10:00:52.000 FILL id=134
+10:00:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-69543.8 slip=0.205479
+10:01:02.000 PLC id=135 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+10:01:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-68897.8 slip=0.205479
+10:01:14.000 FILL id=135
+10:01:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-68576.1 slip=0.202703
+10:01:20.000 PLC id=136 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+10:01:50.000 ABT id=136
+10:01:58.000 PLC id=137 vol=-2 px=3072.5 tc=1 mkt=0 dir=0
+10:02:06.000 FILL id=137
+10:02:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-68900.4 slip=0.2
+10:02:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-69546.4 slip=0.2
+10:02:16.000 PLC id=138 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+10:02:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-70192.4 slip=0.2
+10:02:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-70838.4 slip=0.2
+10:02:24.000 PLC id=139 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+10:02:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-71484.4 slip=0.2
+10:02:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-72130.4 slip=0.2
+10:02:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-72776.4 slip=0.2
+10:02:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-73422.4 slip=0.2
+10:03:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-72776.4 slip=0.2
+10:03:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-72130.4 slip=0.2
+10:03:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-71484.4 slip=0.2
+10:03:26.000 PLC id=140 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+10:03:26.000 ABT id=138
+10:03:26.000 ABT id=139
+10:03:34.000 FILL id=140
+10:03:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-71162.7 slip=0.197368
+10:03:50.000 PLC id=141 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+10:03:58.000 ABT id=141
+10:04:02.000 PLC id=142 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+10:04:04.000 FILL id=142
+10:04:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-71487 slip=0.194805
+10:04:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-72133 slip=0.194805
+10:04:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-72779 slip=0.194805
+10:04:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-73425 slip=0.194805
+10:04:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-74071 slip=0.194805
+10:04:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-74717 slip=0.194805
+10:04:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-75363 slip=0.194805
+10:05:06.000 PLC id=143 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+10:05:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-74717 slip=0.194805
+10:05:14.000 PLC id=144 vol=2 px=3242.5 tc=1 mkt=0 dir=0
+10:05:14.000 FILL id=143
+10:05:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-74395.4 slip=0.205128
+10:05:18.000 ABT id=144
+10:05:40.000 PLC id=145 vol=2 px=3225.5 tc=1 mkt=0 dir=0
+10:06:12.000 ABT id=145
+10:06:18.000 PLC id=146 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+10:06:50.000 ABT id=146
+10:06:56.000 PLC id=147 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+10:07:06.000 ABT id=147
+10:07:24.000 PLC id=148 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+10:07:46.000 FILL id=148
+10:07:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-74719.8 slip=0.202532
+10:07:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-75365.8 slip=0.202532
+10:08:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-76011.8 slip=0.202532
+10:08:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-76657.8 slip=0.202532
+10:08:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-77303.8 slip=0.202532
+10:08:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-77949.8 slip=0.202532
+10:08:26.000 PLC id=149 vol=2 px=3378.5 tc=1 mkt=0 dir=0
+10:08:28.000 PLC id=150 vol=2 px=3378.5 tc=1 mkt=0 dir=0
+10:08:40.000 FILL id=149
+10:08:40.000 FILL id=150
+10:08:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-77952.6 slip=0.197531
+10:08:48.000 PLC id=151 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+10:08:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-78598.6 slip=0.197531
+10:08:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-79244.6 slip=0.197531
+10:09:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-79890.6 slip=0.197531
+10:09:06.000 ABT id=151
+10:09:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-80536.6 slip=0.197531
+10:09:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-81182.6 slip=0.197531
+10:09:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-81828.6 slip=0.197531
+10:09:34.000 PLC id=152 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+10:09:48.000 FILL id=152
+10:09:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-81507 slip=0.195122
+10:10:04.000 PLC id=153 vol=-2 px=3327.5 tc=1 mkt=0 dir=0
+10:10:14.000 FILL id=153
+10:10:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-81831.4 slip=0.192771
+10:10:28.000 PLC id=154 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+10:10:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-81185.4 slip=0.192771
+10:10:38.000 FILL id=154
+10:10:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-80863.8 slip=0.190476
+10:10:46.000 PLC id=155 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+10:11:04.000 ABT id=155
+10:11:10.000 PLC id=156 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+10:11:16.000 FILL id=156
+10:11:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-81188.2 slip=0.188235
+10:11:32.000 PLC id=157 vol=-2 px=3191.5 tc=1 mkt=0 dir=0
+10:11:44.000 FILL id=157
+10:11:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-80866.5 slip=0.186047
+10:11:48.000 PLC id=158 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+10:12:20.000 ABT id=158
+10:12:34.000 PLC id=159 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+10:12:40.000 FILL id=159
+10:12:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-81190.9 slip=0.183908
+10:12:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-81836.9 slip=0.183908
+10:12:46.000 PLC id=160 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+10:12:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-82482.9 slip=0.183908
+10:12:52.000 PLC id=161 vol=-2 px=3157.5 tc=1 mkt=0 dir=0
+10:12:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-83128.9 slip=0.183908
+10:13:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-83774.9 slip=0.183908
+10:13:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-84420.9 slip=0.183908
+10:13:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-85066.9 slip=0.183908
+10:13:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-84420.9 slip=0.183908
+10:13:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-83774.9 slip=0.183908
+10:13:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-83128.9 slip=0.183908
+10:13:54.000 PLC id=162 vol=-2 px=3140.5 tc=1 mkt=0 dir=0
+10:13:54.000 ABT id=160
+10:13:54.000 ABT id=161
+10:14:00.000 FILL id=162
+10:14:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-82807.2 slip=0.181818
+10:14:16.000 PLC id=163 vol=-2 px=3157.5 tc=1 mkt=0 dir=0
+10:14:28.000 ABT id=163
+10:14:30.000 PLC id=164 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+10:14:36.000 FILL id=164
+10:14:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-83131.5 slip=0.179775
+10:14:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-83777.5 slip=0.179775
+10:14:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-84423.5 slip=0.179775
+10:14:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-85069.5 slip=0.179775
+10:14:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-85715.5 slip=0.179775
+10:15:02.000 PLC id=165 vol=-2 px=2987.5 tc=0 mkt=0 dir=0
+10:15:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-87331.8 slip=0.177778
+10:30:02.000 PLC id=166 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+10:30:04.000 FILL id=166
+10:30:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-87656.1 slip=0.175824
+10:30:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-88302.1 slip=0.175824
+10:30:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-88948.1 slip=0.175824
+10:30:30.000 PLC id=167 vol=-2 px=3055.5 tc=1 mkt=0 dir=0
+10:30:44.000 FILL id=167
+10:30:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-88626.3 slip=0.173913
+10:31:06.000 PLC id=168 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+10:31:36.000 ABT id=168
+10:31:44.000 PLC id=169 vol=-2 px=3089.5 tc=1 mkt=0 dir=0
+10:32:02.000 ABT id=169
+10:32:08.000 PLC id=170 vol=2 px=3021.5 tc=1 mkt=0 dir=0
+10:32:10.000 FILL id=170
+10:32:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-88950.6 slip=0.172043
+10:32:30.000 PLC id=171 vol=-4 px=3038.5 tc=1 mkt=0 dir=0
+10:32:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-88304.6 slip=0.172043
+10:32:38.000 FILL id=171
+10:32:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-88307.2 slip=0.168421
+10:32:40.000 PLC id=172 vol=2 px=3038.5 tc=1 mkt=0 dir=0
+10:32:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-88953.2 slip=0.168421
+10:32:46.000 PLC id=173 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+10:32:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-89599.2 slip=0.168421
+10:32:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-90245.2 slip=0.168421
+10:33:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-90891.2 slip=0.168421
+10:33:12.000 PLC id=174 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+10:33:12.000 ABT id=172
+10:33:12.000 ABT id=173
+10:33:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-91537.2 slip=0.168421
+10:33:28.000 PLC id=175 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+10:33:28.000 FILL id=174
+10:33:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-91215.5 slip=0.177083
+10:33:38.000 FILL id=175
+10:33:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-91539.8 slip=0.175258
+10:33:42.000 PLC id=176 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+10:33:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-92185.8 slip=0.175258
+10:33:48.000 PLC id=177 vol=-2 px=3089.5 tc=1 mkt=0 dir=0
+10:33:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-92831.8 slip=0.175258
+10:34:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-93477.8 slip=0.175258
+10:34:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-92831.8 slip=0.175258
+10:34:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-92185.8 slip=0.175258
+10:34:32.000 FILL id=177
+10:34:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-91864.1 slip=0.173469
+10:34:38.000 FILL id=176
+10:34:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-92188.4 slip=0.171717
+10:34:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-92834.4 slip=0.171717
+10:34:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-93480.4 slip=0.171717
+10:34:52.000 PLC id=178 vol=2 px=3157.5 tc=1 mkt=0 dir=0
+10:34:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-94126.4 slip=0.171717
+10:34:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-94772.4 slip=0.171717
+10:35:06.000 ABT id=178
+10:35:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-95418.4 slip=0.171717
+10:35:24.000 PLC id=179 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+10:35:28.000 PLC id=180 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+10:35:30.000 FILL id=179
+10:35:30.000 FILL id=180
+10:35:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-95421.1 slip=0.168317
+10:35:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-96067.1 slip=0.168317
+10:35:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-96713.1 slip=0.168317
+10:36:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-96067.1 slip=0.168317
+10:36:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-95421.1 slip=0.168317
+10:36:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-94775.1 slip=0.168317
+10:36:34.000 PLC id=181 vol=-2 px=3225.5 tc=1 mkt=0 dir=0
+10:36:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-94129.1 slip=0.168317
+10:36:38.000 PLC id=182 vol=-2 px=3242.5 tc=1 mkt=0 dir=0
+10:36:38.000 FILL id=181
+10:36:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-93807.5 slip=0.176471
+10:36:42.000 ABT id=182
+10:37:02.000 PLC id=183 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+10:37:40.000 ABT id=183
+10:37:44.000 PLC id=184 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+10:38:14.000 ABT id=184
+10:38:20.000 PLC id=185 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+10:38:32.000 ABT id=185
+10:38:48.000 PLC id=186 vol=2 px=3344.5 tc=1 mkt=0 dir=0
+10:39:22.000 FILL id=186
+10:39:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-94131.9 slip=0.174757
+10:39:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-94777.9 slip=0.174757
+10:39:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-95423.9 slip=0.174757
+10:39:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-96069.9 slip=0.174757
+10:39:50.000 PLC id=187 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+10:39:54.000 PLC id=188 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+10:40:08.000 FILL id=187
+10:40:08.000 FILL id=188
+10:40:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-96072.7 slip=0.171429
+10:40:14.000 PLC id=189 vol=2 px=3293.5 tc=1 mkt=0 dir=0
+10:40:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-96718.7 slip=0.171429
+10:40:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-97364.7 slip=0.171429
+10:40:30.000 ABT id=189
+10:40:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-98010.7 slip=0.171429
+10:40:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-98656.7 slip=0.171429
+10:40:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-99302.7 slip=0.171429
+10:40:58.000 PLC id=190 vol=2 px=3378.5 tc=1 mkt=0 dir=0
+10:41:00.000 PLC id=191 vol=2 px=3361.5 tc=1 mkt=0 dir=0
+10:41:00.000 FILL id=190
+10:41:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-98981.1 slip=0.179245
+10:41:10.000 FILL id=191
+10:41:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-99305.5 slip=0.17757
+10:41:14.000 PLC id=192 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+10:41:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-99951.5 slip=0.17757
+10:41:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-100598 slip=0.17757
+10:41:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-101244 slip=0.17757
+10:41:32.000 ABT id=192
+10:41:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-101890 slip=0.17757
+10:41:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-102536 slip=0.17757
+10:41:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-103182 slip=0.17757
+10:42:00.000 PLC id=193 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+10:42:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-102536 slip=0.17757
+10:42:10.000 ABT id=193
+10:42:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-101890 slip=0.17757
+10:42:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-101244 slip=0.17757
+10:42:30.000 PLC id=194 vol=-2 px=3327.5 tc=1 mkt=0 dir=0
+10:42:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-100598 slip=0.17757
+10:42:36.000 PLC id=195 vol=-2 px=3327.5 tc=1 mkt=0 dir=0
+10:42:58.000 ABT id=194
+10:42:58.000 ABT id=195
+10:42:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-101244 slip=0.17757
+10:43:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-101890 slip=0.17757
+10:43:08.000 PLC id=196 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+10:43:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-102536 slip=0.17757
+10:43:12.000 PLC id=197 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+10:43:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-103182 slip=0.17757
+10:43:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-103828 slip=0.17757
+10:43:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-104474 slip=0.17757
+10:43:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-105120 slip=0.17757
+10:43:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-105766 slip=0.17757
+10:43:44.000 PLC id=198 vol=-2 px=3191.5 tc=1 mkt=0 dir=0
+10:43:44.000 ABT id=196
+10:43:44.000 ABT id=197
+10:43:46.000 ABT id=198
+10:43:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-106412 slip=0.17757
+10:43:52.000 PLC id=199 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+10:43:58.000 PLC id=200 vol=-2 px=3191.5 tc=1 mkt=0 dir=0
+10:43:58.000 FILL id=199
+10:43:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-106090 slip=0.185185
+10:44:10.000 ABT id=200
+10:44:16.000 PLC id=201 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+10:45:00.000 FILL id=201
+10:45:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-106414 slip=0.183486
+10:45:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-107060 slip=0.183486
+10:45:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-107706 slip=0.183486
+10:45:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-108352 slip=0.183486
+10:45:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-108998 slip=0.183486
+10:45:20.000 PLC id=202 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+10:45:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-109644 slip=0.183486
+10:45:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-110290 slip=0.183486
+10:45:40.000 ABT id=202
+10:45:52.000 PLC id=203 vol=-2 px=3089.5 tc=1 mkt=0 dir=0
+10:45:56.000 PLC id=204 vol=-2 px=3089.5 tc=1 mkt=0 dir=0
+10:46:00.000 FILL id=203
+10:46:00.000 FILL id=204
+10:46:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-110293 slip=0.18018
+10:46:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-110939 slip=0.18018
+10:46:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-111585 slip=0.18018
+10:46:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-112231 slip=0.18018
+10:46:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-111585 slip=0.18018
+10:46:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-110939 slip=0.18018
+10:46:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-110293 slip=0.18018
+10:47:02.000 PLC id=205 vol=2 px=3072.5 tc=1 mkt=0 dir=0
+10:47:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-109647 slip=0.18018
+10:47:08.000 PLC id=206 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+10:47:08.000 FILL id=205
+10:47:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-109325 slip=0.1875
+10:47:12.000 ABT id=206
+10:47:28.000 PLC id=207 vol=2 px=3004.5 tc=1 mkt=0 dir=0
+10:48:06.000 ABT id=207
+10:48:14.000 PLC id=208 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+10:48:44.000 ABT id=208
+10:48:48.000 PLC id=209 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+10:49:06.000 ABT id=209
+10:49:16.000 PLC id=210 vol=-2 px=3038.5 tc=1 mkt=0 dir=0
+10:49:38.000 FILL id=210
+10:49:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-109649 slip=0.185841
+10:49:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-110295 slip=0.185841
+10:49:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-110941 slip=0.185841
+10:49:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-111587 slip=0.185841
+10:50:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-112233 slip=0.185841
+10:50:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-112879 slip=0.185841
+10:50:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-113525 slip=0.185841
+10:50:18.000 PLC id=211 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+10:50:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-114171 slip=0.185841
+10:50:24.000 PLC id=212 vol=2 px=3157.5 tc=1 mkt=0 dir=0
+10:50:38.000 FILL id=212
+10:50:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-113850 slip=0.184211
+10:50:42.000 ABT id=211
+10:50:58.000 PLC id=213 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+10:51:06.000 FILL id=213
+10:51:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-114174 slip=0.182609
+10:51:26.000 PLC id=214 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+10:51:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-113528 slip=0.182609
+10:51:36.000 PLC id=215 vol=-2 px=3140.5 tc=1 mkt=0 dir=0
+10:51:36.000 FILL id=214
+10:51:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-113206 slip=0.189655
+10:51:40.000 FILL id=215
+10:51:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-113531 slip=0.188034
+10:51:42.000 PLC id=216 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+10:51:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-114177 slip=0.188034
+10:51:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-114823 slip=0.188034
+10:51:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-115469 slip=0.188034
+10:52:00.000 ABT id=216
+10:52:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-116115 slip=0.188034
+10:52:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-116761 slip=0.188034
+10:52:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-117407 slip=0.188034
+10:52:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-116761 slip=0.188034
+10:52:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-116115 slip=0.188034
+10:52:58.000 PLC id=217 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+10:52:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-115469 slip=0.188034
+10:53:04.000 PLC id=218 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+10:53:24.000 PLC id=219 vol=2 px=3208.5 tc=1 mkt=0 dir=0
+10:53:24.000 ABT id=217
+10:53:24.000 ABT id=218
+10:53:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-116115 slip=0.188034
+10:53:30.000 ABT id=219
+10:53:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-116761 slip=0.188034
+10:53:36.000 PLC id=220 vol=2 px=3242.5 tc=1 mkt=0 dir=0
+10:53:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-117407 slip=0.188034
+10:53:40.000 PLC id=221 vol=2 px=3242.5 tc=1 mkt=0 dir=0
+10:53:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-118053 slip=0.188034
+10:53:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-118699 slip=0.188034
+10:53:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-119345 slip=0.188034
+10:53:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-119991 slip=0.188034
+10:54:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-120637 slip=0.188034
+10:54:12.000 PLC id=222 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+10:54:12.000 ABT id=220
+10:54:12.000 ABT id=221
+10:54:14.000 ABT id=222
+10:54:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-121283 slip=0.188034
+10:54:20.000 PLC id=223 vol=2 px=3344.5 tc=1 mkt=0 dir=0
+10:54:22.000 PLC id=224 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+10:54:22.000 FILL id=223
+10:54:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-120961 slip=0.194915
+10:54:34.000 FILL id=224
+10:54:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-121285 slip=0.193277
+10:54:38.000 PLC id=225 vol=-2 px=3327.5 tc=1 mkt=0 dir=0
+10:54:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-121931 slip=0.193277
+10:54:44.000 PLC id=226 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+10:54:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-122577 slip=0.193277
+10:55:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-123223 slip=0.193277
+10:55:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-122577 slip=0.193277
+10:55:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-121931 slip=0.193277
+10:55:32.000 FILL id=226
+10:55:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-121610 slip=0.191667
+10:55:38.000 FILL id=225
+10:55:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-121934 slip=0.190083
+10:55:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-122580 slip=0.190083
+10:55:48.000 PLC id=227 vol=2 px=3344.5 tc=1 mkt=0 dir=0
+10:55:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-123226 slip=0.190083
+10:55:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-123872 slip=0.190083
+10:56:08.000 ABT id=227
+10:56:18.000 PLC id=228 vol=2 px=3361.5 tc=1 mkt=0 dir=0
+10:56:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-123226 slip=0.190083
+10:56:24.000 PLC id=229 vol=2 px=3361.5 tc=1 mkt=0 dir=0
+10:56:28.000 FILL id=228
+10:56:28.000 FILL id=229
+10:56:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-123229 slip=0.186992
+10:56:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-123875 slip=0.186992
+10:56:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-124521 slip=0.186992
+10:56:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-125167 slip=0.186992
+10:56:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-125813 slip=0.186992
+10:57:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-125167 slip=0.186992
+10:57:30.000 PLC id=230 vol=-2 px=3327.5 tc=1 mkt=0 dir=0
+10:57:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-124521 slip=0.186992
+10:57:36.000 PLC id=231 vol=-2 px=3344.5 tc=1 mkt=0 dir=0
+10:57:36.000 FILL id=230
+10:57:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-124200 slip=0.193548
+10:57:40.000 ABT id=231
+10:58:00.000 PLC id=232 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+10:58:34.000 ABT id=232
+10:58:42.000 PLC id=233 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+10:59:12.000 ABT id=233
+10:59:18.000 PLC id=234 vol=2 px=3225.5 tc=1 mkt=0 dir=0
+10:59:36.000 ABT id=234
+10:59:44.000 PLC id=235 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+11:00:06.000 FILL id=235
+11:00:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-124524 slip=0.192
+11:00:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-125170 slip=0.192
+11:00:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-125816 slip=0.192
+11:00:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-126462 slip=0.192
+11:00:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-127108 slip=0.192
+11:00:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-127754 slip=0.192
+11:00:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-128400 slip=0.192
+11:00:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-129046 slip=0.192
+11:00:46.000 PLC id=236 vol=-2 px=3140.5 tc=1 mkt=0 dir=0
+11:00:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-129692 slip=0.192
+11:00:52.000 PLC id=237 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+11:01:08.000 FILL id=237
+11:01:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-129370 slip=0.190476
+11:01:10.000 ABT id=236
+11:01:28.000 PLC id=238 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+11:01:40.000 FILL id=238
+11:01:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-129695 slip=0.188976
+11:01:52.000 PLC id=239 vol=2 px=3157.5 tc=1 mkt=0 dir=0
+11:01:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-129049 slip=0.188976
+11:02:02.000 PLC id=240 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+11:02:02.000 FILL id=239
+11:02:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-128727 slip=0.195312
+11:02:08.000 FILL id=240
+11:02:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-129051 slip=0.193798
+11:02:10.000 PLC id=241 vol=-2 px=3140.5 tc=1 mkt=0 dir=0
+11:02:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-129697 slip=0.193798
+11:02:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-130343 slip=0.193798
+11:02:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-130989 slip=0.193798
+11:02:30.000 ABT id=241
+11:02:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-131635 slip=0.193798
+11:02:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-132281 slip=0.193798
+11:02:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-132927 slip=0.193798
+11:02:56.000 PLC id=242 vol=-2 px=3055.5 tc=1 mkt=0 dir=0
+11:02:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-132281 slip=0.193798
+11:03:06.000 ABT id=242
+11:03:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-131635 slip=0.193798
+11:03:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-130989 slip=0.193798
+11:03:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-130343 slip=0.193798
+11:03:28.000 PLC id=243 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+11:03:30.000 PLC id=244 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+11:03:30.000 FILL id=243
+11:03:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-130022 slip=0.2
+11:03:54.000 ABT id=244
+11:03:56.000 PLC id=245 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+11:04:04.000 ABT id=245
+11:04:12.000 PLC id=246 vol=-2 px=3072.5 tc=1 mkt=0 dir=0
+11:04:40.000 ABT id=246
+11:04:52.000 PLC id=247 vol=-2 px=3038.5 tc=1 mkt=0 dir=0
+11:05:00.000 FILL id=247
+11:05:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-130346 slip=0.198473
+11:05:06.000 PLC id=248 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+11:05:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-130992 slip=0.198473
+11:05:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-131638 slip=0.198473
+11:05:14.000 PLC id=249 vol=2 px=3072.5 tc=1 mkt=0 dir=0
+11:05:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-132284 slip=0.198473
+11:05:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-132930 slip=0.198473
+11:05:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-133576 slip=0.198473
+11:05:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-132930 slip=0.198473
+11:06:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-132284 slip=0.198473
+11:06:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-131638 slip=0.198473
+11:06:16.000 PLC id=250 vol=2 px=3072.5 tc=1 mkt=0 dir=0
+11:06:16.000 ABT id=248
+11:06:16.000 ABT id=249
+11:06:18.000 FILL id=250
+11:06:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-131316 slip=0.19697
+11:06:38.000 PLC id=251 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+11:06:50.000 ABT id=251
+11:06:52.000 PLC id=252 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+11:06:58.000 FILL id=252
+11:06:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-131640 slip=0.195489
+11:07:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-132286 slip=0.195489
+11:07:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-132932 slip=0.195489
+11:07:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-133578 slip=0.195489
+11:07:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-134224 slip=0.195489
+11:07:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-134870 slip=0.195489
+11:07:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-135516 slip=0.195489
+11:07:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-134870 slip=0.195489
+11:07:56.000 PLC id=253 vol=2 px=3174.5 tc=1 mkt=0 dir=0
+11:07:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-134224 slip=0.195489
+11:08:06.000 PLC id=254 vol=2 px=3157.5 tc=1 mkt=0 dir=0
+11:08:06.000 FILL id=253
+11:08:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-133903 slip=0.201493
+11:08:08.000 ABT id=254
+11:08:30.000 PLC id=255 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+11:09:02.000 ABT id=255
+11:09:10.000 PLC id=256 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+11:09:40.000 ABT id=256
+11:09:46.000 PLC id=257 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+11:09:56.000 ABT id=257
+11:10:12.000 PLC id=258 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+11:10:36.000 FILL id=258
+11:10:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-134227 slip=0.2
+11:10:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-134873 slip=0.2
+11:10:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-135519 slip=0.2
+11:10:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-136165 slip=0.2
+11:10:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-136811 slip=0.2
+11:11:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-137457 slip=0.2
+11:11:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-138103 slip=0.2
+11:11:16.000 PLC id=259 vol=2 px=3361.5 tc=1 mkt=0 dir=0
+11:11:18.000 PLC id=260 vol=2 px=3361.5 tc=1 mkt=0 dir=0
+11:11:38.000 PLC id=261 vol=2 px=3344.5 tc=1 mkt=0 dir=0
+11:11:38.000 ABT id=259
+11:11:38.000 ABT id=260
+11:11:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-137457 slip=0.2
+11:11:46.000 FILL id=261
+11:11:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-137136 slip=0.198529
+11:11:52.000 PLC id=262 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+11:12:00.000 FILL id=262
+11:12:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-137460 slip=0.19708
+11:12:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-138106 slip=0.19708
+11:12:24.000 PLC id=263 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+11:12:30.000 PLC id=264 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+11:12:30.000 FILL id=263
+11:12:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-137784 slip=0.202899
+11:12:38.000 ABT id=264
+11:12:58.000 PLC id=265 vol=-2 px=3378.5 tc=1 mkt=0 dir=0
+11:13:10.000 FILL id=265
+11:13:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-138109 slip=0.201439
+11:13:18.000 PLC id=266 vol=2 px=3361.5 tc=1 mkt=0 dir=0
+11:13:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-137463 slip=0.201439
+11:13:30.000 FILL id=266
+11:13:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-137141 slip=0.2
+11:13:34.000 PLC id=267 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+11:13:56.000 ABT id=267
+11:13:58.000 PLC id=268 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+11:14:08.000 FILL id=268
+11:14:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-137466 slip=0.198582
+11:14:22.000 PLC id=269 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+11:14:28.000 PLC id=270 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+11:14:28.000 FILL id=269
+11:14:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-137144 slip=0.204225
+11:14:34.000 ABT id=270
+11:14:40.000 PLC id=271 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+11:15:10.000 ABT id=271
+11:15:16.000 PLC id=272 vol=2 px=3293.5 tc=1 mkt=0 dir=0
+11:15:24.000 FILL id=272
+11:15:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-137468 slip=0.202797
+11:15:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-138114 slip=0.202797
+11:15:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-138760 slip=0.202797
+11:15:36.000 PLC id=273 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+11:15:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-139406 slip=0.202797
+11:15:42.000 PLC id=274 vol=-2 px=3242.5 tc=1 mkt=0 dir=0
+11:15:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-140052 slip=0.202797
+11:15:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-140698 slip=0.202797
+11:15:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-141344 slip=0.202797
+11:16:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-141990 slip=0.202797
+11:16:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-141344 slip=0.202797
+11:16:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-140698 slip=0.202797
+11:16:44.000 PLC id=275 vol=-2 px=3208.5 tc=1 mkt=0 dir=0
+11:16:44.000 ABT id=273
+11:16:44.000 ABT id=274
+11:16:46.000 FILL id=275
+11:16:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-140377 slip=0.201389
+11:17:06.000 PLC id=276 vol=-2 px=3225.5 tc=1 mkt=0 dir=0
+11:17:18.000 ABT id=276
+11:17:20.000 PLC id=277 vol=2 px=3174.5 tc=1 mkt=0 dir=0
+11:17:24.000 FILL id=277
+11:17:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-140701 slip=0.2
+11:17:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-141347 slip=0.2
+11:17:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-141993 slip=0.2
+11:17:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-142639 slip=0.2
+11:17:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-143285 slip=0.2
+11:17:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-143931 slip=0.2
+11:18:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-144577 slip=0.2
+11:18:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-143931 slip=0.2
+11:18:24.000 PLC id=278 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+11:18:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-143285 slip=0.2
+11:18:32.000 PLC id=279 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+11:18:32.000 FILL id=278
+11:18:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-142963 slip=0.205479
+11:18:36.000 ABT id=279
+11:18:58.000 PLC id=280 vol=-2 px=3140.5 tc=1 mkt=0 dir=0
+11:20:08.000 ABT id=280
+11:20:16.000 PLC id=281 vol=2 px=3038.5 tc=1 mkt=0 dir=0
+11:20:28.000 ABT id=281
+11:20:44.000 PLC id=282 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+11:21:06.000 FILL id=282
+11:21:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-143288 slip=0.204082
+11:21:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-143934 slip=0.204082
+11:21:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-144580 slip=0.204082
+11:21:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-145226 slip=0.204082
+11:21:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-145872 slip=0.204082
+11:21:44.000 PLC id=283 vol=-2 px=3038.5 tc=1 mkt=0 dir=0
+11:21:48.000 PLC id=284 vol=-2 px=3038.5 tc=1 mkt=0 dir=0
+11:21:58.000 FILL id=283
+11:21:58.000 FILL id=284
+11:21:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-145874 slip=0.201342
+11:22:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-146520 slip=0.201342
+11:22:08.000 PLC id=285 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+11:22:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-147166 slip=0.201342
+11:22:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-147812 slip=0.201342
+11:22:22.000 ABT id=285
+11:22:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-148458 slip=0.201342
+11:22:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-149104 slip=0.201342
+11:22:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-149750 slip=0.201342
+11:22:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-150396 slip=0.201342
+11:22:52.000 PLC id=286 vol=2 px=3157.5 tc=1 mkt=0 dir=0
+11:23:04.000 PLC id=287 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+11:23:04.000 FILL id=286
+11:23:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-150074 slip=0.206667
+11:23:06.000 ABT id=287
+11:23:22.000 PLC id=288 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+11:23:54.000 ABT id=288
+11:24:02.000 PLC id=289 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+11:24:24.000 PLC id=290 vol=-2 px=3242.5 tc=1 mkt=0 dir=0
+11:24:24.000 ABT id=289
+11:24:32.000 FILL id=290
+11:24:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-150399 slip=0.205298
+11:24:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-151045 slip=0.205298
+11:24:50.000 PLC id=291 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+11:24:54.000 PLC id=292 vol=2 px=3242.5 tc=1 mkt=0 dir=0
+11:24:54.000 FILL id=291
+11:24:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-150723 slip=0.210526
+11:25:02.000 ABT id=292
+11:25:08.000 PLC id=293 vol=-2 px=3242.5 tc=1 mkt=0 dir=0
+11:25:38.000 ABT id=293
+11:25:50.000 PLC id=294 vol=-2 px=3242.5 tc=1 mkt=0 dir=0
+11:25:56.000 FILL id=294
+11:25:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-151048 slip=0.20915
+11:26:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-151694 slip=0.20915
+11:26:04.000 PLC id=295 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+11:26:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-152340 slip=0.20915
+11:26:08.000 PLC id=296 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+11:26:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-152986 slip=0.20915
+11:26:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-153632 slip=0.20915
+11:26:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-154278 slip=0.20915
+11:26:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-154924 slip=0.20915
+11:26:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-154278 slip=0.20915
+11:26:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-153632 slip=0.20915
+11:27:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-152986 slip=0.20915
+11:27:12.000 PLC id=297 vol=2 px=3293.5 tc=1 mkt=0 dir=0
+11:27:12.000 ABT id=295
+11:27:12.000 ABT id=296
+11:27:14.000 FILL id=297
+11:27:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-152664 slip=0.207792
+11:27:34.000 PLC id=298 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+11:27:46.000 ABT id=298
+11:27:48.000 PLC id=299 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+11:27:54.000 FILL id=299
+11:27:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-152988 slip=0.206452
+11:28:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-153634 slip=0.206452
+11:28:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-154280 slip=0.206452
+11:28:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-154926 slip=0.206452
+11:28:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-155572 slip=0.206452
+11:28:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-154926 slip=0.206452
+11:28:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-154280 slip=0.206452
+11:28:56.000 PLC id=300 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+11:28:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-153634 slip=0.206452
+11:29:02.000 PLC id=301 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+11:29:02.000 FILL id=300
+11:29:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-153313 slip=0.211538
+11:29:04.000 ABT id=301
+11:29:26.000 PLC id=302 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+11:29:28.000 FILL id=302
+11:29:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-153637 slip=0.210191
+11:29:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-152991 slip=0.210191
+11:29:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-152345 slip=0.210191
+11:29:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-151699 slip=0.210191
+11:30:00.000 PLC id=303 vol=-2 px=3344.5 tc=1 mkt=0 dir=0
+11:30:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-151053 slip=0.210191
+11:30:02.000 ABT id=303
+11:30:04.000 PLC id=304 vol=-2 px=3293.5 tc=0 mkt=0 dir=0
+11:30:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-152670 slip=0.208861
+13:30:00.000 PLC id=305 vol=-2 px=3225.5 tc=1 mkt=0 dir=0
+13:30:12.000 FILL id=305
+13:30:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-152994 slip=0.207547
+13:30:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-153640 slip=0.207547
+13:30:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-154286 slip=0.207547
+13:30:40.000 PLC id=306 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+13:30:44.000 PLC id=307 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+13:30:50.000 FILL id=306
+13:30:50.000 FILL id=307
+13:30:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-154289 slip=0.204969
+13:31:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-154935 slip=0.204969
+13:31:04.000 PLC id=308 vol=-2 px=3225.5 tc=1 mkt=0 dir=0
+13:31:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-155581 slip=0.204969
+13:31:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-156227 slip=0.204969
+13:31:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-156873 slip=0.204969
+13:31:20.000 ABT id=308
+13:31:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-157519 slip=0.204969
+13:31:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-158165 slip=0.204969
+13:31:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-158811 slip=0.204969
+13:31:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-159457 slip=0.204969
+13:31:48.000 PLC id=309 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+13:32:04.000 FILL id=309
+13:32:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-159135 slip=0.203704
+13:32:22.000 PLC id=310 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+13:32:50.000 ABT id=310
+13:33:00.000 PLC id=311 vol=-2 px=3140.5 tc=1 mkt=0 dir=0
+13:33:18.000 ABT id=311
+13:33:24.000 PLC id=312 vol=2 px=3038.5 tc=1 mkt=0 dir=0
+13:33:32.000 FILL id=312
+13:33:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-159459 slip=0.202454
+13:33:46.000 PLC id=313 vol=-2 px=3038.5 tc=1 mkt=0 dir=0
+13:33:50.000 PLC id=314 vol=-2 px=3055.5 tc=1 mkt=0 dir=0
+13:33:50.000 FILL id=313
+13:33:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-159138 slip=0.207317
+13:33:58.000 ABT id=314
+13:34:02.000 PLC id=315 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+13:34:34.000 ABT id=315
+13:34:46.000 PLC id=316 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+13:34:54.000 FILL id=316
+13:34:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-159462 slip=0.206061
+13:35:00.000 PLC id=317 vol=-2 px=3072.5 tc=1 mkt=0 dir=0
+13:35:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-160108 slip=0.206061
+13:35:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-160754 slip=0.206061
+13:35:08.000 PLC id=318 vol=-2 px=3055.5 tc=1 mkt=0 dir=0
+13:35:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-161400 slip=0.206061
+13:35:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-162046 slip=0.206061
+13:35:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-161400 slip=0.206061
+13:35:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-160754 slip=0.206061
+13:35:56.000 FILL id=318
+13:35:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-160432 slip=0.204819
+13:36:00.000 FILL id=317
+13:36:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-160756 slip=0.203593
+13:36:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-161402 slip=0.203593
+13:36:10.000 PLC id=319 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+13:36:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-162048 slip=0.203593
+13:36:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-162694 slip=0.203593
+13:36:30.000 ABT id=319
+13:36:42.000 PLC id=320 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+13:36:46.000 PLC id=321 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+13:36:46.000 FILL id=320
+13:36:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-162373 slip=0.208333
+13:36:54.000 FILL id=321
+13:36:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-162697 slip=0.207101
+13:37:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-163343 slip=0.207101
+13:37:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-163989 slip=0.207101
+13:37:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-163343 slip=0.207101
+13:37:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-162697 slip=0.207101
+13:37:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-162051 slip=0.207101
+13:37:50.000 PLC id=322 vol=-2 px=3140.5 tc=1 mkt=0 dir=0
+13:37:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-161405 slip=0.207101
+13:37:56.000 PLC id=323 vol=-2 px=3157.5 tc=1 mkt=0 dir=0
+13:37:56.000 FILL id=322
+13:37:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-161083 slip=0.211765
+13:38:00.000 ABT id=323
+13:38:18.000 PLC id=324 vol=-2 px=3225.5 tc=1 mkt=0 dir=0
+13:39:32.000 ABT id=324
+13:39:38.000 PLC id=325 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+13:39:50.000 ABT id=325
+13:40:08.000 PLC id=326 vol=2 px=3293.5 tc=1 mkt=0 dir=0
+13:40:42.000 FILL id=326
+13:40:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-161408 slip=0.210526
+13:40:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-162054 slip=0.210526
+13:40:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-162700 slip=0.210526
+13:41:08.000 PLC id=327 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+13:41:12.000 PLC id=328 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+13:41:22.000 FILL id=327
+13:41:22.000 FILL id=328
+13:41:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-162703 slip=0.208092
+13:41:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-163349 slip=0.208092
+13:41:32.000 PLC id=329 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+13:41:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-163995 slip=0.208092
+13:41:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-164641 slip=0.208092
+13:41:48.000 ABT id=329
+13:41:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-165287 slip=0.208092
+13:41:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-165933 slip=0.208092
+13:42:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-166579 slip=0.208092
+13:42:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-167225 slip=0.208092
+13:42:16.000 PLC id=330 vol=4 px=3361.5 tc=1 mkt=0 dir=0
+13:42:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-166579 slip=0.208092
+13:42:30.000 FILL id=330
+13:42:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-166581 slip=0.205714
+13:42:32.000 PLC id=331 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+13:42:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-167227 slip=0.205714
+13:42:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-167873 slip=0.205714
+13:42:50.000 ABT id=331
+13:42:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-168519 slip=0.205714
+13:42:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-169165 slip=0.205714
+13:43:20.000 PLC id=332 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+13:43:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-168519 slip=0.205714
+13:43:28.000 FILL id=332
+13:43:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-168198 slip=0.204545
+13:43:30.000 PLC id=333 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+13:43:50.000 PLC id=334 vol=-2 px=3378.5 tc=1 mkt=0 dir=0
+13:43:50.000 ABT id=333
+13:44:16.000 ABT id=334
+13:44:18.000 PLC id=335 vol=2 px=3344.5 tc=1 mkt=0 dir=0
+13:44:26.000 ABT id=335
+13:44:32.000 PLC id=336 vol=-2 px=3327.5 tc=1 mkt=0 dir=0
+13:45:02.000 ABT id=336
+13:45:22.000 PLC id=337 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+13:45:28.000 ABT id=337
+13:45:34.000 PLC id=338 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+13:46:18.000 FILL id=338
+13:46:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-168522 slip=0.20339
+13:46:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-169168 slip=0.20339
+13:46:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-169814 slip=0.20339
+13:46:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-170460 slip=0.20339
+13:46:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-171106 slip=0.20339
+13:46:38.000 PLC id=339 vol=-2 px=3208.5 tc=1 mkt=0 dir=0
+13:46:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-171752 slip=0.20339
+13:46:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-172398 slip=0.20339
+13:46:58.000 ABT id=339
+13:47:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-173044 slip=0.20339
+13:47:08.000 PLC id=340 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+13:47:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-172398 slip=0.20339
+13:47:14.000 PLC id=341 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+13:47:22.000 FILL id=340
+13:47:22.000 FILL id=341
+13:47:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-172401 slip=0.201117
+13:47:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-173047 slip=0.201117
+13:47:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-173693 slip=0.201117
+13:47:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-173047 slip=0.201117
+13:48:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-172401 slip=0.201117
+13:48:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-171755 slip=0.201117
+13:48:18.000 PLC id=342 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+13:48:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-171109 slip=0.201117
+13:48:22.000 FILL id=342
+13:48:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-170787 slip=0.2
+13:48:46.000 PLC id=343 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+13:49:24.000 ABT id=343
+13:49:30.000 PLC id=344 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+13:50:02.000 ABT id=344
+13:50:08.000 PLC id=345 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+13:50:18.000 ABT id=345
+13:50:34.000 PLC id=346 vol=-2 px=3038.5 tc=1 mkt=0 dir=0
+13:51:06.000 FILL id=346
+13:51:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-171111 slip=0.198895
+13:51:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-171757 slip=0.198895
+13:51:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-172403 slip=0.198895
+13:51:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-173049 slip=0.198895
+13:51:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-173695 slip=0.198895
+13:51:36.000 PLC id=347 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+13:51:40.000 PLC id=348 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+13:51:58.000 FILL id=347
+13:51:58.000 FILL id=348
+13:51:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-173698 slip=0.196721
+13:52:00.000 PLC id=349 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+13:52:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-174344 slip=0.196721
+13:52:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-174990 slip=0.196721
+13:52:18.000 ABT id=349
+13:52:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-175636 slip=0.196721
+13:52:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-176282 slip=0.196721
+13:52:44.000 PLC id=350 vol=-4 px=3055.5 tc=1 mkt=0 dir=0
+13:52:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-175636 slip=0.196721
+13:52:54.000 FILL id=350
+13:52:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-175639 slip=0.194595
+13:53:00.000 PLC id=351 vol=2 px=3072.5 tc=1 mkt=0 dir=0
+13:53:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-176285 slip=0.194595
+13:53:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-176931 slip=0.194595
+13:53:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-177577 slip=0.194595
+13:53:16.000 ABT id=351
+13:53:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-178223 slip=0.194595
+13:53:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-178869 slip=0.194595
+13:53:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-179515 slip=0.194595
+13:53:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-178869 slip=0.194595
+13:54:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-178223 slip=0.194595
+13:54:18.000 PLC id=352 vol=4 px=3106.5 tc=1 mkt=0 dir=0
+13:54:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-177577 slip=0.194595
+13:54:40.000 PLC id=353 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+13:54:40.000 ABT id=352
+13:54:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-178223 slip=0.194595
+13:54:48.000 ABT id=353
+13:54:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-178869 slip=0.194595
+13:54:54.000 PLC id=354 vol=2 px=3157.5 tc=1 mkt=0 dir=0
+13:54:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-179515 slip=0.194595
+13:54:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-180161 slip=0.194595
+13:55:00.000 PLC id=355 vol=2 px=3174.5 tc=1 mkt=0 dir=0
+13:55:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-180807 slip=0.194595
+13:55:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-181453 slip=0.194595
+13:55:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-182099 slip=0.194595
+13:55:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-182745 slip=0.194595
+13:55:26.000 PLC id=356 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+13:55:26.000 ABT id=354
+13:55:26.000 ABT id=355
+13:55:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-183391 slip=0.194595
+13:55:50.000 PLC id=357 vol=2 px=3242.5 tc=1 mkt=0 dir=0
+13:55:50.000 FILL id=356
+13:55:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-183069 slip=0.198925
+13:55:56.000 ABT id=357
+13:56:02.000 PLC id=358 vol=-2 px=3242.5 tc=1 mkt=0 dir=0
+13:56:44.000 FILL id=358
+13:56:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-183393 slip=0.197861
+13:56:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-184039 slip=0.197861
+13:56:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-184685 slip=0.197861
+13:57:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-185331 slip=0.197861
+13:57:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-185977 slip=0.197861
+13:57:06.000 PLC id=359 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+13:57:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-186623 slip=0.197861
+13:57:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-187269 slip=0.197861
+13:57:26.000 ABT id=359
+13:57:38.000 PLC id=360 vol=2 px=3344.5 tc=1 mkt=0 dir=0
+13:57:42.000 PLC id=361 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+13:57:42.000 FILL id=360
+13:57:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-186948 slip=0.202128
+13:57:50.000 FILL id=361
+13:57:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-187272 slip=0.201058
+13:57:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-187918 slip=0.201058
+13:58:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-188564 slip=0.201058
+13:58:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-187918 slip=0.201058
+13:58:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-187272 slip=0.201058
+13:58:50.000 PLC id=362 vol=-2 px=3344.5 tc=1 mkt=0 dir=0
+13:58:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-186626 slip=0.201058
+13:58:56.000 PLC id=363 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+13:58:56.000 FILL id=362
+13:58:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-186305 slip=0.205263
+13:58:58.000 ABT id=363
+13:59:18.000 PLC id=364 vol=-2 px=3395.5 tc=1 mkt=0 dir=0
+14:00:30.000 ABT id=364
+14:00:34.000 PLC id=365 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+14:00:46.000 ABT id=365
+14:01:02.000 PLC id=366 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+14:01:28.000 FILL id=366
+14:01:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-186629 slip=0.204188
+14:01:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-187275 slip=0.204188
+14:01:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-187921 slip=0.204188
+14:01:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-188567 slip=0.204188
+14:01:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-189213 slip=0.204188
+14:01:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-189859 slip=0.204188
+14:02:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-190505 slip=0.204188
+14:02:04.000 PLC id=367 vol=-2 px=3225.5 tc=1 mkt=0 dir=0
+14:02:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-191151 slip=0.204188
+14:02:10.000 PLC id=368 vol=-2 px=3208.5 tc=1 mkt=0 dir=0
+14:02:28.000 PLC id=369 vol=-2 px=3225.5 tc=1 mkt=0 dir=0
+14:02:28.000 ABT id=367
+14:02:28.000 ABT id=368
+14:02:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-190505 slip=0.204188
+14:02:38.000 FILL id=369
+14:02:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-190183 slip=0.203125
+14:02:46.000 PLC id=370 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+14:03:14.000 ABT id=370
+14:03:18.000 PLC id=371 vol=2 px=3225.5 tc=1 mkt=0 dir=0
+14:03:24.000 FILL id=371
+14:03:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-190508 slip=0.202073
+14:03:28.000 PLC id=372 vol=-2 px=3225.5 tc=1 mkt=0 dir=0
+14:03:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-191154 slip=0.202073
+14:03:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-191800 slip=0.202073
+14:03:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-192446 slip=0.202073
+14:03:44.000 ABT id=372
+14:03:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-193092 slip=0.202073
+14:03:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-193738 slip=0.202073
+14:03:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-194384 slip=0.202073
+14:04:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-195030 slip=0.202073
+14:04:18.000 PLC id=373 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+14:04:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-194384 slip=0.202073
+14:04:24.000 ABT id=373
+14:04:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-193738 slip=0.202073
+14:04:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-193092 slip=0.202073
+14:04:46.000 PLC id=374 vol=-2 px=3157.5 tc=1 mkt=0 dir=0
+14:04:48.000 PLC id=375 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+14:04:48.000 FILL id=374
+14:04:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-192770 slip=0.206186
+14:05:08.000 ABT id=375
+14:05:16.000 PLC id=376 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+14:05:22.000 ABT id=376
+14:05:30.000 PLC id=377 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+14:05:58.000 ABT id=377
+14:06:14.000 PLC id=378 vol=-2 px=3055.5 tc=1 mkt=0 dir=0
+14:06:22.000 FILL id=378
+14:06:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-193094 slip=0.205128
+14:06:24.000 PLC id=379 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+14:06:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-193740 slip=0.205128
+14:06:32.000 PLC id=380 vol=2 px=3072.5 tc=1 mkt=0 dir=0
+14:06:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-194386 slip=0.205128
+14:06:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-195032 slip=0.205128
+14:07:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-194386 slip=0.205128
+14:07:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-193740 slip=0.205128
+14:07:22.000 FILL id=380
+14:07:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-193419 slip=0.204082
+14:07:30.000 FILL id=379
+14:07:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-193743 slip=0.203046
+14:07:34.000 PLC id=381 vol=-2 px=3055.5 tc=1 mkt=0 dir=0
+14:07:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-194389 slip=0.203046
+14:07:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-195035 slip=0.203046
+14:07:56.000 ABT id=381
+14:08:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-194389 slip=0.203046
+14:08:06.000 PLC id=382 vol=-2 px=3038.5 tc=1 mkt=0 dir=0
+14:08:10.000 PLC id=383 vol=-2 px=3055.5 tc=1 mkt=0 dir=0
+14:08:10.000 FILL id=382
+14:08:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-194067 slip=0.207071
+14:08:16.000 FILL id=383
+14:08:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-194392 slip=0.20603
+14:08:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-195038 slip=0.20603
+14:08:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-195684 slip=0.20603
+14:08:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-196330 slip=0.20603
+14:08:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-196976 slip=0.20603
+14:08:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-197622 slip=0.20603
+14:08:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-196976 slip=0.20603
+14:09:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-196330 slip=0.20603
+14:09:20.000 PLC id=384 vol=4 px=3089.5 tc=1 mkt=0 dir=0
+14:09:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-195684 slip=0.20603
+14:09:26.000 PLC id=385 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+14:09:26.000 ABT id=384
+14:09:28.000 FILL id=385
+14:09:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-195362 slip=0.205
+14:09:42.000 PLC id=386 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+14:10:20.000 ABT id=386
+14:10:26.000 PLC id=387 vol=2 px=3174.5 tc=1 mkt=0 dir=0
+14:10:58.000 ABT id=387
+14:11:02.000 PLC id=388 vol=-2 px=3225.5 tc=1 mkt=0 dir=0
+14:11:16.000 ABT id=388
+14:11:30.000 PLC id=389 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+14:11:46.000 FILL id=389
+14:11:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-195686 slip=0.20398
+14:11:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-196332 slip=0.20398
+14:12:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-196978 slip=0.20398
+14:12:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-197624 slip=0.20398
+14:12:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-198270 slip=0.20398
+14:12:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-198916 slip=0.20398
+14:12:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-199562 slip=0.20398
+14:12:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-200208 slip=0.20398
+14:12:32.000 PLC id=390 vol=2 px=3293.5 tc=1 mkt=0 dir=0
+14:12:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-200854 slip=0.20398
+14:12:36.000 PLC id=391 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+14:12:56.000 PLC id=392 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+14:12:56.000 ABT id=390
+14:12:56.000 ABT id=391
+14:12:58.000 FILL id=392
+14:12:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-200533 slip=0.20297
+14:13:14.000 PLC id=393 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+14:13:24.000 FILL id=393
+14:13:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-200857 slip=0.20197
+14:13:42.000 PLC id=394 vol=-4 px=3276.5 tc=1 mkt=0 dir=0
+14:13:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-200211 slip=0.20197
+14:13:50.000 FILL id=394
+14:13:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-200214 slip=0.2
+14:13:56.000 PLC id=395 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+14:13:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-200860 slip=0.2
+14:14:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-201506 slip=0.2
+14:14:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-202152 slip=0.2
+14:14:14.000 ABT id=395
+14:14:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-202798 slip=0.2
+14:14:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-203444 slip=0.2
+14:14:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-204090 slip=0.2
+14:14:42.000 PLC id=396 vol=2 px=3361.5 tc=1 mkt=0 dir=0
+14:14:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-203444 slip=0.2
+14:14:52.000 FILL id=396
+14:14:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-203122 slip=0.199029
+14:14:54.000 PLC id=397 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+14:15:12.000 ABT id=397
+14:15:18.000 PLC id=398 vol=2 px=3293.5 tc=1 mkt=0 dir=0
+14:15:20.000 FILL id=398
+14:15:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-203446 slip=0.198068
+14:15:40.000 PLC id=399 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+14:15:42.000 PLC id=400 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+14:15:42.000 FILL id=399
+14:15:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-203125 slip=0.201923
+14:15:52.000 ABT id=400
+14:15:56.000 PLC id=401 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+14:16:28.000 ABT id=401
+14:16:38.000 PLC id=402 vol=2 px=3344.5 tc=1 mkt=0 dir=0
+14:16:46.000 FILL id=402
+14:16:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-203449 slip=0.200957
+14:16:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-204095 slip=0.200957
+14:16:54.000 PLC id=403 vol=-2 px=3327.5 tc=1 mkt=0 dir=0
+14:16:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-204741 slip=0.200957
+14:16:58.000 PLC id=404 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+14:17:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-205387 slip=0.200957
+14:17:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-206033 slip=0.200957
+14:17:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-206679 slip=0.200957
+14:17:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-207325 slip=0.200957
+14:17:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-206679 slip=0.200957
+14:17:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-206033 slip=0.200957
+14:17:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-205387 slip=0.200957
+14:18:02.000 PLC id=405 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+14:18:02.000 ABT id=403
+14:18:02.000 ABT id=404
+14:18:04.000 FILL id=405
+14:18:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-205066 slip=0.2
+14:18:24.000 PLC id=406 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+14:18:36.000 PLC id=407 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+14:18:36.000 ABT id=406
+14:18:42.000 FILL id=407
+14:18:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-205390 slip=0.199052
+14:18:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-206036 slip=0.199052
+14:18:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-206682 slip=0.199052
+14:18:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-207328 slip=0.199052
+14:19:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-207974 slip=0.199052
+14:19:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-208620 slip=0.199052
+14:19:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-209266 slip=0.199052
+14:19:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-208620 slip=0.199052
+14:19:48.000 PLC id=408 vol=-4 px=3191.5 tc=1 mkt=0 dir=0
+14:19:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-207974 slip=0.199052
+14:19:54.000 PLC id=409 vol=-2 px=3191.5 tc=1 mkt=0 dir=0
+14:19:54.000 ABT id=408
+14:19:56.000 FILL id=409
+14:19:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-207652 slip=0.198113
+14:20:16.000 PLC id=410 vol=-2 px=3208.5 tc=1 mkt=0 dir=0
+14:20:48.000 ABT id=410
+14:20:54.000 PLC id=411 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+14:21:26.000 ABT id=411
+14:21:32.000 PLC id=412 vol=2 px=3055.5 tc=1 mkt=0 dir=0
+14:21:42.000 ABT id=412
+14:22:00.000 PLC id=413 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+14:22:18.000 FILL id=413
+14:22:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-207977 slip=0.197183
+14:22:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-208623 slip=0.197183
+14:22:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-209269 slip=0.197183
+14:22:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-209915 slip=0.197183
+14:22:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-210561 slip=0.197183
+14:22:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-211207 slip=0.197183
+14:22:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-211853 slip=0.197183
+14:23:02.000 PLC id=414 vol=-2 px=3021.5 tc=1 mkt=0 dir=0
+14:23:06.000 PLC id=415 vol=-2 px=3021.5 tc=1 mkt=0 dir=0
+14:23:18.000 FILL id=414
+14:23:18.000 FILL id=415
+14:23:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-211855 slip=0.195349
+14:23:26.000 PLC id=416 vol=2 px=3021.5 tc=1 mkt=0 dir=0
+14:23:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-212501 slip=0.195349
+14:23:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-213147 slip=0.195349
+14:23:40.000 ABT id=416
+14:23:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-213793 slip=0.195349
+14:23:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-214439 slip=0.195349
+14:23:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-215085 slip=0.195349
+14:24:10.000 PLC id=417 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+14:24:22.000 PLC id=418 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+14:24:22.000 FILL id=417
+14:24:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-214764 slip=0.199074
+14:24:24.000 ABT id=418
+14:24:44.000 PLC id=419 vol=2 px=3038.5 tc=1 mkt=0 dir=0
+14:25:14.000 ABT id=419
+14:25:22.000 PLC id=420 vol=2 px=3072.5 tc=1 mkt=0 dir=0
+14:25:40.000 ABT id=420
+14:25:46.000 PLC id=421 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+14:25:56.000 FILL id=421
+14:25:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-215088 slip=0.198157
+14:26:08.000 PLC id=422 vol=2 px=3174.5 tc=1 mkt=0 dir=0
+14:26:14.000 PLC id=423 vol=2 px=3157.5 tc=1 mkt=0 dir=0
+14:26:14.000 FILL id=422
+14:26:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-214766 slip=0.201835
+14:26:20.000 ABT id=423
+14:26:26.000 PLC id=424 vol=-2 px=3157.5 tc=1 mkt=0 dir=0
+14:26:56.000 ABT id=424
+14:27:06.000 PLC id=425 vol=-2 px=3157.5 tc=1 mkt=0 dir=0
+14:27:14.000 FILL id=425
+14:27:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-215091 slip=0.200913
+14:27:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-215737 slip=0.200913
+14:27:22.000 PLC id=426 vol=2 px=3174.5 tc=1 mkt=0 dir=0
+14:27:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-216383 slip=0.200913
+14:27:26.000 PLC id=427 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+14:27:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-217029 slip=0.200913
+14:27:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-217675 slip=0.200913
+14:27:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-218321 slip=0.200913
+14:27:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-218967 slip=0.200913
+14:27:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-219613 slip=0.200913
+14:28:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-218967 slip=0.200913
+14:28:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-218321 slip=0.200913
+14:28:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-217675 slip=0.200913
+14:28:30.000 PLC id=428 vol=2 px=3225.5 tc=1 mkt=0 dir=0
+14:28:30.000 ABT id=426
+14:28:30.000 ABT id=427
+14:28:36.000 FILL id=428
+14:28:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-217353 slip=0.2
+14:28:52.000 PLC id=429 vol=2 px=3208.5 tc=1 mkt=0 dir=0
+14:29:04.000 PLC id=430 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+14:29:04.000 ABT id=429
+14:29:10.000 FILL id=430
+14:29:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-217677 slip=0.199095
+14:29:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-218323 slip=0.199095
+14:29:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-218969 slip=0.199095
+14:29:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-219615 slip=0.199095
+14:29:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-220261 slip=0.199095
+14:29:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-220907 slip=0.199095
+14:30:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-220261 slip=0.199095
+14:30:14.000 PLC id=431 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+14:30:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-219615 slip=0.199095
+14:30:22.000 FILL id=431
+14:30:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-219294 slip=0.198198
+14:30:44.000 PLC id=432 vol=2 px=3276.5 tc=1 mkt=0 dir=0
+14:31:16.000 ABT id=432
+14:31:26.000 PLC id=433 vol=2 px=3361.5 tc=1 mkt=0 dir=0
+14:31:54.000 ABT id=433
+14:32:02.000 PLC id=434 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+14:32:12.000 ABT id=434
+14:32:28.000 PLC id=435 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+14:33:02.000 FILL id=435
+14:33:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-219618 slip=0.197309
+14:33:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-220264 slip=0.197309
+14:33:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-220910 slip=0.197309
+14:33:30.000 PLC id=436 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+14:33:34.000 PLC id=437 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+14:33:46.000 FILL id=436
+14:33:46.000 FILL id=437
+14:33:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-220913 slip=0.195556
+14:33:54.000 PLC id=438 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+14:33:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-221559 slip=0.195556
+14:33:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-222205 slip=0.195556
+14:34:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-222851 slip=0.195556
+14:34:08.000 ABT id=438
+14:34:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-223497 slip=0.195556
+14:34:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-224143 slip=0.195556
+14:34:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-224789 slip=0.195556
+14:34:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-225435 slip=0.195556
+14:34:38.000 PLC id=439 vol=-2 px=3208.5 tc=1 mkt=0 dir=0
+14:34:54.000 FILL id=439
+14:34:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-225113 slip=0.19469
+14:35:14.000 PLC id=440 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+14:35:36.000 ABT id=440
+14:35:52.000 PLC id=441 vol=-2 px=3208.5 tc=1 mkt=0 dir=0
+14:36:08.000 ABT id=441
+14:36:14.000 PLC id=442 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+14:36:22.000 FILL id=442
+14:36:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-225438 slip=0.193833
+14:36:36.000 PLC id=443 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+14:36:46.000 PLC id=444 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+14:36:46.000 FILL id=443
+14:36:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-225116 slip=0.197368
+14:36:48.000 ABT id=444
+14:36:52.000 PLC id=445 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+14:37:24.000 ABT id=445
+14:37:36.000 PLC id=446 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+14:37:44.000 FILL id=446
+14:37:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-225440 slip=0.196507
+14:37:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-226086 slip=0.196507
+14:37:50.000 PLC id=447 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+14:37:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-226732 slip=0.196507
+14:37:56.000 PLC id=448 vol=-2 px=3089.5 tc=1 mkt=0 dir=0
+14:38:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-227378 slip=0.196507
+14:38:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-228024 slip=0.196507
+14:38:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-228670 slip=0.196507
+14:38:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-228024 slip=0.196507
+14:38:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-227378 slip=0.196507
+14:38:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-226732 slip=0.196507
+14:39:00.000 PLC id=449 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+14:39:00.000 ABT id=447
+14:39:00.000 ABT id=448
+14:39:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-226086 slip=0.196507
+14:39:08.000 FILL id=449
+14:39:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-225765 slip=0.195652
+14:39:20.000 PLC id=450 vol=-2 px=3123.5 tc=1 mkt=0 dir=0
+14:39:30.000 ABT id=450
+14:39:36.000 PLC id=451 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+14:39:38.000 FILL id=451
+14:39:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-226089 slip=0.194805
+14:39:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-226735 slip=0.194805
+14:39:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-227381 slip=0.194805
+14:39:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-228027 slip=0.194805
+14:40:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-228673 slip=0.194805
+14:40:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-228027 slip=0.194805
+14:40:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-227381 slip=0.194805
+14:40:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-226735 slip=0.194805
+14:40:42.000 PLC id=452 vol=-2 px=3089.5 tc=1 mkt=0 dir=0
+14:40:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-226089 slip=0.194805
+14:40:48.000 PLC id=453 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+14:40:48.000 FILL id=452
+14:40:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-225767 slip=0.198276
+14:40:50.000 ABT id=453
+14:41:10.000 PLC id=454 vol=-2 px=3157.5 tc=1 mkt=0 dir=0
+14:41:44.000 ABT id=454
+14:41:52.000 PLC id=455 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+14:42:22.000 ABT id=455
+14:42:28.000 PLC id=456 vol=2 px=3106.5 tc=1 mkt=0 dir=0
+14:42:40.000 ABT id=456
+14:42:58.000 PLC id=457 vol=2 px=3208.5 tc=1 mkt=0 dir=0
+14:43:34.000 FILL id=457
+14:43:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-226091 slip=0.197425
+14:43:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-226737 slip=0.197425
+14:43:58.000 PLC id=458 vol=-2 px=3191.5 tc=1 mkt=0 dir=0
+14:44:02.000 PLC id=459 vol=-2 px=3191.5 tc=1 mkt=0 dir=0
+14:44:14.000 FILL id=458
+14:44:14.000 FILL id=459
+14:44:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-226740 slip=0.195745
+14:44:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-227386 slip=0.195745
+14:44:22.000 PLC id=460 vol=2 px=3208.5 tc=1 mkt=0 dir=0
+14:44:26.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-228032 slip=0.195745
+14:44:30.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-228678 slip=0.195745
+14:44:36.000 ABT id=460
+14:44:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-229324 slip=0.195745
+14:44:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-229970 slip=0.195745
+14:44:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-230616 slip=0.195745
+14:44:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-231262 slip=0.195745
+14:45:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-231908 slip=0.195745
+14:45:06.000 PLC id=461 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+14:45:10.000 PLC id=462 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+14:45:10.000 FILL id=461
+14:45:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-231587 slip=0.199153
+14:45:22.000 ABT id=462
+14:45:40.000 PLC id=463 vol=2 px=3259.5 tc=1 mkt=0 dir=0
+14:45:54.000 FILL id=463
+14:45:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-231911 slip=0.198312
+14:45:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-231265 slip=0.198312
+14:46:12.000 PLC id=464 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+14:46:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-230619 slip=0.198312
+14:46:18.000 FILL id=464
+14:46:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-230297 slip=0.197479
+14:46:20.000 PLC id=465 vol=2 px=3293.5 tc=1 mkt=0 dir=0
+14:46:40.000 PLC id=466 vol=-2 px=3378.5 tc=1 mkt=0 dir=0
+14:46:40.000 ABT id=465
+14:46:50.000 FILL id=466
+14:46:50.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-230622 slip=0.196653
+14:47:06.000 PLC id=467 vol=4 px=3361.5 tc=1 mkt=0 dir=0
+14:47:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-229976 slip=0.196653
+14:47:14.000 FILL id=467
+14:47:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-229979 slip=0.195021
+14:47:16.000 PLC id=468 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+14:47:20.000 PLC id=469 vol=-2 px=3361.5 tc=1 mkt=0 dir=0
+14:47:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-230625 slip=0.195021
+14:47:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-231271 slip=0.195021
+14:47:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-231917 slip=0.195021
+14:47:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-232563 slip=0.195021
+14:47:52.000 PLC id=470 vol=-2 px=3293.5 tc=1 mkt=0 dir=0
+14:47:52.000 ABT id=468
+14:47:52.000 ABT id=469
+14:48:06.000 PLC id=471 vol=-2 px=3310.5 tc=1 mkt=0 dir=0
+14:48:06.000 FILL id=470
+14:48:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-232241 slip=0.198347
+14:48:14.000 FILL id=471
+14:48:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-232565 slip=0.197531
+14:48:18.000 PLC id=472 vol=2 px=3310.5 tc=1 mkt=0 dir=0
+14:48:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-233211 slip=0.197531
+14:48:24.000 PLC id=473 vol=2 px=3327.5 tc=1 mkt=0 dir=0
+14:48:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-233857 slip=0.197531
+14:48:36.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-234503 slip=0.197531
+14:48:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-233857 slip=0.197531
+14:49:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-233211 slip=0.197531
+14:49:12.000 FILL id=473
+14:49:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-232890 slip=0.196721
+14:49:18.000 FILL id=472
+14:49:18.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-233214 slip=0.195918
+14:49:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-233860 slip=0.195918
+14:49:28.000 PLC id=474 vol=-2 px=3276.5 tc=1 mkt=0 dir=0
+14:49:28.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-234506 slip=0.195918
+14:49:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-235152 slip=0.195918
+14:49:42.000 ABT id=474
+14:49:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-235798 slip=0.195918
+14:50:00.000 PLC id=475 vol=-2 px=3242.5 tc=1 mkt=0 dir=0
+14:50:02.000 PLC id=476 vol=-2 px=3259.5 tc=1 mkt=0 dir=0
+14:50:02.000 FILL id=475
+14:50:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-235477 slip=0.199187
+14:50:12.000 FILL id=476
+14:50:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-235801 slip=0.198381
+14:50:22.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-236447 slip=0.198381
+14:50:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-237093 slip=0.198381
+14:50:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-236447 slip=0.198381
+14:50:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-235801 slip=0.198381
+14:51:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-235155 slip=0.198381
+14:51:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-234509 slip=0.198381
+14:51:12.000 PLC id=477 vol=2 px=3208.5 tc=1 mkt=0 dir=0
+14:51:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-233863 slip=0.198381
+14:51:16.000 PLC id=478 vol=2 px=3191.5 tc=1 mkt=0 dir=0
+14:51:16.000 FILL id=477
+14:51:16.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-233541 slip=0.201613
+14:51:18.000 ABT id=478
+14:51:40.000 PLC id=479 vol=2 px=3140.5 tc=1 mkt=0 dir=0
+14:52:14.000 ABT id=479
+14:52:20.000 PLC id=480 vol=2 px=3174.5 tc=1 mkt=0 dir=0
+14:52:52.000 ABT id=480
+14:52:56.000 PLC id=481 vol=-2 px=3174.5 tc=1 mkt=0 dir=0
+14:53:08.000 ABT id=481
+14:53:26.000 PLC id=482 vol=-2 px=3072.5 tc=1 mkt=0 dir=0
+14:53:58.000 FILL id=482
+14:53:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-233866 slip=0.200803
+14:54:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-234512 slip=0.200803
+14:54:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-235158 slip=0.200803
+14:54:24.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-235804 slip=0.200803
+14:54:26.000 PLC id=483 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+14:54:30.000 PLC id=484 vol=2 px=3123.5 tc=1 mkt=0 dir=0
+14:54:38.000 FILL id=483
+14:54:38.000 FILL id=484
+14:54:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-235806 slip=0.199203
+14:54:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-236452 slip=0.199203
+14:54:50.000 PLC id=485 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+14:54:54.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-237098 slip=0.199203
+14:55:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-237744 slip=0.199203
+14:55:06.000 ABT id=485
+14:55:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-238390 slip=0.199203
+14:55:12.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-239036 slip=0.199203
+14:55:20.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-239682 slip=0.199203
+14:55:34.000 PLC id=486 vol=-2 px=3021.5 tc=1 mkt=0 dir=0
+14:55:42.000 PLC id=487 vol=-2 px=3038.5 tc=1 mkt=0 dir=0
+14:55:42.000 FILL id=486
+14:55:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-239360 slip=0.202381
+14:55:50.000 ABT id=487
+14:56:08.000 PLC id=488 vol=-2 px=3106.5 tc=1 mkt=0 dir=0
+14:56:14.000 FILL id=488
+14:56:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-239685 slip=0.201581
+14:56:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-239039 slip=0.201581
+14:56:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-238393 slip=0.201581
+14:57:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-237747 slip=0.201581
+14:57:08.000 PLC id=489 vol=4 px=3038.5 tc=1 mkt=0 dir=0
+14:57:08.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-237101 slip=0.201581
+14:57:34.000 ABT id=489
+14:57:34.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-237747 slip=0.201581
+14:57:40.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-238393 slip=0.201581
+14:57:44.000 PLC id=490 vol=2 px=3072.5 tc=1 mkt=0 dir=0
+14:57:46.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-239039 slip=0.201581
+14:57:48.000 PLC id=491 vol=2 px=3089.5 tc=1 mkt=0 dir=0
+14:57:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-239685 slip=0.201581
+14:57:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-240331 slip=0.201581
+14:58:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-240977 slip=0.201581
+14:58:06.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-241623 slip=0.201581
+14:58:14.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-242269 slip=0.201581
+14:58:20.000 PLC id=492 vol=2 px=3174.5 tc=1 mkt=0 dir=0
+14:58:20.000 ABT id=490
+14:58:20.000 ABT id=491
+14:58:42.000 PLC id=493 vol=2 px=3157.5 tc=1 mkt=0 dir=0
+14:58:42.000 FILL id=492
+14:58:42.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-241947 slip=0.204724
+14:58:46.000 ABT id=493
+14:58:52.000 PLC id=494 vol=-2 px=3157.5 tc=1 mkt=0 dir=0
+14:59:32.000 FILL id=494
+14:59:32.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-242271 slip=0.203922
+14:59:38.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-242917 slip=0.203922
+14:59:44.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-243563 slip=0.203922
+14:59:48.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-244209 slip=0.203922
+14:59:52.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-244855 slip=0.203922
+14:59:56.000 PLC id=495 vol=2 px=3225.5 tc=1 mkt=0 dir=0
+14:59:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-245501 slip=0.203922
+15:00:02.000 ABT id=495
+15:00:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-246147 slip=0.203922
+15:00:04.000 PLC id=496 vol=2 px=3310.5 tc=0 mkt=0 dir=0
+15:00:04.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-247764 slip=0.203125
+15:00:30.000 STATE pos_sig=nan neg_sig=nan stop=1 pnl=-247764 slip=0.203125

@@ -46,7 +46,7 @@ model_dumper_t::~model_dumper_t()
 void model_dumper_t::run()
 {
     std::vector<std::string> models = strategy_parser_t::get_all_strategy();
-    PLOUTUS_LOGI("find {} models", models.size());
+    PLOUTUS_LOGI("[model_dumper] find {} models", models.size());
     std::string symbol;
     std::map<std::string, double> signals;
     std::map<std::string, bool> subscribed;
@@ -61,7 +61,7 @@ void model_dumper_t::run()
         }
         else
         {
-            PLOUTUS_LOGE("model {} has NO model type", model);
+            PLOUTUS_LOGE("[model_dumper] model {} has NO model type", model);
             model2type_[model] = false;
         }
         //lastupdate md_time local_time signal_value raw_value mid_px
@@ -77,18 +77,18 @@ void model_dumper_t::run()
         symbol = strategy_parser_t::get_string_param(model, "symbol");
         for (auto signal : signals)
         {
-            PLOUTUS_LOGI("model {} signal {} coeff {}", model, signal.first, signal.second);
+            PLOUTUS_LOGI("[model_dumper] model {} signal {} coeff {}", model, signal.first, signal.second);
             model2signals_[model].push_back(signal.first);
             coeffmap_[model][signal.first] = signal.second;
             
-            PLOUTUS_LOGI("subscribe signal {}", signal.first);
+            PLOUTUS_LOGI("[model_dumper] subscribe signal {}", signal.first);
             if (subscribed.find(signal.first) == subscribed.end())
             {
                 subscribe_signal(signal.first, shared_from_this());
                 subscribed[signal.first] = true;
             }
         }
-        PLOUTUS_LOGI("subscribe symbol {} ", symbol);
+        PLOUTUS_LOGI("[model_dumper] subscribe symbol {}", symbol);
 
         if (subscribed.find(symbol) == subscribed.end())
         {
@@ -96,65 +96,70 @@ void model_dumper_t::run()
             subscribed[symbol] = true;
         }
 
-        PLOUTUS_LOGW("model {} has {} signals symbol {} contract {} ticksize {}", model, signals.size(), symbol, model2contract_[model], model2ticksize_[model]);
+        PLOUTUS_LOGW("[model_dumper] model {} has {} signals symbol {} contract {} ticksize {}", model, signals.size(), symbol, model2contract_[model], model2ticksize_[model]);
     }
-    PLOUTUS_LOGW("model dumper find {} models and subscribed {} signals and symbols", models.size(), subscribed.size());
+    PLOUTUS_LOGW("[model_dumper] model dumper find {} models and subscribed {} signals and symbols", models.size(), subscribed.size());
 }
 
+/**
+ * ACK_SIG / ACK_MKT 只记下 Ss 给的缓冲，不往里写：缓冲由 Ss 的行情 / 因子线程写入，
+ * 订阅时新建，时间戳本来就是 0；收到重复的 ACK（如行情断线重订）时也不该把已有时间清掉。
+ */
 void model_dumper_t::recv(const msg_t& msg)
 {
-    if (msg.type == msg_t::ACK_SIG)
+    switch (msg.type)
     {
-        auto signal = static_cast<signal_t*>(msg.buf);
-        if (signal->is_accept)
+        case msg_t::ACK_SIG:
         {
-            signal->time = 0L;
-            signals_[signal->name] = signal;
-        }
-        PLOUTUS_LOGI("subscribed signal {} {} total {}",
-            signal->name, signal->is_accept ? " successfully" : " failed", signals_.size());
-        
-        return;
-    }
-    else if (msg.type == msg_t::ACK_MKT)
-    {
-        auto md = static_cast<market_data_t*>(msg.buf);
-        if (md->is_accept)
-        {
-            md->timestamps.exchange = 0L;
-            for (auto& it : model2contract_)
+            auto signal = static_cast<signal_t*>(msg.buf);
+            if (signal->is_accept)
             {
-                if (md->contract == it.second)
+                signals_[signal->name] = signal;
+            }
+            PLOUTUS_LOGI("[model_dumper] subscribed signal {} {} total {}",
+                signal->name, signal->is_accept ? " successfully" : " failed", signals_.size());
+
+            return;
+        }
+
+        case msg_t::ACK_MKT:
+        {
+            auto md = static_cast<market_data_t*>(msg.buf);
+            if (md->is_accept)
+            {
+                for (auto& it : model2contract_)
                 {
-                    mds_[it.first] = md;
-                    PLOUTUS_LOGI("model {} subscribed mkt contract {}", it.first, it.second);
+                    if (md->contract == it.second)
+                    {
+                        model2md_[it.first] = md;
+                        PLOUTUS_LOGI("[model_dumper] model {} subscribed mkt contract {}", it.first, it.second);
+                    }
                 }
             }
+            else
+            {
+                PLOUTUS_LOGE("[model_dumper] cannot subscribe market data {}", md->contract);
+            }
+            return;
         }
-        else
-        {
-            PLOUTUS_LOGE("cannot subscribe market data {}", md->contract);
-        }
-        return;
-    }
-    else if (msg.type == msg_t::PUB_SIG)
-    {
-        for (auto& it : model2signals_)
-        {
-            update_signals(it.first);
-        }
-    }
-    else if (msg.type == msg_t::PUB_MKT)
-    {
-        for (auto& it : model2signals_)
-        {
-            update_md(it.first);
-        }
-    }
-    else
-    {
-        PLOUTUS_LOGE("unexpected msg type");
-        return;
+
+        case msg_t::PUB_SIG:
+            for (auto& it : model2signals_)
+            {
+                update_signals(it.first);
+            }
+            break;
+
+        case msg_t::PUB_MKT:
+            for (auto& it : model2signals_)
+            {
+                update_md(it.first);
+            }
+            break;
+
+        default:
+            PLOUTUS_LOGE("[model_dumper] unexpected msg type");
+            return;
     }
 }
 
@@ -165,8 +170,7 @@ void model_dumper_t::update_signals(const std::string& model)
     std::string updated_signals = "";
 
     uint64_t last = 0L;
-    ploutus::signal::signal_t* signal;
-    ploutus::types::market_data_t* md = mds_[model];
+    ploutus::types::market_data_t* md = model2md_[model];
     std::map<std::string, double> coeff = coeffmap_[model];
 
     for (auto& it : model2signals_[model])
@@ -185,8 +189,8 @@ void model_dumper_t::update_signals(const std::string& model)
         val += coeff[signals_[it]->name] * double(signals_[it]->value);
         all_signals += (all_signals == "" ? "" : ", ") + signals_[it]->name + ": " + std::to_string(coeff[signals_[it]->name]*double(signals_[it]->value));
     }
-    PLOUTUS_LOGD("model {} [received_signal] timestamp_market: {} "
-        "timestamp_signal: {} signals: {{{}}} [signals]: signal_val: {} {{{}}}",
+    PLOUTUS_LOGD("[model_dumper] model {} [received_signal] timestamp_market={} "
+        "timestamp_signal={} signals: {{{}}} [signals]: signal_val={} {{{}}}",
         model, nano_to_string(uint64_t(md->timestamps.exchange)), last, updated_signals, val, all_signals);
 
     if (last > last_signals_[model].lastupdate)
@@ -194,8 +198,10 @@ void model_dumper_t::update_signals(const std::string& model)
         copy_signal(last_signals_[model], cmpl_signals_[model]);
     }
     last_signals_[model].lastupdate = last;
-    last_signals_[model].md_time = uint64_t(md->timestamps.exchange);
-    last_signals_[model].mid_px = get_mid_px(md);
+    // 时间戳与中间价要来自同一条 tick
+    const auto snapshot = md->snapshot();
+    last_signals_[model].md_time = snapshot.timestamps.exchange;
+    last_signals_[model].mid_px = get_mid_px(snapshot);
 
     if (model2type_[model])
     {
@@ -206,14 +212,14 @@ void model_dumper_t::update_signals(const std::string& model)
         last_signals_[model].signal_value = val;
     }
     last_signals_[model].raw_value = val;
-    PLOUTUS_LOGD("model {} [last_signal] timestamp: {} signal_val: {} raw_val: {} px_time: {} mid_px: {} ",
+    PLOUTUS_LOGD("[model_dumper] model {} [last_signal] timestamp={} signal_val={} raw_val={} px_time={} mid_px={}",
         model, nano_to_string(last_signals_[model].lastupdate), last_signals_[model].signal_value,
         last_signals_[model].raw_value, nano_to_string(last_signals_[model].md_time), last_signals_[model].mid_px);
 }
 
 void model_dumper_t::copy_signal(signal_stat_t& from, signal_stat_t& to)
 {
-    PLOUTUS_LOGD("[cmpl_signal] time {}->{} val {}->{} mid_px {}->{}",
+    PLOUTUS_LOGD("[model_dumper][cmpl_signal] time {}->{} val {}->{} mid_px {}->{}",
         nano_to_string(to.lastupdate), nano_to_string(from.lastupdate),
         to.signal_value, from.signal_value, to.mid_px, from.mid_px);
     
@@ -226,22 +232,22 @@ void model_dumper_t::copy_signal(signal_stat_t& from, signal_stat_t& to)
 
 void model_dumper_t::update_md(const std::string& model)
 {
-    ploutus::types::market_data_t* md = mds_[model];
-    uint64_t timestamp = mds_[model]->timestamps.exchange;
+    const auto md = model2md_[model]->snapshot();
+    uint64_t timestamp = md.timestamps.exchange;
     if (timestamp > last_signals_[model].lastupdate)
     {
-        PLOUTUS_LOGD("[mkt_data] copy_signal here");
+        PLOUTUS_LOGD("[model_dumper][mkt_data] copy_signal here");
         copy_signal(last_signals_[model], cmpl_signals_[model]);
     }
 
-    PLOUTUS_LOGD("[mkt_data] write signals here");
+    PLOUTUS_LOGD("[model_dumper][mkt_data] write signals here");
     signal_update_t update;
     update.set_model(model);
     update.set_contract(model2contract_[model]);
     update.set_timestamp(nano_to_string(timestamp));
     update.set_signal_value(cmpl_signals_[model].signal_value);
-    update.set_lastprice(double(md->lastprice));
-    PLOUTUS_LOGD("[signal_update] model {} contract {} time {} sig {} lastprice {}",
+    update.set_lastprice(md.lastprice);
+    PLOUTUS_LOGD("[model_dumper][signal_update] model {} contract {} time {} sig {} lastprice {}",
         update.model(), update.contract(), update.timestamp(), update.signal_value(), update.lastprice());
     storage_->append(update);
 }

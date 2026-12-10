@@ -4,12 +4,16 @@
  *
  * regression_stat_t — regression_t 运行时状态：交易/行情/时段枚举、信号就绪计数、bigsig 阈值等。
  *
- * 与 strategy_stat_t（持久化统计）分离；各 exec_mode 的 param_ 存在 regression_t::param_t 联合体中。
+ * 与 strategy_stat_t（持久化统计）分离。regression_t::param_ 只放各模式共用的信号 / bigsig 参数；
+ * 各模式自己的参数（take_param_t 等）是 modes/ 下对应模式类的成员。
  */
 #ifndef __PLOUTUS_PRICER_STRATEGY_REGRESSION_STAT_T__
 #define __PLOUTUS_PRICER_STRATEGY_REGRESSION_STAT_T__
 
 #include "market_stat_t.h"
+
+#include <cmath>
+#include <string>
 #include <vector>
 
 namespace ploutus
@@ -238,37 +242,11 @@ namespace ploutus
                 bool     done;
             };
 
+            /** 各模式共用的信号参数；每个模式自己的参数（take_param_t 等）是该模式类的成员 mode_param_。 */
             struct param_t
             {
-                param_t() = default;
-                enum
-                {
-                    TAKE,
-                    SWING,
-                    BAR_INTERVAL,
-                    TOP,
-                    VOLUME_REVERSE,
-                    VOLUME_BAR,
-                    DAILY,
-                    BARTOP,
-                    INTRADAY_VOLUME
-                } type;
-
-                union
-                {
-                    take_param_t take;
-                    swing_param_t swing;
-                    bar_interval_param_t bar_interval;
-                    volume_bar_param_t volume_bar;
-                    volume_reverse_param_t volume_reverse;
-                    top_param_t top;
-                    daily_param_t daily;
-                    bartop_param_t bartop;
-                    intraday_volume_param_t intraday_volume;
-                } data;
                 bigsig_param_t bigsig_param;
                 signal_param_t signal_param;
-                uint64_t bar_size;
             };
 
             struct risk_param_t
@@ -283,7 +261,7 @@ namespace ploutus
                 std::string tradingday;
                 symbol_info_t trade_symbol;
                 uint64_t size;
-                enum
+                enum pricer_type_t
                 {
                     SAME_TICK_PATS = 0,
                     SAME_TICK_TAKER = 1,
@@ -300,7 +278,7 @@ namespace ploutus
                     INTRADAY_VOLUME = 12
                 } pricer_type;
 
-                enum
+                enum trading_status_t
                 {
                     INIT           = 0,
                     READY          = 1,
@@ -309,7 +287,7 @@ namespace ploutus
                     STOPPED        = 4,
                 } trading_status;
 
-                enum
+                enum time_status_t
                 {
                     BEFORE_OPEN  = 0,
                     TRADING_HOUR = 1,
@@ -317,7 +295,7 @@ namespace ploutus
                     AFTER_CLOSE  = 3
                 } time_status;
 
-                enum
+                enum mkt_status_t
                 {
                     NORMAL     = 0,
                     SOFT_ALERT = 1,
@@ -326,7 +304,7 @@ namespace ploutus
                     NO_MAX_MIN = 4
                 } mkt_status;
 
-                enum
+                enum exec_mode_t
                 {
                     LIMIT     = 0,
                     AG_LIMIT  = 1,

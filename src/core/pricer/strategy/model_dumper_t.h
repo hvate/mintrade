@@ -58,7 +58,7 @@ namespace ploutus
                     std::map<std::string, std::string> model2contract_;      // 模型 → trade_symbol
                     std::shared_ptr<ploutus::protobuf::storage_t> storage_;  // 模型特征落盘输出
                     std::map<std::string, ploutus::signal::signal_t*> signals_;      // 因子名 → 绑定指针
-                    std::map<std::string, ploutus::types::market_data_t*> mds_;     // 模型 → 行情指针
+                    std::map<std::string, ploutus::types::market_data_t*> model2md_;     // 模型 → 行情指针
                     std::map<std::string, std::vector<std::string>> model2signals_;  // 模型 → 依赖因子名
                     std::map<std::string, std::map<std::string, double>> coeffmap_;  // 模型 → 因子系数表
 

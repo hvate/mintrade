@@ -30,12 +30,14 @@
 #include "protobuf/order_t.pb.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
+#include "ploutus/interface/order_owner_name_i.h"
 
 #include <map>
 #include <mutex>
 #include <atomic>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace ploutus
@@ -51,14 +53,15 @@ namespace ploutus
             *   1. regression 在 PUB_MKT 后调用 smart_limit_order / gfd_limit_order
             *   2. place_limit_order → position_monitor_::on_order_placed → trade_server_::send(PLC_ORD)
             *   3. Ts 分配 local_id（纳秒时间戳），风控通过后转发 Td；拒单则 ORD_STS/REJECT+done
-            *   4. recv(ORD_STS)：ACCEPT 写入 bid_orders_/ask_orders_；终态更新持仓并 chain_recv
+            *   4. recv(ORD_STS)：ACCEPT / PARTIAL 等非终态写入 bid_orders_/ask_orders_；终态移出、更新持仓并 chain_recv
             *
             * 示例（买入 1 手 GFD @3200）：
             *   place_limit_order(t, +1, 3200, GFD) → Ts local_id=1000000000
             *   ORD_STS ACCEPT local_id=1000000000 → bid_orders_[1000000000]
             *   部分成交后 FILLED done → remove_order → position_monitor_ 更新 → chain → regression
             */
-            class order_handler_t : public i::receptor_wchain_i, public std::enable_shared_from_this<order_handler_t>
+            class order_handler_t : public i::receptor_wchain_i, public i::order_owner_name_i,
+                public std::enable_shared_from_this<order_handler_t>
             {
                 public:
                     typedef protobuf::place_order_t_time_condition_t time_cond_t;
@@ -83,6 +86,16 @@ namespace ploutus
 
                     /** 向 Signal Server 订阅 trade_symbol 行情；回报 ACK_MKT/PUB_MKT 由本类 recv 处理。 */
                     void subscribe();
+
+                    /** Ts 订单流水用的策略名（重启后按它认领旧单）。 */
+                    std::string order_owner_name() const override { return strategy_name_; }
+
+                    /**
+                     * 向 trade_server_t 认领上次运行留下的持仓与挂单（只做一次，重复调用无效）。
+                     * 须在订单链装好之后调用：认领完成后旧单的 ACCEPT 要沿链传给策略。
+                     * 认领完成前 place_limit_order 直接丢弃。subscribe / subscribe_from_losswin 也会调用。
+                     */
+                    void recover_orders();
                     /** 发 UNS_SYM 并清空 market_data_ 绑定。 */
                     void unsubscribe();
                     /** IOC 限价：与 smart_market 同 _pick_price 规则，exec_mode=SMART_LIMIT 时 regression 调用。 */
@@ -107,6 +120,9 @@ namespace ploutus
                      * local_id 由 Ts 在 recv 侧分配（非本类生成）；回报 ORD_STS 中带 Ts 填写的 local_id。
                     */
                     void place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond);
+
+                    /** 重启认领已完成（或无需认领）：此前 place_limit_order 直接丢弃，避免先发单导致恢复的持仓采纳失败。 */
+                    bool recovery_done() const { return recovery_done_; }
                     /** 对所有 bid_orders_ 发 ABT_ORD。 */
                     void cancel_all_bids();
                     /** 对所有 ask_orders_ 发 ABT_ORD。 */
@@ -158,14 +174,14 @@ namespace ploutus
                     std::string get_strat();
                     std::string get_contract();
 
-                    /** 按 local_id 发 ABT_ORD；需 bid_orders_/ask_orders_ 中已有 ACCEPT 写入的 exchange_id。 */
+                    /** 按 local_id 发 ABT_ORD；单子须在挂单表里（收到过任一条非终态回报），已完结的单只打 WARN。 */
                     void cancel_limit_order(uint64_t local_id);
 
                 private:
                     /** 终态 ORD_STS（done）时从 bid/ask 挂单表移除。 */
                     void remove_order(uint64_t local_id);
-                    /** ORD_STS ACCEPT：按 target_volume 正负分 bid/ask 表，键为 Ts 分配的策略 local_id。 */
-                    void add_order(const ploutus::protobuf::order_result_t& result);
+                    /** 非终态 ORD_STS（ACCEPT / PARTIAL…）：登记或刷新挂单表，按 target_volume 正负分 bid/ask，保留撤单中标记。 */
+                    void upsert_order(const ploutus::protobuf::order_result_t& result);
 
                 private:
                     /** 本地 GFD 挂单快照；撤单与 has_bid/has_ask 查询用，IOC 单 ACCEPT 后通常很快 remove。 */
@@ -190,17 +206,21 @@ namespace ploutus
                     void update_price_if_ready();
                     std::string format_last_md_time() const;
                     void reset_order_stat(uint64_t local_id);
+                    bool is_duplicate_result(const ploutus::protobuf::order_result_t& result);
 
 
                 private:
                     double ticksize_;                         // 定价与 cancel/has_* 的 tick 对齐
-                    std::string tag_;                         // 日志前缀 "[order_handler <strat>]"
+                    std::string tag_;                         // 日志前缀 "[order_handler:<strat>]"
                     std::string contract_;                    // symbol_parser 合约名，PLC_ORD.contract
-                    std::string strat_name_;                  // strategy_info.conf 策略名，日志与 Ts 注册
+                    std::string strategy_name_;                  // strategy_info.conf 策略名，日志与 Ts 注册
                     std::recursive_mutex mutex_;              // 保护 bid_orders_/ask_orders_
                     std::map<uint64_t, order_info_t> bid_orders_;  // local_id → 买单（volume>0 侧）
                     std::map<uint64_t, order_info_t> ask_orders_;  // local_id → 卖单
-                    std::unordered_set<std::string> processed_results_;    // 完全相同的重复 ORD_STS 只处理一次
+                    // 完全相同的重复 ORD_STS 只处理一次。在途订单保留全部回报签名，
+                    // 完结后只保留最后一条，内存随订单数而非回报数增长。
+                    std::map<uint64_t, std::unordered_set<std::string>> active_result_sigs_;
+                    std::unordered_map<uint64_t, std::string> done_result_sig_;
                     std::weak_ptr<ploutus::i::sender_i> signal_server_;    // 发 SUB_SYM/UNS_SYM
                     std::shared_ptr<ploutus::i::sender_i> trade_server_;   // 发 PLC_ORD/ABT_ORD，通常为 trade_server_t
                     std::shared_ptr<position_monitor_t> position_monitor_; // 理论/实际持仓与 PnL，regression 读 get_position()
@@ -211,6 +231,9 @@ namespace ploutus
                     std::atomic<uint64_t> cancel_count_;         // cancel_limit_order 调用次数
                     std::atomic<bool> only_chain_traded_;        // 见 set_chain；控制 NEW/ACCEPT 是否 chain_recv
                     std::atomic<uint64_t> last_order_time_;      // 最近一次 place_limit_order 的 timestamp（纳秒）
+                    std::atomic<bool> orders_recovered_{false};  // recover_orders 已发起
+                    std::atomic<bool> recovery_done_{true};      // 认领完成前为 false，期间不发新单
+                    std::atomic<bool> recovery_wait_logged_{false};
             };
         }
     }

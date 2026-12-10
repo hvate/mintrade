@@ -80,6 +80,14 @@ new_cond_trader = c_mod.new_cond_trader
 new_cond_trader.restype = c_void_p
 new_cond_trader.argtypes = [c_void_p, c_void_p, c_char_p, c_char_p, c_uint64, c_char_p, c_char_p]
 
+cond_trader_status = c_mod.cond_trader_status
+cond_trader_status.restype = c_int
+cond_trader_status.argtypes = [c_void_p]
+
+cond_trader_filled = c_mod.cond_trader_filled
+cond_trader_filled.restype = c_int64
+cond_trader_filled.argtypes = [c_void_p]
+
 new_strategy = c_mod.new_strategy
 new_strategy.restype = c_void_p
 new_strategy.argtypes = [c_char_p, c_char_p, c_void_p, c_void_p]
@@ -127,10 +135,6 @@ set_strategy_trade_size.argtypes = [c_void_p, c_int]
 del_pricer = c_mod.del_pricer
 del_pricer.restype = None
 del_pricer.argtypes = [c_void_p]
-
-new_delay_tester = c_mod.new_delay_tester
-new_delay_tester.restype = c_void_p
-new_delay_tester.argtypes = [c_void_p, c_void_p, c_char_p, c_int, c_int, c_int, c_int]
 
 new_signal_dumper = c_mod.new_signal_dumper
 new_signal_dumper.restype = c_void_p
@@ -184,17 +188,6 @@ class SignalDumper(Pricer):
     def print_stat(self):
         print_dumper_stat(self._as_parameter_);
 
-class DelayTester(Pricer):
-    def __init__(self, ts, ss, symbol, delay, interval, total, per):
-        self._as_parameter_ = new_delay_tester(
-            ts,
-            ss,
-            str.encode(symbol.strip()),
-            int(delay),
-            int(interval),
-            int(total),
-            int(per))
-        
 class Strategy(Pricer):
     """regression_t 策略包装：ts 为 mkt.Ts，ss 为 mkt.Ss；下单经 Ts，仓位账本地维护。"""
     def __init__(self, strategy_name, tradingday, ts, ss):
@@ -566,15 +559,48 @@ class QueryDumper(Pricer):
         query_dumper_query(self._as_parameter_, self.QUERY_ORDER_POSITION, "")
 
 class CondTrader(Pricer):
+    """条件单：行情满足 price_cond 时以 trade_price 报一笔 IOC 单。
+
+    td 必须是 Ts（trade server）句柄，直连 Td 会被拒绝。
+    trade_price: 数字为固定价；'U' 涨停 / 'L' 跌停；'S' 或空按买卖方向取涨停 / 跌停。
+    mode: 首字母 B/S 买卖；后缀 I 立即触发，O/C/T/Y 指定开仓 / 平仓 / 平今 / 平昨。
+    """
+    WAITING = 0
+    SENT = 1
+    WORKING = 2
+    FILLED = 3
+    PARTIAL_DONE = 4
+    CANCELED = 5
+    REJECTED = 6
+    FAILED = 7
+
+    STATUS_NAMES = ('WAITING', 'SENT', 'WORKING', 'FILLED', 'PARTIAL_DONE', 'CANCELED', 'REJECTED', 'FAILED')
+
     def __init__(self, md, td, instr, price_cond, volume, trade_price='', mode=''):
         if not isinstance(md, Market) or not isinstance(td, Market):
             raise ArgumentError()
-        self._as_parameter_ = new_cond_trader(
+        handle = new_cond_trader(
             md,
             td,
             str.encode(instr.strip()),
             str.encode(price_cond.strip()),
             int(volume),
             str.encode(trade_price.strip()),
-            str.encode(mode.strip()));
+            str.encode(mode.strip()))
+        if not handle:
+            raise ValueError('CondTrader create failed for %s: td must be a trade server (Ts) and volume > 0' % instr)
+        self._as_parameter_ = handle
+
+    def status(self):
+        return cond_trader_status(self._as_parameter_)
+
+    def status_name(self):
+        s = self.status()
+        return self.STATUS_NAMES[s] if 0 <= s < len(self.STATUS_NAMES) else 'UNKNOWN'
+
+    def filled(self):
+        return cond_trader_filled(self._as_parameter_)
+
+    def done(self):
+        return self.status() >= self.FILLED
 

@@ -19,7 +19,7 @@ regressionv3_t::regressionv3_t(const std::string& strategy_name, const std::stri
   : core_(core_t::new_strategy(strategy_name, tradingday, trade_server_t::new_trade_server(td, true), ss)),
     td_(td)
 {
-    PLOUTUS_LOGD("bridge regression_v3 load strategy {} ", strategy_name);
+    PLOUTUS_LOGD("[regression_v3] bridge regression_v3 load strategy {}", strategy_name);
     core_->start();
 }
 

@@ -45,7 +45,7 @@ void callback_trader_t::recv(const msg_t& msg)
     auto cb = callback_; 
     if (!cb)
     {
-        PLOUTUS_LOGW("[CALLBACK_TRADER] callback null");
+        PLOUTUS_LOGW("[callback_trader] callback null");
         return;
     }
 

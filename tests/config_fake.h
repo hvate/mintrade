@@ -227,6 +227,70 @@ namespace fake
                             "rb_tv_TYPE_5s": 0.3
                         }
                     },
+                    "regression.unknown_pricer": {
+                        "pricer_type": "NO_SUCH_PRICER",
+                        "trade_symbol": "rb",
+                        "size": 1,
+                        "max_loss": 3000.0,
+                        "unrealized_max_loss": 1000.0,
+                        "freeze_seconds": 300,
+                        "stime": "09:00:00",
+                        "etime": "15:00:00",
+                        "trading_hours": ["09:00-10:15"],
+                        "exec_mode": "GFD_LIMIT",
+                        "soft_alert": 10,
+                        "hard_alert": 5
+                    },
+                    "regression.fast": {
+                        "pricer_type": "EARLY_NEXT_TICK_MR",
+                        "trade_symbol": "rb",
+                        "size": 1,
+                        "max_loss": 3000.0,
+                        "unrealized_max_loss": 1000.0,
+                        "freeze_seconds": 300,
+                        "take": 0.8,
+                        "low_take": 0.4,
+                        "late_exec": 100000000,
+                        "model_type": "delta",
+                        "big_sig_pos": 1.0,
+                        "big_sig_neg": -1.0,
+                        "big_sig_type": "fixed",
+                        "stime": "09:00:00",
+                        "etime": "15:00:00",
+                        "trading_hours": ["09:00-10:15", "10:15-10:30", "13:30-15:00"],
+                        "exec_mode": "GFD_LIMIT",
+                        "soft_alert": 10,
+                        "hard_alert": 5,
+                        "signals": {
+                            "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5,
+                            "rb_tv_TYPE_5s": 0.3
+                        }
+                    },
+                    "regression.fast_slow": {
+                        "pricer_type": "EARLY_NEXT_TICK_MR",
+                        "trade_symbol": "rb",
+                        "size": 1,
+                        "max_loss": 3000.0,
+                        "unrealized_max_loss": 1000.0,
+                        "freeze_seconds": 300,
+                        "take": 0.8,
+                        "low_take": 0.4,
+                        "late_exec": 1200000000,
+                        "model_type": "delta",
+                        "big_sig_pos": 1.0,
+                        "big_sig_neg": -1.0,
+                        "big_sig_type": "fixed",
+                        "stime": "09:00:00",
+                        "etime": "15:00:00",
+                        "trading_hours": ["09:00-10:15", "10:15-10:30", "13:30-15:00"],
+                        "exec_mode": "GFD_LIMIT",
+                        "soft_alert": 10,
+                        "hard_alert": 5,
+                        "signals": {
+                            "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5,
+                            "rb_tv_TYPE_5s": 0.3
+                        }
+                    },
                     "regression.same_tick": {
                         "pricer_type": "SAME_TICK_TAKER",
                         "trade_symbol": "rb",

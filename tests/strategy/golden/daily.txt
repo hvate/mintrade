@@ -1,0 +1,8 @@
+00:00:00.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=0 slip=0
+14:59:56.000 PLC id=0 vol=16 px=3276.5 tc=0 mkt=0 dir=0
+14:59:56.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-12931.1 slip=0
+14:59:58.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-7763.06 slip=0
+15:00:02.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=-2595.06 slip=0
+15:00:10.000 STATE pos_sig=nan neg_sig=nan stop=0 pnl=2572.94 slip=0
+15:00:30.000 PLC id=1 vol=-16 px=3242.5 tc=0 mkt=0 dir=0
+15:00:30.000 STATE pos_sig=nan neg_sig=nan stop=1 pnl=-10358 slip=0
