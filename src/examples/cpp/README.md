@@ -1,8 +1,8 @@
 # C++ 回测 / 实盘骨架 Demo
 
-共 **39** 个可执行 `demo_*`（CMake `cpp_demos`；部分需对应 SDK / 中间件才编入），在仓库根目录运行。
+共 **38** 个可执行 `demo_*`（CMake `cpp_demos`；部分需对应 SDK / 中间件才编入），在仓库根目录运行。
 
-`build-replay.sh` 默认构建 **25** 个离线 demo（`core` 分组；无 AMQP / ZMQ / 厂商 SDK）；CTP 另需 `PLOUTUS_BUILD_CTP=ON` 且 SDK 在树内；中间件类另需 `PLOUTUS_BUILD_AMQP` / `PLOUTUS_BUILD_ZMQ`；厂商 Md/Td 见各 `PLOUTUS_BUILD_*=ON`。
+`build-replay.sh` 默认构建 **24** 个离线 demo（`core` 分组；无 AMQP / ZMQ / 厂商 SDK）；CTP 另需 `PLOUTUS_BUILD_CTP=ON` 且 SDK 在树内；中间件类另需 `PLOUTUS_BUILD_AMQP` / `PLOUTUS_BUILD_ZMQ`；厂商 Md/Td 见各 `PLOUTUS_BUILD_*=ON`。
 
 ## Python ↔ C++ 对照
 
@@ -32,7 +32,6 @@
 | `demo_pricerx_callback` | `test_pricerx.py` | tick + TdRander → callback_pricer |
 | `demo_regression_construct` | — | 加载 conf，构造 `regression_t`（smoke，不 replay） |
 | `demo_pricer_order_handler` | — | `order_handler_t` 本地 SUB_SYM + 短回放 + 报单 |
-| `demo_place_order` | — | `test_place_order_t` 订阅行情 + 周期性 IOC 报单（录播 smoke） |
 | `demo_strategy_dry_run` | — | 全链路 regression + Td dry-run（只日志、拒单） |
 | `demo_td_console_orders` | `td_rand.py` | TdRander + td_console IOC 报单 |
 | `demo_amqsvr` | `amqsvr.py`（MdReplayer 演示） | MdReplayer → AmqSvr → RabbitMQ |
@@ -46,10 +45,9 @@
 | `demo_rem_td_query` | `query_position_real.py` / `query_contract.py` | **期货+证券** REM `Td` Pos·Instr·Comm（`rem_trade.py` 为报单；`PLOUTUS_REM_TD_EXCHANGE` 区分期货/证券） |
 | `demo_ustp_md_dump` | `ustp.py` | **期货** USTP `Md` L5 → `TickDumper` |
 | `demo_oes_md_dump` | `oes.py` | **证券 L2** OES `Md` → `TickDumper`（统一 L2 亦可用 `demo_md_l2_dump` + `oes`） |
-| `demo_dfitc_md_dump` | `dfitc.py` | **期货** DFITC XSPEED L1 → `TickDumper`（L2 用 `demo_md_l2_dump` + `dfitc_l2`） |
 | `demo_md_l2_dump` | `md_l2_template.py` / `sipui.py` / `remd.py` 等 | **期货或证券 L2**（`PLOUTUS_MD_L2_VENDOR`；至少一种 L2 适配器编入） |
 
-未提供 C++ 对等示例：CTP 连通见 `demo_ctp_live --connect`；DFITC X1 Td 报单无专用 demo。
+未提供 C++ 对等示例：CTP 连通见 `demo_ctp_live --connect`。
 
 ## 构建（CMake）
 
@@ -64,7 +62,6 @@ cmake -B build \
   -DPLOUTUS_BUILD_ZMQ=OFF \    # 中间件 demo 需 ON + zeromq-devel
   -DPLOUTUS_BUILD_AMQP=OFF \   # 中间件 demo 需 ON + librabbitmq-devel
   -DPLOUTUS_BUILD_USTP=OFF \
-  -DPLOUTUS_BUILD_DFITC=OFF \
   -DPLOUTUS_BUILD_REM=OFF \
   -DPLOUTUS_BUILD_XTP=OFF \
   -DPLOUTUS_BUILD_OES=OFF \
@@ -113,17 +110,17 @@ bash scripts/build-replay.sh -DPLOUTUS_BUILD_AMQP=ON
 cmake --build build --target demo_amqmd -j
 ```
 
-产物目录：**全部 39 个** demo 可执行文件输出至 `build/bin/demo_*`（厂商 `.so` 仍在 `build/ploutus/`；**勿**在 `build/ploutus/` 找 demo 二进制）。
+产物目录：**全部 38 个** demo 可执行文件输出至 `build/bin/demo_*`（厂商 `.so` 仍在 `build/ploutus/`；**勿**在 `build/ploutus/` 找 demo 二进制）。
 
-- **25 离线**（`build-replay.sh` 默认）：`demo_historical_tick_replay` … `demo_place_order`（见 `run-cpp-demos.sh list` → `core`）
-- **条件编译**（15 个）：`demo_ctp_live` / `demo_ctp_signal_live`；`demo_amqsvr` / `demo_amqmd` / `demo_amqsvr_ctp`；`demo_zmqsvr` / `demo_zmqmd` / `demo_zmqsvr_ctp`；`demo_xtp_md_dump` / `demo_rem_md_dump` / `demo_rem_td_query` / `demo_ustp_md_dump` / `demo_oes_md_dump` / `demo_dfitc_md_dump` / `demo_md_l2_dump`
+- **24 离线**（`build-replay.sh` 默认）：见 `run-cpp-demos.sh list` → `core`
+- **条件编译**（14 个）：`demo_ctp_live` / `demo_ctp_signal_live`；`demo_amqsvr` / `demo_amqmd` / `demo_amqsvr_ctp`；`demo_zmqsvr` / `demo_zmqmd` / `demo_zmqsvr_ctp`；`demo_xtp_md_dump` / `demo_rem_md_dump` / `demo_rem_td_query` / `demo_ustp_md_dump` / `demo_oes_md_dump` / `demo_md_l2_dump`
 
-链接：`ploutus_core`、`protobuf::libprotobuf`、Boost.Filesystem（经 `ploutus_link_boost_filesystem`）。厂商 demo 经 `ploutus_set_cpp_demo_vendor`：`RUNTIME_OUTPUT_DIRECTORY`=`build/bin/`，RPATH `$ORIGIN/../ploutus`，并对 devtoolset `libstdc++` 加 `-Wl,-rpath-link`（CentOS 7 上厂商预编译 `.so` 需 **GLIBCXX_3.4.21+**，见 `cmake/PloutusCommon.cmake`）。`ploutus_vendor_libs` 将厂商 `.so` 复制到 `build/ploutus/` 并创建 `lib*.so` 符号链接；**从 `build/bin/` 直接运行一般无需 `LD_LIBRARY_PATH`**（`libstdc++` 符号问题可用 `bash scripts/run-ploutus.sh build/bin/demo_*`）。DFITC 类 demo 额外链接 `-ldl`；X1 Td 相关 `.so` 另链 `-luuid`（`ploutus_link_vendor_so`）。`demo_ctp_live` / `demo_ctp_signal_live` / 中间件 CTP 变体另链 `ctp` + `thost*.so`；AMQP / ZMQ demo 分别链 `amqp_svr` / RabbitMQ、`zmq_svr` / libzmq。
+链接：`ploutus_core`、`protobuf::libprotobuf`、Boost.Filesystem（经 `ploutus_link_boost_filesystem`）。厂商 demo 经 `ploutus_set_cpp_demo_vendor`：`RUNTIME_OUTPUT_DIRECTORY`=`build/bin/`，RPATH `$ORIGIN/../ploutus`，并对 devtoolset `libstdc++` 加 `-Wl,-rpath-link`（CentOS 7 上厂商预编译 `.so` 需 **GLIBCXX_3.4.21+**，见 `cmake/PloutusCommon.cmake`）。`ploutus_vendor_libs` 将厂商 `.so` 复制到 `build/ploutus/` 并创建 `lib*.so` 符号链接；**从 `build/bin/` 直接运行一般无需 `LD_LIBRARY_PATH`**（`libstdc++` 符号问题可用 `bash scripts/run-ploutus.sh build/bin/demo_*`）。`demo_ctp_live` / `demo_ctp_signal_live` / 中间件 CTP 变体另链 `ctp` + `thost*.so`；AMQP / ZMQ demo 分别链 `amqp_svr` / RabbitMQ、`zmq_svr` / libzmq。
 
 ## 一键运行
 
 ```bash
-bash scripts/run-cpp-demos.sh              # 默认 core：25 个离线 demo（无需 CTP / 中间件）
+bash scripts/run-cpp-demos.sh              # 默认 core：24 个离线 demo（无需 CTP / 中间件）
 bash scripts/run-cpp-demos.sh backtest     # 快烟：仅 3 个因子 / regression demo
 bash scripts/run-cpp-demos.sh list         # 分组与 demo 名
 bash scripts/run-cpp-demos.sh middleware   # ZMQ / AMQP 有界冒烟（需对应 demo 已构建）
@@ -131,18 +128,18 @@ bash scripts/run-cpp-demos.sh middleware   # ZMQ / AMQP 有界冒烟（需对应
 
 | 分组 | 数量 | 说明 |
 |------|------|------|
-| `core`（默认） | 25 | 全部 replay-safe demo（`build-replay.sh` 可构建） |
+| `core`（默认） | 24 | 全部 replay-safe demo（`build-replay.sh` 可构建） |
 | `backtest` | 3 | `demo_historical_tick_replay`、`demo_market_update_backtest`、`demo_live_trading_system` |
 | `replay` | 4 | 生成 / 校验 / 落盘 tick 与 `market_update` |
 | `signal` | 6 | Signal Server 与 conf / 因子浏览（录播） |
 | `query` | 2 | `query_dumper_t` mock Td |
 | `bridge` | 2 | bridge 回测包装 |
-| `pricer` | 8 | cond_trader、order_handler、place_order、dry-run 等 |
+| `pricer` | 7 | cond_trader、model_dumper、order_handler、dry-run 等 |
 | `middleware` | ≤4 | `demo_amqsvr`+`demo_amqmd`、`demo_zmqsvr`+`demo_zmqmd`（有界 timeout） |
 | `ctp` | 1 | `demo_ctp_live --strategy` + `PLOUTUS_DEMO_DRY_RUN=1`（需 CTP 配置） |
 | `all` | — | `core` + middleware + ctp（缺则 SKIP） |
 
-其余 **15** 个 demo 为 CTP / 中间件 / 厂商 SDK 条件编译目标，见下文各节单独构建与运行。
+其余 **14** 个 demo 为 CTP / 中间件 / 厂商 SDK 条件编译目标，见下文各节单独构建与运行。
 
 ## Demo — tick 落盘（无策略）
 
@@ -210,7 +207,7 @@ export PLOUTUS_TRADING_DAY=20161111
 
 ## Demo — model_dumper 模型快照
 
-**链路**：tick → Ss → `model_dumper_t` → `YYYYmmdd.model_dump`（默认用 `fixtures/model_dumper/strategy_info.conf` 单模型 conf）。
+**链路**：tick → Ss → `model_dumper_t` → `YYYYmmdd.model_dump`（默认读 `src/examples/cpp/fixtures/model_dumper/strategy_info.conf`，该文件不在仓库里；需用 `PLOUTUS_MODEL_DUMPER_STRATEGY_CONF` 指向策略条目含 `symbol` + `model_type` 的 conf）。
 
 ```bash
 export PLOUTUS_CONFIG_DIR=src/examples/python
@@ -397,7 +394,7 @@ Python 对照：终端 1 `zmqsvr.py`（CTP 模式），录播联调用本 C++ `d
 
 **前置**：地址须与 `zmqaddr.py` 一致（默认 `ipc://zmq_pub`、`ipc://zmq_svr`）；CTP SDK 在 `src/adapters/ctp/v6.3.15/lib/`；SimNow/券商 Md 账号。**必须**提供 CTP 配置（见下）；合约列表见 `instrs.txt`（客户端 `demo_zmqmd` 按同文件订阅）。
 
-**路径解析**：与录播 demo 相同，可从仓库根或 `build/bin/` 运行；`instrs.txt` 等相对路径自动按仓库根解析。**`PLOUTUS_CONFIG_DIR` 须指向 `src/examples/python`**（或绝对路径如 `/root/mintrade-main/src/examples/python`），**不要**设为 `build/ploutus`（该目录无示例 conf / `instrs.txt`）。
+**路径解析**：与录播 demo 相同，可从仓库根或 `build/bin/` 运行；`instrs.txt` 等相对路径自动按仓库根解析。**`PLOUTUS_CONFIG_DIR` 须指向仓库根 `config/`**（或其绝对路径；默认值 `src/examples/python` 里没有 conf），**不要**设为 `build/ploutus`（该目录无示例 conf / `instrs.txt`）。
 
 **构建**（须同时打开 ZMQ 与 CTP）：
 
@@ -413,7 +410,7 @@ cmake --build build --target demo_zmqsvr_ctp demo_zmqmd -j
 
 **CTP 配置**（勿将真实口令提交 Git；**二选一**）：
 
-1. **JSON**（推荐）：复制 [`ctp_config.example.json`](ctp_config.example.json)，填入 SimNow/券商 **Md** 参数（`demo_zmqsvr_ctp` 只需 `md_ctp` / `run.md_exchange`，无需 Td）：
+1. **JSON**（推荐）：复制 [`ctp_config.example.json`](../../../config/ctp_config.example.json)，填入 SimNow/券商 **Md** 参数（`demo_zmqsvr_ctp` 只需 `md_ctp` / `run.md_exchange`，无需 Td）：
 
 ```bash
 cp config/ctp_config.example.json /path/to/my_ctp_md.json   # 编辑 user/password
@@ -451,7 +448,7 @@ export PLOUTUS_CONFIG_DIR=src/examples/python
 | `PLOUTUS_CTP_MD_IP` | — | 无 JSON 时的行情 front |
 | `PLOUTUS_CTP_MD_BROKER` | — | 经纪公司代码 |
 | `PLOUTUS_CTP_MD_USER` / `PLOUTUS_CTP_MD_PASSWORD` | — | 行情账号/密码 |
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python` | 示例 conf 与 `instrs.txt`；**勿用** `build/ploutus` |
+| `PLOUTUS_CONFIG_DIR` | `src/examples/python`（无 conf，需设为 `config`） | 示例 conf 与 `instrs.txt`；**勿用** `build/ploutus` |
 | `PLOUTUS_ZMQ_PUB_ADDR` / `SVR_ADDR` | `ipc://zmq_pub` / `ipc://zmq_svr` | 须与对端一致 |
 | `PLOUTUS_ZMQ_DB` | `zmq_futures` | 落盘根目录 |
 | `PLOUTUS_INSTRS_FILE` | `<config>/instrs.txt` | 须 `export` 或命令前内联 |
@@ -517,17 +514,6 @@ export PLOUTUS_CONFIG_DIR=src/examples/python
 bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
 cmake --build build --target demo_pricer_order_handler -j
 PLOUTUS_REPLAY_MAX_TICKS=50 build/bin/demo_pricer_order_handler
-```
-
-## Demo — place_order 冒烟探针（`demo_place_order`）
-
-**链路**：`MdReplayer` → `Ss` → `test_place_order_t` → `Ts` → `TdRander`；每 10 个 tick 在合约 min 价发 IOC 买单。
-
-```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
-cmake --build build --target demo_place_order -j
-PLOUTUS_REPLAY_MAX_TICKS=100 build/bin/demo_place_order
 ```
 
 ## Demo — Strategy dry-run（`demo_strategy_dry_run`）
@@ -649,7 +635,7 @@ build/bin/demo_rem_td_query
 
 也可用 `bash scripts/run-ploutus.sh build/bin/demo_rem_*` 处理 `libstdc++` 路径。
 
-## Demo — 厂商 Md 落盘（XTP / USTP / OES / DFITC / L2）
+## Demo — 厂商 Md 落盘（XTP / USTP / OES / L2）
 
 各 demo 均为 **`Md` → `TickDumper` → `FileSysDb`**，凭证经环境变量（无硬编码账号）。市场分类见 [ADAPTERS.md](../../../docs/ADAPTERS.md)。
 
@@ -658,8 +644,7 @@ build/bin/demo_rem_td_query
 | `demo_xtp_md_dump` | 证券 | `PLOUTUS_BUILD_XTP=ON` | `xtp.py` | `PLOUTUS_XTP_MD_*`、`PLOUTUS_XTP_MD_LOCATION=sh\|sz`、`PLOUTUS_XTP_DB` |
 | `demo_ustp_md_dump` | 期货 | `PLOUTUS_BUILD_USTP=ON` | `ustp.py` | `PLOUTUS_USTP_MD_*`、`PLOUTUS_USTP_DB` |
 | `demo_oes_md_dump` | 证券 L2 | `PLOUTUS_BUILD_OES=ON` | `oes.py` | `PLOUTUS_OES_MD_*`、`PLOUTUS_OES_DB` |
-| `demo_dfitc_md_dump` | 期货 L1 | `PLOUTUS_BUILD_DFITC=ON` | `dfitc.py` | `PLOUTUS_DFITC_MD_*`、`PLOUTUS_DFITC_DB` |
-| `demo_md_l2_dump` | 期货/证券 L2 | 至少一种 L2 适配器 ON | `md_l2_template.py` 等 | `PLOUTUS_MD_L2_VENDOR`（`remd`/`oes`/`sipui`/`dfitc_l2`/…）、`PLOUTUS_MD_L2_*`、`PLOUTUS_MD_L2_DB` |
+| `demo_md_l2_dump` | 期货/证券 L2 | 至少一种 L2 适配器 ON | `md_l2_template.py` 等 | `PLOUTUS_MD_L2_VENDOR`（`remd`/`oes`/`sipui`/…）、`PLOUTUS_MD_L2_*`、`PLOUTUS_MD_L2_DB` |
 
 **构建示例**（以 XTP 为例；其余替换 `PLOUTUS_BUILD_*` 与 target 名）：
 
@@ -683,7 +668,7 @@ export PLOUTUS_XTP_MD_LOCATION=sh
 build/bin/demo_xtp_md_dump
 ```
 
-L2 统一入口：`PLOUTUS_MD_L2_VENDOR=remd`（证券深度）或 `oes` / `sipui` / `dfitc_l2` 等 → `build/bin/demo_md_l2_dump`。DFITC X1 Td 报单无专用 C++ demo。
+L2 统一入口：`PLOUTUS_MD_L2_VENDOR=remd`（证券深度）或 `oes` / `sipui` 等 → `build/bin/demo_md_l2_dump`。
 
 ## Demo — CTP 实时行情算因子并写 log（`demo_ctp_signal_live`）
 
@@ -720,13 +705,13 @@ bash scripts/run-ploutus.sh build/bin/demo_ctp_signal_live
 
 ## Demo — CTP 实盘（`demo_ctp_live`）
 
-原 `demo_live_ctp`、`demo_live_ctp_strategy`、`demo_ctp_full_pipeline` 已合并为**单一可执行文件**，通过 CLI 或 `PLOUTUS_CTP_MODE` 选择层级：
+`demo_ctp_live` 是单一可执行文件，通过 CLI 或 `PLOUTUS_CTP_MODE` 选择层级：
 
 | 模式 | CLI / env | 作用 |
 |------|-----------|------|
 | **connect** | `--connect`（默认） | CTP Md+Td 登录、合约订阅（`SUB_MKT`）、可选持仓/资金查询；**无** Signal Server / regression |
 | **strategy** | `--strategy` | Md → Ss → `regression_t` → Ts → Td；支持 `PLOUTUS_DEMO_DRY_RUN=1` |
-| **full** | `--full` | 与 strategy 相同管线，额外打印中文全链路警告与说明（原 full_pipeline 文档向） |
+| **full** | `--full` | 与 strategy 相同管线，额外打印中文全链路警告与说明 |
 
 **构建**（需 `PLOUTUS_BUILD_CTP=ON`，且 `src/adapters/ctp/v6.3.15/lib/` 下有厂商 SDK）：
 
@@ -886,7 +871,7 @@ dry-run 下若策略触发报单，会出现 `[dry-run] PLC_ORD contract=rb1705 
 
 | 变量 | 默认 | 说明 |
 |------|------|------|
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python` | 策略与因子 conf 目录 |
+| `PLOUTUS_CONFIG_DIR` | `src/examples/python`（无 conf，需设为 `config`） | 策略与因子 conf 目录 |
 | `PLOUTUS_STRATEGY` | `regression.smoke` | `strategy_info.conf` 中的策略名 |
 | `PLOUTUS_TRADING_DAY` | `20161111` | 传给 `regression_t::new_strategy` |
 | `PLOUTUS_CTP_CONFIG` | — | CTP JSON（Md/Td） |
@@ -943,8 +928,7 @@ dry-run 下若策略触发报单，会出现 `[dry-run] PLC_ORD contract=rb1705 
 | `PLOUTUS_XTP_MD_*` / `PLOUTUS_XTP_DB` / `PLOUTUS_XTP_CONNECT_DELAY` | —（`demo_xtp_md_dump`；见 § 厂商 Md 落盘） |
 | `PLOUTUS_USTP_MD_*` / `PLOUTUS_USTP_DB` / `PLOUTUS_USTP_CONNECT_DELAY` | —（`demo_ustp_md_dump`） |
 | `PLOUTUS_OES_MD_*` / `PLOUTUS_OES_DB` / `PLOUTUS_OES_CONNECT_DELAY` | —（`demo_oes_md_dump`；Python 同前缀） |
-| `PLOUTUS_DFITC_MD_*` / `PLOUTUS_DFITC_DB` / `PLOUTUS_DFITC_CONNECT_DELAY` | —（`demo_dfitc_md_dump` XSPEED L1） |
-| `PLOUTUS_MD_L2_VENDOR` / `PLOUTUS_MD_L2_*` / `PLOUTUS_MD_L2_DB` | `remd`（`demo_md_l2_dump`；vendor=`oes`/`sipui`/`remd`/`dfitc_l2`/…） |
+| `PLOUTUS_MD_L2_VENDOR` / `PLOUTUS_MD_L2_*` / `PLOUTUS_MD_L2_DB` | `remd`（`demo_md_l2_dump`；vendor=`oes`/`sipui`/`remd`/…） |
 
 ## 相关文档
 

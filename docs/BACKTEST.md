@@ -139,10 +139,10 @@ bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_backtest.py
 
 | 文件 | 作用 |
 |------|------|
-| [`signals.conf`](../src/examples/python/signals.conf) | 因子定义（`rb_bv_DIFF_LINEAR_SHIFT_1s`、`rb_tv_TYPE_5s` 等） |
-| [`symbol_list.conf`](../src/examples/python/symbol_list.conf) | 品种 port → 合约（如 `rb` → `rb1705`） |
-| [`strategy_info.conf`](../src/examples/python/strategy_info.conf) | 策略参数、**signals 系数与阈值**、`trading_hours` |
-| [`risk.conf`](../src/examples/python/risk.conf) | 风控、保证金、`max_size` / `max_net_size` |
+| [`signals.conf`](../config/signals.conf) | 因子定义（`rb_bv_DIFF_LINEAR_SHIFT_1s`、`rb_tv_TYPE_5s` 等） |
+| [`symbol_list.conf`](../config/symbol_list.conf) | 品种 port → 合约（如 `rb` → `rb1705`） |
+| [`strategy_info.conf`](../config/strategy_info.conf) | 策略参数、**signals 系数与阈值**、`trading_hours` |
+| [`risk.conf`](../config/risk.conf) | 风控、保证金、`max_size` / `max_net_size` |
 
 加载方式（示例脚本中）：
 
@@ -202,7 +202,7 @@ JSON **对象**：顶层 **键 = 因子名**（全局唯一，策略 `signals` �
 
 因子算法细节见 [signal/README.md](../src/core/signal/README.md)（架构）、[algorithm/README.md](../src/core/signal/algorithm/README.md)（12 种 `var`）。
 
-**示例**（[`signals.conf`](../src/examples/python/signals.conf)）：
+**示例**（[`signals.conf`](../config/signals.conf)）：
 
 ```json
 {
@@ -241,7 +241,7 @@ JSON **对象**：顶层 **键 = port 名**（如 `rb`），与 `signals.conf` �
 - **regression 策略**：`trade_symbol` → contract / ticksize / multiplier / soft_alert·hard_alert 换算；
 - **order_ledger_t**：`risk.conf` 中 port → contract，查保证金率与持仓上限（Ts 规则链消费其快照）。
 
-**示例**（[`symbol_list.conf`](../src/examples/python/symbol_list.conf)）：
+**示例**（[`symbol_list.conf`](../config/symbol_list.conf)）：
 
 ```json
 {
@@ -333,7 +333,7 @@ Ss 按 signals.conf 计算各因子
 }
 ```
 
-**完整 `regression.smoke` 示例**（[`strategy_info.conf`](../src/examples/python/strategy_info.conf)）：
+**完整 `regression.smoke` 示例**（[`strategy_info.conf`](../config/strategy_info.conf)）：
 
 ```json
 {
@@ -384,7 +384,7 @@ JSON **对象**，由 `order_ledger_t::reload_config` 读取（[`order_ledger_t.
 | `short_yesterday` | 否 | map：`contract → 昨空头持仓` |
 | `short_today` | 否 | map：`contract → 今空头持仓` |
 
-> **注意**：示例 [`risk.conf`](../src/examples/python/risk.conf) 未配置 `default_max_*` 与 `max_net_size`，运行时二者为 **0**；若某合约未出现在 `max_size` map 中，也会回落到 `default_max_size=0`，导致 **拒单**（`EXCEED_MAX_POS`）。路径 B 小样 PnL=0 常见原因之一。
+> **注意**：示例 [`risk.conf`](../config/risk.conf) 未配置 `default_max_*` 与 `max_net_size`，运行时二者为 **0**；若某合约未出现在 `max_size` map 中，也会回落到 `default_max_size=0`，导致 **拒单**（`EXCEED_MAX_POS`）。路径 B 小样 PnL=0 常见原因之一。
 
 **示例**：
 
@@ -441,7 +441,7 @@ JSON **对象**，由 `order_ledger_t::reload_config` 读取（[`order_ledger_t.
 | `PLOUTUS_MARKET_UPDATE_FILE` | `market_update` 输出/输入路径 |
 | `PLOUTUS_TRADING_DAY` | 交易日（默认 `20161111`） |
 | `PLOUTUS_STRATEGY` | 策略名（默认 `regression.smoke`） |
-| `PLOUTUS_CONFIG_DIR` | conf 目录（默认 `src/examples/python`） |
+| `PLOUTUS_CONFIG_DIR` | conf 目录（默认 `src/examples/python`，那里没有 conf，需设为 `config`） |
 | `PLOUTUS_REPLAY_TICKS` | 自动生成小样 tick 条数（默认 `200`） |
 | `PLOUTUS_REPLAY_BASE_PX` | 小样基准价（默认 `3200`，rb） |
 | `PLOUTUS_TD_PASS_RATE` | `TdRander` 成交率（路径 A，默认 `1.0`） |
@@ -551,9 +551,9 @@ pnl, filled, rejected, filled_qty, cancel_qty, last_ts, slip = rf.get_stat()
 ## 13. 与 CI / 单测
 
 - 本地构建回测：[`scripts/build-replay.sh`](../scripts/build-replay.sh)  
-- 单测说明（约 **~77** 例、`build-ut`）：[tests/README.md](../tests/README.md)  
+- 单测说明（用例清单、`build-ut`）：[tests/README.md](../tests/README.md)  
 - bridge（**14** 例，4 个源文件）：[`tests/bridge/`](../tests/bridge/) — `cd build-ut/ploutus && ./ut "[bridge]"`  
-- 策略 regression（**11** 例）：[`regression_smoke_test.cpp`](../tests/strategy/regression_smoke_test.cpp) — `./ut "[regression]"`（含 bridge 共 **20** 例）  
+- 策略 regression（**17** 例）：[`regression_smoke_test.cpp`](../tests/strategy/regression_smoke_test.cpp) — `./ut "[regression]"`（含 golden、订阅 ACK 与 bridge 共 **28** 例）  
 
 ---
 

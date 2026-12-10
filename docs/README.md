@@ -10,12 +10,10 @@
 | 信号/策略相关以 `SIGNAL_` 前缀成组 | `SIGNAL_LEARNING.md`、`SIGNAL_TO_ORDER.md` |
 | 适配器文档以 `ADAPTERS` 为前缀 | `ADAPTERS.md`、`ADAPTERS_UPGRADE.md` |
 | 中间件按**协议/实现名**（与 `src/middleware/` 对齐） | `ZMQ.md`、`AMQP.md` |
-| 全链路用简短缩写 | `E2E_PIPELINE.md`（原 `END_TO_END_PIPELINE.md`） |
+| 全链路用简短缩写 | `E2E_PIPELINE.md` |
 | CI/运维专题独立短名 | `CI_REPLAY.md`（录播冒烟） |
 
-**近期重命名（2026-06）**：`SIGNALLEARNING` → `SIGNAL_LEARNING`；`END_TO_END_PIPELINE` → `E2E_PIPELINE`；`CI_REPLAY_SMOKE` → `CI_REPLAY`；`RABBITMQ` → `AMQP`；`ADAPTER_UPGRADE` → `ADAPTERS_UPGRADE`。
-
-**Md/Td 工厂 type（2026-06）**：Python `mkt.Md` / `mkt.Td` 的 `type` 已重编号为 0 起连续整数（Md 0–13、Td 0–4）；旧 magic number（含 L2 曾用的 22–30）废弃。权威对照见 [ADAPTERS.md § Python 工厂 type 速查](ADAPTERS.md#python-工厂-type-速查)。
+**Md/Td 工厂 type**：Python `mkt.Md` / `mkt.Td` 的 `type` 取值见 [ADAPTERS.md § Python 工厂 type 速查](ADAPTERS.md#python-工厂-type-速查)。
 
 ## 推荐阅读路径（浓缩）
 
@@ -95,6 +93,7 @@
 | 15 | [ADAPTERS.md](ADAPTERS.md) | **能力矩阵权威**：**13** 个适配器目录、Md/Td/L2/query、Python `mkt.Md`/`mkt.Td` **0 起 type**（Md 0–13、Td 0–4） |
 | 16 | [VENDOR_SDK.md](VENDOR_SDK.md) | **厂商 SDK 放置**：版本目录、必需 `.so`、CMake 跳过与运行时拷贝 |
 | 17 | [ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md) | **已有适配器 SDK 升级**：bump `*VER`、重编、验证清单 |
+| 17a | [MD_FAILOVER.md](MD_FAILOVER.md) | **多路行情主备**：`md_merger_t` 同一合约接多路行情，先到先用、去重保序、断流告警 |
 
 ---
 
@@ -118,7 +117,7 @@
 | — | [scripts/README.md](../scripts/README.md) | `build-*.sh`、`run-ploutus.sh`、环境变量（构建权威） |
 | — | [tests/README.md](../tests/README.md) | 单测：`build-ut`、`ploutus_ut`、Catch2 标签 |
 | — | [src/examples/README.md](../src/examples/README.md) | Python 联调脚本索引（39 个） |
-| — | [src/examples/cpp/README.md](../src/examples/cpp/README.md) | C++ `demo_*` 索引（**38** 个可执行；`run-cpp-demos.sh` core 组 **25** 个离线 demo） |
+| — | [src/examples/cpp/README.md](../src/examples/cpp/README.md) | C++ `demo_*` 索引（**37** 个可执行；`run-cpp-demos.sh` core 组 **25** 个离线 demo） |
 
 ---
 
@@ -126,7 +125,7 @@
 
 | 序 | 文档 | 说明 |
 |----|------|------|
-| 22 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | **排错权威**（原根 README FAQ 已合并）：构建 skip、第三方依赖、CTP 链接、CXXABI、libpcap、拒单、PnL=0 |
+| 22 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | **排错权威**：构建 skip、第三方依赖、CTP 链接、CXXABI、libpcap、拒单、PnL=0 |
 | 23 | [PYTHON_MIGRATION.md](PYTHON_MIGRATION.md) | Python 2.7 现状与 Py3 / pybind11 迁移规划（无实现步骤） |
 
 ---

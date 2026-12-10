@@ -42,7 +42,7 @@
 
 | 阶段 | 做什么 |
 |------|--------|
-| **第 1 周** | 读 §2 核心概念；打开 [`signals.conf`](../src/examples/python/signals.conf)；读 [`datum_t.h`](../src/core/signal/algorithm/datum_t.h)、[`ret_t.cpp`](../src/core/signal/algorithm/ret_t.cpp) |
+| **第 1 周** | 读 §2 核心概念；打开 [`signals.conf`](../config/signals.conf)；读 [`datum_t.h`](../src/core/signal/algorithm/datum_t.h)、[`ret_t.cpp`](../src/core/signal/algorithm/ret_t.cpp) |
 | **第 2 周** | [`algorithm_factory_t.cpp`](../src/core/signal/algorithm_factory_t.cpp)、[`bv_t.cpp`](../src/core/signal/algorithm/bv_t.cpp)、[`calc_t.cpp`](../src/core/signal/calc_t.cpp)；本文 §11–13 tv 演算 |
 | **第 3 周** | [`vi_t.cpp`](../src/core/signal/algorithm/vi_t.cpp)；[`regression_t_initialization.cpp`](../src/core/pricer/strategy/regression_t_initialization.cpp) 的 `init_signal`；跑 `demo_signal_factor_print` 或 [`run_factor_replay.py`](../src/examples/python/run_factor_replay.py) |
 
@@ -89,7 +89,7 @@ Python 组装：`ss = mkt.Ss(md, multithread=False)`（回放建议关多线程�
 
 ## 3. `signals.conf` 字段要点
 
-配置在 [`src/examples/python/signals.conf`](../src/examples/python/signals.conf)，由 `conf_t::reset("signal", ...)` 加载。**JSON 字段为准**，信号名字符串仅作键名。
+配置在 [`config/signals.conf`](../config/signals.conf)，由 `conf_t::reset("signal", ...)` 加载。**JSON 字段为准**，信号名字符串仅作键名。
 
 ### 3.1 常用字段
 
@@ -205,7 +205,7 @@ SHIFT 小例（len=1s）：tick 在 t0、t1、t2… 递增，就绪后 deque 形
 
 | 变量 | 默认 | 作用 |
 |------|------|------|
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python` | `signals.conf` / `strategy_info.conf` 目录 |
+| `PLOUTUS_CONFIG_DIR` | `src/examples/python`（无 conf，需设为 `config`） | `signals.conf` / `strategy_info.conf` 目录 |
 | `PLOUTUS_STRATEGY` | `regression.smoke` | 策略名 |
 | `PLOUTUS_TRADING_DAY` | `20161111` | 回放交易日 |
 | `PLOUTUS_SIGNAL_NAME` | — | 单因子打印 demo 指定信号名 |
@@ -214,7 +214,7 @@ SHIFT 小例（len=1s）：tick 在 t0、t1、t2… 递增，就绪后 deque 形
 
 ```bash
 # 列出 signals.conf 条目
-PLOUTUS_CONFIG_DIR=src/examples/python python2 src/examples/python/list_signals_conf.py
+PLOUTUS_CONFIG_DIR=config python2 src/examples/python/list_signals_conf.py
 
 # C++：打印单因子（需已编译 demo_signal_factor_print）
 PLOUTUS_CONFIG_DIR=src/examples/python ./build/ploutus/demo_signal_factor_print
@@ -243,7 +243,7 @@ Signal 七步与更多 demo：[signal/README.md §16](../src/core/signal/README.
 | `ts` | 价格动量 / 盘口 skew | ⭐⭐ | `field`, `pwr`, `mode`, `len` |
 
 全表公式与数字例：[algorithm/README.md §4](../src/core/signal/algorithm/README.md#4-逐个算法详解)。  
-覆盖全部 `var` 的示例配置：[`all_vars_list.conf`](../src/examples/python/all_vars_list.conf)。
+覆盖全部 `var` 的示例配置：[`all_vars_list.conf`](../config/all_vars_list.conf)。
 
 ---
 
@@ -284,7 +284,7 @@ _avg(newest, sum, size) = newest - sum/size
 | 6 | [`signal_server_t.cpp`](../src/core/signal/signal_server_t.cpp) | `SUB_SIG` 路由 |
 | 7 | [`tests/signal/bv_test.cpp`](../tests/signal/bv_test.cpp) | 单元测试 |
 | 8 | [`regression_t_initialization.cpp`](../src/core/pricer/strategy/regression_t_initialization.cpp) | `init_signal` |
-| 9 | 配置 | [`all_vars_list.conf`](../src/examples/python/all_vars_list.conf)、[`tests/config_fake.h`](../tests/config_fake.h) |
+| 9 | 配置 | [`all_vars_list.conf`](../config/all_vars_list.conf)、[`tests/config_fake.h`](../tests/config_fake.h) |
 
 ---
 
@@ -489,8 +489,8 @@ signal_value = (exp(raw_value/1000) - 1) × mid_px / ticksize
 | `tests/config_fake.h` | 测试配置示例 |
 | `tests/signal/bv_test.cpp` | bv 单元测试 |
 | `tests/signal/ss_test.cpp` | Ss 集成测试 |
-| `src/examples/python/signals.conf` | 示例信号定义 |
-| `src/examples/python/all_vars_list.conf` | 12 种 var 示例 |
+| `config/signals.conf` | 示例信号定义 |
+| `config/all_vars_list.conf` | 12 种 var 示例 |
 
 ---
 

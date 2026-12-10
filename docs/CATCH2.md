@@ -74,6 +74,24 @@ ctest --output-on-failure -R ploutus_ut
 
 排错见 [TROUBLESHOOTING.md](TROUBLESHOOTING.md) §`ut` 目标不存在 / Catch2 找不到。
 
+### 3.4 ThreadSanitizer
+
+单独开一个构建树，编译和链接都加 `-fsanitize=thread`：
+
+```bash
+mkdir -p build-tsan && cd build-tsan
+cmake .. -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPLOUTUS_BUILD_TESTS=ON \
+  -DCMAKE_CXX_FLAGS="-fsanitize=thread -O1 -g" \
+  -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread -DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=thread
+cmake --build . --target ut -j"$(nproc)"
+./ploutus/ut
+```
+
+- 已确认的误报写在 [`tests/tsan_suppressions.cpp`](../tests/tsan_suppressions.cpp) 里，TSan 构建会自动加载，不用设 `TSAN_OPTIONS`。目前只有 glibc `tzset` 一条。
+- 全量用例应当 0 条 `WARNING: ThreadSanitizer`；报出来的一律按真问题查，确认是误报才往抑制文件里加，并写明原因。
+- 要看哪些抑制被命中：`TSAN_OPTIONS=print_suppressions=1 ./ploutus/ut "[md_merger]"`。
+- 代码里不要用 `std::atomic_thread_fence`：TSan 不建模 fence，GCC 还会报 `-Wtsan` 告警。
+
 ---
 
 ## 4. 核心语法（v1.12.2）
@@ -185,7 +203,7 @@ TEST_CASE("...", "[...]")
 | 组件 | 路径 | 适用 |
 |------|------|------|
 | 通用 TD fake | `trade/td_fake.*` | TD 抽象、`trade_server_test` 以外 |
-| 策略 TD fake | `strategy/td_fake.*` | `regression_t`、`delay_test_t` |
+| 策略 TD fake | `strategy/td_fake.*` | `regression_t` |
 | 内联 recording TD | `trade_server_test.cpp` | 仅记录发单/撤单/查询 |
 
 ### 6.4 FakeIt（可选）
@@ -245,7 +263,6 @@ cd build-ut/ploutus && ./ut "[my_module]"
 | 3 | [`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp) | `config_fake` + 内联 `recording_td_t` + 标签 `[trade_server]` |
 | 4 | [`tests/strategy/regression_smoke_test.cpp`](../tests/strategy/regression_smoke_test.cpp) | `regression_fixture`、驱动 tick、`fake_td_t::dequeue` |
 | 5 | [`tests/bridge/`](../tests/bridge/) | bridge 与 strategy 两套 `regression_t` 的区别（**14** 例） |
-| 6 | [`tests/strategy/delay_test_smoke_test.cpp`](../tests/strategy/delay_test_smoke_test.cpp) | 自定义 `sender_i` fake、IOC 订单断言 |
 
 **两套 regression 勿混淆**：
 

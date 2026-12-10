@@ -9,9 +9,9 @@
 | [`python/`](python/) | **Python 2.7 + ploutus** 联调示例：柜台连接、回放、Ts/Ss/prc、ZMQ/AMQP、conf 与录播工具 |
 | [`cpp/`](cpp/) | **C++** 回测 demo（共 **38** 个 `demo_*` 源文件，产出 `build/bin/demo_*`；见 [cpp/README.md](cpp/README.md)） |
 
-Python 脚本、示例 conf 与默认录播目录均在 **`src/examples/python/`**。`src/examples/replayed_futures` 为指向 `examples/python/replayed_futures` 的兼容符号链接；旧路径 `src/examples/<script>.py` 已迁移，请改用 `src/examples/python/<script>.py`。
+Python 脚本与默认录播目录（`replayed_futures/`）在 **`src/examples/python/`**，示例 conf 在仓库根 **`config/`**。脚本和 C++ demo 默认到 `src/examples/python` 找 conf，那里没有，运行前先 `export PLOUTUS_CONFIG_DIR=config`（`scripts/run-cpp-demos.sh` 与 CI 已设）。
 
-上述示例**不是**完整自动化测试（C++ 单测约 **~77** 例在 [`tests/`](../tests/)，见 [tests/README.md](../tests/README.md)），也**不能**替代 [LEARNING.md](../../docs/LEARNING.md)、[MODULES.md](../../docs/MODULES.md) 与根目录 README。
+上述示例**不是**完整自动化测试（C++ 单测在 [`tests/`](../../tests/)，见 [tests/README.md](../../tests/README.md)），也**不能**替代 [LEARNING.md](../../docs/LEARNING.md)、[MODULES.md](../../docs/MODULES.md) 与根目录 README。
 
 > 模块中文名与目录对照见 **[MODULES.md](../../docs/MODULES.md)**（如 `pricer/` = 策略与 Research 层，`mkt` = 行情与交易接入）。
 
@@ -85,7 +85,7 @@ python2 src/examples/python/replay.py
 | **回放 · 因子回测** | `run_factor_replay.py`, `dump_market_update.py`, `run_factor_backtest.py` | 带 Ss 因子 + Strategy 或 `RegressionFast`（见 [BACKTEST.md](../../docs/BACKTEST.md)） |
 | **信号 · Ss 专项** | `list_signals_conf.py`, `dump_market_update.py`, `print_market_update_factors.py`, `cpp/demo_signal_single_factor`, `cpp/demo_signal_factor_print`, `cpp/demo_signal_local_sub` | 校验 conf → 单因子/远程链/本地脉冲 → 落盘/只读查看（见 [signal/README.md](../core/signal/README.md)、[algorithm/README.md](../core/signal/algorithm/README.md)） |
 | **行情 · 回放** | `replay.py`, `test_pricerx.py`, `mddata.py`, `legacy2mddata.py` | `MdReplayer`、protobuf 解析与格式转换 |
-| **行情 · 实盘适配器** | `test_ctp.py`, `xtp.py`, `rem.py`, `ustp.py`, `oes.py`, `dfitc.py` | 各 `mkt.Md` + `TickDumper`（REM 深度经 Md，非 Td query） |
+| **行情 · 实盘适配器** | `test_ctp.py`, `xtp.py`, `rem.py`, `ustp.py`, `oes.py` | 各 `mkt.Md` + `TickDumper`（REM 深度经 Md，非 Td query） |
 | **行情 · L2/深度** | `md_l2_template.py`, `sipui.py`, `remd.py`, `gxmd.py`, `gxl2p.py`, `dcel2.py`, `oescap.py`, `ustpl2.py` | L2/深度 `Md` + `TickDumper`（`PLOUTUS_<VENDOR>_MD_*`；见 [ADAPTERS.md](../../docs/ADAPTERS.md)） |
 | **行情 · 中间件** | `amqsvr.py`, `amqmd.py`, `zmqsvr.py`, `zmqmd.py`, `zmqaddr.py` | CTP→RabbitMQ / ZMQ，客户端落盘 |
 | **交易 · 下单/查询** | `test_ctp.py`, `cancel_order.py`, `rem_trade.py`, `xtp_trade.py`, `ustp_trade.py`, `td_rand.py` | `PricerX` / `Tcon` / `CondTrader` / `TdRander` |
@@ -118,7 +118,6 @@ python2 src/examples/python/replay.py
 | `oes.py` | OES L2 行情 + `TickDumper`（`PLOUTUS_OES_MD_*` 环境变量） |
 | `sipui.py` | SIPUI L2 行情 + `TickDumper` |
 | `remd.py` | REMD 证券深度 + `TickDumper` |
-| `dfitc.py` | DFITC XSPEED 期货 L1 + `TickDumper` |
 | `gxmd.py` / `gxl2p.py` / `dcel2.py` / `oescap.py` / `ustpl2.py` | 各 L2 柜台最小落盘（`adapter_md_dump.py`） |
 | `adapter_md_dump.py` | 各柜台 Md dump 共享 helper（非直接运行） |
 | `amqsvr.py` | `AmqSvr`：上游 CTP `Md` → RabbitMQ（见 [AMQP.md](../../docs/AMQP.md)） |
@@ -149,7 +148,6 @@ python2 src/examples/python/replay.py
 | `cpp/demo_rem_md_dump` | **C++** REM `Md` L5 → `TickDumper`（同 `rem.py`；`PLOUTUS_BUILD_REM=ON`） |
 | `cpp/demo_rem_td_query` | **C++** REM `Td` Pos·Instr·Comm 查询（同 `query_*.py` + `mkt.Td.REM`；`PLOUTUS_BUILD_REM=ON`） |
 | `cpp/demo_oes_md_dump` | **C++** OES L2 → `TickDumper`（同 `oes.py`；`PLOUTUS_BUILD_OES=ON`） |
-| `cpp/demo_dfitc_md_dump` | **C++** DFITC XSPEED → `TickDumper`（同 `dfitc.py`；`PLOUTUS_BUILD_DFITC=ON`） |
 | `cpp/demo_md_l2_dump` | **C++** 统一 L2/深度落盘（同 `md_l2_template.py` / `sipui.py` 等） |
 | `trade_server.py` | `TdRander` + `MdReplayer` + `Ts`/`Ss` + `Strategy`：`start()` 后回放默认 `20161111.new` |
 | `query_contract.py` | CTP `QueryDumper` 按 `instrs.txt` 批量 `query_commission` dump |
@@ -253,7 +251,6 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 | `src/adapters/rem` | REM | **已覆盖**（`rem.py`, `rem_trade.py`；C++：`demo_rem_md_dump`, `demo_rem_td_query`） |
 | `src/adapters/ustp` | USTP | **已覆盖**（`ustp.py`, `ustp_trade.py`, `cancel_order.py`） |
 | `src/adapters/oes` | OES 证券 | **已覆盖**（`oes.py`；C++：`demo_oes_md_dump`） |
-| `src/adapters/dfitc` | DFITC 飞马 | **已覆盖**（`dfitc.py`；C++：`demo_dfitc_md_dump`；L2：`demo_md_l2_dump`） |
 | `src/adapters/dcel2`, `gxl2p`, `gxmd`, `oescap`, `remd`, `sipui`, `ustpl2` | 各 L2/深度柜台 | **已覆盖**（各 `*.py` + `demo_md_l2_dump`；矩阵见 [ADAPTERS.md](../../docs/ADAPTERS.md)） |
 | `src/middleware/amqp` | RabbitMQ 行情中继 | **已覆盖**（`amqsvr.py`, `amqmd.py`） |
 | `src/middleware/zmq` | ZeroMQ 行情中继 | **已覆盖**（`zmqsvr.py`, `zmqmd.py`） |
@@ -268,7 +265,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 | `src/python/scripts/strategy/` | 纯 Python 策略子包 | **无** |
 | `src/python/scripts/symbol_info_process.py` | 合约信息运维 | **无** |
 | `src/python/scripts/simulator.py` | 仿真 Md/Td | **无** |
-| `tests/` | C++ 单元测试 | **不重叠**（约 **~77** 例；见 [tests/README.md](../tests/README.md)） |
+| `tests/` | C++ 单元测试 | **不重叠**（见 [tests/README.md](../../tests/README.md)） |
 
 ---
 
@@ -280,7 +277,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 |---------------------------|------|----------------|
 | CTP 行情 Md / 交易 Td | 已覆盖 | `test_ctp.py`, 查询类 |
 | XTP / REM / USTP / OES 接入 | 已覆盖 | `xtp.py`, `rem.py`, … |
-| 其他适配器（DFITC / SIPUI / GXMD 等） | 已覆盖 | 各 `*.py` + [`md_l2_template.py`](python/md_l2_template.py) + C++ `demo_md_l2_dump` |
+| 其他适配器（SIPUI / GXMD 等） | 已覆盖 | 各 `*.py` + [`md_l2_template.py`](python/md_l2_template.py) + C++ `demo_md_l2_dump` |
 | 回放 `MdReplayer`（exchange） | 已覆盖 | `replay.py` |
 | 仿真 `SimMd` / `SimTd` | 未覆盖 | 见 `simulator.py` |
 | 模拟成交 `TdRander` | 已覆盖 | `td_rand.py`, `trade_server.py` |
@@ -296,7 +293,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 | 回测桥 bridge / `DataAnalyzer` | 部分 | `run_factor_backtest.py`（`RegressionFast`）；无 `DataAnalyzer` 专用脚本 |
 | Python `strategy/` 子包 | 未覆盖 | `intraday_breakout` 等 |
 | 合约信息运维 `symbol_info_process` | 未覆盖 | `src/python/scripts/` |
-| C++ 单元测试 | 未覆盖（examples 为联调脚本） | `tests/` — [tests/README.md](../tests/README.md)（`ploutus_ut`、Catch2 标签） |
+| C++ 单元测试 | 未覆盖（examples 为联调脚本） | `tests/` — [tests/README.md](../../tests/README.md)（`ploutus_ut`、Catch2 标签） |
 
 ### 诚实覆盖度估计（约）
 

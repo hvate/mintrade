@@ -42,7 +42,7 @@ flowchart LR
     Td -->|"ORD_STS"| OH
 ```
 
-下面以 `regression.smoke`（`NEXT_TICK_MR`）为主说明。其它 `pricer_type` 的路由与决策差异见 [PRICER_TYPE.md](PRICER_TYPE.md)。示例配置见 [`strategy_info.conf`](../src/examples/python/strategy_info.conf)。
+下面以 `regression.smoke`（`NEXT_TICK_MR`）为主说明。其它 `pricer_type` 的路由与决策差异见 [PRICER_TYPE.md](PRICER_TYPE.md)。示例配置见 [`strategy_info.conf`](../config/strategy_info.conf)。
 
 ---
 
@@ -80,7 +80,7 @@ flowchart LR
 
 ### 1.3 `take_md_logic` → `prepare_take_order`（NEXT_TICK_MR）
 
-[`regression_t_take_logic.cpp`](../src/core/pricer/strategy/regression_t_take_logic.cpp)：
+[`modes/take_mode_t.cpp`](../src/core/pricer/strategy/modes/take_mode_t.cpp)：
 
 **`take_md_logic`** 先做「能不能交易」的检查：
 
@@ -132,11 +132,11 @@ tgt_px = signal_value × ticksize + signal.mid_px
 
 ## 2. 下单价格怎么定
 
-**决策阶段只比较 `tgt_px` 和阈值，不直接当下单价。** 真正发单价格在 `order_handler_t`（[`order_handler_t.cpp`](../src/core/pricer/strategy/order_handler_t.cpp)），由 **`exec_mode`**（[`strategy_info.conf`](../src/examples/python/strategy_info.conf) 字段，枚举见 [`regression_stat_t.h`](../src/core/pricer/strategy/regression_stat_t.h)）决定。
+**决策阶段只比较 `tgt_px` 和阈值，不直接当下单价。** 真正发单价格在 `order_handler_t`（[`order_handler_t.cpp`](../src/core/pricer/strategy/order_handler_t.cpp)），由 **`exec_mode`**（[`strategy_info.conf`](../config/strategy_info.conf) 字段，枚举见 [`regression_stat_t.h`](../src/core/pricer/strategy/regression_stat_t.h)）决定。
 
 ### 2.1 策略执行模式，不是柜台「订单类型」菜单
 
-`exec_mode` 是 **ploutus 策略层** 的发单方式，控制 `regression_t::take_trading_logic`（[`regression_t_take_logic.cpp`](../src/core/pricer/strategy/regression_t_take_logic.cpp)）调用 `order_handler_t` 的哪条分支。**四种模式最终都走 `place_limit_order()`**，区别在 **`time_condition`（IOC / GFD）** 和 **定价规则**，并非交易所原生「市价单 / 限价单」菜单名称。
+`exec_mode` 是 **ploutus 策略层** 的发单方式，控制 `regression_t::take_trading_logic`（[`modes/take_mode_t.cpp`](../src/core/pricer/strategy/modes/take_mode_t.cpp)）调用 `order_handler_t` 的哪条分支。**四种模式最终都走 `place_limit_order()`**，区别在 **`time_condition`（IOC / GFD）** 和 **定价规则**，并非交易所原生「市价单 / 限价单」菜单名称。
 
 路由关系：
 
@@ -164,7 +164,7 @@ tgt_px = signal_value × ticksize + signal.mid_px
 
 ### 2.3 与 take 决策的交互差异
 
-除定价外，`exec_mode` 还影响 **`take_md_logic` 是否在挂单未了结时继续算信号**（[`regression_t_take_logic.cpp`](../src/core/pricer/strategy/regression_t_take_logic.cpp)）：
+除定价外，`exec_mode` 还影响 **`take_md_logic` 是否在挂单未了结时继续算信号**（[`modes/take_mode_t.cpp`](../src/core/pricer/strategy/modes/take_mode_t.cpp)）：
 
 | exec_mode | `theo_position ≠ 0` 时 | 换向 / 平仓 |
 |-----------|------------------------|-------------|
@@ -231,7 +231,7 @@ tgt_px = signal_value × ticksize + signal.mid_px
 
 `prepare_take_order` 用 `current_position + theo_position` 判断是否还能开仓。
 
-**策略账是本地权威**：只按 `PLC_ORD` / `ORD_STS` 增量维护，不再回头向 Ts 查询仓位。
+**策略账是本地权威**：只按 `PLC_ORD` / `ORD_STS` 增量维护，不向 Ts 查询仓位。
 
 ---
 
@@ -247,7 +247,7 @@ flowchart TB
     Ledger["order_ledger_t + order_router_t"]
     Td["td 交易所接口"]
     Rpt["ORD_STS 回报"]
-    Result["regression_t::take_result_logic"]
+    Result["regression_t → mode_->on_result"]
 
     Reg --> OH1 --> OH2 --> Ts
     Ts --> Chain --> Ledger --> Td
@@ -260,7 +260,7 @@ flowchart TB
 
 ## 5. regression.smoke 配置摘要
 
-文件：[`src/examples/python/strategy_info.conf`](../src/examples/python/strategy_info.conf)
+文件：[`config/strategy_info.conf`](../config/strategy_info.conf)
 
 | 字段 | 值 | 含义 |
 |------|-----|------|

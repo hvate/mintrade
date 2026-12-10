@@ -7,7 +7,7 @@
 
 ## 导读
 
-`pricer_type` 决定 `regression_t::recv` 在收到 **`PUB_SIG`** / **`PUB_MKT`** / **`ORD_STS`** 时调用哪条 `*_md_logic` / `*_signal_logic` / `*_result_logic`。初始化在 [`regression_t_initialization.cpp`](../src/core/pricer/strategy/regression_t_initialization.cpp) 解析字符串并设置：
+`pricer_type` 决定 `regression_t` 用哪个交易模式类（`pricer_mode_t` 子类，见 [`modes/pricer_modes.h`](../src/core/pricer/strategy/modes/pricer_modes.h)）。`regression_t::recv` 处理完公共状态后，把 **`PUB_MKT`** / **`PUB_SIG`** / **`ORD_STS`** 交给该模式的 `on_market` / `on_signal` / `on_result`。[`regression_t_initialization.cpp`](../src/core/pricer/strategy/regression_t_initialization.cpp) 把字符串映射为枚举，由 [`pricer_mode_t::create`](../src/core/pricer/strategy/pricer_mode_t.cpp) 建模式（未知取值直接抛异常，`new_strategy` 失败）；模式的 `init` 读本模式参数并设置：
 
 | 标志 | 含义 |
 |------|------|
@@ -21,21 +21,21 @@
 
 定义见 [`regression_stat_t.h`](../src/core/pricer/strategy/regression_stat_t.h)：
 
-| 值 | 枚举名 | 中文含义 | 逻辑文件 | 因子 | bigsig | losswin |
+| 值 | 枚举名 | 中文含义 | 模式类文件 | 因子 | bigsig | losswin |
 |----|--------|----------|----------|:----:|:------:|:-------:|
-| 0 | `SAME_TICK_PATS` | 同 tick 双边 GFD 挂单（PATS） | `regression_t_pats_*` | ✓ | ✓ | ✗ |
-| 1 | `SAME_TICK_TAKER` | 同 tick 吃单 take | `regression_t_take_*` | ✓ | ✓ | ✗ |
-| 2 | `NEXT_TICK_MR` | 下一 tick 均值回归 take | `regression_t_take_*` | ✓ | ✓ | ✗ |
-| 3 | `NEXT_TICK_MR_BIG_SIG` | 下一 tick MR + 大信号过滤 | `regression_t_take_*` | ✓ | ✓ | ✗ |
-| 4 | `NEXT_TICK_SWING` | 大信号波段 + trailing 止损 | `regression_t_swing_*` | ✓ | ✓ | ✗ |
-| 5 | `EARLY_NEXT_TICK_MR` | 延迟线程提前 IOC | `regression_t_fast_logic.cpp` | ✓ | ✓ | ✗ |
-| 6 | `NEXT_TICK_TOP` | 采样窗 top 信号 + bracket | `regression_t_top_*` | ✓ | ✗ | ✓ |
-| 7 | `BAR_TOP` | 时间 bar 收束 top + HL 位置 | `regression_t_bartop_*` | ✓ | ✗ | ✗ |
-| 8 | `DAILY_PLAIN` | 日频 score 调仓 | `regression_t_daily_*` | ✗ | ✗ | ✗ |
-| 9 | `BAR_INTERVAL` | 定时 checkpoint + top 信号 | `regression_t_bar_interval_*` | ✓ | ✗ | ✓ |
-| 10 | `VOLUME_REVERSE` | checkpoint 放量反转 | `regression_t_volume_reverse_*` | ✓ | ✗ | ✓ |
-| 11 | `VOLUME_BAR` | 成交量 bar checkpoint | `regression_t_volume_bar_*` | ✓ | ✗ | ✓ |
-| 12 | `INTRADAY_VOLUME` | 日内量价/OI 突破 | `regression_t_intraday_volume_*` | ✗ | ✗ | ✓ |
+| 0 | `SAME_TICK_PATS` | 同 tick 双边 GFD 挂单（PATS） | `modes/pats_mode_t.cpp` | ✓ | ✓ | ✗ |
+| 1 | `SAME_TICK_TAKER` | 同 tick 吃单 take | `modes/take_mode_t.cpp` | ✓ | ✓ | ✗ |
+| 2 | `NEXT_TICK_MR` | 下一 tick 均值回归 take | `modes/take_mode_t.cpp` | ✓ | ✓ | ✗ |
+| 3 | `NEXT_TICK_MR_BIG_SIG` | 下一 tick MR + 大信号过滤 | `modes/take_mode_t.cpp` | ✓ | ✓ | ✗ |
+| 4 | `NEXT_TICK_SWING` | 大信号波段 + trailing 止损 | `modes/swing_mode_t.cpp` | ✓ | ✓ | ✗ |
+| 5 | `EARLY_NEXT_TICK_MR` | 延迟线程提前 IOC | `modes/fast_mode_t.cpp` | ✓ | ✓ | ✗ |
+| 6 | `NEXT_TICK_TOP` | 采样窗 top 信号 + bracket | `modes/top_mode_t.cpp` | ✓ | ✗ | ✓ |
+| 7 | `BAR_TOP` | 时间 bar 收束 top + HL 位置 | `modes/bartop_mode_t.cpp` | ✓ | ✗ | ✗ |
+| 8 | `DAILY_PLAIN` | 日频 score 调仓 | `modes/daily_mode_t.cpp` | ✗ | ✗ | ✗ |
+| 9 | `BAR_INTERVAL` | 定时 checkpoint + top 信号 | `modes/bar_interval_mode_t.cpp` | ✓ | ✗ | ✓ |
+| 10 | `VOLUME_REVERSE` | checkpoint 放量反转 | `modes/volume_reverse_mode_t.cpp` | ✓ | ✗ | ✓ |
+| 11 | `VOLUME_BAR` | 成交量 bar checkpoint | `modes/volume_bar_mode_t.cpp` | ✓ | ✗ | ✓ |
+| 12 | `INTRADAY_VOLUME` | 日内量价/OI 突破 | `modes/intraday_volume_mode_t.cpp` | ✗ | ✗ | ✓ |
 
 > **`NEXT_TICK_TOP`**：配置字符串以 `NEXT_TICK_TOP` 为前缀即可匹配（如 `NEXT_TICK_TOP_STD`）。
 
@@ -50,38 +50,41 @@ flowchart TB
     subgraph sig["PUB_SIG"]
         US["update_signal → last_signal"]
         BS["use_bigsig → update_bigsig"]
-        ST["SAME_TICK_TAKER: same_tick_signal_logic"]
-        US --> BS
-        US --> ST
+        ST["mode_->after_update → mode_->on_signal"]
+        US --> BS --> ST
     end
     subgraph mkt["PUB_MKT"]
         LW{"use_losswin?"}
         LWY["losswin_handler_->recv 先处理"]
-        R["pricer_type → *_md_logic"]
+        R["time / mkt 状态 → mode_->after_update → mode_->on_market"]
         LW -->|是| LWY --> R
         LW -->|否| R
     end
     subgraph ord["ORD_STS done"]
-        RES["pricer_type → *_result_logic"]
+        RES["mode_->on_result（默认 update_trading_status）"]
     end
 ```
 
 ### 2.1 路由对照表
 
-| `pricer_type` | `PUB_SIG` | `PUB_MKT` | `ORD_STS` |
-|---------------|-----------|-----------|-----------|
-| `NEXT_TICK_MR` / `NEXT_TICK_MR_BIG_SIG` | `update_signal` | `take_md_logic` | `take_result_logic` |
-| `SAME_TICK_TAKER` | + `same_tick_signal_logic` | `same_tick_md_logic` | `take_result_logic` |
-| `SAME_TICK_PATS` | `update_signal` | `pats_md_logic` | `pats_result_logic` |
-| `EARLY_NEXT_TICK_MR` | `update_signal`（`fast_signal_logic` 为空） | `fast_md_logic` | `fast_result_logic` |
-| `NEXT_TICK_SWING` | `update_signal` | `swing_md_logic` | `swing_result_logic` |
-| `NEXT_TICK_TOP` | `update_signal` | `top_md_logic` | `top_result_logic` |
-| `BAR_TOP` | `update_signal` | `bartop_md_logic` | （`recv` 未注册专用 result） |
-| `BAR_INTERVAL` | `update_signal` | `bar_interval_md_logic` | `bar_interval_result_logic` |
-| `VOLUME_REVERSE` | `update_signal` | `volume_reverse_md_logic` | `volume_reverse_result_logic` |
-| `VOLUME_BAR` | `update_signal` | `volume_bar_md_logic` | `volume_bar_result_logic` |
-| `DAILY_PLAIN` | 不订阅因子 | `daily_plain_md_logic` | `daily_plain_result_logic` |
-| `INTRADAY_VOLUME` | 不依赖因子 | `intraday_volume_md_logic` | `intraday_volume_result_logic` |
+`on_result` 未列出的模式都用基类默认实现（只调 `update_trading_status`）。
+
+| `pricer_type` | 模式类 | `on_signal`（PUB_SIG） | `on_market`（PUB_MKT） | `on_result`（ORD_STS） |
+|---------------|--------|-----------|-----------|-----------|
+| `NEXT_TICK_MR` / `NEXT_TICK_MR_BIG_SIG` | `take_mode_t` | — | `take_md_logic` | 默认 |
+| `SAME_TICK_TAKER` | `same_tick_mode_t` | `same_tick_signal_logic` | `same_tick_md_logic` | 默认 |
+| `SAME_TICK_PATS` | `pats_mode_t` | — | `pats_md_logic` | 打印持仓 + 默认 |
+| `EARLY_NEXT_TICK_MR` | `fast_mode_t` | —（`after_update` 刷新 FAST 快照） | `fast_md_logic` | 默认 |
+| `NEXT_TICK_SWING` | `swing_mode_t` | — | `swing_md_logic` | 默认 |
+| `NEXT_TICK_TOP` | `top_mode_t` | — | `top_md_logic` | 默认 |
+| `BAR_TOP` | `bartop_mode_t` | — | `bartop_md_logic` | 默认 |
+| `BAR_INTERVAL` | `bar_interval_mode_t` | — | `bar_interval_md_logic` | 默认 |
+| `VOLUME_REVERSE` | `volume_reverse_mode_t` | — | `volume_reverse_md_logic` | 默认 |
+| `VOLUME_BAR` | `volume_bar_mode_t` | — | `volume_bar_md_logic` | 默认 |
+| `DAILY_PLAIN` | `daily_mode_t` | 不订阅因子 | `daily_plain_md_logic` | 记入场 / 出场价 |
+| `INTRADAY_VOLUME` | `intraday_volume_mode_t` | 不依赖因子 | `intraday_volume_md_logic` | 默认 |
+
+`stop()` 时是否撤单并平掉全部持仓由 `close_on_stop()` 决定：`NEXT_TICK_TOP`、`BAR_INTERVAL` 返回 false（bracket 由 losswin 自行收尾），其余为 true。
 
 `use_losswin==true` 时，每个 `PUB_MKT` 会先进入 `losswin_handler_->recv` 处理 bracket 挂单回报，再进入对应 `*_md_logic`。
 
@@ -89,9 +92,9 @@ flowchart TB
 
 ## 3. Tick 级 take / 均值回归系
 
-共用 [`regression_t_take_logic.cpp`](../src/core/pricer/strategy/regression_t_take_logic.cpp) 的 `prepare_take_order` / `take_trading_logic`（**除 `EARLY_NEXT_TICK_MR`**）。核心阈值公式与 [SIGNAL_TO_ORDER.md §1.3](SIGNAL_TO_ORDER.md#13-take_md_logic--prepare_take_ordernext_tick_mr) 相同。
+共用 [`modes/take_mode_t.cpp`](../src/core/pricer/strategy/modes/take_mode_t.cpp) 的 `prepare_take_order` / `take_trading_logic`（**除 `EARLY_NEXT_TICK_MR`**）。核心阈值公式与 [SIGNAL_TO_ORDER.md §1.3](SIGNAL_TO_ORDER.md#13-take_md_logic--prepare_take_ordernext_tick_mr) 相同。
 
-初始化：`init_take_param`（[`regression_t_take_init.cpp`](../src/core/pricer/strategy/regression_t_take_init.cpp)）读取 `take`、`low_take`、可选 `late_exec`。
+初始化：`init_take_param`（[`modes/take_mode_t.cpp`](../src/core/pricer/strategy/modes/take_mode_t.cpp)）读取 `take`、`low_take`、可选 `late_exec`。
 
 ### 3.1 `NEXT_TICK_MR`（值 2，默认 smoke）
 
@@ -102,7 +105,7 @@ flowchart TB
 | **决策** | `tgt_px = signal_value×tick + signal.mid_px`；与 spread 换算的四条 `take`/`low_take` 阈值线比较 → 开/平/空/回补 |
 | **下单** | `take_trading_logic` → 按 **`exec_mode`** 定价（见 [SIGNAL_TO_ORDER.md §2](SIGNAL_TO_ORDER.md#2-下单价格怎么定)） |
 | **配置** | `take`, `low_take`, `signals`, `model_type`, `exec_mode`, `size`；`big_sig_*` 可选（本模式不用于过滤） |
-| **代码** | `take_md_logic`, `prepare_take_order`, `take_trading_logic`, `take_result_logic` |
+| **代码** | `take_mode_t`：`take_md_logic`, `prepare_take_order`, `take_trading_logic` |
 
 ### 3.2 `SAME_TICK_TAKER`（值 1）
 
@@ -136,7 +139,7 @@ flowchart TB
 | **决策** | `nanosleep(late_exec)` 后读 **`last_signal`**（非 `cmpl_signal`）；`tgt_px = 当前 mid + signal_value×tick`；按 take/low_take 算四条 **IOC 限价**（`floor`/`ceil` 对齐 tick）；`bigsig` 过滤开仓；反向 `bigsig` 平仓走 `smart_market_order` |
 | **相对 MR** | **不用 spread 阈值线**；忽略 `exec_mode`（硬编码 IOC / market）；`theo_position ≠ 0` 时跳过 |
 | **配置** | `take`, `low_take`, **`late_exec`**（纳秒，默认 **450**）, `big_sig_*` |
-| **代码** | [`regression_t_fast_logic.cpp`](../src/core/pricer/strategy/regression_t_fast_logic.cpp) |
+| **代码** | [`modes/fast_mode_t.cpp`](../src/core/pricer/strategy/modes/fast_mode_t.cpp) |
 
 ### 3.5 Tick take 系对比
 
@@ -160,8 +163,8 @@ flowchart TB
 | **触发** | **PUB_MKT**；`update_cmpl_signal`（下一 tick 对齐，同 MR） |
 | **决策** | `tgt_px = signal.mid_px + signal_value×tick`；<br>`bid_signal`：`curr_ask - take > tgt_px`；`ask_signal`：`curr_bid + take < tgt_px`；<br>在 **bid/ask 各挂 GFD 1 手**；维护 `tgt_px ± low_take` 报价带，偏离 best±**5 tick** 撤单 |
 | **下单** | `gfd_limit_order`（maker，非 take 穿透）；**不读 `exec_mode`** |
-| **配置** | `take`, `low_take`, `signals`（逻辑读 `param_.data.take`；初始化**未**调用 `init_take_param`，配置里仍须提供 `take`/`low_take`） |
-| **代码** | [`regression_t_pats_logic.cpp`](../src/core/pricer/strategy/regression_t_pats_logic.cpp) |
+| **配置** | `take`, `low_take`（必填）, `signals`。`pats_mode_t` 继承 `take_mode_t`，初始化走 `init_take_param` |
+| **代码** | [`modes/pats_mode_t.cpp`](../src/core/pricer/strategy/modes/pats_mode_t.cpp) |
 
 **vs take 系**：不穿透 spread，双边被动挂单；同一 tick 可维护多笔 GFD。
 
@@ -175,7 +178,7 @@ flowchart TB
 | **出场** | 持仓中 trailing 回撤 **`stop_loss` tick** 或 `theo_u_pnl` 达 **`take_profit`** → 市价平仓 |
 | **下单** | 全程 `smart_market_order`（IOC）；**不读 `exec_mode`** |
 | **配置** | **`take`**（相对 bigsig 价的入场偏移）, **`stop_loss`**, **`take_profit`**, `big_sig_*` |
-| **代码** | [`regression_t_swing_logic.cpp`](../src/core/pricer/strategy/regression_t_swing_logic.cpp)；`init_swing_param` |
+| **代码** | [`modes/swing_mode_t.cpp`](../src/core/pricer/strategy/modes/swing_mode_t.cpp)；`init_swing_param` |
 
 **vs MR**：不看 `tgt_px` 阈值线；持波段仓；同一 bigsig 不重复入场。
 
@@ -188,7 +191,7 @@ flowchart TB
 | **决策** | `sample_etime` 后按 `trade_logic` 调用 `top_open_logic` / `top_std_logic` / `top_sum_logic` → `losswin_handler::place_adjust_orders`；可选 `check_points_flatten` 量反转保护 → STOPPED；`flat_time` / 收盘强平 |
 | **下单** | losswin bracket（`adjust[]` 多档 limit/market）；**不读 `exec_mode`** |
 | **配置** | `take`, `top_size`, `sample_stime`, `sample_etime`, `flat_time`, `adjust`, `stop_loss`, `take_profit`, `trade_logic`, `px_move`, `pos_thresh`/`neg_thresh`, `check_points_flatten`, `volume_reverse_ratio` |
-| **代码** | [`regression_t_top_logic.cpp`](../src/core/pricer/strategy/regression_t_top_logic.cpp)、[`regression_t_top_init.cpp`](../src/core/pricer/strategy/regression_t_top_init.cpp) |
+| **代码** | [`modes/top_mode_t.cpp`](../src/core/pricer/strategy/modes/top_mode_t.cpp) |
 
 **vs BAR_INTERVAL**：按**固定 wall-clock 采样窗**一次性开仓，而非滚动 checkpoint；开仓后取消因子订阅（`unsubscribe_signal`）。
 
@@ -208,7 +211,7 @@ Bar 聚合辅助：[`utils.h`](../src/core/pricer/strategy/utils.h) 的 `update_
 | **样本量** | 需 `sample_signals_.size() > 50 × top_size`，否则跳过 |
 | **下单** | 策略直调 `smart_market_order`；**无 losswin 链** |
 | **配置** | **`bar_size`**, `take`, `top_size`, `hl_ratio`, `stop_loss`, `take_profit`, `signals` |
-| **代码** | [`regression_t_bartop_logic.cpp`](../src/core/pricer/strategy/regression_t_bartop_logic.cpp)、[`regression_t_bartop_init.cpp`](../src/core/pricer/strategy/regression_t_bartop_init.cpp) |
+| **代码** | [`modes/bartop_mode_t.cpp`](../src/core/pricer/strategy/modes/bartop_mode_t.cpp) |
 
 **vs BAR_INTERVAL**：按**固定时长 bar** 而非 wall-clock checkpoint；无 `market_px` 锚点；策略内止盈止损而非 losswin bracket。
 
@@ -221,7 +224,7 @@ Bar 聚合辅助：[`utils.h`](../src/core/pricer/strategy/utils.h) 的 `update_
 | **决策** | checkpoint：`get_top_sample` / 标准化 top → `signal_value`；结合 **current_px vs market_px**（±1 tick）决定 OPEN / REVERSE / FLAT；`adjust[]` 挂 limit/market bracket |
 | **下单** | `losswin_handler::place_adjust_orders` + checkpoint 平仓 `stop_order` |
 | **配置** | `checkpoints`, `take`, `top_size`, `standardized`, `adjust`, `stop_loss`, `take_profit`, `flat_time` |
-| **代码** | [`regression_t_bar_interval_logic.cpp`](../src/core/pricer/strategy/regression_t_bar_interval_logic.cpp)、[`regression_t_bar_interval_init.cpp`](../src/core/pricer/strategy/regression_t_bar_interval_init.cpp) |
+| **代码** | [`modes/bar_interval_mode_t.cpp`](../src/core/pricer/strategy/modes/bar_interval_mode_t.cpp) |
 
 **vs BAR_TOP**：checkpoint 由配置时刻驱动；用 **`market_px`**（首 tick 中间价）作价格锚；losswin 管理 bracket。
 
@@ -240,7 +243,7 @@ Bar 聚合辅助：[`utils.h`](../src/core/pricer/strategy/utils.h) 的 `update_
 | **校准** | `base_volume_time` 后计算 `base_volume = end_volume - start_volume` |
 | **决策** | 区间 **`period_volume > volume_thresh × base_volume`** 且 composite signal（`trade_logic` 位掩码：`Mean` / `Px` / `Std` 之和）同向 → OPEN/REVERSE + losswin bracket |
 | **配置** | `checkpoints`, `base_volume_time`, `volume_thresh`, `mean_take`, `px_take`, `std_take`, `trade_logic`, `adjust`, `stop_loss`, `take_profit`, `flat_time`, `one_reverse` |
-| **代码** | [`regression_t_volume_reverse_logic.cpp`](../src/core/pricer/strategy/regression_t_volume_reverse_logic.cpp)、[`regression_t_volume_reverse_init.cpp`](../src/core/pricer/strategy/regression_t_volume_reverse_init.cpp) |
+| **代码** | [`modes/volume_reverse_mode_t.cpp`](../src/core/pricer/strategy/modes/volume_reverse_mode_t.cpp) |
 
 **vs VOLUME_BAR**：触发条件是 **checkpoint 区间内成交量**，而非累计量 bar；需 **`volume_thresh × base_volume`** 双重条件。
 
@@ -252,7 +255,7 @@ Bar 聚合辅助：[`utils.h`](../src/core/pricer/strategy/utils.h) 的 `update_
 | **触发** | **PUB_MKT**；累计成交量达 **`night_volume × volume_thresh`**（相对 `current_volume`） |
 | **决策** | 量 bar 完成 → `mean` + `px` + `TopStd` 组合 signal（`trade_logic` 位掩码）→ 开/反向 + `place_adjust_orders`；`max_trades` 每触发递减 |
 | **配置** | `volume_thresh`, `night_volume`, `mean_take`, `px_take`, `topstd_take`, `trade_logic`, `max_trades`, `adjust`, `stop_loss`, `take_profit`, `flat_time` |
-| **代码** | [`regression_t_volume_bar_logic.cpp`](../src/core/pricer/strategy/regression_t_volume_bar_logic.cpp)、[`regression_t_volume_bar_init.cpp`](../src/core/pricer/strategy/regression_t_volume_bar_init.cpp) |
+| **代码** | [`modes/volume_bar_mode_t.cpp`](../src/core/pricer/strategy/modes/volume_bar_mode_t.cpp) |
 
 **vs VOLUME_REVERSE**：按**绝对成交量增量**切 bar，不要求超过 base_volume 倍数；signal 合成方式类似但字段名不同（`topstd_take` vs `std_take`）。
 
@@ -266,7 +269,7 @@ Bar 聚合辅助：[`utils.h`](../src/core/pricer/strategy/utils.h) 的 `update_
 | **决策** | checkpoint 满足：**区间成交量 > thresh×base_volume** 且 **OI 增加**（`oi_close > oi_open`）且 **价格有方向**（`px_close ≠ px_open`）→ 按 `stops_sizes` 多档 `place_limit_order` bracket；`flat_time` 后 `terminate` |
 | **因子** | **不订阅** Signal Server（`use_signal=false`，`signal_ready=0`） |
 | **配置** | `checkpoints`, `volume_thresholds`, `stops_sizes`, `open_volume_time`, `base_volume_time`, `flat_time`, `terminate` |
-| **代码** | [`regression_t_intraday_volume_logic.cpp`](../src/core/pricer/strategy/regression_t_intraday_volume_logic.cpp)、[`regression_t_intraday_volume_init.cpp`](../src/core/pricer/strategy/regression_t_intraday_volume_init.cpp) |
+| **代码** | [`modes/intraday_volume_mode_t.cpp`](../src/core/pricer/strategy/modes/intraday_volume_mode_t.cpp) |
 
 **vs VOLUME_***：纯行情量价/OI，**无因子**；多档 bracket 由 `stops_sizes`/`take_profit`/`stop_loss` 数组定义。
 
@@ -293,7 +296,7 @@ Bar 聚合辅助：[`utils.h`](../src/core/pricer/strategy/utils.h) 的 `update_
 | **因子** | **不订阅**（`use_signal=false`）；`PUB_SIG` 不参与 |
 | **下单** | `smart_market_order`；**不读 `exec_mode`** |
 | **配置** | `ma5`, `volume_prev1/2`, `volume_ratio`, `ma_ratio`, `mr_ratio`, `take`, `low_take`, `capital`, `fund_bias`, `stop_loss`, `pos`, `px_enter` |
-| **代码** | [`regression_t_daily_logic.cpp`](../src/core/pricer/strategy/regression_t_daily_logic.cpp)、[`regression_t_daily_init.cpp`](../src/core/pricer/strategy/regression_t_daily_init.cpp) |
+| **代码** | [`modes/daily_mode_t.cpp`](../src/core/pricer/strategy/modes/daily_mode_t.cpp) |
 
 ---
 

@@ -173,7 +173,7 @@ std::shared_ptr<algorithm_i> algorithm_factory_t::create(const std::string & sig
 }
 ```
 
-**数字小例子**（与 [`bv_test.cpp`](../../../tests/signal/bv_test.cpp) 一致）
+**数字小例子**（与 [`bv_test.cpp`](../../../../tests/signal/bv_test.cpp) 一致）
 
 - bid 654@17，ask 654321@34，ticksize=1  
 - `tick = sqrt(17) ≈ 4.12`  
@@ -242,7 +242,7 @@ std::shared_ptr<algorithm_i> algorithm_factory_t::create(const std::string & sig
 
 - TYPE 不看 `mode`；窗口满前不发布。
 - 首 tick 无上一笔，`vol_diff` 通常为 0，权重为 0。
-- 集成测试见 [`ss_test.cpp`](../../../tests/signal/ss_test.cpp)（`rb_tv_TYPE_5s`、`rb_tv_PXDIFF_5s_SQRT`）。
+- 集成测试见 [`ss_test.cpp`](../../../../tests/signal/ss_test.cpp)（`rb_tv_TYPE_5s`、`rb_tv_PXDIFF_5s_SQRT`）。
 
 ---
 
@@ -634,9 +634,9 @@ sample = field(md) − VWAP
 
 示例 conf：
 
-- [`src/examples/python/signals.conf`](../../../examples/python/signals.conf)
-- [`tests/config_fake.h`](../../../tests/config_fake.h)
-- [`src/examples/python/all_vars_list.conf`](../../../examples/python/all_vars_list.conf)（含 `bd`、`rel`、`return` 等）
+- [`config/signals.conf`](../../../../config/signals.conf)
+- [`tests/config_fake.h`](../../../../tests/config_fake.h)
+- [`config/all_vars_list.conf`](../../../../config/all_vars_list.conf)（含 `bd`、`rel`、`return` 等）
 
 ---
 
@@ -653,9 +653,9 @@ sample = field(md) − VWAP
 
 | 文件 | 覆盖 |
 |------|------|
-| [`tests/signal/bv_test.cpp`](../../../tests/signal/bv_test.cpp) | `bv_t` 窗口就绪、`rb_bv_DIFF_LINEAR_SHIFT_1s` 数值 |
-| [`tests/signal/ss_test.cpp`](../../../tests/signal/ss_test.cpp) | Signal Server 集成：`rb_tv_TYPE_5s`、`rb_tv_PXDIFF_5s_SQRT` 订阅与发布 |
-| [`tests/utils/signal_parser_test.cpp`](../../../tests/utils/signal_parser_test.cpp) | 配置字段解析（`get_var`、`get_len`、`get_pwr` 等） |
+| [`tests/signal/bv_test.cpp`](../../../../tests/signal/bv_test.cpp) | `bv_t` 窗口就绪、`rb_bv_DIFF_LINEAR_SHIFT_1s` 数值 |
+| [`tests/signal/ss_test.cpp`](../../../../tests/signal/ss_test.cpp) | Signal Server 集成：`rb_tv_TYPE_5s`、`rb_tv_PXDIFF_5s_SQRT` 订阅与发布 |
+| [`tests/utils/signal_parser_test.cpp`](../../../../tests/utils/signal_parser_test.cpp) | 配置字段解析（`get_var`、`get_len`、`get_pwr` 等） |
 
 ---
 
@@ -664,11 +664,11 @@ sample = field(md) − VWAP
 | 文档 | 说明 |
 |------|------|
 | [上级 README](../README.md) | Signal Server 架构、`calc_t`、`SUB_SIG` 本地/远程、七步示例 |
-| [CONFIG.md](../../../docs/CONFIG.md) | `signals.conf` 字段与校验 |
+| [CONFIG.md](../../../../docs/CONFIG.md) | `signals.conf` 字段与校验 |
 | [pricer/strategy/README.md](../../pricer/strategy/README.md) | `regression_t::update_signal` 系数加权 |
-| [BACKTEST.md](../../../docs/BACKTEST.md) | 路径 A/B 因子来源与 `market_update` |
-| [MODULES.md](../../../docs/MODULES.md) | Ss 术语与缩写 |
-| [LEARNING.md](../../../docs/LEARNING.md) | Phase 2 §4 / Phase 3 §9 动手顺序 |
+| [BACKTEST.md](../../../../docs/BACKTEST.md) | 路径 A/B 因子来源与 `market_update` |
+| [MODULES.md](../../../../docs/MODULES.md) | Ss 术语与缩写 |
+| [LEARNING.md](../../../../docs/LEARNING.md) | Phase 2 §4 / Phase 3 §9 动手顺序 |
 
 ---
 

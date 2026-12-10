@@ -87,7 +87,7 @@ flowchart TB
     OH --> Reg
 ```
 
-图中 Ts 内部：`Rules`=`rule_chain_t`（5 条准入规则），`Ledger`=`order_ledger_t`（唯一权威账本），`Router`=`order_router_t`（回报路由）。旧的 `sm → pm → sc → om` 装饰器链已删除，文件不参与编译。
+图中 Ts 内部：`Rules`=`rule_chain_t`（5 条准入规则），`Ledger`=`order_ledger_t`（唯一权威账本），`Router`=`order_router_t`（回报路由）。
 
 **要点**：
 
@@ -213,7 +213,7 @@ md.run()  # 阻塞，tick 经回调驱动
 - 到达 checkpoint → `bar_interval_checkpoint_logic()` 统计 top 样本 → 决定开/平/反手；
 - 常配合 `losswin_handler_t` 下 GFD 限价 + 止盈止损。
 
-见 `regression_t_bar_interval_logic.cpp`。
+见 `modes/bar_interval_mode_t.cpp`。
 
 ### 2.4 `VOLUME_BAR`：成交量 bar
 
@@ -249,7 +249,7 @@ PLOUTUS_TRADING_DAY=20161111 \
 
 ## 阶段 4：策略决策（`regression_t` / `pricer_type`）
 
-`regression_t::recv` 按消息类型分支：`ACK_SIG`/`ACK_MKT` 完成订阅；`PUB_SIG` 调 `update_signal`；`PUB_MKT` 更新时段/盘口状态并按 `pricer_type` 调 `*_md_logic()`；`ORD_STS` 调 `*_result_logic()`。策略状态：`INIT` → `READY`（订阅 ACK）→ `TRADING`（`start()`）→ `STOPPED` / `PSEUDO_TRADING`；另有 `mkt_status`（涨跌停）与 `time_status`（交易时段）。
+`regression_t::recv` 按消息类型分支：`ACK_SIG`/`ACK_MKT` 完成订阅；`PUB_SIG` 调 `update_signal`；`PUB_MKT` 更新时段/盘口状态后交给本策略的交易模式（按 `pricer_type` 建的 `pricer_mode_t` 子类，见 [`modes/pricer_modes.h`](../src/core/pricer/strategy/modes/pricer_modes.h)）的 `on_market()`；`ORD_STS` 交给 `on_result()`。策略状态：`INIT` → `READY`（订阅 ACK）→ `TRADING`（`start()`）→ `STOPPED` / `PSEUDO_TRADING`；另有 `mkt_status`（涨跌停）与 `time_status`（交易时段）。
 
 **专篇**（`pricer_type` 完整列表、`NEXT_TICK_MR` 阈值与 smoke 数字例、`exec_mode` 定价、手数）：[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)、[pricer/strategy/README.md](../src/core/pricer/strategy/README.md)。
 
@@ -299,11 +299,11 @@ stateDiagram-v2
 
 每次 `ORD_STS`（非 NEW）进入 `ledger_->apply`：
 
-- 按累计 filled/cancel **差额**幂等更新（重复回报 delta=0，回退回报返回 false 且 Ts 不再路由）；
+- 按累计 filled/cancel **差额**幂等更新（重复回报 delta=0，回退回报返回 false，Ts 不路由该回报）；
 - 更新策略持仓均价（空仓新开 / 同向加仓 / 反向部分平 / 平完 / 反手五类分支）；
 - `result.done()` 后，路由器移除回报接收者，账本通过 `remove_completed_order` 清理映射。
 
-策略侧 `order_handler_t::recv(ORD_STS)` 再更新本地 `position_monitor_t`（theo/current 仓位）并 `chain_recv` 给 `regression_t::*_result_logic`。
+策略侧 `order_handler_t::recv(ORD_STS)` 再更新本地 `position_monitor_t`（theo/current 仓位）并 `chain_recv` 给 `regression_t`，由交易模式的 `on_result` 处理。
 
 ---
 
@@ -412,7 +412,7 @@ sequenceDiagram
         Td->>Ts: ORD_STS ACCEPT / FILLED
         Ts->>Ledger: apply 更新账本
         Ts->>OH: recv ORD_STS（策略 local_id）
-        OH->>Reg: chain_recv → take_result_logic
+        OH->>Reg: chain_recv → mode_->on_result
     end
 ```
 
@@ -530,8 +530,8 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | 因子计算 | `src/core/signal/calc_t.cpp`、`algorithm/*` |
 | K 线聚合 | `src/core/pricer/strategy/utils.h`（`update_bar_data`） |
 | 策略主类 | `src/core/pricer/strategy/regression_t.cpp` |
-| take 逻辑 | `src/core/pricer/strategy/regression_t_take_logic.cpp` |
-| bar 逻辑 | `regression_t_bar_interval_logic.cpp`、`regression_t_volume_bar_logic.cpp` |
+| take 逻辑 | `src/core/pricer/strategy/modes/take_mode_t.cpp` |
+| bar 逻辑 | `modes/bar_interval_mode_t.cpp`、`modes/volume_bar_mode_t.cpp` |
 | 下单 | `src/core/pricer/strategy/order_handler_t.cpp` |
 | Trade Server | `src/core/trade/trade_server_t.cpp` |
 | 准入规则 | `src/core/trade/order_rules_t.cpp` |

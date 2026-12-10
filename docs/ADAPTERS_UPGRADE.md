@@ -35,8 +35,6 @@ src/adapters/ctp/<新版本>/     # 例如 v6.7.2
     └── LinuxDataCollect.so    # 以 CMake 列表为准
 ```
 
-**DFITC** 等需**多个版本子目录**的适配器：三个 `*VER` 变量（`DFITCVER`、`X1FITCVER`、`L2FITCVER`）须**同时**齐备，见 `src/adapters/dfitc/CMakeLists.txt`。
-
 ### 3. 修改 CMake 版本变量
 
 编辑 `src/adapters/<name>/CMakeLists.txt`，更新 `*VER` 及（若需要）`VENDOR_LIBS`：
@@ -68,7 +66,6 @@ ploutus_adapter_module(
 | `oes/` | `MDSVER` |
 | `oescap/` | `OESVER` |
 | `sipui/` | `SIPUIVER` |
-| `dfitc/` | `DFITCVER`、`X1FITCVER`、`L2FITCVER` |
 | `gxmd/` | `GXMDVER` |
 | `gxl2p/` | `GXL2VER` |
 | `dcel2/` | `DCEL2VER` |

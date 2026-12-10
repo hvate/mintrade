@@ -91,7 +91,7 @@ CTP SDK 的 `thostmduserapi_se.so` / `thosttraderapi_se.so` **无 `lib` 前缀**
 
 ### C++ vendor demo 链接报 `GLIBCXX_3.4.21` / `dlopen` / `uuid_generate`
 
-厂商预编译 `.so`（oescap、ustpl2、dfitc/x1 等）在 **链接阶段** 需要 devtoolset 的 `libstdc++.so.6`；dfitc/x1 还需 `-ldl`、`-luuid`。`ploutus_set_cpp_demo_vendor` 与 `ploutus_link_vendor_so`（见 `cmake/PloutusCommon.cmake`）已自动处理；请用 devtoolset-10 编译：
+厂商预编译 `.so`（oescap、ustpl2 等）在 **链接阶段** 需要 devtoolset 的 `libstdc++.so.6`。`ploutus_set_cpp_demo_vendor` 与 `ploutus_link_vendor_so`（见 `cmake/PloutusCommon.cmake`）已自动处理；请用 devtoolset-10 编译：
 
 ```bash
 scl enable devtoolset-10 bash
@@ -155,7 +155,7 @@ export PYTHONPATH="$(pwd)/build/ploutus:${PYTHONPATH}"
 
 ### 查询无响应 / REM 上 abort
 
-各 TD 对 `query_order_t.kind` 支持不同；**CTP 最全**；**XTP** / **DFITC X1** 已实现 Pos·Cap·Ord（及 X1 Instr），Comm/Depth 等须换柜台或 Md。见 [VENDOR_SDK.md § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
+各 TD 对 `query_order_t.kind` 支持不同；**CTP 最全**；**XTP** 已实现 Pos·Cap·Ord，Comm/Depth 等须换柜台或 Md。见 [VENDOR_SDK.md § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
 ### Ts 启动后持仓仍为 0
 
@@ -235,7 +235,7 @@ cmake --build . --target ut
 ctest --output-on-failure -R ploutus_ut
 ```
 
-默认约 **~77** 个用例（不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（20）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（29，`trade_server_test.cpp` 共 33 例）、`./ut "[self_trade]"`（3）、`./ut "[margin]"`（4）、`./ut "[order_handler]"`（4）、`./ut "[strat_position]"`（1）。
+默认 **222** 个用例（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（28）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（43，`trade_server_test.cpp` 共 54 例）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（9）、`./ut "[order_handler]"`（5）、`./ut "[strat_position]"`（1）。
 
 完整说明（`regression_fixture.h`、`config_fake::init_conf_zero_risk`、目录布局）：[tests/README.md](../tests/README.md)。
 

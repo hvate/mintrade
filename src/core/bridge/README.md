@@ -144,7 +144,7 @@ sequenceDiagram
 | `PUB_SIG` | 更新 `injected_market_feed_t` 的信号快照（含 `more` 链），再通知策略 |
 | `ORD_STS` | 反序列化 `order_result_t` 并交给策略处理 |
 
-内嵌 `simulated_order_gateway_t` 收到 `PLC_ORD` 时发 `ORD_STS/NEW` 并缓存序列化订单。`IOC` 单在同次调用中发 `ACCEPT` 和 `FILLED`，`GFD` 单在行情驱动策略后通过 `fill_pending_orders()` 撮合。调用方通过 `take_serialized_order()` 取出最近一笔订单，旧接口 `spit()` 仍可使用。
+内嵌 `simulated_order_gateway_t` 收到 `PLC_ORD` 时发 `ORD_STS/NEW` 并缓存序列化订单。`IOC` 单在同次调用中发 `ACCEPT` 和 `FILLED`，`GFD` 单在行情驱动策略后通过 `fill_pending_orders()` 撮合。调用方通过 `take_serialized_order()`（或 `spit()`）取出最近一笔订单。
 
 ---
 
@@ -196,7 +196,7 @@ cmake --build build --target cpp_demos -j   # 或单个 demo_* 目标
 
 依赖与仓库默认一致：**vendored thirdparty**（protobuf 2.6.1、jsoncpp 1.9.5 等；`build-centos7.sh` 自动 `fetch-vendor` 缺失树，见根 [README.md](../../../README.md) § 依赖说明）。C++ demo 链接 `ploutus_core` + `protobuf::libprotobuf`。
 
-单测库：`bash scripts/build-ut.sh` → `build-ut/ploutus/ut`（见 [tests/README.md](../../tests/README.md)）。
+单测库：`bash scripts/build-ut.sh` → `build-ut/ploutus/ut`（见 [tests/README.md](../../../tests/README.md)）。
 
 ---
 
@@ -265,16 +265,16 @@ double pnl = bridge.get_pnl();
 
 | 文件 | 例数 | 标签 |
 |------|------|------|
-| [`bridge_regression_smoke_test.cpp`](../../tests/bridge/bridge_regression_smoke_test.cpp) | 4 | `[bridge][regression][smoke]` / `[bridge][regression]` |
-| [`bridge_regression_feed_test.cpp`](../../tests/bridge/bridge_regression_feed_test.cpp) | 5 | `[bridge][regression][feed]` |
-| [`bridge_regressionv3_smoke_test.cpp`](../../tests/bridge/bridge_regressionv3_smoke_test.cpp) | 2 | `[bridge][regressionv3][smoke]` |
-| [`bridge_t_aggregate_test.cpp`](../../tests/bridge/bridge_t_aggregate_test.cpp) | 3 | `[bridge][aggregate]` |
+| [`bridge_regression_smoke_test.cpp`](../../../tests/bridge/bridge_regression_smoke_test.cpp) | 4 | `[bridge][regression][smoke]` / `[bridge][regression]` |
+| [`bridge_regression_feed_test.cpp`](../../../tests/bridge/bridge_regression_feed_test.cpp) | 5 | `[bridge][regression][feed]` |
+| [`bridge_regressionv3_smoke_test.cpp`](../../../tests/bridge/bridge_regressionv3_smoke_test.cpp) | 2 | `[bridge][regressionv3][smoke]` |
+| [`bridge_t_aggregate_test.cpp`](../../../tests/bridge/bridge_t_aggregate_test.cpp) | 3 | `[bridge][aggregate]` |
 
-**合计 `[bridge]`×14**。权威说明：[tests/README.md](../../tests/README.md)（`build-ut`、全量约 **~77** 例 `ploutus_ut`、Catch2 标签专节）。
+**合计 `[bridge]`×14**。权威说明：[tests/README.md](../../../tests/README.md)（`build-ut`、`ploutus_ut` 用例清单、Catch2 标签专节）。
 
 | 资源 | 说明 |
 |------|------|
-| [`tests/README.md`](../../tests/README.md) | `./ut "[bridge]"`（14 例）；`./ut "[regression]"`（策略 11 + bridge 9 = 20） |
+| [`tests/README.md`](../../../tests/README.md) | `./ut "[bridge]"`（14 例）；`./ut "[regression]"`（策略 19 + bridge 9 = 28） |
 | [BACKTEST.md](../../../docs/BACKTEST.md) | 路径 A/B、录播格式、`RegressionFast` 工作流（权威，勿复制全文） |
 | [MODULES.md](../../../docs/MODULES.md) | 模块术语表 |
 | [LEARNING.md — Phase 5](../../../docs/LEARNING.md#phase-5bridge--回测) | bridge 阅读顺序与动手练习 |
@@ -294,7 +294,7 @@ cd build-ut/ploutus && ./ut "[bridge]"              # 14：smoke 4 + feed 5 + v3
 ./ut "[bridge][regression][feed]"   # feed 专项 5 例
 ./ut "[bridge][regressionv3]"       # v3 2 例
 ./ut "[bridge][aggregate]"          # bridge_t 聚合 3 例
-./ut "[regression]"                 # 策略 11 + bridge 9 = 20
+./ut "[regression]"                 # 策略 19 + bridge 9 = 28
 ```
 
 ---

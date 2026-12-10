@@ -32,7 +32,7 @@ flowchart LR
     subgraph client["zmq::md_exchange_t（订阅端 connect）"]
         PUSH["PUSHER @ SVR_ADDR<br/>发 SUBSCRIBE_REQ"]
         SUB["SUBSCRIBER @ PUB_ADDR<br/>收 MARKET_DATA"]
-        Pool["lf_thread_pool × 96"]
+        Pool["dist_thread_pool × N（默认按 CPU 核数；按 contract.type 固定 worker）"]
         SUB --> Pool
     end
 
@@ -76,7 +76,7 @@ flowchart LR
 
 ### 各 socket 在代码中的映射
 
-[`channel_t.cpp`](../middleware/zmq/channel_t.cpp) 将 `channel_t::mode_t` 映射为 libzmq 类型：
+[`channel_t.cpp`](../src/middleware/zmq/channel_t.cpp) 将 `channel_t::mode_t` 映射为 libzmq 类型：
 
 | `channel_t::mode_t` | libzmq | 服务端 (`is_svr=true`) | 客户端 (`is_svr=false`) |
 |---------------------|--------|------------------------|-------------------------|
@@ -91,7 +91,7 @@ flowchart LR
 
 ## 消息格式与类型
 
-ZMQ 帧格式（[`msg_t.h`](../middleware/zmq/msg_t.h) + [`channel_t.cpp`](../middleware/zmq/channel_t.cpp)）：
+ZMQ 帧格式（[`msg_t.h`](../src/middleware/zmq/msg_t.h) + [`channel_t.cpp`](../src/middleware/zmq/channel_t.cpp)）：
 
 1. **第 1 帧**：4 字节小端 `zmq::msg_t` 枚举值（`native_to_little_inplace` 后发送）。
 2. **第 2 帧**（可选）：payload 字节串。
@@ -104,7 +104,7 @@ ZMQ 帧格式（[`msg_t.h`](../middleware/zmq/msg_t.h) + [`channel_t.cpp`](../mi
 
 SUB 端通过 `filter(MARKET_DATA)` 设置 `ZMQ_SUBSCRIBE` 前缀过滤，只接收带 `MARKET_DATA` 头的帧。
 
-合约 **level** 路由键（如 `rb1705.1` = L1）由 [`md_t` 枚举](../middleware/zmq/msg_t.h) 与 [`md_exchange_t.cpp`](../middleware/zmq/md_exchange_t.cpp) 的 `encode_instrs` / `on_recv` 共同决定；与 [PROTOBUF.md](PROTOBUF.md) 中 `SUB_MKT` / `PUB_MKT` 说明一致。
+合约 **level** 路由键（如 `rb1705.1` = L1）由 [`md_t` 枚举](../src/middleware/zmq/msg_t.h) 与 [`md_exchange_t.cpp`](../src/middleware/zmq/md_exchange_t.cpp) 的 `encode_instrs` / `on_recv` 共同决定；与 [PROTOBUF.md](PROTOBUF.md) 中 `SUB_MKT` / `PUB_MKT` 说明一致。
 
 ---
 
@@ -149,7 +149,7 @@ auto md = std::make_shared<zmq::md_exchange_t>(pub_addr, svr_addr);
 
 构造 `md_exchange_t` 时 **不会订阅任何合约**，仅：
 
-- `md_subscriber_t`：`SUBSCRIBER` connect `pub_addr`，`filter(MARKET_DATA)`，启动 96 个工作线程（默认）。
+- `md_subscriber_t`：`SUBSCRIBER` connect `pub_addr`，`filter(MARKET_DATA)`，默认按 CPU 核数启动工作线程。
 - `channel_t PUSHER`：connect `svr_addr`。
 
 ### 3. 订阅合约
@@ -177,7 +177,7 @@ publisher_.send(msg_t::MARKET_DATA, data.c_str(), data.size());
 
 1. `ParseFromString` → `market_data_t`。
 2. 根据 `bid_size` / L2 字段推断 level，组成 `instr = contract + "." + level`。
-3. `find_receptors(instr)` → `notify_task` 到线程池。
+3. `find_receptors(instr)` → `notify_task(key_of(instr), …)` 到线程池；同一路由键固定到同一 worker，tick 按到达顺序处理。
 4. 工作线程：`receptor->recv({ PUB_MKT, market_data })` → `tick_dumper_t` 写入 `FileSysDb`。
 
 ```mermaid
@@ -219,7 +219,7 @@ sequenceDiagram
 | 作用 | ZMQ **订阅端**，等价于 `zmq::md_exchange_t(pub_addr, svr_addr)` |
 | 参数 | `pub_addr`：SUB connect 地址；`svr_addr`：PUSH connect 地址 |
 | 构造后 | 仅建连 + 收包线程；**需**再调用 `prc.TickDumper(md, db, instr, level)` 才会 PUSH 订阅 |
-| 线程数 | C++ 默认 96（Python 绑定未暴露该参数） |
+| 线程数 | C++ 默认 0 = 按 CPU 核数（`resolve_worker_count`；Python 绑定未暴露该参数） |
 | 前置条件 | `PLOUTUS_BUILD_ZMQ=ON` 且 `libc_mod` 已链接 `zmq_svr` |
 
 ### `mkt.ZmqSvr(market, svr_addr, pub_addr)`
@@ -248,7 +248,7 @@ sequenceDiagram
 
 ### `channel_t`
 
-[`channel_t.h`](../middleware/zmq/channel_t.h) / [`channel_t.cpp`](../middleware/zmq/channel_t.cpp)
+[`channel_t.h`](../src/middleware/zmq/channel_t.h) / [`channel_t.cpp`](../src/middleware/zmq/channel_t.cpp)
 
 - 封装单 socket + 可选收包线程；`send(msg_t, buf, len)` 自动加 4 字节小端头。
 - `filter` / `unfilter`：SUB 专用，按「头 + payload 前缀」设置 `ZMQ_SUBSCRIBE`。
@@ -256,7 +256,7 @@ sequenceDiagram
 
 ### `md_server_t`
 
-[`md_server_t.h`](../middleware/zmq/md_server_t.h) / [`md_server_t.cpp`](../middleware/zmq/md_server_t.cpp)
+[`md_server_t.h`](../src/middleware/zmq/md_server_t.h) / [`md_server_t.cpp`](../src/middleware/zmq/md_server_t.cpp)
 
 - 继承 `ploutus::i::sender_i`，但对外 `send()` **不可调用**——误调时 `PLOUTUS_UNREACHABLE`（`PLOUTUS_LOGE` + `std::terminate`，Debug/Release 均终止）；仅作为 **上游行情的 receptor**（`fanout_t`），订阅由 PULL 收 ZMQ 请求触发。
 - 单地址构造 `md_server_t(addr, exchange)` 等价于 pub/svr 同址（一般不用于示例）。
@@ -264,11 +264,11 @@ sequenceDiagram
 
 ### `md_exchange_t`
 
-[`md_exchange_t.h`](../middleware/zmq/md_exchange_t.h) / [`md_exchange_t.cpp`](../middleware/zmq/md_exchange_t.cpp)
+[`md_exchange_t.h`](../src/middleware/zmq/md_exchange_t.h) / [`md_exchange_t.cpp`](../src/middleware/zmq/md_exchange_t.cpp)
 
 - 客户端 `sender_i`：`send(SUB_MKT, receptor)` 注册 receptor 并 PUSH 订阅。
-- 双地址构造：`md_exchange_t(sub_addr, svr_addr, threads=96)`。
-- 内部 `md_subscriber_t` 同时继承 `channel_t`、`lf_thread_pool`、`md_monitor_t`。
+- 双地址构造：`md_exchange_t(sub_addr, svr_addr, threads=0)`（0 = 按 CPU 核数）。
+- 内部 `md_subscriber_t` 同时继承 `channel_t`、`dist_thread_pool`、`md_monitor_t`。
 
 ---
 
@@ -284,7 +284,7 @@ auto md = std::make_shared<zmq::md_exchange_t>(pub_addr, svr_addr);
 
 ```mermaid
 flowchart TD
-    A["make_shared&lt;md_exchange_t&gt;(pub_addr, svr_addr)"] --> B["md_exchange_t 构造<br/>threads 默认 96"]
+    A["make_shared&lt;md_exchange_t&gt;(pub_addr, svr_addr)"] --> B["md_exchange_t 构造<br/>threads 默认 0 = 按核数"]
     B --> C["impl_ = new exchange_imp_t"]
 
     C --> D["md_subscriber_t(pub_addr)"]
@@ -295,7 +295,7 @@ flowchart TD
         D1 --> D2["zmq_connect(pub_addr)"]
         D2 --> D3["filter(MARKET_DATA)"]
         D3 --> D4["启动 recv 线程 do_thread"]
-        D4 --> D5["lf_thread_pool spawn × 96"]
+        D4 --> D5["dist_thread_pool spawn × N"]
     end
 
     subgraph PUSH["订阅控制 PUSH → svr_addr"]
@@ -322,7 +322,7 @@ option(PLOUTUS_BUILD_ZMQ "Build ZeroMQ market-data server" ON)
 | 依赖 | **libzmq**（默认 `thirdparty/zeromq-4.1.6`；可选 `zeromq-devel`），由 [`cmake/PloutusThirdparty.cmake`](../cmake/PloutusThirdparty.cmake) 探测 |
 | 探测顺序 | 1) thirdparty 内 `libzmq` target；2) `pkg-config libzmq`；3) `find_library(zmq)` |
 | 找不到时 | CMake `WARNING "ZeroMQ not found — disabling PLOUTUS_BUILD_ZMQ"`，不编译 `src/middleware/zmq/` |
-| 产物 | 静态库 `zmq_svr`（[`src/middleware/zmq/CMakeLists.txt`](../middleware/zmq/CMakeLists.txt)）；链入 `libc_mod.so`（[`src/python/CMakeLists.txt`](../src/python/CMakeLists.txt)） |
+| 产物 | 静态库 `zmq_svr`（[`src/middleware/zmq/CMakeLists.txt`](../src/middleware/zmq/CMakeLists.txt)）；链入 `libc_mod.so`（[`src/python/CMakeLists.txt`](../src/python/CMakeLists.txt)） |
 | C++ demo | `demo_zmqsvr`、`demo_zmqmd`、`demo_zmqsvr_ctp`（需 `PLOUTUS_BUILD_CPP_EXAMPLES=ON`） |
 
 CentOS 7：默认 vendored（`build-centos7.sh` 自动 `fetch-vendor`）；改回系统包时 `sudo yum install -y zeromq-devel`（或 `scripts/bootstrap-centos7.sh`）并 `-DPLOUTUS_USE_SYSTEM_LIBS=ON -DPLOUTUS_USE_THIRDPARTY=OFF`。

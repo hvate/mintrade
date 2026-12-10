@@ -8,7 +8,7 @@
 
 ### 能做什么
 
-- **实盘交易**：对接 **13** 家柜台适配器（CTP、XTP、REM、USTP、DFITC、OES 及 L2/深度等，见 [ADAPTERS.md](docs/ADAPTERS.md)；每家需自备厂商 SDK）。
+- **实盘交易**：对接 **12** 家柜台适配器（CTP、XTP、REM、USTP、OES 及 L2/深度等，见 [ADAPTERS.md](docs/ADAPTERS.md)；每家需自备厂商 SDK）。
 - **行情与信号**：订阅 tick/深度，经 **Signal Server** 计算并推送因子（多算法、订阅合并）。
 - **策略执行**：C++ 侧以 `regression_t` 等回归/量价策略为主；Python 可挂载 `Strategy`、条件单、控制台下单及 `ploutus.strategy` 子包。
 - **行情分发**：可选 ZeroMQ、RabbitMQ，将统一 Protobuf 行情推给外部进程。
@@ -212,7 +212,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_replay.py
 
 # C++ demo（build-replay.sh 默认编 demo）
 bash scripts/build-replay.sh
-bash scripts/run-cpp-demos.sh              # 25 个离线 demo
+bash scripts/run-cpp-demos.sh              # 24 个离线 demo
 bash scripts/run-cpp-demos.sh backtest       # 3 个因子快烟
 ```
 
@@ -270,7 +270,7 @@ cmake --build . --target cpp_demos -j$(nproc)   # 需 -DPLOUTUS_BUILD_CPP_EXAMPL
 | `PLOUTUS_COPY_PYTHON_SCRIPTS` | ON | 复制 Python 脚本到运行时目录 |
 | `PLOUTUS_BUILD_ZMQ` / `PLOUTUS_BUILD_AMQP` | ON | 中间件 |
 | `PLOUTUS_BUILD_CTP` | ON | CTP 期货 |
-| `PLOUTUS_BUILD_*`（USTP/DFITC/REM/XTP/OES 等） | ON | 各柜台；SDK 缺失时跳过；完整矩阵见 [ADAPTERS.md](docs/ADAPTERS.md) |
+| `PLOUTUS_BUILD_*`（USTP/REM/XTP/OES 等） | ON | 各柜台；SDK 缺失时跳过；完整矩阵见 [ADAPTERS.md](docs/ADAPTERS.md) |
 | `PLOUTUS_BUILD_CPP_EXAMPLES` | OFF | C++ demo → `build/bin/demo_*`；`build-replay.sh` 默认 ON |
 | `PLOUTUS_BUILD_TESTS` | OFF | `ut` + `ctest -R ploutus_ut` |
 | `PLOUTUS_BUILD_RPM` | OFF | [packaging/README.md](packaging/README.md) |
@@ -336,10 +336,10 @@ bash scripts/run-ploutus.sh python2 -c "import ploutus_env; ploutus_env.setup();
 
 | 类型 | 位置 | 索引 |
 |------|------|------|
-| Python 联调 | `src/examples/python/`（39 脚本 + conf + 录播小样） | [examples/README.md](src/examples/README.md) |
+| Python 联调 | `src/examples/python/`（脚本 + 录播目录；示例 conf 在 `config/`） | [examples/README.md](src/examples/README.md) |
 | C++ demo | `src/examples/cpp/`（**38** 个可执行 `demo_*`） | [cpp/README.md](src/examples/cpp/README.md) |
 
-**带因子回测**（路径 A/B 对比、配置对齐、C++ 等价 demo）→ **[BACKTEST.md](docs/BACKTEST.md)**。配置默认目录 `src/examples/python/`（`signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`strategy.conf`、`risk.conf`），字段见 [CONFIG.md](docs/CONFIG.md)。
+**带因子回测**（路径 A/B 对比、配置对齐、C++ 等价 demo）→ **[BACKTEST.md](docs/BACKTEST.md)**。示例 conf 在 `config/`，运行前 `export PLOUTUS_CONFIG_DIR=config`（默认目录 `src/examples/python/` 里没有 conf）（`signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`strategy.conf`、`risk.conf`），字段见 [CONFIG.md](docs/CONFIG.md)。
 
 ```bash
 bash scripts/build-replay.sh
@@ -353,7 +353,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_replay.py   #
 
 SDK 放置与 CMake 跳过 → [VENDOR_SDK.md](docs/VENDOR_SDK.md)。Md/Td/L2 能力矩阵、Python `type` 常量 → [ADAPTERS.md](docs/ADAPTERS.md)。
 
-> **Python `type` 迁移（2026-06）**：`mkt.Md` / `mkt.Td` 已重编号为 **0 起连续整数**（Md 0–13、Td 0–4）。请用 `mkt.Md.CTP`、`mkt.Td.REM` 等命名常量，勿写死旧 magic number。对照表 → [ADAPTERS.md § type 速查](docs/ADAPTERS.md#python-工厂-type-速查)。
+> **Python `type`**：`mkt.Md` / `mkt.Td` 的 `type` 取值见 [ADAPTERS.md § type 速查](docs/ADAPTERS.md#python-工厂-type-速查)（Md 0–13、Td 0–4）。请用 `mkt.Md.CTP`、`mkt.Td.REM` 等命名常量，不要写死整数。
 
 ---
 
@@ -413,6 +413,6 @@ GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 CentOS
 
 ## 历史说明
 
-- 日志默认 bundled **spdlog 1.15.0**（异步），不再依赖系统 `spdlog-devel`。
+- 日志用仓库自带的 **spdlog 1.15.0**（异步），不需要系统 `spdlog-devel`。
 - 系统包链接：`-DPLOUTUS_USE_SYSTEM_LIBS=ON -DPLOUTUS_USE_THIRDPARTY=OFF`。
 - `src/core/fix/` 已恢复 FIX 消息类型头，供 `broker_t` WIP；**未编入 `ploutus_core`**。主链路仍走 Protobuf + Signal/Trade Server。

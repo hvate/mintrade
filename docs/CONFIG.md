@@ -2,7 +2,7 @@
 
 > **本文件是 ploutus 运行时配置的权威说明**：四类 JSON conf（`signals` / `symbol` / `strategy` / `risk`）、CTP 连接 JSON、辅助模板与 fixtures。回测上下文与对齐清单见 [BACKTEST.md](BACKTEST.md) §7。
 
-示例与默认配置目录：**[`config/`](../config/)**（2026-06 自 `src/examples/python/` 迁出）。Python 通过 `ploutus_env.config_path(...)` 解析路径；C++ demo 通过 `PLOUTUS_CONFIG_DIR` 或 `demo_common.hpp` 相对路径解析。
+示例配置目录：**[`config/`](../config/)**。Python 通过 `ploutus_env.config_path(...)`、C++ demo 通过 `demo_common.hpp` 的 `config_dir()` 解析路径，两者默认都是 `src/examples/python`（该目录没有 conf），运行前要 `export PLOUTUS_CONFIG_DIR=config`（`scripts/run-cpp-demos.sh` 与 CI 已设）。
 
 ---
 
@@ -19,7 +19,7 @@
 | [`risk.example.conf`](../config/risk.example.conf) | `risk.conf` | Trade Server 风控与保证金 |
 | [`ctp_config.example.json`](../config/ctp_config.example.json) | 任意路径（如 `ctp_config.json`） | CTP Md/Td 连接占位符；经 `PLOUTUS_CTP_CONFIG` 加载 |
 | [`instrs.example.txt`](../config/instrs.example.txt) | `instrs.txt` | 中间件 Md 订阅合约列表（每行一个合约代码） |
-| [`ploutus.json`](../config/ploutus.json) | — | 旧版 ploutus 运行时 JSON **参考模板**（exchanges/pricers/dbs/run；不经 `conf.add`） |
+| [`ploutus.json`](../config/ploutus.json) | — | ploutus 运行时 JSON **参考模板**（exchanges/pricers/dbs/run；不经 `conf.add`；C++ CTP demo 只读其中 `exchanges` + `run`） |
 | [`template.json`](../config/template.json) | — | 更完整的 ploutus 运行时 JSON **参考模板**（含 LTS/AMQ、`run.instruments_file`） |
 
 ```bash
@@ -75,10 +75,10 @@ conf.add("risk", ploutus_env.config_path("risk.conf"))
 
 | 环境变量 | 默认 | 说明 |
 |----------|------|------|
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python/`（相对示例脚本目录） | **推荐设为 `config` 或绝对路径**；勿指向 `build/ploutus` |
+| `PLOUTUS_CONFIG_DIR` | `src/examples/python/`（示例脚本所在目录，没有 conf） | **需设为 `config` 或其绝对路径**；勿指向 `build/ploutus` |
 | `PLOUTUS_CTP_CONFIG` | — | CTP JSON 路径（见 [ctp_config.json](#ctp_configjson)）；不经 `conf.add` |
 
-C++ demo 默认 `PLOUTUS_CONFIG_DIR=src/examples/python`；使用 [`config/`](../config/) 时须 `export PLOUTUS_CONFIG_DIR=config`（见 [`demo_common.hpp`](../src/examples/cpp/demo_common.hpp)）。
+C++ demo 默认同样是 `src/examples/python`，需 `export PLOUTUS_CONFIG_DIR=config`（见 [`demo_common.hpp`](../src/examples/cpp/demo_common.hpp)）；`scripts/run-cpp-demos.sh` 默认设为仓库 `config/`。
 
 ### `conf.add` 注册名与解析器
 
@@ -269,7 +269,7 @@ JSON **对象**：顶层 **键 = 策略名**（如 `regression.smoke`），传�
 
 **关联 conf**：[`signals.conf`](#signalsconf)（`signals` 键名）、[`symbol_list.conf`](#symbol_listconf)（`trade_symbol` port）、[`risk.conf`](#riskconf)（同 port 限额）。跨文件一致性见 [跨文件依赖](#跨文件依赖四类-conf)。`pricer_type` 行为与路由见 [PRICER_TYPE.md](PRICER_TYPE.md)（本文只列字段，不重复决策逻辑）。
 
-**模板**：[`strategy_info.example.conf`](../config/strategy_info.example.conf)（含 `_meta` 注释；复制后删除 `_meta`）。`rb.1`、`rb.test`（[`strategy.conf`](../config/strategy.conf)）为 **最小 stub**，缺 `trading_hours` 等，勿作生产模板。[`fixtures/model_dumper/strategy_info.conf`](../config/fixtures/model_dumper/strategy_info.conf) 仅含单个 `regression.smoke`，供 C++ `demo_model_dumper` 使用。
+**模板**：[`strategy_info.example.conf`](../config/strategy_info.example.conf)（含 `_meta` 注释；复制后删除 `_meta`）。`rb.1`、`rb.test`（[`strategy.conf`](../config/strategy.conf)）为 **最小 stub**，缺 `trading_hours` 等，勿作生产模板。C++ `demo_model_dumper` 默认读 `src/examples/cpp/fixtures/model_dumper/strategy_info.conf`，该文件不在仓库里，需用 `PLOUTUS_MODEL_DUMPER_STRATEGY_CONF` 另行指定。
 
 ### 带注释示例
 
@@ -680,7 +680,7 @@ export PLOUTUS_CONFIG_DIR=config
 | [`ploutus.json`](../config/ploutus.json) | 含 CTP + 多个 `sim*` exchange、`pricers`（short_momentum 等）、`dbs.filesys` |
 | [`template.json`](../config/template.json) | 更全模板：CTP、LTS、AMQ、`pricers` 多种类型、`run.instruments_file` → `instrs.txt` |
 
-[`demo_ctp_config.hpp`](../src/examples/cpp/demo_ctp_config.hpp) 仅读取 **`exchanges` + `run`** 子集；完整 `ploutus.json` 布局供旧版运行时或其它工具参考。新建 CTP 连接请优先复制 **`ctp_config.example.json`**（字段更少、意图更清晰）。
+[`demo_ctp_config.hpp`](../src/examples/cpp/demo_ctp_config.hpp) 仅读取 **`exchanges` + `run`** 子集；其余字段（`pricers`、`dbs` 等）仓库内代码不读取，仅作布局参考。新建 CTP 连接请优先复制 **`ctp_config.example.json`**（字段更少、意图更清晰）。
 
 ---
 

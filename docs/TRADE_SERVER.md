@@ -23,7 +23,7 @@ flowchart LR
 
 ## 内部组件
 
-当前 Ts 由三块构成（旧的 `sm → pm → sc → om` 装饰器链已删除，文件仍在磁盘但不参与编译）：
+Ts 由三块构成：
 
 | 组件 | 文件 | 职责 |
 |------|------|------|
@@ -87,7 +87,21 @@ ledger_->view(contract) → rules_.check(context)
 
 CTP 使用下单交易日、前置号、会话号、合约和 OrderRef 匹配委托。有成交的委托须再按交易所、OrderSysID 和成交编号核对成交明细，回放通过原逐单接收者进入同一记账路径。重复成交按成交编号去重。撤单结果未知时，普通在途快照仍保留待确认标记，明确撤单拒绝或订单终态才能解除。缺少可核对的柜台身份、查询无匹配或适配器缺少查询能力时，待确认记录继续保留，供运营核对。
 
-单测覆盖：[`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp) — `./ut "[trade_server]"`。
+### 终态回报对不上账本
+
+柜台的终态回报（`done=true`）若累计量和账本对不上，账本拒收：比如成交回退、超出委托量、剩余量不为 0、成交加撤单不等于委托量。Ts 不按它结单，因为订单可能其实还挂着，之后的成交还要落账。订单和它占的保证金都保留，策略这期间收不到终态。
+
+1. **ERROR 日志**：`terminal report inconsistent with ledger ...`，带回报和账本两边的成交、撤单、剩余量。
+2. **向柜台查单**：订单进入待核对表，与上面「发送异常」的请求一起每三秒轮询一笔。适配器实现了 `order_recovery_i` 时会向柜台查询；查回能对上的终态就正常结单、释放占用、回报策略。
+3. **持续提醒**：每轮询 20 次（约 1 分钟）再打一条 `order still unresolved ...` ERROR。`reconcile=unsupported` 表示适配器不能查单，只能人工处理。
+4. **人工处理**（C++，Python 尚未绑定）：
+   - `unresolved_orders()` 列出待核对订单，包括委托量、账本已确认的成交和撤单、最近一条被拒收的回报、已轮询次数和持续时间。
+   - 向柜台确认订单已结束后，调 `force_complete_order(ts_id, filled_lots, avg_filled_px)` 结单。`filled_lots` 是柜台确认的累计成交手数（不带符号）；比账本多出成交时必须给整单成交均价。全部成交回 `FILLED`，否则回 `CANCEL`。
+   - 越界或缺均价时返回 `false` 并打 ERROR，订单保持原样。
+
+只有订单真正结单才离开待核对表。重复的旧回报、撤单拒绝通知也能通过账本校验，但说明不了订单的去向。未完结的回报对不上多半是乱序到达的旧回报，只打 WARN，订单按已确认的累计量继续。
+
+单测覆盖：[`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp) — `./ut "[trade_server]"`、`./ut "[reconcile]"`。
 
 ---
 
@@ -155,10 +169,13 @@ Ts **没有**按策略名的 receptor 名表——唯一路由机制是 `send(ms
 
 实盘中策略线程和柜台回调线程都可以投递消息，串行点在工作线程。Td 可同步或异步回调逐单接收者。策略在回报回调里再次发单时，新请求进入同一个队列。
 
+注意：已确认回报由 **Ts 工作线程**直接调用策略的 `recv(ORD_STS)`（`order_router_t::route` 解锁后回调），与 Ss 行情线程送来的 `PUB_MKT` 是两个线程。`regression_t` 用策略锁 `strategy_mutex_` 把两路入口串行化；接入 Ts 的其他接收者也要自行处理这一点，且在回调里不得同步等待 Ts（如 `wait_idle()`），否则会自锁。
+
 ### 同步等待（测试 / 关停）
 
 - `wait_idle()` 阻塞至 Actor 静默：`mailbox_` 为空且无命令正在执行（`active_jobs_ == 0`）。
 - 它覆盖工作线程执行期间**内嵌投递**的后续命令（例如批量发单中嵌套的 `PLC_ORD`），不是简单的 mailbox 尾部 barrier。
+- 不等核对定时器：有待核对订单时，每 3 秒的查单任务在 `wait_idle()` 返回之后仍会投递。断言待核对相关的副作用时，测试要自己等到条件成立（见 `[reconcile]` 用例）。
 - 不得在工作线程调用；误用会抛 `std::logic_error`。
 - 单测在所有异步入口（`send` / `recv` / `init_query` / `reload_position` / `reset_margin` 等）后调用它，再断言副作用。
 

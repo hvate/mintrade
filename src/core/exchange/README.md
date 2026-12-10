@@ -30,6 +30,7 @@ src/core/exchange/ftdc/
 src/core/exchange/（本目录，无厂商 SDK）
     md_replayer_t          ← 离线 Md，替代实盘
     md_monitor_t           ← 合约 → receptor 登记表
+    md_merger_t            ← 多路行情主备合并：先到先用、去重保序（见 docs/MD_FAILOVER.md）
     td_sim_i + td_market_t / td_pats_t   ← bridge 仿真 Td
     td_rander_t            ← 即时 synthetic 回报（压测）
 ```
@@ -114,7 +115,7 @@ src/core/exchange/
 | `td_sim_i` | `sender_i` + `receptor_i` | 仿真柜台基类：`subscribe` 向 Md 发 **`SUB_SYM`**；子类实现 `send(PLC_ORD)`、`recv(PUB_MKT)`、`process_orders()`；汇总拒单/成交统计 |
 | `td_market_t` | `public td_sim_i` | tick 末 **process_orders** 即时全成；成交价 = 限价 ± **slippage（tick）**；不读 bid/ask、不区分 IOC/GFD；回报 NEW → ACCEPT → FILLED |
 | `td_pats_t` | `public td_sim_i` | PATS 语义：原生 `types::market_data_t` 缓存、本地 `local_id` 分配；适合替换 `td_market_t` 做更细撮合实验 |
-| `td_rander_t` | `public sender_i` | 收到 `PLC_ORD` 后**立即**合成 `ORD_STS` 链（NEW → ACCEPT → FILLED 或 REJECT/CANCEL）；`pass_` 控制放行概率；**不**读行情、**不**用于 bridge 回测 |
+| `td_rander_t` | `public sender_i` | 收到 `PLC_ORD` 后**立即**合成 `ORD_STS` 链：NEW → ACCEPT → FILLED / CANCEL，或 NEW → REJECT。每单抽一次 u：`u < reject_` 拒单（默认 0，即不拒单），否则 `u >= pass_` 撤单，其余成交；拒单整单作撤、累计量自洽。**不**读行情、**不**用于 bridge 回测 |
 | `ftdc::md_exchange_imp_t<…>` | SPI + 线程池 + `md_monitor_t` | CTP 风格 Md：登录、`SubscribeMarketData`、深度回调 → `market_data_t` → `PUB_MKT` |
 | `ftdc::td_exchange_imp_t<…>` | SPI | CTP 风格 Td：`PLC_ORD` → `ReqOrderInsert`；`OnRtnOrder/Trade` → `ORD_STS`；查询 → `QUE_ORD` 各类 `*_STS` |
 
@@ -127,7 +128,7 @@ src/core/exchange/
 | bridge 回测 | **推荐默认**（`TdMarket(slippage)`） | 可选（`demo_bridge_marketdata`） | **勿用**（见 BACKTEST 说明） |
 | Python | `simulator.TdMarket(md, slippage)` | `simulator.TdPats(md)` | `mkt.TdRander(seed, pass_rate)` |
 
-`td_rander_t` 用于 **Trade Server + 策略** 联调时模拟拒单/撤单路径；`mkt.Ts` 构造时对 `TdRander` **跳过** `init_query`（无真实持仓查询）。
+`td_rander_t` 用于 **Trade Server + 策略** 联调时模拟拒单/撤单路径；拒单概率目前只有 C++ 构造参数 `td_rander_t(seed, pass, reject)`，Python `mkt.TdRander` 还未暴露。`mkt.Ts` 构造时对 `TdRander` **跳过** `init_query`（无真实持仓查询）。
 
 ---
 

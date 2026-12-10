@@ -52,7 +52,7 @@ Production today uses **Python 2.7 + ctypes** → `libc_mod.so`. Planning notes 
 
 Catch2 v1.x header (default pin 1.12.2): `bash thirdparty/fetch-vendor.sh --catch-only`.
 
-Test sources live under **`tests/`** in module subdirectories. **Detailed 单测说明** (build-ut workflow, ~77 default cases, Catch2 tags, fixtures, filter examples): see **[`tests/README.md`](../tests/README.md)** — the authoritative doc for unit tests.
+Test sources live under **`tests/`** in module subdirectories. **Detailed 单测说明** (build-ut workflow, test case list, Catch2 tags, fixtures, filter examples): see **[`tests/README.md`](../tests/README.md)** — the authoritative doc for unit tests.
 
 **Note:** Some `src/core/*.cpp` files exist on disk but are **not** listed in `src/core/CMakeLists.txt` (`broker_t.cpp`, `signal_tester_t.cpp`). See [`src/core/README.md`](../src/core/README.md#未编入-ploutus_core-的源码).
 
@@ -66,7 +66,7 @@ When you only need CTP and core Python/ZMQ/AMQP, skip less common adapters for f
 bash scripts/build-minimal.sh
 ```
 
-Equivalent to `build-centos7.sh` with `-DPLOUTUS_BUILD_USTP=OFF -DPLOUTUS_BUILD_DFITC=OFF -DPLOUTUS_BUILD_REM=OFF -DPLOUTUS_BUILD_XTP=OFF -DPLOUTUS_BUILD_OES=OFF -DPLOUTUS_BUILD_OESCAP=OFF -DPLOUTUS_BUILD_SIPUI=OFF -DPLOUTUS_BUILD_REMD=OFF -DPLOUTUS_BUILD_GXMD=OFF -DPLOUTUS_BUILD_GXL2P=OFF -DPLOUTUS_BUILD_USTPL2=OFF -DPLOUTUS_BUILD_DCEL2=OFF`. Pass extra CMake args after the script name.
+Equivalent to `build-centos7.sh` with `-DPLOUTUS_BUILD_USTP=OFF -DPLOUTUS_BUILD_REM=OFF -DPLOUTUS_BUILD_XTP=OFF -DPLOUTUS_BUILD_OES=OFF -DPLOUTUS_BUILD_OESCAP=OFF -DPLOUTUS_BUILD_SIPUI=OFF -DPLOUTUS_BUILD_REMD=OFF -DPLOUTUS_BUILD_GXMD=OFF -DPLOUTUS_BUILD_GXL2P=OFF -DPLOUTUS_BUILD_USTPL2=OFF -DPLOUTUS_BUILD_DCEL2=OFF`. Pass extra CMake args after the script name.
 
 Vendor prebuilt `.so` files often require **GLIBCXX_3.4.21** (GCC 5+); on CentOS 7 with system `libstdc++` they fail at `ldd`/`dlopen` unless you use devtoolset `LD_LIBRARY_PATH` *and* the vendor binary matches. The OFF flags above avoid linking those adapters into `libc_mod.so`.
 

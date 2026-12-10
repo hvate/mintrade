@@ -100,10 +100,10 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 
 | 脚本 | 作用 |
 |------|------|
-| [`run-cpp-demos.sh`](run-cpp-demos.sh) | 若无 `demo_*` 则 `build-replay.sh`；按 **分组** 串行跑 C++ demo（默认 `core` = 25 个离线；`backtest` = 3 个快烟；`list` 查看全部分组） |
+| [`run-cpp-demos.sh`](run-cpp-demos.sh) | 若无 `demo_*` 则 `build-replay.sh`；按 **分组** 串行跑 C++ demo（默认 `core` = 24 个离线；`backtest` = 3 个快烟；`list` 查看全部分组） |
 
 ```bash
-bash scripts/run-cpp-demos.sh              # 默认 core：25 个离线 demo
+bash scripts/run-cpp-demos.sh              # 默认 core：24 个离线 demo
 bash scripts/run-cpp-demos.sh backtest     # 快烟：3 个因子 / regression demo
 bash scripts/run-cpp-demos.sh list         # 打印分组与 demo 名
 ```
@@ -135,6 +135,7 @@ sudo bash scripts/fix-libpcap-soname.sh
 |------|------|
 | [`format-cpp.py`](format-cpp.py) | **批量应用** C++ 排版（版权头、继承冒号、namespace、函数/if 空行等）；**跳过** vendor SDK（见 [`cpp_format_common.py`](cpp_format_common.py)） |
 | [`check-cpp-format.py`](check-cpp-format.py) | CI / 本地检查，有问题 exit 1 |
+| [`format-log-messages.py`](format-log-messages.py) | 日志格式（[`docs/LOGGING.md`](../docs/LOGGING.md)）：`--check` 检查 / `--diff` 预览 / `--apply` 修正 |
 | [`audit-cpp-format.py`](audit-cpp-format.py) | 同上，输出详细违规列表 |
 | [`check-unused-includes.py`](check-unused-includes.py) | 扫描 C++ 未使用 `#include`（需 `compile_commands.json`） |
 | [`apply-unused-includes.py`](apply-unused-includes.py) | 批量移除未使用 include（慎用，需 review） |

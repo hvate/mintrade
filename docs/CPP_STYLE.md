@@ -19,10 +19,7 @@
 
 | 文档 | 内容 |
 |------|------|
-| [`.cursor/rules/cpp-style.mdc`](../.cursor/rules/cpp-style.mdc) | 总览（Cursor 始终应用） |
-| [`.cursor/rules/src-cpp-style.mdc`](../.cursor/rules/src-cpp-style.mdc) | `src/` 排版 |
-| [`.cursor/rules/tests-cpp-style.mdc`](../.cursor/rules/tests-cpp-style.mdc) | `tests/` 排版 |
-| [`.cursor/rules/cpp-comments.mdc`](../.cursor/rules/cpp-comments.mdc) | 中文业务注释 |
+| [`docs/LOGGING.md`](LOGGING.md) | 日志格式与级别 |
 
 ## 头文件
 

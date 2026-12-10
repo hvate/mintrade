@@ -36,7 +36,7 @@
 | `log/` | 日志 | C++/Python 日志级别 | `log.py` |
 | `time/` | 交易日历与时间 | 时段、时钟 | `<ploutus/time/...>` |
 | `utils/` | 解析与工具 | 策略/信号/风控解析 | `strategy_parser_t` 等 |
-| `os/`, `example/` | 内部 / 示例 | 非对外稳定 API；原 `compat/ploutus/` 已删除并内联至各模块 | — |
+| `os/`, `example/` | 内部 / 示例 | 非对外稳定 API | — |
 
 > **说明：`pricer/`** 历史命名偏窄，实际包含 **策略实现、回调 Pricer、tick/信号/模型落盘、条件单** 等，文档中称 **「策略与 Research 层」**，目录名保持不变。
 
@@ -80,7 +80,7 @@
 |--------|------|----------|
 | `ctp` | 期货 CTP（行业 Md/Td API） | **保持**；示例最多 |
 | `xtp`, `rem`, `ustp`, `oes` | 各券商/厂商 API | **保持** |
-| `dfitc`, `sipui`, `gxmd`, `remd`, `dcel2`, `gxl2p`, `ustpl2`, `oescap` | 深度/L2/证券等 | **保持**；见 [ADAPTERS.md](ADAPTERS.md)、[VENDOR_SDK.md](VENDOR_SDK.md) |
+| `sipui`, `gxmd`, `remd`, `dcel2`, `gxl2p`, `ustpl2`, `oescap` | 深度/L2/证券等 | **保持**；见 [ADAPTERS.md](ADAPTERS.md)、[VENDOR_SDK.md](VENDOR_SDK.md) |
 
 适配器目录名与厂商 SDK 一致，**不做** 中文或泛化重命名。能力矩阵（Md/Td/L2/示例）见 [ADAPTERS.md](ADAPTERS.md)。
 
@@ -102,7 +102,7 @@
 | 路径 | 推荐中文名 | 说明 |
 |------|------------|------|
 | `src/examples/python/` | Python 联调示例 | 非单元测试；见 [examples/README.md](../src/examples/README.md) |
-| `tests/` | C++ 单元测试 | Catch2 目标 `ut`，`ctest -R ploutus_ut`（约 **50** 例）；按模块分子目录（`time/`、`core/`、`trade/`、`md/`、`signal/`、`strategy/`、`bridge/`、`utils/`、`middleware/`），**单测说明**见 [tests/README.md](../tests/README.md) |
+| `tests/` | C++ 单元测试 | Catch2 目标 `ut`，`ctest -R ploutus_ut`；按模块分子目录（`time/`、`core/`、`conf/`、`trade/`、`md/`、`signal/`、`strategy/`、`bridge/`、`utils/`、`middleware/`、`adapters/`、`fix/`），**单测说明**见 [tests/README.md](../tests/README.md) |
 | `thirdparty/` | 框架级 vendored 库 | zeromq、rabbitmq-c、protobuf、jsoncpp、spdlog；`fetch-vendor.sh` 拉取固定版本 |
 
 ---

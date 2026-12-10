@@ -101,7 +101,7 @@ src/core/
 ├── os/                     # 定时器、字符串、文件流封装（内部）
 ```
 
-> **compat/ploutus 已移除：** 原 `src/core/compat/ploutus/` 整目录已删除；能力分散到 Boost（Filesystem、`noncopyable`、`circular_buffer`）、`utils/endian_t.h`、`time/duration_t.h`、`log/logger_t.h`（spdlog/fmt）、`adapters/oes/ini_file.hpp` 及若干调用点内联实现。详见 [include/ploutus/README.md](../../include/ploutus/README.md)。
+> **通用基础能力：** 文件系统、`noncopyable`、`circular_buffer` 用 Boost；字节序 `utils/endian_t.h`；时长 `time/duration_t.h`；日志 `log/logger_t.h`（spdlog/fmt）；OES 配置解析 `adapters/oes/ini_file.hpp`。详见 [include/ploutus/README.md](../../include/ploutus/README.md)。
 
 构建产物关系：
 
@@ -135,7 +135,7 @@ src/core/
 | `msg_t` | 消息信封：`type`（类型码）+ `buf`（payload 指针） |
 | `*.proto` | `market_data_t`、`order_t`、`signal_t`、`query_t`、`subscription_t` 等 |
 | `db_t` / `storage_t` | 与 journal 落盘相关的序列化 |
-| `order_result_op_t` | 订单结果操作辅助 |
+| `order_result_ops` | order_result_t 累计状态辅助函数（init/apply_fill/apply_cancel/force_done） |
 
 **类型码分区**（见 `protobuf/msg_t.h`）：
 
@@ -174,13 +174,13 @@ Python 侧：`mkt.Ss(md)` 封装对应 C++ 对象。
 
 | 组件 | 说明 |
 |------|------|
-| `trade_server_t` | 同时实现 `sender_i` 与 `receptor_i`；编排规则链、账本、路由；单测 [`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp) |
+| `trade_server_t` | 同时实现 `sender_i` 与 `receptor_i`；编排规则链、账本、路由；单测 [`tests/trade/trade_server_test.cpp`](../../tests/trade/trade_server_test.cpp) |
 | `order_rules_t` | 5 条准入规则链：价格限制 → 手数上限 → 开平方向 → 保证金 → 自成交 |
 | `order_ledger_t` | 唯一权威账本：在途单、总仓/保证金、id 双向映射、按 owner 策略持仓 |
 | `order_router_t` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
 | `self_trader_t` | 自成交压测：**本地 waiting 不经 Ts 风控**；转发 Ts 后走完整规则链（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §self_trader_t） |
 
-Python 侧：`mkt.Ts(td)`；回报路由**唯一机制**是 `send(..., receptor)` 登记的按单 receptor（无策略名表）。**线程**：Ts 外部并发安全——所有 public 入口持同一把递归锁，覆盖完整业务原子边界（见 [TRADE_SERVER.md §线程与并发](../../docs/TRADE_SERVER.md#线程与并发)）。旧的 `sm → pm → sc → om` 装饰器链源文件已删除。
+Python 侧：`mkt.Ts(td)`；回报路由**唯一机制**是 `send(..., receptor)` 登记的按单 receptor（无策略名表）。**线程**：Ts 是 Actor / 单写者——所有 public 入口只把命令投进 mailbox 后返回，唯一工作线程串行执行，状态只在该线程内修改（见 [TRADE_SERVER.md §线程与并发](../../docs/TRADE_SERVER.md#线程与并发)）。
 
 ### `pricer/`
 
@@ -209,7 +209,7 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 | `bridge_marketdata_t` | 行情注入 |
 | `regression_t` / `regression_fast_t` / `regressionv3_t` | 不同回测实现变体 |
 
-架构与消息流见 **[bridge/README.md](bridge/README.md)**。Python：[`src/python/scripts/backtest.py`](../python/scripts/backtest.py)。C++ 单测 **`[bridge]`×14**（smoke/feed/v3/aggregate），见 [tests/README.md](../tests/README.md#regression--bridge-专节)。
+架构与消息流见 **[bridge/README.md](bridge/README.md)**。Python：[`src/python/scripts/backtest.py`](../python/scripts/backtest.py)。C++ 单测 **`[bridge]`×14**（smoke/feed/v3/aggregate），见 [tests/README.md](../../tests/README.md#regression--bridge-专节)。
 
 ### `db/`
 
@@ -229,7 +229,7 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 
 ### `conf/`
 
-`conf_t`：加载与访问运行配置（与 `utils/conf_parser_t` 等配合）。示例配置见 `src/examples/python/*.conf`、`ploutus.json`。
+`conf_t`：加载与访问运行配置（与 `utils/conf_parser_t` 等配合）。示例配置见仓库根 `config/`（`*.conf`、`ploutus.json`）。
 
 ### `log/`
 
@@ -393,13 +393,13 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 | [include/ploutus/README.md](../../include/ploutus/README.md) | 公共头 symlink 与 API 策略 |
 | [NAMING.md](../../docs/NAMING.md) | 命名与 include 规范 |
 | [CONTRIBUTING.md](../../docs/CONTRIBUTING.md) | 构建选项、单测、`build-ut` |
-| [tests/README.md](../tests/README.md) | 单测：`build-ut`、约 **~77** 例、Catch2 标签 |
-| [tests/README.md § 单测 C++ 格式规范](../tests/README.md#单测-c-格式规范) | 单测排版范本 |
-| [.cursor/rules/src-cpp-style.mdc](../../.cursor/rules/src-cpp-style.mdc) | **src/** C++ 排版（include、继承冒号、namespace） |
+| [tests/README.md](../../tests/README.md) | 单测：`build-ut`、用例清单、Catch2 标签 |
+| [tests/README.md § 单测 C++ 格式规范](../../tests/README.md#单测-c-格式规范) | 单测排版范本 |
+| [CPP_STYLE.md](../../docs/CPP_STYLE.md) | C++ 排版与注释规范（include、继承冒号、namespace） |
 | [TROUBLESHOOTING.md](../../docs/TROUBLESHOOTING.md) | 构建/运行排错 |
 | [scripts/README.md](../../scripts/README.md) | 构建/运行脚本 |
 | [PYTHON_MIGRATION.md](../../docs/PYTHON_MIGRATION.md) | Python 3 迁移（规划） |
 | [docs/README.md](../../docs/README.md) | `docs/` 分类索引 |
 | 根目录 [README.md](../../README.md) | 项目总览、构建与目录结构 |
 
-单测：详见 **[tests/README.md](../tests/README.md)**（`build-ut`、`ploutus_ut`、Catch2 标签）；学习路径见 [LEARNING.md](../../docs/LEARNING.md) Phase 8。
+单测：详见 **[tests/README.md](../../tests/README.md)**（`build-ut`、`ploutus_ut`、Catch2 标签）；学习路径见 [LEARNING.md](../../docs/LEARNING.md) Phase 8。

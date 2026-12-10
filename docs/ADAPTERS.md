@@ -15,7 +15,6 @@
 | **ctp** | 期货 | 上期 CTP（`ThostFtdc*`） |
 | **ustp** | 期货 | USTP 期货柜台 |
 | **ustpl2** | 期货 · L2 专用 | USTP 交易所 L2，仅 Md |
-| **dfitc** | 期货 | 飞马 XSPEED / X1；主 Md、L2 Md、X1 Td 均为期货 |
 | **rem** | **期货+证券** | **Md**：`location=""`（默认）→ 期货（`EQS_FUTURE`）；`location="sh"` → 上证股票（`EQS_SH_STOCK`）。**Td**：`location`/`exchange` 为 `shfe`/`dce`/`zce`/`cffex`（期货）或 `sh`/`sz`（证券） |
 | **xtp** | 证券 | 中泰 XTP 券商柜台 |
 | **oes** | 证券 · L2 专用 | 宽睿 MDS（沪深 L2），仅 Md |
@@ -30,7 +29,7 @@
 
 ## Python 工厂 type 速查
 
-**迁移说明（2026-06）**：`new_md` / `new_td` 的 `type` 参数现为 **0 起连续编号**（Md **0–13**、Td **0–4**）。旧版 gap 编号及 L2 适配器曾用的 **22–30** 等整数 **不再有效**；请使用下表 `mkt.Md.*` / `mkt.Td.*` 常量（定义于 [`mkt.py`](../src/python/scripts/mkt.py)，工厂于 [`mkt.cpp`](../src/python/mkt.cpp)）。
+`new_md` / `new_td` 的 `type` 只认下表中的整数：Md **0–13**（2、3 未使用）、Td **0–4**（2 未使用），其他整数报 `adapter not built or unknown type`。请使用下表 `mkt.Md.*` / `mkt.Td.*` 常量（定义于 [`mkt.py`](../src/python/scripts/mkt.py)，工厂于 [`mkt.cpp`](../src/python/mkt.cpp)）。
 
 ### `mkt.Md`（`new_md`）
 
@@ -38,8 +37,6 @@
 |------|-----|--------|------|------|
 | `CTP` | 0 | ctp | 期货 | 期货 L1 五档 |
 | `USTP` | 1 | ustp | 期货 | 期货 L1 五档 |
-| `XSPEED` | 2 | dfitc | 期货 | 飞马主柜台行情 |
-| `XSPEED_L2` | 3 | dfitc `l2md` | 期货 | 飞马 L2 五档 |
 | `REM` | 4 | rem | 期货+证券 | 盛立 REM；`location=""` 期货 / `"sh"` 股票 |
 | `XTP` | 5 | xtp | 证券 | 中泰 XTP |
 | `OES` | 6 | oes | 证券 · L2 专用 | 宽睿 MDS |
@@ -57,17 +54,16 @@
 |------|-----|--------|------|
 | `CTP` | 0 | ctp | 期货 |
 | `USTP` | 1 | ustp | 期货 |
-| `X1TD` | 2 | dfitc x1 | 期货 |
 | `REM` | 3 | rem | 期货+证券 |
 | `XTP` | 4 | xtp | 证券 |
 
-**无 Td 的适配器**（仅 Md，按 Md type 升序）：dfitc 主/L2 行情 (2/3)、oes (6)、sipui (7)、remd (8)、gxmd (9)、gxl2p (10)、dcel2 (11)、oescap (12)、ustpl2 (13)。
+**无 Td 的适配器**（仅 Md，按 Md type 升序）：oes (6)、sipui (7)、remd (8)、gxmd (9)、gxl2p (10)、dcel2 (11)、oescap (12)、ustpl2 (13)。
 
 ---
 
 ## 总览矩阵
 
-**范围**：仅含 [`mkt.cpp`](../src/python/mkt.cpp) `new_md` / `new_td` 中 `#ifdef PLOUTUS_BUILD_*` 可构建的适配器（当前 **13** 个目录，与 `src/adapters/` 一致）。
+**范围**：仅含 [`mkt.cpp`](../src/python/mkt.cpp) `new_md` / `new_td` 中 `#ifdef PLOUTUS_BUILD_*` 可构建的适配器（当前 **12** 个目录，与 `src/adapters/` 一致）。
 
 图例：**Md**/**Td** = 已实现；**—** = 无适配器；**L2pb** = 填充 `market_data_t` 的 `l2_snapshot` / `l2_best_order` / `l2_order` / `l2_trade`；**L5** = 仅 `bid`/`ask` Repeated 五档；**Query (Td)** 为摘要（**Pos**=持仓、**Cap**=资金、**Comm**=手续费、**Depth**=深度、**Instr**=合约、**Ord**=在途委托）；明细见下节 **[Td Query 能力矩阵](#td-query-能力query_order_tkind)** 与 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
@@ -75,7 +71,6 @@
 |------|------|-------------------|---------|---------|----|----|----------|------------|-------------|----------------|
 | **ctp** | 期货 | `CTP` | 0 | 0 | ✅ | ✅ | L5 | Pos·Cap·Comm·Depth·Instr·Ord | `test_ctp.py`；C++: `demo_ctp_live` (`--connect`) | ON |
 | **ustp** | 期货 | `USTP` | 1 | 1 | ✅ | ✅ | L5 | Pos | `ustp.py`；C++: `demo_ustp_md_dump` | ON |
-| **dfitc** | 期货 | `DFITC` | 2, 3 | 2 (X1) | ✅×2 | ✅ | L5 / L2 五档 | Pos·Cap·Instr·Ord | `dfitc.py`（XSPEED）；C++: `demo_dfitc_md_dump`；L2: `demo_md_l2_dump` (`dfitc_l2`) | ON（需三套 SDK） |
 | **rem** | 期货+证券 | `REM` | 4 | 3 | ✅ | ✅ | L5 | Pos·Cap·Comm·Instr·Ord | Py: `rem.py`, `rem_trade.py`；C++: `demo_rem_md_dump`, `demo_rem_td_query` | ON |
 | **xtp** | 证券 | `XTP` | 5 | 4 | ✅ | ✅ | L5 | Pos·Cap·Ord | `xtp.py`, `xtp_trade.py`；C++: `demo_xtp_md_dump` | ON |
 | **oes** | 证券 · L2 专用 | `OES` | 6 | — | ✅ | — | **L2pb** | — | `oes.py`；C++: `demo_oes_md_dump` / `demo_md_l2_dump` (`oes`) | ON |
@@ -120,7 +115,6 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 |-----------|------------|:--------:|:--------:|:-----------:|:----------:|:----------:|:--------:|------|
 | **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；见下方 CTP Td 要点与 `ctp/td_exchange_t.cpp` |
 | **USTP** | `USTP` (1) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 Pos；可按 `contract` 过滤 |
-| **DFITC X1** | `X1TD` (2) | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | Comm/Depth 无 X1 API；Comm 见 REM/CTP |
 | **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `DEPTH` 不支持（用 `Md.REM`）；未实现 kind 返回 -1 并打 WARN |
 | **XTP** | `XTP` (4) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | Comm/Instr/Depth 无 Td API（Instr 用 `Md.XTP` QueryAllTickers；Depth 用 Md 订阅） |
 | **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交 |
@@ -147,7 +141,7 @@ ploutus 统一出口为 Protobuf [`market_data_t`](../src/core/protobuf/market_d
 
 | 形态 | 字段 | 典型适配器 |
 |------|------|------------|
-| **L1 + 五档** | `lastprice`、`bid[]`/`ask[]`（最多 5 档） | CTP、REM、USTP、XTP、GXL2P、DCEL2、USTPL2、DFITC L2 |
+| **L1 + 五档** | `lastprice`、`bid[]`/`ask[]`（最多 5 档） | CTP、REM、USTP、XTP、GXL2P、DCEL2、USTPL2 |
 | **L2 扩展 protobuf** | 上述 + `l2_snapshot`、`l2_best_order`、`l2_order`、`l2_trade` | **REMD**、**OES**、**SIPUI**、**OESCAP** |
 
 Signal Server 因子（`signals.conf`）当前以 **L1/五档** 为主；使用 **逐笔 `l2_order`/`l2_trade`** 前须确认 Ss 算法是否读取对应字段（多数示例因子用 `bv`/`tv` 等 L1 变量）。
@@ -188,7 +182,7 @@ ploutus_env.setup()
 from ploutus import mkt, db, prc, log
 
 # 示例：REMD 深度（需 SDK + -DPLOUTUS_BUILD_REMD=ON）
-MD_TYPE = mkt.Md.REMD   # XSPEED_L2→3, OES→6, SIPUI→7, GXL2P→10, OESCAP→12 …
+MD_TYPE = mkt.Md.REMD   # OES→6, SIPUI→7, GXL2P→10, OESCAP→12 …
 IP = "tcp://your-front:port"
 USER = "your_user"
 PASSWORD = "your_password"
@@ -226,10 +220,9 @@ bash scripts/run-ploutus.sh python2 src/examples/python/md_l2_template.py
 | `oes.py` | `PLOUTUS_OES_MD_IP`, `_USER`, `_PASSWORD` | `_DB`（默认 `oes_db`） |
 | `sipui.py` | `PLOUTUS_SIPUI_MD_*` | — |
 | `remd.py` | `PLOUTUS_REMD_MD_*` | `_BROKER`, `_LOCATION` |
-| `dfitc.py` | `PLOUTUS_DFITC_MD_*` | `_BROKER` |
 | `gxmd.py` / `gxl2p.py` / `dcel2.py` / `oescap.py` / `ustpl2.py` | `PLOUTUS_<VENDOR>_MD_*` | `_BROKER`, `_LOCATION` |
 
-C++ 对等：`demo_oes_md_dump`、`demo_dfitc_md_dump`、统一 `demo_md_l2_dump`（`PLOUTUS_MD_L2_VENDOR`）。
+C++ 对等：`demo_oes_md_dump`、统一 `demo_md_l2_dump`（`PLOUTUS_MD_L2_VENDOR`）。
 
 ### 启用 REMD 示例流程
 
@@ -241,18 +234,6 @@ bash scripts/run-ploutus.sh python2 src/examples/python/md_l2_template.py
 ```
 
 **gxl2p / oescap**：另需 `bash scripts/check-libpcap.sh --fix`（见 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)）。
-
----
-
-## DFITC 三件套
-
-`PLOUTUS_BUILD_DFITC=ON` 时 **必须** 同时存在三个版本目录（缺一整个 dfitc 被 skip）：
-
-| Md type | 类 | SDK 目录 |
-|---------|-----|----------|
-| `XSPEED` (2) | 主柜台 Md | `DFITCVER` → `v1.4.1.5` |
-| `XSPEED_L2` (3) | L2 五档 Md | `L2FITCVER` → `l2v1.1.5.1` |
-| — | `X1TD` Td (2) | `X1FITCVER` → `x1v1.5.0.11` |
 
 ---
 

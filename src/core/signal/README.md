@@ -125,7 +125,7 @@ src/core/signal/
 | `calc_t` | `receptor_i` | 每个 **信号名** 唯一实例，多订阅者共享；`algorithm_factory_t::create` 建算法；就绪后 `PUB_SIG` |
 | `merger_t` | `batcher_i` + `receptor_i` | `is_local=false`：同 map 周期内多条因子链成 `signal_t.more`，`stop()` 一次性下发 |
 | `pinger_t` | `batcher_i` | `is_local=true`：周期内有因子更新则 `bingo()`，`stop()` 发 **buf=null** 的 `PUB_SIG` 脉冲 |
-| `cacher_t` / `md_cacher_t` | `receptor_i` | 将 protobuf ACK/PUB 转为本地 struct，供 bridge / 策略同步读 |
+| `cacher_t` / `md_cacher_t` | `receptor_i` | 将 protobuf ACK/PUB 转为本地 struct，供 bridge / 策略同步读。每个本地订阅各有一份，由行情 / 因子线程写，订阅者只读；`md_cacher_t` 在新 tick 档位变少时把多出的档位清回价 0、量 0 |
 | `algorithm_factory_t` | 静态工厂 | 解析 `signal_parser_t` + `symbol_parser_t`，组装 `calc`/`pwr`/`post`/`field` 等函数对象 |
 | `signal_parser_t` | 静态解析器 | 读 `conf_t["signal"]`，提供 `get_var/calc/pwr/mode/len/port/dep` 等（[`signal_parser_t.*`](../utils/signal_parser_t.h)） |
 | `algorithm_i` / `datum_t` | 算法接口 / 窗口 | `process` / `is_ready` / `get_val`；按交易所时间戳滚动 `len` 秒窗口 |
@@ -419,7 +419,7 @@ sequenceDiagram
 conf.add("signal", ploutus_env.config_path("signals.conf"))
 ```
 
-参考实现：[`signal_parser_t`](../utils/signal_parser_t.cpp)；示例：[`src/examples/python/signals.conf`](../../examples/python/signals.conf)。字段详解见 [CONFIG.md](../../../docs/CONFIG.md)。
+参考实现：[`signal_parser_t`](../utils/signal_parser_t.cpp)；示例：[`config/signals.conf`](../../../config/signals.conf)。字段详解见 [CONFIG.md](../../../docs/CONFIG.md)。
 
 ### 6.1 解析器使用的字段
 
@@ -467,7 +467,7 @@ conf.add("signal", ploutus_env.config_path("signals.conf"))
 
 ### 6.3 `symbol_list.conf`（合约映射）
 
-`port` 须在 `symbol_list.conf` 中存在；解析器通过 `symbol_parser_t` 映射到实际合约与 tick 参数。示例：[`src/examples/python/symbol_list.conf`](../../examples/python/symbol_list.conf)
+`port` 须在 `symbol_list.conf` 中存在；解析器通过 `symbol_parser_t` 映射到实际合约与 tick 参数。示例：[`config/symbol_list.conf`](../../../config/symbol_list.conf)
 
 ```json
 {
@@ -492,7 +492,7 @@ conf.add("signal", ploutus_env.config_path("signals.conf"))
 
 ### 6.4 `strategy_info.conf`（策略侧引用）
 
-因子 **计算** 与 **使用** 分离：`signals.conf` 定义如何算，`strategy_info.conf` 的 `signals` 段定义 `{因子名: 系数}`。示例 smoke 策略：[`strategy_info.conf`](../../examples/python/strategy_info.conf)
+因子 **计算** 与 **使用** 分离：`signals.conf` 定义如何算，`strategy_info.conf` 的 `signals` 段定义 `{因子名: 系数}`。示例 smoke 策略：[`strategy_info.conf`](../../../config/strategy_info.conf)
 
 ```json
 "signals": {
@@ -680,7 +680,7 @@ cmake --build build --target cpp_demos -j   # 或单个 demo_* 目标
 
 依赖与仓库默认一致：**vendored thirdparty**（protobuf 2.6.1、jsoncpp 1.9.5 等；`build-centos7.sh` 自动 `fetch-vendor` 缺失树，见根 [README.md](../../../README.md) § 依赖说明）。C++ demo 链接 `ploutus_core` + `protobuf::libprotobuf`。
 
-单测库：`bash scripts/build-ut.sh` → `build-ut/ploutus/ut`（见 [tests/README.md](../../tests/README.md)）。
+单测库：`bash scripts/build-ut.sh` → `build-ut/ploutus/ut`（见 [tests/README.md](../../../tests/README.md)）。
 
 ---
 
@@ -745,10 +745,10 @@ bash scripts/run-ploutus.sh python2 src/examples/python/print_market_update_fact
 
 | 资源 | 说明 |
 |------|------|
-| [`tests/signal/ss_test.cpp`](../../tests/signal/ss_test.cpp) | 本地 `SUB_SIG` / `SUB_SYM`、pinger 脉冲；`fake_receiver_t` **拷贝** cacher 内 `signal_t` 到自有 storage（避免悬空指针） |
-| [`tests/signal/bv_test.cpp`](../../tests/signal/bv_test.cpp) | BV 因子算法单元测试 |
-| [`tests/utils/signal_parser_test.cpp`](../../tests/utils/signal_parser_test.cpp) | `signals.conf` JSON 解析 |
-| [`tests/README.md`](../../tests/README.md) | `./ut "[ss]"`；全量约 **50** 例 `ploutus_ut` |
+| [`tests/signal/ss_test.cpp`](../../../tests/signal/ss_test.cpp) | 本地 `SUB_SIG` / `SUB_SYM`、pinger 脉冲；`fake_receiver_t` **拷贝** cacher 内 `signal_t` 到自有 storage（避免悬空指针） |
+| [`tests/signal/bv_test.cpp`](../../../tests/signal/bv_test.cpp) | BV 因子算法单元测试 |
+| [`tests/utils/signal_parser_test.cpp`](../../../tests/utils/signal_parser_test.cpp) | `signals.conf` JSON 解析 |
+| [`tests/README.md`](../../../tests/README.md) | `./ut "[ss]"`、`./ut "[md_cacher]"`；全量用例见该文件「用例规模」 |
 | [algorithm/README.md](algorithm/README.md) | **12 种因子算法**（`bv`/`tv`/`rel` 等）公式、配置字段与示例 |
 | [BACKTEST.md](../../../docs/BACKTEST.md) | 路径 A/B、录播格式、`SignalDumper` 工作流（权威，勿复制全文） |
 | [CONFIG.md](../../../docs/CONFIG.md) | 四类 JSON 配置 |

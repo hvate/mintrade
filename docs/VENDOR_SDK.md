@@ -71,7 +71,6 @@ cmake .. -DPLOUTUS_BUILD_XTP=OFF -DPLOUTUS_BUILD_CTP=OFF
 | `oes/` | 证券 · L2 专用 | `PLOUTUS_BUILD_OES` | `MDSVER` → `v0.15.5.4-20180222` | `liboes_api.so` | 宽睿 OES / MDS 证券 L2 |
 | `oescap/` | 证券 · L2 专用 | `PLOUTUS_BUILD_OESCAP` | `OESVER` → `v0.1` | `liboescap_api.so` | OES CAP 证券 L2 |
 | `sipui/` | 证券 · L2 专用 | `PLOUTUS_BUILD_SIPUI` | `SIPUIVER` → `sipui_20190118` | `libsipui2x64.so` | SIPUI 沪深 L2 |
-| `dfitc/` | 期货 | `PLOUTUS_BUILD_DFITC` | `DFITCVER` → `v1.4.1.5`<br>`X1FITCVER` → `x1v1.5.0.11`<br>`L2FITCVER` → `l2v1.1.5.1` | `v1.4.1.5/lib/libDFITCMdApi_EN.so`<br>`v1.4.1.5/lib/libDFITCTraderApi_EN.so`<br>`x1v1.5.0.11/lib/libx1_dfitc_api.so`<br>`l2v1.1.5.1/lib/liblevel2Api.so` | 飞马 DFITC 期货；**三个**版本子目录 |
 | `gxmd/` | 期货 · L2 专用 | `PLOUTUS_BUILD_GXMD` | `GXMDVER` → `v0.1` | `libgxmd_api.so` | 国信期货行情，仅 Md |
 | `gxl2p/` | 期货 · L2 专用 | `PLOUTUS_BUILD_GXL2P` | `GXL2VER` → `v0.1` | `libcffexl2_api.so` | 中金所 L2，仅 Md |
 | `dcel2/` | 期货 · L2 专用 | `PLOUTUS_BUILD_DCEL2` | `DCEL2VER` → `v0.1` | `libdcel2_api.so` | 大商所 L2，仅 Md |
@@ -92,15 +91,6 @@ src/adapters/ctp/v6.3.15/
     └── LinuxDataCollect.so
 ```
 
-### 路径示例（DFITC，多版本目录）
-
-```text
-src/adapters/dfitc/
-├── v1.4.1.5/include/   v1.4.1.5/lib/libDFITCMdApi_EN.so ...
-├── x1v1.5.0.11/include/   x1v1.5.0.11/lib/libx1_dfitc_api.so
-└── l2v1.1.5.1/include/    l2v1.1.5.1/lib/liblevel2Api.so
-```
-
 ---
 
 ## 如何获取 SDK（按厂商类型）
@@ -114,7 +104,6 @@ src/adapters/dfitc/
 | **REM / REMD** | 盛立科技（Shengli）向机构客户发布的 API 包。 |
 | **OES / OESCAP** | 宽睿（Quant360 等）证券 / 行情 API 包。 |
 | **USTP / USTPL2** | 期货公司与 USTP 厂商提供的 Linux SDK。 |
-| **DFITC** | 飞马等柜台厂商包；本仓库需 **主柜台 + X1 + L2** 三套目录同时齐备。 |
 | **GXMD / GXL2P / DCEL2 / SIPUI** | 对应券商或交易所合作厂商提供的专用行情 / L2 SDK。 |
 
 若厂商包内 `.so` 带版本后缀或与表内名称不同，可在 `lib/` 下建立**同名符号链接**，或修改 `VENDOR_LIBS` 后重新配置 CMake。
@@ -175,7 +164,6 @@ C++ 落盘示例：[`query_dumper_t`](../src/core/pricer/query_dumper_t.cpp)（�
 |-----------|-------------------|------------|-------------------|-----------|---------|---------|--------------|------|
 | **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；查询 `bIsLast` 时 `take_pending` 一次；登录后 `ReqSettlementInfoConfirm` + `MaxOrderRef` 种子；撤单靠 `OrderSysID` + `id_jys`（ExchangeID） |
 | **USTP** | `USTP` (1) | ✅（可按 `contract` 过滤） | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 `POSITION` |
-| **DFITC X1** | `X1TD` (2) | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | Comm/Depth 无 X1 API；Comm 见 REM/CTP |
 | **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `DEPTH` 不支持（用 `Md.REM`）；未实现 kind 返回 -1 并打 WARN |
 | **XTP** | `XTP` (4) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | Comm/Instr/Depth 无 Td API（Instr 用 `Md.XTP` QueryAllTickers；Depth 用 Md 订阅） |
 | **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交，无查询 |
@@ -232,7 +220,7 @@ qd.query_comission("rb1705")   # kind=COMMISS，需 CTP/REM
 
 | 现象 | 原因 | 处理 |
 |------|------|------|
-| `Md/Td adapter not built or unknown type` | 未编适配器或 type 错误（含旧版 22–30 等已废弃整数） | `-DPLOUTUS_BUILD_CTP=ON` + SDK 齐备；核对 [ADAPTERS.md § type 速查](ADAPTERS.md#python-工厂-type-速查) 中的 `mkt.Md.*` / `mkt.Td.*` 常量 |
+| `Md/Td adapter not built or unknown type` | 未编适配器，或 type 不在速查表内 | `-DPLOUTUS_BUILD_CTP=ON` + SDK 齐备；核对 [ADAPTERS.md § type 速查](ADAPTERS.md#python-工厂-type-速查) 中的 `mkt.Md.*` / `mkt.Td.*` 常量 |
 | 查询无响应 / 进程 abort | USTP 仅 Pos；TdRander 无 query；REM/XTP 上用了不支持的 kind（如 REM `DEPTH`、XTP `COMMISS`） | 对照上表；CTP 上先试 `POSITION` / `COMMISS` |
 | `Ts` 启动后持仓仍为 0 | 查询失败（`succeed=false` 不占槽）；或 conf 未灌仓且柜台回报空；成功后重复 `POS_STS` 被忽略 | 看 TD 日志；手动 `QueryDumper.query_position()`；`reload_position()` 可重置占槽再查 |
 | `QueryDumper` 无资金文件 | `recv` 未处理 `CUSCAP_STS` | 用 callback 类或扩展 dumper；或读 TD 日志 |

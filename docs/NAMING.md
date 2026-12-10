@@ -35,7 +35,7 @@ ploutus 核心与适配器统一 **snake_case** 方法名；勿在同一模块�
 
 ## C++ 排版（layout）
 
-命名之外，**继承冒号、include 分组、namespace 缩进**等与 [tests/README.md § 单测 C++ 格式规范](../tests/README.md#单测-c-格式规范) 一致。细则见 Cursor 规则 [`.cursor/rules/src-cpp-style.mdc`](../.cursor/rules/src-cpp-style.mdc)（范本 `src/core/pricer/strategy/regression_t.h`）；中文业务注释见 [`.cursor/rules/cpp-comments.mdc`](../.cursor/rules/cpp-comments.mdc)。
+命名之外，**继承冒号、include 分组、namespace 缩进**等与 [tests/README.md § 单测 C++ 格式规范](../tests/README.md#单测-c-格式规范) 一致。细则与中文业务注释规范见 [CPP_STYLE.md](CPP_STYLE.md)（范本 `src/core/pricer/strategy/regression_t.h`）。
 
 | 项 | 约定 |
 |----|------|
@@ -56,7 +56,7 @@ vendor SDK 头（`adapters/*/v*/include/` 等）与 **thirdparty/** 不在排版
 |------|------|------|
 | 类私有 / 保护成员 | snake_case + 尾 **`_`** | `td_`, `impl_`, `appid_`, `mutex_` |
 | 函数参数、局部变量 | snake_case | `peer_closed`, `broker`, `now` |
-| 宏 / 全局常量 | UPPER_SNAKE 或文件内 `static const` | `_TDLOG`, `PL_` 前缀日志宏 |
+| 宏 / 全局常量 | UPPER_SNAKE 或文件内 `static const` | `PLOUTUS_LOGI` 等日志宏；日志标签常量统一 `k_log_tag`（见 [`LOGGING.md`](LOGGING.md)） |
 | Pimpl | `impl_` + `std::unique_ptr<exchange_imp_t>` | 见 `ctp/td_exchange_t.h` |
 
 ## 协议与第三方
@@ -94,4 +94,4 @@ vendor SDK 头（`adapters/*/v*/include/` 等）与 **thirdparty/** 不在排版
 | **公共头文件** | [include/ploutus/README.md](../include/ploutus/README.md) |
 | **模块术语** | [MODULES.md](MODULES.md) |
 | **文档总索引** | [docs/README.md](README.md) |
-| **C++ 排版** | [.cursor/rules/src-cpp-style.mdc](../.cursor/rules/src-cpp-style.mdc) |
+| **C++ 排版** | [CPP_STYLE.md](CPP_STYLE.md) |

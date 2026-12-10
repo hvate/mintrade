@@ -35,11 +35,10 @@ src/core/pricer/
 ├── broker_t.*                   # FIX 风格辅助（未编入 ploutus_core，见 §5）
 ├── signal_tester_t.cpp          # FIX 实验（未编入构建）
 └── strategy/                    # Strategy 执行层 → strategy/README.md
-    ├── regression_t.* + regression_t_*_{logic,init}.cpp
+    ├── regression_t.* + pricer_mode_t.* + modes/*_mode_t.cpp
     ├── order_handler_t.* / losswin_handler_t.*
     ├── position_monitor_t.* / subscriber_t.*
-    ├── signal_dumper_t.* / model_dumper_t.*
-    └── delay_test_t.* / test_place_order_t.*
+    └── signal_dumper_t.* / model_dumper_t.*
 ```
 
 公共头文件 symlink：`include/ploutus/pricer/`（运行 `scripts/create-include-symlinks.sh` 后可用）。
@@ -150,7 +149,7 @@ C++ demo 通过 [`demo_common.hpp`](../../examples/cpp/demo_common.hpp) 的 `loa
 
 ### 单测
 
-[`tests/strategy/`](../../tests/strategy/)：`[regression]`、`[order_handler]` 等标签；见 [strategy/README.md §9](strategy/README.md#9-测试)。
+[`tests/strategy/`](../../../tests/strategy/)：`[regression]`、`[order_handler]` 等标签；见 [strategy/README.md §9](strategy/README.md#9-测试)。
 
 ---
 
