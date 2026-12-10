@@ -20,7 +20,6 @@ foreach(_pair
     "PLOUTUS_BUILD_AMQP;amqp_svr"
     "PLOUTUS_BUILD_CTP;ctp"
     "PLOUTUS_BUILD_USTP;ustp"
-    "PLOUTUS_BUILD_DFITC;dfitc"
     "PLOUTUS_BUILD_REM;rem"
     "PLOUTUS_BUILD_XTP;xtp"
     "PLOUTUS_BUILD_OES;oes"
@@ -112,12 +111,6 @@ endif()
 if(PLOUTUS_BUILD_USTP)
     ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/ustp/v2.00-P01/lib/libUSTPmduserapi.so")
     ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/ustp/v2.00-P01/lib/libUSTPtraderapi.so")
-endif()
-if(PLOUTUS_BUILD_DFITC)
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCMdApi_EN.so")
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCTraderApi_EN.so")
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/dfitc/x1v1.5.0.11/lib/libx1_dfitc_api.so")
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/dfitc/l2v1.1.5.1/lib/liblevel2Api.so")
 endif()
 
 set_target_properties(c_mod PROPERTIES

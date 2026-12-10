@@ -3,6 +3,7 @@
  * All rights reserved.
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "md_exchange_t.h"
 
 #include <MdApi.h>
@@ -184,9 +185,9 @@ namespace
                 for (int i = 0; i < nCount; ++i)
                 {
                     instr_field_t instr;
-                    strcpy(instr.InstrumentID, ppInstrumentID[i]);
-                    rsp_info_t rsp{0};
-                    strcpy(rsp.ErrorMsg, "ok");
+                    ploutus::utils::copy_cstr(instr.InstrumentID, ppInstrumentID[i]);
+                    rsp_info_t rsp{};
+                    ploutus::utils::copy_cstr(rsp.ErrorMsg, "ok");
                     spi_->OnRspSubMarketData(&instr, &rsp, 0, true);
                 }
                 return 0;

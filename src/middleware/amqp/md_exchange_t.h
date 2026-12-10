@@ -12,7 +12,7 @@
  *   → md_listener 解析 market_data_t → md_monitor_t::find_receptors(contract)
  *   → receptor::recv(PUB_MKT)。
  *
- * 配置关联：PLOUTUS_BUILD_AMQP；broker host/port/user/password；threads 默认 96。
+ * 配置关联：PLOUTUS_BUILD_AMQP；broker host/port/user/password；threads 默认 0（按 CPU 核数）。
  * Python/C++ 入口：mkt.cpp::new_amq_md、demo_amqmd.cpp。
  * 对比 zmq::md_exchange_t：AMQP 以合约名作 routing key，不拆 L2 子类型后缀。
  */
@@ -38,7 +38,7 @@ namespace amqp
     class md_exchange_t final : public ploutus::i::sender_i
     {
         public:
-            md_exchange_t(const std::string& host, const int& port, const std::string& user, const std::string& password, const size_t& threads = 96);
+            md_exchange_t(const std::string& host, const int& port, const std::string& user, const std::string& password, const size_t& threads = 0);
             md_exchange_t(const md_exchange_t&) = delete;
             md_exchange_t& operator = (const md_exchange_t&) = delete;
             ~md_exchange_t();

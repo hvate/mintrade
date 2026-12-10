@@ -51,6 +51,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         using _imp_t::run;
         using _imp_t::send;
+        using _imp_t::set_external_order_receptor;
 
         void reconcile_order(uint64_t td_id, const std::string& session, const std::string& contract,
                              const std::shared_ptr<receptor_i>& receptor)
@@ -122,7 +123,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 recovery_queries_.erase(id);
-                PLOUTUS_LOGW("[CTP] reconciliation query {} failed rc={}", id, rc);
+                PLOUTUS_LOGW("[ctp][reconcile] query failed request_id={} rc={}", id, rc);
             }
         }
 
@@ -130,9 +131,9 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual int do_authenticate() override
         {
-            PLOUTUS_LOGI("Authentication starting");
+            PLOUTUS_LOGI("[ctp][auth] authenticate starting");
             static const char* version = phost_->GetApiVersion();
-            PLOUTUS_LOGI("CTP API version: {}", version);
+            PLOUTUS_LOGI("[ctp] api version={}", version);
 
             CThostFtdcReqAuthenticateField field;
             memset(&field, 0, sizeof(field));
@@ -141,41 +142,41 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             strcpy_s(field.UserProductInfo, "YYKJTRADER");
             strcpy_s(field.AppID, appid_.c_str());
             strcpy_s(field.AuthCode, authcode_.c_str());
-            PLOUTUS_LOGI("Authentication started");
+            PLOUTUS_LOGI("[ctp][auth] authenticate request sent");
             return phost_->ReqAuthenticate(&field, 10000);
         }
 
         void OnRspAuthenticate(CThostFtdcRspAuthenticateField* pRspAuthenticateField, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
         {
-            PLOUTUS_LOGI("OnRspAuthenticate");
+            PLOUTUS_LOGD("[ctp][auth] OnRspAuthenticate");
             if (pRspInfo != NULL && pRspInfo->ErrorID == 0)
             {
-                PLOUTUS_LOGI("Authentication succeed");
+                PLOUTUS_LOGI("[ctp][auth] authenticate succeeded");
                 set_loginreq_field(login_);
                 phost_->ReqUserLogin(&login_, next_request_id());
             }
             else
             {
-                PLOUTUS_LOGE("Authentication failed, ErrorID={}", pRspInfo ? pRspInfo->ErrorID : -1);
+                PLOUTUS_LOGE("[ctp][auth] authenticate failed error_id={}", pRspInfo ? pRspInfo->ErrorID : -1);
                 complete_login_attempt(false);
             }
         }
 
         virtual void OnFrontDisconnected(int nReason) override final
         {
-            PLOUTUS_LOGW("CTP Server disconnected - login (broker & user): {} & {} - reason: {}", login_.BrokerID, login_.UserID, nReason);
+            PLOUTUS_LOGW("[ctp] front disconnected broker={} user={} reason={}", login_.BrokerID, login_.UserID, nReason);
         }
 
         virtual void OnHeartBeatWarning(int nTimeLapse) override final
         {
-            PLOUTUS_LOGW("CTP heartbeat out of time - login (broker & user): {} & {} - TimeLapse: {}", login_.BrokerID, login_.UserID, nTimeLapse);
+            PLOUTUS_LOGW("[ctp] heartbeat timeout broker={} user={} time_lapse={}", login_.BrokerID, login_.UserID, nTimeLapse);
         }
 
         virtual void OnRspError(CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast) override final
         {
             if (pRspInfo && pRspInfo->ErrorID != 0)
             {
-                PLOUTUS_LOGW("[CTP ERROR] code: {}, message: {}, error order id: {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg, nRequestID);
+                PLOUTUS_LOGW("[ctp] OnRspError error_id={} error_msg={} request_id={}", pRspInfo->ErrorID, pRspInfo->ErrorMsg, nRequestID);
             }
 
             if (bIsLast)
@@ -193,11 +194,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual void OnRspQryDepthMarketData(CThostFtdcDepthMarketDataField* pDepthMarketData, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast) override final
         {
-            PLOUTUS_LOGD("OnRspQryDepthMarketData back");
+            PLOUTUS_LOGD("[ctp][query] OnRspQryDepthMarketData");
             auto depth_data = find_pending_depth(nRequestID);
             if (!depth_data)
             {
-                PLOUTUS_LOGW("QryDepthMarketData unknown request_id={}", nRequestID);
+                PLOUTUS_LOGW("[ctp][query] QryDepthMarketData unknown request_id={}", nRequestID);
                 if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
                 {
                     fail_query_rsp(nRequestID, pRspInfo->ErrorID);
@@ -207,7 +208,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
             if(pDepthMarketData)
             {
-                PLOUTUS_LOGD("[CTP]OnRspQryDepthMarketData back {} {} {} {} {} {} {} {} {} {} {}", bIsLast,
+                PLOUTUS_LOGD("[ctp][query] depth is_last={} {} {} {} {} {} {} {} {} {} {}", bIsLast,
                     pDepthMarketData->LastPrice, pDepthMarketData->PreClosePrice,
                     pDepthMarketData->OpenPrice, pDepthMarketData->TradingDay, pDepthMarketData->InstrumentID,pDepthMarketData->HighestPrice,
                     pDepthMarketData->LowestPrice, pDepthMarketData->UpperLimitPrice, pDepthMarketData->LowerLimitPrice, pDepthMarketData->Volume);
@@ -231,7 +232,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 depth_data = take_pending_depth(nRequestID);
                 if (pRspInfo && pRspInfo->ErrorID != 0)
                 {
-                    PLOUTUS_LOGW("[CTP] QryDepthMarketData ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                    PLOUTUS_LOGW("[ctp][query] QryDepthMarketData failed error_id={} error_msg={}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
                     fail_query_rsp(nRequestID, pRspInfo->ErrorID);
                     return;
                 }
@@ -246,11 +247,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual void OnRspQryInstrumentCommissionRate(CThostFtdcInstrumentCommissionRateField* pInstrumentCommissionRate, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
         {
-            PLOUTUS_LOGD("[CTP]OnRspQryInstrumentCommissionRate back");
+            PLOUTUS_LOGD("[ctp][query] OnRspQryInstrumentCommissionRate");
             auto commiss_data = find_pending_commiss(nRequestID);
             if (!commiss_data)
             {
-                PLOUTUS_LOGW("[CTP] QryInstrumentCommissionRate unknown request_id={}", nRequestID);
+                PLOUTUS_LOGW("[ctp][query] QryInstrumentCommissionRate unknown request_id={}", nRequestID);
                 if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
                     fail_query_rsp(nRequestID, pRspInfo->ErrorID);
                 return;
@@ -274,7 +275,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             if (pRspInfo && pRspInfo->ErrorID != 0)
             {
                 commiss_data->set_succeed(false);
-                PLOUTUS_LOGW("[CTP] QryInstrumentCommissionRate ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                PLOUTUS_LOGW("[ctp][query] QryInstrumentCommissionRate failed error_id={} error_msg={}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
             }
 
             std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
@@ -286,11 +287,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual void OnRspQryInstrument(CThostFtdcInstrumentField* pInstrument, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast) override final
         {
-            PLOUTUS_LOGD("[CTP]OnRspQryInstrument back");
+            PLOUTUS_LOGD("[ctp][query] OnRspQryInstrument");
             auto instr_data = find_pending_instr(nRequestID);
             if (!instr_data)
             {
-                PLOUTUS_LOGW("[CTP] QryInstrument unknown request_id={}", nRequestID);
+                PLOUTUS_LOGW("[ctp][query] QryInstrument unknown request_id={}", nRequestID);
                 if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
                     fail_query_rsp(nRequestID, pRspInfo->ErrorID);
                 return;
@@ -314,7 +315,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 instr_data = take_pending_instr(nRequestID);
                 if (pRspInfo && pRspInfo->ErrorID != 0)
                 {
-                    PLOUTUS_LOGW("[CTP] QryInstrument ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                    PLOUTUS_LOGW("[ctp][query] QryInstrument failed error_id={} error_msg={}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
                     fail_query_rsp(nRequestID, pRspInfo->ErrorID);
                     return;
                 }
@@ -332,7 +333,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             auto position_data = find_pending_position(nRequestID);
             if (!position_data)
             {
-                PLOUTUS_LOGW("[CTP] QryInvestorPosition unknown request_id={}", nRequestID);
+                PLOUTUS_LOGW("[ctp][query] QryInvestorPosition unknown request_id={}", nRequestID);
                 if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
                     fail_query_rsp(nRequestID, pRspInfo->ErrorID);
                 return;
@@ -351,7 +352,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 }
                 else
                 {
-                    PLOUTUS_LOGW("[CTP] unknown PosiDirection={} contract={}", pInv->PosiDirection, pInv->InstrumentID);
+                    PLOUTUS_LOGW("[ctp] unknown PosiDirection={} contract={}", pInv->PosiDirection, pInv->InstrumentID);
                 }
 
                 auto p = position_data->add_info();
@@ -384,7 +385,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             position_data = take_pending_position(nRequestID);
             if (pRspInfo && pRspInfo->ErrorID != 0)
             {
-                PLOUTUS_LOGW("[CTP] QryInvestorPosition ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                PLOUTUS_LOGW("[ctp][query] QryInvestorPosition failed error_id={} error_msg={}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
                 fail_query_rsp(nRequestID, pRspInfo->ErrorID);
                 return;
             }
@@ -399,11 +400,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual void OnRspQryTradingAccount(CThostFtdcTradingAccountField* pTradingAccount, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
         {
-            PLOUTUS_LOGD("OnRspQryTradingAccount back {} {}", nRequestID, bIsLast);
+            PLOUTUS_LOGD("[ctp][query] OnRspQryTradingAccount request_id={} is_last={}", nRequestID, bIsLast);
             auto customercapital_data = find_pending_customercapital(nRequestID);
             if (!customercapital_data)
             {
-                PLOUTUS_LOGW("[CTP] QryTradingAccount unknown request_id={}", nRequestID);
+                PLOUTUS_LOGW("[ctp][query] QryTradingAccount unknown request_id={}", nRequestID);
                 if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
                     fail_query_rsp(nRequestID, pRspInfo->ErrorID);
                 return;
@@ -424,7 +425,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 customercapital_data = take_pending_customercapital(nRequestID);
                 if (pRspInfo && pRspInfo->ErrorID != 0)
                 {
-                    PLOUTUS_LOGW("[CTP] QryTradingAccount ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                    PLOUTUS_LOGW("[ctp][query] QryTradingAccount failed error_id={} error_msg={}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
                     fail_query_rsp(nRequestID, pRspInfo->ErrorID);
                     return;
                 }
@@ -440,7 +441,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual void OnRspQryOrder(CThostFtdcOrderField* pOrder, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
         {
-            PLOUTUS_LOGD("OnRspQryOrder back {} {}", nRequestID, bIsLast);
+            PLOUTUS_LOGD("[ctp][query] OnRspQryOrder request_id={} is_last={}", nRequestID, bIsLast);
             if (on_recovery_order(nRequestID, pOrder, pRspInfo, bIsLast))
             {
                 return;
@@ -449,7 +450,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             auto placeorder_data = find_pending_placeorder(nRequestID);
             if (!placeorder_data)
             {
-                PLOUTUS_LOGW("[CTP] QryOrder unknown request_id={}", nRequestID);
+                PLOUTUS_LOGW("[ctp][query] QryOrder unknown request_id={}", nRequestID);
                 if (bIsLast && pRspInfo && pRspInfo->ErrorID != 0)
                 {
                     fail_query_rsp(nRequestID, pRspInfo->ErrorID);
@@ -459,7 +460,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
             if(pOrder)
             {
-                PLOUTUS_LOGD("CThostFtdcOrderField:Contract {} OrderSysId {} OrderStatus {} OrderSubmitStatus " 
+                PLOUTUS_LOGD("[ctp] CThostFtdcOrderField:Contract {} OrderSysId {} OrderStatus {} OrderSubmitStatus " 
                     "{} Direction {} Price {} VolumeTotalOriginal {} VolumeTotal {} VolumeTraded {} OrderRef {} ExchangeID {}", 
                     pOrder->InstrumentID,pOrder->OrderSysID, pOrder->OrderStatus, pOrder->OrderSubmitStatus, pOrder->Direction, 
                     pOrder->LimitPrice, pOrder->VolumeTotalOriginal, pOrder->VolumeTotal, pOrder->VolumeTraded, pOrder->OrderRef, pOrder->ExchangeID);
@@ -475,14 +476,20 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 auto num_id = parse_order_ref_id(pOrder->OrderRef);
                 data->set_local_id(num_id);
                 data->set_exchange_id(pOrder->OrderSysID);
+                data->set_broker_session(session_key(pOrder->TradingDay, pOrder->FrontID, pOrder->SessionID));
+                remember_exchange_code(pOrder->OrderSysID, pOrder->ExchangeID);
 
                 if (pOrder->OrderSubmitStatus == THOST_FTDC_OSS_Accepted && (pOrder->OrderStatus == THOST_FTDC_OST_PartTradedQueueing || pOrder->OrderStatus == THOST_FTDC_OST_NoTradeQueueing))
                 {
                     data->set_done(false);
-                    // only recover mapping for running orders
-                    std::unique_lock<std::mutex> lock(mutex_);
-                    id_jys[num_id] = pOrder->ExchangeID;
-                    id_orderSysId[num_id] = pOrder->OrderSysID;
+                    // 只恢复本会话的在途委托映射：OrderRef 仅在 FrontID/SessionID 内唯一，
+                    // 其他会话的委托写进来会覆盖本会话同号订单的交易所编号
+                    if (pOrder->FrontID == login_rsp_.FrontID && pOrder->SessionID == login_rsp_.SessionID)
+                    {
+                        std::unique_lock<std::mutex> lock(mutex_);
+                        id_jys[num_id] = pOrder->ExchangeID;
+                        id_orderSysId[num_id] = pOrder->OrderSysID;
+                    }
                 }
                 else 
                 {
@@ -491,7 +498,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             }
             else 
             {
-                PLOUTUS_LOGI("OnRspQryOrder returns EMPTY result");
+                PLOUTUS_LOGD("[ctp][query] OnRspQryOrder empty result");
             }
 
             if(bIsLast)
@@ -499,11 +506,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 placeorder_data = take_pending_placeorder(nRequestID);
                 if (pRspInfo && pRspInfo->ErrorID != 0)
                 {
-                    PLOUTUS_LOGW("[CTP] QryOrder ErrorID={} {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                    PLOUTUS_LOGW("[ctp][query] QryOrder failed error_id={} error_msg={}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
                     fail_query_rsp(nRequestID, pRspInfo->ErrorID);
                     return;
                 }
 
+                placeorder_data->set_succeed(true);
                 std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
                 q->type = query_result_impt_t::PLACEORDER;
                 q->placeorder = placeorder_data;
@@ -725,7 +733,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 return api->ReqQryOrder(&order, id);
             }
 
-            PLOUTUS_LOGW("[CTP] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
+            PLOUTUS_LOGW("[ctp][query] unsupported kind={} id={}", static_cast<int>(query.kind()), id);
             return -1;
         }
 
@@ -766,7 +774,19 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                     }
                 }
 
-                PLOUTUS_LOGW("No such id {}/{} in this loggin", from.local_id(), from.exchange_id());
+                // 其他会话 / 上次运行的委托：按交易所委托编号找交易所代码
+                const auto code = exchange_code_by_sys_id_.find(from.exchange_id());
+                if (code != exchange_code_by_sys_id_.end())
+                {
+                    // OrderRef 只在原会话内有意义：清空，避免撤单应答撞上本会话同号的订单
+                    to.OrderRef[0] = '\0';
+                    strcpy_s(to.ExchangeID, code->second.c_str());
+                    to.ActionFlag = THOST_FTDC_AF_Delete;
+                    strcpy_s(to.OrderSysID, from.exchange_id().c_str());
+                    return;
+                }
+
+                PLOUTUS_LOGW("[ctp] unknown order in this session local_id={} exch_id={}", from.local_id(), from.exchange_id());
             }
         }
 
@@ -833,12 +853,17 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             return action.OrderRef;
         }
 
+        virtual std::string do_get_action_exch_id(const CThostFtdcInputOrderActionField& action) override final
+        {
+            return action.OrderSysID;
+        }
+
         virtual bool do_td2proto_result(const CThostFtdcInputOrderField& order, const CThostFtdcRspInfoField& resp, order_result_t& result) override final
         {
             // PLACE 仅 OnRspOrderInsert。成功 Rsp 在 SimNow 常缺席。
             // true → handle 推 ORD_STS（ErrorID!=0 时 base 已设 REJECT）；false → 不推。
             // 真正 ACCEPT 只来自 ORDER + 非空 OrderSysID，避免成功 PLACE 再推一次空 exchange_id。
-            PLOUTUS_LOGD("Receive place order response, broker_id:{} investor_id:{} contract:{} order_ref:{} user_id:{}  error_id:{}", 
+            PLOUTUS_LOGD("[ctp] Receive place order response, broker_id={} investor_id={} contract={} order_ref={} user_id={} error_id={}", 
                 order.BrokerID, order.InvestorID, order.InstrumentID, order.OrderRef, order.UserID, resp.ErrorID);
             return resp.ErrorID != 0;  // 拒单推 REJECT；成功静默
         }
@@ -859,8 +884,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual bool do_td2proto_result(const CThostFtdcTradeField& trade, order_result_t& result) override final
         {
-            PLOUTUS_LOGD("Receive trade result response, ExchangeID:{} TradeID:{} Direction:{} " 
-                "OrderSysID:{} ExchangeInstID:{} Price:{} Volume:{} TradeTime:{}:{} OrderLocalID:{} SequenceNo:{} ",
+            PLOUTUS_LOGD("[ctp] Receive trade result response, ExchangeID={} TradeID={} Direction={} " 
+                "OrderSysID={} ExchangeInstID={} Price={} Volume={} TradeTime={}:{} OrderLocalID={} SequenceNo={}",
                 trade.ExchangeID, trade.TradeID, trade.Direction, trade.OrderSysID, trade.ExchangeInstID, 
                 trade.Price, trade.Volume, trade.TradeDate, trade.TradeTime, trade.OrderLocalID, trade.SequenceNo);
 
@@ -872,14 +897,16 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         virtual void get_result_from_td(const CThostFtdcOrderField& order, order_result_t& result) override final
         {
-            PLOUTUS_LOGD("CThostFtdcOrderField:Contract:{} OrderSysId:{} OrderStatus:{} "
-                "OrderSubmitStatus:{} VolumeTotalOriginal:{} VolumeTraded:{} VolumeTotal:{} OrderRef:{} ExchangeID:{}",
+            PLOUTUS_LOGD("[ctp] CThostFtdcOrderField:Contract={} OrderSysId={} OrderStatus={} "
+                "OrderSubmitStatus={} VolumeTotalOriginal={} VolumeTraded={} VolumeTotal={} OrderRef={} ExchangeID={}",
                 order.InstrumentID,order.OrderSysID, order.OrderStatus, order.OrderSubmitStatus, 
                 order.VolumeTotalOriginal , order.VolumeTraded, order.VolumeTotal, order.OrderRef, order.ExchangeID);
         
             result.set_local_id(parse_order_ref_id(order.OrderRef));
             result.set_exchange_id(order.OrderSysID);
             result.set_contract(order.InstrumentID);
+            result.set_broker_session(session_key(order.TradingDay, order.FrontID, order.SessionID));
+            remember_exchange_code(order.OrderSysID, order.ExchangeID);
             signed sign = order.Direction == THOST_FTDC_D_Buy ? 1 : -1;
             result.set_target_vo(sign * order.VolumeTotalOriginal);
             result.set_target_px(order.LimitPrice);
@@ -896,13 +923,13 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 result.set_done(true);
             }
 
-            PLOUTUS_LOGD("[ctp_td2proto_result] rebuild order_result {}/{}", result.local_id(), result.exchange_id());
+            PLOUTUS_LOGD("[ctp][td2proto_result] rebuild order_result local_id={} exch_id={}", result.local_id(), result.exchange_id());
         }
 
         virtual bool do_td2proto_result(const CThostFtdcOrderField& order, order_result_t& result) override final
         {
-            PLOUTUS_LOGD("CThostFtdcOrderField, Contract:{} OrderSysId:{} OrderStatus:{} "
-                "OrderSubmitStatus:{} VolumeTotalOriginal:{} VolumeTraded:{} VolumeTotal:{} OrderRef:{} ExchangeID:{}", 
+            PLOUTUS_LOGD("[ctp] CThostFtdcOrderField, Contract={} OrderSysId={} OrderStatus={} "
+                "OrderSubmitStatus={} VolumeTotalOriginal={} VolumeTraded={} VolumeTotal={} OrderRef={} ExchangeID={}", 
                 order.InstrumentID,order.OrderSysID, order.OrderStatus, order.OrderSubmitStatus, 
                 order.VolumeTotalOriginal, order.VolumeTraded, order.VolumeTotal, order.OrderRef, order.ExchangeID);
         
@@ -968,8 +995,13 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 strcpy_s(req.BrokerID, pRspUserLogin->BrokerID);
                 strcpy_s(req.InvestorID, pRspUserLogin->UserID);
                 phost_->ReqSettlementInfoConfirm(&req, nRequestID);
-                id_ = std::strtoull(pRspUserLogin->MaxOrderRef, nullptr, 10) + 1;
-                PLOUTUS_LOGI("OnRspUserLogin MaxOrderRef: {}", id_);
+                // 重连后新会话的 MaxOrderRef 可能小于本进程已用过的值；只增不减，避免 Td 单号与仍在挂的旧单重复
+                const uint64_t next = std::strtoull(pRspUserLogin->MaxOrderRef, nullptr, 10) + 1;
+                uint64_t current = id_.load();
+                while (current < next && !id_.compare_exchange_weak(current, next))
+                {
+                }
+                PLOUTUS_LOGI("[ctp] login max_order_ref={}", id_);
             }
 
             _imp_t::OnRspUserLogin(pRspUserLogin, pRspInfo, nRequestID, bIsLast);
@@ -980,9 +1012,21 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         std::string appid_;
         std::string broker_;
         std::string authcode_;
-        std::atomic<uint64_t> id_;
+        std::atomic<uint64_t> id_{0};
         std::unordered_map<uint64_t, std::string> id_jys;
         std::unordered_map<uint64_t, std::string> id_orderSysId;
+        std::unordered_map<std::string, std::string> exchange_code_by_sys_id_;  // OrderSysID → 交易所代码（所有会话）
+
+        void remember_exchange_code(const char* order_sys_id, const char* exchange_code)
+        {
+            if (!order_sys_id[0] || !exchange_code[0])
+            {
+                return;
+            }
+
+            std::unique_lock<std::mutex> lock(mutex_);
+            exchange_code_by_sys_id_[order_sys_id] = exchange_code;
+        }
 
         std::map<int, std::shared_ptr<query_depth_result>> pending_depth_;
         std::map<int, std::shared_ptr<query_position_t>> pending_position_;
@@ -1160,6 +1204,11 @@ void td_exchange_t::reconcile_order(uint64_t td_id, const std::string& session, 
                                     const std::shared_ptr<receptor_i>& receptor)
 {
     impl_->reconcile_order(td_id, session, contract, receptor);
+}
+
+void td_exchange_t::set_external_order_receptor(const std::shared_ptr<receptor_i>& receptor)
+{
+    impl_->set_external_order_receptor(receptor);
 }
 
 void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)

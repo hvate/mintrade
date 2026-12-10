@@ -3,6 +3,7 @@
  * All rights reserved.
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "md_exchange_t.h"
 #include "sutil/logger/spk_log.h"
 #include "sutil/time/spk_times.h"
@@ -326,14 +327,14 @@ namespace
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_volume_.find(instr) != instr2total_volume_.end())
                 {
-                    PLOUTUS_LOGD("found {}, total_volume {}", instr, total_volume);
+                    PLOUTUS_LOGD("[oescap] found {}, total_volume {}", instr, total_volume);
                     if (instr2total_volume_[instr] == 0)
                     {
                         instr2total_volume_[instr] = total_volume;
                         return false;
                     }
 
-                    PLOUTUS_LOGD("found twice {}", instr);
+                    PLOUTUS_LOGD("[oescap] found twice {}", instr);
                     volume = total_volume - instr2total_volume_[instr];
                     instr2total_volume_[instr] = total_volume;
                     return true;
@@ -346,14 +347,14 @@ namespace
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_value_.find(instr) != instr2total_value_.end())
                 {
-                    PLOUTUS_LOGD("found {}, total_value {}", instr, total_value);
+                    PLOUTUS_LOGD("[oescap] found {}, total_value {}", instr, total_value);
                     if (instr2total_value_[instr] == 0)
                     {
                         instr2total_value_[instr] = total_value;
                         return false;
                     }
 
-                    PLOUTUS_LOGD("found twice {}", instr);
+                    PLOUTUS_LOGD("[oescap] found twice {}", instr);
                     value = total_value - instr2total_value_[instr];
                     instr2total_value_[instr] = total_value;
                     return true;
@@ -380,7 +381,7 @@ namespace
                 md.DataType = MDS_L1_SNAPSHOT;
                 std::string instr = std::string(stock.SecurityID);
                 instr += static_cast<int>(head.exchId) == 1 ? ".SH" : ".SZ"; 
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 double RATIO = 10000.0;
                 int64_t volume = 0;
                 int64_t turnover = 0;
@@ -414,15 +415,15 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "price: {},\n"
-                        "total_volume: {},\n"
-                        "total_turnover: {},\n"
-                        "volume: {},\n"
-                        "turnover: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oescap] inst={},\n"
+                        "price={},\n"
+                        "total_volume={},\n"
+                        "total_turnover={},\n"
+                        "volume={},\n"
+                        "turnover={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.SnapShot.LastPrice,
                         md.SnapShot.TotalVolume,
@@ -442,7 +443,7 @@ namespace
                 md.DataType = MDS_L2_SNAPSHOT;
                 std::string instr = std::string(stock.SecurityID);
                 instr += static_cast<int>(head.exchId) == 1 ? ".SH" : ".SZ"; 
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 double RATIO = 10000.0;
                 int64_t volume = 0;
                 int64_t turnover = 0;
@@ -485,15 +486,15 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "price: {},\n"
-                        "total_volume: {},\n"
-                        "total_turnover: {},\n"
-                        "volume: {},\n"
-                        "turnover: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oescap] inst={},\n"
+                        "price={},\n"
+                        "total_volume={},\n"
+                        "total_turnover={},\n"
+                        "volume={},\n"
+                        "turnover={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.SnapShot.LastPrice,
                         md.SnapShot.TotalVolume,
@@ -513,7 +514,7 @@ namespace
                 md.DataType = MDS_L2_BEST_ORDER;
                 std::string instr = std::string(stock.SecurityID);
                 instr += static_cast<int>(head.exchId) == 1 ? ".SH" : ".SZ"; 
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 double RATIO = 10000.0;
                 md.L2BestOrder.BestBidPrice = stock.BestBidPrice / RATIO;
                 md.L2BestOrder.BestOfferPrice = stock.BestOfferPrice / RATIO;
@@ -537,10 +538,10 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oescap] inst={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.TradingDay,
                         md.UpdateTime,
@@ -554,9 +555,9 @@ namespace
                 md.DataType = MDS_L2_TRADE;
                 std::string instr = std::string(trade.SecurityID);
                 instr += static_cast<int>(trade.exchId) == 1 ? ".SH" : ".SZ"; 
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 std::string execType = std::string(1, trade.ExecType);
-                strcpy(md.L2Trade.ExecType, execType.c_str());
+                ploutus::utils::copy_cstr(md.L2Trade.ExecType, execType);
                 
                 double RATIO = 10000.0;
                 md.L2Trade.TradePrice = trade.TradePrice / RATIO;
@@ -578,10 +579,10 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oescap] inst={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.TradingDay,
                         md.UpdateTime,
@@ -595,10 +596,10 @@ namespace
                 md.DataType = MDS_L2_ORDER;
                 std::string instr = std::string(order.SecurityID);
                 instr += static_cast<int>(order.exchId) == 1 ? ".SH" : ".SZ"; 
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 
                 std::string side = std::string(1, order.Side);
-                strcpy(md.L2Order.Side, side.c_str());
+                ploutus::utils::copy_cstr(md.L2Order.Side, side);
                 md.L2Order.SeqNum = order.ApplSeqNum;
                 double RATIO = 10000.0;
                 md.L2Order.Price = order.Price / RATIO;
@@ -617,10 +618,10 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oescap] inst={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.TradingDay,
                         md.UpdateTime,
@@ -634,7 +635,7 @@ namespace
                 mds_data_t md;
                 std::string instr = "i"+std::string(index.SecurityID);
                 instr += static_cast<int>(head.exchId) == 1 ? ".SH" : ".SZ"; 
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 double RATIO = 10000.0;
                 md.SnapShot.LastPrice = index.LastIdx / RATIO;
                 md.SnapShot.PrevClosePx = index.PrevCloseIdx / RATIO;
@@ -653,12 +654,12 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "price: {},\n"
-                        "volume: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oescap] inst={},\n"
+                        "price={},\n"
+                        "volume={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.SnapShot.LastPrice,
                         md.SnapShot.TotalVolume,
@@ -687,14 +688,14 @@ namespace
                 pBaseData.pRspBody = ptrOffset;
                 SBaseData* pData = &pBaseData;
                 if(!pData || !pData->pMsgHead || !pData->pRspBody) {
-                    PLOUTUS_LOGE("empty data");
+                    PLOUTUS_LOGE("[oescap] empty data");
                     return;
                 }
 
                 MdsMktRspMsgBodyT* pRspMsg = static_cast<MdsMktRspMsgBodyT*>(pData->pRspBody);
                 //MdsMktDataSnapshotHeadT *pHeader = nullptr;
                 if(pData->pMsgHead->msgFlag != 0x50) {
-                    PLOUTUS_LOGE("empty data");
+                    PLOUTUS_LOGE("[oescap] empty data");
                     return;
                 }
 
@@ -768,9 +769,9 @@ namespace
                 for (int i = 0; i < nCount; ++i)
                 {
                     instr_field_t instr;
-                    strcpy(instr.InstrumentID, ppInstrumentID[i]);
-                    rsp_info_t rsp{0};
-                    strcpy(rsp.ErrorMsg, "ok");
+                    ploutus::utils::copy_cstr(instr.InstrumentID, ppInstrumentID[i]);
+                    rsp_info_t rsp{};
+                    ploutus::utils::copy_cstr(rsp.ErrorMsg, "ok");
                     spi_->enqueue_subscribe(instr);
                     spi_->OnRspSubMarketData(&instr, &rsp, 0, true);
                 }

@@ -3,6 +3,7 @@
  * All rights reserved.
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "EESQuoteApi.h"
 #include "md_mapping_t.h"
 #include "md_exchange_t.h"
@@ -78,7 +79,7 @@ namespace
                   }
 
                   ip = ip.substr(0, pos);
-                  strcpy(tcp_.m_eqsIp, ip.c_str());
+                  ploutus::utils::copy_cstr(tcp_.m_eqsIp, ip);
                   tcp_.m_eqsPort = port;
               }
 
@@ -123,7 +124,7 @@ namespace
             {
                 rsp_info_t rsp{bSuccess ? 0 : -1, ""};
                 instr_field_t instr{};
-                strcpy(instr.InstrumentID, pSymbol);
+                ploutus::utils::copy_cstr(instr.InstrumentID, pSymbol);
                 OnRspSubMarketData(&instr, &rsp, 0, true);
             }
 
@@ -143,7 +144,7 @@ namespace
                 loginrsp_field_t loginrsp{};
                 if (!bSuccess)
                 {
-                    PLOUTUS_LOGE("Rem Loggin Failed: Error Message - {}", pReason);
+                    PLOUTUS_LOGE("[rem] Rem Loggin Failed: Error Message - {}", pReason);
                 }
 
                 OnRspUserLogin(&loginrsp, &rsp, 0, true);
@@ -159,8 +160,8 @@ namespace
     int md_api_t::ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
     {
         EqsLoginParam param;
-        strcpy(param.m_loginId, pReqUserLoginField->UserID);
-        strcpy(param.m_password, pReqUserLoginField->Password);
+        ploutus::utils::copy_cstr(param.m_loginId, pReqUserLoginField->UserID);
+        ploutus::utils::copy_cstr(param.m_password, pReqUserLoginField->Password);
         phost_->LoginToEqs(param);
         return 0;
     }

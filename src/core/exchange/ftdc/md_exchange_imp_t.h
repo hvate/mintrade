@@ -32,6 +32,8 @@
 #include <stdexcept>
 #include <functional>
 #include <condition_variable>
+#include <cstring>
+#include <string_view>
 
 namespace ploutus
 {
@@ -243,7 +245,7 @@ namespace ploutus
                 public:
                     virtual void OnRspSubMarketData(md_instr_field_t* pSpecificInstrument, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
                     {
-                        PLOUTUS_LOGI("On submarketdate isLast {} requestID {}", bIsLast, nRequestID);
+                        PLOUTUS_LOGI("[ftdc_md] On submarketdate isLast {} requestID {}", bIsLast, nRequestID);
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
                         if (!pSpecificInstrument)
                         {
@@ -259,13 +261,13 @@ namespace ploutus
                                     it->second->recv(msg);
                                     it = subscribing_.erase(it);
                                 }
-                                PLOUTUS_LOGE("OnRspSubMarketData: null instrument, fail all pending (ErrorID={} {})",
+                                PLOUTUS_LOGE("[ftdc_md] OnRspSubMarketData: null instrument, fail all pending (ErrorID={} {})",
                                 pRspInfo ? pRspInfo->ErrorID : -1,
                                 pRspInfo ? pRspInfo->ErrorMsg : "");
                             }
                             else
                             {
-                                PLOUTUS_LOGW("OnRspSubMarketData: null instrument, requestID={}", nRequestID);
+                                PLOUTUS_LOGW("[ftdc_md] OnRspSubMarketData: null instrument, requestID={}", nRequestID);
                             }
                             return;
                         }
@@ -278,7 +280,7 @@ namespace ploutus
 
                         if (pRspInfo && pRspInfo->ErrorID != 0)
                         {
-                            PLOUTUS_LOGE("Subscription of {} failed: Error Code - {} Error Message - {}",
+                            PLOUTUS_LOGE("[ftdc_md] Subscription of {} failed: Error Code - {} Error Message - {}",
                             pSpecificInstrument->InstrumentID,
                             pRspInfo->ErrorID,
                             pRspInfo->ErrorMsg);
@@ -294,11 +296,11 @@ namespace ploutus
                             if (range.first != range.second)
                             {
                                 subscribed_.insert(range.first->first);
-                                PLOUTUS_LOGI("Subscription of {} succeeded", pSpecificInstrument->InstrumentID);
+                                PLOUTUS_LOGI("[ftdc_md] Subscription of {} succeeded", pSpecificInstrument->InstrumentID);
                             }
                             else
                             {
-                                PLOUTUS_LOGW("Subscription of {} duplicated and discarded", pSpecificInstrument->InstrumentID);
+                                PLOUTUS_LOGW("[ftdc_md] Subscription of {} duplicated and discarded", pSpecificInstrument->InstrumentID);
                             }
 
                             for (auto it = range.first; it != range.second; ++it)
@@ -315,15 +317,19 @@ namespace ploutus
                     {
                         if (!pDepthMarketData)
                         {
-                            PLOUTUS_LOGW("OnRtnDepthMarketData: null pDepthMarketData");
+                            PLOUTUS_LOGW("[ftdc_md] OnRtnDepthMarketData: null pDepthMarketData");
                             return;
                         }
 
                         auto now = calendar_time_t::local_time().nano_since_epoch();
                         raw_data_process(*pDepthMarketData);
-                        for (auto receptor: find_receptors(pDepthMarketData->InstrumentID))
+                        // 同一合约固定到同一 worker，保证 tick 按到达顺序送给 receptor。
+                        const char* instrument = pDepthMarketData->InstrumentID;
+                        const size_t key = thread_pool_t::key_of(
+                            std::string_view(instrument, strnlen(instrument, sizeof(pDepthMarketData->InstrumentID))));
+                        for (auto receptor: find_receptors(instrument))
                         {
-                            thread_pool_t::notify_task(std::make_pair(std::make_pair(*pDepthMarketData, now), receptor));
+                            thread_pool_t::notify_task(key, std::make_pair(std::make_pair(*pDepthMarketData, now), receptor));
                         }
                     }
                 
@@ -345,7 +351,7 @@ namespace ploutus
                     virtual void OnFrontConnected() override final
                     {
                         pthread_setaffinity_np(pthread_self(), sizeof(host_cpus_), &host_cpus_);
-                        PLOUTUS_LOGI("Server is connected - login (broker & user): {} & {}", login_.BrokerID, login_.UserID);
+                        PLOUTUS_LOGI("[ftdc_md] Server is connected - login (broker & user): {} & {}", login_.BrokerID, login_.UserID);
                         phost_->ReqUserLogin(&login_, 0);
                     }
                 
@@ -358,7 +364,7 @@ namespace ploutus
 
                         if (!ok)
                         {
-                            PLOUTUS_LOGE("Loggin Failed: Error Code - {}", pRspInfo ? pRspInfo->ErrorID : -1);
+                            PLOUTUS_LOGE("[ftdc_md] Loggin Failed: Error Code - {}", pRspInfo ? pRspInfo->ErrorID : -1);
                         }
 
                         cmd_cv_.notify_all();
@@ -387,7 +393,7 @@ namespace ploutus
 
                         phost_ = create_phost_func();
                         phost_->RegisterSpi(this);
-                        PLOUTUS_LOGI("Connect to MD server: {}", ip_.c_str());
+                        PLOUTUS_LOGI("[ftdc_md] Connect to MD server={}", ip_.c_str());
                         phost_->RegisterFront(const_cast<char*>(ip_.c_str()));
                         cmd_success_ = false;
                         phost_->Init();
@@ -406,7 +412,7 @@ namespace ploutus
 
                         if (!cmd_success_.load())
                         {
-                            PLOUTUS_LOGE("MD login failed");
+                            PLOUTUS_LOGE("[ftdc_md] MD login failed");
                             if (phost_) {
                                 phost_->Release();
                                 phost_ = nullptr;
@@ -418,7 +424,8 @@ namespace ploutus
                         subscribe_thread_running_ = true;
                         subscribe_thread_= std::thread(&md_exchange_imp_t::do_subscribe_thread, this);
 
-                        for (size_t i = 0; i < (threads ? threads : std::thread::hardware_concurrency()); ++i)
+                        const size_t worker_count = ploutus::utils::resolve_worker_count(threads);
+                        for (size_t i = 0; i < worker_count; ++i)
                         {
                             thread_pool_t::spawn(&worker_cpus);
                         }
@@ -448,7 +455,7 @@ namespace ploutus
                         }
                         else
                         {
-                            PLOUTUS_LOGE("Unknow type: {}", msg.type);
+                            PLOUTUS_LOGE("[ftdc_md] Unknow type={}", msg.type);
                         }
                     }
 
@@ -461,7 +468,7 @@ namespace ploutus
                     void subscribe(const subscription_t& subscription, const std::shared_ptr<receptor_i>& receptor)
                     {
                         const std::string& instrmt = subscription.name();
-                        PLOUTUS_LOGD("[md_exchange_imp] subscribe contract {}", instrmt);
+                        PLOUTUS_LOGD("[ftdc_md][md_exchange_imp] subscribe contract {}", instrmt);
 
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
                         if (subscribed_.find(instrmt) != subscribed_.end())
@@ -500,7 +507,7 @@ namespace ploutus
                             if (it->second == receptor)
                             {
                                 complete = false;
-                                PLOUTUS_LOGW("The receptor cannot not be fully unsubscribed because it is waiting for some subscription response");
+                                PLOUTUS_LOGW("[ftdc_md] The receptor cannot not be fully unsubscribed because it is waiting for some subscription response");
                             }
 
                             unused_contracts.erase(it->first);
@@ -527,7 +534,7 @@ namespace ploutus
                             std::unique_ptr<char *[]> raw_instrs(new char *[unused_contracts.size()]);
                             for (auto& instr : unused_contracts)
                             {
-                                PLOUTUS_LOGI("Send unsubscription of instrument: {}", instr.c_str());
+                                PLOUTUS_LOGI("[ftdc_md] Send unsubscription of instrument={}", instr.c_str());
                                 raw_instrs[i++] = const_cast<char*>(instr.c_str());
                             }
 
@@ -614,7 +621,7 @@ namespace ploutus
                                     size--;
                                 }
 
-                                PLOUTUS_LOGI("Send subscription of instrument size: {}", i);
+                                PLOUTUS_LOGI("[ftdc_md] Send subscription of instrument size={}", i);
                                 phost_->SubscribeMarketData(raw_instrs.get(), i);
                             }
                         }

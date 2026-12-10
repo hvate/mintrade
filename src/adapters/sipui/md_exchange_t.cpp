@@ -3,6 +3,7 @@
  * All rights reserved.
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "md_exchange_t.h"
 
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
@@ -503,14 +504,14 @@ namespace
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_volume_.find(instr) != instr2total_volume_.end())
                 {
-                    PLOUTUS_LOGD("found {}, total_volume {}", instr, total_volume);
+                    PLOUTUS_LOGD("[sipui] found {}, total_volume {}", instr, total_volume);
                     if (instr2total_volume_[instr] == 0)
                     {
                         instr2total_volume_[instr] = total_volume;
                         return false;
                     }
 
-                    PLOUTUS_LOGD("found twice {}", instr);
+                    PLOUTUS_LOGD("[sipui] found twice {}", instr);
                     volume = total_volume - instr2total_volume_[instr];
                     instr2total_volume_[instr] = total_volume;
                     return true;
@@ -523,14 +524,14 @@ namespace
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_value_.find(instr) != instr2total_value_.end())
                 {
-                    PLOUTUS_LOGD("found {}, total_value {}", instr, total_value);
+                    PLOUTUS_LOGD("[sipui] found {}, total_value {}", instr, total_value);
                     if (instr2total_value_[instr] == 0)
                     {
                         instr2total_value_[instr] = total_value;
                         return false;
                     }
 
-                    PLOUTUS_LOGD("found twice {}", instr);
+                    PLOUTUS_LOGD("[sipui] found twice {}", instr);
                     value = total_value - instr2total_value_[instr];
                     instr2total_value_[instr] = total_value;
                     return true;
@@ -608,24 +609,24 @@ namespace
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
         PLOUTUS_LOGD(
-            "sh L1 time: {}\n" 
-            "inst: {}\n"
-            "status: {}\n" 
-            "preclose: {}\n" 
-            "o: {}\n" 
-            "h: {}\n" 
-            "l: {}\n" 
-            "match: {}\n" 
-            "ask price: {}\n" 
-            "ask vol: {}\n" 
-            "bid price: {}\n" 
-            "bid vol: {}\n" 
-            "bishu: {}\n" 
-            "volume: {}\n" 
-            "turnover: {}\n" 
-            "h limit: {}\n" 
-            "l limit: {}\n" 
-            "tradeingpphasecode: {}\n",
+            "[sipui] sh L1 time={}\n" 
+            "inst={}\n"
+            "status={}\n" 
+            "preclose={}\n" 
+            "o={}\n" 
+            "h={}\n" 
+            "l={}\n" 
+            "match={}\n" 
+            "ask price={}\n" 
+            "ask vol={}\n" 
+            "bid price={}\n" 
+            "bid vol={}\n" 
+            "bishu={}\n" 
+            "volume={}\n" 
+            "turnover={}\n" 
+            "h limit={}\n" 
+            "l limit={}\n" 
+            "tradeingpphasecode={}\n",
             d->nTime,
             instr,
             d->nStatus,
@@ -652,7 +653,7 @@ namespace
         double RATIO = 10000.0;
         md_data_t md;
         md.DataType = MDS_L1_SNAPSHOT;
-        strcpy(md.InstrumentID, instr.c_str());
+        ploutus::utils::copy_cstr(md.InstrumentID, instr);
         md.SnapShot.LastPrice = d->uMatch / RATIO;
         md.SnapShot.TotalVolume = total_volume;
         md.SnapShot.TotalTurnover = total_value;
@@ -690,19 +691,19 @@ namespace
         md.UpdateMillisec = time % 1000;
         OnRtnDepthMarketData(&md);
         PLOUTUS_LOGD(
-                "inst: {},\n"
-                "price: {},\n"
-                "total_volume: {},\n"
-                "total_turnover: {},\n"
-                "volume: {},\n"
-                "turnover: {},\n"
-                "ask price: {},\n" 
-                "ask vol: {},\n" 
-                "bid price: {},\n" 
-                "bid vol: {},\n"
-                "day: {},\n"
-                "time: {},\n"
-                "mili: {}\n",
+                "[sipui] inst={},\n"
+                "price={},\n"
+                "total_volume={},\n"
+                "total_turnover={},\n"
+                "volume={},\n"
+                "turnover={},\n"
+                "ask price={},\n" 
+                "ask vol={},\n" 
+                "bid price={},\n" 
+                "bid vol={},\n"
+                "day={},\n"
+                "time={},\n"
+                "mili={}\n",
                 md.InstrumentID,
                 md.SnapShot.LastPrice,
                 md.SnapShot.TotalVolume,
@@ -726,24 +727,24 @@ namespace
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
         PLOUTUS_LOGD(
-            "sz L1 time: {}\n" 
-            "inst: {}\n"
-            "status: {}\n" 
-            "preclose: {}\n" 
-            "o: {}\n" 
-            "h: {}\n" 
-            "l: {}\n" 
-            "match: {}\n" 
-            "ask price: {}\n" 
-            "ask vol: {}\n" 
-            "bid price: {}\n" 
-            "bid vol: {}\n" 
-            "bishu: {}\n" 
-            "volume: {}\n" 
-            "turnover: {}\n" 
-            "h limit: {}\n" 
-            "l limit: {}\n" 
-            "tradeingpphasecode: {}\n",
+            "[sipui] sz L1 time={}\n" 
+            "inst={}\n"
+            "status={}\n" 
+            "preclose={}\n" 
+            "o={}\n" 
+            "h={}\n" 
+            "l={}\n" 
+            "match={}\n" 
+            "ask price={}\n" 
+            "ask vol={}\n" 
+            "bid price={}\n" 
+            "bid vol={}\n" 
+            "bishu={}\n" 
+            "volume={}\n" 
+            "turnover={}\n" 
+            "h limit={}\n" 
+            "l limit={}\n" 
+            "tradeingpphasecode={}\n",
             d->nTime,
             instr,
             d->nStatus,
@@ -772,7 +773,7 @@ namespace
 
         md_data_t md;
         md.DataType = MDS_L1_SNAPSHOT;
-        strcpy(md.InstrumentID, instr.c_str());
+        ploutus::utils::copy_cstr(md.InstrumentID, instr);
         md.SnapShot.LastPrice = d->uMatch / RATIO;
         md.SnapShot.TotalVolume = total_volume;
         md.SnapShot.TotalTurnover = total_value;
@@ -809,19 +810,19 @@ namespace
         md.UpdateMillisec = time % 1000;
         OnRtnDepthMarketData(&md);
         PLOUTUS_LOGD(
-                "inst: {},\n"
-                "price: {},\n"
-                "total_volume: {},\n"
-                "total_turnover: {},\n"
-                "volume: {},\n"
-                "turnover: {},\n"
-                "ask price: {},\n" 
-                "ask vol: {},\n" 
-                "bid price: {},\n" 
-                "bid vol: {},\n"
-                "day: {},\n"
-                "time: {},\n"
-                "mili: {}\n",
+                "[sipui] inst={},\n"
+                "price={},\n"
+                "total_volume={},\n"
+                "total_turnover={},\n"
+                "volume={},\n"
+                "turnover={},\n"
+                "ask price={},\n" 
+                "ask vol={},\n" 
+                "bid price={},\n" 
+                "bid vol={},\n"
+                "day={},\n"
+                "time={},\n"
+                "mili={}\n",
                 md.InstrumentID,
                 md.SnapShot.LastPrice,
                 md.SnapShot.TotalVolume,
@@ -845,13 +846,13 @@ namespace
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
         PLOUTUS_LOGD(
-            "index data,time: {}\n"
-            "open: {}\n"
-            "low: {}\n"
-            "high: {}\n"
-            "now: {}\n"
-            "volume: {}\n"
-            "turnover: {}\n",
+            "[sipui] index data,time={}\n"
+            "open={}\n"
+            "low={}\n"
+            "high={}\n"
+            "now={}\n"
+            "volume={}\n"
+            "turnover={}\n",
             data->nTime,
             data->nOpenIndex,
             data->nLowIndex,
@@ -862,13 +863,10 @@ namespace
         );
 
         int64_t total_volume = data->iTotalVolume;
-        int64_t volume = 0;
-        int64_t total_value = data->iTurnover;
-        int64_t turnover = 0;
         double RATIO = 10000.0;
 
         md_data_t md;
-        strcpy(md.InstrumentID, instr.c_str());
+        ploutus::utils::copy_cstr(md.InstrumentID, instr);
         md.SnapShot.LastPrice = data->nLastIndex / RATIO;
         md.SnapShot.TotalVolume = total_volume;
         md.SnapShot.TotalTurnover = data->iTurnover;
@@ -886,12 +884,12 @@ namespace
         md.UpdateMillisec = time % 1000;
         OnRtnDepthMarketData(&md);
         PLOUTUS_LOGD(
-                "inst: {},\n"
-                "price: {},\n"
-                "volume: {},\n"
-                "day: {},\n"
-                "time: {},\n"
-                "mili: {}\n",
+                "[sipui] inst={},\n"
+                "price={},\n"
+                "volume={},\n"
+                "day={},\n"
+                "time={},\n"
+                "mili={}\n",
                 md.InstrumentID,
                 md.SnapShot.LastPrice,
                 md.SnapShot.TotalVolume,
@@ -908,7 +906,7 @@ namespace
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
         PLOUTUS_LOGD(
-            "L2 data, time{}\n"
+            "[sipui] L2 data, time{}\n"
             ",instr {}\n"
             ",seq{}\n"
             ",filler{}\n"
@@ -919,10 +917,10 @@ namespace
             ",high{}\n"
             ",low{}\n"
             ",match{}\n"
-            ",ask price: {}\n" 
-            ",ask vol: {}\n" 
-            ",bid price: {}\n" 
-            ",bid vol: {}\n" 
+            ",ask price={}\n" 
+            ",ask vol={}\n" 
+            ",bid price={}\n" 
+            ",bid vol={}\n" 
             ",tradenum{}\n"
             ",volume{}\n"
             ",money{}\n"
@@ -955,7 +953,7 @@ namespace
         double RATIO = 10000.0;
         md_data_t md;
         md.DataType = MDS_L2_SNAPSHOT;
-        strcpy(md.InstrumentID, instr.c_str());
+        ploutus::utils::copy_cstr(md.InstrumentID, instr);
         md.SnapShot.LastPrice = data->uMatch / RATIO;
         md.SnapShot.TotalVolume = total_volume;
         md.SnapShot.TotalTurnover = total_value;
@@ -996,19 +994,19 @@ namespace
         md.UpdateMillisec = time % 1000;
         OnRtnDepthMarketData(&md);
         PLOUTUS_LOGD(
-                "inst: {},\n"
-                "price: {},\n"
-                "total_volume: {},\n"
-                "total_turnover: {},\n"
-                "volume: {},\n"
-                "turnover: {},\n"
-                "ask price: {},\n" 
-                "ask vol: {},\n" 
-                "bid price: {},\n" 
-                "bid vol: {},\n"
-                "day: {},\n"
-                "time: {},\n"
-                "mili: {}\n",
+                "[sipui] inst={},\n"
+                "price={},\n"
+                "total_volume={},\n"
+                "total_turnover={},\n"
+                "volume={},\n"
+                "turnover={},\n"
+                "ask price={},\n" 
+                "ask vol={},\n" 
+                "bid price={},\n" 
+                "bid vol={},\n"
+                "day={},\n"
+                "time={},\n"
+                "mili={}\n",
                 md.InstrumentID,
                 md.SnapShot.LastPrice,
                 md.SnapShot.TotalVolume,
@@ -1032,7 +1030,7 @@ namespace
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
         PLOUTUS_LOGD(
-            "L2 data, time{}\n"
+            "[sipui] L2 data, time{}\n"
             ",instr {}\n"
             ",seq{}\n"
             ",filler{}\n"
@@ -1043,10 +1041,10 @@ namespace
             ",high{}\n"
             ",low{}\n"
             ",match{}\n"
-            ",ask price: {}\n" 
-            ",ask vol: {}\n" 
-            ",bid price: {}\n" 
-            ",bid vol: {}\n" 
+            ",ask price={}\n" 
+            ",ask vol={}\n" 
+            ",bid price={}\n" 
+            ",bid vol={}\n" 
             ",tradenum{}\n"
             ",volume{}\n"
             ",money{}\n"
@@ -1080,7 +1078,7 @@ namespace
 
         md_data_t md;
         md.DataType = MDS_L2_SNAPSHOT;
-        strcpy(md.InstrumentID, instr.c_str());
+        ploutus::utils::copy_cstr(md.InstrumentID, instr);
         md.SnapShot.LastPrice = data->uMatch / RATIO;
         md.SnapShot.TotalVolume = total_volume;
         md.SnapShot.TotalTurnover = total_value;
@@ -1122,19 +1120,19 @@ namespace
         md.UpdateMillisec = time % 1000;
         OnRtnDepthMarketData(&md);
         PLOUTUS_LOGD(
-                "inst: {},\n"
-                "price: {},\n"
-                "total_volume: {},\n"
-                "total_turnover: {},\n"
-                "volume: {},\n"
-                "turnover: {},\n"
-                "ask price: {},\n" 
-                "ask vol: {},\n" 
-                "bid price: {},\n" 
-                "bid vol: {},\n"
-                "day: {},\n"
-                "time: {},\n"
-                "mili: {}\n",
+                "[sipui] inst={},\n"
+                "price={},\n"
+                "total_volume={},\n"
+                "total_turnover={},\n"
+                "volume={},\n"
+                "turnover={},\n"
+                "ask price={},\n" 
+                "ask vol={},\n" 
+                "bid price={},\n" 
+                "bid vol={},\n"
+                "day={},\n"
+                "time={},\n"
+                "mili={}\n",
                 md.InstrumentID,
                 md.SnapShot.LastPrice,
                 md.SnapShot.TotalVolume,
@@ -1154,13 +1152,12 @@ namespace
     int32 _spi_i::ProcessL2BestOrderMarketData(const T_SIPTAGMSG* ptag)
     {
         char* pDataContent = (char*)ptag->MsgData;
-        PSZ_StockStepOrder data = reinterpret_cast<PSZ_StockStepOrder>(pDataContent);
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
 
         int iCount = (reinterpret_cast<POrderQueueHead>(pDataContent))->nItem;
         std::string sMarket = (ptag->MsgType == 1002) ? "SH" : "SZ";
-        PLOUTUS_LOGD("{} WD", sMarket);
+        PLOUTUS_LOGD("[sipui] {} WD", sMarket);
 
         for (int i = 0; i < iCount; i++)
         {
@@ -1172,7 +1169,7 @@ namespace
             {
                 sum += data->nABVolume[k];
             }
-            PLOUTUS_LOGD("<{}>time:{} {}, p:{},orders:{},ABItem:{}",
+            PLOUTUS_LOGD("[sipui] <{}>time={} {}, p={} orders={} ABItem={}",
                 i, data->nTime, (data->nSide == 66 ? "bid" : "sell"),
                 data->nPrice, data->nOrders, data->nABItems);
         }
@@ -1185,14 +1182,14 @@ namespace
         PSZ_StockStepOrder data = reinterpret_cast<PSZ_StockStepOrder>(pDataContent);
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
-        PLOUTUS_LOGD("sz zw, time {}\n ,side {}\n ,seq {}\n ,price {}\n ,count {}\n", data->i64TransactTime, data->cSide, data->i64ApplSeqNum, data->i64Price, data->i64OrderQty);
+        PLOUTUS_LOGD("[sipui] sz zw, time {}\n ,side {}\n ,seq {}\n ,price {}\n ,count {}\n", data->i64TransactTime, data->cSide, data->i64ApplSeqNum, data->i64Price, data->i64OrderQty);
 
         md_data_t md;
         md.DataType = MDS_L2_ORDER;
-        strcpy(md.InstrumentID, instr.c_str());
+        ploutus::utils::copy_cstr(md.InstrumentID, instr);
         
         char side = data->cSide;
-        strcpy(md.L2Order.Side, &side);
+        ploutus::utils::copy_cstr(md.L2Order.Side, side);
         md.L2Order.SeqNum = data->i64ApplSeqNum;
 
         double RATIO = 10000.0;
@@ -1211,7 +1208,7 @@ namespace
         ftdc_write_hms(md.UpdateTime, static_cast<int>(hour), static_cast<int>(min), static_cast<int>(sec));
         md.UpdateMillisec = time % 1000;
         OnRtnDepthMarketData(&md);
-        PLOUTUS_LOGD("inst: {},\n day: {},\n time: {},\n mili: {}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
+        PLOUTUS_LOGD("[sipui] inst={},\n day={},\n time={},\n mili={}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
 
         return 0;
     }
@@ -1223,7 +1220,7 @@ namespace
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
         PLOUTUS_LOGD(
-                "sz zc ,"
+                "[sipui] sz zc ,"
                 ",time{}\n"
                 ",seq{}\n"
                 ",price{}\n"
@@ -1248,10 +1245,10 @@ namespace
 
         md_data_t md;
         md.DataType = MDS_L2_TRADE;
-        strcpy(md.InstrumentID, instr.c_str());
+        ploutus::utils::copy_cstr(md.InstrumentID, instr);
         assert(instr.size() < sizeof(md.InstrumentID));
         char execType = data->cExecType;
-        strcpy(md.L2Trade.ExecType, &execType);
+        ploutus::utils::copy_cstr(md.L2Trade.ExecType, execType);
         double RATIO = 10000.0;
         md.L2Trade.TradePrice = data->i64LastPx / RATIO;
         md.L2Trade.TradeQty = data->i64LastQty;
@@ -1273,7 +1270,7 @@ namespace
         ftdc_write_hms(md.UpdateTime, static_cast<int>(hour), static_cast<int>(min), static_cast<int>(sec));
         md.UpdateMillisec = time % 1000;
         OnRtnDepthMarketData(&md);
-        PLOUTUS_LOGD("inst: {},\n day: {},\n time: {},\n mili: {}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
+        PLOUTUS_LOGD("[sipui] inst={},\n day={},\n time={},\n mili={}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
 
         return 0;
     }
@@ -1285,7 +1282,7 @@ namespace
         std::string sCode = std::string(ptag->Code);
         std::string instr = code_md2local(sCode);
         PLOUTUS_LOGD(
-                "sh zc ,"
+                "[sipui] sh zc ,"
                 ",time{}\n"
                 ",seq{}\n"
                 ",price{}\n"
@@ -1307,10 +1304,10 @@ namespace
 
         md_data_t md;
         md.DataType = MDS_L2_TRADE;
-        strcpy(md.InstrumentID, instr.c_str());
+        ploutus::utils::copy_cstr(md.InstrumentID, instr);
         assert(instr.size() < sizeof(md.InstrumentID));
         char execType = data->cTradeBSflag;
-        strcpy(md.L2Trade.ExecType, &execType);
+        ploutus::utils::copy_cstr(md.L2Trade.ExecType, execType);
         double RATIO = 10000.0;
         md.L2Trade.TradePrice = data->nTradePrice / RATIO;
         md.L2Trade.TradeQty = data->iTradeQty;
@@ -1331,7 +1328,7 @@ namespace
         ftdc_write_hms(md.UpdateTime, hour, min, sec);
         md.UpdateMillisec = time % 1000;
         OnRtnDepthMarketData(&md);
-        PLOUTUS_LOGD("inst: {},\n day: {},\n time: {},\n mili: {}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
+        PLOUTUS_LOGD("[sipui] inst={},\n day={},\n time={},\n mili={}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
 
         return 0;
     }
@@ -1346,13 +1343,13 @@ namespace
         else if (ptag->MsgType == 997)
         {
             //std::string sHeartBeat((char*)&ptag->MsgData,ptag->MsgDataSize);
-            //PLOUTUS_LOGD("[DoMsg] heart beat: {}.", sHeartBeat);
+            //PLOUTUS_LOGD("[sipui][do_msg] heart beat={}", sHeartBeat);
             return;
         }
 
         std::string sCode = std::string(ptag->Code);
         static int iOrderInc = 1;
-        PLOUTUS_LOGD("[DoMsg] [{}], id={}, instr={}, len={}, type={}", iOrderInc++, ptag->SeqNum, sCode, ptag->MsgDataSize, ptag->MsgType);
+        PLOUTUS_LOGD("[sipui][do_msg] [{}], id={} instr={} len={} type={}", iOrderInc++, ptag->SeqNum, sCode, ptag->MsgDataSize, ptag->MsgType);
         char* pDataContent = (char*)ptag->MsgData;
 
         switch (ptag->MsgType)
@@ -1425,8 +1422,8 @@ namespace
                 {
                     PSZ_StockStepTrade data = &pZSdata->data.trans;
                     PLOUTUS_LOGD(
-                        "sz zc from zs, server time:{}, time:{}, seq:{}, price:{}, count:{}, "
-                        "streamid:{}({}), securityid:{}({}), securityidsource:{}({})",
+                        "[sipui] sz zc from zs, server time={} time={} seq={} price={} count={}, "
+                        "streamid={}({}), securityid={}({}), securityidsource={}({})",
                         nLocalTime, data->i64TransactTime, data->i64ApplSeqNum,
                         data->i64LastPx, data->i64LastQty,
                         std::string(data->sMDStreamID, sizeof(data->sMDStreamID)),
@@ -1438,13 +1435,13 @@ namespace
                 else if (pZSdata->type == 2)//SZ ZW 2003
                 {
                     PSZ_StockStepOrder data = &pZSdata->data.order;
-                    PLOUTUS_LOGD("sz zw from zs, server time:{}, time:{}, seq:{}, price:{}, count:{}",
+                    PLOUTUS_LOGD("[sipui] sz zw from zs, server time={} time={} seq={} price={} count={}",
                         nLocalTime, data->i64TransactTime, data->i64ApplSeqNum,
                         data->i64Price, data->i64OrderQty);
                 }
                 else
                 {
-                    PLOUTUS_LOGW("unknown type = {} in 2009(sz zs)", pZSdata->type);
+                    PLOUTUS_LOGW("[sipui] unknown type={} in 2009(sz zs)", pZSdata->type);
                 }
                 break;
             }
@@ -1455,9 +1452,9 @@ namespace
                 PSH_ATPMarketData d = reinterpret_cast<PSH_ATPMarketData>(pDataContent);
          
                 PLOUTUS_LOGD(
-                    "sh ATP {} time:{}, local:{}, seq:{}, filler:{}, len:{}, status:{}, "
-                    "close:{}, trade_num:{}, volume:{}, turnover:{}, bid vol:{}, ask vol:{}, "
-                    "ask vol arr:{}, bid vol arr:{}",
+                    "[sipui] sh ATP {} time={} local={} seq={} filler={} len={} status={}, "
+                    "close={} trade_num={} volume={} turnover={}, bid vol={}, ask vol={}, "
+                    "ask vol arr={}, bid vol arr={}",
                     (ptag->MsgType == 1010 ? "L2" : "L1"), d->nTime, nLocalTime, ptag->SeqNum,
                     ptag->Filler, ptag->MsgDataSize, d->nStatus, d->uClosePx, d->uNumTrades,
                     d->iVolume, d->iTurnover, d->iTotalBidVol, d->iTotalAskVol,
@@ -1470,8 +1467,8 @@ namespace
             {
                 PSH_ATPStepTrade d = reinterpret_cast<PSH_ATPStepTrade>(pDataContent);
                 PLOUTUS_LOGD(
-                    "sh atp zc, time:{}, local:{}, seq:{}, filler:{}, len:{}, index:{}, "
-                    "channel:{}, [{}]price:{}, count:{}, money:{}, buyno:{}, sell no:{}",
+                    "[sipui] sh atp zc, time={} local={} seq={} filler={} len={} index={}, "
+                    "channel={}, [{}]price={} count={} money={} buyno={}, sell no={}",
                     d->nTradeTime, nLocalTime, ptag->SeqNum, ptag->Filler, ptag->MsgDataSize,
                     d->nTradeIndex, d->nTradeChannel, d->cTradeBSflag, d->nTradePrice,
                     d->iTradeQty, d->iTradeMoney, d->iTradeBuyNo, d->iTradeSellNo);
@@ -1482,7 +1479,7 @@ namespace
             {
                 int iCount = (reinterpret_cast<PSH_ATPOrderQueueHead>(pDataContent))->nItem;
                 std::string sMarket = "SH";
-                PLOUTUS_LOGD("{} ATP WD, local time:{}", sMarket, nLocalTime);
+                PLOUTUS_LOGD("[sipui] {} ATP WD, local time={}", sMarket, nLocalTime);
                 for (int i = 0; i < iCount; i++)
                 {
                     char* pData = pDataContent + sizeof(PSH_ATPOrderQueueHead) + i * sizeof(T_SH_ATPOrderQueueItem);
@@ -1492,7 +1489,7 @@ namespace
                     {
                         sum += data->nABVolume[k];
                     }
-                    PLOUTUS_LOGD("<{}>time:{} {}, p:{},orders:{},ABItem:{}",
+                    PLOUTUS_LOGD("[sipui] <{}>time={} {}, p={} orders={} ABItem={}",
                         i, data->nTime, (data->nSide == 66 ? "bid" : "sell"),
                         data->nPrice, data->nOrders, data->nABItems);
                 }
@@ -1508,8 +1505,8 @@ namespace
             {
                 PCFFEX_FutursMarketData data = reinterpret_cast<PCFFEX_FutursMarketData>(pDataContent);
                 PLOUTUS_LOGD(
-                    "CFE future, time:{}, status:{}, preclose:{}, open:{}, high:{}, low:{}, match:{}, "
-                    "volume:{}, turnover:{}, ask price:{}, ask vol:{}, bid price:{}, bid vol:{}",
+                    "[sipui] CFE future, time={} status={} preclose={} open={} high={} low={} match={}, "
+                    "volume={} turnover={}, ask price={}, ask vol={}, bid price={}, bid vol={}",
                     data->nTime, data->nStatus, data->uPreClose, data->uOpen, data->uHigh, data->uLow,
                     data->uMatch, data->iVolume, data->iTurnover,
                     arrToStr<T_U32>(data->uAskPrice, sizeof(data->uAskPrice) / sizeof(T_U32)),
@@ -1528,8 +1525,8 @@ namespace
             {
                 PCZCE_FutursMarketData data = reinterpret_cast<PCZCE_FutursMarketData>(pDataContent);
                 PLOUTUS_LOGD(
-                    "CFFEX future, time:{}, status:{}, preclose:{}, open:{}, high:{}, low:{}, match:{}, "
-                    "volume:{}, turnover:{}, ask price:{}, ask vol:{}, bid price:{}, bid vol:{}",
+                    "[sipui] CFFEX future, time={} status={} preclose={} open={} high={} low={} match={}, "
+                    "volume={} turnover={}, ask price={}, ask vol={}, bid price={}, bid vol={}",
                     data->nTime, data->nStatus, data->uPreClose, data->uOpen, data->uHigh, data->uLow,
                     data->uMatch, data->iVolume, data->iTurnover,
                     arrToStr<T_U32>(data->uAskPrice, sizeof(data->uAskPrice) / sizeof(T_U32)),
@@ -1548,8 +1545,8 @@ namespace
             {
                 PDCE_FutursMarketData data = reinterpret_cast<PDCE_FutursMarketData>(pDataContent);
                 PLOUTUS_LOGD(
-                    "DCE future, time:{}, status:{}, preclose:{}, open:{}, high:{}, low:{}, match:{}, "
-                    "volume:{}, turnover:{}, ask price:{}, ask vol:{}, bid price:{}, bid vol:{}",
+                    "[sipui] DCE future, time={} status={} preclose={} open={} high={} low={} match={}, "
+                    "volume={} turnover={}, ask price={}, ask vol={}, bid price={}, bid vol={}",
                     data->nTime, data->nStatus, data->uPreClose, data->uOpen, data->uHigh, data->uLow,
                     data->uMatch, data->iVolume, data->iTurnover,
                     arrToStr<T_U32>(data->uAskPrice, sizeof(data->uAskPrice) / sizeof(T_U32)),
@@ -1568,8 +1565,8 @@ namespace
             {
                 PSHFE_FutursMarketData data = reinterpret_cast<PSHFE_FutursMarketData>(pDataContent);
                 PLOUTUS_LOGD(
-                    "SHFE future, time:{}, status:{}, preclose:{}, open:{}, high:{}, low:{}, match:{}, "
-                    "volume:{}, turnover:{}, ask price:{}, ask vol:{}, bid price:{}, bid vol:{}",
+                    "[sipui] SHFE future, time={} status={} preclose={} open={} high={} low={} match={}, "
+                    "volume={} turnover={}, ask price={}, ask vol={}, bid price={}, bid vol={}",
                     data->nTime, data->nStatus, data->uPreClose, data->uOpen, data->uHigh, data->uLow,
                     data->uMatch, data->iVolume, data->iTurnover,
                     arrToStr<T_U32>(data->uAskPrice, sizeof(data->uAskPrice) / sizeof(T_U32)),
@@ -1583,9 +1580,9 @@ namespace
             {
                 PZZZS_IndexMarketData d = reinterpret_cast<PZZZS_IndexMarketData>(pDataContent);
                 PLOUTUS_LOGD(
-                    "zzzs zk, type:{}, time:{}, code:{}, indereferred:{}, mk code:{}, last:{}, open:{}, "
-                    "max:{}, min:{}, close:{}, last close:{}, rise:{} ({}%), volume:{}, amount:{}, "
-                    "rate:{}, money type:{}, serial:{}, close2:{}, close3:{}",
+                    "[sipui] zzzs zk, type={} time={} code={} indereferred={}, mk code={} last={} open={}, "
+                    "max={} min={} close={}, last close={} rise={} ({}%), volume={} amount={}, "
+                    "rate={}, money type={} serial={} close2={} close3={}",
                     d->nRecordType, d->nTime, d->szIndexCode, d->szIndexReferred, d->nMarketCode,
                     d->iRealtimeIndex, d->iOpenValueOfToday, d->iMaximumOfDay, d->iMinimumOfDay,
                     d->iCloseValueOfToday, d->iCloseValueOfYesterday, d->iRiseAndFall,
@@ -1599,7 +1596,7 @@ namespace
             {
                 PZZZS_EtfIopv d = reinterpret_cast<PZZZS_EtfIopv>(pDataContent);
                 PLOUTUS_LOGD(
-                    "zzzs zj, type:{}, time:{}, standby:{}, code:{}, name:{}, market:{}, IOPV:{}",
+                    "[sipui] zzzs zj, type={} time={} standby={} code={} name={} market={} IOPV={}",
                     d->nRecordType, d->nTime, d->szStandby, d->szStockCode, d->szStockName,
                     d->nMarketCode, d->iIOPV);
                     break;
@@ -1609,9 +1606,9 @@ namespace
             {
                 PSHOP_BaseInfo d = reinterpret_cast<PSHOP_BaseInfo>(pDataContent);
                 PLOUTUS_LOGD(
-                    "shop jc, code:{} {}, symbol:{}, type:{}, optiontype:{}, callorput:{}, danwei:{}, "
-                    "exe price:{}, data start:{}, end:{}, exe:{}, deliver:{}, expire:{}, wei ping cang:{}, "
-                    "preclose:{}, settle price:{}, biaodi preclose:{}, sSecurityStatusFlag:{}",
+                    "[sipui] shop jc, code={} {}, symbol={} type={} optiontype={} callorput={} danwei={}, "
+                    "exe price={}, data start={} end={} exe={} deliver={} expire={}, wei ping cang={}, "
+                    "preclose={}, settle price={}, biaodi preclose={} sSecurityStatusFlag={}",
                     d->sSecurityID, d->sContractID, d->sContractSymbol, d->sUnderlyingType,
                     d->cOptionType, d->cCallOrPut, d->uContractMultiplierUnit, d->uExercisePrice,
                     d->sStartDate, d->sEndDate, d->sExerciseDate, d->sDeliveryDate, d->sExpireDate,
@@ -1625,8 +1622,8 @@ namespace
                 PSHOP_MarketData data = reinterpret_cast<PSHOP_MarketData>(pDataContent);
          
                 PLOUTUS_LOGD(
-                    "sh option, time:{}, preclose:{}, open:{}, high:{}, low:{}, now:{}, volume:{}, value:{}, "
-                    "bid size:{}, bid price:{}, offer size:{}, offer px:{}",
+                    "[sipui] sh option, time={} preclose={} open={} high={} low={} now={} volume={} value={}, "
+                    "bid size={}, bid price={}, offer size={}, offer px={}",
                     data->nDataTimestamp, data->iPreSettlPrice, data->iOpenPx, data->iHighPx,
                     data->iLowPx, data->iLastPx, data->iTotalVolumeTrade, data->iTotalValueTrade,
                     arrToStr<T_I64>(data->iBidSize, sizeof(data->iBidSize) / sizeof(T_I64)),
@@ -1640,9 +1637,9 @@ namespace
             {
                 t_securitydefine *d = reinterpret_cast<t_securitydefine*>(pDataContent);
                 PLOUTUS_LOGD(
-                    "hk JC, code:{}, market:{}, ISIN:{}, filler:{}, spread:{}, short:{}, currency:{}, "
-                    "ft:{}, jt:{}, uLotSize:{}, sFiller12:{}, preclose:{}, cVCMFlag~cFiller3:{}, "
-                    "uListingDate:{}, uDelistingDate:{}, uMaturityDate:{}",
+                    "[sipui] hk JC, code={} market={} ISIN={} filler={} spread={} short={} currency={}, "
+                    "ft={} jt={} uLotSize={} sFiller12={} preclose={}, cVCMFlag~cFiller3={}, "
+                    "uListingDate={} uDelistingDate={} uMaturityDate={}",
                     d->uSecurityCode,
                     std::string(d->sMarketCode, sizeof(d->sMarketCode)),
                     std::string(d->sISINCode, sizeof(d->sISINCode)),
@@ -1661,10 +1658,9 @@ namespace
             case 10002://hk L2
             {
                 POMDMSGEX_LEVEL2 d = reinterpret_cast<POMDMSGEX_LEVEL2>(pDataContent);
-                time_t rawtime = d->ltime / 1000000000;//½«ÄÉÃë×ª»¯ÎªÃë 10µÄ9´Î·½
                 PLOUTUS_LOGD(
-                    "hk level2, code:{}, preclose:{}, price:{}, volume:{}, turnover:{}, high:{}, low:{}, "
-                    "last:{}, vwap:{}, price b:{}, bid price:{}, offer size:{}, offer px:{}",
+                    "[sipui] hk level2, code={} preclose={} price={} volume={} turnover={} high={} low={}, "
+                    "last={} vwap={}, price b={}, bid price={}, offer size={}, offer px={}",
                     d->uSecurityCode, d->iPreClosePrice, d->iPrice, d->ulSharesTraded, d->lTurnover,
                     d->iHighPrice, d->iLowPrice, d->iLastPrice, d->iVWAP,
                     arrToStr<T_I32>(d->iPrice_b, sizeof(d->iPrice_b) / sizeof(T_I32)),
@@ -1677,7 +1673,7 @@ namespace
             case 10003://hk HL HK.JPY-HKD.HL todo
             {
                 OMDMSG_CURRENCERATE* d = reinterpret_cast<OMDMSG_CURRENCERATE*>(pDataContent);
-                PLOUTUS_LOGD("HK HL, 1 {} = {} HKD", d->sCurrencyCode, d->uCurrencyRate / float(10000));
+                PLOUTUS_LOGD("[sipui] HK HL, 1 {} = {} HKD", d->sCurrencyCode, d->uCurrencyRate / float(10000));
                 break;
             }
 
@@ -1685,8 +1681,8 @@ namespace
             {
                 POMDMSGEX_LEVEL1 d = reinterpret_cast<POMDMSGEX_LEVEL1>(pDataContent);
                 PLOUTUS_LOGD(
-                    "hk level1, time:{}, code:{}, preclose:{}, price:{}, volume:{}, turnover:{}, "
-                    "high:{}, low:{}, last:{}, vwap:{}, price b:{}, bid price:{}, offer size:{}, offer px:{}",
+                    "[sipui] hk level1, time={} code={} preclose={} price={} volume={} turnover={}, "
+                    "high={} low={} last={} vwap={}, price b={}, bid price={}, offer size={}, offer px={}",
                     d->ltime, d->uSecurityCode, d->iPreClosePrice, d->iPrice, d->ulSharesTraded,
                     d->lTurnover, d->iHighPrice, d->iLowPrice, d->iLastPrice, d->iVWAP,
                     arrToStr<T_I32>(d->iPrice_b, sizeof(d->iPrice_b) / sizeof(T_I32)),
@@ -1699,14 +1695,15 @@ namespace
             case 10005:
             {
                 OMDMSG_INDEXDATA* d = reinterpret_cast<OMDMSG_INDEXDATA*>(pDataContent);
-                PLOUTUS_LOGD("hk index, recv size:{}, struct size:{}, action day:{}",
+                PLOUTUS_LOGD("[sipui] hk index, recv size={}, struct size={}, action day={}",
                     ptag->MsgDataSize, sizeof(OMDMSG_INDEXDATA), d->nActionDay);
+                break;
             }
 
             case 10010://hk sp
             {
                 t_closeprice *d = reinterpret_cast<t_closeprice*>(pDataContent);
-                PLOUTUS_LOGD("HK SP, code:{}, price:{}, uNumberOfTrades:{}",
+                PLOUTUS_LOGD("[sipui] HK SP, code={} price={} uNumberOfTrades={}",
                     d->uSecurityCode, d->iPrice, d->uNumberOfTrades);
                 break;
             }
@@ -1715,8 +1712,8 @@ namespace
             {
                 POMDMSGEX_BROKERQUEUE d = reinterpret_cast<POMDMSGEX_BROKERQUEUE>(pDataContent);
                 PLOUTUS_LOGD(
-                    "hk JD, code:{}, ask time:{} {}, bid time:{} {}, ask broker:{}, ask price:{}, "
-                    "bid broker:{}, bid price:{}",
+                    "[sipui] hk JD, code={}, ask time={} {}, bid time={} {}, ask broker={}, ask price={}, "
+                    "bid broker={}, bid price={}",
                     d->uSecurityCode, d->nAskTime, d->nAskBrokers, d->nBidTime, d->nBidBrokers,
                     arrToStr<T_U16>(d->usAskBroker, sizeof(d->usAskBroker) / sizeof(T_U16)),
                     arrToStr<T_U8>(d->ucAskPriceLevel, sizeof(d->ucAskPriceLevel) / sizeof(T_U8)),
@@ -1740,8 +1737,8 @@ namespace
             {
                 PSHHK_StockMarketData d = reinterpret_cast<PSHHK_StockMarketData>(pDataContent);
                 PLOUTUS_LOGD(
-                    "sh hk L1, time:{}, pre close:{}, normianl:{}, high:{}, low:{}, last:{}, shares:{}, "
-                    "turnover:{}, status:{}, iPrice_b:{}, ulQuantity_b:{}, iPrice_s:{}, ulQuantity_s:{}",
+                    "[sipui] sh hk L1, time={}, pre close={} normianl={} high={} low={} last={} shares={}, "
+                    "turnover={} status={} iPrice_b={} ulQuantity_b={} iPrice_s={} ulQuantity_s={}",
                     d->nTime, d->iPrelosePrice, d->iNorminalPx, d->iHighPx, d->iLowPx, d->iLastPx,
                     d->ulSharesTraded, d->lTurnover, d->cTradingStatus,
                     arrToStr<T_I32>(d->iPrice_b, sizeof(d->iPrice_b) / sizeof(T_I32)),
@@ -1755,9 +1752,9 @@ namespace
             {
                 PSZHK_StockMarketData d = reinterpret_cast<PSZHK_StockMarketData>(pDataContent);
                 PLOUTUS_LOGD(
-                    "sz hk L1, time:{}, pre close:{}, normianl:{}, high:{}, low:{}, last:{}, shares:{}, "
-                    "turnover:{}, status:{}, iPrice_b:{}, ulQuantity_b:{}, iPrice_s:{}, ulQuantity_s:{}, "
-                    "h limit:{}, l limit:{}, complex start:{}, end:{}",
+                    "[sipui] sz hk L1, time={}, pre close={} normianl={} high={} low={} last={} shares={}, "
+                    "turnover={} status={} iPrice_b={} ulQuantity_b={} iPrice_s={} ulQuantity_s={}, "
+                    "h limit={}, l limit={}, complex start={} end={}",
                     d->nTime, d->iPrelosePrice, d->iNorminalPx, d->iHighPx, d->iLowPx, d->iLastPx,
                     d->ulSharesTraded, d->lTurnover,
                     arrToStr<char>(d->sTradingPhraseCode, sizeof(d->sTradingPhraseCode) / sizeof(char)),
@@ -1778,9 +1775,9 @@ namespace
             {
                 PINE_FutursMarketData d = reinterpret_cast<PINE_FutursMarketData>(pDataContent);
                 PLOUTUS_LOGD(
-                    "ine L1, time:{}, status:{}, preinterest:{}, preclose:{}, settleprice:{}, open:{}, "
-                    "high:{}, low:{}, match:{}, volume:{}, turnover:{}, openinterest:{}, close:{}, settle:{}, "
-                    "h limit:{}, low limit:{}, ask price:{}, ask vol:{}, bid price:{}, bid vol:{}",
+                    "[sipui] ine L1, time={} status={} preinterest={} preclose={} settleprice={} open={}, "
+                    "high={} low={} match={} volume={} turnover={} openinterest={} close={} settle={}, "
+                    "h limit={}, low limit={}, ask price={}, ask vol={}, bid price={}, bid vol={}",
                     d->nTime, d->nStatus, d->iPreOpenInterest, d->uPreClose, d->uSettlePrice, d->uOpen,
                     d->uHigh, d->uLow, d->uMatch, d->iVolume, d->iTurnover, d->iOpenInterest, d->uClose,
                     d->uSettlePrice, d->uHighLimited, d->uLowLimited,
@@ -1800,9 +1797,9 @@ namespace
             {
                 PNQ_StockMarketData d = reinterpret_cast<PNQ_StockMarketData>(pDataContent);
                 PLOUTUS_LOGD(
-                    "PT L1, time:{}, preclose:{}, open:{}, high:{}, low:{}, match:{}, bishu:{}, volume:{}, "
-                    "turnover:{}, h limit:{}, l limit:{}, sy1:{}, sy2:{}, sd2:{}, pos:{}, ask price:{}, "
-                    "ask vol:{}, bid price:{}, bid vol:{}",
+                    "[sipui] PT L1, time={} preclose={} open={} high={} low={} match={} bishu={} volume={}, "
+                    "turnover={}, h limit={}, l limit={} sy1={} sy2={} sd2={} pos={}, ask price={}, "
+                    "ask vol={}, bid price={}, bid vol={}",
                     d->nTime, d->uPreClose, d->uOpen, d->uHigh, d->uLow, d->uMatch, d->uNumTrades,
                     d->iVolume, d->iTurnover, d->uHighLimited, d->uLowLimited, d->nSyl1, d->nSyl2,
                     d->nSD2, d->iPosition,
@@ -1815,7 +1812,7 @@ namespace
 
             default:
             {
-                PLOUTUS_LOGW("unknown msg type in DoMsg, type={}", ptag->MsgType);
+                PLOUTUS_LOGW("[sipui] unknown msg type in DoMsg, type={}", ptag->MsgType);
                 break;
             }
         }//end switch
@@ -1828,15 +1825,15 @@ namespace
             TPKG_SIP_SST* p = (TPKG_SIP_SST*)pPkg;
             if (p->ErrCode == SIPE_DISCONNECT) // 连接断开
             {
-                PLOUTUS_LOGD("[OnNotify] {}, {} (finish, not reconnect)", GetErrDes(p->ErrCode), p->Des);
+                PLOUTUS_LOGD("[sipui][on_notify] {}, {} (finish, not reconnect)", GetErrDes(p->ErrCode), p->Des);
             }
             else if (p->ErrCode == SIPE_CONSVRFAIL)
             {
-                PLOUTUS_LOGD("[OnNotify] SIPE_CONSVRFAIL, Des:{} (finish, not reconnect)", p->Des);
+                PLOUTUS_LOGD("[sipui][on_notify] SIPE_CONSVRFAIL, Des={} (finish, not reconnect)", p->Des);
             }
             else
             {
-                PLOUTUS_LOGD("[OnNotify]{}, {}", GetErrDes(p->ErrCode), p->Des);
+                PLOUTUS_LOGD("[sipui][on_notify] {}, {}", GetErrDes(p->ErrCode), p->Des);
             }
         }
         else if (CPKG_SVRPUTMSG == pPkg->PkgCode) //数据
@@ -1855,11 +1852,11 @@ namespace
             TPKG_SIP_TAGERR* p = (TPKG_SIP_TAGERR*)pPkg;
             T_U16 i;
             for (i = 0; i < p->TagNum; i++)
-            PLOUTUS_LOGD("[OnNotify] Tag = {}, errcode = {}, errdes = {}\n", p->TagErr[i].TagCode, p->TagErr[i].Errcode, GetErrDes(p->TagErr[i].Errcode));
+            PLOUTUS_LOGD("[sipui][on_notify] Tag={} errcode={} errdes={}\n", p->TagErr[i].TagCode, p->TagErr[i].Errcode, GetErrDes(p->TagErr[i].Errcode));
         }
         else
         {
-            PLOUTUS_LOGD("[OnNotify] PkgCode = {}, PkgSize = {}\n", pPkg->PkgCode, pPkg->PkgSize);
+            PLOUTUS_LOGD("[sipui][on_notify] PkgCode={} PkgSize={}\n", pPkg->PkgCode, pPkg->PkgSize);
         }
     } // end OnNotifyMsg
 
@@ -1899,7 +1896,7 @@ namespace
                 handle_.reset(&handle);
                 if (!handle_.get()) 
                 {
-                    PLOUTUS_LOGW("[SIPUI MD]: ui open error");
+                    PLOUTUS_LOGW("[sipui][md] ui open error");
                 }
             }
             // check
@@ -1948,7 +1945,7 @@ namespace
                         for (auto str : suffix) 
                         {
                             std::string sCode = safecode(tag+str);
-                            PLOUTUS_LOGD("[SIPUI] subscribe code: {}", sCode);
+                            PLOUTUS_LOGD("[sipui] subscribe code={}", sCode);
                             memcpy(subTags[gtag_count++].sTag, sCode.c_str(), sCode.length());
                         }
                     }
@@ -1956,7 +1953,7 @@ namespace
                     {
                         assert(start == 1);
                         std::string sCode = safecode(tag+"ZK");
-                        PLOUTUS_LOGD("[SIPUI] subscribe code: {}", sCode);
+                        PLOUTUS_LOGD("[sipui] subscribe code={}", sCode);
                         memcpy(subTags[gtag_count++].sTag, sCode.c_str(), sCode.length());
                     }
                 }
@@ -1965,9 +1962,9 @@ namespace
                 for (int i = 0; i < nCount; ++i)
                 {
                     instr_field_t instr;
-                    strcpy(instr.InstrumentID, ppInstrumentID[i]);
-                    rsp_info_t rsp{result == SIPE_OK ? 0 : result};
-                    strcpy(rsp.ErrorMsg, GetErrDes(result));
+                    ploutus::utils::copy_cstr(instr.InstrumentID, ppInstrumentID[i]);
+                    rsp_info_t rsp{result == SIPE_OK ? 0 : result, {}};
+                    ploutus::utils::copy_cstr(rsp.ErrorMsg, GetErrDes(result));
                     spi_->enqueue_subscribe_rsp(instr);
                     spi_->OnRspSubMarketData(&instr, &rsp, 0, true);
                 }
@@ -2003,14 +2000,14 @@ namespace
                     }
 
                     std::string sCode = safecode(tag);
-                    PLOUTUS_LOGD("[SIPUI] unsubscribe code: {}", sCode);
+                    PLOUTUS_LOGD("[sipui] unsubscribe code={}", sCode);
                     memcpy(subTags[i].sTag, sCode.c_str(), sCode.length());
                 }
 
                 SIPRET result = UI_UnSubscribeTags(*handle_, subTags.data(), nCount);
                 if (result == SIPE_OK)
                 {
-                    PLOUTUS_LOGD("[SIPUI] unsubscribe succeeds.");
+                    PLOUTUS_LOGD("[sipui] unsubscribe succeeds");
                     for (int i = 0; i < nCount; ++i)
                     {
                         spi_->remove_subscribe_instr(ppInstrumentID[i]);
@@ -2029,20 +2026,20 @@ namespace
             int ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
             {
                 auto rt = UI_SetKeepAlive(*handle_,heartbeat_,30,1,3);
-                PLOUTUS_LOGI("[SIPUI MD] set keepalive heartbeat:{}, ret:{}, {}", heartbeat_, rt, GetErrDes(rt));
+                PLOUTUS_LOGI("[sipui][md] set keepalive heartbeat={} ret={}, {}", heartbeat_, rt, GetErrDes(rt));
                 rt = UI_Connect(*handle_, address_.c_str(), port_, pReqUserLoginField->UserID, pReqUserLoginField->Password, mode_, asyn_);
-                PLOUTUS_LOGI("[SIPUI MD] connect ret::{}, {}, asyn_:{}", rt, GetErrDes(rt), (asyn_?"true":"false"));
+                PLOUTUS_LOGI("[sipui][md] connect ret::{}, {}, asyn_={}", rt, GetErrDes(rt), (asyn_?"true":"false"));
                 if (rt != SIPE_OK) 
                 {
-                    PLOUTUS_LOGW("[SIPUI MD] ui login error! code:", GetErrDes(rt));
+                    PLOUTUS_LOGW("[sipui][md] ui login error! code:", GetErrDes(rt));
                 }
                 else 
                 {
-                    PLOUTUS_LOGI("[SIPUI MD] ui login succeeds.");
+                    PLOUTUS_LOGI("[sipui][md] ui login succeeds");
                 }
                 loginrsp_field_t login_rsp;
-                rsp_info_t rsp_info{rt == SIPE_OK ? 0 : rt};
-                strcpy(rsp_info.ErrorMsg, GetErrDes(rt));
+                rsp_info_t rsp_info{rt == SIPE_OK ? 0 : rt, {}};
+                ploutus::utils::copy_cstr(rsp_info.ErrorMsg, GetErrDes(rt));
                 spi_->OnRspUserLogin(&login_rsp, &rsp_info, 0, true);
 
                 return 0;

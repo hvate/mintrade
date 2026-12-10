@@ -2,6 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  */
+#include <ploutus/utils/cstr_copy.h>
 #include "td_exchange_t.h"
 #include "USTPFtdcTraderApi.h"
 #include "ploutus/log/logger_t.h"
@@ -41,7 +42,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
    private:
       virtual void OnRspQryInvestorPosition(CUstpFtdcRspInvestorPositionField* pInv, CUstpFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
       {
-          PLOUTUS_LOGD("OnRspQryInvestorPosition back {} {}",nRequestID, bIsLast);
+          PLOUTUS_LOGD("[ustp] OnRspQryInvestorPosition back {} {}",nRequestID, bIsLast);
           if(pInv)
           {
               int flag = 1;
@@ -74,9 +75,9 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               position_data.reset(new query_position_t);
               CUstpFtdcQryInvestorPositionField order = {};
               memset(&order, 0, sizeof(order)); 
-              strcpy(order.InstrumentID, query.contract().c_str());
-              strcpy(order.InvestorID, user_.c_str());
-              strcpy(order.BrokerID, broker_.c_str());
+              ploutus::utils::copy_field(order.InstrumentID, query.contract(), "InstrumentID");
+              ploutus::utils::copy_cstr(order.InvestorID, user_);
+              ploutus::utils::copy_cstr(order.BrokerID, broker_);
               api->ReqQryInvestorPosition(&order, 0);
               return "USTPPOSITION";
           }
@@ -95,19 +96,19 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                   << std::setfill('0')
                   << std::setw(sizeof(TUstpFtdcUserOrderLocalIDType) - 1)
                   << from.local_id();
-              strcpy(to.UserOrderLocalID, oss.str().c_str());
+              ploutus::utils::copy_cstr(to.UserOrderLocalID, oss.str());
           }
           to.ActionFlag = USTP_FTDC_AF_Delete;
-          strcpy(to.OrderSysID, from.exchange_id().c_str());
-          strcpy(to.ExchangeID, exchange_.c_str());
+          ploutus::utils::copy_field(to.OrderSysID, from.exchange_id(), "OrderSysID");
+          ploutus::utils::copy_cstr(to.ExchangeID, exchange_);
 
           if (investor_.empty())
           {
-              strcpy(to.InvestorID, to.UserID + strlen(to.BrokerID));
+              ploutus::utils::copy_cstr(to.InvestorID, to.UserID + strlen(to.BrokerID));
 	      }
 	      else
 	      {
-              strcpy(to.InvestorID, investor_.c_str());
+              ploutus::utils::copy_cstr(to.InvestorID, investor_);
 	      }
 
           {
@@ -116,12 +117,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                   << std::setfill('0')
                   << std::setw(sizeof(TUstpFtdcUserOrderLocalIDType) - 1)
                   << calendar_time_t::local_time().nano_since_epoch();
-              strcpy(to.UserOrderActionLocalID, oss.str().c_str());
+              ploutus::utils::copy_cstr(to.UserOrderActionLocalID, oss.str());
           }
 
           PLOUTUS_LOGD(
-                  "Send CUstpFtdcOrderActionField: ("
-                  "{} {} {} {} {} {} {} {} {} {} {}).",
+                  "[ustp] Send CUstpFtdcOrderActionField: ("
+                  "{} {} {} {} {} {} {} {} {} {} {})",
                   to.ExchangeID,
                   to.OrderSysID,
                   to.BrokerID,
@@ -137,14 +138,14 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
       virtual std::string do_proto2td_order(const place_order_t& from, CUstpFtdcInputOrderField& to) override final
       {
-          strcpy(to.InstrumentID, from.contract().c_str());
+          ploutus::utils::copy_field(to.InstrumentID, from.contract(), "InstrumentID");
           if (investor_.empty())
           {
-              strcpy(to.InvestorID, to.UserID + strlen(to.BrokerID));
+              ploutus::utils::copy_cstr(to.InvestorID, to.UserID + strlen(to.BrokerID));
           }
           else
           {
-              strcpy(to.InvestorID, investor_.c_str());
+              ploutus::utils::copy_cstr(to.InvestorID, investor_);
           }
 
           const double ZERO = 0.0;
@@ -166,8 +167,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               << std::setfill('0')
               << std::setw(sizeof(TUstpFtdcUserOrderLocalIDType) - 1)
               << calendar_time_t::local_time().nano_since_epoch();
-          strcpy(to.UserOrderLocalID, oss.str().c_str());
-          strcpy(to.ExchangeID, exchange_.c_str());
+          ploutus::utils::copy_cstr(to.UserOrderLocalID, oss.str());
+          ploutus::utils::copy_cstr(to.ExchangeID, exchange_);
           return oss.str();
       }
 
@@ -225,8 +226,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
       virtual bool do_td2proto_result(const CUstpFtdcInputOrderField& order, const CUstpFtdcRspInfoField& resp, order_result_t& result) override final
       {
-          PLOUTUS_LOGD("Receive place_order response: CUstpFtdcInputOrderField({} {} {} {} {} "
-            "{} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}) & CUstpFtdcRspInfoField({} {}).",
+          PLOUTUS_LOGD("[ustp] Receive place_order response: CUstpFtdcInputOrderField({} {} {} {} {} "
+            "{} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}) & CUstpFtdcRspInfoField({} {})",
             order.BrokerID, order.ExchangeID, order.OrderSysID, order.InvestorID, order.UserID, order.InstrumentID,
             order.UserOrderLocalID, order.OrderPriceType, order.Direction, order.OffsetFlag, order.HedgeFlag, order.LimitPrice,
             order.Volume, order.TimeCondition, order.GTDDate, order.VolumeCondition, order.MinVolume, order.StopPrice, order.ForceCloseReason,
@@ -238,10 +239,10 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       virtual bool do_td2proto_result(const CUstpFtdcTradeField& trade, order_result_t& result) override final
       {
           PLOUTUS_LOGD(
-                  "Receive trade_result response: "
+                  "[ustp] Receive trade_result response: "
                   "CUstpFtdcTradeField("
                   "{} {} {} {} {} {} {} {} {} {} {} "
-                  "{} {} {} {} {} {} {} {} {} {}).",
+                  "{} {} {} {} {} {} {} {} {} {})",
                   trade.BrokerID,
                   trade.ExchangeID,
                   trade.TradingDay,
@@ -287,12 +288,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       virtual bool do_td2proto_result(const CUstpFtdcOrderField& order, order_result_t& result) override final
       {
           PLOUTUS_LOGD(
-                  "Receive order_status response:"
+                  "[ustp] Receive order_status response:"
                   "CUstpFtdcOrderField("
                   "{} {} {} {} {} {} {} {} {} {} "
                   "{} {} {} {} {} {} {} {} {} {} "
                   "{} {} {} {} {} {} {} {} {} {} "
-                  "{} {} {} {} {} {}).",
+                  "{} {} {} {} {} {})",
                   order.BrokerID,
                   order.ExchangeID,
                   order.OrderSysID,

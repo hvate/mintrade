@@ -3,6 +3,7 @@
  * All rights reserved.
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "md_exchange_t.h"
 #include "mds_ini.h"
 
@@ -11,8 +12,8 @@
 
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 
-#include <jsoncpp/json/json.h>
-#include <jsoncpp/json/reader.h>
+#include <json/json.h>
+#include <json/reader.h>
 
 #include <boost/filesystem.hpp>
 #include "ini_file.hpp"
@@ -346,14 +347,14 @@ namespace
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_volume_.find(instr) != instr2total_volume_.end())
                 {
-                    PLOUTUS_LOGD("found {}, total_volume {}", instr, total_volume);
+                    PLOUTUS_LOGD("[oes] found {}, total_volume {}", instr, total_volume);
                     if (instr2total_volume_[instr] == 0)
                     {
                         instr2total_volume_[instr] = total_volume;
                         return false;
                     }
 
-                    PLOUTUS_LOGD("found twice {}", instr);
+                    PLOUTUS_LOGD("[oes] found twice {}", instr);
                     volume = total_volume - instr2total_volume_[instr];
                     instr2total_volume_[instr] = total_volume;
                     return true;
@@ -366,14 +367,14 @@ namespace
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_value_.find(instr) != instr2total_value_.end())
                 {
-                    PLOUTUS_LOGD("found {}, total_value {}", instr, total_value);
+                    PLOUTUS_LOGD("[oes] found {}, total_value {}", instr, total_value);
                     if (instr2total_value_[instr] == 0)
                     {
                         instr2total_value_[instr] = total_value;
                         return false;
                     }
 
-                    PLOUTUS_LOGD("found twice {}", instr);
+                    PLOUTUS_LOGD("[oes] found twice {}", instr);
                     value = total_value - instr2total_value_[instr];
                     instr2total_value_[instr] = total_value;
                     return true;
@@ -463,12 +464,12 @@ namespace
 
                         if (ret < 0)
                         {
-                            PLOUTUS_LOGW("unexpected error code {}", ret);
+                            PLOUTUS_LOGW("[oes] unexpected error code {}", ret);
                         }
                     }
                     catch (...)
                     {
-                        PLOUTUS_LOGW("unexpected exception!");
+                        PLOUTUS_LOGW("[oes] unexpected exception!");
                     }
                 }
             }
@@ -506,7 +507,7 @@ namespace
                 double RATIO = 10000.0;
                 mds_data_t md;
                 md.DataType = MDS_L1_SNAPSHOT;
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
                 md.SnapShot.LastPrice = root["body"]["TradePx"].asInt64() / RATIO;
                 md.SnapShot.PrevClosePx = root["body"]["PrevClosePx"].asInt64() / RATIO;
@@ -540,15 +541,15 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "price: {},\n"
-                        "total_volume: {},\n"
-                        "total_turnover: {},\n"
-                        "volume: {},\n"
-                        "turnover: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oes] inst={},\n"
+                        "price={},\n"
+                        "total_volume={},\n"
+                        "total_turnover={},\n"
+                        "volume={},\n"
+                        "turnover={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.SnapShot.LastPrice,
                         md.SnapShot.TotalVolume,
@@ -569,7 +570,7 @@ namespace
                 int64_t total_volume = root["body"]["TotalVolumeTraded"].asInt64();
                 double RATIO = 10000.0;
                 mds_data_t md;
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
                 md.SnapShot.LastPrice = root["body"]["LastIdx"].asInt64() / RATIO;
                 md.SnapShot.TotalVolume = total_volume;
@@ -590,12 +591,12 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "price: {},\n"
-                        "volume: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oes] inst={},\n"
+                        "price={},\n"
+                        "volume={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.SnapShot.LastPrice,
                         md.SnapShot.TotalVolume,
@@ -616,7 +617,7 @@ namespace
                 double RATIO = 10000.0;
                 mds_data_t md;
                 md.DataType = MDS_L2_SNAPSHOT;
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
                 md.SnapShot.LastPrice = root["body"]["TradePx"].asInt64() / RATIO;
                 md.SnapShot.PrevClosePx = root["body"]["PrevClosePx"].asInt64() / RATIO;
@@ -657,15 +658,15 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "price: {},\n"
-                        "total_volume: {},\n"
-                        "total_turnover: {},\n"
-                        "volume: {},\n"
-                        "turnover: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oes] inst={},\n"
+                        "price={},\n"
+                        "total_volume={},\n"
+                        "total_turnover={},\n"
+                        "volume={},\n"
+                        "turnover={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.SnapShot.LastPrice,
                         md.SnapShot.TotalVolume,
@@ -685,7 +686,7 @@ namespace
                 double RATIO = 10000.0;
                 mds_data_t md;
                 md.DataType = MDS_L2_BEST_ORDER;
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
                 md.L2BestOrder.BestBidPrice = root["body"]["BestBidPrice"].asInt64() / RATIO;
                 md.L2BestOrder.BestOfferPrice = root["body"]["BestOfferPrice"].asInt64() / RATIO;
@@ -712,10 +713,10 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oes] inst={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.TradingDay,
                         md.UpdateTime,
@@ -729,15 +730,15 @@ namespace
                 instr += root["exchId"].asInt() == 1 ? ".SH" : ".SZ";
                 mds_data_t md;
                 md.DataType = MDS_L2_ORDER;
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
                 
                 std::string side = root["Side"].asString();
-                strcpy(md.L2Order.Side, side.c_str());
+                ploutus::utils::copy_cstr(md.L2Order.Side, side);
                 assert(side.size() < sizeof(md.L2Order.Side));
                 
                 std::string orderType = root["OrderType"].asString();
-                strcpy(md.L2Order.OrderType, orderType.c_str());
+                ploutus::utils::copy_cstr(md.L2Order.OrderType, orderType);
                 assert(orderType.size() < sizeof(md.L2Order.OrderType));
                 md.L2Order.SeqNum = root["ApplSeqNum"].asInt64();
 
@@ -758,10 +759,10 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oes] inst={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.TradingDay,
                         md.UpdateTime,
@@ -775,11 +776,11 @@ namespace
                 instr += root["exchId"].asInt() == 1 ? ".SH" : ".SZ";
                 mds_data_t md;
                 md.DataType = MDS_L2_TRADE;
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
                 
                 std::string execType = root["ExecType"].asString();
-                strcpy(md.L2Trade.ExecType, execType.c_str());
+                ploutus::utils::copy_cstr(md.L2Trade.ExecType, execType);
                 assert(execType.size() < sizeof(md.L2Trade.ExecType));
                 
                 double RATIO = 10000.0;
@@ -804,10 +805,10 @@ namespace
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
                 PLOUTUS_LOGD(
-                        "inst: {},\n"
-                        "day: {},\n"
-                        "time: {},\n"
-                        "mili: {}\n",
+                        "[oes] inst={},\n"
+                        "day={},\n"
+                        "time={},\n"
+                        "mili={}\n",
                         md.InstrumentID,
                         md.TradingDay,
                         md.UpdateTime,
@@ -820,7 +821,7 @@ namespace
                     SMsgHeadT* pMsgHead,
                     void* pMsgBody)
             {
-                PLOUTUS_LOGD("market_data_callback msgId {:d}", pMsgHead->msgId);
+                PLOUTUS_LOGD("[oes] market_data_callback msgId {:d}", pMsgHead->msgId);
                 if (pMsgHead->msgId < 10)
                 {
                     //ignore non-market-data
@@ -838,20 +839,20 @@ namespace
                             pSessionInfo->channel.remoteAddr);
                     if (!pStrMsg)
                     {
-                        PLOUTUS_LOGE("receive market_data_t fail"
-                                "msgFlag: {}, msgType: {}, msgSize: {}",
+                        PLOUTUS_LOGE("[oes] receive market_data_t fail"
+                                "msgFlag={} msgType={} msgSize={}",
                                 pMsgHead->msgFlag, pMsgHead->msgId, pMsgHead->msgSize);
                         return EBADMSG;
                     }
 
                     std::string jsonStr(pStrMsg);
-                    PLOUTUS_LOGD("stock msg: {}", jsonStr);
+                    PLOUTUS_LOGD("[oes] stock msg={}", jsonStr);
                     Json::Value root;
                     Json::Reader reader;
                     auto result = reader.parse(jsonStr.c_str(), root);
                     if (!result)
                     {
-                        PLOUTUS_LOGE("cannot parse the received data");
+                        PLOUTUS_LOGE("[oes] cannot parse the received data");
                         //logger_t::print("", logger_t::level_t::NONE);
                     }
                     else
@@ -892,7 +893,7 @@ namespace
                 
                 if (pMsgHead->msgSize > 0) {
                     pStrMsg[pMsgHead->msgSize - 1] = '\0';
-                    PLOUTUS_LOGD( "" \
+                    PLOUTUS_LOGD( "[oes] " \
                             "\"msgType\":{}, " \
                             "\"mktData\":{}" \
                             "\n",
@@ -981,8 +982,8 @@ namespace
                     *list += &ppInstrumentID[i][start];
                 }
 
-                PLOUTUS_LOGD("stock_string: {}", stock_string);
-                PLOUTUS_LOGD("index_string: {}", index_string);
+                PLOUTUS_LOGD("[oes] stock_string={}", stock_string);
+                PLOUTUS_LOGD("[oes] index_string={}", index_string);
                 bool result = true;
                 if (!stock_string.empty())
                 {
@@ -1001,7 +1002,7 @@ namespace
                                 | MDS_SUB_DATA_TYPE_L2_ORDER
                                 | MDS_SUB_DATA_TYPE_L2_TRADE)
                                   : true;
-                                    PLOUTUS_LOGD("subscribe stock by string result: {}", result);
+                                    PLOUTUS_LOGD("[oes] subscribe stock by string result={}", result);
                 }
 
                 if (!index_string.empty())
@@ -1017,15 +1018,15 @@ namespace
                                 MDS_SUB_MODE_APPEND,
                                 MDS_SUB_DATA_TYPE_L1_SNAPSHOT)
                                   : result;
-                                    PLOUTUS_LOGD("subscribe index by string result: {}", result);
+                                    PLOUTUS_LOGD("[oes] subscribe index by string result={}", result);
                 }
 
                 for (int i = 0; i < nCount; ++i)
                 {
                     instr_field_t instr;
-                    strcpy(instr.InstrumentID, ppInstrumentID[i]);
-                    rsp_info_t rsp{result ? 0 : SPK_GET_ERRNO()};
-                    strcpy(rsp.ErrorMsg, "Subscribe Failure.");
+                    ploutus::utils::copy_cstr(instr.InstrumentID, ppInstrumentID[i]);
+                    rsp_info_t rsp{result ? 0 : SPK_GET_ERRNO(), {}};
+                    ploutus::utils::copy_cstr(rsp.ErrorMsg, "Subscribe Failure.");
                     spi_->enqueue_subscribe_rsp(instr, rsp);
                 }
                 return 0;
@@ -1115,8 +1116,8 @@ namespace
                 std::this_thread::sleep_for(5s);
 
                 loginrsp_field_t login_rsp;
-                rsp_info_t rsp_info{result ? 0 : SPK_GET_ERRNO()};
-                strcpy(rsp_info.ErrorMsg, "MDS Init Error.");
+                rsp_info_t rsp_info{result ? 0 : SPK_GET_ERRNO(), {}};
+                ploutus::utils::copy_cstr(rsp_info.ErrorMsg, "MDS Init Error.");
                 spi_->OnRspUserLogin(&login_rsp, &rsp_info, 0, true);
                 if (MdsApi_IsValidTcpChannel(&cli_.tcpChannel))
                 {

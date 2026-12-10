@@ -3,6 +3,7 @@
  * All rights reserved.
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "EesTraderApi.h"
 #include "td_exchange_t.h"
 #include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
@@ -77,8 +78,8 @@ namespace
             td_api_t(const std::string& exchange, const std::string& broker, const std::string& appid, const std::string& authcode)
               : phost_(CreateEESTraderApi())
             {
-                strcpy(appid_, appid.c_str());
-                strcpy(authcode_, authcode.c_str());
+                ploutus::utils::copy_cstr(appid_, appid);
+                ploutus::utils::copy_cstr(authcode_, authcode);
                 getIpAndPortFromAddr(broker.c_str(), qIp_, &qPort_);
 
                 if (exchange == "sh")
@@ -107,7 +108,7 @@ namespace
                 }
                 else
                 {
-                    PLOUTUS_LOGE("UNKOWN Exchange: {}", exchange);
+                    PLOUTUS_LOGE("[rem] UNKOWN Exchange={}", exchange);
                     market_ = EES_ExchangeID_done_away;
                 }
             }
@@ -128,14 +129,14 @@ namespace
 
             int ReqOrderInsert(order_ex_t* pInsertOrderData, int)
             {
-                PLOUTUS_LOGD("[REM] ReqOrderInsert");
+                PLOUTUS_LOGD("[rem] ReqOrderInsert");
                 pInsertOrderData->m_Exchange = market_;
                 return phost_->EnterOrder(pInsertOrderData);
             }
 
             int ReqOrderAction(EES_CancelOrder* pCancelOrderData, int)
             {
-                PLOUTUS_LOGD("[REM] ReqOrderAction {} {}", pCancelOrderData->m_MarketOrderToken, pCancelOrderData->m_Account);
+                PLOUTUS_LOGD("[rem] ReqOrderAction {} {}", pCancelOrderData->m_MarketOrderToken, pCancelOrderData->m_Account);
                 return phost_->CancelOrder(pCancelOrderData);
             }
 
@@ -147,7 +148,7 @@ namespace
             void Init();
             void RegisterFront(char* pszFrontAddress)
             {
-                PLOUTUS_LOGI("[REM] RegisterFront {}", pszFrontAddress);
+                PLOUTUS_LOGI("[rem] RegisterFront {}", pszFrontAddress);
                 getIpAndPortFromAddr(pszFrontAddress, ip_, &port_);
                
             }
@@ -161,7 +162,7 @@ namespace
             {
                 EES_ClientToken token;
                 phost_->GetMaxToken(&token);
-                PLOUTUS_LOGD("[REM] maxtoken {}", token);
+                PLOUTUS_LOGD("[rem] maxtoken {}", token);
                 return token;
             }
 
@@ -261,14 +262,14 @@ namespace
             {
                 if(pAccept->m_UserID != login_id)
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderAccept here is not this id {} {}",pAccept->m_UserID, login_id);
+                    PLOUTUS_LOGD("[rem] OnOrderAccept here is not this id {} {}",pAccept->m_UserID, login_id);
                     return;
                 }
 
                 std::unique_lock<std::mutex> lock(mutex_);
                 token_id.insert(std::unordered_map<EES_MarketToken,int>::value_type(pAccept->m_MarketOrderToken,login_id));
-                PLOUTUS_LOGD("[REM] OnOrderAccept clientToken: {} marketToken: {} acceptTime: {} userid: {} "
-                    "account: {} exchange: {} symbol: {} secType: {} side: {} price: {} qty: {} sessionId: {} ",
+                PLOUTUS_LOGD("[rem] OnOrderAccept clientToken={} marketToken={} acceptTime={} userid={} "
+                    "account={} exchange={} symbol={} secType={} side={} price={} qty={} sessionId={}",
                     pAccept->m_ClientOrderToken, pAccept->m_MarketOrderToken, pAccept->m_AcceptTime, pAccept->m_UserID,
                     pAccept->m_Account, int(pAccept->m_Exchange), pAccept->m_Symbol, int(pAccept->m_SecType),
                     int(pAccept->m_Side), pAccept->m_Price, pAccept->m_Qty, int(pAccept->m_MarketSessionId));
@@ -280,11 +281,11 @@ namespace
             {
                 if(pReject->m_Userid != login_id)
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderReject here is not this id {} {}",pReject->m_Userid, login_id);
+                    PLOUTUS_LOGD("[rem] OnOrderReject here is not this id {} {}",pReject->m_Userid, login_id);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderReject userid:{} timestamp: {} clientToken: {} rejectedMan: {} "
-                    "reasonCode: {} grammerResult: {} riskResult: {} grammerResultText: {} riskResultText: {}",
+                PLOUTUS_LOGD("[rem] OnOrderReject userid={} timestamp={} clientToken={} rejectedMan={} "
+                    "reasonCode={} grammerResult={} riskResult={} grammerResultText={} riskResultText={}",
                     pReject->m_Userid, pReject->m_Timestamp, pReject->m_ClientOrderToken, int(pReject->m_RejectedMan),
                     int(pReject->m_ReasonCode), pReject->m_GrammerResult, pReject->m_RiskResult, pReject->m_GrammerText, pReject->m_RiskText);
 
@@ -301,10 +302,10 @@ namespace
                 auto f = token_id.find(pAccept->m_MarketOrderToken);
                 if(f == token_id.end())
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderMarketAccept here is not this id {} {}", pAccept->m_MarketOrderToken, pAccept->m_MarketOrderId);
+                    PLOUTUS_LOGD("[rem] OnOrderMarketAccept here is not this id {} {}", pAccept->m_MarketOrderToken, pAccept->m_MarketOrderId);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderMarketAccept accout: {} marketToken: {} orderId: {} marketTime: {} ",
+                PLOUTUS_LOGD("[rem] OnOrderMarketAccept accout={} marketToken={} orderId={} marketTime={}",
                     pAccept->m_Account, pAccept->m_MarketOrderToken, pAccept->m_MarketOrderId, pAccept->m_MarketTime);
 
                 order_ex_t order;
@@ -321,11 +322,11 @@ namespace
                 auto f = token_id.find(pReject->m_MarketOrderToken);
                 if(f == token_id.end())
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderMarketReject here is not this id {} {}", pReject->m_MarketOrderToken,pReject->m_ReasonText);
+                    PLOUTUS_LOGD("[rem] OnOrderMarketReject here is not this id {} {}", pReject->m_MarketOrderToken,pReject->m_ReasonText);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderMarketReject account: {} " 
-                    "marketToken:{} marketTime: {} clientToken: {} reason: {}",
+                PLOUTUS_LOGD("[rem] OnOrderMarketReject account={} " 
+                    "marketToken={} marketTime={} clientToken={} reason={}",
                     pReject->m_Account, pReject->m_MarketOrderToken, pReject->m_MarketTimestamp,
                     market2client_[pReject->m_MarketOrderToken], pReject->m_ReasonText);
                                   
@@ -340,11 +341,11 @@ namespace
             {
                 if(pExec->m_Userid != login_id)
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderExecution here is not this id {} {}",pExec->m_Userid, login_id);
+                    PLOUTUS_LOGD("[rem] OnOrderExecution here is not this id {} {}",pExec->m_Userid, login_id);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderExecution userid: {} timestamp: {} "
-                    "clientToken: {} marketToken: {} price: {} qty: {} executionId: {} marketExecId: {} ",
+                PLOUTUS_LOGD("[rem] OnOrderExecution userid={} timestamp={} "
+                    "clientToken={} marketToken={} price={} qty={} executionId={} marketExecId={}",
                     pExec->m_Userid, pExec->m_Timestamp, pExec->m_ClientOrderToken, pExec->m_MarketOrderToken,
                     pExec->m_Price, pExec->m_Quantity, pExec->m_ExecutionID, pExec->m_MarketExecID);
 
@@ -358,11 +359,11 @@ namespace
             {
                 if(pCxled->m_Userid != login_id)
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderCxled here is not this id {} {}",pCxled->m_Userid, login_id);
+                    PLOUTUS_LOGD("[rem] OnOrderCxled here is not this id {} {}",pCxled->m_Userid, login_id);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderCxled userid: {} timestamp: {} "
-                    "clientToken: {} marketToken: {} m_Decrement: {} reason: {}",
+                PLOUTUS_LOGD("[rem] OnOrderCxled userid={} timestamp={} "
+                    "clientToken={} marketToken={} m_Decrement={} reason={}",
                     pCxled->m_Userid, pCxled->m_Timestamp, pCxled->m_ClientOrderToken,
                     pCxled->m_MarketOrderToken, pCxled->m_Decrement, int(pCxled->m_Reason));
 
@@ -378,11 +379,11 @@ namespace
                 auto f = token_id.find(pReject->m_MarketOrderToken);
                 if(f == token_id.end())
                 {
-                    PLOUTUS_LOGD("[REM] OnCxlOrderReject here is not this id {} {} {}", pReject->m_MarketOrderToken, pReject->m_ReasonCode, pReject->m_ReasonText);
+                    PLOUTUS_LOGD("[rem] OnCxlOrderReject here is not this id {} {} {}", pReject->m_MarketOrderToken, pReject->m_ReasonCode, pReject->m_ReasonText);
                     return;
                 }
 
-                PLOUTUS_LOGD("[REM] OnCxlOrderReject");
+                PLOUTUS_LOGD("[rem] OnCxlOrderReject");
                 EES_CancelOrder action;
                 action.m_MarketOrderToken = pReject->m_MarketOrderToken;
                 rsp_info_t rsp {-1, "rejected"};
@@ -411,13 +412,13 @@ namespace
 
     void td_api_t::Init()
     {
-        PLOUTUS_LOGI("[REM] Init {} {} {} {}", ip_, port_, qIp_, qPort_);
+        PLOUTUS_LOGI("[rem] Init {} {} {} {}", ip_, port_, qIp_, qPort_);
         phost_->ConnServer(ip_.c_str(), port_, spi_, qIp_.c_str(), qPort_);
     }
 
     int td_api_t::ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
     {
-        PLOUTUS_LOGI("[REM] ReqUserLogin {}, appid {}, authcode {}", pReqUserLoginField->UserID, appid_, authcode_);
+        PLOUTUS_LOGI("[rem] ReqUserLogin {}, appid {}, authcode {}", pReqUserLoginField->UserID, appid_, authcode_);
         return phost_->UserLogon(pReqUserLoginField->UserID, pReqUserLoginField->Password, appid_, authcode_);
     }
 
@@ -474,7 +475,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       {
         if(pInv)
         {
-            PLOUTUS_LOGD("OnQueryAccountTradeFee sectype {} symbol {} exchangeid {} " 
+            PLOUTUS_LOGD("[rem] OnQueryAccountTradeFee sectype {} symbol {} exchangeid {} " 
                 "prodid {} openrationbymoeny {} openrationbyvolume {} closeyesterrationbymoney {} " 
                 "closeyesterrationbyvolume {} closetodayratiobymoney {} closetodayratiobyvolume {} positiondir {}",
                 pInv->m_SecType, pInv->m_symbol, pInv->m_ExchangeID, pInv->m_ProdID,
@@ -527,7 +528,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       {
           if (!instr_data_)
           {
-              PLOUTUS_LOGW("[REM] OnQuerySymbol without pending INSTR query");
+              PLOUTUS_LOGW("[rem] OnQuerySymbol without pending INSTR query");
               return;
           }
 
@@ -556,7 +557,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       {
           if (!placeorder_data_)
           {
-              PLOUTUS_LOGW("[REM] OnQueryTradeOrder without pending PLACEORDER query");
+              PLOUTUS_LOGW("[rem] OnQueryTradeOrder without pending PLACEORDER query");
               return;
           }
 
@@ -638,11 +639,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
           if (query.kind() == query_order_t::DEPTH)
           {
-              PLOUTUS_LOGW("[REM] DEPTH query is not supported on Td; use Md subscription (mkt.Md.REM for L5 depth, mkt.Md.REMD for L2)");
+              PLOUTUS_LOGW("[rem] DEPTH query is not supported on Td; use Md subscription (mkt.Md.REM for L5 depth, mkt.Md.REMD for L2)");
               return -1;
           }
 
-          PLOUTUS_LOGW("[REM] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
+          PLOUTUS_LOGW("[rem] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
           return -1;
       }
 
@@ -653,7 +654,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               auto it = client2market_.find(static_cast<int>(from.local_id()));
               if (it == client2market_.end())
               {
-                  PLOUTUS_LOGW("[REM] do_proto2td_action unknown local_id {}", from.local_id());
+                  PLOUTUS_LOGW("[rem] do_proto2td_action unknown local_id {}", from.local_id());
               }
               else
               {
@@ -661,12 +662,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               }
           }
           to.m_Quantity = 0;
-          strcpy(to.m_Account, account_.c_str());
+          ploutus::utils::copy_cstr(to.m_Account, account_);
       }
 
       virtual std::string do_proto2td_order(const place_order_t& from, order_ex_t& to) override final
       {
-          strcpy(to.m_Account, account_.c_str());
+          ploutus::utils::copy_cstr(to.m_Account, account_);
           auto side = do_proto2td_direction(from, 1, 2);
           auto direct = do_proto2td_offsetflag(from, 0, 2, 2, 2);
           // BUY 1 SELL 2
@@ -682,7 +683,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               to.m_Side = 2;
           }
 
-          strcpy(to.m_Symbol, from.contract().c_str());
+          ploutus::utils::copy_field(to.m_Symbol, from.contract(), "m_Symbol");
           id_ = (id_ == 0 ? api_->ReqMaxToken() : id_) + 1;
           to.m_ClientOrderToken = id_;
           to.m_SecType = EES_SecType_fut;
@@ -762,7 +763,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
           result.set_remain_volume(result.remain_volume() - current);
           
-          PLOUTUS_LOGD("[REM]: current {} remain {} filled {} cancel {}", current, result.remain_volume(), result.filled_volume(), result.cancel_volume());
+          PLOUTUS_LOGD("[rem] current {} remain {} filled {} cancel {}", current, result.remain_volume(), result.filled_volume(), result.cancel_volume());
           if (result.remain_volume() != 0)
           {
               return true;

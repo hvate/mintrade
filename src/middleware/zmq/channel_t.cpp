@@ -88,11 +88,24 @@ void channel_t::term()
     }
 }
 
+namespace
+{
+    // 帧头：msg_t 的取值按 uint32 小端编码，固定 4 字节（与 msg_t 枚举的底层类型无关）
+    using frame_head_t = uint32_t;
+    constexpr size_t k_head_size = sizeof(frame_head_t);
+
+    frame_head_t encode_head(const msg_t& msg)
+    {
+        auto head = static_cast<frame_head_t>(msg);
+        native_to_little_inplace(head);
+        return head;
+    }
+}
+
 void channel_t::send(const msg_t& msg, const void* buf, size_t len, bool more)
 {
-    uint32_t head = static_cast<uint32_t>(msg);
-    native_to_little_inplace(head);
-    send(&head, sizeof(head), true);
+    const frame_head_t head = encode_head(msg);
+    send(&head, k_head_size, true);
     send(buf, len, more);
 }
 
@@ -116,12 +129,12 @@ static bool _send_frame(void* sock, const void* buf, size_t len, int flags)
         }
 
         err = zmq_errno();
-        PLOUTUS_LOGW("zmq::channel_t::send: message dropped (EAGAIN/HWM, len={}, more={}): {}",
+        PLOUTUS_LOGW("[channel] zmq::channel_t::send: message dropped (EAGAIN/HWM, len={} more={}): {}",
                      len, (flags & ZMQ_SNDMORE) != 0, zmq_strerror(err));
         return false;
     }
 
-    PLOUTUS_LOGE("zmq::channel_t::send failed (len={}, more={}): {}",
+    PLOUTUS_LOGE("[channel] zmq::channel_t::send failed (len={} more={}): {}",
                  len, (flags & ZMQ_SNDMORE) != 0, zmq_strerror(err));
     return false;
 }
@@ -136,14 +149,16 @@ void channel_t::on_recv(const msg_t&, const void*, size_t)
     PLOUTUS_UNREACHABLE("zmq::channel_t::on_recv: override in subclass");
 }
 
-/** 构造 SUBSCRIBE/UNSUBSCRIBE 前缀：小端 msg 帧头 + 可选 body 前缀。 */
+/** 构造 SUBSCRIBE/UNSUBSCRIBE 前缀：4 字节小端帧头 + 可选 body 前缀。 */
 static inline void _construct_filvec(std::vector<uint8_t>& filvec, const msg_t& msg, const void* buf, size_t len)
 {
-    filvec.resize(sizeof(msg) + len);
-    uint32_t head = static_cast<uint32_t>(msg);
-    native_to_little_inplace(head);
-    memcpy(&filvec[0], &head, sizeof(head));
-    memcpy(&filvec[sizeof(head)], buf, len);
+    const frame_head_t head = encode_head(msg);
+    filvec.resize(k_head_size + len);
+    memcpy(filvec.data(), &head, k_head_size);
+    if (len > 0)
+    {
+        memcpy(filvec.data() + k_head_size, buf, len);
+    }
 }
 
 void channel_t::filter(const msg_t& msg, const void* buf, size_t len)
@@ -172,7 +187,7 @@ int channel_t::do_recv()
         int avail = static_cast<int>(BUF_SIZE) - size - 1;
         if (avail <= 0)
         {
-            PLOUTUS_LOGE("zmq::channel_t::do_recv: buffer overflow, size={}, BUF_SIZE={}", size, BUF_SIZE);
+            PLOUTUS_LOGE("[channel] zmq::channel_t::do_recv: buffer overflow, size={} BUF_SIZE={}", size, BUF_SIZE);
             return -1;
         }
 
@@ -192,10 +207,18 @@ void channel_t::do_thread()
     auto size = do_recv();
     while(size > 0)
     {
-        uint32_t head;
-        memcpy(&head, buf_.get(), sizeof(head));
+        if (static_cast<size_t>(size) < k_head_size)
+        {
+            // 不足一个帧头：对端不是本协议，丢弃（否则 size - 帧头 会下溢成超大长度）
+            PLOUTUS_LOGW("[channel] zmq::channel_t::do_thread: frame shorter than header dropped, size={}", size);
+            size = do_recv();
+            continue;
+        }
+
+        frame_head_t head;
+        memcpy(&head, buf_.get(), k_head_size);
         little_to_native_inplace(head);
-        on_recv(static_cast<msg_t>(head), &buf_[sizeof(head)], size - sizeof(head));
+        on_recv(static_cast<msg_t>(head), &buf_[k_head_size], static_cast<size_t>(size) - k_head_size);
         size = do_recv();
     }
 

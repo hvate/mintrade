@@ -3,6 +3,7 @@
  * All rights reserved.
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "td_exchange_t.h"
 #include "xtp_trader_api.h"
 #include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
@@ -261,7 +262,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           auto position_data = find_pending_position(request_id);
           if (!position_data)
           {
-              PLOUTUS_LOGW("[XTP] QueryPosition unknown request_id={}", request_id);
+              PLOUTUS_LOGW("[xtp] QueryPosition unknown request_id={}", request_id);
               if (is_last && error_info && error_info->ErrorID != 0)
               {
                   fail_query_rsp(request_id, error_info->ErrorID);
@@ -289,7 +290,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           position_data = take_pending_position(request_id);
           if (error_info && error_info->ErrorID != 0)
           {
-              PLOUTUS_LOGW("[XTP] QueryPosition ErrorID={} {}", error_info->ErrorID, error_info->ErrorMsg);
+              PLOUTUS_LOGW("[xtp] QueryPosition ErrorID={} {}", error_info->ErrorID, error_info->ErrorMsg);
               fail_query_rsp(request_id, error_info->ErrorID);
               return;
           }
@@ -307,7 +308,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           auto customercapital_data = find_pending_customercapital(request_id);
           if (!customercapital_data)
           {
-              PLOUTUS_LOGW("[XTP] QueryAsset unknown request_id={}", request_id);
+              PLOUTUS_LOGW("[xtp] QueryAsset unknown request_id={}", request_id);
               if (is_last && error_info && error_info->ErrorID != 0)
               {
                   fail_query_rsp(request_id, error_info->ErrorID);
@@ -330,7 +331,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           customercapital_data = take_pending_customercapital(request_id);
           if (error_info && error_info->ErrorID != 0)
           {
-              PLOUTUS_LOGW("[XTP] QueryAsset ErrorID={} {}", error_info->ErrorID, error_info->ErrorMsg);
+              PLOUTUS_LOGW("[xtp] QueryAsset ErrorID={} {}", error_info->ErrorID, error_info->ErrorMsg);
               fail_query_rsp(request_id, error_info->ErrorID);
               return;
           }
@@ -348,7 +349,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           auto placeorder_data = find_pending_placeorder(request_id);
           if (!placeorder_data)
           {
-              PLOUTUS_LOGW("[XTP] QueryOrder unknown request_id={}", request_id);
+              PLOUTUS_LOGW("[xtp] QueryOrder unknown request_id={}", request_id);
               if (is_last && error_info && error_info->ErrorID != 0)
               {
                   fail_query_rsp(request_id, error_info->ErrorID);
@@ -379,7 +380,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           placeorder_data = take_pending_placeorder(request_id);
           if (error_info && error_info->ErrorID != 0)
           {
-              PLOUTUS_LOGW("[XTP] QueryOrder ErrorID={} {}", error_info->ErrorID, error_info->ErrorMsg);
+              PLOUTUS_LOGW("[xtp] QueryOrder ErrorID={} {}", error_info->ErrorID, error_info->ErrorMsg);
               fail_query_rsp(request_id, error_info->ErrorID);
               return;
           }
@@ -413,7 +414,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               const std::string& contract = query.contract();
               if (!contract.empty())
               {
-                  strcpy(req.ticker, contract.c_str());
+                  ploutus::utils::copy_field(req.ticker, contract, "ticker");
               }
 
               return api->QueryOrders(&req, id);
@@ -421,23 +422,23 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
           if (query.kind() == query_order_t::COMMISS)
           {
-              PLOUTUS_LOGW("[XTP] COMMISS query is not supported on Td (no XTP TraderApi commission query)");
+              PLOUTUS_LOGW("[xtp] COMMISS query is not supported on Td (no XTP TraderApi commission query)");
               return -1;
           }
 
           if (query.kind() == query_order_t::INSTR)
           {
-              PLOUTUS_LOGW("[XTP] INSTR query is not supported on Td; use mkt.Md.XTP QueryAllTickers");
+              PLOUTUS_LOGW("[xtp] INSTR query is not supported on Td; use mkt.Md.XTP QueryAllTickers");
               return -1;
           }
 
           if (query.kind() == query_order_t::DEPTH)
           {
-              PLOUTUS_LOGW("[XTP] DEPTH query is not supported on Td; use mkt.Md.XTP subscription");
+              PLOUTUS_LOGW("[xtp] DEPTH query is not supported on Td; use mkt.Md.XTP subscription");
               return -1;
           }
 
-          PLOUTUS_LOGW("[XTP] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
+          PLOUTUS_LOGW("[xtp] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
           return -1;
       }
 
@@ -453,7 +454,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
       virtual std::string do_proto2td_order(const place_order_t& from, XTPOrderInsertInfo& to) override final
       {
-          strcpy(to.ticker, from.contract().c_str());
+          ploutus::utils::copy_field(to.ticker, from.contract(), "ticker");
           to.price_type = XTP_PRICE_LIMIT;
           to.side = do_proto2td_direction(from, XTP_SIDE_BUY, XTP_SIDE_SELL);
           to.price = from.price();
@@ -508,7 +509,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
               case XTP_ORDER_STATUS_PARTTRADEDNOTQUEUEING:
                   result.set_done(true);
-                  // no break on purpose
+                  [[fallthrough]];
               case XTP_ORDER_STATUS_PARTTRADEDQUEUEING:
                   result.set_status(order_result_t::PARTIAL);
                   break;

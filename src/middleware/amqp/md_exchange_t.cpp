@@ -8,7 +8,7 @@
 #include "channel_t.h"
 #include "md_exchange_t.h"
 #include "protobuf/subscription_t.pb.h"
-#include "ploutus/utils/lf_thread_pool.h"
+#include "ploutus/utils/dist_thread_pool.h"
 #include "ploutus/exchange/md_monitor_t.h"
 
 using namespace amqp;
@@ -31,8 +31,9 @@ class md_exchange_t::exchange_imp_t
         /**
          * AMQP 消费回调 + 线程池 + md_monitor_t。
          * routing key 即合约名（与 ZMQ 的 contract.type 键不同）。
+         * 同一合约固定到同一 worker（dist_thread_pool 按 key 分发），保证 tick 顺序。
          */
-        class md_listener_t final : public channel_t::consumer_i, public lf_thread_pool<context_t>, public md_monitor_t
+        class md_listener_t final : public channel_t::consumer_i, public dist_thread_pool<context_t>, public md_monitor_t
         {
             private:
                 using md_monitor_t::find_receptors;
@@ -40,7 +41,7 @@ class md_exchange_t::exchange_imp_t
             public:
                 md_listener_t(const size_t& threads)
                 {
-                    for (size_t i = 0; i < threads; ++i)
+                    for (size_t i = 0; i < ploutus::utils::resolve_worker_count(threads); ++i)
                     {
                         spawn();
                     }
@@ -61,9 +62,10 @@ class md_exchange_t::exchange_imp_t
                     std::string data(static_cast<const char*>(content),len); 
                     std::shared_ptr<market_data_t> market_data(new market_data_t);
                     market_data->ParseFromString(data);
+                    const size_t key = key_of(market_data->contract());
                     for (auto receptor : find_receptors(market_data->contract()))
                     {
-                        notify_task(std::make_pair(market_data, receptor));
+                        notify_task(key, std::make_pair(market_data, receptor));
                     }
                 }
 

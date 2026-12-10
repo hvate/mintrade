@@ -17,7 +17,7 @@ namespace oes
     class md_exchange_t final : public ploutus::i::sender_i
     {
         public:
-            md_exchange_t(const std::string& ip, const std::string& user, const std::string& passwd, const size_t& threads = 96);
+            md_exchange_t(const std::string& ip, const std::string& user, const std::string& passwd, const size_t& threads = 0);
             md_exchange_t(const md_exchange_t&) = delete;
             md_exchange_t& operator = (const md_exchange_t&) = delete;
             ~md_exchange_t();

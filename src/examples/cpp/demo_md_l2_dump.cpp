@@ -45,9 +45,6 @@
 #ifdef PLOUTUS_DEMO_L2_GXMD
 #include <gxmd/md_exchange_t.h>
 #endif
-#ifdef PLOUTUS_DEMO_L2_DFITC
-#include <dfitc/l2md_exchange_t.h>
-#endif
 
 using namespace ploutus;
 using namespace ploutus::examples;
@@ -91,11 +88,6 @@ namespace
         {
             return "gxl2p";
         }
-
-        if (vendor == "xspeed_l2" || vendor == "dfitc-l2" || vendor == "dfitc_l2")
-        {
-            return "dfitc_l2";
-        }
         return vendor;
     }
 
@@ -130,9 +122,6 @@ namespace
     #endif
     #ifdef PLOUTUS_DEMO_L2_GXMD
         append_vendor_name(names, "gxmd");
-    #endif
-    #ifdef PLOUTUS_DEMO_L2_DFITC
-        append_vendor_name(names, "dfitc_l2");
     #endif
         return names;
     }
@@ -214,13 +203,6 @@ namespace
         {
             return std::make_shared<gxl2::md_exchange_t>(
                 cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
-        }
-    #endif
-    #ifdef PLOUTUS_DEMO_L2_DFITC
-        if (cfg.vendor == "dfitc_l2")
-        {
-            return std::make_shared<dfitc::l2md_exchange_t>(
-                cfg.ip, cfg.broker, cfg.user, cfg.password);
         }
     #endif
 

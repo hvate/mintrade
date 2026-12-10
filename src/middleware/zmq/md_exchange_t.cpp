@@ -7,7 +7,7 @@
 #include "channel_t.h"
 #include "md_exchange_t.h"
 #include "protobuf/subscription_t.pb.h"
-#include "ploutus/utils/lf_thread_pool.h"
+#include "ploutus/utils/dist_thread_pool.h"
 #include "ploutus/exchange/md_monitor_t.h"
 
 using namespace zmq;
@@ -28,10 +28,11 @@ class md_exchange_t::exchange_imp_t
 {
     private:
         /**
-         * ZMQ SUB 收包 + lf_thread_pool（阻塞 LIFO 有界队列，非 lock-free）+ 订阅表。
+         * ZMQ SUB 收包 + dist_thread_pool（每个 worker 一条 FIFO 有界队列）+ 订阅表。
          * on_recv 在 IO 线程解析 protobuf；handle_task 在 worker 线程调 receptor::recv。
+         * 同一路由键（contract.type）固定到同一 worker，保证 tick 顺序。
          */
-        class md_subscriber_t final : public channel_t, public lf_thread_pool<context_t>, public md_monitor_t
+        class md_subscriber_t final : public channel_t, public dist_thread_pool<context_t>, public md_monitor_t
         {
             private:
                 using md_monitor_t::find_receptors;
@@ -41,7 +42,7 @@ class md_exchange_t::exchange_imp_t
                   : channel_t(sub_addr, channel_t::SUBSCRIBER, false)
                 {
                     filter(msg_t::MARKET_DATA);
-                    for (size_t i = 0; i < threads; ++i)
+                    for (size_t i = 0; i < ploutus::utils::resolve_worker_count(threads); ++i)
                     {
                         spawn();
                     }
@@ -87,9 +88,10 @@ class md_exchange_t::exchange_imp_t
                         instr = market_data->contract() + "." + std::to_string(static_cast<int>(md_t::L1_SNAPSHOT));
                     }
 
+                    const size_t key = key_of(instr);
                     for (auto receptor: find_receptors(instr))
                     {
-                        notify_task(make_pair(market_data, receptor));
+                        notify_task(key, make_pair(market_data, receptor));
                     }
                 }
 
@@ -123,8 +125,7 @@ class md_exchange_t::exchange_imp_t
             }
 
             auto& instr = subscription.name();
-            auto size = instr.size();
-            assert(size <= UINT8_MAX);
+            assert(instr.size() <= UINT8_MAX);
             pusher_->send(msg_t::SUBSCRIBE_REQ, instr.c_str(), instr.length());
         }
 

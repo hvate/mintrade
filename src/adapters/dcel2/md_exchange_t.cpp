@@ -3,6 +3,7 @@
  * All rights reserved.
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "MdApi.h"
 #include "md_exchange_t.h"
 #include "DFITCL2ApiDataType.h"
@@ -143,7 +144,7 @@ namespace
                     L2DFITC_MARKET_DATA l2Data = {};
                     struct MDBestAndDeep* pMarketData = reinterpret_cast<struct MDBestAndDeep*>(msg+sizeof(char));
                     l2Data.data = *pMarketData;
-                    strcpy(l2Data.InstrumentID, pMarketData->Contract);
+                    ploutus::utils::copy_cstr(l2Data.InstrumentID, pMarketData->Contract);
                     spi_->OnRtnDepthMarketData(&l2Data);
                 }
             }
@@ -193,9 +194,9 @@ namespace
                 for (int i = 0; i < nCount; ++i)
                 {
                     instr_field_t instr;
-                    strcpy(instr.InstrumentID, ppInstrumentID[i]);
-                    rsp_info_t rsp{0};
-                    strcpy(rsp.ErrorMsg, "ok");
+                    ploutus::utils::copy_cstr(instr.InstrumentID, ppInstrumentID[i]);
+                    rsp_info_t rsp{};
+                    ploutus::utils::copy_cstr(rsp.ErrorMsg, "ok");
                     spi_->OnRspSubMarketData(&instr, &rsp, 0, true);
                 }
                 return 0;

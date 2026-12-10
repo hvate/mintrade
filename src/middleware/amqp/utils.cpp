@@ -57,7 +57,7 @@ namespace amqp
         va_start(ap, fmt);
         vsnprintf(buf, sizeof(buf), fmt, ap);
         va_end(ap);
-        PLOUTUS_LOGE("{}", buf);
+        PLOUTUS_LOGE("[amqp_utils] {}", buf);
         exit(1);
     }
 
@@ -65,7 +65,7 @@ namespace amqp
     {
         if (x < 0) 
         {
-            PLOUTUS_LOGE("{}: {}", context, amqp_error_string2(x));
+            PLOUTUS_LOGE("[amqp_utils] {}: {}", context, amqp_error_string2(x));
             exit(1);
         }
     }
@@ -78,11 +78,11 @@ namespace amqp
                 return;
 
             case AMQP_RESPONSE_NONE:
-                PLOUTUS_LOGE("{}: missing RPC reply type!", context);
+                PLOUTUS_LOGE("[amqp_utils] {}: missing RPC reply type!", context);
                 break;
 
             case AMQP_RESPONSE_LIBRARY_EXCEPTION:
-                PLOUTUS_LOGE("{}: {}", context, amqp_error_string2(x.library_error));
+                PLOUTUS_LOGE("[amqp_utils] {}: {}", context, amqp_error_string2(x.library_error));
                 break;
 
             case AMQP_RESPONSE_SERVER_EXCEPTION:
@@ -94,7 +94,7 @@ namespace amqp
                         const std::string message(
                             static_cast<char*>(m->reply_text.bytes),
                             static_cast<size_t>(m->reply_text.len));
-                        PLOUTUS_LOGE("{}: server connection error {}, message: {}",
+                        PLOUTUS_LOGE("[amqp_utils] {}: server connection error {}, message={}",
                             context, m->reply_code, message);
                       }
                       break;
@@ -105,13 +105,13 @@ namespace amqp
                         const std::string message(
                             static_cast<char*>(m->reply_text.bytes),
                             static_cast<size_t>(m->reply_text.len));
-                        PLOUTUS_LOGE("{}: server channel error {}, message: {}",
+                        PLOUTUS_LOGE("[amqp_utils] {}: server channel error {}, message={}",
                             context, m->reply_code, message);
                       }
                       break;
 
                     default:
-                        PLOUTUS_LOGE("{}: unknown server error, method id 0x{:08X}", context, x.reply.id);
+                        PLOUTUS_LOGE("[amqp_utils] {}: unknown server error, method id 0x{:08X}", context, x.reply.id);
                         break;
                   }
                   break;
@@ -160,7 +160,7 @@ namespace amqp
             }
         }
 
-        PLOUTUS_LOGD("{}", buf);
+        PLOUTUS_LOGD("[amqp_utils] {}", buf);
     }
 
     static int rows_eq(int* a, int* b)
@@ -196,7 +196,7 @@ namespace amqp
                     if (!showed_dots) 
                     {
                         showed_dots = 1;
-                        PLOUTUS_LOGD("          .. .. .. .. .. .. .. .. : .. .. .. .. .. .. .. ..");
+                        PLOUTUS_LOGD("[amqp_utils]           .. .. .. .. .. .. .. .. : .. .. .. .. .. .. .. ..");
                     }
                 } 
                 else 
@@ -219,7 +219,7 @@ namespace amqp
 
         if (numinrow != 0) 
         {
-            PLOUTUS_LOGD("{:08lX}:", count);
+            PLOUTUS_LOGD("[amqp_utils] {:08lX}:", count);
         }
     }
 }

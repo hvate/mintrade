@@ -13,7 +13,7 @@
  *
  * 配置关联：
  *   - PLOUTUS_BUILD_ZMQ、PLOUTUS_ZMQ_PUB_ADDR / PLOUTUS_ZMQ_SVR_ADDR；
- *   - threads 默认 96：lf_thread_pool 工作线程数，解析 protobuf 与 recv 解耦。
+ *   - threads 默认 0（按 CPU 核数）：dist_thread_pool 工作线程数，同一 contract.type 固定到一个 worker 保证顺序。
  *
  * Python/C++ 入口：mkt.cpp::new_zmq_md、demo_zmqmd.cpp。
  * 对比 amqp::md_exchange_t：ZMQ 用合约.类型 细粒度路由，AMQP 用合约名作 routing key。
@@ -44,9 +44,9 @@ namespace zmq
     {
         public:
             /** pub_addr 与 svr_addr 相同时用于单端点简化构造（均 connect）。 */
-            md_exchange_t(const std::string& addr, const size_t& threads = 96);
+            md_exchange_t(const std::string& addr, const size_t& threads = 0);
             /** 常规双端点：SUB 连 pub_addr，PUSH 连 svr_addr。 */
-            md_exchange_t(const std::string& sub_addr, const std::string& svr_addr, const size_t& threads = 96);
+            md_exchange_t(const std::string& sub_addr, const std::string& svr_addr, const size_t& threads = 0);
             md_exchange_t(const md_exchange_t&) = delete;
             md_exchange_t& operator = (const md_exchange_t&) = delete;
             ~md_exchange_t();
