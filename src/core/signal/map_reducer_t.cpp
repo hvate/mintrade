@@ -22,7 +22,7 @@ using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::subscription_result_t;
 
-static const char* const _LOG = "[SignalMapReducer]";
+static const char* const k_log_tag = "[signal_map_reducer]";
 
 namespace
 {
@@ -59,7 +59,7 @@ class map_reducer_t::inline_dispatcher_t
                     break;
 
                 default:
-                    PLOUTUS_LOGW("recv unexpected type msg {}", _LOG);
+                    PLOUTUS_LOGW("[signal_map_reducer] recv unexpected type msg {}", k_log_tag);
                     break;
             }
         }
@@ -314,7 +314,7 @@ std::shared_ptr<map_reducer_t> map_reducer_t::new_map_reducer(const std::string&
     sub_mkt.set_name(contract);
 
     msg_t msg = { protobuf::msg_t::SUB_MKT, &sub_mkt };
-    PLOUTUS_LOGI("{} subscribe contract {}", _LOG, contract);
+    PLOUTUS_LOGI("{} subscribe contract {}", k_log_tag, contract);
     md->send(msg, map_reducer);
     return map_reducer;
 }

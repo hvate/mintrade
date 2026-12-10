@@ -13,7 +13,7 @@ using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::signal_t;
 
-static const char* const _LOG = "[SignalMerger]";
+static const char* const k_log_tag = "[signal_merger]";
 
 merger_t::merger_t(const std::shared_ptr<receptor_i>& receptor)
   : merging_count_(0), cur_signal_(&signal_), receptor_(receptor)
@@ -58,7 +58,7 @@ void merger_t::recv(const msg_t& msg)
         return;
 
         default:
-            PLOUTUS_LOGW("recv unexpected type msg {}", _LOG);
+            PLOUTUS_LOGW("[signal_merger] recv unexpected type msg {}", k_log_tag);
             return;
     }
 }

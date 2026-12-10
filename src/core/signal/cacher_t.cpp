@@ -11,12 +11,36 @@
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
 
+#include <algorithm>
+
 using namespace ploutus::signal;
 using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::subscription_result_t;
 
-static const char* const _LOG = "[SignalCacher]";
+static const char* const k_log_tag = "[signal_cacher]";
+
+/**
+ * 把本条 tick 的档位写进 dst，返回写入的档位数。
+ * 本条比上一条（prev_depth 档）少的档位清回默认值（价 0、量 0），不留上一条的旧盘口。
+ */
+template<typename level_t, size_t N, typename src_levels_t>
+static size_t copy_levels(level_t (&dst)[N], size_t prev_depth, const src_levels_t& src)
+{
+    const size_t depth = std::min(size_t(src.size()), N);
+    for (size_t i = 0; i < depth; ++i)
+    {
+        dst[i].price = src.Get(int(i)).price();
+        dst[i].volume = src.Get(int(i)).volume();
+    }
+
+    for (size_t i = depth; i < prev_depth; ++i)
+    {
+        dst[i].price = 0.0;
+        dst[i].volume = 0;
+    }
+    return depth;
+}
 
 cacher_t::cacher_t(const std::shared_ptr<receptor_i>& receptor, const std::shared_ptr<pinger_t>& pinger)
   : pinger_(pinger), receptor_(receptor)
@@ -58,7 +82,7 @@ void cacher_t::recv(const msg_t& msg)
         return;
 
         default:
-            PLOUTUS_LOGW("{} recv unexpected sig type msg", _LOG);
+            PLOUTUS_LOGW("{} recv unexpected sig type msg", k_log_tag);
             return;
     }
 }
@@ -94,6 +118,8 @@ void md_cacher_t::recv(const msg_t& msg)
         case msg_t::PUB_MKT:
         {
             auto& md = *reinterpret_cast<const protobuf::market_data_t*>(msg.buf);
+            // 整条 tick 一次写完：跨线程读者经 snapshot() 不会读到新旧混合的盘口
+            md_.begin_update();
             md_.volume = md.volume();
             md_.turnover = md.turnover();
             md_.lastprice = md.lastprice();
@@ -101,28 +127,15 @@ void md_cacher_t::recv(const msg_t& msg)
             md_.timestamps.exchange = md.timestamps().exchange();
             md_.timestamps.dataserver = md.timestamps().dataserver();
 
-            size_t max_bid = sizeof(md_.bid) / sizeof(md_.bid[0]);
-            size_t size = std::min(size_t(md.bid_size()), max_bid);
-
-            for (size_t i = 0; i < size; ++i)
-            {
-                md_.bid[i].price = md.bid(i).price();
-                md_.bid[i].volume = md.bid(i).volume();
-            }
-            
-            size_t max_ask = sizeof(md_.ask) / sizeof(md_.ask[0]);
-            size = std::min(size_t(md.ask_size()), max_ask);
-            for (size_t i = 0; i < size; ++i)
-            {
-                md_.ask[i].price = md.ask(i).price();
-                md_.ask[i].volume = md.ask(i).volume();
-            }
+            bid_depth_ = copy_levels(md_.bid, bid_depth_, md.bid());
+            ask_depth_ = copy_levels(md_.ask, ask_depth_, md.ask());
 
             md_.max_price = md.max_price();
             md_.min_price = md.min_price();
             md_.open_price = md.open_price();
             md_.lowest_price = md.lowest_price();
             md_.highest_price = md.highest_price();
+            md_.end_update();
 
             msg_t ack = { msg_t::PUB_MKT, nullptr };
             if (auto receptor = receptor_.lock())
@@ -147,7 +160,7 @@ void md_cacher_t::recv(const msg_t& msg)
         return;
 
         default:
-            PLOUTUS_LOGW("{} recv unexpected mkt type msg", _LOG);
+            PLOUTUS_LOGW("{} recv unexpected mkt type msg", k_log_tag);
             return;
     }
 }

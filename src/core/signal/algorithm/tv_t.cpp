@@ -53,7 +53,7 @@ void tv_t::process(const market_data_t& md)
 	    }
     }
     /*
-    PLOUTUS_LOGD("[tv_t] last {} mid_px {} previous_mid_px {} avg_px {}",
+    PLOUTUS_LOGD("[tv] last {} mid_px {} previous_mid_px {} avg_px {}",
                       md.lastprice(), mid_px, previous_mid_px, avg_px);
     */
     auto weight = weight_func_(md.lastprice(), avg_px, previous_mid_px, vol_diff); 
@@ -63,16 +63,16 @@ void tv_t::process(const market_data_t& md)
     data.val2 = weight.second;
 
     /*
-    PLOUTUS_LOGD("[tv_t] weight.1 {} weight.2 {} tv.cum_va1 {} tv.cum_val2 {} tv.turnover {} tv.volume {}",
+    PLOUTUS_LOGD("[tv] weight.1 {} weight.2 {} tv.cum_va1 {} tv.cum_val2 {} tv.turnover {} tv.volume {}",
                       weight.first, weight.second,
                       data.cum_val1, data.cum_val2,
                       data.turnover, data.volume);
     */
     datum_.add(data);
     /*
-    PLOUTUS_LOGD("[tv_t] bc1 {} fc1 {} v1 {}",
+    PLOUTUS_LOGD("[tv] bc1 {} fc1 {} v1 {}",
                       datum_.back().cum_val1, datum_.front().cum_val1, datum_.front().val1);
-    PLOUTUS_LOGD("[tv_t] bc2 {} fc2 {} v2 {}",
+    PLOUTUS_LOGD("[tv] bc2 {} fc2 {} v2 {}",
                       datum_.back().cum_val2, datum_.front().cum_val2, datum_.front().val2);
     */
 }

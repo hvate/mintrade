@@ -2,14 +2,21 @@
  * Unit tests for ploutus::utils::lf_thread_pool.
  */
 
+#include <ploutus/utils/dist_thread_pool.h>
 #include <ploutus/utils/lf_thread_pool.h>
 
 #include <atomic>
 #include <chrono>
+#include <future>
+#include <map>
+#include <mutex>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include <catch.hpp>
 
+using ploutus::utils::dist_thread_pool;
 using ploutus::utils::lf_thread_pool;
 
 namespace
@@ -38,7 +45,7 @@ namespace
             }
 
         private:
-            int i_;
+            std::atomic<int> i_{0};
     };
 
     class lf_thread_pool_sum : public lf_thread_pool<int>
@@ -61,6 +68,95 @@ namespace
             {
                 kill_all();
             }
+    };
+
+
+    // 单线程池：任务 0 卡住 worker，期间入队的任务应按入队顺序执行。
+    class lf_thread_pool_order : public lf_thread_pool<int>
+    {
+        public:
+            lf_thread_pool_order()
+              : gate_(release_.get_future().share())
+            {
+                start_all(1);
+            }
+
+            ~lf_thread_pool_order()
+            {
+                kill_all();
+            }
+
+            virtual void handle_task(int t) final
+            {
+                if (t == 0)
+                {
+                    gate_.wait();
+                }
+
+                std::lock_guard<std::mutex> lock(mutex_);
+                seen_.push_back(t);
+            }
+
+            void release()
+            {
+                release_.set_value();
+            }
+
+            std::vector<int> seen()
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                return seen_;
+            }
+
+        private:
+            std::promise<void> release_;
+            std::shared_future<void> gate_;
+            std::mutex mutex_;
+            std::vector<int> seen_;
+    };
+
+    // 按 key 记录收到的序号；偶尔停一下，放大 worker 之间的调度差异。
+    class dist_thread_pool_order : public dist_thread_pool<std::pair<int, int>>
+    {
+        public:
+            dist_thread_pool_order()
+            {
+                start_all(4);
+            }
+
+            ~dist_thread_pool_order()
+            {
+                kill_all();
+            }
+
+            virtual void handle_task(std::pair<int, int> task) final
+            {
+                if (task.second % 5 == 0)
+                {
+                    std::this_thread::sleep_for(std::chrono::microseconds(50));
+                }
+
+                std::lock_guard<std::mutex> lock(mutex_);
+                seen_[task.first].push_back(task.second);
+                ++count_;
+            }
+
+            size_t count()
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                return count_;
+            }
+
+            std::vector<int> seen(int key)
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                return seen_[key];
+            }
+
+        private:
+            std::mutex mutex_;
+            std::map<int, std::vector<int>> seen_;
+            size_t count_ = 0;
     };
 
 } // namespace
@@ -119,4 +215,73 @@ TEST_CASE("lf_some_block", "[lf]")
     auto end = std::chrono::steady_clock::now();
     REQUIRE((end - start) < std::chrono::milliseconds(3000));
     REQUIRE((end - start) > std::chrono::milliseconds(2000));
+}
+
+TEST_CASE("lf_thread_pool runs queued tasks in FIFO order", "[lf]")
+{
+    lf_thread_pool_order lf;
+    lf.notify_task(0);
+    for (int i = 1; i <= 50; ++i)
+    {
+        lf.notify_task(i);
+    }
+
+    lf.release();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (lf.seen().size() < 51 && std::chrono::steady_clock::now() < deadline)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    std::vector<int> expected;
+    for (int i = 0; i <= 50; ++i)
+    {
+        expected.push_back(i);
+    }
+
+    REQUIRE(lf.seen() == expected);
+}
+
+TEST_CASE("dist_thread_pool keeps tasks with the same key in order", "[lf]")
+{
+    dist_thread_pool_order pool;
+    const int keys = 8;
+    const int per_key = 300;
+    for (int i = 1; i <= per_key; ++i)
+    {
+        for (int key = 0; key < keys; ++key)
+        {
+            pool.notify_task(dist_thread_pool_order::key_of("contract" + std::to_string(key)), { key, i });
+        }
+    }
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (pool.count() < static_cast<size_t>(keys * per_key) && std::chrono::steady_clock::now() < deadline)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    std::vector<int> expected;
+    for (int i = 1; i <= per_key; ++i)
+    {
+        expected.push_back(i);
+    }
+
+    for (int key = 0; key < keys; ++key)
+    {
+        INFO("key=" << key);
+        REQUIRE(pool.seen(key) == expected);
+    }
+}
+
+TEST_CASE("resolve_worker_count keeps explicit counts and defaults to the core count", "[lf][thread_pool]")
+{
+    using ploutus::utils::resolve_worker_count;
+    REQUIRE(resolve_worker_count(1) == 1);
+    REQUIRE(resolve_worker_count(96) == 96);
+
+    // 0 = 按 CPU 核数；取不到核数时至少 1 个，不能一个线程都不开
+    const unsigned cores = std::thread::hardware_concurrency();
+    REQUIRE(resolve_worker_count(0) == (cores > 0 ? cores : 1u));
+    REQUIRE(resolve_worker_count(0) >= 1);
 }

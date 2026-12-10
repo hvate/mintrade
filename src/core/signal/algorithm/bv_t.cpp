@@ -35,9 +35,9 @@ void bv_t::process(const market_data_t& md)
         pwr_(calc_(md.bid(0).volume(), md.ask(0).volume(), tick))
     };
 
-    PLOUTUS_LOGD("[bv_t] add {} bv1 {} av1 {}", data.val, int(md.bid(0).volume()), int(md.ask(0).volume()));
+    PLOUTUS_LOGD("[bv] add {} bv1 {} av1 {}", data.val, int(md.bid(0).volume()), int(md.ask(0).volume()));
     datum_.add(data);
-    PLOUTUS_LOGD("[bv_t] sum {} size {} front {} back {}", datum_.get_sum(), datum_.get_size(), datum_.front().val, datum_.back().val);
+    PLOUTUS_LOGD("[bv] sum {} size {} front {} back {}", datum_.get_sum(), datum_.get_size(), datum_.front().val, datum_.back().val);
 }
 
 double bv_t::get_val()

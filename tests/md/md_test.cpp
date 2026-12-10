@@ -9,7 +9,12 @@
 
 #include <catch.hpp>
 #include <atomic>
+#include <chrono>
+#include <map>
+#include <mutex>
+#include <string>
 #include <thread>
+#include <vector>
 
 using namespace std;
 using namespace ploutus::i;
@@ -21,34 +26,36 @@ namespace
     class fake_receiver_t : public receptor_i
     {
         public:
+            // recv 在行情 worker 线程上调用，测试主线程读结果：先写数据再置 is_recv，读写都加锁。
             virtual void recv(const msg_t& msg) override final
             {
-                is_recv = true;
                 if (msg.type == msg_t::ACK_MKT)
                 {
+                    std::lock_guard<std::mutex> lock(mutex_);
                     result = *static_cast<const subscription_result_t*>(msg.buf);
-                    return;
                 }
                 else if (msg.type == msg_t::PUB_MKT)
                 {
+                    std::lock_guard<std::mutex> lock(mutex_);
                     data = *static_cast<const market_data_t*>(msg.buf);
-                    return;
                 }
-                else if (msg.type == msg_t::AKU_MKT)
+                else if (msg.type != msg_t::AKU_MKT)
                 {
-                    return;
+                    REQUIRE(false);
                 }
 
-                REQUIRE(false);
+                is_recv = true;
             }
 
-            const subscription_result_t& get_result()
+            subscription_result_t get_result()
             {
+                std::lock_guard<std::mutex> lock(mutex_);
                 return result;
             }
 
-            const market_data_t& get_data()
+            market_data_t get_data()
             {
+                std::lock_guard<std::mutex> lock(mutex_);
                 return data;
             }
 
@@ -73,9 +80,62 @@ namespace
             }
 
         private:
+            std::mutex mutex_;
             subscription_result_t result;
             market_data_t data;
             std::atomic<bool> is_recv;
+    };
+
+    // 按合约记录收到的 lastprice 顺序；偶尔停一下，放大 worker 之间的调度差异。
+    class order_receiver_t : public receptor_i
+    {
+        public:
+            virtual void recv(const msg_t& msg) override final
+            {
+                if (msg.type == msg_t::ACK_MKT)
+                {
+                    ++acks_;
+                    return;
+                }
+
+                if (msg.type != msg_t::PUB_MKT)
+                {
+                    return;
+                }
+
+                const auto& data = *static_cast<const market_data_t*>(msg.buf);
+                if (static_cast<int64_t>(data.lastprice()) % 7 == 0)
+                {
+                    std::this_thread::sleep_for(std::chrono::microseconds(50));
+                }
+
+                std::lock_guard<std::mutex> lock(mutex_);
+                seen_[data.contract()].push_back(data.lastprice());
+            }
+
+            size_t count()
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                size_t total = 0;
+                for (const auto& item : seen_)
+                {
+                    total += item.second.size();
+                }
+
+                return total;
+            }
+
+            std::vector<double> seen(const std::string& contract)
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                return seen_[contract];
+            }
+
+            std::atomic<int> acks_{0};
+
+        private:
+            std::mutex mutex_;
+            std::map<std::string, std::vector<double>> seen_;
     };
 
 } // namespace
@@ -160,4 +220,72 @@ TEST_CASE("md", "[md]")
     md->on_data(data);
     REQUIRE(!rc2->wait_recv(1));
     REQUIRE(!rc->wait_recv(1));
+}
+
+TEST_CASE("ftdc md delivers ticks of one contract in arrival order", "[md][order]")
+{
+    using fake_md_t = fake::md_exchange_t;
+    auto md = std::make_shared<fake_md_t>();
+    auto rc = std::make_shared<order_receiver_t>();
+    const std::vector<std::string> contracts = { "c1", "c2" };
+    for (const auto& contract : contracts)
+    {
+        subscription_t sub;
+        sub.set_name(contract);
+        msg_t msg = { msg_t::SUB_MKT, &sub };
+        md->send(msg, rc);
+    }
+
+    const auto ack_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (rc->acks_ < static_cast<int>(contracts.size()) && std::chrono::steady_clock::now() < ack_deadline)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    REQUIRE(rc->acks_ == static_cast<int>(contracts.size()));
+    const int ticks = 2000;
+    const auto base = calendar_time_t::local_time().nano_since_epoch();
+    for (int i = 1; i <= ticks; ++i)
+    {
+        for (const auto& contract : contracts)
+        {
+            market_data_t data;
+            data.set_contract(contract);
+            data.mutable_timestamps()->set_exchange(base + static_cast<uint64_t>(i) * 1000000);
+            data.set_lastprice(i);
+            data.set_volume(i);
+            auto bid = data.add_bid();
+            bid->set_price(i - 0.5);
+            bid->set_volume(1);
+            auto ask = data.add_ask();
+            ask->set_price(i + 0.5);
+            ask->set_volume(1);
+            data.set_max_price(1e9);
+            data.set_min_price(0);
+            md->on_data(data);
+        }
+    }
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (rc->count() < contracts.size() * ticks && std::chrono::steady_clock::now() < deadline)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    for (const auto& contract : contracts)
+    {
+        const auto seen = rc->seen(contract);
+        REQUIRE(seen.size() == static_cast<size_t>(ticks));
+        size_t out_of_order = 0;
+        for (size_t i = 1; i < seen.size(); ++i)
+        {
+            if (seen[i] <= seen[i - 1])
+            {
+                ++out_of_order;
+            }
+        }
+
+        INFO(contract << " out_of_order=" << out_of_order);
+        REQUIRE(out_of_order == 0);
+    }
 }

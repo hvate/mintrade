@@ -33,7 +33,7 @@ using ploutus::utils::signal_parser_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::signal::algorithm::algorithm_i;
 
-static const char* const _LOG = "[SignalCalc]: ";
+static const char* const k_log_tag = "[signal_calc]";
 
 class calc_t::imp_t
 {
@@ -66,7 +66,7 @@ class calc_t::imp_t
                     break;
 
                 default:
-                    PLOUTUS_LOGW("recv unexpected type msg {}", _LOG);
+                    PLOUTUS_LOGW("[signal_calc] recv unexpected type msg {}", k_log_tag);
                     break;
             }
         }
@@ -171,7 +171,7 @@ class calc_t::imp_t
                 // normally it is because src/dep is not ready but the other one is comming
                 PLOUTUS_LOGW("{} signal_calc {} recv mkt data before ACK_MKT stat_ {} contract {} " 
                     "timestamp {} open {} high {} low {} last {} volume {} bid {}@{} ask {}@{}",
-                    _LOG, signal_->name(), state_, md.contract(), nano_to_string(md.timestamps().exchange()), 
+                    k_log_tag, signal_->name(), state_, md.contract(), nano_to_string(md.timestamps().exchange()), 
                     md.open_price(), md.highest_price(), md.lowest_price(), md.lastprice(), md.volume(), md.bid(0).volume(), 
                     md.bid(0).price(), md.ask(0).volume(), md.ask(0).price());
             }

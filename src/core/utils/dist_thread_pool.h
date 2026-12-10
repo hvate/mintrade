@@ -14,14 +14,33 @@
 #include <vector>
 #include <atomic>
 #include <cassert>
+#include <thread>
 #include <shared_mutex>
+#include <string_view>
+#include <functional>
 
 namespace ploutus
 {
     namespace utils
     {
-        // 多 lf_thread_pool 分发：notify_task 按 atomic cur_thread_ round-robin 选一个子池入队；
-        // 各子池内部仍为 LIFO、有界阻塞、单线程 handle_task（见 lf_thread_pool.h）。
+        /**
+         * 行情工作线程数：requested > 0 按指定值；0 表示按 CPU 核数（hardware_concurrency，取不到时为 1）。
+         * 行情按合约哈希固定到某个线程，策略逻辑也在这些线程上跑，线程数远超核数只会多切换、不会更快。
+         */
+        inline size_t resolve_worker_count(size_t requested)
+        {
+            if (requested > 0)
+            {
+                return requested;
+            }
+            const unsigned cores = std::thread::hardware_concurrency();
+            return cores > 0 ? cores : 1;
+        }
+
+        // 多个单线程 lf_thread_pool 子池，每个子池 FIFO、有界阻塞（见 lf_thread_pool.h）。
+        // notify_task(key, task)：按 key 固定子池，同一 key 的任务在同一线程上按入队顺序执行。
+        //   行情等有顺序要求的任务必须用这个（key 取合约哈希，见 key_of）。
+        // notify_task(task)：round-robin 选子池，不保证任务之间的顺序，只用于互相独立的任务。
         // kill/kill_all/spawn/start_all 在 shared_timed_mutex 下操作 threads_ 向量。
         template <typename task_T>
         class dist_thread_pool
@@ -48,6 +67,19 @@ namespace ploutus
                 dist_thread_pool() 
                   : cur_thread_{0}, threads_{}
                 {
+                }
+
+                /** 字符串 key（如合约代码）→ 分发用哈希。 */
+                static size_t key_of(std::string_view key)
+                {
+                    return std::hash<std::string_view>{}(key);
+                }
+
+                void notify_task(size_t key, task_T task)
+                {
+                    std::shared_lock<std::shared_timed_mutex> lock(mutex_);
+                    assert(threads_.size());
+                    threads_[key % threads_.size()]->notify_task(task);
                 }
 
                 void notify_task(task_T task)

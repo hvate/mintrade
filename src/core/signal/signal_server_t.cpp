@@ -31,7 +31,7 @@ using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::subscription_signal_t;
 using ploutus::protobuf::unsubscription_result_t;
 
-static const char* const _LOG = "[SignalServer]: ";
+static const char* const k_log_tag = "[signal_server]";
 
 signal_server_t::signal_server_t(std::shared_ptr<i::sender_i> md, bool multi_thread)
   : multi_thread_(multi_thread), md_(md)
@@ -53,7 +53,7 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
     if (msg.type == protobuf::msg_t::SUB_SYM)
     {
         auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);
-        PLOUTUS_LOGI("{} subscribe mkt data symbol {}", _LOG, sub_mkt.name());
+        PLOUTUS_LOGI("{} subscribe mkt data symbol {}", k_log_tag, sub_mkt.name());
 
         if (!symbol_parser_t::has_contract(sub_mkt.name()))
         {
@@ -99,6 +99,13 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
             mcachers = del_mcachers(receptor);
         }
 
+        // 非 local 订阅（SUB_SYM 未设 is_local）直接挂在 md 上，没有 mcacher：以订阅者本身退订
+        if (mcachers.empty())
+        {
+            md_->send(uns_mkt, receptor);
+            return;
+        }
+
         for (auto mcacher : mcachers)
         {
             md_->send(uns_mkt, mcacher);
@@ -107,7 +114,7 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
     else if (msg.type == protobuf::msg_t::SUB_SIG)
     {
         auto& sub_sig = *static_cast<subscription_signal_t*>(msg.buf);
-        PLOUTUS_LOGI("{} subscribe signal {}", _LOG, sub_sig.subscription().name());
+        PLOUTUS_LOGI("{} subscribe signal {}", k_log_tag, sub_sig.subscription().name());
 				      
         std::unique_lock<std::mutex> lock(mutex_);
         auto& signal_name = sub_sig.subscription().name();
@@ -142,7 +149,7 @@ void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> rec
     }
     else
     {
-        PLOUTUS_LOGD("msg.type {}", msg.type);
+        PLOUTUS_LOGD("[signal_server] msg.type {}", msg.type);
         return;
     }
 }

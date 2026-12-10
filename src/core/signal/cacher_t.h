@@ -66,6 +66,8 @@ namespace ploutus
                 std::shared_ptr<pinger_t> pinger_;      // 与 cacher_t 对称，批结束可触发刷新
                 std::weak_ptr<i::receptor_i> receptor_; // 策略 receptor；ACK_MKT 回填后转发
                 types::market_data_t md_;               // 最近 PUB_MKT 快照；ACK_MKT 用其字段回填
+                size_t bid_depth_ = 0;                  // 上一条 PUB_MKT 写入的买 / 卖档位数（只在行情线程读写）
+                size_t ask_depth_ = 0;
         };
     }
 }

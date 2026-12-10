@@ -39,7 +39,7 @@ double rel_t::get_val()
 {
     assert(is_ready());
 
-    //PLOUTUS_LOGI("src back {} src front {} dep back {} dep front {}",
+    //PLOUTUS_LOGI("[rel] src back {} src front {} dep back {} dep front {}",
     //               src_datum_.back().val, src_datum_.front().val,
     //               dep_datum_.back().val, dep_datum_.front().val);
     if (src_datum_.empty() || dep_datum_.empty())

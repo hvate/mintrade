@@ -12,7 +12,7 @@ using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using namespace ploutus::signal;
 
-static const char* const _LOG = "[SignalPinger]";
+static const char* const k_log_tag = "[signal_pinger]";
 
 pinger_t::pinger_t(const std::shared_ptr<receptor_i>& receptor)
   : need_ping_(false), op_count_(0), receptor_(receptor)
@@ -49,7 +49,7 @@ void pinger_t::stop()
     if (expected == 0)
     {
         // op_count_ 已经是 0，说明 start/stop 配对失衡
-        PLOUTUS_LOGW("[SignalPinger] stop() called with op_count_ already 0");
+        PLOUTUS_LOGW("[signal_pinger] stop() called with op_count_ already 0");
         return;
     }
 
