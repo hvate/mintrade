@@ -176,11 +176,14 @@ function(ploutus_resolve_thirdparty_deps)
                 set_target_properties(ploutus_jsoncpp PROPERTIES
                     IMPORTED_LOCATION "${JSONCPP_LIBRARY}"
                 )
-                if(JSONCPP_INCLUDE_DIR)
-                    set_target_properties(ploutus_jsoncpp PROPERTIES
-                        INTERFACE_INCLUDE_DIRECTORIES "${JSONCPP_INCLUDE_DIR}"
-                    )
+                # Debian/Ubuntu/CentOS 把头文件装在 <prefix>/jsoncpp/json/；源码统一用 <json/json.h>。
+                set(_jsoncpp_dirs "${JSONCPP_INCLUDE_DIR}")
+                if(EXISTS "${JSONCPP_INCLUDE_DIR}/jsoncpp/json/json.h")
+                    list(APPEND _jsoncpp_dirs "${JSONCPP_INCLUDE_DIR}/jsoncpp")
                 endif()
+                set_target_properties(ploutus_jsoncpp PROPERTIES
+                    INTERFACE_INCLUDE_DIRECTORIES "${_jsoncpp_dirs}"
+                )
             endif()
             if(NOT TARGET jsoncpp)
                 add_library(jsoncpp ALIAS ploutus_jsoncpp)

@@ -113,3 +113,32 @@ TEST_CASE("conf dump writes non-empty file", "[conf]")
     remove_tmp(src);
     remove_tmp(out);
 }
+
+TEST_CASE("conf references stay valid and unchanged after reset and merge", "[conf]")
+{
+    const std::string name = unique_conf_name("conf_stable_ref_");
+    const std::wstring first = write_tmp_conf(R"({"v": 1, "nested": {"k": "old"}})");
+    const std::wstring second = write_tmp_conf(R"({"v": 2})");
+    const std::wstring overlay = write_tmp_conf(R"({"nested": {"k": "new"}})");
+
+    REQUIRE(conf_t::reset(name, first) == false);
+    const conf_t& old_conf = conf_t::get(name);
+    const Json::Value& old_nested = old_conf["nested"];
+
+    // reset 替换登记项：旧引用仍可读、内容不变；新 get 看到新值
+    REQUIRE(conf_t::reset(name, second) == true);
+    REQUIRE(old_conf["v"].asInt() == 1);
+    REQUIRE(old_nested["k"].asString() == "old");
+    REQUIRE(conf_t::get(name)["v"].asInt() == 2);
+
+    // merge 在副本上合并：之前取到的引用不被原地修改
+    const conf_t& before_merge = conf_t::get(name);
+    REQUIRE(conf_t::merge(name, overlay));
+    REQUIRE(before_merge["nested"].isNull());
+    REQUIRE(conf_t::get(name)["nested"]["k"].asString() == "new");
+    REQUIRE(conf_t::get(name)["v"].asInt() == 2);
+
+    remove_tmp(first);
+    remove_tmp(second);
+    remove_tmp(overlay);
+}

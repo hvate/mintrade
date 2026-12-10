@@ -17,7 +17,7 @@ namespace
         static_assert(std::numeric_limits<uint32_t>::digits >= 20, "This algorithm has not been ported to a 16 bit signed integer");
         static_assert(std::numeric_limits<uint32_t>::digits >= 18, "This algorithm has not been ported to a 16 bit uint32_t integer");
         z += 719468;
-        const uint32_t era = (z >= 0 ? z : z - 146096) / 146097;
+        const uint32_t era = z / 146097;  // z 为无符号，仅支持 1970 年以后
         const uint32_t doe = static_cast<uint32_t>(z - era * 146097);          // [0, 146096]
         const uint32_t yoe = (doe - doe/1460 + doe/36524 - doe/146096) / 365;  // [0, 399]
         const uint32_t y   = static_cast<uint32_t>(yoe) + era * 400;

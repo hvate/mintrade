@@ -19,7 +19,7 @@ using ploutus::signal::algorithm::datum_t;
 using boost::filesystem::path;
 using boost::endian::little_to_native_inplace;
 
-static const char* const _LOG = "[data_analyzer_t]: ";
+static const char* const k_log_tag = "[data_analyzer]";
 
 data_analyzer_t::data_analyzer_t(const std::string& filename, const std::string& stime, const std::string& etime)
   : clock_range_(clock_range_t(stime, etime))
@@ -51,7 +51,7 @@ void data_analyzer_t::free_datum_maps()
 
 bool data_analyzer_t::reset(const std::string& filename, const std::string& stime, const std::string& etime)
 {
-    PLOUTUS_LOGD("{} is loading {}", _LOG, filename);
+    PLOUTUS_LOGD("{} is loading {}", k_log_tag, filename);
 
     clock_range_.set_range(stime, etime);
     current_input_ = filename;
@@ -95,14 +95,14 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
         raw10_[contract]->add(data);
         raw60_[contract]->add(data);
         raw120_[contract]->add(data);
-        PLOUTUS_LOGD("raw add contract {} last {} ", contract, md.lastprice());
+        PLOUTUS_LOGD("[data_analyzer] raw add contract {} last {}", contract, md.lastprice());
         
         if (raw10_[contract]->is_ready())
         {
             datum_t<>::data_t delta10 = {timestamp, raw10_[contract]->back().val-raw10_[contract]->front().val};
             delta10_[contract]->add(delta10);
             
-            PLOUTUS_LOGD("contract {} front {} back {} delta {}",
+            PLOUTUS_LOGD("[data_analyzer] contract {} front {} back {} delta {}",
                 contract, raw10_[contract]->front().val,
                 raw10_[contract]->back().val, delta10_[contract]->back().val);
         }
@@ -126,12 +126,12 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
         prev_mkt_data_[md.contract()] = md;
     }
 
-    PLOUTUS_LOGD("{} good_contract {} bad_contract {}", _LOG, good_contract_.size(), bad_contract_.size());
+    PLOUTUS_LOGD("{} good_contract {} bad_contract {}", k_log_tag, good_contract_.size(), bad_contract_.size());
 
     for (auto it : stat_)
     {
         double ticksize = good_contract_[it.first].ticksize;
-        PLOUTUS_LOGI("symbol {} contract {} ticksize {} buy {} sell {} max {} ",
+        PLOUTUS_LOGI("[data_analyzer] symbol {} contract {} ticksize {} buy {} sell {} max {}",
             symbol_parser_t::get_symbol(it.first), it.first, ticksize,
             it.second.count_slippage ? double(it.second.total_b_slippage/it.second.count_slippage) : 0.0,
             it.second.count_slippage ? double(it.second.total_s_slippage/it.second.count_slippage) : 0.0,
@@ -141,8 +141,8 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
     for (auto it : stat_)
     {
         double ticksize = good_contract_[it.first].ticksize;
-        PLOUTUS_LOGI("symbol {} contract {} ticksize {} delta_10_mean {} "
-            "delta_10_std {} delta_60_mean {} delta_60_std {} delta_120_mean {} delta_120_std {} ",
+        PLOUTUS_LOGI("[data_analyzer] symbol {} contract {} ticksize {} delta_10_mean {} "
+            "delta_10_std {} delta_60_mean {} delta_60_std {} delta_120_mean {} delta_120_std {}",
             symbol_parser_t::get_symbol(it.first), it.first, ticksize,
             ticksize ? delta10_[it.first]->get_mean()/ticksize : 0.0,
             ticksize ? delta10_[it.first]->get_sample_standard_deviation()/ticksize : 0.0,
@@ -169,7 +169,7 @@ bool data_analyzer_t::check_contract(const std::string& contract, const market_d
     
     if (symbol_parser_t::get_symbol(contract) == "")
     {
-        PLOUTUS_LOGD("contract {} cannot find ticksize", contract);
+        PLOUTUS_LOGD("[data_analyzer] contract {} cannot find ticksize", contract);
         bad_contract_.insert(contract);
         return true;
     }
@@ -232,7 +232,7 @@ void data_analyzer_t::print_md_stat()
 {
     for (auto& it : stat_)
     {
-        PLOUTUS_LOGI("contract {} valid_md {} invalid_md {}", it.first, it.second.count_valid_md, it.second.count_invalid_md);
+        PLOUTUS_LOGI("[data_analyzer] contract {} valid_md {} invalid_md {}", it.first, it.second.count_valid_md, it.second.count_invalid_md);
     }
 }
 

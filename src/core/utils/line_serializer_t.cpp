@@ -47,7 +47,7 @@ line_deserializer_t::line_deserializer_t(const path& f)
     ifs_.open(f.string());
     if (!ifs_)
     {
-        PLOUTUS_LOGE("[line_deserializer] failed to open {}: {} ({})", f.string(), std::strerror(errno), errno);
+        PLOUTUS_LOGE("[line_serializer][line_deserializer] failed to open {}: {} ({})", f.string(), std::strerror(errno), errno);
     }
 
     assert(ifs_);

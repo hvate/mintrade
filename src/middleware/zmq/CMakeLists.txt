@@ -7,7 +7,6 @@ ploutus_add_adapter_static(
         channel_t.cpp
         md_exchange_t.cpp
         md_server_t.cpp
-    INCS ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
 ploutus_link_zmq(zmq_svr PUBLIC)

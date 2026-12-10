@@ -115,8 +115,10 @@ message query_placeorder_t
         optional sfixed64 cancel_volume = 8;
         optional double avg_filled_px = 9;
         optional bool done = 10 [default = false];
+        optional string broker_session = 11;   // 交易日/FrontID/SessionID，OrderRef 只在会话内唯一
     }
     repeated info_t info = 1;
+    optional bool succeed = 2;   // 查询失败时为 false；旧柜台不填，视为成功
 }
 
 message query_customercapital_t 

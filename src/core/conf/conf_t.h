@@ -3,6 +3,11 @@
  * All rights reserved.
  *
  * conf_t — 全局 JSON 配置 registry（add/reset/merge/get by name）。
+ *
+ * 线程模型：已登记的 conf_t 对象内容不再修改。reset/merge 生成新对象替换登记项，
+ * 被替换的旧对象移入 _retired 保留到进程结束，所以 get() 返回的引用以及
+ * 由它取出的 Json::Value 引用始终有效、内容不变（只是可能是旧版本）。
+ * reset/merge 一般只在启动或手工重载时调用，保留旧对象的内存开销可以忽略。
  */
 #ifndef __PLOUTUS_CONF_CONF_T__
 #define __PLOUTUS_CONF_CONF_T__
@@ -13,6 +18,7 @@
 #include <mutex>
 #include <string>
 #include <memory>
+#include <vector>
 
 namespace ploutus
 {
@@ -32,13 +38,13 @@ namespace ploutus
                     return reset(name, file);
                 }
 
-                void dump(const std::wstring& file);
-                static conf_t& get(const std::string& name);
+                void dump(const std::wstring& file) const;
+                static const conf_t& get(const std::string& name);
                 const Json::Value& operator[](const std::string& key) const;
                 static bool reset(const std::string& name, const std::wstring& file);
                 static bool merge(const std::string& name, const std::wstring& file);
 
-                operator json_t()
+                operator json_t() const
                 {
                     return root_;
                 }
@@ -50,13 +56,16 @@ namespace ploutus
                 explicit conf_t(const std::wstring& file);
                 conf_t(const conf_t&) = delete;
                 conf_t& operator = (const conf_t&) = delete;
-                void merge(conf_t& conf);
+                void merge(const conf_t& conf);
+                /** 持锁调用：登记新对象，旧对象移入 _retired；返回是否覆盖了已有项。 */
+                static bool install(const std::string& name, std::shared_ptr<conf_t> conf);
 
             private:
                 bool loaded_ok_;
                 Json::Value root_;
                 static std::mutex mutex_;
                 static std::map<std::string, std::shared_ptr<conf_t>> _name2conf;
+                static std::vector<std::shared_ptr<conf_t>> _retired;   // 被替换的旧对象，保证外部引用不悬空
         };
     }
 }

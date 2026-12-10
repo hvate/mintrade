@@ -33,6 +33,9 @@ jobs:
       - name: C++ format check (vendor SDK excluded)
         run: python3 scripts/check-cpp-format.py
 
+      - name: Log message format check (docs/LOGGING.md)
+        run: python3 scripts/format-log-messages.py --check
+
       - name: Install build dependencies
         run: bash scripts/bootstrap-centos7.sh
 

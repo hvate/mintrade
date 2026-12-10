@@ -12,7 +12,7 @@ using ploutus::time::str2nano;
 using ploutus::time::nano_in_day;
 using ploutus::time::clock_nano_to_string;
 
-static const char* const _LOG = "[CLOCK_RANGE]: ";
+static const char* const k_log_tag = "[clock_range]";
 
 static bool try_set_range(uint64_t& start, uint64_t& end,
                           const std::string& start_str, const std::string& end_str)
@@ -21,7 +21,7 @@ static bool try_set_range(uint64_t& start, uint64_t& end,
     const uint64_t end_n   = str2nano(end_str);
     if (nano_in_day(start_n) > nano_in_day(end_n))
     {
-        PLOUTUS_LOGW("{} start {} is after end {}", _LOG, start_str, end_str);
+        PLOUTUS_LOGW("{} start {} is after end {}", k_log_tag, start_str, end_str);
         return false;
     }
     start = start_n;
@@ -53,7 +53,7 @@ void clock_range_t::set_range(uint64_t start, uint64_t end)
 {
     if (nano_in_day(start) > nano_in_day(end))
     {
-        PLOUTUS_LOGW("{} start {} is after end {}", _LOG, clock_nano_to_string(start), clock_nano_to_string(end));
+        PLOUTUS_LOGW("{} start {} is after end {}", k_log_tag, clock_nano_to_string(start), clock_nano_to_string(end));
         return;
     }
     start_ = start;

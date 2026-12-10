@@ -29,7 +29,6 @@ set(_ploutus_cpp_demos
     demo_regression_construct
     demo_pricer_order_handler
     demo_strategy_dry_run
-    demo_place_order
 )
 
 foreach(_demo IN LISTS _ploutus_cpp_demos)
@@ -216,37 +215,8 @@ if(TARGET oes)
     add_dependencies(cpp_demos demo_oes_md_dump)
 endif()
 
-# Live DFITC XSPEED MD dump — requires all three DFITC SDK trees
-if(TARGET dfitc)
-    add_executable(demo_dfitc_md_dump demo_dfitc_md_dump.cpp)
-    ploutus_apply_common_compile_options(demo_dfitc_md_dump)
-    target_include_directories(demo_dfitc_md_dump PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}
-        ${PLOUTUS_PUBLIC_INCLUDE_DIR}
-        ${CMAKE_BINARY_DIR}/ploutus_core
-        ${PLOUTUS_ADAPTERS_DIR}/dfitc
-        ${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/include
-        ${PLOUTUS_ADAPTERS_DIR}/dfitc/l2v1.1.5.1/include
-        ${PLOUTUS_ADAPTERS_DIR}/dfitc/x1v1.5.0.11/include
-    )
-    target_link_libraries(demo_dfitc_md_dump PRIVATE dfitc protobuf::libprotobuf)
-    ploutus_link_boost_filesystem(demo_dfitc_md_dump PRIVATE)
-    foreach(_dfitc_so IN ITEMS
-        "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCMdApi_EN.so"
-        "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCTraderApi_EN.so"
-        "${PLOUTUS_ADAPTERS_DIR}/dfitc/x1v1.5.0.11/lib/libx1_dfitc_api.so"
-        "${PLOUTUS_ADAPTERS_DIR}/dfitc/l2v1.1.5.1/lib/liblevel2Api.so")
-        ploutus_link_vendor_so(demo_dfitc_md_dump "${_dfitc_so}")
-    endforeach()
-    ploutus_set_cpp_demo_vendor(demo_dfitc_md_dump)
-    if(TARGET ploutus_vendor_libs)
-        add_dependencies(demo_dfitc_md_dump ploutus_vendor_libs)
-    endif()
-    add_dependencies(cpp_demos demo_dfitc_md_dump)
-endif()
-
 # L2 / depth MD dump — at least one L2 adapter must be built (see demo_md_l2_dump.cpp)
-set(_ploutus_l2_md_adapters remd oes sipui oescap ustpl2 gxl2p dcel2 gxmd dfitc)
+set(_ploutus_l2_md_adapters remd oes sipui oescap ustpl2 gxl2p dcel2 gxmd)
 set(_l2_demo_libs "")
 set(_l2_demo_defs "")
 foreach(_l2_a IN LISTS _ploutus_l2_md_adapters)
@@ -293,14 +263,6 @@ if(_l2_demo_libs)
         elseif(_l2_a STREQUAL "gxmd")
             ploutus_link_vendor_so(demo_md_l2_dump
                 "${PLOUTUS_ADAPTERS_DIR}/gxmd/v0.1/lib/libgxmd_api.so")
-        elseif(_l2_a STREQUAL "dfitc")
-            foreach(_dfitc_so IN ITEMS
-                "${PLOUTUS_ADAPTERS_DIR}/dfitc/l2v1.1.5.1/lib/liblevel2Api.so"
-                "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCMdApi_EN.so"
-                "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCTraderApi_EN.so"
-                "${PLOUTUS_ADAPTERS_DIR}/dfitc/x1v1.5.0.11/lib/libx1_dfitc_api.so")
-                ploutus_link_vendor_so(demo_md_l2_dump "${_dfitc_so}")
-            endforeach()
         endif()
     endforeach()
     ploutus_set_cpp_demo_vendor(demo_md_l2_dump)

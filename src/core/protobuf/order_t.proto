@@ -77,6 +77,7 @@ message order_result_t
         SELF_TRADE = 3;
         EXCEED_PRICE_LIMIT = 4;
         POSITION_MISMATCH = 5;
+        POSITION_NOT_READY = 6;   // 初始持仓快照未就绪，暂不接受开仓
     }
     optional reject_reason_t reason = 7;
     required place_order_t.direction_t direction = 8;

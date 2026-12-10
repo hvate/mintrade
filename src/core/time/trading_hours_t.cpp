@@ -14,7 +14,7 @@ using ploutus::time::clock_range_t;
 using ploutus::time::nano_to_string;
 using ploutus::time::clock_nano_to_string;
 
-static const char* const _LOG = "[TRADING_HOURS]: ";
+static const char* const k_log_tag = "[trading_hours]";
 
 // Classify a config session "HH:MM-HH:MM" into day vs night buckets (logging / is_day_session only).
 // Day: start_hour >= 9 && end_hour <= 15. Overnight spans (start_hour > end_hour) are night.
@@ -60,7 +60,7 @@ static void expand_trading_hours_envelope(clock_range_t& envelope,
     if (env_start != orig_start || env_end != orig_end)
     {
         PLOUTUS_LOGI("{} expanded envelope from {}-{} to {}-{}",
-            _LOG,
+            k_log_tag,
             clock_nano_to_string(orig_start), clock_nano_to_string(orig_end),
             clock_nano_to_string(env_start), clock_nano_to_string(env_end));
     }
@@ -159,7 +159,7 @@ bool trading_hours_t::is_trading_hour(uint64_t nano)
 {
     if (!trading_hours_.is_within(nano))
     {
-        PLOUTUS_LOGW("{} timestamp {} is NOT in trading hours", _LOG, nano_to_string(nano));
+        PLOUTUS_LOGW("{} timestamp {} is NOT in trading hours", k_log_tag, nano_to_string(nano));
         return false;
     }
 
@@ -179,7 +179,7 @@ bool trading_hours_t::is_trading_hour(uint64_t nano)
         }
     }
 
-    PLOUTUS_LOGD("{} timestamp {} is NOT in trading hours", _LOG, nano_to_string(nano));
+    PLOUTUS_LOGD("{} timestamp {} is NOT in trading hours", k_log_tag, nano_to_string(nano));
     return false;
 }
 
@@ -219,20 +219,20 @@ uint64_t trading_hours_t::get_etime()
 
 void trading_hours_t::log()
 {
-    PLOUTUS_LOGI("{} stime {} etime {}", _LOG, clock_nano_to_string(trading_hours_.get_start()), clock_nano_to_string(trading_hours_.get_end()));
+    PLOUTUS_LOGI("{} stime {} etime {}", k_log_tag, clock_nano_to_string(trading_hours_.get_start()), clock_nano_to_string(trading_hours_.get_end()));
     for (auto range : day_session_)
     {
-        PLOUTUS_LOGI("{} day_session {}-{}", _LOG, clock_nano_to_string(range.get_start()), clock_nano_to_string(range.get_end()));
+        PLOUTUS_LOGI("{} day_session {}-{}", k_log_tag, clock_nano_to_string(range.get_start()), clock_nano_to_string(range.get_end()));
     }
 
     for (auto range : night_session_)
     {
-        PLOUTUS_LOGI("{} night_session {}-{}", _LOG, clock_nano_to_string(range.get_start()), clock_nano_to_string(range.get_end()));
+        PLOUTUS_LOGI("{} night_session {}-{}", k_log_tag, clock_nano_to_string(range.get_start()), clock_nano_to_string(range.get_end()));
     }
 
     for (auto flat : force_flat_time_)
     {
-        PLOUTUS_LOGI("{} force_flat_time {}-{}", _LOG, clock_nano_to_string(flat-force_flat_nanos_), clock_nano_to_string(flat));
+        PLOUTUS_LOGI("{} force_flat_time {}-{}", k_log_tag, clock_nano_to_string(flat-force_flat_nanos_), clock_nano_to_string(flat));
     }
 }
 

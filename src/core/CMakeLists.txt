@@ -22,7 +22,7 @@ set(_ploutus_cpp_srcs
     db/storage_i.cpp
     db/journal_i.cpp
     protobuf/db_t.cpp
-    protobuf/order_result_op_t.cpp
+    protobuf/order_result_ops.cpp
     log/logger_t.cpp
     conf/conf_t.cpp
     os/timer_i.cpp
@@ -36,34 +36,25 @@ set(_ploutus_cpp_srcs
     pricer/callback_trader_t.cpp
     pricer/tick_t.cpp
     pricer/strategy/regression_t.cpp
-    pricer/strategy/delay_test_t.cpp
-    pricer/strategy/test_place_order_t.cpp
     pricer/strategy/signal_dumper_t.cpp
     pricer/strategy/model_dumper_t.cpp
     pricer/strategy/position_monitor_t.cpp
     pricer/strategy/order_handler_t.cpp
     pricer/strategy/losswin_handler_t.cpp
     pricer/strategy/subscriber_t.cpp
-    pricer/strategy/regression_t_take_init.cpp
-    pricer/strategy/regression_t_take_logic.cpp
-    pricer/strategy/regression_t_pats_logic.cpp
-    pricer/strategy/regression_t_fast_logic.cpp
-    pricer/strategy/regression_t_swing_logic.cpp
-    pricer/strategy/regression_t_bar_interval_init.cpp
-    pricer/strategy/regression_t_bar_interval_logic.cpp
-    pricer/strategy/regression_t_volume_reverse_init.cpp
-    pricer/strategy/regression_t_volume_reverse_logic.cpp
-    pricer/strategy/regression_t_volume_bar_init.cpp
-    pricer/strategy/regression_t_volume_bar_logic.cpp
-    pricer/strategy/regression_t_top_init.cpp
-    pricer/strategy/regression_t_top_logic.cpp
-    pricer/strategy/regression_t_daily_init.cpp
-    pricer/strategy/regression_t_daily_logic.cpp
-    pricer/strategy/regression_t_bartop_init.cpp
-    pricer/strategy/regression_t_bartop_logic.cpp
-    pricer/strategy/regression_t_intraday_volume_init.cpp
-    pricer/strategy/regression_t_intraday_volume_logic.cpp
     pricer/strategy/regression_t_initialization.cpp
+    pricer/strategy/pricer_mode_t.cpp
+    pricer/strategy/modes/take_mode_t.cpp
+    pricer/strategy/modes/fast_mode_t.cpp
+    pricer/strategy/modes/pats_mode_t.cpp
+    pricer/strategy/modes/swing_mode_t.cpp
+    pricer/strategy/modes/bar_interval_mode_t.cpp
+    pricer/strategy/modes/volume_reverse_mode_t.cpp
+    pricer/strategy/modes/volume_bar_mode_t.cpp
+    pricer/strategy/modes/top_mode_t.cpp
+    pricer/strategy/modes/daily_mode_t.cpp
+    pricer/strategy/modes/bartop_mode_t.cpp
+    pricer/strategy/modes/intraday_volume_mode_t.cpp
     bridge/bridge_t.cpp
     bridge/bridge_marketdata_t.cpp
     bridge/regression_t.cpp
@@ -77,6 +68,7 @@ set(_ploutus_cpp_srcs
     console/td_console_t.cpp
     exchange/td_pats_t.cpp
     exchange/md_replayer_t.cpp
+    exchange/md_merger_t.cpp
     signal/map_reducer_t.cpp
     signal/signal_server_t.cpp
     signal/merger_t.cpp
@@ -100,8 +92,11 @@ set(_ploutus_cpp_srcs
     trade/order_types_t.cpp
     trade/order_rules_t.cpp
     trade/order_ledger_t.cpp
+    trade/order_journal_t.cpp
     trade/order_router_t.cpp
     trade/trade_server_t.cpp
+    trade/trade_server_snapshot.cpp
+    trade/trade_server_recovery.cpp
     trade/self_trader_t.cpp
 )
 

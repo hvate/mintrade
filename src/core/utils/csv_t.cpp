@@ -4,6 +4,9 @@
  */
  
 #include "csv_t.h"
+#include "parse_number.h"
+
+#include <stdexcept>
 #include <fstream>
 #include <sstream>
 
@@ -56,21 +59,30 @@ size_t csv_t::row_t::col_num() const
     return columns_.size();
 }
 
+// assert 在 Release 下不生效，越界列会直接读出界；改成始终检查
+static void check_column(size_t col, size_t col_num)
+{
+    if (col >= col_num)
+    {
+        throw std::out_of_range("csv column " + std::to_string(col) + " out of range, row has " + std::to_string(col_num) + " columns");
+    }
+}
+
 double csv_t::row_t::as_double(size_t col) const
 {
-    assert(col < col_num());
-    return std::stod(columns_[col]);
+    check_column(col, col_num());
+    return ploutus::utils::parse_double(columns_[col], "csv column " + std::to_string(col));
 }
 
 uint64_t csv_t::row_t::as_uint(size_t col) const
 {
-    assert(col < col_num());
-    return std::stoull(columns_[col]);
+    check_column(col, col_num());
+    return ploutus::utils::parse_uint64(columns_[col], "csv column " + std::to_string(col));
 }
 
 std::string csv_t::row_t::as_string(size_t col) const
 {
-    assert(col < col_num());
+    check_column(col, col_num());
     auto raw = columns_[col];
     const auto WHITES = " \t";
     auto beg = raw.find_first_not_of(WHITES);

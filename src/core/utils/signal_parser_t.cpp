@@ -31,13 +31,13 @@ bool signal_parser_t::is_valid(const std::string& signal)
 {
     if (!has_port(signal))
     {
-        PLOUTUS_LOGE("signal {} has NO PORT", signal);
+        PLOUTUS_LOGE("[signal_parser] signal {} has NO PORT", signal);
         return false;
     }
 
     if (!symbol_parser_t::has_contract(get_port(signal)))
     {
-        PLOUTUS_LOGE("CANNOT find contract for PORT symbol {} in signal {}", get_port(signal), signal);
+        PLOUTUS_LOGE("[signal_parser] CANNOT find contract for PORT symbol {} in signal {}", get_port(signal), signal);
         return false;
     }
 
@@ -45,7 +45,7 @@ bool signal_parser_t::is_valid(const std::string& signal)
     {
         if (!symbol_parser_t::has_contract(get_dep(signal)))
         {
-            PLOUTUS_LOGE("CANNOT find contract for DEP symbol {} in signal {}", get_dep(signal), signal);
+            PLOUTUS_LOGE("[signal_parser] CANNOT find contract for DEP symbol {} in signal {}", get_dep(signal), signal);
             return false;
         }
     }
@@ -54,7 +54,7 @@ bool signal_parser_t::is_valid(const std::string& signal)
     if (var != "bv" && var != "rel" && var != "return" && var != "tv" && var != "vi" && 
         var != "wd" && var != "dv" && var != "ov" && var != "do" && var != "ts" && var != "bd" && var != "bo")
     {
-        PLOUTUS_LOGE("CANNOT find signal type {} signal {}", var, signal);
+        PLOUTUS_LOGE("[signal_parser] CANNOT find signal type {} signal {}", var, signal);
         return false;
     }
 
@@ -62,7 +62,7 @@ bool signal_parser_t::is_valid(const std::string& signal)
     {
         if (get_len(signal) < 0)
         {
-            PLOUTUS_LOGE("INVALID len {} signal {}", get_len(signal), signal);
+            PLOUTUS_LOGE("[signal_parser] INVALID len {} signal {}", get_len(signal), signal);
             return false;
         }
     }

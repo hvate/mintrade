@@ -8,6 +8,7 @@
 #define __PLOUTUS_TIME_CLOCK_RANGE_T__
 
 #include <string>
+#include <cstdint>
 
 namespace ploutus
 {
