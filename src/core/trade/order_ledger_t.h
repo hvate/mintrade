@@ -53,7 +53,7 @@ namespace ploutus
 
     struct inflight_order_t
     {
-        uint64_t strategy_id = 0;    // 本地单号
+        uint64_t ts_id = 0;    // 本地单号
         uint64_t td_id = 0;          // 柜台单号
         uint64_t owner_id = 0;       // 下单receptor的稳定编号
         std::string contract;        // 合约代码
@@ -91,38 +91,52 @@ namespace ploutus
                 const uint64_t owner = 0);
 
             /* 校验累计量并返回给策略的订单状态。本次成交、撤单量以账本实际增量为准。 */
-            std::optional<order_result_t> apply_report(uint64_t strategy_id, const order_result_t& incoming);
+            std::optional<order_result_t> apply_report(uint64_t ts_id, const order_result_t& incoming);
 
-            /* 保留只关心是否成功应用的账本接口。 */
-            bool apply(const uint64_t strategy_id, const order_result_t& incoming);
+            void apply_position_snapshot(const query_position_t& position);
 
-            void on_position(const query_position_t& position);
+            void apply_capital_snapshot(const query_customercapital_t& capital);
 
-            void on_capital(const query_customercapital_t& capital);
+            /* 绑定 Td 单号与 Ts 单号；任一方已绑定到别的单号时返回 false。 */
+            bool bind_ids(uint64_t td_id, uint64_t ts_id);
 
-            void bind_order_ids(const uint64_t td_id, const uint64_t strategy_id);
+            uint64_t find_ts_id(const uint64_t td_id) const;
 
-            bool try_bind_order_ids(uint64_t td_id, uint64_t strategy_id);
+            bool find_td_id(const uint64_t ts_id, uint64_t& td_id) const;
 
-            uint64_t find_strategy_order_id(const uint64_t td_id) const;
+            /* 订单完结：删除在途记录与单号映射。 */
+            void remove_order(uint64_t ts_id);
 
-            bool find_td_order_id(const uint64_t strategy_id, uint64_t& td_id) const;
+            order_result_t order_result(const uint64_t ts_id) const;
 
-            void remove_completed_order(const uint64_t td_id);
+            bool has_order(const uint64_t ts_id) const;
 
-            void remove_completed_strategy_order(uint64_t strategy_id);
+            /**
+             * 外部挂单簿：非本 Ts 下的委托，只用于自成交检查，不计入持仓和保证金。
+             * remain_volume 带符号（买正卖负）；done 或剩余为 0 时视为已离开盘口。
+             * from_snapshot=true 表示来自启动时的挂单查询：已有实时回报的委托以实时回报为准。
+             */
+            void apply_external_order(const std::string& contract, const std::string& exchange_id,
+                double price, int64_t remain_volume, bool done, bool from_snapshot);
 
-            order_result_t result_for(const uint64_t strategy_id) const;
+            // 仍在盘口的外部挂单数
+            std::size_t live_external_order_count() const;
 
-            std::size_t tracked_order_count() const;
+            // 把交易所委托标记为本 Ts 的委托（重启接管的旧单），不再计入外部挂单
+            void mark_own_order(const std::string& contract, const std::string& exchange_id);
 
-            bool has_tracked_order(const uint64_t strategy_id) const;
+            /**
+             * 接管上次运行留下、仍在柜台挂着的订单。
+             * current 为柜台查到的累计状态；只为剩余未成交部分冻结仓位 / 保证金，
+             * 已成交部分已体现在启动时的柜台持仓快照里，不重复记账。
+             */
+            void adopt_order(uint64_t id, const place_order_t& order, const order_result_t& current, uint64_t owner);
 
-            // 兼容使用旧账本方法名的 C++ 调用方。
-            void map_id(uint64_t td_id, uint64_t strategy_id);
-            uint64_t translate(uint64_t td_id) const;
-            bool rget(uint64_t strategy_id, uint64_t& td_id) const;
-            void clean(uint64_t td_id);
+            // 订单改由 owner 管理（策略认领时）
+            void set_order_owner(uint64_t id, uint64_t owner);
+
+            // 策略认领时写入其当日持仓（来自订单流水 + 柜台最终状态）
+            void set_strategy_position(uint64_t owner, const std::string& contract, const strategy_position_state_t& state);
 
         private:
             struct order_owner_t
@@ -142,7 +156,7 @@ namespace ploutus
                 std::map<std::string, int>    max_position_by_contract;
                 std::map<std::string, int>    max_net_position_by_contract;
                 std::map<std::string, double> margin_rate_by_contract;
-                std::map<std::string, int>    close_order_policy_by_contract;
+                std::map<std::string, int>    close_policy_by_contract;
                 std::map<std::string, double> max_price_by_contract;
                 std::map<std::string, double> min_price_by_contract;
             };
@@ -151,7 +165,7 @@ namespace ploutus
 
             double total_margin_cost() const;
 
-            void erase_order_by_strategy_id(uint64_t strategy_id);
+            void erase_order_no_lock(uint64_t ts_id);
 
             double margin_rate(const std::string& contract) const;
 
@@ -166,12 +180,25 @@ namespace ploutus
             bool allow_close_today_   = true;
             bool capital_from_conf_   = false;
             bool positions_from_conf_ = false;
-            std::map<uint64_t, uint64_t> strategy_order_ids_by_td_id_;
-            std::map<uint64_t, uint64_t> td_order_ids_by_strategy_id_;
+            std::map<uint64_t, uint64_t> ts_ids_by_td_id_;
+            std::map<uint64_t, uint64_t> td_ids_by_ts_id_;
             std::map<std::string, position_t> positions_;
             std::map<const receptor_i*, order_owner_t> order_owners_;
             std::map<uint64_t, inflight_order_t> inflight_orders_;
             std::map<uint64_t, std::map<std::string, strategy_position_state_t>> strategy_positions_;
+
+            struct external_order_t
+            {
+                std::string contract;
+                double  price = 0.0;
+                int64_t remain_volume = 0;
+                bool    live = false;   // 仍在盘口
+                bool    own = false;    // 实为本 Ts 自己的委托（快照误收），此后忽略
+            };
+            // key：合约 + "|" + 交易所委托编号
+            std::map<std::string, external_order_t> external_orders_;
+
+            static std::string external_order_key(const std::string& contract, const std::string& exchange_id);
     };
 
     } // namespace trade

@@ -154,6 +154,16 @@ namespace
 
         auto ss = signal_server_t::new_signal_server(md, false);
         auto ts = trade_server_t::new_trade_server(td);
+        // 订单流水：每个账户每个交易日一个文件，重启后 Ts 单号接着编、旧挂单挂回原策略
+        const auto journal_dir = getenv_or("PLOUTUS_ORDER_JOURNAL_DIR", "journal");
+        boost::filesystem::create_directories(journal_dir);
+        const auto journal_path = journal_dir + "/orders_" + ctp_cfg.td.user + "_" + trading_day() + ".log";
+        if (!ts->open_journal(journal_path))
+        {
+            std::cerr << "cannot open order journal: " << journal_path << "\n";
+            return 1;
+        }
+        std::cout << "order journal  : " << journal_path << "\n";
         ts->init_query();
         auto strat = regression_t::new_strategy(strategy_name(), trading_day(), ts, ss);
 

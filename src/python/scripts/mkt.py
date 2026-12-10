@@ -3,13 +3,14 @@
 2026 Hvate
 All rights reserved.
 
-mkt — 行情与交易接入：Md/Td（柜台或回放）、Ss（信号服务）、Ts（交易服务）及 AMQP/ZMQ 行情。
+mkt — 行情与交易接入：Md/Td（柜台或回放）、Ss（信号服务）、Ts（交易服务）、MdMerger（多路行情主备）及 AMQP/ZMQ 行情。
 
 Ts 对应 C++ trade_server_t：规则链 + 唯一账本 + 按单回报路由，外部并发安全；
 配置入口为 reload_config / reload_position / reset_margin / log_position。
 '''
 
 import json
+import os
 
 from .c_mod import c_mod
 from ctypes import *
@@ -43,14 +44,27 @@ class Ss(Market):
         self._as_parameter_ = new_signal_server(md, multithread)
 
 class Ts(Market):
-    """交易服务：Ts(td) 构造时自动 init_query；下单由策略侧 send(PLC_ORD, receptor) 发起。"""
-    def __init__(self, td, allow_close_today = True):
+    """交易服务：Ts(td) 构造时自动 init_query；下单由策略侧 send(PLC_ORD, receptor) 发起。
+
+    journal：订单流水文件路径（每个账户每个交易日一个）。给出时在 init_query 之前打开，
+    重启后 Ts 单号接着编、旧挂单挂回原策略；实盘应当给出，模拟柜台可不给。
+    """
+    def __init__(self, td, allow_close_today = True, journal = None):
         if not isinstance(td, Market) and not isinstance(td, SimTd):
             raise ArgumentError()
         new_trade_server = c_mod.new_trade_server
         new_trade_server.restype = c_void_p
         new_trade_server.argtypes = [c_void_p, c_bool]
         self._as_parameter_ = new_trade_server(td, allow_close_today)
+        if journal:
+            journal_dir = os.path.dirname(os.path.abspath(journal))
+            if not os.path.isdir(journal_dir):
+                os.makedirs(journal_dir)
+            open_journal = c_mod.trade_server_open_journal
+            open_journal.restype = c_bool
+            open_journal.argtypes = [c_void_p, c_char_p]
+            if not open_journal(self._as_parameter_, journal.encode()):
+                raise RuntimeError("无法打开订单流水: " + journal)
         if not isinstance(td, (TdRander, SimTd)):
             trade_server_init_query = c_mod.trade_server_init_query
             trade_server_init_query.restype = None
@@ -94,7 +108,6 @@ class Ts(Market):
 class Td(Market):
     CTP = 0
     USTP = 1
-    X1TD = 2
     REM = 3
     XTP = 4
 
@@ -118,8 +131,6 @@ class Td(Market):
 class Md(Market):
     CTP = 0
     USTP = 1
-    XSPEED = 2
-    XSPEED_L2 = 3
     REM = 4
     XTP = 5
     OES = 6
@@ -143,6 +154,62 @@ class Md(Market):
             str.encode(location.strip()),
             type)
         _require_handle(self._as_parameter_, 'Md(type=%s)' % type)
+
+class MdMerger(Market):
+    """多路行情主备合并（C++ md_merger_t，见 docs/MD_FAILOVER.md）。
+
+    同一合约同时订阅每一路行情，每个 tick 用最先到达的那一路，其余路的同一 tick 丢弃；
+    任一路断线、卡住或变慢时，其他路自然接上。用法与单路行情相同：Ss(MdMerger([...]))。
+
+    sources：行情对象列表，元素为 md 或 (名字, md)；名字只用于日志和统计，缺省为 md0、md1……
+    各 *_ms 参数为 None 时用 C++ 默认值（断流告警 5000、时钟偏差 1800000、基准重置 10000、
+    落后告警 1000），0 表示关闭该项。回放历史行情时应设 max_clock_skew_ms=0。
+    """
+    def __init__(self, sources, silence_alarm_ms = None, max_clock_skew_ms = None,
+                 stall_reset_ms = None, lag_alarm_ms = None):
+        names = []
+        handles = []
+        for i, item in enumerate(sources):
+            if isinstance(item, tuple):
+                name, md = item
+            else:
+                name, md = 'md%d' % i, item
+            if not isinstance(md, Market) and not isinstance(md, SimMd):
+                raise ArgumentError('MdMerger: source %d is not a market' % i)
+            _require_handle(md._as_parameter_, 'MdMerger source %s' % name)
+            names.append(str.encode(name))
+            handles.append(md._as_parameter_)
+        if not handles:
+            raise ValueError('MdMerger: at least one source is required')
+
+        def option(value):
+            return -1 if value is None else int(value)
+
+        count = len(handles)
+        new_md_merger = c_mod.new_md_merger
+        new_md_merger.restype = c_void_p
+        new_md_merger.argtypes = [POINTER(c_void_p), POINTER(c_char_p), c_size_t,
+                                  c_int64, c_int64, c_int64, c_int64]
+        self._as_parameter_ = new_md_merger(
+            (c_void_p * count)(*handles),
+            (c_char_p * count)(*names),
+            count,
+            option(silence_alarm_ms),
+            option(max_clock_skew_ms),
+            option(stall_reset_ms),
+            option(lag_alarm_ms))
+        _require_handle(self._as_parameter_, 'MdMerger')
+
+    def stats(self):
+        """各路统计列表：name、first（最先送达并下发）、duplicate、stale、rejected、
+        avg_lag_ms、silent（是否断流告警中）、last_tick_age_ms（从未收到为 -1）。"""
+        md_merger_stats = c_mod.md_merger_stats
+        md_merger_stats.restype = c_char_p
+        md_merger_stats.argtypes = [c_void_p]
+        response = md_merger_stats(self._as_parameter_)
+        if response is None:
+            raise RuntimeError('MdMerger.stats failed; see log')
+        return json.loads(response.decode('utf-8'))
 
 class TdRander(Market):
     def __init__(self, seed = 0, pass_rate = 1):

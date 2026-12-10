@@ -45,6 +45,25 @@ namespace
             vector<string> subscribed_;
     };
 
+    // 订阅后立即回 ACK_MKT，供需要行情才能下单的路径（losswin）使用
+    class md_with_ack_t final : public sender_i
+    {
+        public:
+            void send(msg_t& req, shared_ptr<receptor_i> receptor) override
+            {
+                if (req.type != msg_t::SUB_MKT)
+                {
+                    return;
+                }
+
+                auto& sub = *static_cast<subscription_t*>(req.buf);
+                subscription_result_t result;
+                result.set_name(sub.name());
+                result.set_is_accept(true);
+                receptor->recv(msg_t{msg_t::ACK_MKT, &result});
+            }
+    };
+
     class recording_td_t final : public sender_i
     {
         public:
@@ -137,23 +156,6 @@ TEST_CASE("td_console place_flat_order uses ydposition in POS_STS", "[exchange][
 TEST_CASE("td_console PUB_MKT change uses cached ACK after buf invalidated", "[exchange][td_console]")
 {
     config_t::init_conf();
-    class md_with_ack_t final : public sender_i
-    {
-        public:
-            void send(msg_t& req, shared_ptr<receptor_i> receptor) override
-            {
-                if (req.type != msg_t::SUB_MKT)
-                {
-                    return;
-                }
-
-                auto& sub = *static_cast<subscription_t*>(req.buf);
-                subscription_result_t result;
-                result.set_name(sub.name());
-                result.set_is_accept(true);
-                receptor->recv(msg_t{msg_t::ACK_MKT, &result});
-            }
-    };
     auto md = make_shared<md_with_ack_t>();
     auto ss = signal_server_t::new_signal_server(md);
     auto td = make_shared<recording_td_t>();
@@ -180,7 +182,7 @@ TEST_CASE("td_console PUB_MKT change uses cached ACK after buf invalidated", "[e
 TEST_CASE("td_console repeat place_flat_order resets flat state", "[exchange][td_console]")
 {
     config_t::init_conf();
-    auto md = make_shared<recording_md_t>();
+    auto md = make_shared<md_with_ack_t>();
     auto ss = signal_server_t::new_signal_server(md);
     auto td = make_shared<recording_td_t>();
     auto console = td_console_t::new_console(ss, td);

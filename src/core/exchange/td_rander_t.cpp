@@ -4,8 +4,8 @@
  *
  * td_rander_t 实现 — Ts 压测 synthetic Td（即时 NEW→ACCEPT→FILLED/CANCEL）。
  *
- * 链路：Ts PLC_ORD → send → 三次 ORD_STS 推送（NEW / ACCEPT / 终态）。
- * uniform(0,1)>=pass_ 时终态为 CANCEL，否则 FILLED；seed 非零可复现序列。
+ * 链路：Ts PLC_ORD → send → NEW → ACCEPT → FILLED / CANCEL，或 NEW → REJECT。
+ * 每单抽一次 u = uniform[0,1)：u < reject_ 拒单；否则 u >= pass_ 撤单；其余全部成交。seed 非零可复现序列。
  * 详见 td_rander_t.h 与 exchange/README.md §td_rander_t。
  */
 
@@ -37,13 +37,13 @@ namespace
         {
             seed = rd();
         } while(seed == 0);
-        PLOUTUS_LOGI("The random seed for random td is {}", seed);
+        PLOUTUS_LOGI("[td_rander] The random seed for random td is {}", seed);
         return seed;
     }
 } // namespace
 
-td_rander_t::td_rander_t(unsigned int seed, double pass)
-  : pass_(pass), engine_(_gen_non_zero_seed(seed)), dist_(0, 1)
+td_rander_t::td_rander_t(unsigned int seed, double pass, double reject)
+  : pass_(pass), reject_(reject), engine_(_gen_non_zero_seed(seed)), dist_(0, 1)
 {
 }
 
@@ -70,7 +70,7 @@ void td_rander_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
     result.set_direction(proto_order.direction());
     result.set_logical_id(proto_order.logical_id());
     result.set_remain_volume(proto_order.volume());
-    result.set_target_vo(0);
+    result.set_target_vo(proto_order.volume());
     result.set_cancel_volume(0);
     result.set_filled_volume(0);
     result.set_target_px(proto_order.price());
@@ -87,32 +87,26 @@ void td_rander_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
     msg_t rsp = { msg_t::ORD_STS, &result};
     receptor->recv(rsp);
 
-    bool to_reject = false;
-    bool to_cancel = false;
-
-    if (dist_(engine_) >= pass_)
+    // 每单只抽一次：reject_ = 0 时与以前的随机序列完全一致
+    const double draw = dist_(engine_);
+    if (draw < reject_)
     {
-        to_cancel = true;
-    }
-
-    if (!to_reject)
-    {
-        result.set_status(order_result_t::ACCEPT);
-        result.set_exchange_id(std::to_string(result.local_id()));
-    }
-    else
-    {
+        // 柜台拒单：整单作撤，累计量要自洽（成交 0 + 撤单 = 委托量，剩余 0），否则 Ts 账本会拒收
         result.set_status(order_result_t::REJECT);
         result.set_done(true);
-    }
-
-    receptor->recv(rsp);
-
-    if (result.done())
-    {
+        result.set_remain_volume(0);
+        result.set_cancel(proto_order.volume());
+        result.set_cancel_volume(proto_order.volume());
+        receptor->recv(rsp);
         return;
     }
-    else if (!to_cancel)
+    const bool to_cancel = draw >= pass_;
+
+    result.set_status(order_result_t::ACCEPT);
+    result.set_exchange_id(std::to_string(result.local_id()));
+    receptor->recv(rsp);
+
+    if (!to_cancel)
     {
         result.set_price(proto_order.price());
         result.set_volume(proto_order.volume());

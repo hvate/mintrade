@@ -45,29 +45,13 @@ namespace
     void copy_signal_md(const ploutus::types::market_data_t& src, ploutus::types::market_data_t& dst)
     {
         dst.contract = src.contract;
-        dst.timestamps.exchange = src.timestamps.exchange.load();
-        dst.timestamps.dataserver = src.timestamps.dataserver.load();
-        dst.lastprice = src.lastprice.load();
-        dst.volume = src.volume.load();
-        dst.turnover = src.turnover.load();
-        dst.openinterest = src.openinterest.load();
-        for (int i = 0; i < 16; ++i)
-        {
-            dst.bid[i].price = src.bid[i].price.load();
-            dst.bid[i].volume = src.bid[i].volume.load();
-            dst.ask[i].price = src.ask[i].price.load();
-            dst.ask[i].volume = src.ask[i].volume.load();
-        }
-        dst.max_price = src.max_price.load();
-        dst.min_price = src.min_price.load();
-        dst.open_price = src.open_price.load();
-        dst.lowest_price = src.lowest_price.load();
-        dst.highest_price = src.highest_price.load();
+        dst.copy_from(src);   // 一致快照，不会拷到半条 tick
         dst.is_accept = src.is_accept;
     }
 
     void update_signal_md_from_pb(ploutus::types::market_data_t& dst, const market_data_t& src)
     {
+        ploutus::types::market_data_update_t update(dst);
         dst.volume = src.volume();
         dst.turnover = src.turnover();
         dst.lastprice = src.lastprice();

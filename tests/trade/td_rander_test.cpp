@@ -68,9 +68,9 @@ namespace
         td.send(req, receptor);
     }
 
-    static vector<order_result_t::status_t> collect_final_statuses(unsigned int seed, double pass)
+    static vector<order_result_t::status_t> collect_final_statuses(unsigned int seed, double pass, double reject = 0)
     {
-        td_rander_t rander(seed, pass);
+        td_rander_t rander(seed, pass, reject);
         auto receptor = make_shared<recording_receptor_t>();
         for (int i = 0; i < 20; ++i)
         {
@@ -122,4 +122,35 @@ TEST_CASE("td_rander pass_rate sequence is reproducible for fixed seed", "[excha
     REQUIRE(second == first);
     REQUIRE(count(first.begin(), first.end(), order_result_t::FILLED) > 0);
     REQUIRE(count(first.begin(), first.end(), order_result_t::CANCEL) > 0);
+}
+
+TEST_CASE("td_rander reject rate 1 rejects every order with consistent volumes", "[exchange][td_rander]")
+{
+    td_rander_t td(12345, 1.0, 1.0);
+    auto receptor = make_shared<recording_receptor_t>();
+    place_order(td, receptor, "rb1705", 3000.0, -3);
+
+    const auto& results = receptor->results();
+    REQUIRE(results.size() == 2);   // NEW → REJECT，没有 ACCEPT
+    REQUIRE(results[0].status() == order_result_t::NEW);
+    const auto& rejected = results[1];
+    REQUIRE(rejected.status() == order_result_t::REJECT);
+    REQUIRE(rejected.done());
+    REQUIRE(rejected.target_vo() == -3);
+    REQUIRE(rejected.filled_volume() == 0);
+    REQUIRE(rejected.cancel_volume() == -3);
+    REQUIRE(rejected.remain_volume() == 0);
+}
+
+TEST_CASE("td_rander mixes rejects, cancels and fills reproducibly", "[exchange][td_rander]")
+{
+    const auto first = collect_final_statuses(777, 0.7, 0.3);
+    REQUIRE(first == collect_final_statuses(777, 0.7, 0.3));
+    REQUIRE(first.size() == 20);
+    REQUIRE(count(first.begin(), first.end(), order_result_t::REJECT) > 0);
+    REQUIRE(count(first.begin(), first.end(), order_result_t::CANCEL) > 0);
+    REQUIRE(count(first.begin(), first.end(), order_result_t::FILLED) > 0);
+
+    // 不拒单时与只给 seed / pass 的随机序列一致（同一次抽样）
+    REQUIRE(collect_final_statuses(424242, 0.5, 0.0) == collect_final_statuses(424242, 0.5));
 }

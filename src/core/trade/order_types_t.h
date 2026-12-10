@@ -65,10 +65,10 @@ namespace ploutus
         bool    already_open = false;   // 本合约是否开仓
     };
 
-    /* best_buy  是否存在剩余量 > 0 的未成交买单
-     * best_sell 这些买单中的最高买价
-     * has_buy   是否存在剩余量 < 0 的未成交卖单
-     * has_sell  这些卖单中的最低卖价
+    /* has_buy   是否存在剩余量 > 0 的未成交买单（本 Ts 在途 + 外部挂单）
+     * best_buy  这些买单中的最高买价
+     * has_sell  是否存在剩余量 < 0 的未成交卖单
+     * best_sell 这些卖单中的最低卖价
      */
     struct self_trade_view_t
     {
@@ -76,6 +76,23 @@ namespace ploutus
         double best_sell = 0.0;
         bool   has_buy   = false;
         bool   has_sell  = false;
+    };
+
+    /**
+     * 开平策略（risk.conf 的 close_order，按数值配置）：规则链如何把策略的下单落成开仓 / 平今 / 平昨。
+     *   0 margin_short_yesterday_first  保证金不足时改为平仓，先平昨
+     *   1 margin_short_today_first      保证金不足时改为平仓，先平今
+     *   2 close_yesterday_first         有昨仓且本合约今日未开过仓就平昨；保证金不足时先平昨（SHFE 常用）
+     *   3 close_today_first             有今仓就平今；保证金不足时先平今
+     *  10 as_requested                  不改方向，按策略指定的开平
+     */
+    enum class close_policy_t : int
+    {
+        margin_short_yesterday_first = 0,
+        margin_short_today_first = 1,
+        close_yesterday_first = 2,
+        close_today_first = 3,
+        as_requested = 10,
     };
 
     /* margin_budget     全局总保证金预算
@@ -95,7 +112,7 @@ namespace ploutus
         int    max_net_size = 0;
         double min_price = 0;
         double max_price = 0;
-        int    close_order = 0;
+        close_policy_t close_policy = close_policy_t::margin_short_yesterday_first;
         bool   allow_close_today = true;
     };
 

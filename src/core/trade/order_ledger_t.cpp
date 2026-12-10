@@ -67,7 +67,7 @@ namespace ploutus
 
             for (const auto& [symbol, value] : risk_parser_t::get_map_param("close_order"))
             {
-                risk_limits_.close_order_policy_by_contract[symbol_parser_t::get_contract(symbol)] = static_cast<int>(value);
+                risk_limits_.close_policy_by_contract[symbol_parser_t::get_contract(symbol)] = static_cast<int>(value);
             }
 
             risk_limits_.max_price_by_contract.clear();
@@ -188,8 +188,9 @@ namespace ploutus
             result.max_net_size = max_net == risk_limits_.max_net_position_by_contract.end()
                 ? risk_limits_.default_max_net_size : max_net->second;
 
-            const auto close_order = risk_limits_.close_order_policy_by_contract.find(contract);
-            result.close_order = close_order == risk_limits_.close_order_policy_by_contract.end() ? 0 : close_order->second;
+            const auto close_order = risk_limits_.close_policy_by_contract.find(contract);
+            result.close_policy = close_order == risk_limits_.close_policy_by_contract.end()
+                ? close_policy_t::margin_short_yesterday_first : static_cast<close_policy_t>(close_order->second);
             result.allow_close_today = allow_close_today_;
 
             const auto max_px = risk_limits_.max_price_by_contract.find(contract);
@@ -258,7 +259,7 @@ namespace ploutus
         {
             std::unique_lock<std::mutex> lock(mutex_);
             auto& record = inflight_orders_[id];
-            record.strategy_id = id;
+            record.ts_id = id;
             record.owner_id = owner;
             record.contract = order.contract();
             record.direction = decision.direction();
@@ -285,15 +286,10 @@ namespace ploutus
         }
 
 
-        bool order_ledger_t::apply(const uint64_t strategy_id, const order_result_t& incoming)
-        {
-            return apply_report(strategy_id, incoming).has_value();
-        }
-
-        std::optional<order_result_t> order_ledger_t::apply_report(uint64_t strategy_id, const order_result_t& incoming)
+        std::optional<order_result_t> order_ledger_t::apply_report(uint64_t ts_id, const order_result_t& incoming)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto it = inflight_orders_.find(strategy_id);
+            const auto it = inflight_orders_.find(ts_id);
             if (it == inflight_orders_.end())
             {
                 return std::nullopt;
@@ -304,7 +300,7 @@ namespace ploutus
             {
                 // 撤单拒绝只发布通知，订单状态保留已确认的累计量。
                 auto notification = record.result;
-                notification.set_local_id(strategy_id);
+                notification.set_local_id(ts_id);
                 notification.set_status(order_result_t::CANCEL_REJECTED);
                 notification.set_timestamp(incoming.timestamp());
                 notification.set_volume(0);
@@ -313,10 +309,19 @@ namespace ploutus
             }
 
             order_result_t result = incoming;
-            result.set_local_id(strategy_id);
+            result.set_local_id(ts_id);
             if (result.exchange_id().empty() && !record.result.exchange_id().empty())
             {
                 result.set_exchange_id(record.result.exchange_id());
+            }
+
+            // 启动挂单快照可能把本 Ts 自己的委托也当成外部挂单记下，拿到交易所编号后标记为非外部
+            if (!result.exchange_id().empty())
+            {
+                auto& external = external_orders_[external_order_key(record.contract, result.exchange_id())];
+                external.contract = record.contract;
+                external.live = false;
+                external.own = true;
             }
 
             if (!result.has_avg_filled_px() && (record.last_known_avg_px > 0.0 || record.result.has_avg_filled_px()))
@@ -357,58 +362,70 @@ namespace ploutus
 
             if (signed_order_volume != 0)
             {
-                if (record.direction == place_order_t::OPEN)
+                switch (record.direction)
                 {
-                    const double released_open_notional = static_cast<double>(completed_volume_delta) * record.place_order.price();
-                    // 成交沿用该笔委托的预占口径，撤销的数量只从在途占用扣除。
-                    const double rate = margin_rate(record.contract);
-                    const double multiplier = symbol_parser_t::get_multiplier(record.contract);
-                    const bool can_value = std::isfinite(rate) && rate >= 0.0
-                        && std::isfinite(multiplier) && multiplier > 0.0;
-                    const double filled_margin = can_value
-                        ? std::abs(static_cast<double>(filled_volume_delta)) * record.place_order.price() * rate * multiplier : 0.0;
-                    if (signed_order_volume > 0)
+                    case place_order_t::OPEN:
                     {
-                        position.bought += filled_volume_delta;
-                        position.long_margin += filled_margin;
-                        position.long_margin_known &= filled_volume_delta == 0 || can_value;
-                        position.buying -= completed_volume_delta;
-                        position.buying_value = position.buying == 0 ? 0.0 : position.buying_value - released_open_notional;
+                        const double released_open_notional = static_cast<double>(completed_volume_delta) * record.place_order.price();
+                        // 成交沿用该笔委托的预占口径，撤销的数量只从在途占用扣除。
+                        const double rate = margin_rate(record.contract);
+                        const double multiplier = symbol_parser_t::get_multiplier(record.contract);
+                        const bool can_value = std::isfinite(rate) && rate >= 0.0
+                            && std::isfinite(multiplier) && multiplier > 0.0;
+                        const double filled_margin = can_value
+                            ? std::abs(static_cast<double>(filled_volume_delta)) * record.place_order.price() * rate * multiplier : 0.0;
+                        if (signed_order_volume > 0)
+                        {
+                            position.bought += filled_volume_delta;
+                            position.long_margin += filled_margin;
+                            position.long_margin_known &= filled_volume_delta == 0 || can_value;
+                            position.buying -= completed_volume_delta;
+                            position.buying_value = position.buying == 0 ? 0.0 : position.buying_value - released_open_notional;
+                        }
+                        else
+                        {
+                            position.shorten += filled_volume_delta;
+                            position.short_margin += filled_margin;
+                            position.short_margin_known &= filled_volume_delta == 0 || can_value;
+                            position.shorting -= completed_volume_delta;
+                            position.shorting_value = position.shorting == 0 ? 0.0 : position.shorting_value + released_open_notional;
+                        }
                     }
-                    else
+                        break;
+
+                    case place_order_t::CLOSE_TODAY:
                     {
-                        position.shorten += filled_volume_delta;
-                        position.short_margin += filled_margin;
-                        position.short_margin_known &= filled_volume_delta == 0 || can_value;
-                        position.shorting -= completed_volume_delta;
-                        position.shorting_value = position.shorting == 0 ? 0.0 : position.shorting_value + released_open_notional;
+                        if (signed_order_volume > 0)
+                        {
+                            position.shorten += filled_volume_delta;
+                            position.covering -= completed_volume_delta;
+                        }
+                        else
+                        {
+                            position.bought += filled_volume_delta;
+                            position.selling -= completed_volume_delta;
+                        }
                     }
-                }
-                else if (record.direction == place_order_t::CLOSE_TODAY)
-                {
-                    if (signed_order_volume > 0)
+                        break;
+
+                    case place_order_t::CLOSE_YESTERDAY:
                     {
-                        position.shorten += filled_volume_delta;
-                        position.covering -= completed_volume_delta;
+                        if (signed_order_volume > 0)
+                        {
+                            position.shorten_yesterday += filled_volume_delta;
+                            position.covering_yesterday -= completed_volume_delta;
+                        }
+                        else
+                        {
+                            position.bought_yesterday += filled_volume_delta;
+                            position.selling_yesterday -= completed_volume_delta;
+                        }
                     }
-                    else
-                    {
-                        position.bought += filled_volume_delta;
-                        position.selling -= completed_volume_delta;
-                    }
-                }
-                else if (record.direction == place_order_t::CLOSE_YESTERDAY)
-                {
-                    if (signed_order_volume > 0)
-                    {
-                        position.shorten_yesterday += filled_volume_delta;
-                        position.covering_yesterday -= completed_volume_delta;
-                    }
-                    else
-                    {
-                        position.bought_yesterday += filled_volume_delta;
-                        position.selling_yesterday -= completed_volume_delta;
-                    }
+                        break;
+
+                    default:
+                        // 规则链已把 CLOSE 落成 CLOSE_TODAY / CLOSE_YESTERDAY
+                        break;
                 }
             }
 
@@ -468,7 +485,7 @@ namespace ploutus
         }
 
 
-        void order_ledger_t::on_position(const query_position_t& position)
+        void order_ledger_t::apply_position_snapshot(const query_position_t& position)
         {
             std::unique_lock<std::mutex> lock(mutex_);
             std::map<std::string, position_t> snapshot;
@@ -523,7 +540,7 @@ namespace ploutus
         }
 
 
-        void order_ledger_t::on_capital(const query_customercapital_t& capital)
+        void order_ledger_t::apply_capital_snapshot(const query_customercapital_t& capital)
         {
             if (capital.info_size() == 0)
             {
@@ -545,48 +562,43 @@ namespace ploutus
         }
 
 
-        void order_ledger_t::bind_order_ids(const uint64_t td_id, const uint64_t strategy_id)
-        {
-            try_bind_order_ids(td_id, strategy_id);
-        }
-
-        bool order_ledger_t::try_bind_order_ids(uint64_t td_id, uint64_t strategy_id)
+        bool order_ledger_t::bind_ids(uint64_t td_id, uint64_t ts_id)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto order = inflight_orders_.find(strategy_id);
+            const auto order = inflight_orders_.find(ts_id);
             if (order == inflight_orders_.end())
             {
                 return false;
             }
 
-            const auto existing_strategy = strategy_order_ids_by_td_id_.find(td_id);
-            const auto existing_td = td_order_ids_by_strategy_id_.find(strategy_id);
-            if ((existing_strategy != strategy_order_ids_by_td_id_.end() && existing_strategy->second != strategy_id)
-                || (existing_td != td_order_ids_by_strategy_id_.end() && existing_td->second != td_id))
+            const auto existing_strategy = ts_ids_by_td_id_.find(td_id);
+            const auto existing_td = td_ids_by_ts_id_.find(ts_id);
+            if ((existing_strategy != ts_ids_by_td_id_.end() && existing_strategy->second != ts_id)
+                || (existing_td != td_ids_by_ts_id_.end() && existing_td->second != td_id))
             {
                 return false;
             }
 
-            strategy_order_ids_by_td_id_[td_id] = strategy_id;
-            td_order_ids_by_strategy_id_[strategy_id] = td_id;
+            ts_ids_by_td_id_[td_id] = ts_id;
+            td_ids_by_ts_id_[ts_id] = td_id;
             order->second.td_id = td_id;
             return true;
         }
 
 
-        uint64_t order_ledger_t::find_strategy_order_id(const uint64_t td_id) const
+        uint64_t order_ledger_t::find_ts_id(const uint64_t td_id) const
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto it = strategy_order_ids_by_td_id_.find(td_id);
-            return it == strategy_order_ids_by_td_id_.end() ? 0 : it->second;
+            const auto it = ts_ids_by_td_id_.find(td_id);
+            return it == ts_ids_by_td_id_.end() ? 0 : it->second;
         }
 
 
-        bool order_ledger_t::find_td_order_id(const uint64_t strategy_id, uint64_t& td_id) const
+        bool order_ledger_t::find_td_id(const uint64_t ts_id, uint64_t& td_id) const
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto it = td_order_ids_by_strategy_id_.find(strategy_id);
-            if (it == td_order_ids_by_strategy_id_.end())
+            const auto it = td_ids_by_ts_id_.find(ts_id);
+            if (it == td_ids_by_ts_id_.end())
             {
                 return false;
             }
@@ -595,95 +607,156 @@ namespace ploutus
         }
 
 
-        void order_ledger_t::remove_completed_order(const uint64_t td_id)
+        void order_ledger_t::remove_order(uint64_t ts_id)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto it = strategy_order_ids_by_td_id_.find(td_id);
-            if (it == strategy_order_ids_by_td_id_.end())
+            erase_order_no_lock(ts_id);
+        }
+
+        void order_ledger_t::erase_order_no_lock(uint64_t ts_id)
+        {
+            const auto td_order = td_ids_by_ts_id_.find(ts_id);
+            if (td_order != td_ids_by_ts_id_.end())
             {
-                return;
+                ts_ids_by_td_id_.erase(td_order->second);
+                td_ids_by_ts_id_.erase(td_order);
             }
-            erase_order_by_strategy_id(it->second);
+            inflight_orders_.erase(ts_id);
         }
 
-        void order_ledger_t::remove_completed_strategy_order(uint64_t strategy_id)
+
+        order_result_t order_ledger_t::order_result(const uint64_t ts_id) const
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            erase_order_by_strategy_id(strategy_id);
-        }
-
-        void order_ledger_t::erase_order_by_strategy_id(uint64_t strategy_id)
-        {
-            const auto td_order = td_order_ids_by_strategy_id_.find(strategy_id);
-            if (td_order != td_order_ids_by_strategy_id_.end())
-            {
-                strategy_order_ids_by_td_id_.erase(td_order->second);
-                td_order_ids_by_strategy_id_.erase(td_order);
-            }
-            inflight_orders_.erase(strategy_id);
-        }
-
-
-        order_result_t order_ledger_t::result_for(const uint64_t strategy_id) const
-        {
-            std::unique_lock<std::mutex> lock(mutex_);
-            const auto it = inflight_orders_.find(strategy_id);
+            const auto it = inflight_orders_.find(ts_id);
             return it == inflight_orders_.end() ? order_result_t{} : it->second.result;
         }
 
-        void order_ledger_t::map_id(uint64_t td_id, uint64_t strategy_id)
-        {
-            bind_order_ids(td_id, strategy_id);
-        }
 
-        uint64_t order_ledger_t::translate(uint64_t td_id) const
-        {
-            return find_strategy_order_id(td_id);
-        }
-
-        bool order_ledger_t::rget(uint64_t strategy_id, uint64_t& td_id) const
-        {
-            return find_td_order_id(strategy_id, td_id);
-        }
-
-        void order_ledger_t::clean(uint64_t td_id)
-        {
-            remove_completed_order(td_id);
-        }
-
-
-        std::size_t order_ledger_t::tracked_order_count() const
+        bool order_ledger_t::has_order(const uint64_t ts_id) const
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            return inflight_orders_.size();
+            return inflight_orders_.find(ts_id) != inflight_orders_.end();
         }
 
 
-        bool order_ledger_t::has_tracked_order(const uint64_t strategy_id) const
+        std::string order_ledger_t::external_order_key(const std::string& contract, const std::string& exchange_id)
+        {
+            return contract + "|" + exchange_id;
+        }
+
+
+        void order_ledger_t::apply_external_order(const std::string& contract, const std::string& exchange_id,
+            const double price, const int64_t remain_volume, const bool done, const bool from_snapshot)
+        {
+            if (contract.empty() || exchange_id.empty())
+            {
+                return;
+            }
+
+            std::unique_lock<std::mutex> lock(mutex_);
+            const auto key = external_order_key(contract, exchange_id);
+            const auto it = external_orders_.find(key);
+            if (from_snapshot && it != external_orders_.end())
+            {
+                return;
+            }
+
+            if (it != external_orders_.end() && it->second.own)
+            {
+                return;
+            }
+
+            auto& record = external_orders_[key];
+            record.contract = contract;
+            record.price = price;
+            record.remain_volume = remain_volume;
+            record.live = !done && remain_volume != 0;
+        }
+
+
+        void order_ledger_t::mark_own_order(const std::string& contract, const std::string& exchange_id)
+        {
+            if (contract.empty() || exchange_id.empty())
+            {
+                return;
+            }
+
+            std::unique_lock<std::mutex> lock(mutex_);
+            auto& external = external_orders_[external_order_key(contract, exchange_id)];
+            external.contract = contract;
+            external.live = false;
+            external.own = true;
+        }
+
+
+        void order_ledger_t::adopt_order(const uint64_t id, const place_order_t& order, const order_result_t& current, const uint64_t owner)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            return inflight_orders_.find(strategy_id) != inflight_orders_.end();
+            auto& record = inflight_orders_[id];
+            record.ts_id = id;
+            record.owner_id = owner;
+            record.contract = order.contract();
+            record.direction = order.direction();
+            record.original_volume = order.volume();
+            record.place_order = order;
+            record.result = current;
+            if (current.filled_volume() != 0 && current.has_avg_filled_px())
+            {
+                record.last_known_avg_px = current.avg_filled_px();
+            }
+
+            const int64_t remain = current.remain_volume();
+            auto& position = positions_[order.contract()];
+            reserve_order_volume(position, order.direction(), remain);
+            if (order.direction() == place_order_t::OPEN)
+            {
+                position.already_open = true;
+                const double value = order.price() * static_cast<double>(remain);
+                if (remain > 0)
+                {
+                    position.buying_value += value;
+                }
+                else
+                {
+                    position.shorting_value -= value;
+                }
+            }
+            position.margin_cost = calc_margin_cost(order.contract(), position);
+        }
+
+
+        void order_ledger_t::set_order_owner(const uint64_t id, const uint64_t owner)
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            const auto it = inflight_orders_.find(id);
+            if (it != inflight_orders_.end())
+            {
+                it->second.owner_id = owner;
+            }
+        }
+
+
+        void order_ledger_t::set_strategy_position(const uint64_t owner, const std::string& contract, const strategy_position_state_t& state)
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            strategy_positions_[owner][contract] = state;
+        }
+
+
+        std::size_t order_ledger_t::live_external_order_count() const
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            return static_cast<std::size_t>(std::count_if(external_orders_.begin(), external_orders_.end(),
+                [](const auto& entry) { return entry.second.live; }));
         }
 
 
         self_trade_view_t order_ledger_t::build_self_trade_view(const std::string& contract) const
         {
             self_trade_view_t view;
-            for (const auto& entry : inflight_orders_)
+            const auto add = [&view](const double price, const int64_t remain)
             {
-                const inflight_order_t& record = entry.second;
-                if (record.result.done() || record.contract != contract)
-                {
-                    continue;
-                }
-
-                const int64_t remain = record.result.remain_volume();
-                if (remain == 0)
-                {
-                    continue;
-                }
-
-                const double price = record.place_order.price();
                 if (remain > 0)
                 {
                     if (!view.has_buy || price > view.best_buy)
@@ -692,13 +765,31 @@ namespace ploutus
                     }
                     view.has_buy = true;
                 }
-                else
+                else if (remain < 0)
                 {
                     if (!view.has_sell || price < view.best_sell)
                     {
                         view.best_sell = price;
                     }
                     view.has_sell = true;
+                }
+            };
+
+            for (const auto& entry : external_orders_)
+            {
+                const external_order_t& record = entry.second;
+                if (record.live && record.contract == contract)
+                {
+                    add(record.price, record.remain_volume);
+                }
+            }
+
+            for (const auto& entry : inflight_orders_)
+            {
+                const inflight_order_t& record = entry.second;
+                if (!record.result.done() && record.contract == contract)
+                {
+                    add(record.place_order.price(), record.result.remain_volume());
                 }
             }
             return view;

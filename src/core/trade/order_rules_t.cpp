@@ -109,41 +109,76 @@ namespace ploutus
             return { false, order_result_t::POSITION_MISMATCH, origin };
         }
 
-        if (view.close_order == 10)
+        if (view.close_policy == close_policy_t::as_requested)
         {
             return decision_t{};
         }
 
-        const double margin = estimate_margin(view, context.order);
-        const bool margin_ok = std::isfinite(margin) && margin <= view.margin_budget;
-
-        if (!margin_ok)
+        const auto close_yesterday_first = [&]
         {
-            if (view.close_order == 0 || view.close_order == 2)
-            {
-                if (has_ydpos) 
-                    state.direction = place_order_t::CLOSE_YESTERDAY;
-                else if (has_tdpos) 
-                    state.direction = place_order_t::CLOSE_TODAY;
-            }
-            else if (view.close_order == 1 || view.close_order == 3)
-            {
-                if (has_tdpos) 
-                    state.direction = place_order_t::CLOSE_TODAY;
-                else if (has_ydpos) 
-                    state.direction = place_order_t::CLOSE_YESTERDAY;
-            }
-        }
-        else
-        {
-            if (view.close_order == 2 && has_ydpos && !pos.already_open)
+            if (has_ydpos)
             {
                 state.direction = place_order_t::CLOSE_YESTERDAY;
             }
-            else if (view.close_order == 3 && has_tdpos)
+            else if (has_tdpos)
             {
                 state.direction = place_order_t::CLOSE_TODAY;
             }
+        };
+        const auto close_today_first = [&]
+        {
+            if (has_tdpos)
+            {
+                state.direction = place_order_t::CLOSE_TODAY;
+            }
+            else if (has_ydpos)
+            {
+                state.direction = place_order_t::CLOSE_YESTERDAY;
+            }
+        };
+
+        const double margin = estimate_margin(view, context.order);
+        const bool margin_short = !std::isfinite(margin) || margin > view.margin_budget;
+        switch (view.close_policy)
+        {
+            case close_policy_t::margin_short_yesterday_first:
+                if (margin_short)
+                {
+                    close_yesterday_first();
+                }
+                break;
+
+            case close_policy_t::margin_short_today_first:
+                if (margin_short)
+                {
+                    close_today_first();
+                }
+                break;
+
+            case close_policy_t::close_yesterday_first:
+                if (margin_short)
+                {
+                    close_yesterday_first();
+                }
+                else if (has_ydpos && !pos.already_open)
+                {
+                    state.direction = place_order_t::CLOSE_YESTERDAY;
+                }
+                break;
+
+            case close_policy_t::close_today_first:
+                if (margin_short)
+                {
+                    close_today_first();
+                }
+                else if (has_tdpos)
+                {
+                    state.direction = place_order_t::CLOSE_TODAY;
+                }
+                break;
+
+            case close_policy_t::as_requested:
+                break;
         }
         return decision_t{};
     }

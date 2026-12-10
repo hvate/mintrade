@@ -1,0 +1,469 @@
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * trade_server_recovery.cpp — Ts 订单流水与重启接管：
+ * 打开流水续编单号 → 挂单快照到达后核对未完结订单 → 仍在挂的接管 → 策略按名字认领。
+ */
+#include "trade_server_t.h"
+#include "trade_server_internal.h"
+
+#include "ploutus/log/logger_t.h"
+#include "ploutus/interface/order_owner_name_i.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <future>
+#include <stdexcept>
+#include <thread>
+
+using namespace ploutus::trade;
+using namespace ploutus::trade::detail;
+using namespace ploutus::protobuf;
+using ploutus::i::receptor_i;
+
+namespace
+{
+    const char* k_log_tag = "[trade_server]";
+
+    std::string owner_contract_key(const std::string& owner, const std::string& contract)
+    {
+        return owner + "|" + contract;
+    }
+
+    std::string exchange_key(const std::string& contract, const std::string& exchange_id)
+    {
+        return contract + "|" + order_journal_t::clean(exchange_id);
+    }
+
+    // 把一笔带符号成交并入净持仓（均价：加仓加权，减仓不变，反手取成交价）
+    void add_fill(strategy_position_state_t& state, const int64_t delta, const double price)
+    {
+        if (delta == 0)
+        {
+            return;
+        }
+
+        const int64_t before = state.volume;
+        const int64_t after = before + delta;
+        if (before == 0 || (before > 0) == (delta > 0))
+        {
+            if (before == 0 || !std::isfinite(state.avg_filled_price))
+            {
+                state.avg_filled_price = price;
+            }
+            else
+            {
+                state.avg_filled_price = (state.avg_filled_price * static_cast<double>(std::llabs(before))
+                    + price * static_cast<double>(std::llabs(delta))) / static_cast<double>(std::llabs(after));
+            }
+        }
+        else if (after == 0)
+        {
+            state.avg_filled_price = NAN;
+        }
+        else if ((after > 0) != (before > 0))
+        {
+            state.avg_filled_price = price;
+        }
+        state.volume = after;
+    }
+} // namespace
+
+void trade_server_t::post_external_order_report(const order_result_t& report)
+{
+    auto copy = std::make_shared<order_result_t>(report);
+    post([this, copy]
+    {
+        const auto adopted = adopted_by_exch_.find(exchange_key(copy->contract(), copy->exchange_id()));
+        if (adopted != adopted_by_exch_.end())
+        {
+            handle_adopted_report(adopted->second, *copy);
+            return;
+        }
+
+        ledger_->apply_external_order(copy->contract(), copy->exchange_id(), copy->target_px(),
+            copy->remain_volume(), copy->done(), false);
+    });
+}
+
+bool trade_server_t::open_journal(const std::string& path)
+{
+    if (worker_.get_id() == std::this_thread::get_id())
+    {
+        throw std::logic_error("trade_server_t::open_journal must not be called from the worker thread");
+    }
+
+    auto done = std::make_shared<std::promise<bool>>();
+    auto future = done->get_future();
+    const bool queued = post([this, path, done]
+    {
+        auto journal = std::make_unique<order_journal_t>();
+        if (!journal->open(path))
+        {
+            done->set_value(false);
+            return;
+        }
+
+        seed_order_ids(journal->max_ts_id() + 1);
+        recovered_positions_.clear();
+        recovery_candidates_.clear();
+        for (const auto& entry : journal->orders())
+        {
+            const auto& order = entry.second;
+            if (!order.has_place)
+            {
+                continue;
+            }
+
+            if (order.filled != 0)
+            {
+                add_fill(recovered_positions_[owner_contract_key(order.owner, order.contract)], order.filled,
+                    std::isfinite(order.avg_px) && order.avg_px > 0 ? order.avg_px : order.price);
+            }
+
+            if (!order.done)
+            {
+                recovery_candidates_.push_back(order);
+            }
+        }
+        recovery_pending_ = !recovery_candidates_.empty();
+        PLOUTUS_LOGI("{} journal opened path={} orders={} unfinished={} next_order_id={}", k_log_tag, path,
+            journal->orders().size(), recovery_candidates_.size(), journal->max_ts_id() + 1);
+        journal_ = std::move(journal);
+        done->set_value(true);
+    });
+    return queued && future.get();
+}
+
+void trade_server_t::claim_orders(const std::string& owner, const std::string& contract,
+    std::shared_ptr<receptor_i> receptor, claim_callback_t on_claimed)
+{
+    if (!receptor || !on_claimed)
+    {
+        return;
+    }
+
+    post([this, owner, contract, receptor = std::move(receptor), on_claimed = std::move(on_claimed)]() mutable
+    {
+        pending_claim_t claim{owner, contract, std::move(receptor), std::move(on_claimed)};
+        if (!journal_)
+        {
+            claim.on_claimed(recovered_owner_state_t{});
+            return;
+        }
+
+        if (recovery_pending_)
+        {
+            pending_claims_.push_back(std::move(claim));
+            return;
+        }
+        complete_claim(claim);
+    });
+}
+
+void trade_server_t::journal_place(const uint64_t id, const place_order_t& order, const std::shared_ptr<receptor_i>& owner)
+{
+    if (!journal_)
+    {
+        return;
+    }
+
+    const auto* named = dynamic_cast<const i::order_owner_name_i*>(owner.get());
+    journal_->record_place(id, named ? named->order_owner_name() : std::string(), order);
+}
+
+void trade_server_t::recover_from_snapshot(const query_placeorder_t* orders)
+{
+    if (!recovery_pending_)
+    {
+        return;
+    }
+
+    if (!orders)
+    {
+        PLOUTUS_LOGE("{} cannot verify {} unfinished orders from last run without open orders snapshot, "
+            "they are not adopted", k_log_tag, recovery_candidates_.size());
+    }
+    else
+    {
+        for (const auto& entry : recovery_candidates_)
+        {
+            const query_placeorder_t::info_t* row = nullptr;
+            for (const auto& info : orders->info())
+            {
+                const bool same_exchange_id = !entry.exch_id.empty() && info.contract() == entry.contract
+                    && order_journal_t::clean(info.exchange_id()) == entry.exch_id;
+                const bool same_order_ref = entry.td_id != 0 && !entry.session.empty()
+                    && info.has_local_id() && info.local_id() == entry.td_id
+                    && order_journal_t::clean(info.broker_session()) == entry.session;
+                if (same_exchange_id || same_order_ref)
+                {
+                    row = &info;
+                    break;
+                }
+            }
+
+            if (!row)
+            {
+                // 查询只返回当日委托：查不到说明柜台没收到，或已不在当日（不会再变化）
+                PLOUTUS_LOGW("{} order from last run not found at counter, treat as done ts_id={} td_id={} "
+                    "exch_id={} filled={}", k_log_tag, entry.ts_id, entry.td_id, entry.exch_id, entry.filled);
+                order_result_t final_result;
+                final_result.set_status(order_result_t::CANCEL);
+                final_result.set_filled_volume(entry.filled);
+                final_result.set_cancel_volume(entry.volume - entry.filled);
+                final_result.set_remain_volume(0);
+                final_result.set_done(true);
+                final_result.set_exchange_id(entry.exch_id);
+                journal_->record_report(entry.ts_id, final_result);
+                continue;
+            }
+
+            const int64_t delta = row->filled_volume() - entry.filled;
+            if (delta != 0)
+            {
+                add_fill(recovered_positions_[owner_contract_key(entry.owner, entry.contract)], delta, entry.price);
+            }
+
+            if (row->done() || row->remain_volume() == 0)
+            {
+                order_result_t final_result;
+                final_result.set_status(row->filled_volume() == entry.volume ? order_result_t::FILLED : order_result_t::CANCEL);
+                final_result.set_filled_volume(row->filled_volume());
+                final_result.set_cancel_volume(row->cancel_volume());
+                final_result.set_remain_volume(0);
+                final_result.set_done(true);
+                if (row->has_avg_filled_px())
+                {
+                    final_result.set_avg_filled_px(row->avg_filled_px());
+                }
+                final_result.set_exchange_id(row->exchange_id());
+                journal_->record_report(entry.ts_id, final_result);
+                PLOUTUS_LOGI("{} order from last run finished while offline ts_id={} filled={}", k_log_tag,
+                    entry.ts_id, row->filled_volume());
+                continue;
+            }
+            adopt_recovered_order(entry, *row);
+        }
+    }
+
+    recovery_candidates_.clear();
+    recovery_pending_ = false;
+    auto claims = std::move(pending_claims_);
+    pending_claims_.clear();
+    for (auto& claim : claims)
+    {
+        complete_claim(claim);
+    }
+}
+
+void trade_server_t::adopt_recovered_order(const journal_order_t& entry, const query_placeorder_t::info_t& row)
+{
+    if (row.has_target_vo() && row.target_vo() != entry.volume)
+    {
+        PLOUTUS_LOGE("{} order from last run does not match counter, not adopted ts_id={} volume={} counter_volume={}",
+            k_log_tag, entry.ts_id, entry.volume, row.target_vo());
+        return;
+    }
+
+    place_order_t order;
+    order.set_contract(entry.contract);
+    order.set_price(entry.price);
+    order.set_volume(entry.volume);
+    order.set_direction(entry.direction);
+    order.set_time_condition(entry.time_condition);
+
+    order_result_t current;
+    current.set_local_id(entry.ts_id);
+    current.set_contract(entry.contract);
+    current.set_exchange_id(row.exchange_id());
+    current.set_status(row.filled_volume() != 0 ? order_result_t::PARTIAL : order_result_t::ACCEPT);
+    current.set_done(false);
+    current.set_direction(entry.direction);
+    current.set_time_condition(entry.time_condition);
+    current.set_target_px(entry.price);
+    current.set_target_vo(entry.volume);
+    current.set_filled_volume(row.filled_volume());
+    current.set_cancel_volume(row.cancel_volume());
+    current.set_remain_volume(row.remain_volume());
+    current.set_broker_session(row.broker_session());
+    if (row.has_avg_filled_px() && row.filled_volume() != 0)
+    {
+        current.set_avg_filled_px(row.avg_filled_px());
+    }
+
+    ledger_->adopt_order(entry.ts_id, order, current, 0);
+    ledger_->mark_own_order(entry.contract, row.exchange_id());
+
+    order_state_t context;
+    context.receptor = std::make_shared<td_receptor_t>(self_weak_, td_receptor_t::role_t::order, entry.ts_id);
+    context.ready_to_cancel = true;        // 柜台已有交易所编号
+    context.broker_session = row.broker_session();
+    context.journal_bound = true;          // 流水里已有 bind 行
+    context.journal_session_bound = true;
+    orders_[entry.ts_id] = std::move(context);
+
+    adopted_order_t adopted;
+    adopted.owner = entry.owner;
+    adopted.contract = entry.contract;
+    adopted.exch_id = row.exchange_id();
+    adopted.td_id = row.has_local_id() ? row.local_id() : entry.td_id;
+    adopted.filled_counted = row.filled_volume();
+    adopted_by_exch_[exchange_key(entry.contract, row.exchange_id())] = entry.ts_id;
+    adopted_orders_[entry.ts_id] = std::move(adopted);
+
+    journal_->record_report(entry.ts_id, current);
+    PLOUTUS_LOGI("{} adopted order from last run ts_id={} owner={} contract={} remain={} exch_id={}", k_log_tag,
+        entry.ts_id, entry.owner, entry.contract, row.remain_volume(), order_journal_t::clean(row.exchange_id()));
+}
+
+void trade_server_t::handle_adopted_report(const uint64_t ts_id, order_result_t report)
+{
+    const auto adopted = adopted_orders_.find(ts_id);
+    if (adopted == adopted_orders_.end())
+    {
+        return;
+    }
+
+    // 外部委托回报不带状态 / 方向：按累计量补齐后走正常回报流程
+    const auto latest = ledger_->order_result(ts_id);
+    report.set_local_id(adopted->second.td_id);
+    report.set_direction(latest.direction());
+    report.set_time_condition(latest.time_condition());
+    report.set_cancel_ready(true);
+    if (report.done())
+    {
+        report.set_status(report.filled_volume() == latest.target_vo() ? order_result_t::FILLED : order_result_t::CANCEL);
+    }
+    else
+    {
+        report.set_status(report.filled_volume() != 0 ? order_result_t::PARTIAL : order_result_t::ACCEPT);
+    }
+
+    if (!adopted->second.claimed && report.filled_volume() != adopted->second.filled_counted)
+    {
+        // 认领前的成交记到恢复持仓里，认领时一并交给策略
+        add_fill(recovered_positions_[owner_contract_key(adopted->second.owner, adopted->second.contract)],
+            report.filled_volume() - adopted->second.filled_counted, latest.target_px());
+        adopted->second.filled_counted = report.filled_volume();
+    }
+
+    handle_order_report(ts_id, report);
+    if (report.done() && orders_.find(ts_id) == orders_.end())
+    {
+        adopted_by_exch_.erase(exchange_key(adopted->second.contract, adopted->second.exch_id));
+        adopted_orders_.erase(adopted);
+    }
+}
+
+void trade_server_t::cancel_adopted_order(const uint64_t ts_id, order_state_t&)
+{
+    const auto adopted = adopted_orders_.find(ts_id);
+    if (adopted == adopted_orders_.end())
+    {
+        return;
+    }
+
+    // 不置 cancel_in_flight：交易所端的撤单拒绝柜台不一定回报，策略可以再撤。
+    // local_id 置 0：旧会话的 OrderRef 在本会话可能重号，柜台按交易所编号撤
+    cancel_order_t cancel;
+    cancel.set_local_id(0);
+    cancel.set_exchange_id(adopted->second.exch_id);
+    msg_t request = { msg_t::EXT_ABT, &cancel };
+    try
+    {
+        td_adapter_->send(request, adopted_cancel_receptor_);
+    }
+    catch (const std::exception& error)
+    {
+        PLOUTUS_LOGE("{} cancel of adopted order failed ts_id={} error={}", k_log_tag, ts_id, error.what());
+    }
+    catch (...)
+    {
+        PLOUTUS_LOGE("{} cancel of adopted order failed ts_id={}", k_log_tag, ts_id);
+    }
+}
+
+void trade_server_t::handle_adopted_cancel_rejected(const order_result_t& report)
+{
+    const auto exch_id = order_journal_t::clean(report.exchange_id());
+    for (const auto& entry : adopted_orders_)
+    {
+        if (order_journal_t::clean(entry.second.exch_id) != exch_id)
+        {
+            continue;
+        }
+
+        if (orders_.find(entry.first) == orders_.end())
+        {
+            return;
+        }
+
+        PLOUTUS_LOGW("{} cancel of adopted order rejected ts_id={} exch_id={}", k_log_tag, entry.first, exch_id);
+        auto rejected = ledger_->order_result(entry.first);
+        rejected.set_status(order_result_t::CANCEL_REJECTED);
+        rejected.set_done(false);
+        rejected.set_volume(0);
+        rejected.set_cancel(0);
+        router_->route(rejected);
+        return;
+    }
+}
+
+void trade_server_t::complete_claim(pending_claim_t& claim)
+{
+    const auto owner = order_owner(claim.receptor);
+    const auto owner_id = ledger_->owner_id(owner);
+
+    recovered_owner_state_t state;
+    const auto position = recovered_positions_.find(owner_contract_key(claim.owner, claim.contract));
+    if (position != recovered_positions_.end())
+    {
+        state.volume = position->second.volume;
+        state.avg_filled_price = position->second.avg_filled_price;
+        if (state.volume != 0)
+        {
+            ledger_->set_strategy_position(owner_id, claim.contract, position->second);
+        }
+        recovered_positions_.erase(position);
+    }
+
+    std::vector<uint64_t> claimed;
+    for (auto& entry : adopted_orders_)
+    {
+        auto& adopted = entry.second;
+        if (adopted.claimed || adopted.owner != claim.owner || adopted.contract != claim.contract)
+        {
+            continue;
+        }
+
+        const auto context = orders_.find(entry.first);
+        if (context == orders_.end())
+        {
+            continue;
+        }
+
+        adopted.claimed = true;
+        ledger_->set_order_owner(entry.first, owner_id);
+        context->second.owner = owner;
+        router_->add(entry.first, claim.receptor);
+
+        const auto latest = ledger_->order_result(entry.first);
+        state.live_orders.push_back({entry.first, latest.remain_volume(), latest.target_px()});
+        claimed.push_back(entry.first);
+    }
+
+    PLOUTUS_LOGI("{} orders claimed owner={} contract={} position={} live_orders={}", k_log_tag, claim.owner,
+        claim.contract, state.volume, state.live_orders.size());
+    claim.on_claimed(state);
+
+    for (const auto id : claimed)
+    {
+        auto accept = ledger_->order_result(id);
+        accept.set_status(order_result_t::ACCEPT);
+        accept.set_volume(0);
+        accept.set_cancel(0);
+        router_->route(accept);
+    }
+}

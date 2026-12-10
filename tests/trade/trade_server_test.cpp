@@ -9,13 +9,21 @@
 #include <protobuf/query_t.pb.h>
 #include <ploutus/trade/trade_server_t.h>
 #include <ploutus/interface/order_recovery_i.h>
+#include <ploutus/interface/external_order_source_i.h>
 #include <ploutus/trade/self_trader_t.h>
+#include <ploutus/exchange/td_rander_t.h>
 #include <ploutus/pricer/strategy/order_handler_t.h>
 
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <functional>
 #include <limits>
 #include <memory>
+#include <mutex>
+#include <optional>
+#include <thread>
 #include <vector>
 #include <catch.hpp>
 
@@ -964,7 +972,7 @@ TEST_CASE("trade_server init_query chains capital query after POS_STS", "[trade]
     ts->send(request, strat);
     ts->wait_idle();
     REQUIRE(strat->results().back().status() == order_result_t::REJECT);
-    REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MARGIN);
+    REQUIRE(strat->results().back().reason() == order_result_t::POSITION_NOT_READY);
 
     query_position_t position;
     position.set_succeed(true);
@@ -1718,7 +1726,7 @@ TEST_CASE("unvalued configured positions and missing margin rates block new expo
     info->set_contract("rb1705");
     info->set_ydposition(10);
     info->set_usemargin(2000.0);
-    ledger.on_position(position);
+    ledger.apply_position_snapshot(position);
 
     const auto valued = ledger.view("rb1705");
     REQUIRE(valued.pos.bought_yesterday == 10);
@@ -1823,31 +1831,31 @@ TEST_CASE("order ledger reconciles strategy owned positions and ignores duplicat
 
     place(1, first_owner, 5);
     const auto first_fill = make_fill(1, "rb1705", 5, 100.0, place_order_t::OPEN);
-    REQUIRE(ledger.apply(1, first_fill));
+    REQUIRE(ledger.apply_report(1, first_fill).has_value());
     REQUIRE(ledger.strategy_position(first_owner, "rb1705").volume == 5);
     REQUIRE(ledger.strategy_position(second_owner, "rb1705").volume == 0);
 
     place(2, second_owner, 3);
     const auto second_fill = make_fill(2, "rb1705", 3, 100.0, place_order_t::OPEN);
-    REQUIRE(ledger.apply(2, second_fill));
+    REQUIRE(ledger.apply_report(2, second_fill).has_value());
     REQUIRE(ledger.view("rb1705").pos.bought == 8);
     REQUIRE(ledger.strategy_position(first_owner, "rb1705").volume == 5);
     REQUIRE(ledger.strategy_position(second_owner, "rb1705").volume == 3);
 
-    REQUIRE(ledger.apply(1, first_fill));
+    REQUIRE(ledger.apply_report(1, first_fill).has_value());
     REQUIRE(ledger.view("rb1705").pos.bought == 8);
     REQUIRE(ledger.strategy_position(first_owner, "rb1705").volume == 5);
 
     auto inconsistent = first_fill;
     inconsistent.set_filled_volume(6);
-    REQUIRE_FALSE(ledger.apply(1, inconsistent));
+    REQUIRE_FALSE(ledger.apply_report(1, inconsistent).has_value());
     REQUIRE(ledger.view("rb1705").pos.bought == 8);
 
-    ledger.bind_order_ids(101, 1);
-    ledger.remove_completed_order(101);
-    REQUIRE_FALSE(ledger.has_tracked_order(1));
-    REQUIRE(ledger.has_tracked_order(2));
-    REQUIRE(ledger.find_strategy_order_id(101) == 0);
+    REQUIRE(ledger.bind_ids(101, 1));
+    ledger.remove_order(1);
+    REQUIRE_FALSE(ledger.has_order(1));
+    REQUIRE(ledger.has_order(2));
+    REQUIRE(ledger.find_ts_id(101) == 0);
 }
 
 TEST_CASE("order ledger closes and reverses strategy owned positions correctly", "[trade][reconciliation]")
@@ -1881,27 +1889,27 @@ TEST_CASE("order ledger closes and reverses strategy owned positions correctly",
     };
 
     place(1, first_owner, 5);
-    REQUIRE(ledger.apply(1, make_fill(1, "rb1705", 5, 100.0, place_order_t::OPEN)));
+    REQUIRE(ledger.apply_report(1, make_fill(1, "rb1705", 5, 100.0, place_order_t::OPEN)).has_value());
     place(2, first_owner, -2);
-    REQUIRE(ledger.apply(2, make_fill(2, "rb1705", -2, 101.0, place_order_t::OPEN)));
+    REQUIRE(ledger.apply_report(2, make_fill(2, "rb1705", -2, 101.0, place_order_t::OPEN)).has_value());
 
     auto first_position = ledger.strategy_position(first_owner, "rb1705");
     REQUIRE(first_position.volume == 3);
     REQUIRE(first_position.avg_filled_price == 100.0);
 
     place(3, second_owner, 5);
-    REQUIRE(ledger.apply(3, make_fill(3, "rb1705", 5, 100.0, place_order_t::OPEN)));
+    REQUIRE(ledger.apply_report(3, make_fill(3, "rb1705", 5, 100.0, place_order_t::OPEN)).has_value());
     place(4, second_owner, -5);
-    REQUIRE(ledger.apply(4, make_fill(4, "rb1705", -5, 102.0, place_order_t::OPEN)));
+    REQUIRE(ledger.apply_report(4, make_fill(4, "rb1705", -5, 102.0, place_order_t::OPEN)).has_value());
 
     const auto second_position = ledger.strategy_position(second_owner, "rb1705");
     REQUIRE(second_position.volume == 0);
     REQUIRE(std::isnan(second_position.avg_filled_price));
 
     place(5, third_owner, 5);
-    REQUIRE(ledger.apply(5, make_fill(5, "rb1705", 5, 100.0, place_order_t::OPEN)));
+    REQUIRE(ledger.apply_report(5, make_fill(5, "rb1705", 5, 100.0, place_order_t::OPEN)).has_value());
     place(6, third_owner, -8);
-    REQUIRE(ledger.apply(6, make_fill(6, "rb1705", -8, 103.0, place_order_t::OPEN)));
+    REQUIRE(ledger.apply_report(6, make_fill(6, "rb1705", -8, 103.0, place_order_t::OPEN)).has_value());
 
     const auto third_position = ledger.strategy_position(third_owner, "rb1705");
     REQUIRE(third_position.volume == -3);
@@ -1939,13 +1947,13 @@ TEST_CASE("order ledger adds occupied margin to broker available capital", "[tra
     decision_t decision(place_order_t::OPEN);
     ledger.place(1, decision, order, initial);
     const auto fill = make_fill(1, "rb1705", 10, 100.0, place_order_t::OPEN);
-    ledger.apply(1, fill);
+    ledger.apply_report(1, fill);
     REQUIRE(ledger.view("rb1705").total_margin_cost == Approx(2660.0));
 
     query_customercapital_t capital;
     capital.set_succeed(true);
     capital.add_info()->set_availablecapital(100.0);
-    ledger.on_capital(capital);
+    ledger.apply_capital_snapshot(capital);
     REQUIRE(ledger.view("rb1705").margin_budget == Approx(2760.0));
 }
 
@@ -1976,7 +1984,7 @@ TEST_CASE("margin reserves each open order and values positions independently of
         result.set_status(order_result_t::CANCEL);
         result.set_cancel_volume(volume);
         result.set_volume(0);
-        REQUIRE(ledger.apply(id, result));
+        REQUIRE(ledger.apply_report(id, result).has_value());
     };
 
     place(1, 2, 100.0, place_order_t::OPEN);
@@ -1991,7 +1999,7 @@ TEST_CASE("margin reserves each open order and values positions independently of
     partial.set_status(order_result_t::PARTIAL);
     partial.set_done(false);
     partial.set_remain_volume(1);
-    REQUIRE(ledger.apply(1, partial));
+    REQUIRE(ledger.apply_report(1, partial).has_value());
     check_margin(800.0);
     cancel(2, 3, 0, place_order_t::OPEN);
     check_margin(200.0);
@@ -2003,7 +2011,7 @@ TEST_CASE("margin reserves each open order and values positions independently of
     cancel(3, -1, 0, place_order_t::CLOSE_TODAY);
     check_margin(100.0);
     place(4, -1, 80.0, place_order_t::CLOSE_TODAY);
-    REQUIRE(ledger.apply(4, make_fill(4, "rb1705", -1, 80.0, place_order_t::CLOSE_TODAY)));
+    REQUIRE(ledger.apply_report(4, make_fill(4, "rb1705", -1, 80.0, place_order_t::CLOSE_TODAY)).has_value());
     check_margin(0.0);
 }
 
@@ -2048,8 +2056,8 @@ TEST_CASE("broker position margin is summed separately and refreshed as a snapsh
     short_row->set_usemargin(1000.0);
     short_row->set_frozonmargin(300.0);
 
-    ledger.on_position(position);
-    ledger.on_position(position);
+    ledger.apply_position_snapshot(position);
+    ledger.apply_position_snapshot(position);
     const auto view = ledger.view("rb1705");
     REQUIRE(view.pos.long_margin == Approx(1650.0));
     REQUIRE(view.pos.short_margin == Approx(1000.0));
@@ -2078,7 +2086,7 @@ TEST_CASE("net position limits cover either side filling first", "[trade][trade_
 TEST_CASE("explicit close selects and validates an available position bucket", "[trade][trade_server]")
 {
     ledger_view_t view;
-    view.close_order = 10;
+    view.close_policy = close_policy_t::as_requested;
     view.pos.bought_yesterday = 2;
     view.pos.bought = 4;
     auto order = make_order("rb1705", -3, 100.0);
@@ -2139,6 +2147,238 @@ TEST_CASE("invalid terminal reports leave the order and its reservation active",
     REQUIRE(receptor->results().back().cancel() == 3);
     REQUIRE(ts->strategy_inflight_volume("rb1705", receptor) == 0);
     REQUIRE(ts->strategy_position("rb1705", receptor).volume == 2);
+}
+
+namespace
+{
+    // 能向柜台查单的 Td：查单时回测试预设的柜台权威状态
+    class reconciling_td_t final : public sender_i, public order_recovery_i
+    {
+        public:
+            static constexpr uint64_t k_td_id = 41;
+
+            void send(msg_t& request, shared_ptr<receptor_i> receptor) override
+            {
+                if (request.type != msg_t::PLC_ORD)
+                {
+                    return;
+                }
+
+                const auto& place = *static_cast<const place_order_t*>(request.buf);
+                recipient = receptor;
+                order_result_t result;
+                result.set_contract(place.contract());
+                result.set_local_id(k_td_id);
+                result.set_broker_session("session-r");
+                result.set_status(order_result_t::NEW);
+                result.set_done(false);
+                result.set_direction(place.direction());
+                result.set_time_condition(place.time_condition());
+                result.set_price(place.price());
+                result.set_target_px(place.price());
+                result.set_target_vo(place.volume());
+                result.set_remain_volume(place.volume());
+                result.set_filled_volume(0);
+                result.set_cancel_volume(0);
+                receptor->recv(msg_t{msg_t::ORD_STS, &result});
+                result.set_status(order_result_t::ACCEPT);
+                result.set_cancel_ready(true);
+                receptor->recv(msg_t{msg_t::ORD_STS, &result});
+            }
+
+            void reconcile_order(uint64_t td_id, const string& session, const string& contract,
+                                 const shared_ptr<receptor_i>& receptor) override
+            {
+                ++queries;
+                if (answer && td_id == k_td_id && session == "session-r" && contract == answer->contract())
+                {
+                    auto copy = *answer;
+                    receptor->recv(msg_t{msg_t::ORD_STS, &copy});
+                }
+            }
+
+            void push(order_result_t report)
+            {
+                recipient->recv(msg_t{msg_t::ORD_STS, &report});
+            }
+
+            std::atomic<unsigned> queries{0};
+            std::optional<order_result_t> answer;   // 下发错误回报之前设好，之后只在 Ts 工作线程读
+            shared_ptr<receptor_i> recipient;
+    };
+
+    order_result_t gfd_report(uint64_t td_id, order_result_t::status_t status, bool done,
+        int64_t target, int64_t filled, int64_t cancel, int64_t remain)
+    {
+        auto report = make_fill(td_id, "rb1705", filled, 100.0, place_order_t::OPEN);
+        report.set_time_condition(place_order_t::GFD);
+        report.set_status(status);
+        report.set_done(done);
+        report.set_target_vo(target);
+        report.set_cancel_volume(cancel);
+        report.set_remain_volume(remain);
+        report.set_broker_session("session-r");
+        return report;
+    }
+
+    // Ts 的对账由工作线程定时触发，wait_idle 返回后仍可能有回报进来：收集与读取都要加锁
+    class locked_collector_t final : public receptor_i
+    {
+        public:
+            void recv(const msg_t& msg) override
+            {
+                if (msg.type == msg_t::ORD_STS)
+                {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    results_.push_back(*static_cast<const order_result_t*>(msg.buf));
+                    changed_.notify_all();
+                }
+            }
+
+            // 等到至少 count 条回报，返回其副本；超时返回空
+            vector<order_result_t> wait_for(size_t count)
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                if (!changed_.wait_for(lock, std::chrono::seconds(10), [&] { return results_.size() >= count; }))
+                {
+                    return {};
+                }
+                return results_;
+            }
+
+        private:
+            std::mutex mutex_;
+            std::condition_variable changed_;
+            vector<order_result_t> results_;
+    };
+}
+
+TEST_CASE("trade_server queries the broker when a terminal report does not add up", "[trade][trade_server][reconcile]")
+{
+    config_t::init_conf();
+    auto td = make_shared<reconciling_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<locked_collector_t>();
+    auto order = make_order("rb1705", 5, 100.0);
+    order.set_time_condition(place_order_t::GFD);
+    msg_t request = {msg_t::PLC_ORD, &order};
+    ts->send(request, strat);
+    const auto accepted = strat->wait_for(1);
+    REQUIRE(accepted.size() == 1);
+    REQUIRE(accepted.back().status() == order_result_t::ACCEPT);
+
+    // 柜台查单的权威结果：成交 2、撤 3
+    td->answer = gfd_report(reconciling_td_t::k_td_id, order_result_t::CANCEL, true, 5, 2, 3, 0);
+
+    // 推来的终态回报撤单量没填、剩余量还挂着：拒收，订单和占用都留着，随即向柜台查单
+    td->push(gfd_report(reconciling_td_t::k_td_id, order_result_t::CANCEL, true, 5, 2, 0, 3));
+
+    const auto results = strat->wait_for(2);
+    REQUIRE(results.size() == 2);
+    REQUIRE(td->queries.load() >= 1);
+    const auto& done = results.back();
+    REQUIRE(done.done());
+    REQUIRE(done.status() == order_result_t::CANCEL);
+    REQUIRE(done.volume() == 2);
+    REQUIRE(done.cancel() == 3);
+    REQUIRE(ts->strategy_inflight_volume("rb1705", strat) == 0);
+    REQUIRE(ts->strategy_position("rb1705", strat).volume == 2);
+    REQUIRE(ts->unresolved_orders().empty());
+}
+
+TEST_CASE("operator can force-complete an order stuck on an inconsistent terminal report", "[trade][trade_server][reconcile]")
+{
+    config_t::init_conf();
+    auto td = make_shared<recording_td_t>();   // 不支持查单：只能人工结单
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+    auto order = make_order("rb1705", 5, 100.0);
+    order.set_time_condition(place_order_t::GFD);
+    msg_t request = {msg_t::PLC_ORD, &order};
+    ts->send(request, strat);
+    ts->wait_idle();
+    REQUIRE(strat->results().size() == 1);
+    const uint64_t ts_id = strat->results().back().local_id();
+    const uint64_t td_id = td->last_td_local_id();
+
+    auto partial = gfd_report(td_id, order_result_t::PARTIAL, false, 5, 2, 0, 3);
+    td->report(partial);
+    auto sloppy = gfd_report(td_id, order_result_t::CANCEL, true, 5, 2, 0, 3);
+    td->report(sloppy);
+    ts->wait_idle();
+    REQUIRE(strat->results().size() == 2);
+    REQUIRE_FALSE(strat->results().back().done());
+    REQUIRE(ts->strategy_inflight_volume("rb1705", strat) == 3);
+
+    const auto unresolved = ts->unresolved_orders();
+    REQUIRE(unresolved.size() == 1);
+    REQUIRE(unresolved[0].ts_id == ts_id);
+    REQUIRE(unresolved[0].contract == "rb1705");
+    REQUIRE(unresolved[0].original == 5);
+    REQUIRE(unresolved[0].known_filled == 2);
+    REQUIRE(unresolved[0].known_canceled == 0);
+    REQUIRE(unresolved[0].rejected_report.status() == order_result_t::CANCEL);
+    REQUIRE(unresolved[0].rejected_report.remain_volume() == 3);
+
+    REQUIRE_FALSE(ts->force_complete_order(ts_id, 1));         // 少于已确认的成交
+    REQUIRE_FALSE(ts->force_complete_order(ts_id, 6));         // 超过委托量
+    REQUIRE_FALSE(ts->force_complete_order(ts_id, 3));         // 多出成交却没给均价
+    REQUIRE_FALSE(ts->force_complete_order(ts_id + 1000, 2));  // 没有这张单
+    REQUIRE(strat->results().size() == 2);
+    REQUIRE(ts->unresolved_orders().size() == 1);
+
+    SECTION("柜台确认只成交了已知的 2 手")
+    {
+        REQUIRE(ts->force_complete_order(ts_id, 2));
+        ts->wait_idle();
+        REQUIRE(strat->results().size() == 3);
+        const auto& done = strat->results().back();
+        REQUIRE(done.done());
+        REQUIRE(done.status() == order_result_t::CANCEL);
+        REQUIRE(done.filled_volume() == 2);
+        REQUIRE(done.volume() == 0);
+        REQUIRE(done.cancel() == 3);
+        REQUIRE(ts->strategy_inflight_volume("rb1705", strat) == 0);
+        REQUIRE(ts->strategy_position("rb1705", strat).volume == 2);
+    }
+
+    SECTION("柜台确认其实成交了 5 手")
+    {
+        REQUIRE(ts->force_complete_order(ts_id, 5, 100.0));
+        ts->wait_idle();
+        REQUIRE(strat->results().size() == 3);
+        const auto& done = strat->results().back();
+        REQUIRE(done.done());
+        REQUIRE(done.status() == order_result_t::FILLED);
+        REQUIRE(done.filled_volume() == 5);
+        REQUIRE(done.volume() == 3);
+        REQUIRE(done.cancel() == 0);
+        REQUIRE(ts->strategy_inflight_volume("rb1705", strat) == 0);
+        REQUIRE(ts->strategy_position("rb1705", strat).volume == 5);
+    }
+
+    REQUIRE(ts->unresolved_orders().empty());
+    REQUIRE_FALSE(ts->force_complete_order(ts_id, 2));   // 已结单
+}
+
+TEST_CASE("trade_server books td_rander rejects and frees the reservation", "[trade][trade_server][td_rander]")
+{
+    config_t::init_conf();
+    auto td = make_shared<ploutus::exchange::td_rander_t>(12345, 1.0, 1.0);
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+    auto order = make_order("rb1705", 4, 100.0);
+    msg_t request = {msg_t::PLC_ORD, &order};
+    ts->send(request, strat);
+    ts->wait_idle();
+
+    REQUIRE(strat->results().size() == 1);
+    const auto& rejected = strat->results().back();
+    REQUIRE(rejected.status() == order_result_t::REJECT);
+    REQUIRE(rejected.done());
+    REQUIRE(rejected.cancel() == 4);
+    REQUIRE(ts->strategy_inflight_volume("rb1705", strat) == 0);
+    REQUIRE(ts->unresolved_orders().empty());
 }
 
 TEST_CASE("self trader routes accepted and terminal reports through a real trade server", "[trade][self_trade]")
@@ -2241,4 +2481,185 @@ TEST_CASE("self trader preserves fill and cancel deltas on the same terminal rep
     REQUIRE(result.cancel_volume() == 2);
     REQUIRE(result.remain_volume() == 0);
     REQUIRE(result.avg_filled_px() == Approx((95.0 * 2 + 99.0) / 3));
+}
+
+namespace
+{
+    // 支持外部委托推送的 fake 柜台：下单行为同 recording_td_t
+    class external_td_t final : public sender_i, public external_order_source_i
+    {
+        public:
+            void send(msg_t& req, shared_ptr<receptor_i> receptor) override
+            {
+                inner.send(req, receptor);
+            }
+
+            void set_external_order_receptor(const shared_ptr<receptor_i>& receptor) override
+            {
+                listener_ = receptor;
+            }
+
+            void push_external(const string& contract, const string& exchange_id, const double price,
+                const int64_t remain, const bool done)
+            {
+                order_result_t result;
+                result.set_contract(contract);
+                result.set_exchange_id(exchange_id);
+                result.set_target_px(price);
+                result.set_target_vo(remain);
+                result.set_remain_volume(remain);
+                result.set_filled_volume(0);
+                result.set_cancel_volume(0);
+                result.set_done(done);
+                auto listener = listener_.lock();
+                REQUIRE(listener);
+                listener->recv(msg_t{msg_t::ORD_STS, &result});
+            }
+
+            recording_td_t inner;
+
+        private:
+            weak_ptr<receptor_i> listener_;
+    };
+
+    query_placeorder_t::info_t* add_open_order(query_placeorder_t& orders, const string& contract,
+        const string& exchange_id, const double price, const int64_t remain, const bool done)
+    {
+        auto* info = orders.add_info();
+        info->set_contract(contract);
+        info->set_exchange_id(exchange_id);
+        info->set_target_px(price);
+        info->set_target_vo(remain);
+        info->set_remain_volume(remain);
+        info->set_done(done);
+        return info;
+    }
+
+    order_result_t::status_t place_and_wait(const shared_ptr<trade_server_t>& ts,
+        const shared_ptr<strategy_collector_t>& strat, const string& contract, const int64_t volume, const double price)
+    {
+        auto order = make_order(contract, volume, price);
+        msg_t request = {msg_t::PLC_ORD, &order};
+        ts->send(request, strat);
+        ts->wait_idle();
+        return strat->results().back().status();
+    }
+}
+
+TEST_CASE("self trade check sees live external orders pushed by Td", "[trade][trade_server][self_trade]")
+{
+    config_t::init_conf();
+    auto td = make_shared<external_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+
+    // 其他终端在 3500 挂了买单
+    td->push_external("rb1705", "E1", 3500.0, 2, false);
+    ts->wait_idle();
+
+    REQUIRE(place_and_wait(ts, strat, "rb1705", -1, 3500.0) == order_result_t::REJECT);
+    REQUIRE(strat->results().back().reason() == order_result_t::SELF_TRADE);
+
+    // 低于外部卖价的买单、其他合约不受影响
+    REQUIRE(place_and_wait(ts, strat, "rb1705", -1, 3501.0) == order_result_t::ACCEPT);
+    REQUIRE(place_and_wait(ts, strat, "rb1710", -1, 3400.0) == order_result_t::ACCEPT);
+
+    // 外部买单撤掉后可以卖
+    td->push_external("rb1705", "E1", 3500.0, 0, true);
+    ts->wait_idle();
+    REQUIRE(place_and_wait(ts, strat, "rb1705", -1, 3500.0) == order_result_t::ACCEPT);
+}
+
+TEST_CASE("init_query loads open orders after capital for the self trade check", "[trade][trade_server][self_trade]")
+{
+    config_t::init_conf();
+    auto td = make_shared<external_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+
+    ts->init_query();
+    ts->wait_idle();
+
+    query_position_t position;
+    position.set_succeed(true);
+    msg_t pos = {msg_t::POS_STS, &position};
+    ts->recv(pos);
+    ts->wait_idle();
+
+    query_customercapital_t capital;
+    capital.set_succeed(true);
+    msg_t cap = {msg_t::CUSCAP_STS, &capital};
+    ts->recv(cap);
+    ts->wait_idle();
+
+    const auto& kinds = td->inner.query_kinds();
+    REQUIRE(kinds.size() == 3);
+    REQUIRE(kinds[2] == query_order_t::PLACEORDER);
+
+    query_placeorder_t orders;
+    orders.set_succeed(true);
+    add_open_order(orders, "rb1705", "S1", 3400.0, -3, false);  // 上次运行留下的卖单
+    add_open_order(orders, "rb1705", "S2", 3300.0, -3, true);   // 已完结，不算
+    add_open_order(orders, "rb1705", "S3", 3200.0, -3, false);  // 快照到达前已收到撤单回报
+    td->push_external("rb1705", "S3", 3200.0, 0, true);
+    msg_t open = {msg_t::PLCORD_STS, &orders};
+    ts->recv(open);
+    ts->wait_idle();
+
+    REQUIRE(place_and_wait(ts, strat, "rb1705", 1, 3400.0) == order_result_t::REJECT);
+    REQUIRE(strat->results().back().reason() == order_result_t::SELF_TRADE);
+    REQUIRE(place_and_wait(ts, strat, "rb1705", 1, 3399.0) == order_result_t::ACCEPT);
+}
+
+TEST_CASE("own order captured by the open orders snapshot is not treated as external", "[trade][trade_server][self_trade]")
+{
+    config_t::init_conf();
+    auto td = make_shared<external_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+
+    ts->init_query();
+    query_position_t position;
+    position.set_succeed(true);
+    msg_t pos = {msg_t::POS_STS, &position};
+    ts->recv(pos);
+    query_customercapital_t capital;
+    capital.set_succeed(true);
+    msg_t cap = {msg_t::CUSCAP_STS, &capital};
+    ts->recv(cap);
+    ts->wait_idle();
+
+    REQUIRE(place_and_wait(ts, strat, "rb1705", -5, 3500.0) == order_result_t::ACCEPT);
+    const uint64_t td_id = td->inner.last_td_local_id();
+
+    // 快照把本 Ts 的卖单当成外部挂单收进来
+    query_placeorder_t orders;
+    orders.set_succeed(true);
+    add_open_order(orders, "rb1705", "OWN1", 3500.0, -5, false);
+    msg_t open = {msg_t::PLCORD_STS, &orders};
+    ts->recv(open);
+    ts->wait_idle();
+
+    // 本单撤单回报带上交易所编号，外部挂单簿里的同一笔随之失效
+    order_result_t canceled;
+    canceled.set_local_id(td_id);
+    canceled.set_exchange_id("OWN1");
+    canceled.set_contract("rb1705");
+    canceled.set_status(order_result_t::CANCEL);
+    canceled.set_done(true);
+    canceled.set_direction(place_order_t::OPEN);
+    canceled.set_time_condition(place_order_t::IOC);
+    canceled.set_price(3500.0);
+    canceled.set_volume(0);
+    canceled.set_cancel(-5);
+    canceled.set_filled_volume(0);
+    canceled.set_cancel_volume(-5);
+    canceled.set_remain_volume(0);
+    canceled.set_target_px(3500.0);
+    canceled.set_target_vo(-5);
+    td->inner.report(canceled);
+    ts->wait_idle();
+    REQUIRE(strat->results().back().status() == order_result_t::CANCEL);
+
+    REQUIRE(place_and_wait(ts, strat, "rb1705", 5, 3500.0) == order_result_t::ACCEPT);
 }

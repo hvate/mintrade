@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * mkt.cpp — Md / Td / Ts / Ss 工厂与 Ts 配置 C ABI。
+ * mkt.cpp — Md / Td / Ts / Ss / 多路行情合并 工厂与 Ts 配置 C ABI。
  * Ts 编排 rule_chain_t + order_ledger_t + order_router_t，外部并发安全。
  */
 #ifdef PLOUTUS_BUILD_AMQP
@@ -20,11 +20,6 @@
 #ifdef PLOUTUS_BUILD_USTP
 #include <ustp/md_exchange_t.h>
 #include <ustp/td_exchange_t.h>
-#endif
-#ifdef PLOUTUS_BUILD_DFITC
-#include <dfitc/md_exchange_t.h>
-#include <dfitc/l2md_exchange_t.h>
-#include <dfitc/x1td_exchange_t.h>
 #endif
 #ifdef PLOUTUS_BUILD_REM
 #include <rem/md_exchange_t.h>
@@ -61,6 +56,7 @@
 
 #include "export.h"
 #include "ploutus/log/logger_t.h"
+#include "ploutus/exchange/md_merger_t.h"
 #include "ploutus/exchange/td_rander_t.h"
 #include "ploutus/trade/trade_server_t.h"
 #include "ploutus/signal/signal_server_t.h"
@@ -80,14 +76,14 @@ namespace
 
     void* fail_md(std::shared_ptr<ploutus::i::sender_i>* md, const char* msg, unsigned type)
     {
-        PLOUTUS_LOGE("{} (type={})", msg, type);
+        PLOUTUS_LOGE("[py_mkt] {} (type={})", msg, type);
         delete md;
         return nullptr;
     }
 
     void* fail_td(std::shared_ptr<ploutus::i::sender_i>* td, const char* msg, unsigned type)
     {
-        PLOUTUS_LOGE("{} (type={})", msg, type);
+        PLOUTUS_LOGE("[py_mkt] {} (type={})", msg, type);
         delete td;
         return nullptr;
     }
@@ -115,16 +111,6 @@ extern "C"
 #ifdef PLOUTUS_BUILD_USTP
             case 1:
                 (*md).reset(new ustp::md_exchange_t(ip, broker, user, password));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_DFITC
-            case 2:
-                (*md).reset(new dfitc::md_exchange_t(ip, broker, user, password));
-                break;
-
-            case 3:
-                (*md).reset(new dfitc::l2md_exchange_t(ip, broker, user, password));
                 break;
 #endif
 
@@ -204,7 +190,7 @@ extern "C"
     {
         if (!md)
         {
-            PLOUTUS_LOGE("new_amq_svr: market handle is null");
+            PLOUTUS_LOGE("[py_mkt] new_amq_svr: market handle is null");
             return nullptr;
         }
 
@@ -223,7 +209,7 @@ extern "C"
     {
         if (!md)
         {
-            PLOUTUS_LOGE("new_zmq_svr: market handle is null");
+            PLOUTUS_LOGE("[py_mkt] new_zmq_svr: market handle is null");
             return nullptr;
         }
 
@@ -246,12 +232,6 @@ extern "C"
 #ifdef PLOUTUS_BUILD_USTP
             case 1:
                 (*td).reset(new ustp::td_exchange_t(ip, broker, user, password, location, investor));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_DFITC
-            case 2:
-                (*td).reset(new dfitc::x1td_exchange_t(ip, broker, user, password));
                 break;
 #endif
 
@@ -281,6 +261,16 @@ extern "C"
         return new std::shared_ptr<sender_i>(trade_server_t::new_trade_server(td_mkt, allow_close_today));
     }
 
+    /** 打开订单流水（须在 init_query 之前）；失败返回 false。 */
+    C_MOD_API bool trade_server_open_journal(void* ts, const char* path)
+    {
+        if (!path || !path[0])
+        {
+            return false;
+        }
+        return trade_server_from_handle(ts).open_journal(path);
+    }
+
     C_MOD_API void trade_server_init_query(void* ts)
     {
         trade_server_from_handle(ts).init_query();
@@ -298,7 +288,7 @@ extern "C"
 
     C_MOD_API void trade_server_log_position(void* ts, const char* contract)
     {
-        trade_server_from_handle(ts).print_positions(contract);
+        trade_server_from_handle(ts).log_position(contract);
     }
 
     C_MOD_API const char* trade_server_pending_requests(void* ts)
@@ -317,7 +307,7 @@ extern "C"
         }
         catch (const std::exception& error)
         {
-            PLOUTUS_LOGE("pending requests query failed: {}", error.what());
+            PLOUTUS_LOGE("[py_mkt] pending requests query failed error={}", error.what());
             return nullptr;
         }
     }
@@ -334,6 +324,79 @@ extern "C"
         auto ss = new std::shared_ptr<signal_server_t>;
         *ss = signal_server_t::new_signal_server(md_mkt, multithread);
         return ss;
+    }
+
+    /**
+     * 多路行情主备合并。mds / names 各 count 个；各毫秒参数小于 0 时用 C++ 默认值，0 表示关闭该项。
+     * 失败（无行情源、句柄为空）返回 nullptr 并记 E 日志。
+     */
+    C_MOD_API void* new_md_merger(void* mds[], const char* names[], size_t count,
+        int64_t silence_alarm_ms, int64_t max_clock_skew_ms, int64_t stall_reset_ms, int64_t lag_alarm_ms)
+    {
+        try
+        {
+            std::vector<md_merger_t::source_t> sources;
+            for (size_t i = 0; i < count; ++i)
+            {
+                if (!mds || !mds[i])
+                {
+                    PLOUTUS_LOGE("[py_mkt] new_md_merger: market handle is null index={}", i);
+                    return nullptr;
+                }
+
+                const std::string name = names && names[i] ? names[i] : "md" + std::to_string(i);
+                sources.emplace_back(name, *static_cast<std::shared_ptr<sender_i>*>(mds[i]));
+            }
+
+            md_merger_t::options_t options;
+            auto apply = [](int64_t value, std::chrono::milliseconds& option)
+            {
+                if (value >= 0)
+                {
+                    option = std::chrono::milliseconds(value);
+                }
+            };
+            apply(silence_alarm_ms, options.silence_alarm);
+            apply(max_clock_skew_ms, options.max_clock_skew);
+            apply(stall_reset_ms, options.stall_reset);
+            apply(lag_alarm_ms, options.lag_alarm);
+            return new std::shared_ptr<sender_i>(std::make_shared<md_merger_t>(std::move(sources), options));
+        }
+        catch (const std::exception& error)
+        {
+            PLOUTUS_LOGE("[py_mkt] new_md_merger failed error={}", error.what());
+            return nullptr;
+        }
+    }
+
+    /** 各路统计，JSON 数组；字段同 md_merger_t::source_stats_t。句柄不是合并器时返回 nullptr。 */
+    C_MOD_API const char* md_merger_stats(void* merger)
+    {
+        auto md = merger ? std::dynamic_pointer_cast<md_merger_t>(*static_cast<std::shared_ptr<sender_i>*>(merger)) : nullptr;
+        if (!md)
+        {
+            PLOUTUS_LOGE("[py_mkt] md_merger_stats: handle is not a md merger");
+            return nullptr;
+        }
+
+        Json::Value result(Json::arrayValue);
+        for (const auto& item : md->stats())
+        {
+            Json::Value source(Json::objectValue);
+            source["name"] = item.name;
+            source["first"] = Json::UInt64(item.first);
+            source["duplicate"] = Json::UInt64(item.duplicate);
+            source["stale"] = Json::UInt64(item.stale);
+            source["rejected"] = Json::UInt64(item.rejected);
+            source["avg_lag_ms"] = item.avg_lag_ms;
+            source["silent"] = item.silent;
+            source["last_tick_age_ms"] = Json::Int64(item.last_tick_age_ms);
+            result.append(source);
+        }
+
+        thread_local std::string response;
+        response = Json::FastWriter().write(result);
+        return response.c_str();
     }
 
     C_MOD_API void del_market(void* md)

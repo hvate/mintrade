@@ -23,7 +23,7 @@ using ploutus::utils::symbol_parser_t;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 
-static const char* const _LOG = "[td_market_t]: ";
+static const char* const k_log_tag = "[td_market]";
 
 td_market_t::td_market_t(std::shared_ptr<ploutus::i::sender_i> md_server, double slippage_in_tick)
   : td_sim_i(md_server), slippage_in_tick_(slippage_in_tick)
@@ -41,11 +41,11 @@ void td_market_t::recv(const ploutus::protobuf::msg_t& msg)
 {
     if(msg.type == msg_t::PUB_MKT)
     {
-        PLOUTUS_LOGD("{} recv PUB_MKT", _LOG);
+        PLOUTUS_LOGD("{} recv PUB_MKT", k_log_tag);
     }
     else if (msg.type == msg_t::ACK_MKT)
     {
-        PLOUTUS_LOGD("{} recv ACK_MKT", _LOG);
+        PLOUTUS_LOGD("{} recv ACK_MKT", k_log_tag);
     }
 }
     
@@ -56,7 +56,7 @@ bool td_market_t::reset()
 {
     for (const auto& it : filled_order_)
     {
-        PLOUTUS_LOGD("{} reset stat for contract {}",_LOG, it.first);
+        PLOUTUS_LOGD("{} reset stat for contract {}",k_log_tag, it.first);
         reset_stat(it.first);
     }
     return false;
@@ -131,7 +131,7 @@ void td_market_t::process_orders()
         }
         filled_order_[contract] += 1;
         filled_qty_[contract] += std::abs(result.filled_volume());
-        PLOUTUS_LOGD("{} order FILLED {} CANCEL {} REMAIN {} target_price {} filled_price {} ", _LOG, result.filled_volume(), result.cancel_volume(), result.remain_volume(), price, result.price());
+        PLOUTUS_LOGD("{} order FILLED {} CANCEL {} REMAIN {} target_price {} filled_price {}", k_log_tag, result.filled_volume(), result.cancel_volume(), result.remain_volume(), price, result.price());
 
         result.set_done(true);
         receptor->recv(rsp);

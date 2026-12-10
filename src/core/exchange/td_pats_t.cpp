@@ -22,11 +22,13 @@ using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::order_result_t;
 
-static const char* const _LOG = "[td_pats_t]: ";
+static const char* const k_log_tag = "[td_pats]";
 
 /** 将 protobuf market_data_t 一档盘口与 OHLC 字段同步至 types::market_data_t。 */
 static void update_signal_md(ploutus::types::market_data_t& dst, const market_data_t& src)
 {
+    // dst 是 Ss 的共享行情，整条 tick 作为一次更新写入
+    ploutus::types::market_data_update_t update(dst);
     dst.volume = src.volume();
     dst.turnover = src.turnover();
     dst.lastprice = src.lastprice();
@@ -88,7 +90,7 @@ bool td_pats_t::reset()
 {
     for (const auto& it : filled_order_)
     {
-        PLOUTUS_LOGD("{} reset stat for contract {}", _LOG, it.first);
+        PLOUTUS_LOGD("{} reset stat for contract {}", k_log_tag, it.first);
         reset_stat(it.first);
     }
     return false;
@@ -116,14 +118,14 @@ void td_pats_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
         if (proto_order.time_condition() == place_order_t::IOC)
         {
             result.set_target_px(result.remain_volume()>0 ? ask:bid);
-            PLOUTUS_LOGI("{} order id {} IOC FILLED immediately contract {} volume {} target_px {} bid {} ask {}", _LOG, local_id_, contract, result.remain_volume(), result.target_px(), bid, ask);
+            PLOUTUS_LOGI("{} order id {} IOC FILLED immediately contract {} volume {} target_px {} bid {} ask {}", k_log_tag, local_id_, contract, result.remain_volume(), result.target_px(), bid, ask);
             response_filled(receptor, result);
         }
         else if (proto_order.time_condition() == place_order_t::GFD)
         {
             if ((result.remain_volume() > 0 && result.target_px() > ask && ask > 0) || (result.remain_volume() < 0 && result.target_px() < bid && bid > 0))
             {
-                PLOUTUS_LOGI("{} order id {} FILLED immediately contract {} volume {} target_px {} bid {} ask {}", _LOG, local_id_, contract, result.remain_volume(), result.target_px(), bid, ask);
+                PLOUTUS_LOGI("{} order id {} FILLED immediately contract {} volume {} target_px {} bid {} ask {}", k_log_tag, local_id_, contract, result.remain_volume(), result.target_px(), bid, ask);
                 response_filled(receptor, result);
             }
             else
@@ -150,7 +152,7 @@ void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
 {
     if(msg.type == msg_t::PUB_MKT)
     {
-        PLOUTUS_LOGD("{} recv PUB_MKT", _LOG);
+        PLOUTUS_LOGD("{} recv PUB_MKT", k_log_tag);
 
         if (msg.buf != nullptr)
         {
@@ -167,7 +169,7 @@ void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
             auto md = it.second;
             auto contract = it.first;
             uint64_t md_time = md->timestamps.exchange;
-            PLOUTUS_LOGD("{} timestamp {} contract {} {}@{} {}@{}", _LOG, nano_to_string(md_time), contract, md->bid[0].volume, md->bid[0].price, md->ask[0].volume, md->ask[0].price);
+            PLOUTUS_LOGD("{} timestamp {} contract {} {}@{} {}@{}", k_log_tag, nano_to_string(md_time), contract, md->bid[0].volume, md->bid[0].price, md->ask[0].volume, md->ask[0].price);
         }
 
         auto it = results_.begin();
@@ -184,7 +186,7 @@ void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
 
             if ((result.remain_volume() > 0 && result.target_px() >= ask_px && ask_volume > 0) || (result.remain_volume() < 0 && result.target_px() <= bid_px && bid_volume > 0))
             {
-                PLOUTUS_LOGI("{} order id {} FILLED contract {} volume {} target_px {} bid {} ask {}", _LOG, local_id, contract, result.remain_volume(), result.target_px(), bid_px, ask_px);
+                PLOUTUS_LOGI("{} order id {} FILLED contract {} volume {} target_px {} bid {} ask {}", k_log_tag, local_id, contract, result.remain_volume(), result.target_px(), bid_px, ask_px);
                 auto receptor_it = receptors_.find(local_id);
                 if (receptor_it != receptors_.end() && receptor_it->second)
                 {
@@ -192,7 +194,7 @@ void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
                 }
                 else
                 {
-                    PLOUTUS_LOGW("{} recv: local_id {} has no receptor, skipping", _LOG, local_id);
+                    PLOUTUS_LOGW("{} recv: local_id {} has no receptor, skipping", k_log_tag, local_id);
                 }
             }
 
@@ -211,12 +213,12 @@ void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
         auto md = static_cast<ploutus::types::market_data_t*>(msg.buf);
         if (md->is_accept)
         {
-            PLOUTUS_LOGI("{} subscribed market data {}", _LOG, md->contract);
+            PLOUTUS_LOGI("{} subscribed market data {}", k_log_tag, md->contract);
             market_data_[md->contract] = md;
         }
         else
         {
-            PLOUTUS_LOGI("{} subscribe market data {} failed", _LOG, md->contract);
+            PLOUTUS_LOGI("{} subscribe market data {} failed", k_log_tag, md->contract);
         }
     }
 }
@@ -245,7 +247,7 @@ void td_pats_t::response_cancel(const cancel_order_t& cancel, std::shared_ptr<re
     auto it = results_.find(cancel.local_id());
     if (it == results_.end())
     {
-        PLOUTUS_LOGW("{} response_cancel: local_id {} not found in results_", _LOG, cancel.local_id());
+        PLOUTUS_LOGW("{} response_cancel: local_id {} not found in results_", k_log_tag, cancel.local_id());
         order_result_t reject;
         reject.set_status(order_result_t::REJECT);
         reject.set_local_id(cancel.local_id());
