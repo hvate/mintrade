@@ -11,6 +11,7 @@
 
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace ploutus
 {
@@ -41,8 +42,16 @@ namespace ploutus
                 ploutus::time::clock_range_t trading_hours_;
                 std::vector<ploutus::time::clock_range_t> day_session_;
                 std::vector<ploutus::time::clock_range_t> night_session_;
+                std::vector<std::pair<uint64_t, uint64_t>> force_close_windows_;
 
+            private:
+                /*
+                 * 按 force_flat_time_ / force_flat_nanos_ 和交易时段算出各强平区间
+                 *
+                 */
+                void build_force_close_windows();
         };
     }
 }
+
 #endif

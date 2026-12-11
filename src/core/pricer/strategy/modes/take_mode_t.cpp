@@ -20,13 +20,15 @@
  */
 
 #include "pricer_modes.h"
+#include "../signal_logic.h"
 #include "../regression_t.h"
 #include "ploutus/time/utils.h"
 #include "ploutus/log/logger_t.h"
 #include "ploutus/utils/signal_parser_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
-#include "../signal_logic.h"
+
+#include <algorithm>
 
 using ploutus::utils::strategy_parser_t;
 using namespace ploutus::pricer::strategy;
@@ -209,7 +211,7 @@ void same_tick_mode_t::same_tick_signal_logic()
 
 /**
  * 根据 prepare_take_order 输出的 volume/cancel 执行撤单与下单。
- * cancel≠0 时先 cancel_all（GFD_LIMIT 换向）；volume 按 exec_mode 选 smart/aggressive/market/gfd。
+ * cancel≠0 时先 cancel_all（GFD_LIMIT 换向）；volume 经 cap_by_open_orders 收紧后按 exec_mode 选 smart/aggressive/market/gfd。
  */
 void take_mode_t::take_trading_logic()
 {
@@ -227,6 +229,11 @@ void take_mode_t::take_trading_logic()
     if (cancel != 0)
     {
         order_handler_->cancel_all_orders();
+    }
+
+    if (volume != 0)
+    {
+        volume = cap_by_open_orders(volume);
     }
     
     if (volume != 0)
@@ -255,6 +262,38 @@ void take_mode_t::take_trading_logic()
         }
     }
 }
+
+
+/*
+ * theo_position 是买卖在途量的代数和：反向单还没撤掉、或者刚发出还没收到回报（挂单表里没有，撤不到）时，
+ * 买卖相抵会把总挂单量藏起来，按它算出的量再下单，实际挂单会超过 size。
+ * 这里按最坏情况再收一次：已有的同向在途单全部成交、这笔也成交后，持仓不超过 size；超出的部分本 tick 不下。
+ */
+int64_t take_mode_t::cap_by_open_orders(int64_t volume)
+{
+    const int64_t size = stat_.size;
+    const int64_t curr_pos = order_handler_->get_position().current_position;
+    int64_t capped = volume;
+    int64_t open = 0;
+    if (volume > 0)
+    {
+        open = order_handler_->open_buy_volume();
+        capped = std::min<int64_t>(volume, std::max<int64_t>(size - curr_pos - open, 0));
+    }
+    else if (volume < 0)
+    {
+        open = order_handler_->open_sell_volume();
+        capped = std::max<int64_t>(volume, std::min<int64_t>(-size - curr_pos + open, 0));
+    }
+    
+    if (capped != volume)
+    {
+        PLOUTUS_LOGI("{}[take] volume {} capped to {}: position {} open_{} {} size {}", 
+            tag_, volume, capped, curr_pos, volume > 0 ? "buy" : "sell", open, size);
+    }
+    return capped;
+}
+
 
 /**
  * 核心定价：tgt_px = signal_value*ticksize + mid_px，与 buy/sell take/low_take 档位比较。
@@ -370,10 +409,16 @@ void take_mode_t::prepare_take_order(int64_t& volume, int64_t& cancel)
         if (theo_pos > 0) cancel = theo_pos;                  // 反向（买）挂单撤销
         volume = sell_limit - std::min<int64_t>(theo_pos, 0); // 同向（卖）挂单扣减，注意符号
     }
-    else if ((sell_signal && curr_pos + theo_pos > 0) || (cover_signal && curr_pos + theo_pos < 0))
+    // ---- 弱信号：只往平仓方向走。实际持仓与信号同向才平；反向在途单撤掉；不能因为 theo 里有反向单就再加单 ----
+    else if (sell_signal && (curr_pos + theo_pos > 0))
     {
-        volume = -curr_pos;
-        cancel = theo_pos;
+        if (theo_pos > 0) cancel = theo_pos;                                      // 在途买单撤销
+        if (curr_pos < 0) volume = -curr_pos - std::max<int64_t>(theo_pos, 0);    // 平多，已在途的卖单扣减
+    }
+    else if (cover_signal && (curr_pos + theo_pos) < 0)
+    {
+        if (theo_pos < 0) cancel = theo_pos;                                     // 在途卖单撤销
+        if (curr_pos < 0) volume = -curr_pos - std::max<int64_t>(theo_pos, 0);   // 平空，已在途的买单扣减
     }
     
     if (volume != 0 || cancel != 0)

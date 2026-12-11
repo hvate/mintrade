@@ -98,6 +98,7 @@ void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, 
         force_flat_time_.push_back(str2nano(flat_time));
     }
 
+    build_force_close_windows();
     expand_trading_hours_envelope(trading_hours_, day_session_, night_session_, stime, etime);
     log();
 }
@@ -125,6 +126,7 @@ void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, 
         force_flat_time_.push_back(str2nano(start_end.substr(start_end.find("-")+1)));
     }
 
+    build_force_close_windows();
     expand_trading_hours_envelope(trading_hours_, day_session_, night_session_, stime, etime);
     log();
 }
@@ -151,6 +153,7 @@ void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, 
         }
     }
 
+    build_force_close_windows();
     expand_trading_hours_envelope(trading_hours_, day_session_, night_session_, stime, etime);
     log();
 }
@@ -183,11 +186,46 @@ bool trading_hours_t::is_trading_hour(uint64_t nano)
     return false;
 }
 
+/*
+ * 强平区间 = [强平时刻 − force_flat_seconds, 强平时刻所在交易时段的收盘]。
+ * 强平时刻落在两个相接时段的分界上（如 10:15）时取收盘较早的那段，区间与以前相同。
+ */
+void trading_hours_t::build_force_close_windows()
+{
+    force_close_windows_.clear();
+    for (const uint64_t flat : force_flat_time_)
+    {
+        const uint64_t flat_in_day = nano_in_day(flat);
+        uint64_t end = flat_in_day;
+        bool inside_session = false;
+        for (const auto* sessions : {&day_session_, &night_session_})
+        {
+            for (const auto& range : *sessions)
+            {
+                const uint64_t session_strat = nano_in_day(range.get_start());
+                const uint64_t session_end   = nano_in_day(range.get_end());
+                if (session_strat <= flat_in_day && flat_in_day <= session_end && (!inside_session || session_end < end))
+                {
+                    end = session_end;
+                    inside_session = true;
+                }
+            }
+        }
+
+        if (!inside_session)
+        {
+            PLOUTUS_LOGW("{} force_flat_time {} is not inside any trading session", k_log_tag, clock_nano_to_string(flat));
+        }
+        force_close_windows_.emplace_back(nano_in_day(flat - force_flat_nanos_), end);
+    }
+}
+
 bool trading_hours_t::is_force_close(uint64_t nano)
 {
-    for (auto flat : force_flat_time_)
+    const uint64_t now = nano_in_day(nano);
+    for (const auto& [start, end] : force_close_windows_)
     {
-        if (nano_in_day(nano) >= nano_in_day(flat-force_flat_nanos_) && nano_in_day(nano) <= nano_in_day(flat))
+        if (now >= start && now <= end)
         {
             return true;
         }
@@ -230,9 +268,10 @@ void trading_hours_t::log()
         PLOUTUS_LOGI("{} night_session {}-{}", k_log_tag, clock_nano_to_string(range.get_start()), clock_nano_to_string(range.get_end()));
     }
 
-    for (auto flat : force_flat_time_)
+    for (size_t i = 0; i < force_flat_time_.size() && i < force_close_windows_.size(); ++i)
     {
-        PLOUTUS_LOGI("{} force_flat_time {}-{}", k_log_tag, clock_nano_to_string(flat-force_flat_nanos_), clock_nano_to_string(flat));
+        PLOUTUS_LOGI("{} force_flat_time {} close_only {}-{}", k_log_tag, clock_nano_to_string(force_flat_time_[i]),
+            clock_nano_to_string(force_close_windows_[i].first), clock_nano_to_string(force_close_windows_[i].second));
     }
 }
 

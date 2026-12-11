@@ -26,20 +26,20 @@
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
 
+#include <map>
 #include <cmath>
 #include <deque>
-#include <vector>
-#include <map>
 #include <mutex>
+#include <vector>
+#include <chrono>
 #include <future>
 #include <memory>
-#include <optional>
 #include <string>
 #include <thread>
 #include <cstdint>
+#include <optional>
 #include <functional>
 #include <condition_variable>
-#include <chrono>
 
 namespace ploutus
 {
@@ -63,9 +63,9 @@ namespace ploutus
         {
             struct live_order_t
             {
-                uint64_t ts_id = 0;
+                uint64_t ts_id  = 0;
                 int64_t  remain = 0;     // 带符号剩余手数
-                double   price = 0.0;
+                double   price  = 0.0;
             };
 
             int64_t volume = 0;

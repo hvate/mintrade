@@ -50,6 +50,8 @@ namespace ploutus
                     void take_trading_logic();
                     /** 计算目标成交量与需撤量。 */
                     void prepare_take_order(int64_t& tgt_vol, int64_t& cancel_vol);
+                    /** 按最坏情况收紧下单量：同向在途单（含撤单中、未确认）全成交后再加这笔，持仓不超过 size。 */
+                    int64_t cap_by_open_orders(int64_t volume);
                     void print_param(const take_param_t& param);
 
                     take_param_t mode_param_{};

@@ -156,6 +156,8 @@ void order_handler_t::recover_orders()
             for (const auto& order : state.live_orders)
             {
                 self->position_monitor_->on_order_placed(order.remain, order.price);
+                std::unique_lock<std::recursive_mutex> lock(self->mutex_);
+                self->recovered_ids_.insert(order.ts_id);
             }
 
             self->recovery_done_ = true;
@@ -354,6 +356,10 @@ void order_handler_t::on_ord_new(const msg_t& msg, const order_result_t& result)
             tag_, order_number_, result.reason(), result.target_px(),
             result.target_vo(), format_last_md_time());
         position_monitor_->on_order_rejected(result.target_vo());
+        if (!is_known_order(result.local_id()))
+        {
+            on_first_report(result);
+        }
         order_number_++;
         update_price_if_ready();
         chain_recv(msg);
@@ -370,6 +376,11 @@ void order_handler_t::on_ord_reject(const msg_t& msg, const order_result_t& resu
         tag_, order_number_, result.reason(), result.target_px(),
         result.target_vo(), format_last_md_time());
     position_monitor_->on_order_rejected(result.target_vo());
+    // target_vo 为 0 的是 Ts 对撤单请求的拒绝，不是某张单的回报
+    if (result.target_vo() != 0 && !is_known_order(result.local_id()))
+    {
+        on_first_report(result);
+    }
     if (result.done())
         order_number_++;
     update_price_if_ready();
@@ -388,7 +399,12 @@ void order_handler_t::on_ord_accept(const msg_t& msg, const order_result_t& resu
         target_volume, result.remain_volume(), result.filled_volume(),
         result.cancel_volume(), format_last_md_time());
 
-    upsert_order(result);
+    if (upsert_order(result) && on_first_report(result))
+    {
+        PLOUTUS_LOGI("{}[cancel_order] local_id {} was asked to cancel before it was confirmed, cancel now",
+            tag_, result.local_id());
+        cancel_limit_order(result.local_id());
+    }
     if (!only_chain_traded_)
         chain_recv(msg);
 }
@@ -414,16 +430,20 @@ void order_handler_t::on_ord_terminal(const msg_t& msg, const order_result_t& re
         target_volume, result.filled_volume(), result.avg_filled_px(),
         result.cancel_volume(), result.remain_volume(), format_last_md_time());
 
+    bool cancel_now = false;
     if (result.done())
     {
         order_number_++;
-        remove_order(result.local_id());
+        if (!remove_order(result.local_id()))
+        {
+            on_first_report(result);
+        }
     }
     else
     {
         // 第一条回报不一定是 ACCEPT：CTP 进场即部分成交时首条带 OrderSysID 的回报就是 PARTIAL，
         // 成交回报也可能先于委托回报到达。仍挂着就得在挂单表里，否则撤不掉
-        upsert_order(result);
+        cancel_now = upsert_order(result) && on_first_report(result);
     }
 
     switch (result.time_condition())
@@ -446,6 +466,13 @@ void order_handler_t::on_ord_terminal(const msg_t& msg, const order_result_t& re
                 static_cast<int>(result.time_condition()));
     }
 
+    if (cancel_now)
+    {
+        PLOUTUS_LOGI("{}[cancel_order] local_id {} was asked to cancel before it was confirmed, cancel now",
+            tag_, result.local_id());
+        cancel_limit_order(result.local_id());
+    }
+
     update_price_if_ready();
     chain_recv(msg);
 }
@@ -455,7 +482,7 @@ void order_handler_t::on_ord_terminal(const msg_t& msg, const order_result_t& re
  * target_volume 正负区分 bid/ask 表；remain_volume 写入 order_info.volume。
  * 已有记录时保留 stat：撤单已发出后到的成交回报不能清掉"撤单中"，否则会重复撤。
  */
-void order_handler_t::upsert_order(const order_result_t& result)
+bool order_handler_t::upsert_order(const order_result_t& result)
 {
     auto target_volume = result.remain_volume() + result.filled_volume() + result.cancel_volume();
     if (target_volume == 0)
@@ -477,23 +504,96 @@ void order_handler_t::upsert_order(const order_result_t& result)
         info.volume = result.remain_volume();
         info.price = result.target_px();
     }
+    return inserted;
 }
 
-void order_handler_t::remove_order(uint64_t local_id)
+bool order_handler_t::remove_order(uint64_t local_id)
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
     if (auto node = bid_orders_.extract(local_id); !node.empty())
     {
         PLOUTUS_LOGI("[order_handler][remove_order] remove bid {} remain {}", local_id, bid_orders_.size());
+        return true;
     }
     else if (auto node = ask_orders_.extract(local_id); !node.empty())
     {
         PLOUTUS_LOGI("[order_handler][remove_order] remove ask {} remain {}", local_id, ask_orders_.size());
+        return true;
+    }
+
+    PLOUTUS_LOGE("[order_handler][remove_order] CANNOT find local id {}", local_id);
+    return false;
+}
+
+bool order_handler_t::is_known_order(uint64_t local_id)
+{
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    return bid_orders_.count(local_id) != 0 || ask_orders_.count(local_id) != 0;
+}
+
+/**
+ * 挂单表里还没有的单收到第一条回报（ACCEPT / PARTIAL / 终态 / 拒单）：从"已发出未确认"里扣掉。
+ * 回报不带发单顺序，按 Ts 先收先回处理：确认前就被要求撤的单，依次落在最早发出的那几张上。
+ * 重启接管的旧单不是本次发出的，不计数。
+ */
+bool order_handler_t::on_first_report(const order_result_t& result)
+{
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    if (recovered_ids_.erase(result.local_id()) != 0 || unconfirmed_orders_ == 0)
+    {
+        return false;
+    }
+
+    int64_t target_volume = result.remain_volume() + result.filled_volume() + result.cancel_volume();
+    if (target_volume == 0)
+    {
+        target_volume = result.target_vo();
+    }
+
+    --unconfirmed_orders_;
+    if (target_volume > 0)
+    {
+        unconfirmed_buy_ = std::max<int64_t>(unconfirmed_buy_ - target_volume, 0);
     }
     else
     {
-        PLOUTUS_LOGE("[order_handler][remove_order] CANNOT find local id {}", local_id);
+        unconfirmed_sell_ = std::max<int64_t>(unconfirmed_sell_ + target_volume, 0);
     }
+
+    if (unconfirmed_orders_ == 0)
+    {
+        unconfirmed_buy_ = 0;
+        unconfirmed_sell_ = 0;
+    }
+
+    if (cancel_on_first_report_ > 0)
+    {
+        --cancel_on_first_report_;
+        return true;
+    }
+    return false;
+}
+
+int64_t order_handler_t::open_buy_volume()
+{
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    int64_t total = unconfirmed_buy_;
+    for (const auto& kv : bid_orders_)
+    {
+        total += std::max<int64_t>(kv.second.volume, 0);
+    }
+    return total;
+}
+
+int64_t order_handler_t::open_sell_volume()
+{
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    int64_t total = unconfirmed_sell_;
+    for (const auto& kv : ask_orders_)
+    {
+        total += std::max<int64_t>(-kv.second.volume, 0);
+    }
+    return total;
 }
 
 void order_handler_t::gfd_limit_order(uint64_t timestamp, int64_t volume, double price)
@@ -611,6 +711,16 @@ void order_handler_t::log()
 
 void order_handler_t::cancel_all_orders()
 {
+    {
+        // 还没回报的单不在挂单表里，这里撤不到：记下来，它们的第一条回报到了立即撤
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        if (cancel_on_first_report_ < unconfirmed_orders_)
+        {
+            PLOUTUS_LOGI("{}[cancel_order] {} order(s) not confirmed yet, cancel each on its first report",
+                tag_, unconfirmed_orders_ - cancel_on_first_report_);
+            cancel_on_first_report_ = unconfirmed_orders_;
+        }
+    }
     cancel_all_bids();
     cancel_all_asks();
 }
@@ -811,6 +921,20 @@ void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, doub
     new_order.set_market_order(false);
 
     msg_t msg = { msg_t::PLC_ORD, &new_order };
+
+    {
+        // 先记账再发：回报可能在 send 返回前就到（同线程的 Ts 替身）
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        ++unconfirmed_orders_;
+        if (volume > 0)
+        {
+            unconfirmed_buy_ += volume;
+        }
+        else
+        {
+            unconfirmed_sell_ -= volume;
+        }
+    }
 
     PLOUTUS_LOGI("{} send msg=PLC_ORD orderNum={} contract={} volume={} price={} time_condition={}",
         tag_, order_number_, contract_, volume, price, static_cast<int>(time_cond));

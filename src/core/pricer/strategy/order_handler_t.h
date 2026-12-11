@@ -127,6 +127,7 @@ namespace ploutus
                     void cancel_all_bids();
                     /** 对所有 ask_orders_ 发 ABT_ORD。 */
                     void cancel_all_asks();
+                    /** 撤挂单表里的全部单；已发出还没回报的单记下来，各自第一条回报到了再撤。 */
                     void cancel_all_orders();
                     /** 撤销价格严格优于 best_bid 的买单（tick 对齐比较）。 */
                     void cancel_bid_orders(double best_bid);
@@ -150,6 +151,12 @@ namespace ploutus
                     bool has_bid();
                     bool has_ask();
                     bool has_order();
+                    /**
+                     * 最坏情况下还可能成交的买量 / 卖量（手，非负）：挂单表剩余量（含撤单中）+ 已发出、还没收到任何回报的单。
+                     * theo_position 是买卖在途量的代数和，反向挂单会相互抵掉，判断还能不能下单要看这两个数。
+                     */
+                    int64_t open_buy_volume();
+                    int64_t open_sell_volume();
                     uint64_t get_order_number();
                     uint64_t get_cancel_count();
                     uint64_t get_last_order_time();
@@ -178,10 +185,13 @@ namespace ploutus
                     void cancel_limit_order(uint64_t local_id);
 
                 private:
-                    /** 终态 ORD_STS（done）时从 bid/ask 挂单表移除。 */
-                    void remove_order(uint64_t local_id);
-                    /** 非终态 ORD_STS（ACCEPT / PARTIAL…）：登记或刷新挂单表，按 target_volume 正负分 bid/ask，保留撤单中标记。 */
-                    void upsert_order(const ploutus::protobuf::order_result_t& result);
+                    /** 终态 ORD_STS（done）时从 bid/ask 挂单表移除；表里没有这张单时返回 false。 */
+                    bool remove_order(uint64_t local_id);
+                    /** 非终态 ORD_STS（ACCEPT / PARTIAL…）：登记或刷新挂单表，按 target_volume 正负分 bid/ask，保留撤单中标记；新登记返回 true。 */
+                    bool upsert_order(const ploutus::protobuf::order_result_t& result);
+                    /** 挂单表里没有的单收到第一条回报：结清"已发出未确认"的计数；返回 true 表示确认前就被要求撤单，应立即补撤。 */
+                    bool on_first_report(const ploutus::protobuf::order_result_t& result);
+                    bool is_known_order(uint64_t local_id);
 
                 private:
                     /** 本地 GFD 挂单快照；撤单与 has_bid/has_ask 查询用，IOC 单 ACCEPT 后通常很快 remove。 */
@@ -221,6 +231,13 @@ namespace ploutus
                     // 完结后只保留最后一条，内存随订单数而非回报数增长。
                     std::map<uint64_t, std::unordered_set<std::string>> active_result_sigs_;
                     std::unordered_map<uint64_t, std::string> done_result_sig_;
+                    // 已发出、还没收到任何回报的单：Ts 回报前策略不知道单号，它们不在挂单表里，cancel_all_orders 撤不到。
+                    // 以下都受 mutex_ 保护。
+                    int64_t unconfirmed_orders_{0};
+                    int64_t unconfirmed_buy_{0};             // 手，非负
+                    int64_t unconfirmed_sell_{0};            // 手，非负
+                    int64_t cancel_on_first_report_{0};      // 确认前就被要求撤的单数：按发单先后，第一条回报一到就撤
+                    std::unordered_set<uint64_t> recovered_ids_;  // 重启接管的旧单：它们的回报不计入未确认数
                     std::weak_ptr<ploutus::i::sender_i> signal_server_;    // 发 SUB_SYM/UNS_SYM
                     std::shared_ptr<ploutus::i::sender_i> trade_server_;   // 发 PLC_ORD/ABT_ORD，通常为 trade_server_t
                     std::shared_ptr<position_monitor_t> position_monitor_; // 理论/实际持仓与 PnL，regression 读 get_position()

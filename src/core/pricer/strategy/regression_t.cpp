@@ -31,6 +31,22 @@ using ploutus::time::nano_to_string;
 using ploutus::types::market_data_t;
 using ploutus::protobuf::order_result_t;
 
+
+namespace
+{
+    const char* time_status_name(regression_stat_t::time_status_t status)
+    {
+        switch (status)
+        {
+            case regression_stat_t::BEFORE_OPEN:  return "BEFORE_OPEN";
+            case regression_stat_t::TRADING_HOUR: return "TRADING_HOUR";
+            case regression_stat_t::CLOSE_TIME:   return "CLOSE_TIME";
+            case regression_stat_t::AFTER_CLOSE:  return "AFTER_CLOSE";
+        }
+        return "UNKNOWN";
+    }
+}
+
 /** 私有构造：创建 order_handler_；init/setup_order_chain 由 new_strategy 调用。 */
 regression_t::regression_t(const std::string& strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
   : subscriber_t(signal_server),
@@ -47,6 +63,7 @@ regression_t::regression_t(const std::string& strategy_name, std::shared_ptr<sen
 /** 根据 trading_hours_ 与 exch_time_ 更新 stat_.time_status；PSEUDO_TRADING 到期恢复 TRADING。 */
 void regression_t::update_time_status()
 {
+    const auto previous = stat_.time_status;
     if (trading_hours_.is_trading_hour(exch_time_))
     {
         stat_.time_status = regression_stat_t::TRADING_HOUR;
@@ -60,8 +77,16 @@ void regression_t::update_time_status()
         stat_.time_status = regression_stat_t::AFTER_CLOSE;
     }
 
+
+    if (stat_.time_status != previous)
+    {
+        PLOUTUS_LOGI("{} time_status changed from={} to={} exchange_time {}", tag_, 
+            time_status_name(previous), time_status_name(stat_.time_status), nano_to_string(exch_time_));
+    }
+
     if (stat_.time_status == regression_stat_t::TRADING_HOUR)
     {
+
         if (stat_.trading_status == regression_stat_t::PSEUDO_TRADING && exch_time_ > stat_.resume_time)
         {
             update_status(regression_stat_t::TRADING);
@@ -248,8 +273,7 @@ void regression_t::on_pub_mkt(const msg_t& msg)
     market_copy_.copy_from(*shared_market_data_);
 
     const uint64_t md_time = uint64_t(market_data_->timestamps.exchange);
-    PLOUTUS_LOGD("{} recv PUB_MKT msg contract {} timestamp {}",
-                 tag_, market_data_->contract, nano_to_string(md_time));
+    PLOUTUS_LOGD("{} recv PUB_MKT msg contract {} timestamp {}", tag_, market_data_->contract, nano_to_string(md_time));
 
     print_md();
     forward_to_order_chain(msg);
@@ -262,6 +286,17 @@ void regression_t::on_pub_mkt(const msg_t& msg)
     }
     update_mkt_status();
     mode_->after_update();
+    // 行情过期保护：卡顿后补发的积压 tick 不交给交易模式，避免按几秒甚至几十秒前的价格下单
+    const bool stale = md_is_stale();
+    if (max_md_delay_ns_ > 0 && stat_.time_status == regression_stat_t::TRADING_HOUR)
+    {
+        md_delay_.record(tag_, market_data_->timestamps.exchange, market_data_->timestamps.dataserver, stale);
+    }
+
+    if (stale)
+    {
+        return;
+    }
     mode_->on_market();
 }
 
@@ -290,7 +325,20 @@ void regression_t::on_pub_sig(const msg_t& msg)
         update_bigsig(param_.bigsig_param, param_.signal_param.cmpl_signal);
     }
     mode_->after_update();
+    if (md_is_stale())
+    {
+        return;
+    }
     mode_->on_signal();
+}
+
+bool regression_t::md_is_stale() const 
+{
+    if (max_md_delay_ns_ == 0 || stat_.time_status != regression_stat_t::TRADING_HOUR)
+    {
+        return false;
+    }
+    return md_delay_monitor_t::delay_of(market_data_->timestamps.exchange, market_data_->timestamps.dataserver) > max_md_delay_ns_;
 }
 
 /**

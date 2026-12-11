@@ -45,10 +45,6 @@ namespace ploutus
                 virtual void send(protobuf::msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
 
             public:
-                /**
-                 * 回测/实盘共用工厂；multi_thread 传给 map_reducer 控制 PUB_MKT 并行。
-                 * @param md 上游行情 sender（Md 或 md_replayer）
-                */
                 static std::shared_ptr<signal_server_t> new_signal_server(std::shared_ptr<ploutus::i::sender_i> md, bool multi_thread = false);
 
             private:

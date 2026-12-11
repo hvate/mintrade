@@ -84,9 +84,9 @@ namespace ploutus
             private:
                 void write_line(const std::string& line, bool durable = false);
 
-                std::FILE* file_ = nullptr;
                 std::string path_;
                 uint64_t max_ts_id_ = 0;
+                std::FILE* file_ = nullptr;
                 std::map<uint64_t, journal_order_t> orders_;
         };
     } // namespace trade

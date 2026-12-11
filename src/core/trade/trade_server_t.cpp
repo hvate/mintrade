@@ -12,24 +12,24 @@
 #include "trade_server_t.h"
 #include "trade_server_internal.h"
 
-#include "ploutus/interface/order_recovery_i.h"
-#include "ploutus/interface/external_order_source_i.h"
-#include "ploutus/interface/order_owner_name_i.h"
 #include "ploutus/log/logger_t.h"
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/protobuf/order_result_ops.h"
+#include "ploutus/interface/order_recovery_i.h"
+#include "ploutus/interface/order_owner_name_i.h"
+#include "ploutus/interface/external_order_source_i.h"
 
 #include <atomic>
+#include <future>
+#include <utility>
 #include <cstdlib>
+#include <stdexcept>
 #include <algorithm>
 #include <exception>
-#include <future>
-#include <stdexcept>
-#include <utility>
 
 using namespace ploutus::trade;
-using namespace ploutus::trade::detail;
 using namespace ploutus::protobuf;
+using namespace ploutus::trade::detail;
 using ploutus::i::receptor_i;
 using ploutus::time::calendar_time_t;
 
@@ -39,8 +39,8 @@ using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::query_position_t;
-using ploutus::protobuf::query_placeorder_t;
 using ploutus::protobuf::init_order_result;
+using ploutus::protobuf::query_placeorder_t;
 using ploutus::protobuf::batch_place_order_t;
 using ploutus::protobuf::query_customercapital_t;
 

@@ -19,11 +19,12 @@
 #define __PLOUTUS_PRICER_STRATEGY_REGRESSION_T__
 
 #include "subscriber_t.h"
+#include "pricer_mode_t.h"
 #include "order_handler_t.h"
 #include "losswin_handler_t.h"
-#include "pricer_mode_t.h"
 #include "regression_stat_t.h"
 #include "position_monitor_t.h"
+#include "md_delay_monitor_t.h"
 #include "types/market_data_t.h"
 #include "protobuf/signal_t.pb.h"
 #include "ploutus/protobuf/msg_t.h"
@@ -37,6 +38,8 @@
 #include <mutex>
 #include <memory>
 #include <vector>
+#include <string>
+#include <algorithm>
 
 namespace ploutus
 {
@@ -141,6 +144,13 @@ namespace ploutus
                     void update_mkt_status();
                     /** 根据 trading_hours_ 更新 stat_.time_status；PSEUDO_TRADING 到期恢复 TRADING。 */
                     void update_time_status();
+
+                    /*
+                     * 行情过期：开了 max_md_delay_ms、处于 TRADING_HOUR、且本地收到时间 − 交易所时间超过阈值。
+                     * 过期的 tick 不交给交易模式；强平时段（CLOSE_TIME）不拦，保证收盘前一定能平仓。
+                     */
+                    bool md_is_stale() const;
+
                     /** 行情/信号就绪推进 INIT→READY→TRADING；TRADING 中检查 max_loss 并触发 STOP/PSEUDO。 */
                     void update_trading_status();
                     /** 根据 signal 统计更新 bigsig 阈值/状态。 */
@@ -193,7 +203,9 @@ namespace ploutus
                     std::shared_ptr<losswin_handler_t> losswin_handler_;   // use_losswin 时插入责任链；否则为空
 
                     uint64_t exch_time_;                                   // 末次 PUB_MKT 的 exchange 时间戳（纳秒）
+                    md_delay_monitor_t md_delay_;                          // 行情延迟统计与过期区间日志（max_md_delay_ns_ > 0 时才记）
                     std::vector<bar_t> bar_data_;                          // BAR_INTERVAL/VOLUME_BAR 等模式的 K 线缓冲
+                    uint64_t max_md_delay_ns_ = 0;                         // max_md_delay_ms 换算；0 表示不做行情过期保护
                     /*
                      * 行情：shared_market_data_ 是 Ss 的共享行情，md 线程逐字段写；策略逻辑只读 market_data_，
                      * 它指向本策略的私有副本 market_copy_，在持策略锁的 PUB_MKT / PUB_SIG 入口一致地刷新

@@ -30,9 +30,9 @@
 #include "ploutus/utils/strategy_parser_t.h"
 
 #include <array>
+#include <utility>
 #include <optional>
 #include <stdexcept>
-#include <utility>
 
 using namespace ploutus::pricer::strategy;
 using ploutus::time::trading_hours_t;
@@ -269,6 +269,7 @@ static inline void init_trading_hours(const std::string& strategy, trading_hours
         std::vector<std::string> force_flat_times = strategy_parser_t::get_str_vec_param(strategy, "force_flat_times");
         trading_hours.set_trading_hours(hours, stime, etime, force_flat_times, force_flat_seconds);
     }
+
 }
 
 /**
@@ -333,6 +334,11 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
 
     init_trading_hours(strategy_name, trading_hours_);
     exch_time_ = 0L;
+
+    // 交易时段内本地收到时间 − 交易所时间超过 max_md_delay_ms 的 tick 不进交易逻辑，并记延迟统计；不配或 0 为关闭
+    const uint64_t max_md_delay_ms = strategy_parser_t::has_param(strategy_name, "max_md_delay_ms") ? strategy_parser_t::get_uint64_param(strategy_name, "max_md_delay_ms") : 0;
+    max_md_delay_ns_ = max_md_delay_ms * 1000000ULL;
+    PLOUTUS_LOGI("{} max_md_delay_ms {}{}", tag_, max_md_delay_ms, max_md_delay_ms == 0 ? " (stale market data guard off)" : "");
 
     strategy_parser_t::require_param(strategy_name, "exec_mode");
     std::string exec_mode = strategy_parser_t::get_string_param(strategy_name, "exec_mode");
