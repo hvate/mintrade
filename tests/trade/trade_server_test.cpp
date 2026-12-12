@@ -13,16 +13,20 @@
 #include <ploutus/trade/self_trader_t.h>
 #include <ploutus/exchange/td_rander_t.h>
 #include <ploutus/pricer/strategy/order_handler_t.h>
+#include <ploutus/log/logger_t.h>
 
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdio>
+#include <fstream>
 #include <functional>
 #include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <sstream>
 #include <thread>
 #include <vector>
 #include <catch.hpp>
@@ -87,6 +91,8 @@ namespace
             bool query_forwarded() const { return query_forwarded_; }
             shared_ptr<receptor_i> last_query_receptor() const { return last_query_receptor_; }
             const vector<query_order_t::type_t>& query_kinds() const { return query_kinds_; }
+            // Ts 工作线程里发查询、测试线程里读，用原子计数
+            int capital_queries() const { return capital_queries_.load(); }
 
             void send(msg_t& req, shared_ptr<receptor_i> receptor) override
             {
@@ -137,6 +143,10 @@ namespace
                     query_forwarded_ = true;
                     last_query_receptor_ = receptor;
                     query_kinds_.push_back(static_cast<query_order_t*>(req.buf)->kind());
+                    if (query_kinds_.back() == query_order_t::CUSTOMERCAPITAL)
+                    {
+                        ++capital_queries_;
+                    }
                     return;
                 }
             }
@@ -153,6 +163,7 @@ namespace
             bool query_forwarded_ = false;
             shared_ptr<receptor_i> last_query_receptor_;
             vector<query_order_t::type_t> query_kinds_;
+            std::atomic<int> capital_queries_{0};
     };
 
     static place_order_t make_order(const string& contract, int64_t volume, double price)
@@ -2662,4 +2673,286 @@ TEST_CASE("own order captured by the open orders snapshot is not treated as exte
     REQUIRE(strat->results().back().status() == order_result_t::CANCEL);
 
     REQUIRE(place_and_wait(ts, strat, "rb1705", 5, 3500.0) == order_result_t::ACCEPT);
+}
+
+// 2026-12-11 夜盘：risk.conf 里 short_yesterday 写成 +2（空头应 ≤ 0），CTP 账户实际没有持仓。
+// 该合约空头保证金一直未知，保证金估算为无穷大，买卖两边的开仓都被拒成 EXCEED_MARGIN；删掉持仓段后恢复正常。
+TEST_CASE("trade_server rejects opens while risk.conf positions do not match CTP", "[trade][trade_server]")
+{
+    const auto reject_reason = [](const char* risk, const int64_t volume, const double price)
+    {
+        config_t::init_conf();
+        config_t::_load_conf("risk", risk);
+        auto td = make_shared<recording_td_t>();
+        auto ts = trade_server_t::new_trade_server(td);
+        auto strat = make_shared<strategy_collector_t>();
+
+        query_position_t position;   // CTP：账户无持仓
+        position.set_succeed(true);
+        msg_t pos = {msg_t::POS_STS, &position};
+        ts->recv(pos);
+        ts->wait_idle();
+
+        auto order = make_order("rb1705", volume, price);
+        msg_t msg = {msg_t::PLC_ORD, &order};
+        ts->send(msg, strat);
+        ts->wait_idle();
+
+        REQUIRE(strat->results().size() == 1);
+        return strat->results().back().reason();
+    };
+
+    SECTION("short_yesterday written as a positive number")
+    {
+        const char* risk = R"({
+            "total_margin": 1000000, "default_max_size": 80, "default_max_net_size": 60,
+            "max_size": { "rb": 30 }, "close_order": { "rb": 2 }, "margin": { "rb": 0.05 },
+            "long_yesterday": { "rb1705": 0 }, "long_today": { "rb1705": 0 },
+            "short_yesterday": { "rb1705": 2 }, "short_today": { "rb1705": 0 }
+        })";
+        REQUIRE(reject_reason(risk, 2, 3031.0) == order_result_t::EXCEED_MARGIN);
+        REQUIRE(reject_reason(risk, -2, 3032.0) == order_result_t::EXCEED_MARGIN);
+    }
+
+    SECTION("positions left to CTP")
+    {
+        const char* risk = R"({
+            "total_margin": 1000000, "default_max_size": 80, "default_max_net_size": 60,
+            "max_size": { "rb": 30 }, "close_order": { "rb": 2 }, "margin": { "rb": 0.05 }
+        })";
+        REQUIRE(reject_reason(risk, 2, 3031.0) == order_result_t::NO_ERROR);
+        REQUIRE(reject_reason(risk, -2, 3032.0) == order_result_t::NO_ERROR);
+    }
+}
+
+namespace
+{
+    // 等日志落到文件里：logger 由后台线程写，先要求刷盘，再最多等 2 秒
+    bool log_contains(const string& path, const string& needle)
+    {
+        log::logger_t::print("", log::logger_t::level_t::NONE);
+        const auto deadline = chrono::steady_clock::now() + chrono::seconds(2);
+        while (chrono::steady_clock::now() < deadline)
+        {
+            ifstream in(path);
+            stringstream content;
+            content << in.rdbuf();
+            if (content.str().find(needle) != string::npos)
+            {
+                return true;
+            }
+            this_thread::sleep_for(chrono::milliseconds(5));
+        }
+        return false;
+    }
+}
+
+// 保证金日志里的数字要能直接复算：10 手 × 100 × 0.14 × 乘数 19 = 2660
+TEST_CASE("trade_server logs margin reserve, fill, release, reject and capital snapshot", "[trade][trade_server][margin]")
+{
+    const string path = "trade_server_margin_log_test.log";
+    std::remove(path.c_str());
+    log::logger_t::reset(path, log::logger_t::level_t::INFO);
+
+    config_t::init_conf();
+    config_t::_load_conf("risk", R"({
+        "total_margin": 2800, "default_max_net_size": 100, "default_max_size": 100,
+        "close_order": { "rb": 10 }, "margin": { "rb": 0.14 }
+    })");
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+
+    auto open_order = make_order("rb1705", 10, 100.0);
+    msg_t open_msg = {msg_t::PLC_ORD, &open_order};
+    ts->send(open_msg, strat);
+    ts->wait_idle();
+    auto open_fill = make_fill(td->last_td_local_id(), "rb1705", 10, 100.0, place_order_t::OPEN);
+    td->report(open_fill);
+    ts->wait_idle();
+
+    auto rejected = make_order("rb1705", 1, 100.0);
+    msg_t rejected_msg = {msg_t::PLC_ORD, &rejected};
+    ts->send(rejected_msg, strat);
+    ts->wait_idle();
+    REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MARGIN);
+
+    auto close_order = make_order("rb1705", -5, 100.0);
+    close_order.set_direction(place_order_t::CLOSE);
+    msg_t close_msg = {msg_t::PLC_ORD, &close_order};
+    ts->send(close_msg, strat);
+    ts->wait_idle();
+    auto close_fill = make_fill(td->last_td_local_id(), "rb1705", -5, 100.0, place_order_t::CLOSE_TODAY);
+    td->report(close_fill);
+    ts->wait_idle();
+
+    query_customercapital_t capital;
+    capital.set_succeed(true);
+    auto* info = capital.add_info();
+    info->set_availablecapital(100.0);
+    info->set_currmargin(1330.0);
+    info->set_commission(12.128);
+    ts->recv(msg_t{msg_t::CUSCAP_STS, &capital});
+    ts->wait_idle();
+
+    CHECK(log_contains(path, "[order_ledger][margin] budget source=risk.conf total_margin=2800.00"));
+    CHECK(log_contains(path, "[order_ledger][margin] rate contract=rb1705 rate=0.14 multiplier=19"));
+    CHECK(log_contains(path, "contract=rb1705 volume=10 price=100 rate=0.14 multiplier=19 order_margin=2660.00 "
+        "contract_margin=0.00->2660.00 total_margin=0.00->2660.00 budget=2800.00"));
+    CHECK(log_contains(path, "direction=OPEN filled=10 canceled=0 order_price=100 fill_price=100 "
+        "long_margin=0.00->2660.00 short_margin=0.00->0.00 contract_margin=2660.00->2660.00"));
+    CHECK(log_contains(path, "[trade_server] order rejected reason=EXCEED_MARGIN contract=rb1705 volume=1 price=100 "
+        "direction=OPEN margin_estimate=2926.00 margin_budget=2800.00 total_margin_cost=2660.00"));
+    CHECK(log_contains(path, "direction=CLOSE_TODAY filled=-5 canceled=0 order_price=100 fill_price=100 "
+        "long_margin=2660.00->1330.00 short_margin=0.00->0.00 contract_margin=2660.00->1330.00 total_margin=2660.00->1330.00"));
+    CHECK(log_contains(path, "[order_ledger][margin] capital snapshot available=100.00 ctp_curr_margin=1330.00 "
+        "ctp_frozen_margin=0.00 ctp_commission=12.13 ctp_frozen_commission=0.00 ledger_margin=1330.00 budget=2800.00 "
+        "budget_source=risk.conf"));
+    CHECK(log_contains(path, "[order_ledger][margin] risk.conf total_margin=2800.00 exceeds ctp_available_plus_margin=1430.00"));
+
+    log::logger_t::reset("", log::logger_t::level_t::INFO);
+    std::remove(path.c_str());
+}
+
+// 重载 risk.conf：每个合约生效的限额都打出来；从文件里删掉的按品种配置回到默认值，打 WARN
+TEST_CASE("ledger logs effective limits and warns when a risk.conf entry is removed on reload", "[trade][ledger]")
+{
+    const string path = "ledger_limit_log_test.log";
+    std::remove(path.c_str());
+    log::logger_t::reset(path, log::logger_t::level_t::INFO);
+
+    config_t::init_conf();
+    config_t::_load_conf("symbol", R"({
+        "rb": {"contract": "rb1705", "multiplier": 10},
+        "hc": {"contract": "hc1705", "multiplier": 10}
+    })");
+    config_t::_load_conf("risk", R"({
+        "default_max_size": 60, "default_max_net_size": 50,
+        "max_size": {"rb": 30, "hc": 20}, "close_order": {"rb": 2}
+    })");
+    order_ledger_t ledger(true);
+    CHECK(ledger.view("hc1705").max_size == 20);
+    CHECK(log_contains(path, "[order_ledger][limit] defaults default_max_size=60 default_max_net_size=50 default_close_order=0"));
+    CHECK(log_contains(path,
+        "[order_ledger][limit] effective contract=rb1705 max_size=30 max_net_size=50 close_order=2 from_default=max_net_size"));
+    CHECK(log_contains(path,
+        "[order_ledger][limit] effective contract=hc1705 max_size=20 max_net_size=50 close_order=0 from_default=max_net_size,close_order"));
+
+    config_t::_load_conf("risk", R"({
+        "default_max_size": 60, "default_max_net_size": 50,
+        "max_size": {"rb": 40}, "close_order": {"rb": 2}
+    })");
+    ledger.reload_config();
+    CHECK(ledger.view("rb1705").max_size == 40);
+    CHECK(ledger.view("hc1705").max_size == 60);
+    CHECK(log_contains(path, "[order_ledger][limit] changed contract=rb1705 field=max_size from=30 to=40"));
+    CHECK(log_contains(path,
+        "[order_ledger][limit] conf entry removed, default applies contract=hc1705 field=max_size from=20 to=60"));
+    CHECK(log_contains(path, "[order_ledger][limit] effective contract=hc1705 max_size=60 max_net_size=50 close_order=0 "
+        "from_default=max_size,max_net_size,close_order"));
+
+    log::logger_t::reset("", log::logger_t::level_t::INFO);
+    std::remove(path.c_str());
+}
+
+namespace
+{
+    void report_capital(const shared_ptr<trade_server_t>& ts, double available, double curr_margin, double commission)
+    {
+        query_customercapital_t capital;
+        capital.set_succeed(true);
+        auto* info = capital.add_info();
+        info->set_availablecapital(available);
+        info->set_currmargin(curr_margin);
+        info->set_commission(commission);
+        ts->recv(msg_t{msg_t::CUSCAP_STS, &capital});
+        ts->wait_idle();
+    }
+
+    // 只读一次：先刷盘再稍等，用来确认某行没有出现
+    string log_text(const string& path)
+    {
+        log::logger_t::print("", log::logger_t::level_t::NONE);
+        this_thread::sleep_for(chrono::milliseconds(200));
+        ifstream in(path);
+        stringstream content;
+        content << in.rdbuf();
+        return content.str();
+    }
+}
+
+// 启动资金查询应答之后按 capital_check_seconds 定时再查
+TEST_CASE("trade_server queries capital again every capital_check_seconds", "[trade][trade_server][capital_check]")
+{
+    config_t::init_conf();
+    config_t::_load_conf("risk", R"({"total_margin": 2800, "default_max_size": 100, "default_max_net_size": 100,
+        "margin": {"rb": 0.14}, "capital_check_seconds": 1})");
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    REQUIRE(td->capital_queries() == 0);
+
+    report_capital(ts, 10000.0, 0.0, 0.0);   // 启动资金快照
+    const auto deadline = chrono::steady_clock::now() + chrono::seconds(4);
+    while (td->capital_queries() < 2 && chrono::steady_clock::now() < deadline)
+    {
+        this_thread::sleep_for(chrono::milliseconds(20));
+    }
+    REQUIRE(td->capital_queries() >= 2);
+
+    // 改成 0 后不再查
+    config_t::_load_conf("risk", R"({"total_margin": 2800, "default_max_size": 100, "default_max_net_size": 100,
+        "margin": {"rb": 0.14}, "capital_check_seconds": 0})");
+    ts->reload_config();
+    ts->wait_idle();
+    const int queries = td->capital_queries();
+    this_thread::sleep_for(chrono::milliseconds(1500));
+    REQUIRE(td->capital_queries() == queries);
+}
+
+// 账本占用 2660（10 手 × 100 × 0.14 × 19），预算 2800：余量 140
+TEST_CASE("trade_server reconciles ledger margin and headroom with CTP capital", "[trade][trade_server][capital_check]")
+{
+    const string path = "trade_server_capital_check_test.log";
+    std::remove(path.c_str());
+    log::logger_t::reset(path, log::logger_t::level_t::INFO);
+
+    config_t::init_conf();
+    config_t::_load_conf("risk", R"({"total_margin": 2800, "default_max_size": 100, "default_max_net_size": 100,
+        "margin": {"rb": 0.14}, "capital_check_tolerance": 0.01})");
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+    report_capital(ts, 10000.0, 0.0, 0.0);   // 启动资金快照：预算来自 risk.conf，不变
+
+    auto open_order = make_order("rb1705", 10, 100.0);
+    msg_t open_msg = {msg_t::PLC_ORD, &open_order};
+    ts->send(open_msg, strat);
+    ts->wait_idle();
+    auto open_fill = make_fill(td->last_td_local_id(), "rb1705", 10, 100.0, place_order_t::OPEN);
+    td->report(open_fill);
+    ts->wait_idle();
+
+    report_capital(ts, 140.0, 2660.0, 5.0);
+    report_capital(ts, 140.0, 2660.0, 7.5);
+    CHECK(log_contains(path, "[order_ledger][capital_check] config interval_seconds=0 tolerance=0.01"));
+    CHECK(log_contains(path, "[order_ledger][capital_check] available=140.00 ctp_margin=2660.00 ctp_curr_margin=2660.00 "
+        "ctp_frozen_margin=0.00 ledger_margin=2660.00 margin_diff=0.00 budget=2800.00 ledger_headroom=140.00 "
+        "ctp_commission=5.00 ctp_commission_delta=nan"));
+    CHECK(log_contains(path, "ctp_commission=7.50 ctp_commission_delta=2.50"));
+
+    // 柜台占用少了 660：第一次只记数，连续第二次才 WARN
+    report_capital(ts, 140.0, 2000.0, 7.5);
+    CHECK(log_text(path).find("ledger margin differs from ctp") == string::npos);
+    report_capital(ts, 140.0, 2000.0, 7.5);
+    CHECK(log_contains(path, "[order_ledger][capital_check] ledger margin differs from ctp ledger_margin=2660.00 "
+        "ctp_margin=2000.00 diff=660.00 tolerance=26.60 checks=2"));
+
+    // 柜台可用只剩 50，账本还以为能再开 140 的仓
+    report_capital(ts, 50.0, 2660.0, 7.5);
+    report_capital(ts, 50.0, 2660.0, 7.5);
+    CHECK(log_contains(path, "[order_ledger][capital_check] ledger headroom exceeds ctp available ledger_headroom=140.00 "
+        "available=50.00 tolerance=28.00 checks=2"));
+
+    log::logger_t::reset("", log::logger_t::level_t::INFO);
+    std::remove(path.c_str());
 }

@@ -1042,7 +1042,7 @@ TEST_CASE("self trader lets the strategy place orders from inside a fill callbac
     self_trader->send(buy_msg, receptor);
     self_trader->send(sell_msg, receptor);
 
-    // 以前撮合在持锁状态下回调，回调里再下单会对同一把 std::mutex 重复加锁而卡死；
+    // 撮合不能持锁回调：回调里再下单会对同一把 std::mutex 重复加锁而卡死；
     // 放到独立线程里跑，超时即判失败，避免整个测试进程挂住
     auto done = std::make_shared<std::promise<void>>();
     auto finished = done->get_future();

@@ -123,7 +123,7 @@ TEST_CASE("zmq channel drops a frame shorter than the message header", "[zmq][mi
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
     channel_t pusher(addr, channel_t::PUSHER, false);
 
-    // 2 字节的裸帧：以前会把长度算成 size - 4 下溢，越界读
+    // 比帧头还短的 2 字节裸帧：不能按 size - 4 算长度（会下溢、越界读），丢掉它，后面的消息照常收到
     const char junk[2] = {'x', 'y'};
     pusher.send(junk, sizeof(junk));
     const std::string body = "rb1905";

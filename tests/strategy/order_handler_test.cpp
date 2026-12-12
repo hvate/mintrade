@@ -92,10 +92,13 @@ TEST_CASE("order_handler_t test", "[order_handler]")
         REQUIRE(oh.get_position().unrealized_pnl == 40*(40-19)*3);
         REQUIRE(oh.get_position().theo_u_pnl == 40*(40-25)*3);
 
-        td->on_order(0, order_result_t::PARTIAL, 0, 60, NAN, false);
+        td->on_order(0, order_result_t::CANCEL, 0, 60, NAN, true);   // 余下 60 手撤单，买单完结
         REQUIRE(oh.get_position().theo_position == 0);
+        REQUIRE(oh.get_order_number() == 1);
 
-        td->on_order(0, order_result_t::PARTIAL, -20, 0, 30, false);
+        // 卖 60 手、委托价 30：两笔成交（30、40）的理论价都是这张卖单的委托价 30
+        oh.gfd_limit_order(12346, -60, 30);
+        td->on_order(1, order_result_t::PARTIAL, -20, 0, 30, false);
         REQUIRE(oh.get_position().current_position == 20);
         REQUIRE(oh.get_position().avg_filled_price == 19);
         REQUIRE(oh.get_position().avg_target_price == 25);
@@ -107,18 +110,18 @@ TEST_CASE("order_handler_t test", "[order_handler]")
         REQUIRE(oh.get_position().realized_pnl == (30-19)*20*3);
         REQUIRE(oh.get_position().theo_r_pnl == (30-25)*20*3);
 
-        td->on_order(0, order_result_t::PARTIAL, -40, 0, 40, false);
+        td->on_order(1, order_result_t::FILLED, -40, 0, 40, true);
         REQUIRE(oh.get_position().current_position == -20);
         REQUIRE(oh.get_position().avg_filled_price == 40);
+        REQUIRE(oh.get_position().avg_target_price == 30);
         REQUIRE(oh.get_position().total_volume == 100);
         REQUIRE((oh.get_position().total_commission > 1.9999999 &&
                  oh.get_position().total_commission < 2.0000001));
         REQUIRE((oh.get_position().total_theo_commission > 1.9999999 &&
                  oh.get_position().total_theo_commission < 2.0000001));
         REQUIRE(oh.get_position().realized_pnl == (30-19)*20*3 + (40-19)*20*3);
-        REQUIRE(oh.get_position().theo_r_pnl == (30-25)*20*3 + (40-25)*20*3);
-        td->on_order(0, order_result_t::PARTIAL, -20, 0, 30, true);
-        REQUIRE(oh.get_order_number() == 1);
+        REQUIRE(oh.get_position().theo_r_pnl == (30-25)*20*3 + (30-25)*20*3);
+        REQUIRE(oh.get_order_number() == 2);
     }
 }
 
@@ -341,7 +344,7 @@ namespace
 
 // CTP 下 GFD 单进场即部分成交时，第一条带 OrderSysID 的回报就是 PARTIAL（td_exchange_t 里 ACCEPT / PARTIAL 二选一），
 // 成交回报也可能先于委托回报到达，策略看到的第一条都不是 ACCEPT。
-// 以前这种单子不进挂单表：stop 时 cancel_all_orders 漏撤，单独撤它也只打一条 ERROR 就返回，余量留在柜台上。
+// 这种单子也要进挂单表：否则 stop 时 cancel_all_orders 漏撤，单独也撤不掉，余量留在柜台上。
 TEST_CASE("order_handler_t can cancel an order whose first report is PARTIAL", "[order_handler]")
 {
     auto ts = make_shared<cancel_recorder_t>();
@@ -392,5 +395,132 @@ TEST_CASE("order_handler_t can cancel an order whose first report is PARTIAL", "
         REQUIRE_FALSE(oh->has_bid());
         oh->cancel_all_orders();
         REQUIRE(ts->cancels.empty());
+    }
+}
+
+namespace
+{
+    /** 发出去的单不回报的 Ts 替身：PLC_ORD / ABT_ORD 都只记录，回报由测试直接喂给 order_handler_t::recv。 */
+    class silent_ts_t : public sender_i
+    {
+        public:
+            void send(msg_t& msg, std::shared_ptr<receptor_i>) override
+            {
+                if (msg.type == msg_t::PLC_ORD)
+                {
+                    places.push_back(*static_cast<const place_order_t*>(msg.buf));
+                }
+                else if (msg.type == msg_t::ABT_ORD)
+                {
+                    cancels.push_back(*static_cast<const cancel_order_t*>(msg.buf));
+                }
+            }
+
+            std::vector<place_order_t> places;
+            std::vector<cancel_order_t> cancels;
+    };
+
+    /** GFD 单的回报：target 带符号，status 为 ACCEPT 时 filled / cancel 都是 0。 */
+    order_result_t gfd_report(uint64_t id, order_result_t::status_t status, int64_t target, double price,
+                              int64_t filled = 0, int64_t cancelled = 0, bool done = false)
+    {
+        order_result_t result;
+        result.set_local_id(id);
+        result.set_exchange_id("E" + std::to_string(id));
+        result.set_contract("c");
+        result.set_status(status);
+        result.set_done(done);
+        result.set_direction(place_order_t::OPEN);
+        result.set_time_condition(place_order_t::GFD);
+        result.set_target_px(price);
+        result.set_target_vo(target);
+        result.set_filled_volume(filled);
+        result.set_cancel_volume(cancelled);
+        result.set_remain_volume(done ? 0 : target - filled - cancelled);
+        result.set_volume(0);
+        result.set_cancel(cancelled);
+        result.set_price(price);
+        return result;
+    }
+}
+
+// Ts 先收单、后分配回报，策略在第一条回报到达前不知道单号，单子也不在挂单表里。
+// cancel_all_orders 要连还没确认的单一起撤：只撤挂单表的话，刚发出的单撤不到，回报到了也没人再撤，会留下反向挂单。
+TEST_CASE("order_handler_t cancels orders that were not confirmed when cancel_all_orders ran", "[order_handler]")
+{
+    auto ts = make_shared<silent_ts_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto oh = make_shared<order_handler_t>("c", "c log", 2, pm, ts, nullptr);
+
+    ploutus::types::market_data_t md;
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 30;
+    oh->recv(msg_t{msg_t::ACK_MKT, &md});
+
+    oh->gfd_limit_order(100, 2, 25);
+    REQUIRE(ts->places.size() == 1);
+    REQUIRE_FALSE(oh->has_bid());
+    REQUIRE(oh->open_buy_volume() == 2);
+    REQUIRE(oh->open_sell_volume() == 0);
+
+    oh->cancel_all_orders();
+    REQUIRE(ts->cancels.empty());   // 还没有单号，撤不了
+
+    SECTION("the cancel goes out when the order is confirmed")
+    {
+        auto accept = gfd_report(7, order_result_t::ACCEPT, 2, 25);
+        oh->recv(msg_t{msg_t::ORD_STS, &accept});
+        REQUIRE(ts->cancels.size() == 1);
+        REQUIRE(ts->cancels[0].local_id() == 7);
+        REQUIRE(oh->open_buy_volume() == 2);   // 撤单回来之前仍可能成交
+
+        auto cancelled = gfd_report(7, order_result_t::CANCEL, 2, 25, 0, 2, true);
+        oh->recv(msg_t{msg_t::ORD_STS, &cancelled});
+        REQUIRE(oh->open_buy_volume() == 0);
+        REQUIRE(oh->get_position().theo_position == 0);
+    }
+
+    SECTION("an order sent after cancel_all_orders is left alone")
+    {
+        oh->gfd_limit_order(200, -2, 35);
+        REQUIRE(oh->open_sell_volume() == 2);
+
+        auto first = gfd_report(7, order_result_t::ACCEPT, 2, 25);
+        oh->recv(msg_t{msg_t::ORD_STS, &first});
+        auto second = gfd_report(8, order_result_t::ACCEPT, -2, 35);
+        oh->recv(msg_t{msg_t::ORD_STS, &second});
+        REQUIRE(ts->cancels.size() == 1);
+        REQUIRE(ts->cancels[0].local_id() == 7);
+        REQUIRE(oh->open_sell_volume() == 2);
+    }
+
+    SECTION("an order whose first report is partial is cancelled at once")
+    {
+        auto partial = gfd_report(7, order_result_t::PARTIAL, 2, 25, 1);
+        oh->recv(msg_t{msg_t::ORD_STS, &partial});
+        REQUIRE(ts->cancels.size() == 1);
+        REQUIRE(ts->cancels[0].local_id() == 7);
+        REQUIRE(oh->open_buy_volume() == 1);
+    }
+
+    SECTION("a rejected order uses up its pending cancel")
+    {
+        auto reject = gfd_report(7, order_result_t::REJECT, 2, 25, 0, 0, true);
+        oh->recv(msg_t{msg_t::ORD_STS, &reject});
+        REQUIRE(oh->open_buy_volume() == 0);
+
+        oh->gfd_limit_order(300, 2, 25);
+        auto accept = gfd_report(9, order_result_t::ACCEPT, 2, 25);
+        oh->recv(msg_t{msg_t::ORD_STS, &accept});
+        REQUIRE(ts->cancels.empty());
+        REQUIRE(oh->open_buy_volume() == 2);
+    }
+
+    SECTION("an order filled on its first report needs no cancel")
+    {
+        auto filled = gfd_report(7, order_result_t::FILLED, 2, 25, 2, 0, true);
+        oh->recv(msg_t{msg_t::ORD_STS, &filled});
+        REQUIRE(ts->cancels.empty());
+        REQUIRE(oh->open_buy_volume() == 0);
     }
 }

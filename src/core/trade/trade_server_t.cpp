@@ -19,6 +19,7 @@
 #include "ploutus/interface/order_owner_name_i.h"
 #include "ploutus/interface/external_order_source_i.h"
 
+#include <cmath>
 #include <atomic>
 #include <future>
 #include <utility>
@@ -68,6 +69,50 @@ namespace
         result.set_direction(order.direction());
         result.set_time_condition(order.time_condition());
         return result;
+    }
+
+    // 保证金估不出来（无穷大）时说明原因；顺序同 estimate_margin / contract_margin_cost 的判断
+    const char* margin_hint(const ledger_view_t& view, const double margin)
+    {
+        if (std::isfinite(margin))
+        {
+            return "";
+        }
+
+        if (!view.pos.long_margin_known || !view.pos.short_margin_known)
+        {
+            return " hint=position margin unknown on this contract: risk.conf positions do not match CTP (see [order_ledger] lines at startup)";
+        }
+
+        if (view.margin_rate < 0.0)
+        {
+            return " hint=no margin rate for this contract in risk.conf";
+        }
+
+        if (!std::isfinite(view.total_margin_cost))
+        {
+            return " hint=position margin unknown on another contract (see [order_ledger] lines at startup)";
+        }
+        return " hint=margin not computable";
+    }
+
+    // Ts 准入拒单：打出原因名称和判断用到的账本数字，不必再去翻代码
+    void log_reject(const place_order_t& order, const ledger_view_t& view, const place_order_t::direction_t direction,
+                    const order_result_t::reject_reason_t reason)
+    {
+        const position_snapshot_t& pos = view.pos;
+        const double margin = estimate_margin(view, order);
+        PLOUTUS_LOGW("{} order rejected reason={} contract={} volume={} price={} direction={} "
+            "margin_estimate={:.2f} margin_budget={:.2f} total_margin_cost={:.2f} margin_rate={} "
+            "position long_yd/td={}/{} short_yd/td={}/{} long_margin_known={} short_margin_known={} "
+            "max_size={} max_net_size={} price_limit={}-{}{}",
+            k_log_tag, order_result_t::reject_reason_t_Name(reason), order.contract(), order.volume(), order.price(),
+            place_order_t::direction_t_Name(direction),
+            margin, view.margin_budget, view.total_margin_cost, view.margin_rate,
+            pos.bought_yesterday, pos.bought, pos.shorten_yesterday, pos.shorten,
+            pos.long_margin_known, pos.short_margin_known,
+            view.max_size, view.max_net_size, view.min_price, view.max_price,
+            reason == order_result_t::EXCEED_MARGIN ? margin_hint(view, margin) : "");
     }
 } // namespace
 
@@ -162,7 +207,7 @@ void trade_server_t::run()
             std::unique_lock<std::mutex> lock(mailbox_mutex_);
             const auto work_ready = [this] { return stopping_ || !mailbox_.empty(); };
             const bool reconcile_armed = !pending_requests_.empty() || !suspect_orders_.empty();
-            if (!reconcile_armed && !snapshot_retry_armed_)
+            if (!reconcile_armed && !snapshot_retry_armed_ && !capital_check_armed_)
             {
                 mailbox_cv_.wait(lock, work_ready);
             }
@@ -178,6 +223,11 @@ void trade_server_t::run()
                 {
                     deadline = std::min(deadline, next_snapshot_retry_);
                 }
+
+                if (capital_check_armed_)
+                {
+                    deadline = std::min(deadline, next_capital_check_);
+                }
                 mailbox_cv_.wait_until(lock, deadline, work_ready);
             }
 
@@ -185,6 +235,11 @@ void trade_server_t::run()
             {
                 snapshot_retry_armed_ = false;
                 job = [this] { retry_snapshots(); };
+            }
+            else if (!stopping_ && capital_check_armed_ && std::chrono::steady_clock::now() >= next_capital_check_)
+            {
+                capital_check_armed_ = false;
+                job = [this] { run_capital_check(); };
             }
             else if (!stopping_ && reconcile_armed && std::chrono::steady_clock::now() >= next_reconciliation_)
             {
@@ -242,20 +297,26 @@ bool trade_server_t::post(std::function<void()> job)
     return true;
 }
 
-std::map<uint64_t, trade_server_t::pending_request_t> trade_server_t::pending_requests()
+template <typename F>
+auto trade_server_t::call_on_worker(F fn) -> decltype(fn())
 {
     if (worker_.get_id() == std::this_thread::get_id())
     {
-        return pending_requests_;
+        return fn();
     }
 
-    auto promise = std::make_shared<std::promise<std::map<uint64_t, pending_request_t>>>();
+    auto promise = std::make_shared<std::promise<decltype(fn())>>();
     auto result = promise->get_future();
-    if (!post([this, promise] { promise->set_value(pending_requests_); }))
+    if (!post([promise, fn] { promise->set_value(fn()); }))
     {
         throw std::runtime_error("trade_server_t is stopping");
     }
     return result.get();
+}
+
+std::map<uint64_t, trade_server_t::pending_request_t> trade_server_t::pending_requests()
+{
+    return call_on_worker([this] { return pending_requests_; });
 }
 
 void trade_server_t::reconcile_next_order()
@@ -345,48 +406,23 @@ trade_server_t::unresolved_order_t trade_server_t::describe_unresolved(const uin
 
 std::vector<trade_server_t::unresolved_order_t> trade_server_t::unresolved_orders()
 {
-    const auto collect = [this]
+    return call_on_worker([this]
     {
         std::vector<unresolved_order_t> orders;
-        for (const auto& [ts_id, suspect] : suspect_orders_)
+        for (const auto& entry : suspect_orders_)
         {
-            (void)suspect;
-            orders.push_back(describe_unresolved(ts_id));
+            orders.push_back(describe_unresolved(entry.first));
         }
         return orders;
-    };
-
-    if (worker_.get_id() == std::this_thread::get_id())
-    {
-        return collect();
-    }
-
-    auto promise = std::make_shared<std::promise<std::vector<unresolved_order_t>>>();
-    auto result = promise->get_future();
-    if (!post([promise, collect] { promise->set_value(collect()); }))
-    {
-        throw std::runtime_error("trade_server_t is stopping");
-    }
-    return result.get();
+    });
 }
 
 bool trade_server_t::force_complete_order(const uint64_t ts_id, const int64_t filled_lots, const double avg_filled_px)
 {
-    if (worker_.get_id() == std::this_thread::get_id())
+    return call_on_worker([this, ts_id, filled_lots, avg_filled_px]
     {
         return force_complete_now(ts_id, filled_lots, avg_filled_px);
-    }
-
-    auto promise = std::make_shared<std::promise<bool>>();
-    auto result = promise->get_future();
-    if (!post([this, promise, ts_id, filled_lots, avg_filled_px]
-    {
-        promise->set_value(force_complete_now(ts_id, filled_lots, avg_filled_px));
-    }))
-    {
-        throw std::runtime_error("trade_server_t is stopping");
-    }
-    return result.get();
+    });
 }
 
 bool trade_server_t::force_complete_now(const uint64_t ts_id, const int64_t filled_lots, const double avg_filled_px)
@@ -563,7 +599,11 @@ void trade_server_t::post_order_report(uint64_t ts_id, const order_result_t& rep
 
 void trade_server_t::reload_config()
 {
-    post([this] { ledger_->reload_config(); });
+    post([this]
+    {
+        ledger_->reload_config();
+        schedule_capital_check();
+    });
 }
 
 void trade_server_t::reload_position()
@@ -603,70 +643,23 @@ void trade_server_t::log_position(const std::string& contract)
 
 strategy_position_state_t trade_server_t::strategy_position(const std::string& contract, std::shared_ptr<receptor_i> receptor)
 {
-    if (worker_.get_id() == std::this_thread::get_id())
+    return call_on_worker([this, contract, receptor]
     {
         return receptor ? ledger_->strategy_position(ledger_->owner_id(receptor), contract) : strategy_position_state_t{};
-    }
-
-    auto result = std::make_shared<std::promise<strategy_position_state_t>>();
-    auto future = result->get_future();
-    if (!post([this, contract, receptor, result]
-    {
-        if (receptor)
-        {
-            result->set_value(ledger_->strategy_position(ledger_->owner_id(receptor), contract));
-        }
-        else
-        {
-            result->set_value(strategy_position_state_t{});
-        }
-    }))
-    {
-        throw std::runtime_error("trade_server_t is stopping");
-    }
-    return future.get();
+    });
 }
 
 int64_t trade_server_t::strategy_inflight_volume(const std::string& contract, std::shared_ptr<receptor_i> receptor)
 {
-    if (worker_.get_id() == std::this_thread::get_id())
+    return call_on_worker([this, contract, receptor]
     {
-        return receptor ? ledger_->strategy_inflight_volume(ledger_->owner_id(receptor), contract) : 0;
-    }
-
-    auto result = std::make_shared<std::promise<int64_t>>();
-    auto future = result->get_future();
-    if (!post([this, contract, receptor, result]
-    {
-        if (receptor)
-        {
-            result->set_value(ledger_->strategy_inflight_volume(ledger_->owner_id(receptor), contract));
-        }
-        else
-        {
-            result->set_value(0);
-        }
-    }))
-    {
-        throw std::runtime_error("trade_server_t is stopping");
-    }
-    return future.get();
+        return receptor ? ledger_->strategy_inflight_volume(ledger_->owner_id(receptor), contract) : int64_t{0};
+    });
 }
 
 bool trade_server_t::has_receptor_for_test(const uint64_t id)
 {
-    if (worker_.get_id() == std::this_thread::get_id())
-    {
-        return router_->has_receptor_for_test(id);
-    }
-
-    auto result = std::make_shared<std::promise<bool>>();
-    auto future = result->get_future();
-    if (!post([this, id, result] { result->set_value(router_->has_receptor_for_test(id)); }))
-    {
-        throw std::runtime_error("trade_server_t is stopping");
-    }
-    return future.get();
+    return call_on_worker([this, id] { return router_->has_receptor_for_test(id); });
 }
 
 void trade_server_t::place_order(uint64_t ts_id, place_order_t& order,
@@ -935,6 +928,7 @@ bool trade_server_t::admit_order(place_order_t& order, const uint64_t id, const 
     if (!decision.accept() || opening_before_snapshot)
     {
         const auto reason = decision.accept() ? order_result_t::POSITION_NOT_READY : decision.reason();
+        log_reject(order, view, decision.direction(), reason);
         const order_result_t reject = make_reject_result(id, order, reason);
         receptor->recv(msg_t{ msg_t::ORD_STS, const_cast<order_result_t*>(&reject) });
         return false;

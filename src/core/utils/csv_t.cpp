@@ -59,7 +59,7 @@ size_t csv_t::row_t::col_num() const
     return columns_.size();
 }
 
-// assert 在 Release 下不生效，越界列会直接读出界；改成始终检查
+// 始终检查列号：assert 在 Release 下不生效，越界列会直接读出界
 static void check_column(size_t col, size_t col_num)
 {
     if (col >= col_num)

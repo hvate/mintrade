@@ -152,12 +152,13 @@ namespace regression_test
                 signal_md_[name].time = time;
             }
 
-            void update_md(const std::string& port, double bid, double ask, uint64_t exchange_ns)
+            /** dataserver_ns 为本地收到时间；0 表示 exchange_ns + 1ms。 */
+            void update_md(const std::string& port, double bid, double ask, uint64_t exchange_ns, uint64_t dataserver_ns = 0)
             {
                 auto* md = md_for_port(port);
                 if (md)
                 {
-                    fill_native_md(*md, md->contract, bid, ask, exchange_ns);
+                    fill_native_md(*md, md->contract, bid, ask, exchange_ns, dataserver_ns);
                 }
             }
 

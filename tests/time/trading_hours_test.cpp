@@ -142,6 +142,52 @@ TEST_CASE("trading_hours is_force_close", "[trading_hours]")
         REQUIRE(hours.is_force_close(at("20170305T01:01:00")) == false);
     }
 
+    // 强平时刻早于收盘：从强平时刻一直到收盘都只平不开，不能回到 TRADING_HOUR
+    SECTION("explicit flat time before session close stays close-only until the close")
+    {
+        hours.set_trading_hours(
+            {"09:00-11:30", "13:30-15:00"},
+            "09:00", "15:00",
+            {"14:57:00"},
+            60);
+
+        REQUIRE(hours.is_force_close(at("20170304T14:55:59")) == false);
+        REQUIRE(hours.is_force_close(at("20170304T14:56:00")) == true);
+        REQUIRE(hours.is_force_close(at("20170304T14:57:00")) == true);
+        REQUIRE(hours.is_force_close(at("20170304T14:58:00")) == true);
+        REQUIRE(hours.is_force_close(at("20170304T15:00:00")) == true);
+        REQUIRE(hours.is_force_close(at("20170304T11:00:00")) == false);
+        REQUIRE(hours.is_force_close(at("20170304T13:30:00")) == false);
+    }
+
+    SECTION("flat time on a boundary between adjacent sessions closes with the earlier one")
+    {
+        hours.set_trading_hours(
+            {"09:00-10:15", "10:15-10:30"},
+            "09:00", "10:30",
+            {"10:15"},
+            60);
+
+        REQUIRE(hours.is_force_close(at("20170304T10:13:59")) == false);
+        REQUIRE(hours.is_force_close(at("20170304T10:14:00")) == true);
+        REQUIRE(hours.is_force_close(at("20170304T10:15:00")) == true);
+        REQUIRE(hours.is_force_close(at("20170304T10:16:00")) == false);
+    }
+
+    SECTION("flat time outside every session keeps the window up to the flat time")
+    {
+        hours.set_trading_hours(
+            {"21:00-23:00"},
+            "21:00", "23:00",
+            {"23:57"},
+            60);
+
+        REQUIRE(hours.is_force_close(at("20170304T23:55:59")) == false);
+        REQUIRE(hours.is_force_close(at("20170304T23:56:00")) == true);
+        REQUIRE(hours.is_force_close(at("20170304T23:57:00")) == true);
+        REQUIRE(hours.is_force_close(at("20170304T23:58:00")) == false);
+    }
+
     SECTION("no force close when force_flat_seconds is zero")
     {
         hours.set_trading_hours({"09:00-15:00"}, "09:00", "15:00");

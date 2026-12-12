@@ -79,24 +79,39 @@ namespace ploutus
     double estimate_margin(const ledger_view_t& view, const place_order_t& order)
     {
         auto projected = view.pos;
-        const auto volume = order.volume();
-        if (volume > 0)
-        {
-            projected.buying += volume;
-            projected.buying_value += order.price() * static_cast<double>(volume);
-        }
-        else
-        {
-            projected.shorting += volume;
-            projected.shorting_value -= order.price() * static_cast<double>(volume);
-        }
-
+        reserve_order(projected, place_order_t::OPEN, order.price(), order.volume());
         if (!std::isfinite(view.total_margin_cost))
         {
             return view.total_margin_cost;
         }
         return view.total_margin_cost - view.pos.margin_cost
             + contract_margin_cost(projected, view.margin_rate, view.multiplier);
+    }
+
+    void reserve_order(position_snapshot_t& position, const place_order_t::direction_t direction, const double price, const int64_t volume)
+    {
+        const bool buy = volume > 0;
+        switch (direction)
+        {
+            case place_order_t::OPEN:
+            {
+                const double value = price * static_cast<double>(volume);
+                (buy ? position.buying : position.shorting) += volume;
+                (buy ? position.buying_value : position.shorting_value) += buy ? value : -value;
+                break;
+            }
+
+            case place_order_t::CLOSE_TODAY:
+                (buy ? position.covering : position.selling) += volume;
+                break;
+
+            case place_order_t::CLOSE_YESTERDAY:
+                (buy ? position.covering_yesterday : position.selling_yesterday) += volume;
+                break;
+
+            default:
+                break;
+        }
     }
     } // namespace trade
 } // namespace ploutus

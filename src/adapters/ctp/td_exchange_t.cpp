@@ -418,6 +418,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 data->set_frozonmargin(pTradingAccount->FrozenMargin);
                 data->set_frozoncommission(pTradingAccount->FrozenCommission);
                 data->set_marketvalue(pTradingAccount->CurrMargin); // market value为保证金总额
+                data->set_currmargin(pTradingAccount->CurrMargin);
+                data->set_commission(pTradingAccount->Commission);
             }
 
             if(bIsLast)

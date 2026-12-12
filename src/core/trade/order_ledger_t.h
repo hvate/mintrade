@@ -97,6 +97,16 @@ namespace ploutus
 
             void apply_capital_snapshot(const query_customercapital_t& capital);
 
+            /**
+             * 盘中定时资金查询的应答：与柜台对账，只打日志，不改预算。
+             * 比两项：账本占用保证金 vs 柜台 CurrMargin + FrozenMargin；本地余量（预算 − 账本占用）vs 柜台可用资金。
+             * 超出容差连续两次才打 WARN，避开成交回报与查询时点错开造成的一次性差额。
+             */
+            void check_capital(const query_customercapital_t& capital);
+
+            /** risk.conf capital_check_seconds：盘中查资金的间隔（秒），0 表示不查。 */
+            int capital_check_seconds() const;
+
             /* 绑定 Td 单号与 Ts 单号；任一方已绑定到别的单号时返回 false。 */
             bool bind_ids(uint64_t td_id, uint64_t ts_id);
 
@@ -151,6 +161,8 @@ namespace ploutus
             {
                 // 本系统允许使用的总保证金预算，不是柜台 Available，也不是当前闲置资金。
                 double margin_budget = 0;
+                int capital_check_seconds = 0;
+                double capital_check_tolerance = 0;
                 int default_max_size = 0;
                 int default_max_net_size = 0;
                 std::map<std::string, int>    max_position_by_contract;
@@ -160,6 +172,22 @@ namespace ploutus
                 std::map<std::string, double> max_price_by_contract;
                 std::map<std::string, double> min_price_by_contract;
             };
+
+            /** 一个合约实际生效的限额：按品种配了用配置，没配用默认值；*_from_conf 表示该项来自按品种配置。 */
+            struct effective_limits_t
+            {
+                int max_size = 0;
+                int max_net_size = 0;
+                int close_order = 0;
+                bool max_size_from_conf = false;
+                bool max_net_size_from_conf = false;
+                bool close_order_from_conf = false;
+            };
+
+            static effective_limits_t effective_limits(const risk_limits_t& limits, const std::string& contract);
+
+            /** 加载配置后打默认限额和每个相关合约生效的限额；previous 非空（重载）时再打相对上次的变化，按品种配置被删的打 WARN。 */
+            void log_limits_no_lock(const risk_limits_t* previous) const;
 
             self_trade_view_t build_self_trade_view(const std::string& contract) const;
 
@@ -171,7 +199,22 @@ namespace ploutus
 
             double calc_margin_cost(const std::string& contract, const position_t& position) const;
 
-            static void reserve_order_volume(position_t& position, place_order_t::direction_t direction, int64_t volume);
+            /** CTP 持仓查询给的保证金率（同一合约多行取大）；没给时为 0。 */
+            struct ctp_margin_rate_t
+            {
+                double by_money = 0.0;
+                double by_volume = 0.0;
+            };
+            /** 持仓快照应用后：打账本与 CTP 的对照（数量、UseMargin、保证金率），对不上或保证金未知时 WARN。 */
+            void log_position_against_snapshot(const std::string& contract, const position_t& current, const position_t& reported,
+                                               const ctp_margin_rate_t& ctp_rate) const;
+
+            /* 登记在途单（place / adopt_order 共用）：写订单记录，按 reserve_volume 预占仓位；返回该合约持仓。 */
+            position_t& track_order_no_lock(uint64_t id, uint64_t owner, place_order_t::direction_t direction,
+                const place_order_t& order, const order_result_t& result, int64_t reserve_volume);
+
+            /* 交易所委托是本 Ts 自己的：不再当外部挂单参与自成交检查。 */
+            void mark_own_order_no_lock(const std::string& contract, const std::string& exchange_id);
 
         private:
             mutable std::mutex mutex_;
@@ -179,6 +222,11 @@ namespace ploutus
             uint64_t next_owner_id_   = 1;
             bool allow_close_today_   = true;
             bool capital_from_conf_   = false;
+            bool limits_loaded_       = false;
+            // 盘中资金对账（check_capital）：上次柜台手续费、连续超差次数
+            double last_ctp_commission_ = NAN;
+            int margin_mismatch_streak_ = 0;
+            int headroom_shortfall_streak_ = 0;
             bool positions_from_conf_ = false;
             std::map<uint64_t, uint64_t> ts_ids_by_td_id_;
             std::map<uint64_t, uint64_t> td_ids_by_ts_id_;

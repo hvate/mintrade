@@ -43,11 +43,8 @@ bool symbol_parser_t::has_contract(const std::string& symbol)
     return _get_symbol_json(symbol).isMember("contract");
 }
 
-// symbol 与 contract 都是一维映射，最多反查一次。
-// 原实现用递归：get_symbol 查不到时返回 ""，而 has_contract("") 恒为假，
-// 于是 get_multiplier("") -> get_symbol("") -> "" 无限递归，
-// 每层 get_symbol 还整棵拷贝 Json 配置树，最终耗尽堆导致 malloc 里 SIGSEGV。
-// 这里改为一次性解析，查不到返回 NAN，与 get_max_price/get_min_price 的约定一致。
+// symbol 与 contract 都是一维映射，最多反查一次，不递归（get_symbol 查不到时返回 ""）。
+// 调用方查不到返回 NAN，与 get_max_price/get_min_price 的约定一致。
 static std::string resolve_symbol(const std::string& symbol_or_contract)
 {
     if (symbol_parser_t::has_contract(symbol_or_contract))

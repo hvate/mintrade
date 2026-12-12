@@ -413,11 +413,13 @@ void take_mode_t::prepare_take_order(int64_t& volume, int64_t& cancel)
     else if (sell_signal && (curr_pos + theo_pos > 0))
     {
         if (theo_pos > 0) cancel = theo_pos;                                      // 在途买单撤销
-        if (curr_pos < 0) volume = -curr_pos - std::max<int64_t>(theo_pos, 0);    // 平多，已在途的卖单扣减
+
+        if (curr_pos > 0) volume = -curr_pos - std::min<int64_t>(theo_pos, 0);    // 平多，已在途的卖单扣减
     }
     else if (cover_signal && (curr_pos + theo_pos) < 0)
     {
         if (theo_pos < 0) cancel = theo_pos;                                     // 在途卖单撤销
+
         if (curr_pos < 0) volume = -curr_pos - std::max<int64_t>(theo_pos, 0);   // 平空，已在途的买单扣减
     }
     

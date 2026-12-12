@@ -15,6 +15,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <thread>
@@ -127,7 +128,7 @@ TEST_CASE("regression_t smoke construct", "[regression][smoke]")
     REQUIRE_FALSE(strategy->is_stop());
 }
 
-// 以前只打一条 ERROR 然后照常运行：收行情、不下单，也没有任何模式逻辑
+// 未知 pricer_type 必须报错，不能打一条 ERROR 后照常运行（收行情、不下单、没有任何模式逻辑）
 TEST_CASE("regression_t rejects an unknown pricer_type", "[regression][smoke]")
 {
     config_t::init_conf();
@@ -165,6 +166,83 @@ TEST_CASE("regression_t start and strong signal can place order", "[regression][
     REQUIRE(td->dequeue(place));
     REQUIRE(place.contract() == "rb1705");
     REQUIRE(place.volume() > 0);
+}
+
+// 卡顿后补发的积压 tick：本地收到时间比交易所时间晚 10 秒
+TEST_CASE("regression_t skips trade logic on stale market data", "[regression][stale]")
+{
+    config_t::init_conf();
+    auto td = std::make_shared<fake_td_t>();
+    auto ss = std::make_shared<regression_ss_fake_t>();
+    const uint64_t t_sig = session_exchange_ns(9, 30, 0);
+    const uint64_t t_md = t_sig + 1000000000ULL;
+    const uint64_t late = 10ULL * 1000000000ULL;
+
+    // local_ns 为 0 时本地收到时间 = 交易所时间 + 1ms
+    auto send_tick = [&](regression_t& strategy, uint64_t signal_ns, uint64_t md_ns, uint64_t local_ns)
+    {
+        ss->set_signal("rb_bv_DIFF_LINEAR_SHIFT_1s", 100.0, signal_ns);
+        ss->set_signal("rb_tv_TYPE_5s", 100.0, signal_ns);
+        strategy.recv(msg_t{msg_t::PUB_SIG, nullptr});
+
+        ss->update_md("rb", 3200.0, 3210.0, md_ns, local_ns);
+        strategy.recv(msg_t{msg_t::PUB_MKT, nullptr});
+    };
+
+    SECTION("max_md_delay_ms set: the stale tick places nothing, the next fresh tick trades")
+    {
+        auto strategy = regression_t::new_strategy("regression.smoke.stale", "20161111", td, ss);
+        strategy->start();
+
+        send_tick(*strategy, t_sig, t_md, t_md + late);
+        place_order_t place;
+        REQUIRE_FALSE(td->dequeue(place));
+
+        // 积压补完后的下一笔按时到达：恢复交易
+        const uint64_t t_md2 = t_md + late;
+        send_tick(*strategy, t_md2 - 500000000ULL, t_md2, 0);
+        REQUIRE(td->dequeue(place));
+        REQUIRE(place.volume() > 0);
+
+        // 跨到下一分钟：走一遍按分钟汇总的路径
+        const uint64_t t_md3 = t_md2 + 60ULL * 1000000000ULL;
+        send_tick(*strategy, t_md3 - 500000000ULL, t_md3, 0);
+    }
+
+    SECTION("max_md_delay_ms not set: a late tick still trades as before")
+    {
+        auto strategy = make_smoke_strategy(td, ss);
+        strategy->start();
+
+        send_tick(*strategy, t_sig, t_md, t_md + late);
+        place_order_t place;
+        REQUIRE(td->dequeue(place));
+    }
+}
+
+// 强平时刻 14:57、收盘 15:00：14:57 之后到收盘只平不开，强信号也不能重新开仓
+TEST_CASE("regression_t does not reopen after the force flat time", "[regression][force_flat]")
+{
+    config_t::init_conf();
+    auto td = std::make_shared<fake_td_t>();
+    auto ss = std::make_shared<regression_ss_fake_t>();
+    auto strategy = regression_t::new_strategy("regression.smoke.flat", "20161111", td, ss);
+    strategy->start();
+
+    place_order_t place;
+    SECTION("14:58 is still close-only")
+    {
+        const uint64_t t_sig = session_exchange_ns(14, 58, 0);
+        drive_take_tick(*strategy, *ss, t_sig, t_sig + 500000000ULL, 100.0);
+        REQUIRE_FALSE(td->dequeue(place));
+    }
+
+    SECTION("14:50 trades normally")
+    {
+        const uint64_t t_sig = session_exchange_ns(14, 50, 0);
+        drive_take_tick(*strategy, *ss, t_sig, t_sig + 500000000ULL, 100.0);
+        REQUIRE(td->dequeue(place));
+    }
 }
 
 TEST_CASE("regression_t stop cancels pending GFD for NEXT_TICK_MR", "[regression][stop]")
@@ -392,7 +470,7 @@ TEST_CASE("regression_t FAST prices from the last delivered tick, not the live m
     }
 }
 
-// regression.fast_slow: late_exec = 1.2s，tv_nsec 放不下，以前 nanosleep 直接失败、永不发单
+// regression.fast_slow: late_exec = 1.2s，整秒部分要放进 tv_sec（tv_nsec 放不下时 nanosleep 失败、永不发单）
 TEST_CASE("regression_t FAST supports late_exec of one second or more", "[regression][fast]")
 {
     REQUIRE(!run_fast("regression.fast_slow", 1, 1600).empty());
@@ -447,4 +525,179 @@ TEST_CASE("regression_t serializes market data, order reports and control calls"
         drive_take_tick(*strategy, *ss, ts, ts, 100.0);
     }
     REQUIRE(strategy->is_stop());
+}
+
+namespace
+{
+    /** 盘口固定 3196/3213（测试配置里 rb 一跳 17，价差一跳）；两路因子同值 v 时合成信号为 0.8v 跳。 */
+    struct book_ticks_t
+    {
+        regression_t& strategy;
+        regression_ss_fake_t& ss;
+        uint64_t next_ns = session_exchange_ns(9, 30, 0);
+
+        void next(double signal_value)
+        {
+            const uint64_t t_sig = next_ns;
+            next_ns += 1000000000ULL;
+            ss.set_signal("rb_bv_DIFF_LINEAR_SHIFT_1s", signal_value, t_sig);
+            ss.set_signal("rb_tv_TYPE_5s", signal_value, t_sig);
+            strategy.recv(msg_t{msg_t::PUB_SIG, nullptr});
+            ss.update_md("rb", 3196.0, 3213.0, t_sig + 500000000ULL);
+            strategy.recv(msg_t{msg_t::PUB_MKT, nullptr});
+        }
+    };
+
+    std::vector<place_order_t> drain_places(fake_td_t& td)
+    {
+        std::vector<place_order_t> out;
+        place_order_t place;
+        while (td.dequeue(place))
+        {
+            out.push_back(place);
+        }
+        return out;
+    }
+
+    std::vector<cancel_order_t> drain_cancels(fake_td_t& td)
+    {
+        std::vector<cancel_order_t> out;
+        cancel_order_t cancel;
+        while (td.dequeue(cancel))
+        {
+            out.push_back(cancel);
+        }
+        return out;
+    }
+}
+
+namespace
+{
+    /**
+     * 撤单立即确认的 Ts 替身：包在 fake td 外面，ABT_ORD 一发出就回 CANCEL。
+     * 被撤的单在策略算下一笔量之前就没了，cap_by_open_orders 看不到它，测的是 prepare_take_order 自己的判断。
+     */
+    class instant_cancel_ts_t : public sender_i
+    {
+        public:
+            explicit instant_cancel_ts_t(std::shared_ptr<fake_td_t> td) : td_(std::move(td)) {}
+
+            void send(msg_t& msg, std::shared_ptr<receptor_i> receptor) override
+            {
+                if (msg.type == msg_t::PLC_ORD)
+                {
+                    open_[next_id_++] = static_cast<const place_order_t*>(msg.buf)->volume();
+                }
+                td_->send(msg, receptor);
+                if (msg.type == msg_t::ABT_ORD)
+                {
+                    const uint64_t id = static_cast<const cancel_order_t*>(msg.buf)->local_id();
+                    const auto it = open_.find(id);
+                    if (it != open_.end())
+                    {
+                        const int64_t volume = it->second;
+                        open_.erase(it);
+                        td_->on_order(id, order_result_t::CANCEL, 0, volume, 0, true);
+                    }
+                }
+            }
+
+            void filled(uint64_t id)
+            {
+                open_.erase(id);
+            }
+
+        private:
+            std::shared_ptr<fake_td_t> td_;
+            std::map<uint64_t, int64_t> open_;
+            uint64_t next_id_ = 0;
+    };
+}
+
+// 场景取自实盘 21:22:19–21:22:21：买单刚发出、回报还没到，信号翻空。这张买单要撤得到，
+// 也不能因为 theo_position 买卖相抵成 0 就接着发卖单（在途卖单会到 4 手，size 只有 2）。
+TEST_CASE("regression_t GFD does not stack orders behind unconfirmed ones", "[regression][gfd]")
+{
+    config_t::init_conf();
+    auto td = std::make_shared<fake_td_t>(false);   // 不自动回 ACCEPT，回报由测试控制
+    auto ss = std::make_shared<regression_ss_fake_t>();
+    auto strategy = regression_t::new_strategy("regression.gfd.size2", "20161111", td, ss);
+    strategy->start();
+    book_ticks_t ticks{*strategy, *ss};
+
+    ticks.next(10.0);
+    auto places = drain_places(*td);
+    REQUIRE(places.size() == 1);
+    REQUIRE(places[0].volume() == 2);
+
+    ticks.next(-10.0);
+    places = drain_places(*td);
+    REQUIRE(places.size() == 1);
+    REQUIRE(places[0].volume() == -2);
+    REQUIRE(drain_cancels(*td).empty());   // 买单还没有单号
+
+    ticks.next(-10.0);
+    REQUIRE(drain_places(*td).empty());   // 已有 2 手卖单在途，再卖就超过 size
+
+    td->on_order(0, order_result_t::ACCEPT, 0, 0, 3196.0, false);
+    auto cancels = drain_cancels(*td);
+    REQUIRE(cancels.size() == 1);         // 买单一确认就补撤
+    REQUIRE(cancels[0].local_id() == 0);
+
+    td->on_order(1, order_result_t::ACCEPT, 0, 0, 3213.0, false);
+    REQUIRE(drain_cancels(*td).empty());  // 卖单是撤单之后发的，留着
+
+    td->on_order(0, order_result_t::CANCEL, 0, 2, 0, true);
+    ticks.next(-10.0);
+    REQUIRE(drain_places(*td).empty());
+    REQUIRE(drain_cancels(*td).empty());
+}
+
+// 场景取自实盘 21:26:15：持空 2 手、反手的买 4 手挂着，来一个弱卖信号：只撤掉买单，不能再买 2 手。
+// 实盘里这笔还会被 cap_by_open_orders 拦下（撤单在途），这里让撤单立即确认，单测判断本身。多头方向对称。
+TEST_CASE("regression_t weak opposite signal only pulls the pending reversal", "[regression][gfd]")
+{
+    config_t::init_conf();
+    auto td = std::make_shared<fake_td_t>(false);
+    auto ts = std::make_shared<instant_cancel_ts_t>(td);
+    auto ss = std::make_shared<regression_ss_fake_t>();
+    auto strategy = regression_t::new_strategy("regression.gfd.size2", "20161111", ts, ss);
+    strategy->start();
+    book_ticks_t ticks{*strategy, *ss};
+
+    const auto run = [&](double side)
+    {
+        const double own_px = side < 0 ? 3213.0 : 3196.0;
+        const double reverse_px = side < 0 ? 3196.0 : 3213.0;
+
+        ticks.next(10.0 * side);
+        auto places = drain_places(*td);
+        REQUIRE(places.size() == 1);
+        REQUIRE(places[0].volume() == static_cast<int64_t>(2 * side));
+        td->on_order(0, order_result_t::ACCEPT, 0, 0, own_px, false);
+        td->on_order(0, order_result_t::FILLED, static_cast<int64_t>(2 * side), 0, own_px, true);
+        ts->filled(0);
+
+        ticks.next(-10.0 * side);                // 强反向信号：反手 4 手
+        places = drain_places(*td);
+        REQUIRE(places.size() == 1);
+        REQUIRE(places[0].volume() == static_cast<int64_t>(-4 * side));
+        td->on_order(1, order_result_t::ACCEPT, 0, 0, reverse_px, false);
+
+        ticks.next(0.75 * side);                 // 合成 0.6 跳：过 low_take、不到 take，偏向原持仓方向
+        REQUIRE(drain_places(*td).empty());
+        auto cancels = drain_cancels(*td);
+        REQUIRE(cancels.size() == 1);
+        REQUIRE(cancels[0].local_id() == 1);
+    };
+
+    SECTION("holding short")
+    {
+        run(-1.0);
+    }
+
+    SECTION("holding long")
+    {
+        run(1.0);
+    }
 }

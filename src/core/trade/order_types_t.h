@@ -131,6 +131,9 @@ namespace ploutus
     double contract_margin_cost(const position_snapshot_t& position, double rate, double multiplier);
     double estimate_margin(const ledger_view_t& view, const place_order_t& order);
 
+    /* 在途预占：开仓记 buying / shorting 和委托估值，平今 / 平昨记对应的平仓在途。volume 带符号（买正卖负）。 */
+    void reserve_order(position_snapshot_t& position, place_order_t::direction_t direction, double price, int64_t volume);
+
     } // namespace trade
 } // namespace ploutus
 

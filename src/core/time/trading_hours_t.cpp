@@ -188,7 +188,7 @@ bool trading_hours_t::is_trading_hour(uint64_t nano)
 
 /*
  * 强平区间 = [强平时刻 − force_flat_seconds, 强平时刻所在交易时段的收盘]。
- * 强平时刻落在两个相接时段的分界上（如 10:15）时取收盘较早的那段，区间与以前相同。
+ * 强平时刻落在两个相接时段的分界上（如 10:15）时取收盘较早的那段。
  */
 void trading_hours_t::build_force_close_windows()
 {
@@ -202,9 +202,9 @@ void trading_hours_t::build_force_close_windows()
         {
             for (const auto& range : *sessions)
             {
-                const uint64_t session_strat = nano_in_day(range.get_start());
+                const uint64_t session_start = nano_in_day(range.get_start());
                 const uint64_t session_end   = nano_in_day(range.get_end());
-                if (session_strat <= flat_in_day && flat_in_day <= session_end && (!inside_session || session_end < end))
+                if (session_start <= flat_in_day && flat_in_day <= session_end && (!inside_session || session_end < end))
                 {
                     end = session_end;
                     inside_session = true;

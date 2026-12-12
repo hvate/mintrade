@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * position_monitor_t 实现 — on_trade_done 按开平/加减仓分支更新均价与已实现盈亏。
+ * position_monitor_t 实现 — on_trade_done 记手续费，apply_fill_no_lock 按开平/加减仓分支更新均价与已实现盈亏。
  */
 
 #include "position_monitor_t.h"
@@ -34,33 +34,50 @@ position_monitor_t::position_monitor_t(const std::string& contract, const std::s
         symbol, contract, symbol_parser_t::get_commission_mode(symbol), commission_rate_, ticksize_, multiplier_);
 }
 
-double position_monitor_t::calc_commission(int64_t volume, double price)
+double position_monitor_t::calc_commission(int64_t volume, double price) const
 {
     return (commission_mode_fixed_) ? commission_rate_ * std::abs(volume) : commission_rate_ * std::abs(volume) * price * multiplier_;
 }
 
+std::string position_monitor_t::commission_formula(int64_t volume, double price) const
+{
+    if (commission_mode_fixed_)
+    {
+        return fmt::format("{}*{}", commission_rate_, std::abs(volume));
+    }
+    return fmt::format("{}*{}*{}*{}", commission_rate_, std::abs(volume), price, multiplier_);
+}
+
 /** ORD_STS 终态：更新 current/theo 持仓、均价、已实现/浮动盈亏。 */
-void position_monitor_t::on_trade_done(int64_t filled_volume, int64_t cancel_volume, double filled_price)
+position_monitor_t::fill_fee_t position_monitor_t::on_trade_done(int64_t filled_volume, int64_t cancel_volume, double filled_price,
+    double order_price)
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    auto pos = &position_;
-    pos->theo_position -= (filled_volume + cancel_volume);
-    pos->theo_price = (position_.theo_position == 0) ? NAN : pos->theo_price;
+    auto& pos = position_;
+    pos.theo_position -= (filled_volume + cancel_volume);
+    pos.theo_price = (pos.theo_position == 0) ? NAN : pos.theo_price;
 
-    if (filled_volume == 0)
+    fill_fee_t fee;
+    if (filled_volume != 0)
     {
-        return;
-    }
-    
-    double target_price = pos->theo_price;
-    if (std::isnan(target_price))
-    {
-        target_price = filled_price;
+        // 理论价取这笔成交所属委托的价格；theo_price 只是最近一笔下单价，多张单在途时对不上
+        const double target_price = std::isfinite(order_price) && order_price > 0.0 ? order_price : filled_price;
+        fee.commission = calc_commission(filled_volume, filled_price);
+        fee.theo_commission = calc_commission(filled_volume, target_price);
+        pos.total_commission += fee.commission;
+        pos.total_theo_commission += fee.theo_commission;
+        pos.total_volume += std::abs(filled_volume);
+        apply_fill_no_lock(filled_volume, filled_price, target_price);
     }
 
-    pos->total_commission += calc_commission(filled_volume, filled_price);
-    pos->total_theo_commission += calc_commission(filled_volume, target_price);
-    pos->total_volume += std::abs(filled_volume);
+    fee.total_commission = pos.total_commission;
+    fee.total_theo_commission = pos.total_theo_commission;
+    return fee;
+}
+
+void position_monitor_t::apply_fill_no_lock(const int64_t filled_volume, const double filled_price, const double target_price)
+{
+    auto* pos = &position_;
     // new position
     // add position,  realized pnl will not change
     if (pos->current_position == 0)
@@ -109,14 +126,17 @@ void position_monitor_t::on_trade_done(int64_t filled_volume, int64_t cancel_vol
         new_avg_target = NAN;
     }
 
-    pos->realized_pnl -= offset_position * (filled_price - pos->avg_filled_price) * multiplier_;
-    pos->realized_pnl = round(pos->realized_pnl / (ticksize_ * multiplier_)) * ticksize_ * multiplier_;
+    pos->realized_pnl = round_to_tick_value(pos->realized_pnl - offset_position * (filled_price - pos->avg_filled_price) * multiplier_);
     pos->avg_filled_price = new_avg_filled;
-    pos->theo_r_pnl -= offset_position * (target_price - pos->avg_target_price) * multiplier_;
-    pos->theo_r_pnl = round(pos->theo_r_pnl / (ticksize_ * multiplier_)) * ticksize_ * multiplier_;
+    pos->theo_r_pnl = round_to_tick_value(pos->theo_r_pnl - offset_position * (target_price - pos->avg_target_price) * multiplier_);
     pos->avg_target_price = new_avg_target;
     pos->current_position += filled_volume;
     update_avg_slippage();
+}
+
+double position_monitor_t::round_to_tick_value(const double pnl) const
+{
+    return std::round(pnl / (ticksize_ * multiplier_)) * ticksize_ * multiplier_;
 }
 
 void position_monitor_t::log(const std::string& prefix)
@@ -139,10 +159,7 @@ void position_monitor_t::on_order_rejected(int64_t position)
 {
     std::unique_lock<std::mutex> lock(mutex_);
     position_.theo_position -= position;
-    if (position_.theo_position == 0)
-    {
-        position_.theo_price = NAN;
-    }
+    position_.theo_price = position_.theo_position == 0 ? NAN : position_.theo_price;
 }
 
 bool position_monitor_t::adopt_position(const int64_t volume, const double filled_price)

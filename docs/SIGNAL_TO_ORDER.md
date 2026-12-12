@@ -118,8 +118,10 @@ tgt_px = signal_value × ticksize + signal.mid_px
 |------|------|
 | `tgt_px > buy_take_px` 且未超最大多头 | **买入开仓**，手数 = 还能买多少 |
 | `tgt_px < sell_take_px` 且未超最大空头 | **卖出开仓（做空）** |
-| 有多头且 `tgt_px < sell_low_take_px` | **平多**（卖出当前持仓） |
-| 有空头且 `tgt_px > buy_low_take_px` | **平空**（买入回补） |
+| `tgt_px < sell_low_take_px`，且持仓加在途为多 | 在途买单撤掉；**有多头才平多**（卖出当前持仓，已在途的卖单扣减）。空仓或持空时只撤单，不买 |
+| `tgt_px > buy_low_take_px`，且持仓加在途为空 | 在途卖单撤掉；**有空头才平空**（买入回补，已在途的买单扣减）。空仓或持多时只撤单，不卖 |
+
+无论哪条规则，发单前还要按最坏情况收一次量：已有的同向在途单（含撤单中、还没回报的）全部成交后再加上这笔，持仓不能超过 `size`，超出部分这个 tick 不下（日志 `[take] volume X capped to Y`）。
 
 **`NEXT_TICK_MR_BIG_SIG`**：在上面基础上还要参考 `bigsig`（大信号方向），开仓更严、平仓更宽。详见 [PRICER_TYPE.md §3.3](PRICER_TYPE.md#33-next_tick_mr_big_sig)。
 
@@ -171,7 +173,9 @@ tgt_px = signal_value × ticksize + signal.mid_px
 | `LIMIT` / `AG_LIMIT` / `MARKET` | **跳过** take 逻辑，等 IOC 回报结束 | IOC 当 tick 内了结，`theo_position` 应很快归零 |
 | `GFD_LIMIT` | **继续** take 逻辑，允许场上有未成交挂单 | `prepare_take_order` 输出 `cancel ≠ 0`（方向与 `theo_position` 相反）时，`take_trading_logic` 先 **`cancel_all_orders()`** 再挂新单 |
 
-`theo_position` 由 `position_monitor_t` 维护（见 §3.3）：发单即计入预期持仓，成交/撤单后修正。
+`theo_position` 由 `position_monitor_t` 维护（见 §3.3）：发单即计入预期持仓，成交/撤单后修正。它是买卖在途量的**代数和**，买单和卖单会相互抵掉，所以不能单凭它判断还能下多少：`take_trading_logic` 另按 `order_handler_t::open_buy_volume()` / `open_sell_volume()`（挂单表剩余量 + 已发出未回报的量）收紧下单量。
+
+Ts 收单后异步处理，策略在第一条回报（通常是 ACCEPT）到达前不知道单号，这类单不在挂单表里。`cancel_all_orders()` 撤不到它们时会记下来，等它们的第一条回报一到就补撤（日志 `was asked to cancel before it was confirmed, cancel now`）；在 `cancel_all_orders()` 之后才发出的单不受影响。
 
 ### 2.4 怎么选 exec_mode（简要）
 

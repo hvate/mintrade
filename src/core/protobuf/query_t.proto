@@ -130,6 +130,8 @@ message query_customercapital_t
         optional double frozonMargin = 3;
         optional double frozonCommission = 4;
         optional double marketValue = 5;
+        optional double currMargin = 6;     // 柜台当前占用保证金（CTP CurrMargin）
+        optional double commission = 7;     // 柜台当日累计手续费（CTP Commission）
     }
     repeated info_t info = 1;
     optional bool succeed = 2;

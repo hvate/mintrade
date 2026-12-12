@@ -191,6 +191,12 @@ namespace ploutus
                 void stop();
                 void run();
                 bool post(std::function<void()> job);
+                /**
+                 * 在工作线程上执行 fn 并返回其结果：已在工作线程时直接执行，否则投递后阻塞等待。
+                 * 关停后投递失败抛 std::runtime_error。
+                 */
+                template <typename F>
+                auto call_on_worker(F fn) -> decltype(fn());
                 void post_order_report(uint64_t ts_id, const order_result_t& report);
                 void post_external_order_report(const order_result_t& report);
                 void reconcile_next_order();
@@ -200,6 +206,9 @@ namespace ploutus
                 // —— 以下只在工作线程执行（无锁）——
                 void request_initial_position_snapshot();
                 void request_capital_snapshot();
+                /** 按 risk.conf capital_check_seconds 布置下一次盘中资金查询；为 0 或启动资金查询还没应答时不布置。 */
+                void schedule_capital_check();
+                void run_capital_check();
                 void request_open_orders_snapshot();
                 void on_open_orders_report(const query_placeorder_t& orders);
                 void recover_from_snapshot(const query_placeorder_t* orders);
@@ -259,6 +268,10 @@ namespace ploutus
                 bool query_open_orders_after_capital_ = false;
                 int  open_orders_attempts_ = 0;
                 std::chrono::steady_clock::time_point next_snapshot_retry_{};
+                // 盘中定时查资金对账：启动资金查询有了应答之后开始
+                bool capital_reported_ = false;
+                bool capital_check_armed_ = false;
+                std::chrono::steady_clock::time_point next_capital_check_{};
 
                 // 订单流水与重启恢复（只在工作线程触碰）
                 std::unique_ptr<order_journal_t> journal_;

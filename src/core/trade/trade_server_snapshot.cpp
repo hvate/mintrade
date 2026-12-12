@@ -4,6 +4,7 @@
  *
  * trade_server_snapshot.cpp — Ts 启动快照：init_query 依次查询持仓 → 资金 → 挂单，失败或超时重查。
  * 挂单快照用于自成交检查，并驱动重启接管（recover_from_snapshot）。
+ * 启动资金查询应答之后，按 risk.conf capital_check_seconds 定时再查资金，与柜台对账（order_ledger_t::check_capital）。
  */
 #include "trade_server_t.h"
 #include "trade_server_internal.h"
@@ -104,17 +105,47 @@ void trade_server_t::on_capital_report(const query_customercapital_t& capital)
         request_open_orders_snapshot();
     }
 
-    if (capital_snapshot_applied_)
+    if (!capital_reported_)
     {
+        capital_reported_ = true;
+        schedule_capital_check();
+    }
+
+    const bool failed = capital.has_succeed() && !capital.succeed();
+    if (!capital_snapshot_applied_)
+    {
+        // 启动资金快照还没用上（查询失败或尚未查询）：这一份当快照用，定时查询的应答也一样
+        if (!failed)
+        {
+            capital_snapshot_applied_ = true;
+            ledger_->apply_capital_snapshot(capital);
+        }
         return;
     }
 
-    if (capital.has_succeed() && !capital.succeed())
+    if (failed)
     {
+        PLOUTUS_LOGW("{}[capital_check] capital query failed, wait for the next check", k_log_tag);
         return;
     }
-    capital_snapshot_applied_ = true;
-    ledger_->apply_capital_snapshot(capital);
+    ledger_->check_capital(capital);
+}
+
+void trade_server_t::schedule_capital_check()
+{
+    const int seconds = ledger_->capital_check_seconds();
+    capital_check_armed_ = capital_reported_ && seconds > 0;
+    if (capital_check_armed_)
+    {
+        next_capital_check_ = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    }
+}
+
+void trade_server_t::run_capital_check()
+{
+    PLOUTUS_LOGD("{}[capital_check] query capital", k_log_tag);
+    request_capital_snapshot();
+    schedule_capital_check();
 }
 
 void trade_server_t::request_open_orders_snapshot()

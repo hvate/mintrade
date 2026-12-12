@@ -35,6 +35,7 @@
 #include <map>
 #include <mutex>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -211,12 +212,29 @@ namespace ploutus
                     void on_ord_accept(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
                     void on_ord_terminal(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
                     void on_ord_cancel_rejected(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
-                
+                    /** 成交 / 撤单量记入 position_monitor_，有成交时打 [commission] 日志（本笔手续费、算式、累计）。 */
+                    void record_trade(const ploutus::protobuf::order_result_t& result, int64_t filled_volume, int64_t cancel_volume, double fill_price);
+
+                    /** 拒单回报（NEW 即完结 / REJECT）的公共收尾：回滚理论持仓、结清未确认计数、计数、刷新浮盈、chain_recv。 */
+                    void settle_rejected(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result, bool own_order);
+
                     // --- 公共小工具 ---
                     void update_price_if_ready();
                     std::string format_last_md_time() const;
                     void reset_order_stat(uint64_t local_id);
                     bool is_duplicate_result(const ploutus::protobuf::order_result_t& result);
+                    /** 向 Ss 发 SUB_SYM / UNS_SYM，行情推给 receptor；Ss 已释放时只打错误日志。 */
+                    void subscribe_market(std::shared_ptr<i::receptor_i> receptor);
+                    void unsubscribe_market(std::shared_ptr<i::receptor_i> receptor);
+                    void send_to_signal_server(ploutus::protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> receptor);
+                    /** 在买卖两张挂单表里找这张单；调用方须持 mutex_。 */
+                    order_info_t* find_order_no_lock(uint64_t local_id);
+                    /** 撤 is_bid 一侧挂单表里 pred 为真的单：锁内收集单号，放锁后逐笔 cancel_limit_order。 */
+                    void cancel_where(bool is_bid, const std::function<bool(const order_info_t&)>& pred);
+                    /** is_bid 一侧挂单表里是否有 pred 为真的单。 */
+                    bool any_order(bool is_bid, const std::function<bool(const order_info_t&)>& pred);
+                    /** 价格换成 tick 数：挂单价之间按 tick 对齐比较。 */
+                    double ticks(double price) const;
 
 
                 private:

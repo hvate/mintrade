@@ -34,9 +34,9 @@ namespace ploutus
                         double   theo_u_pnl = 0.0;             // 理论未实现
                         int64_t  current_position = 0;         // 实际持仓（手）；成交后更新
                         int64_t  theo_position = 0;            // 理论持仓；place_order 前预扣
-                        double   theo_price = NAN;             // 理论均价
+                        double   theo_price = NAN;             // 最近一笔下单价，仅供日志查看；成交的理论价取该笔委托自己的价格
                         double   avg_filled_price = NAN;       // 实际成交均价
-                        double   avg_target_price = NAN;       // 目标均价（滑点对比）
+                        double   avg_target_price = NAN;       // 理论均价：各笔成交按所属委托价加权，滑点对比基准
                         uint64_t total_volume = 0L;            // 累计成交手数
                         double   total_commission = 0.0;       // 实际手续费累计
                         double   total_theo_commission =0.0;   // 理论手续费累计
@@ -54,6 +54,15 @@ namespace ploutus
                             return theo_r_pnl + theo_u_pnl - total_theo_commission;
                         }
                     };
+
+                /** 一笔成交记的手续费，以及记完之后的累计值。 */
+                struct fill_fee_t
+                {
+                    double commission = 0.0;            // 这笔按成交价算的手续费
+                    double theo_commission = 0.0;       // 这笔按目标价算的手续费
+                    double total_commission = 0.0;      // 记完这笔后的累计
+                    double total_theo_commission = 0.0;
+                };
 
                 public:
                     /** 仅合约名；commission 默认 fixed 0。 */
@@ -86,7 +95,7 @@ namespace ploutus
                     bool adopt_position(int64_t volume, double filled_price);
 
                     /**
-                     * place_limit_order 前调用：更新 theo_position、theo_price、theo 手续费。
+                     * place_limit_order 前调用：更新 theo_position、theo_price。
                      * @param volume 带符号目标量
                     */
                     void on_order_placed(int64_t volume, double price);
@@ -94,12 +103,21 @@ namespace ploutus
                     /**
                      * 成交/撤单回报：更新 current_position、realized、滑点与 commission。
                      * @param cancel_volume 未成交撤单量
+                     * @param order_price 这笔成交所属委托的价格（回报的 target_px），作为理论价；
+                     *                    不是正的有限值（市价单、来源不明的成交）时按成交价算，滑点记 0
                     */
-                    void on_trade_done(int64_t filled_volume, int64_t cancel_volume, double filled_price);
+                    fill_fee_t on_trade_done(int64_t filled_volume, int64_t cancel_volume, double filled_price, double order_price);
+
+                    /** 手续费算式，日志用：fixed 为 "费率*手数"，按成交额为 "费率*手数*价格*乘数"。 */
+                    std::string commission_formula(int64_t volume, double price) const;
 
                 private:
                     void update_avg_slippage();
-                    double calc_commission(int64_t volume, double price);
+                    double calc_commission(int64_t volume, double price) const;
+                    /** 把一笔成交并入 current_position / 均价 / 已实现盈亏；调用方须持 mutex_。 */
+                    void apply_fill_no_lock(int64_t filled_volume, double filled_price, double target_price);
+                    /** 盈亏按一个 tick 的价值取整。 */
+                    double round_to_tick_value(double pnl) const;
                     position_monitor_t(const std::string& contract, const std::string& symbol);
 
                 private:

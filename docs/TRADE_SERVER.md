@@ -67,7 +67,7 @@ ledger_->view(contract) → rules_.check(context)
 |--------------|------|
 | **`ORD_STS`** | 逐单回报接收者携带系统订单号。首条含 Td 单号的回报可建立映射。重复确认同一映射有效，编号冲突拒绝处理。策略收到 `apply_report` 的结果，`local_id` 是系统订单号，`volume` 和 `cancel` 是本次实际增量。 |
 | **`POS_STS`** | 首次成功回报通过 `ledger_->on_position` 应用，标记 `position_snapshot_applied_`。启动查询随后请求资金快照。查询失败可重试，重复成功回报忽略。 |
-| **`CUSCAP_STS`** | 首次成功回报通过 `ledger_->on_capital` 应用，标记 `capital_snapshot_applied_`。配置了正值 `total_margin` 时继续使用该预算。查询失败可重试，重复成功回报忽略。 |
+| **`CUSCAP_STS`** | 首次成功回报通过 `ledger_->on_capital` 应用，标记 `capital_snapshot_applied_`。配置了正值 `total_margin` 时继续使用该预算。之后的成功回报（盘中定时查资金）只做对账（`order_ledger_t::check_capital`），不改预算。 |
 | 其它 | `unexpected msg` 警告 |
 
 `avg_filled_px`：Td 回报常为 0，Ts 合并时 **保留** 策略侧已有均价。
@@ -116,6 +116,23 @@ CTP 使用下单交易日、前置号、会话号、合约和 OrderRef 匹配委
 回报驱动串行，**无固定 sleep**。POS_STS 失败（`succeed=false`）仍链式发资金查询，但不调用 `on_position`，且**不占槽**（可重试）。各类型在**成功应用后**占槽；重复成功回报忽略。`reload_position()` 与再次 `init_query()` 重置占槽 flag。仿真 Td 通常无查询响应。
 
 柜台支持见 [VENDOR_SDK.md § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
+
+### 盘中定时查资金对账
+
+`risk.conf` 配了 `capital_check_seconds`（秒，大于 0）时，启动资金查询有应答之后，Ts 每隔这么久再发一次 `QUE_ORD` kind=`CUSTOMERCAPITAL`，应答交给 `order_ledger_t::check_capital` 与柜台对账。只打日志，不改预算、不拦单。
+
+| 对账项 | 账本 | 柜台 | 超差时 |
+|--------|------|------|--------|
+| 占用保证金 | 持仓占用 + 在途开仓预占（`ledger_margin`） | `CurrMargin + FrozenMargin`（`ctp_margin`） | `margin_diff = ledger_margin − ctp_margin`；为负说明账本少算，Ts 可能放行柜台会拒的开仓 |
+| 余量 | 预算 − 账本占用（`ledger_headroom`） | 可用资金（`available`） | 账本余量比柜台可用多，Ts 可能放行柜台会因资金不足拒掉的开仓 |
+
+容差为 `capital_check_tolerance`（相对值，默认 0.05）× 对比金额，至少 1 元。成交回报和查询时点错开会造成一次性差额，所以**连续两次**超差才打 WARN，持续超差每次都打。
+
+- 账本的保证金率来自 `risk.conf` 的 `margin`，CTP 按期货公司实际费率、昨仓按昨结算价算，费率不一致时会有稳定差额，先对照启动时的 `[margin] position … ctp_rate_by_money=…` 日志调整 `margin`。
+- 同一账户里有不经过本 Ts 的交易（手工下单、其他程序）时，柜台占用会比账本多。
+- 只有 CTP 柜台填 `CurrMargin`，其他柜台跳过保证金一项，只比余量。
+- 查询失败（如撞上柜台查询流控）只打一条 WARN，等下一轮。启动资金查询失败时，第一次成功的定时查询会当作启动快照应用。
+- 运行中 `reload_config()` 改了间隔立即按新值重排，改成 0 停止。
 
 CTP 持仓回报的 `UseMargin` 按合约和多空方向汇总为持仓保证金期初值。开仓委托按委托价预占，成交部分将对应预占转入持仓保证金，撤销的余量释放预占。平仓成交按同侧持仓的平均每手保证金释放金额。每个合约取多空合并金额较大的一侧。持仓查询未返回已有仓位的有效保证金金额，或查询数量与配置持仓不匹配时，风控拒绝新增开仓。
 
@@ -220,7 +237,40 @@ md.run()
 | `margin_rule_t` | `EXCEED_MARGIN` | `total_margin`（总预算）、`margin` map |
 | `self_trade_rule_t` | `EXCEED_MAX_POS` | 自成交检查 |
 
+每次拒单打一行 `[trade_server] order rejected reason=…`，带判断用到的账本数字（`margin_estimate`、`margin_budget`、`total_margin_cost`、`margin_rate`、持仓、`max_size` 等）；`EXCEED_MARGIN` 估不出保证金时另带 `hint=` 说明原因。
+
 详见 [CONFIG.md](CONFIG.md) 与 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。
+
+## 保证金与手续费日志
+
+保证金由 Ts 账本记，手续费由各策略的 `position_monitor_t` 记，日志都是 INFO 级，金额保留两位小数：
+
+```bash
+grep '\[margin\]' trade.log        # Ts 账本：预算、预占、成交 / 撤单后的变化、启动快照
+grep '\[commission\]' trade.log    # 策略：每笔成交的手续费、算式、累计
+grep '\[limit\]' trade.log         # Ts 账本：加载 / 重载 risk.conf 后每个合约生效的持仓限额
+grep '\[capital_check\]' trade.log # Ts 账本：盘中定时查资金，与柜台对账
+```
+
+| 日志 | 什么时候 | 看什么 |
+|------|----------|--------|
+| `[order_ledger][margin] budget source=… total_margin=…` | 加载 / 重载 `risk.conf` | `source=risk.conf` 表示用固定预算、不看柜台资金；`ctp_capital_snapshot` 表示等资金快照 |
+| `[order_ledger][margin] rate contract=… rate=… multiplier=…` | 同上，每个配了 `margin` 的合约一行 | 账本用的保证金率和乘数 |
+| `[order_ledger][margin] reserve ts_id=… order_margin=… contract_margin=a->b total_margin=x->y budget=…` | 开仓单通过风控 | `order_margin` = 手数绝对值 × 委托价 × `rate` × `multiplier`；同一合约多空取大，所以 `contract_margin` 不一定加满 `order_margin` |
+| `[order_ledger][margin] update ts_id=… direction=… filled=… canceled=… long_margin=a->b short_margin=a->b contract_margin=a->b` | 每条带成交或撤单增量的回报 | 开仓成交按委托价记（与预占同口径）；平仓按剩余手数比例释放；撤单只退预占 |
+| `[order_ledger][margin] position contract=… ctp_use_margin … rate=… ctp_rate_by_money=…` | 启动持仓快照，有持仓的合约 | 账本与 CTP 的数量、CTP 的 `UseMargin` 和保证金率；`risk.conf` 费率低于 CTP 时 WARN |
+| `[order_ledger][margin] capital snapshot available=… ctp_curr_margin=… ctp_commission=… ledger_margin=… budget=…` | 启动资金快照 | `ctp_curr_margin` 应与 `ledger_margin` 一致；`ctp_commission` 是柜台当日累计手续费；固定预算超过 `available + ledger_margin` 时 WARN |
+| `[order_handler:<策略>][commission] local_id=… filled=… price=… order_price=… commission=… formula=… theo_commission=… total_commission=…` | 策略每笔成交 | `formula` 是算式：按成交额为 `费率*手数*价格*乘数`，`fixed` 为 `费率*手数`；`theo_commission` 按 `order_price`（委托价）算，与 `commission` 的差就是这笔的滑点带来的手续费差；`total_commission` 是本策略本合约的累计 |
+| `[order_ledger][limit] defaults default_max_size=… default_max_net_size=… default_close_order=0` | 加载 / 重载 `risk.conf` | 没按品种配的合约都用这组默认值 |
+| `[order_ledger][limit] effective contract=… max_size=… max_net_size=… close_order=… from_default=…` | 同上，每个按品种配过（本次或上次）或账本里有记录的合约一行 | 风控实际用的值；`from_default` 列出用默认值的项，`none` 表示三项都来自按品种配置 |
+| `[order_ledger][limit] changed contract=… field=… from=… to=…`（`default changed field=…` 同理） | 重载后值有变化 | 改了哪项、前后值 |
+| WARN `[order_ledger][limit] conf entry removed, default applies contract=… field=… from=… to=…` | 重载时按品种配置被删、值随之变了 | 重载按 `risk.conf` 整表重建，删掉的条目回到默认值，与用同一份文件重启的结果一致；默认值比原配置宽松时限额会立刻放宽 |
+| `[order_ledger][capital_check] config interval_seconds=… tolerance=…` | 加载 / 重载 `risk.conf` | 盘中查资金的间隔（0 为不查）和容差 |
+| `[order_ledger][capital_check] available=… ctp_margin=… ledger_margin=… margin_diff=… budget=… ledger_headroom=… ctp_commission=… ctp_commission_delta=…` | 每次盘中资金查询应答 | 两项对账的原始数；`ctp_commission_delta` 是距上次查询柜台新增的手续费，可与这段时间各策略 `[commission]` 的 `commission` 之和对照 |
+| WARN `[order_ledger][capital_check] ledger margin differs from ctp … diff=… tolerance=… checks=…` | 占用保证金连续两次超差 | `checks` 是连续超差次数；处理见上文「盘中定时查资金对账」 |
+| WARN `[order_ledger][capital_check] ledger headroom exceeds ctp available … checks=…` | 账本余量连续两次超过柜台可用 | 预算偏大或账户有亏损 / 出金；调小 `total_margin`，或用 `reset_margin` 调预算 |
+
+`ctp_curr_margin`、`ctp_commission` 只有 CTP 柜台会填（`query_customercapital_t` 的 `currMargin` / `commission`），其他柜台显示 `nan`。策略的累计手续费在进程重启后从 0 开始，和 `ctp_commission` 对账时要把重启前的日志加上。
 
 ---
 

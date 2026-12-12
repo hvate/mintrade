@@ -87,7 +87,7 @@ void td_rander_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
     msg_t rsp = { msg_t::ORD_STS, &result};
     receptor->recv(rsp);
 
-    // 每单只抽一次：reject_ = 0 时与以前的随机序列完全一致
+    // 每单只抽一次随机数，拒单与否都由这一次决定
     const double draw = dist_(engine_);
     if (draw < reject_)
     {

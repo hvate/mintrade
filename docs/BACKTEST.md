@@ -288,7 +288,8 @@ JSON **对象**：顶层 **键 = 策略名**（如 `regression.smoke`），传�
 | `etime` | 是 | 日盘结束时间，如 `"15:00:00"` |
 | `trading_hours` | 是 | 字符串数组，各段 `"HH:MM-HH:MM"`，供 `trading_hours_t` 判定 tick 是否在交易时段 |
 | `force_flat_seconds` | 否 | 收盘前强制平仓提前秒数 |
-| `force_flat_times` | 否 | 指定强制平仓时刻列表；缺省则在各 `trading_hours` 段结束前 `force_flat_seconds` 秒平仓 |
+| `force_flat_times` | 否 | 指定强制平仓时刻列表：从该时刻前 `force_flat_seconds` 秒起只平不开，直到该时刻所在交易段收盘；缺省则在各 `trading_hours` 段结束前 `force_flat_seconds` 秒平仓 |
+| `max_md_delay_ms` | 否 | 行情过期保护阈值（毫秒），见 [CONFIG.md](CONFIG.md)；回测数据的本地时间戳若不可信，不要配 |
 | `signal_time` | 否 | `"exchange"`（默认）或其他；控制信号时间戳来源 |
 | `late_exec` | 否 | take 模型延迟执行（纳秒级 sleep，默认 `450`） |
 | `has_max_min` | 否 | 为 true 时启用涨跌停价逻辑（需 `symbol_list` 提供 max/min_price） |

@@ -392,8 +392,9 @@ JSON **对象**：顶层 **键 = 策略名**（如 `regression.smoke`），传�
 | `trading_hours` | 是 | string[] | 有效交易段，如 `"09:00-10:15"` |
 | `exec_mode` | 是* | string | `GFD_LIMIT`、`LIMIT`、`AG_LIMIT`、`MARKET`；仅 take 系读取，见 [PRICER_TYPE.md §8](PRICER_TYPE.md#8-exec_mode-适用范围) |
 | `force_flat_seconds` | 否 | uint | 各段收盘前强平提前秒数 |
-| `force_flat_times` | 否 | string[] | 与上配合：仅在列出时刻前 `force_flat_seconds` 秒强平 |
+| `force_flat_times` | 否 | string[] | 与上配合：从列出时刻前 `force_flat_seconds` 秒起只平不开，直到该时刻所在交易段收盘 |
 | `has_max_min` | 否 | bool | 启用涨跌停逻辑；须 `symbol_list` 配 `max_price` / `min_price` |
+| `max_md_delay_ms` | 否 | uint | 行情过期保护：交易时段内本地收到时间 − 交易所时间超过此值的 tick 不进交易逻辑，并按分钟打延迟统计；不配或 0 为关闭 |
 | `group` | 否 | string[] | 缺字段时从组内策略名**顺序**继承 |
 
 #### 4.2 因子与信号（`use_signal=true` 时）
@@ -592,6 +593,8 @@ JSON **对象**；[`order_ledger_t::reload_config`](../src/core/trade/order_ledg
 | `max_net_size` | 否 | map | **port → 最大净持仓** |
 | `margin` | 否 | map | **port → 保证金率** |
 | `close_order` | 否 | map | **port → 平仓顺序类型**（见下表） |
+| `capital_check_seconds` | 否 | int | 盘中定时查资金、与柜台对账的间隔（秒）；缺省 **0** 不查。实盘建议 30–60，太短会撞柜台查询流控。见 [TRADE_SERVER.md § 盘中定时查资金对账](TRADE_SERVER.md#盘中定时查资金对账) |
+| `capital_check_tolerance` | 否 | number | 对账容差（相对值）；缺省 **0.05** |
 | `long_yesterday` / `long_today` | 否 | map | **contract → 多头持仓**（启动灌入，≥ 0） |
 | `short_yesterday` / `short_today` | 否 | map | **contract → 空头持仓**（≤ 0） |
 
@@ -604,6 +607,8 @@ JSON **对象**；[`order_ledger_t::reload_config`](../src/core/trade/order_ledg
 | `10` | 不改 direction |
 
 > 缺 `default_max_*` 或未出现在 `max_size` map 中的 port → **max_size=0 → 拒单**（`EXCEED_MAX_POS`）。回测 PnL=0 常见原因之一。详见 [`risk.example.conf`](../config/risk.example.conf) 的 `_meta.note_*`。
+
+> 运行中重载（`trade_server_t::reload_config`）时，`max_size` / `max_net_size` / `close_order` / `margin` 都按当前 `risk.conf` 整表重建：改了的值立即生效，**删掉的条目回到默认值**，结果与用同一份文件重启一致。加载和重载后都会打 `[order_ledger][limit]` 日志列出每个合约生效的限额，删条目导致值变化时打 WARN，见 [TRADE_SERVER.md](TRADE_SERVER.md#保证金与手续费日志)。
 
 ### 仓库示例（[`config/risk.conf`](../config/risk.conf)）
 

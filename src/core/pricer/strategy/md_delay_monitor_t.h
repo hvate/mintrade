@@ -2,11 +2,11 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * md_delay_monitor_t �� �����ӳ�ͳ�������������־��
- * �ӳ� = �����յ�ʱ�䣨timestamps.dataserver��CTP �ص�һ�����ͼǣ�? ������ʱ�䣨timestamps.exchange����
- *   - ÿ�����ط��Ӵ�һ�� INFO��������p50 / p99 / ����ӳ١����й��ڱ���������һ���ӵ�һ�ʵ���ʱ�򣩣�
- *   - �ӳٳ�����ֵʱ��ʼһ�ι������䣬��һ�� WARN���ָ�ʱ�ٴ�һ�� WARN������������������ӳٺͳ���ʱ����
- * �� regression_t �ڳֲ�����ʱ���ã�������������
+ * md_delay_monitor_t — 行情延迟统计与过期区间日志。
+ * 延迟 = 本地收到时间（timestamps.dataserver，CTP 回调一进来就记）− 交易所时间（timestamps.exchange）。
+ *   - 每个本地分钟打一行 INFO：笔数、p50 / p99 / 最大延迟、其中过期笔数（在下一分钟第一笔到达时打）；
+ *   - 延迟超过阈值时开始一段过期区间，打一条 WARN；恢复时再打一条 WARN，带跳过笔数、最大延迟和持续时长。
+ * 由 regression_t 在持策略锁时调用，本身不加锁。
  */
 #ifndef __PLOUTUS_PRICER_STRATEGY_MD_DELAY_MONITOR_T__
 #define __PLOUTUS_PRICER_STRATEGY_MD_DELAY_MONITOR_T__
@@ -28,13 +28,13 @@ namespace ploutus
             class md_delay_monitor_t
             {
                 public:
-                    /** �ӳ٣����룩��ȱʱ����򱾵����ڽ�����ʱ�� 0�� */
+                    /** 延迟（纳秒）；缺时间戳或本地早于交易所时记 0。 */
                     static uint64_t delay_of(uint64_t exchange_ns, uint64_t local_ns)
                     {
                         return (exchange_ns == 0 || local_ns <= exchange_ns) ? 0 : local_ns - exchange_ns;
                     }
 
-                    /** ��һ�����飻stale ��ʾ����ѱ���Ϊ���ڡ�û��������ģʽ�� */
+                    /** 记一笔行情；stale 表示这笔已被判为过期、没交给交易模式。 */
                     void record(const std::string& tag, uint64_t exchange_ns, uint64_t local_ns, bool stale)
                     {
                         if (exchange_ns == 0 || local_ns == 0)
@@ -96,12 +96,12 @@ namespace ploutus
                     static constexpr uint64_t k_nanos_per_ms = 1000000ULL;
                     static constexpr uint64_t k_nanos_per_minute = 60ULL * 1000000000ULL;
 
-                    uint64_t minute_ = 0;                 // ��ǰͳ�Ƶı��ط��ӣ�local_ns / 1 ���ӣ�
-                    std::vector<uint64_t> delays_ms_;     // �����Ӹ����ӳ٣����룩
-                    uint64_t stale_in_minute_ = 0;        // �����ӹ��ڱ���
-                    uint64_t stale_ticks_ = 0;            // ��ǰ��������������������0 ��ʾ���ڹ�������
-                    uint64_t stale_since_ns_ = 0;         // ��ǰ���������һ�ʵı���ʱ��
-                    uint64_t stale_max_delay_ns_ = 0;     // ��ǰ�������������ӳ�
+                    uint64_t minute_ = 0;                 // 当前统计的本地分钟（local_ns / 1 分钟）
+                    std::vector<uint64_t> delays_ms_;     // 本分钟各笔延迟（毫秒）
+                    uint64_t stale_in_minute_ = 0;        // 本分钟过期笔数
+                    uint64_t stale_ticks_ = 0;            // 当前过期区间已跳过笔数；0 表示不在过期区间
+                    uint64_t stale_since_ns_ = 0;         // 当前过期区间第一笔的本地时间
+                    uint64_t stale_max_delay_ns_ = 0;     // 当前过期区间的最大延迟
             };
         }
     }

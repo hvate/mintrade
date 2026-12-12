@@ -807,14 +807,14 @@ TEST_CASE("losswin handler does not hold its lock while sending orders", "[lossw
     REQUIRE(td->dequeue(place));
     td->on_order(id, order_result_t::ACCEPT, 0, 0, 0, false);
 
-    // 成交回报里补止盈腿（原来在 handle_result 的锁里下单）
+    // 成交回报里补止盈腿（不在 handle_result 的锁里下单）
     td->on_order(id, order_result_t::PARTIAL, 4, false);
     REQUIRE(td->dequeue(place));
     REQUIRE(place.price() == 20);
     REQUIRE(place.volume() == -4);
     td->on_order(id + 1, order_result_t::ACCEPT, 0, false);
 
-    // 行情跌破止损价：handle_market 撤主单和止盈腿（原来在 PUB_MKT 的锁里撤单）
+    // 行情跌破止损价：handle_market 撤主单和止盈腿（不在 PUB_MKT 的锁里撤单）
     md.bid[0].price = md.ask[0].price = 4;
     losswin->recv(msg);
     std::set<uint64_t> canceled;

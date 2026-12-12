@@ -22,7 +22,7 @@ TEST_CASE("CTP OrderRef parse_order_ref_id decimal", "[adapter][ctp][orderref]")
 
 TEST_CASE("CTP OrderRef hex mismatch guard", "[adapter][ctp][orderref]")
 {
-    // 十进制 10 必须不是旧版 stoull(..., 16) 的 0x10=16
+    // OrderRef 按十进制解析："10" 是 10，不能按十六进制读成 16
     REQUIRE(parse_order_ref_id("        10") != 16u);
 }
 
