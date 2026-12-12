@@ -9,6 +9,7 @@
 #include "trade_server_internal.h"
 
 #include "ploutus/log/logger_t.h"
+#include "ploutus/time/calendar_time_t.h"
 #include "ploutus/interface/order_owner_name_i.h"
 
 #include <cmath>
@@ -21,6 +22,7 @@ using namespace ploutus::trade;
 using namespace ploutus::trade::detail;
 using namespace ploutus::protobuf;
 using ploutus::i::receptor_i;
+using ploutus::time::calendar_time_t;
 
 namespace
 {
@@ -406,6 +408,8 @@ void trade_server_t::handle_adopted_cancel_rejected(const order_result_t& report
         rejected.set_done(false);
         rejected.set_volume(0);
         rejected.set_cancel(0);
+        // 带上这次拒撤的时间：订单没有新回报时两次拒撤内容一样，策略会当重复回报丢掉，撤单中标记就清不掉、不再重撤
+        rejected.set_timestamp(report.timestamp() != 0 ? report.timestamp() : calendar_time_t::local_time().nano_since_epoch());
         router_->route(rejected);
         return;
     }

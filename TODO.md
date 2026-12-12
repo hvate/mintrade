@@ -191,7 +191,7 @@
 - [x] **Ts Actor / 单写者队列**：public 入口只把命令投进 mailbox，唯一工作线程 `run()` 串行执行，`td_->send` / `receptor->recv` 不在任何业务锁内；外部并发安全。详见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md) §线程与并发
 - [ ] **`SUB_STR` / `ACK_STR` 字符串通道**：见下方「长期 / 按需」同名项
 - [ ] **`broker_t.cpp` FIX 实验收尾**：见下方「长期 / 按需」同名项
-- [ ] **`EXT_ABT` 端到端 ORD_STS 路由单测缺口**：Ts 透传已有单测；策略链 `order_handler_t` → `regression_t` 全路径覆盖仍不足（可能部分已有）
+- [x] **`EXT_ABT` 端到端 ORD_STS 路由单测**：Ts 透传见 `trade_server_test.cpp`；重启接管旧单的撤单（`order_handler_t` → Ts → `EXT_ABT` → 柜台拒撤 / 撤单完结 → Ts → `order_handler_t` → `regression_t`）见 `order_recovery_test.cpp`。补测时查出并修掉：接管旧单连续两次被拒撤，第二条 `CANCEL_REJECTED` 和第一条内容相同，被 `order_handler_t` 当重复回报丢掉，撤单中标记清不掉、不再重撤；现在每条拒撤带柜台回报时间。Td 内部 `ext2receptor_` 路由（要假 CTP API）和 Python 直接发 `EXT_ABT` 的路径仍没有单测
 
 ---
 

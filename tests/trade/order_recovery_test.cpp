@@ -610,6 +610,104 @@ TEST_CASE("order handler can cancel a partially filled order taken over from the
     std::remove(path.c_str());
 }
 
+// 接管旧单撤单走 EXT_ABT：柜台拒撤的 CANCEL_REJECTED 经 Ts 回到 order_handler，清掉撤单中标记，策略能再撤；
+// 连续两次拒撤也一样。最后柜台推来撤单完结，挂单表、实际持仓和理论持仓都按它结清
+TEST_CASE("order handler retries the cancel of a taken-over order after each cancel rejection", "[trade][journal][recovery]")
+{
+    config_t::init_conf();
+    const auto path = temp_journal_path("handler_cancel_rejected");
+    {
+        order_journal_t journal;
+        REQUIRE(journal.open(path));
+        journal.record_place(800201, "oh_reject", make_gfd_order("rb1705", 4, 3500.0));
+        journal.record_bind(800201, 1400, "20261209/1/9");
+    }
+
+    auto td = make_shared<recovery_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    REQUIRE(ts->open_journal(path));
+    auto pm = make_shared<ploutus::pricer::strategy::position_monitor_t>("rb1705", "fixed", 0.0, 1.0, 19.0);
+    auto handler = make_shared<ploutus::pricer::strategy::order_handler_t>("rb1705", "oh_reject", 1.0, pm, ts, nullptr);
+    handler->subscribe();
+    ts->wait_idle();
+
+    query_placeorder_t orders;
+    orders.set_succeed(true);
+    auto* row = orders.add_info();
+    row->set_local_id(1400);
+    row->set_contract("rb1705");
+    row->set_exchange_id("E400");
+    row->set_target_px(3500.0);
+    row->set_target_vo(4);
+    row->set_filled_volume(1);
+    row->set_cancel_volume(0);
+    row->set_remain_volume(3);
+    row->set_done(false);
+    row->set_broker_session("20261209/1/9");
+    finish_startup(ts, orders);
+    REQUIRE(handler->recovery_done());
+    REQUIRE(handler->has_bid());
+    REQUIRE(handler->get_position().current_position == 1);
+    REQUIRE(handler->get_position().theo_position == 3);
+
+    // 柜台拒撤：和 CTP Td 一样只带交易所编号、状态和时间戳
+    const auto reject_cancel = [&td, &ts](const uint64_t timestamp)
+    {
+        order_result_t rejected;
+        rejected.set_exchange_id("E400");
+        rejected.set_status(order_result_t::CANCEL_REJECTED);
+        rejected.set_done(false);
+        rejected.set_timestamp(timestamp);
+        REQUIRE(td->ext_cancel_receptor);
+        td->ext_cancel_receptor->recv(msg_t{msg_t::ORD_STS, &rejected});
+        ts->wait_idle();
+    };
+
+    handler->cancel_all_orders();
+    ts->wait_idle();
+    REQUIRE(td->ext_cancels.size() == 1);
+    handler->cancel_all_orders();   // 撤单中：不重复发
+    ts->wait_idle();
+    REQUIRE(td->ext_cancels.size() == 1);
+
+    reject_cancel(1001);
+    REQUIRE(handler->has_bid());
+    handler->cancel_all_orders();
+    ts->wait_idle();
+    REQUIRE(td->ext_cancels.size() == 2);
+
+    reject_cancel(1002);
+    REQUIRE(handler->has_bid());
+    handler->cancel_all_orders();
+    ts->wait_idle();
+    REQUIRE(td->ext_cancels.size() == 3);
+
+    // 撤单生效前又成交 1 手，余下 2 手撤掉
+    order_result_t done;
+    done.set_local_id(1400);
+    done.set_contract("rb1705");
+    done.set_exchange_id("E400");
+    done.set_target_px(3500.0);
+    done.set_target_vo(4);
+    done.set_filled_volume(2);
+    done.set_cancel_volume(2);
+    done.set_remain_volume(0);
+    done.set_avg_filled_px(3500.0);
+    done.set_done(true);
+    td->push_external(done);
+    ts->wait_idle();
+    REQUIRE_FALSE(handler->has_bid());
+    REQUIRE(handler->get_position().current_position == 2);
+    REQUIRE(handler->get_position().theo_position == 0);
+
+    // 完结后的拒撤（迟到）不再路由
+    reject_cancel(1003);
+    REQUIRE(td->ext_cancels.size() == 3);
+
+    ts.reset();
+    std::remove(path.c_str());
+}
+
 TEST_CASE("regression strategy claims its orders from the last run when created", "[trade][journal][recovery]")
 {
     config_t::init_conf();
@@ -654,6 +752,92 @@ TEST_CASE("regression strategy claims its orders from the last run when created"
 
     // 创建策略即发起认领：旧单的回报改由该策略接收
     REQUIRE(ts->has_receptor_for_test(700001));
+
+    strategy.reset();
+    ts.reset();
+    std::remove(path.c_str());
+}
+
+// regression_t 整条链：认领旧单 → stop 撤单（order_handler → Ts → EXT_ABT）→ 柜台两次拒撤后策略仍能再撤
+// → 柜台推来撤单完结（外部委托回报 → Ts → order_handler → regression_t），旧单的回报路由随之撤掉
+TEST_CASE("regression strategy cancels a taken-over order through the whole order chain", "[trade][journal][recovery]")
+{
+    config_t::init_conf();
+    const auto path = temp_journal_path("regression_cancel");
+    {
+        order_journal_t journal;
+        REQUIRE(journal.open(path));
+        journal.record_place(700101, "regression.smoke", make_gfd_order("rb1705", 2, 3196.0));
+        journal.record_bind(700101, 1500, "20261209/1/10");
+    }
+
+    auto td = make_shared<recovery_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    REQUIRE(ts->open_journal(path));
+    auto ss = make_shared<regression_test::regression_ss_fake_t>();
+    auto strategy = ploutus::pricer::strategy::regression_t::new_strategy("regression.smoke", "20161111", ts, ss);
+
+    query_placeorder_t orders;
+    orders.set_succeed(true);
+    auto* row = orders.add_info();
+    row->set_local_id(1500);
+    row->set_contract("rb1705");
+    row->set_exchange_id("E500");
+    row->set_target_px(3196.0);
+    row->set_target_vo(2);
+    row->set_filled_volume(0);
+    row->set_cancel_volume(0);
+    row->set_remain_volume(2);
+    row->set_done(false);
+    row->set_broker_session("20261209/1/10");
+    finish_startup(ts, orders);
+    REQUIRE(ts->has_receptor_for_test(700101));
+
+    const auto reject_cancel = [&td, &ts](const uint64_t timestamp)
+    {
+        order_result_t rejected;
+        rejected.set_exchange_id("E500");
+        rejected.set_status(order_result_t::CANCEL_REJECTED);
+        rejected.set_done(false);
+        rejected.set_timestamp(timestamp);
+        REQUIRE(td->ext_cancel_receptor);
+        td->ext_cancel_receptor->recv(msg_t{msg_t::ORD_STS, &rejected});
+        ts->wait_idle();
+    };
+
+    strategy->stop();
+    ts->wait_idle();
+    REQUIRE(td->ext_cancels.size() == 1);
+    REQUIRE(td->ext_cancels[0] == "E500");
+
+    reject_cancel(2001);
+    strategy->stop();
+    ts->wait_idle();
+    REQUIRE(td->ext_cancels.size() == 2);
+
+    reject_cancel(2002);
+    strategy->stop();
+    ts->wait_idle();
+    REQUIRE(td->ext_cancels.size() == 3);
+
+    order_result_t done;
+    done.set_local_id(1500);
+    done.set_contract("rb1705");
+    done.set_exchange_id("E500");
+    done.set_target_px(3196.0);
+    done.set_target_vo(2);
+    done.set_filled_volume(0);
+    done.set_cancel_volume(2);
+    done.set_remain_volume(0);
+    done.set_done(true);
+    td->push_external(done);
+    ts->wait_idle();
+    REQUIRE_FALSE(ts->has_receptor_for_test(700101));
+
+    // 已完结：再 stop 不会再撤
+    strategy->stop();
+    ts->wait_idle();
+    REQUIRE(td->ext_cancels.size() == 3);
 
     strategy.reset();
     ts.reset();

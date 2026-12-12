@@ -102,7 +102,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[margin][ledger]` | `trade/order_ledger_invariant_test.cpp` | 账本随机操作序列与独立模型逐步对照 |
 | `[trade][ledger]` | `trade/trade_server_test.cpp` | 重载 `risk.conf` 时生效限额日志、删掉的按品种配置回到默认值 |
 | `[capital_check]` | `trade/trade_server_test.cpp` | 盘中定时查资金、账本与柜台的保证金 / 余量对账 |
-| `[journal]` `[recovery]` | `trade/order_recovery_test.cpp` | 订单日志读写、重启接管上一次运行的在途单 |
+| `[journal]` `[recovery]` | `trade/order_recovery_test.cpp` | 订单日志读写、重启接管上一次运行的在途单；接管旧单撤单走 `EXT_ABT`，拒撤后重撤、撤单完结经 `order_handler_t` 回到 `regression_t` |
 | `[selftrade]` | `trade/self_trader_test.cpp` | `self_trader_t` 本地/Ts 边界 |
 | `[strat_position]` | `strategy/position_monitor_test.cpp` | 策略本地仓位账 / PnL；每笔成交按所属委托价算理论价与滑点 |
 | `[order_handler]` | `strategy/order_handler_test.cpp` | 策略本地仓位账：PLC_ORD 预扣、ORD_STS 增量更新、不向 Ts 查询 |
@@ -305,8 +305,8 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **239** |
-| 含 `[hide][perf]` 等性能用例 | **242** |
+| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **241** |
+| 含 `[hide][perf]` 等性能用例 | **244** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **20** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **32** |
