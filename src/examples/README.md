@@ -9,7 +9,7 @@
 | [`python/`](python/) | **Python 2.7 + ploutus** 联调示例：柜台连接、回放、Ts/Ss/prc、ZMQ/AMQP、conf 与录播工具 |
 | [`cpp/`](cpp/) | **C++** 回测 demo（共 **38** 个 `demo_*` 源文件，产出 `build/bin/demo_*`；见 [cpp/README.md](cpp/README.md)） |
 
-Python 脚本与默认录播目录（`replayed_futures/`）在 **`src/examples/python/`**，示例 conf 在仓库根 **`config/`**。脚本和 C++ demo 默认到 `src/examples/python` 找 conf，那里没有，运行前先 `export PLOUTUS_CONFIG_DIR=config`（`scripts/run-cpp-demos.sh` 与 CI 已设）。
+Python 脚本与默认录播目录（`replayed_futures/`）在 **`src/examples/python/`**，示例 conf 在仓库根 **`config/`**，脚本和 C++ demo 默认就读这里；换一套 conf 时设 `PLOUTUS_CONFIG_DIR`。
 
 上述示例**不是**完整自动化测试（C++ 单测在 [`tests/`](../../tests/)，见 [tests/README.md](../../tests/README.md)），也**不能**替代 [LEARNING.md](../../docs/LEARNING.md)、[MODULES.md](../../docs/MODULES.md) 与根目录 README。
 
@@ -41,7 +41,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
 | `PLOUTUS_HOME` / `PLOUTUS_BUILD` | Ploutus 运行时目录（含 `libc_mod.so` 与 `ploutus` 包） |
 | `PLOUTUS_REPLAY_DIR` | 录播 tick 目录（默认 `src/examples/python/replayed_futures/`） |
 | `PLOUTUS_REPLAY_FILE` | 默认录播文件名（默认 `20161111.new`） |
-| `PLOUTUS_CONFIG_DIR` | 策略/信号配置目录（默认 `src/examples/python/`） |
+| `PLOUTUS_CONFIG_DIR` | 策略/信号配置目录（默认仓库根 `config/`） |
 | `PLOUTUS_CTP_LIB` | CTP 厂商 `lib` 目录（可选；未设时 `setup()` 会扫描 `src/adapters/*/v*/lib/`） |
 
 `ploutus_env.setup()` 会自动把 **`build/ploutus`** 以及含 `.so` 的 **`src/adapters/*/v*/lib/`** 前置到 `LD_LIBRARY_PATH`（与 `scripts/run-ploutus.sh` 中 CTP 等厂商库行为一致），仅添加磁盘上存在的路径并去重。仍推荐用 `run-ploutus.sh` 统一 devtoolset 与 `PATH`。
@@ -180,9 +180,9 @@ bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
 bash scripts/run-ploutus.sh python2 src/examples/python/list_signals_conf.py
 bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py   # rb20161111.new
 cmake --build build --target demo_signal_single_factor demo_signal_factor_print demo_signal_local_sub -j
-PLOUTUS_CONFIG_DIR=src/examples/python ./build/bin/demo_signal_single_factor
-PLOUTUS_CONFIG_DIR=src/examples/python ./build/bin/demo_signal_factor_print
-PLOUTUS_CONFIG_DIR=src/examples/python ./build/bin/demo_signal_local_sub
+./build/bin/demo_signal_single_factor
+./build/bin/demo_signal_factor_print
+./build/bin/demo_signal_local_sub
 bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py
 bash scripts/run-ploutus.sh python2 src/examples/python/print_market_update_factors.py
 ```

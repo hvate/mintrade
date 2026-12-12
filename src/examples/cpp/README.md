@@ -146,7 +146,6 @@ bash scripts/run-cpp-demos.sh middleware   # ZMQ / AMQP 有界冒烟（需对应
 **链路**：`MdReplayer` → `TickDumper` → `FileSysDb`（`replay_dir`）。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_REPLAY_DIR=src/examples/python/replayed_futures
 # 默认读 20161111.new（同 replay.py）；合约默认 cu1701
 build/bin/demo_tick_replay_dump
@@ -168,7 +167,6 @@ build/bin/demo_dump_market_update
 **链路**：C++ 写入长度前缀 `market_data_t` 帧 → `rb<交易日>.new`（↔ `generate_replay_sample.py`）。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_TRADING_DAY=20161111
 ./build/bin/demo_generate_replay_sample
 ./build/bin/demo_verify_replay_sample
@@ -199,7 +197,6 @@ build/bin/demo_pricerx_callback
 **链路**：`MdReplayer` + `TdRander` → `cond_trader_t`（默认 mode `bi` 立即报单；`PLOUTUS_COND_MODE=wait` 订阅后按价格触发）。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_TRADING_DAY=20161111
 ./build/bin/demo_generate_replay_sample   # 若无 rb<day>.new
 ./build/bin/demo_cond_trader
@@ -210,7 +207,6 @@ export PLOUTUS_TRADING_DAY=20161111
 **链路**：tick → Ss → `model_dumper_t` → `YYYYmmdd.model_dump`（默认读 `src/examples/cpp/fixtures/model_dumper/strategy_info.conf`，该文件不在仓库里；需用 `PLOUTUS_MODEL_DUMPER_STRATEGY_CONF` 指向策略条目含 `symbol` + `model_type` 的 conf）。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_TRADING_DAY=20161111
 ./build/bin/demo_generate_replay_sample
 ./build/bin/demo_model_dumper
@@ -269,7 +265,6 @@ cmake --build build --target demo_amqsvr_ctp -j
 
 ```bash
 export PLOUTUS_CTP_CONFIG=$PWD/config/ctp_config.json
-export PLOUTUS_CONFIG_DIR=src/examples/python
 ```
 
 2. **环境变量**（无 JSON 时）：
@@ -284,7 +279,6 @@ export PLOUTUS_CTP_MD_PASSWORD=YOUR_PASSWORD
 **运行**（仓库根目录）：
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 # CTP 厂商 .so 已在 build/ploutus/（RPATH $ORIGIN/../ploutus），无需 LD_LIBRARY_PATH
 # 终端 1 — CTP 发布端
 build/bin/demo_amqsvr_ctp
@@ -302,7 +296,7 @@ AMQP 连接：`PLOUTUS_AMQP_HOST`（默认 `localhost`）、`PLOUTUS_AMQP_PORT`�
 
 **前置**：地址须与 `zmqaddr.py` 一致（默认 `ipc://zmq_pub`、`ipc://zmq_svr`）。合约列表见 `instrs.txt`（客户端 `demo_zmqmd` 按同文件订阅）。录播 tick 默认 `rb<PLOUTUS_TRADING_DAY>.new`（默认 `rb20161111.new`）；若无该文件，先生成小样或设置 `PLOUTUS_REPLAY_FILE`。
 
-**路径解析**（`demo_common.hpp`）：可从**仓库根目录**或 **`build/bin/`** 直接运行，**不必**强制 `export PLOUTUS_CONFIG_DIR`。相对路径按 cwd → 仓库根（由可执行文件位置推断 `../../`）→ 可执行文件目录依次解析；`instrs.txt` 默认找 `src/examples/python/instrs.txt`，找不到时回退 **`build/ploutus/instrs.txt`**（若存在）。
+**路径解析**（`demo_common.hpp`）：可从**仓库根目录**或 **`build/bin/`** 直接运行，**不必**强制 `export PLOUTUS_CONFIG_DIR`。相对路径按 cwd → 仓库根（由可执行文件位置推断 `../../`）→ 可执行文件目录依次解析；`instrs.txt` 默认找 `config/instrs.txt`，找不到时回退 **`build/ploutus/instrs.txt`**（若存在）。
 
 **构建**（`build-replay.sh` 默认 `PLOUTUS_BUILD_ZMQ=OFF`，须显式打开）：
 
@@ -336,7 +330,7 @@ cmake --build build --target demo_zmqsvr demo_zmqmd -j
 | `PLOUTUS_ZMQ_DB` | `zmq_futures` | 落盘根目录；实际路径 `<db>/<YYYYMMDD>/` |
 | `PLOUTUS_ZMQ_CONNECT_DELAY` | `1` | 客户端建连后等待秒数 |
 | `PLOUTUS_INSTRS_FILE` | `<config>/instrs.txt` | 订阅合约列表；**须 `export` 或写在命令前** |
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python` | 含 `instrs.txt` 的配置目录（可选；见路径解析） |
+| `PLOUTUS_CONFIG_DIR` | `config` | 含 `instrs.txt` 的配置目录（可选；见路径解析） |
 | `PLOUTUS_REPLAY_FILE` | `rb<day>.new` | 录播 tick 路径（覆盖默认） |
 | `PLOUTUS_REPLAY_PASSES` | `0`（即循环 10000 遍） | `demo_zmqsvr` 录播循环次数 |
 | `PLOUTUS_TRADING_DAY` | `20161111`（`demo_zmqsvr`） | `demo_zmqmd` 未设时默认为当天 |
@@ -371,7 +365,7 @@ cd build/bin
 自定义合约列表（**必须 export**，否则子进程/另一终端读不到）：
 
 ```bash
-export PLOUTUS_INSTRS_FILE=src/examples/python/instrs.txt
+export PLOUTUS_INSTRS_FILE=config/instrs.txt
 build/bin/demo_zmqmd
 ```
 
@@ -383,7 +377,7 @@ Python 对照：终端 1 `zmqsvr.py`（CTP 模式），录播联调用本 C++ `d
 
 | 现象 | 处理 |
 |------|------|
-| `Missing instrs file` | 确认 `src/examples/python/instrs.txt` 存在，或 `export PLOUTUS_INSTRS_FILE=...` / `PLOUTUS_CONFIG_DIR=src/examples/python`（**不要**设为 `build/ploutus`） |
+| `Missing instrs file` | 确认 `config/instrs.txt` 存在，或 `export PLOUTUS_INSTRS_FILE=...` / `PLOUTUS_CONFIG_DIR=<含 instrs.txt 的目录>`（**不要**设为 `build/ploutus`） |
 | `Missing tick replay file` | 运行 `generate_replay_sample.py`，或 `export PLOUTUS_REPLAY_FILE=src/examples/python/replayed_futures/20161111.new` |
 | 订阅后无 tick | 先起 `demo_zmqsvr`；核对 `instrs.txt` 合约与录播 tick 中 `contract` 字段一致 |
 | 环境变量未生效 | 使用 `export VAR=value` 或 `VAR=value command`；单独一行 `VAR=value` 不会传给后续命令 |
@@ -394,7 +388,7 @@ Python 对照：终端 1 `zmqsvr.py`（CTP 模式），录播联调用本 C++ `d
 
 **前置**：地址须与 `zmqaddr.py` 一致（默认 `ipc://zmq_pub`、`ipc://zmq_svr`）；CTP SDK 在 `src/adapters/ctp/v6.3.15/lib/`；SimNow/券商 Md 账号。**必须**提供 CTP 配置（见下）；合约列表见 `instrs.txt`（客户端 `demo_zmqmd` 按同文件订阅）。
 
-**路径解析**：与录播 demo 相同，可从仓库根或 `build/bin/` 运行；`instrs.txt` 等相对路径自动按仓库根解析。**`PLOUTUS_CONFIG_DIR` 须指向仓库根 `config/`**（或其绝对路径；默认值 `src/examples/python` 里没有 conf），**不要**设为 `build/ploutus`（该目录无示例 conf / `instrs.txt`）。
+**路径解析**：与录播 demo 相同，可从仓库根或 `build/bin/` 运行；`instrs.txt` 等相对路径自动按仓库根解析。`PLOUTUS_CONFIG_DIR` 默认仓库根 `config/`，一般不用设；**不要**设为 `build/ploutus`（该目录无示例 conf / `instrs.txt`）。
 
 **构建**（须同时打开 ZMQ 与 CTP）：
 
@@ -416,8 +410,6 @@ cmake --build build --target demo_zmqsvr_ctp demo_zmqmd -j
 cp config/ctp_config.example.json config/ctp_config.json   # 编辑 user/password
 chmod 600 config/ctp_config.json                           # 权限更宽时拒绝读取
 export PLOUTUS_CTP_CONFIG=$PWD/config/ctp_config.json
-export PLOUTUS_CONFIG_DIR=src/examples/python
-# 或绝对路径：export PLOUTUS_CONFIG_DIR=/root/mintrade-main/src/examples/python
 ```
 
 2. **环境变量**（无 JSON 时，**须 export**）：
@@ -427,7 +419,6 @@ export PLOUTUS_CTP_MD_IP=tcp://182.254.243.31:30011
 export PLOUTUS_CTP_MD_BROKER=9999
 export PLOUTUS_CTP_MD_USER=YOUR_USER
 export PLOUTUS_CTP_MD_PASSWORD=YOUR_PASSWORD
-export PLOUTUS_CONFIG_DIR=src/examples/python
 ```
 
 未设置 `PLOUTUS_CTP_CONFIG` 且缺少上述 `PLOUTUS_CTP_MD_*` 时，程序报错 **`CTP Md config error`** 并退出。
@@ -449,7 +440,7 @@ export PLOUTUS_CONFIG_DIR=src/examples/python
 | `PLOUTUS_CTP_MD_IP` | — | 无 JSON 时的行情 front |
 | `PLOUTUS_CTP_MD_BROKER` | — | 经纪公司代码 |
 | `PLOUTUS_CTP_MD_USER` / `PLOUTUS_CTP_MD_PASSWORD` | — | 行情账号/密码 |
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python`（无 conf，需设为 `config`） | 示例 conf 与 `instrs.txt`；**勿用** `build/ploutus` |
+| `PLOUTUS_CONFIG_DIR` | `config` | 示例 conf 与 `instrs.txt`；**勿用** `build/ploutus` |
 | `PLOUTUS_ZMQ_PUB_ADDR` / `SVR_ADDR` | `ipc://zmq_pub` / `ipc://zmq_svr` | 须与对端一致 |
 | `PLOUTUS_ZMQ_DB` | `zmq_futures` | 落盘根目录 |
 | `PLOUTUS_INSTRS_FILE` | `<config>/instrs.txt` | 须 `export` 或命令前内联 |
@@ -459,7 +450,6 @@ export PLOUTUS_CONFIG_DIR=src/examples/python
 **仓库根目录**：
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_CTP_CONFIG=$PWD/my_ctp_md.json   # 或 PLOUTUS_CTP_MD_* 见上
 # CTP 厂商 .so 已在 build/ploutus/（RPATH $ORIGIN/../ploutus），无需 LD_LIBRARY_PATH
 # 终端 1 — CTP 发布端
@@ -468,10 +458,9 @@ build/bin/demo_zmqsvr_ctp
 build/bin/demo_zmqmd
 ```
 
-**从 `build/bin/`**（仍须 export CTP 与 `PLOUTUS_CONFIG_DIR`；路径解析不替代 CTP 凭证）：
+**从 `build/bin/`**（仍须 export CTP 配置；conf 目录按仓库根解析，不用设 `PLOUTUS_CONFIG_DIR`）：
 
 ```bash
-export PLOUTUS_CONFIG_DIR=/root/mintrade-main/src/examples/python
 export PLOUTUS_CTP_CONFIG=/path/to/my_ctp_md.json
 cd build/bin
 ./demo_zmqsvr_ctp    # 终端 1
@@ -485,7 +474,7 @@ cd build/bin
 | 现象 | 处理 |
 |------|------|
 | `CTP Md config error` | 设置 `PLOUTUS_CTP_CONFIG` 或完整 `PLOUTUS_CTP_MD_*`（须 `export`） |
-| `Missing instrs file` | `PLOUTUS_CONFIG_DIR=src/examples/python`，勿指向 `build/ploutus` |
+| `Missing instrs file` | 不设 `PLOUTUS_CONFIG_DIR`（默认 `config/`）或指向含 `instrs.txt` 的目录，勿指向 `build/ploutus` |
 | 客户端无 tick | 先起 `demo_zmqsvr_ctp`；地址与 `demo_zmqmd` 一致；合约在 CTP 可订阅 |
 
 ## Demo — Tcon 控制台报单
@@ -501,7 +490,6 @@ build/bin/demo_td_console_orders
 **链路**：加载 conf → `Ts` + `Ss` + `regression_t::new_strategy` → 打印合约/参数/风控；**不** `start()`、**不** replay。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 cmake --build build --target demo_regression_construct -j
 build/bin/demo_regression_construct
 ```
@@ -511,7 +499,6 @@ build/bin/demo_regression_construct
 **链路**：`MdReplayer` → `Ss` → `order_handler_t`（本地 `SUB_SYM`）→ `Ts` → `TdRander`；短回放后 `gfd_limit_order`。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
 cmake --build build --target demo_pricer_order_handler -j
 PLOUTUS_REPLAY_MAX_TICKS=50 build/bin/demo_pricer_order_handler
@@ -522,7 +509,6 @@ PLOUTUS_REPLAY_MAX_TICKS=50 build/bin/demo_pricer_order_handler
 **链路**：与 `demo_historical_tick_replay` 相同 Ss+Ts+`regression_t`，但 Td 为 dry-run（打印 `PLC_ORD` 并 REJECT，无仿真成交）。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 cmake --build build --target demo_strategy_dry_run -j
 build/bin/demo_strategy_dry_run
 ```
@@ -532,7 +518,6 @@ build/bin/demo_strategy_dry_run
 **链路**：`MdReplayer` → 直连 `SUB_MKT` 用 `update_bar_data()` 聚合 OHLCV 时间 bar；并行 `Ss` 远程 `SUB_SIG` 打印 `signals.conf` 中 `rb_tv_TYPE_5s`、`rb_bv_DIFF_LINEAR_SHIFT_1s`。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
 cmake --build build --target demo_bar_factor -j
 build/bin/demo_bar_factor
@@ -545,7 +530,6 @@ build/bin/demo_bar_factor
 **链路**：`MdReplayer` → `Signal Server`（实时算因子）→ `Trade Server` + `TdRander` → `regression` 策略。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_REPLAY_DIR=src/examples/python/replayed_futures
 build/bin/demo_historical_tick_replay
 ```
@@ -573,7 +557,6 @@ build/bin/demo_market_update_backtest
 与 `demo_historical_tick_replay` 同一套 Ts+Ss+Strategy，额外打印策略状态、`show_position()`、`show_pnl()`、tick 计数等，便于对照实盘监控。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_REPLAY_DIR=src/examples/python/replayed_futures
 build/bin/demo_live_trading_system
 
@@ -605,7 +588,6 @@ cmake --build build --target demo_rem_md_dump demo_rem_td_query -j
 **链路**：`rem::md_exchange_t` → `tick_dumper_t` → `FileSysDb`（↔ `rem.py`）。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_REM_MD_IP=tcp://host:port
 export PLOUTUS_REM_MD_USER=...
 export PLOUTUS_REM_MD_PASSWORD=...
@@ -660,7 +642,6 @@ cmake --build build --target demo_xtp_md_dump -j
 **运行示例**（仓库根目录；各 demo 需 `PLOUTUS_CONFIG_DIR` 下 `instrs.txt` 或 `PLOUTUS_INSTRS_FILE`）：
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_XTP_MD_IP=tcp://host:port
 export PLOUTUS_XTP_MD_BROKER=1
 export PLOUTUS_XTP_MD_USER=...
@@ -685,7 +666,6 @@ cmake --build build --target demo_ctp_signal_live -j
 **运行**：
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_CTP_CONFIG=$PWD/my_ctp.json   # 或 PLOUTUS_CTP_MD_*
 export PLOUTUS_SIGNAL_NAME=rb_tv_TYPE_5s     # signals.conf 键名
 export PLOUTUS_SIGNAL_LOG=./signal_live.log  # 输出文件（默认 signal_live.log）
@@ -730,7 +710,6 @@ cmake --build build --target demo_ctp_live -j
 **运行示例**：
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_CTP_CONFIG=$PWD/config/ctp_config.json   # 权限 600，已被 .gitignore 忽略
 
 # 1) 仅验证 Md/Td 连通（默认 300s，每 30s 打印 tick 计数）
@@ -872,7 +851,7 @@ dry-run 下若策略触发报单，会出现 `[dry-run] PLC_ORD contract=rb1705 
 
 | 变量 | 默认 | 说明 |
 |------|------|------|
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python`（无 conf，需设为 `config`） | 策略与因子 conf 目录 |
+| `PLOUTUS_CONFIG_DIR` | `config` | 策略与因子 conf 目录 |
 | `PLOUTUS_STRATEGY` | `regression.smoke` | `strategy_info.conf` 中的策略名 |
 | `PLOUTUS_TRADING_DAY` | `20161111` | 传给 `regression_t::new_strategy` |
 | `PLOUTUS_CTP_CONFIG` | — | CTP JSON（Md/Td） |
@@ -886,8 +865,8 @@ dry-run 下若策略触发报单，会出现 `[dry-run] PLC_ORD contract=rb1705 
 
 | 变量 | 默认 |
 |------|------|
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python` |
-| `PLOUTUS_REPLAY_DIR` | `<config>/replayed_futures` |
+| `PLOUTUS_CONFIG_DIR` | `config` |
+| `PLOUTUS_REPLAY_DIR` | `src/examples/python/replayed_futures`（与 conf 目录无关） |
 | `PLOUTUS_STRATEGY` | `regression.smoke` |
 | `PLOUTUS_TRADING_DAY` | `20161111` |
 | `PLOUTUS_REPLAY_FILE` | tick 路径（`demo_tick_replay_dump` / `demo_pricerx` 默认 `…/20161111.new`；因子 demo 默认 `rb<day>.new`） |

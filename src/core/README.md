@@ -241,7 +241,7 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 
 | 类别 | 代表类型 |
 |------|----------|
-| 配置解析 | `conf_parser_t`、`strategy_parser_t`、`signal_parser_t`、`risk_parser_t`、`symbol_parser_t` |
+| 配置解析 | `conf_parser_t`、`strategy_parser_t`、`signal_parser_t`、`symbol_parser_t`（`risk.conf` 由 `trade/risk_config_t` 解析） |
 | 序列化 | `line_serializer_t`、`date_serializer_t`、`stream_serializer_t` |
 | 数据分析 | `data_analyzer_t`（bridge / 回测统计） |
 | 并发 | `lf_thread_pool.h`（`boost::circular_buffer`）、`dist_thread_pool.h` |

@@ -205,7 +205,7 @@ SHIFT 小例（len=1s）：tick 在 t0、t1、t2… 递增，就绪后 deque 形
 
 | 变量 | 默认 | 作用 |
 |------|------|------|
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python`（无 conf，需设为 `config`） | `signals.conf` / `strategy_info.conf` 目录 |
+| `PLOUTUS_CONFIG_DIR` | 仓库根 `config/` | `signals.conf` / `strategy_info.conf` 目录 |
 | `PLOUTUS_STRATEGY` | `regression.smoke` | 策略名 |
 | `PLOUTUS_TRADING_DAY` | `20161111` | 回放交易日 |
 | `PLOUTUS_SIGNAL_NAME` | — | 单因子打印 demo 指定信号名 |
@@ -214,13 +214,13 @@ SHIFT 小例（len=1s）：tick 在 t0、t1、t2… 递增，就绪后 deque 形
 
 ```bash
 # 列出 signals.conf 条目
-PLOUTUS_CONFIG_DIR=config python2 src/examples/python/list_signals_conf.py
+python2 src/examples/python/list_signals_conf.py
 
 # C++：打印单因子（需已编译 demo_signal_factor_print）
-PLOUTUS_CONFIG_DIR=src/examples/python ./build/ploutus/demo_signal_factor_print
+./build/ploutus/demo_signal_factor_print
 
 # Python：因子 + 策略回放
-PLOUTUS_CONFIG_DIR=src/examples/python python2 src/examples/python/run_factor_replay.py
+python2 src/examples/python/run_factor_replay.py
 ```
 
 Signal 七步与更多 demo：[signal/README.md §16](../src/core/signal/README.md#16-使用示例signal-七步)、[examples/cpp/README.md](../src/examples/cpp/README.md)。

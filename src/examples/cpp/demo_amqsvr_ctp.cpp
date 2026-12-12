@@ -19,7 +19,6 @@
  * AMQP: PLOUTUS_AMQP_HOST, PLOUTUS_AMQP_PORT, PLOUTUS_AMQP_USER, PLOUTUS_AMQP_PASSWORD
  *
  * Runtime:
- *   export PLOUTUS_CONFIG_DIR=src/examples/python
  *   export LD_LIBRARY_PATH=build/ploutus:src/adapters/ctp/v6.3.15/lib:$LD_LIBRARY_PATH
  *   build/ploutus/demo_amqsvr_ctp
  */
@@ -73,7 +72,7 @@ int main(int argc, char** argv)
     if (!boost::filesystem::exists(boost::filesystem::path(instr_path)))
     {
         std::cerr << "Missing instrs file: " << instr_path << "\n"
-                  << "Create one (see src/examples/python/instrs.txt) or set PLOUTUS_INSTRS_FILE.\n";
+                  << "Create one (see config/instrs.txt) or set PLOUTUS_INSTRS_FILE.\n";
         return 1;
     }
 

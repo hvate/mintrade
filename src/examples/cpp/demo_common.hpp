@@ -177,10 +177,10 @@ namespace ploutus
         return dir;
     }
 
-    /** Default: src/examples/python (override with PLOUTUS_CONFIG_DIR). */
+    /** 默认仓库根 config/（示例 conf 与 instrs.txt 所在），PLOUTUS_CONFIG_DIR 可改。 */
     inline std::string config_dir()
     {
-        return resolve_config_dir(getenv_or("PLOUTUS_CONFIG_DIR", "src/examples/python"));
+        return resolve_config_dir(getenv_or("PLOUTUS_CONFIG_DIR", "config"));
     }
 
     inline void warn_if_default_config_dir_unresolved()
@@ -190,7 +190,7 @@ namespace ploutus
             return;
         }
         namespace fs = boost::filesystem;
-        const std::string raw = "src/examples/python";
+        const std::string raw = "config";
         if (fs::exists(fs::absolute(raw)))
         {
             return;
@@ -204,9 +204,15 @@ namespace ploutus
         }
     }
 
+    /** 默认 src/examples/python/replayed_futures（与 ploutus_env.replay_dir() 一致），PLOUTUS_REPLAY_DIR 可改。 */
     inline std::string replay_dir()
     {
-        return getenv_or("PLOUTUS_REPLAY_DIR", config_dir() + "/replayed_futures");
+        const auto custom = getenv_or("PLOUTUS_REPLAY_DIR", "");
+        if (!custom.empty())
+        {
+            return custom;
+        }
+        return resolve_existing_path("src/examples/python/replayed_futures");
     }
 
     /** Local calendar date as YYYYMMDD (matches replay / CTP trading day strings). */

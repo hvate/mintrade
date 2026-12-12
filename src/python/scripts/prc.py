@@ -12,6 +12,9 @@ Query callbacks (PricerX / CallbackTrader recv): POS_STS and CUSCAP_STS deliver 
 query_customercapital_t even when the TD query fails. Check query_result_failed(response) before
 treating empty info as zero position or capital (optional succeed=false, like commission.succeed).
 Rebuild ploutus so query_t_pb2 includes succeed after query_t.proto changes.
+
+柜台连接状态（TD_SESSION）以 td_session_t 交给 recv：经 Ts 下过单的回调对象在柜台断开 / 重新登录时收到；
+state 不是 td_session_t.LOGGED_IN 期间经 Ts 的新单会被拒（TD_DISCONNECTED）。
 '''
 
 import warnings
@@ -510,6 +513,8 @@ class PricerX(Pricer):
             response = query_placeorder_t()
         elif type == 0x1010:
             response = query_customercapital_t()
+        elif type == 0x1012:
+            response = td_session_t()
         else:
             return
 
@@ -520,6 +525,7 @@ class PricerX(Pricer):
 
     def recv(self, response):
         # Override; check query_result_failed() before using query_position_t / query_customercapital_t info.
+        # td_session_t: 柜台连接状态变化（见模块说明）
         pass
 
 class TickDumper(Pricer):

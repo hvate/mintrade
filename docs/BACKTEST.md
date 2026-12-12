@@ -69,7 +69,6 @@ C++：`src/core/signal/`、`pricer/strategy/`、`bridge/regression_fast_t`、`si
 
 ```bash
 bash scripts/build-replay.sh
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_REPLAY_DIR=src/examples/python/replayed_futures
 build/bin/demo_live_trading_system
 ```
@@ -442,7 +441,7 @@ JSON **对象**，由 [`risk_config_t::parse`](../src/core/trade/risk_config_t.c
 | `PLOUTUS_MARKET_UPDATE_FILE` | `market_update` 输出/输入路径 |
 | `PLOUTUS_TRADING_DAY` | 交易日（默认 `20161111`） |
 | `PLOUTUS_STRATEGY` | 策略名（默认 `regression.smoke`） |
-| `PLOUTUS_CONFIG_DIR` | conf 目录（默认 `src/examples/python`，那里没有 conf，需设为 `config`） |
+| `PLOUTUS_CONFIG_DIR` | conf 目录（默认仓库根 `config/`） |
 | `PLOUTUS_REPLAY_TICKS` | 自动生成小样 tick 条数（默认 `200`） |
 | `PLOUTUS_REPLAY_BASE_PX` | 小样基准价（默认 `3200`，rb） |
 | `PLOUTUS_TD_PASS_RATE` | `TdRander` 成交率（路径 A，默认 `1.0`） |

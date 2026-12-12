@@ -79,7 +79,6 @@ int main(int argc, char** argv)
                   << "  export PLOUTUS_USTP_MD_BROKER=0129\n"
                   << "  export PLOUTUS_USTP_MD_USER=...\n"
                   << "  export PLOUTUS_USTP_MD_PASSWORD=...\n"
-                  << "  export PLOUTUS_CONFIG_DIR=config\n"
                   << "  build/ploutus/demo_ustp_md_dump\n";
         return 1;
     }

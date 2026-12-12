@@ -92,9 +92,10 @@ namespace
 
 extern "C"
 {
-    C_MOD_API void* new_td_rander(unsigned int seed, double pass)
+    /** 随机模拟柜台：每单抽一次，先按 reject 拒单，再按 pass 决定成交或撤单（见 td_rander_t）。 */
+    C_MOD_API void* new_td_rander(unsigned int seed, double pass, double reject)
     {
-        return new std::shared_ptr<ploutus::i::sender_i>(new td_rander_t(seed, pass));
+        return new std::shared_ptr<ploutus::i::sender_i>(new td_rander_t(seed, pass, reject));
     }
 
     C_MOD_API void* new_md(const char* ip, const char* broker, const char* user, const char* password, const char* location, const uint8_t type)
@@ -315,6 +316,64 @@ extern "C"
     C_MOD_API void trade_server_reset_margin(void* ts, long diff)
     {
         trade_server_from_handle(ts).reset_margin(diff);
+    }
+
+    /** 停止交易：撤掉所有挂单，之后只接受纯平仓。在 Ts 工作线程上异步执行。 */
+    C_MOD_API void trade_server_halt_trading(void* ts, const char* reason)
+    {
+        trade_server_from_handle(ts).halt_trading(reason ? reason : "");
+    }
+
+    C_MOD_API void trade_server_resume_trading(void* ts)
+    {
+        trade_server_from_handle(ts).resume_trading();
+    }
+
+    /**
+     * 账户级关卡状态，JSON：halted、halt_reason、daily_pnl（柜台不报盈亏时为 null）、
+     * counters（合约 → {orders, cancels}，本交易日报单 / 撤单笔数）。失败返回 nullptr。
+     */
+    C_MOD_API const char* trade_server_account_status(void* ts)
+    {
+        try
+        {
+            const auto status = trade_server_from_handle(ts).account_status();
+            Json::Value result(Json::objectValue);
+            result["halted"] = status.halted;
+            result["halt_reason"] = status.halt_reason;
+            result["daily_pnl"] = status.daily_pnl ? Json::Value(*status.daily_pnl) : Json::Value(Json::nullValue);
+            Json::Value counters(Json::objectValue);
+            for (const auto& item : status.counters)
+            {
+                Json::Value counter(Json::objectValue);
+                counter["orders"] = Json::Int64(item.second.orders);
+                counter["cancels"] = Json::Int64(item.second.cancels);
+                counters[item.first] = counter;
+            }
+            result["counters"] = counters;
+            thread_local std::string response;
+            response = Json::FastWriter().write(result);
+            return response.c_str();
+        }
+        catch (const std::exception& error)
+        {
+            PLOUTUS_LOGE("[py_mkt] account status query failed error={}", error.what());
+            return nullptr;
+        }
+    }
+
+    /** 柜台连接状态，td_session_t::state_t 的值：0 断开、1 已连上、2 已登录、3 登录失败；失败返回 -1。 */
+    C_MOD_API int trade_server_td_session_state(void* ts)
+    {
+        try
+        {
+            return static_cast<int>(trade_server_from_handle(ts).td_session_state());
+        }
+        catch (const std::exception& error)
+        {
+            PLOUTUS_LOGE("[py_mkt] td session state query failed error={}", error.what());
+            return -1;
+        }
     }
 
     C_MOD_API void * new_signal_server(void* md, bool multithread)

@@ -22,7 +22,6 @@
  *   PLOUTUS_PRINT_MAX_ROWS  — also echo first N rows to stdout (default 20)
  *
  * Runtime:
- *   export PLOUTUS_CONFIG_DIR=src/examples/python
  *   export PLOUTUS_CTP_CONFIG=/path/to/ctp_config.json
  *   bash scripts/run-ploutus.sh build/bin/demo_ctp_signal_live
  */

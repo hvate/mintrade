@@ -47,7 +47,7 @@ int main(int argc, char** argv)
     if (!boost::filesystem::exists(boost::filesystem::path(instr_path)))
     {
         std::cerr << "Missing instrs file: " << instr_path << "\n"
-                  << "Create one (see src/examples/python/instrs.txt) or set PLOUTUS_INSTRS_FILE.\n";
+                  << "Create one (see config/instrs.txt) or set PLOUTUS_INSTRS_FILE.\n";
         return 1;
     }
 

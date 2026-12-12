@@ -339,7 +339,7 @@ bash scripts/run-ploutus.sh python2 -c "import ploutus_env; ploutus_env.setup();
 | Python 联调 | `src/examples/python/`（脚本 + 录播目录；示例 conf 在 `config/`） | [examples/README.md](src/examples/README.md) |
 | C++ demo | `src/examples/cpp/`（**38** 个可执行 `demo_*`） | [cpp/README.md](src/examples/cpp/README.md) |
 
-**带因子回测**（路径 A/B 对比、配置对齐、C++ 等价 demo）→ **[BACKTEST.md](docs/BACKTEST.md)**。示例 conf 在 `config/`，运行前 `export PLOUTUS_CONFIG_DIR=config`（默认目录 `src/examples/python/` 里没有 conf）（`signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`strategy.conf`、`risk.conf`），字段见 [CONFIG.md](docs/CONFIG.md)。
+**带因子回测**（路径 A/B 对比、配置对齐、C++ 等价 demo）→ **[BACKTEST.md](docs/BACKTEST.md)**。示例 conf 在 `config/`，脚本和 C++ demo 默认就读这里，换目录设 `PLOUTUS_CONFIG_DIR`（`signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`strategy.conf`、`risk.conf`），字段见 [CONFIG.md](docs/CONFIG.md)。
 
 ```bash
 bash scripts/build-replay.sh

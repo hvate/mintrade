@@ -261,11 +261,13 @@ ts.reset_margin(0)
 
 **当日亏损熔断**：每次成功的资金回报（启动资金查询和 `capital_check_seconds` 的定时查询）算当日盈亏 = 平仓盈亏 + 持仓盈亏 − 手续费（CTP `CloseProfit + PositionProfit − Commission`，逐日盯市口径）。亏损达到 `max_daily_loss` 时停止交易，效果同 `halt_trading`。检查频率就是资金查询间隔，配 `max_daily_loss` 时要同时配 `capital_check_seconds`。柜台不报平仓 / 持仓盈亏时（目前只有 CTP 报）不查，打一次 WARN。
 
-**停止交易**（C++，Python 尚未绑定）：
+**停止交易**（C++ 与 Python `mkt.Ts` 同名方法）：
 
 - `halt_trading(reason)`：撤掉 Ts 的所有挂单（含拆单子单、接管的旧单；还没 ACCEPT 的等 ACCEPT 到了再撤），之后只接受纯平仓。已在停止状态时再调一次只会再撤一遍挂单，原因不变。
 - `resume_trading()`：恢复。亏损熔断后要恢复，先在 `risk.conf` 调大 `max_daily_loss` 并 `reload_config()`，否则下一次资金查询会再次停止。
-- `account_status()`：是否停止及原因、最近一次算出的当日盈亏、按合约的报单 / 撤单笔数。
+- `account_status()`：是否停止及原因、最近一次算出的当日盈亏、按合约的报单 / 撤单笔数。Python 返回 dict：`halted`、`halt_reason`、`daily_pnl`（柜台不报盈亏时为 `None`）、`counters`（合约 → `{"orders", "cancels"}`）。
+
+`halt_trading` / `resume_trading` 投递到 Ts 工作线程异步执行，返回时撤单可能还没发出；之后的 `account_status()` 排在它后面，看到的已是新状态。
 
 | 日志 | 含义 |
 |------|------|
@@ -291,10 +293,10 @@ ts.reset_margin(0)
 同一状态重复推送只处理一次。状态变化转发给下过单或认领过旧单的策略接收方。
 
 - `order_handler_t` 收到非 `LOGGED_IN` 的 `TD_SESSION`，或者还没收到过状态时收到 `TD_DISCONNECTED` 拒单，就暂停下单：`place_limit_order` 直接丢弃、理论持仓不动，每次断线打一条 WARN。收到 `LOGGED_IN` 后恢复，策略下一次计算重新发单。
-- Python 桥接（`callback_trader_t` / `callback_pricer_t`）暂不把 `TD_SESSION` 转给 Python，Python 策略断线期间下单会收到 `TD_DISCONNECTED` 拒单。
+- Python 桥接（`callback_trader_t` / `callback_pricer_t`）把 `TD_SESSION`（`0x1012`）序列化后交给 Python，`CallbackTrader` / `PricerX` 的 `recv` 收到 `td_session_t`。经 Ts 下过单的才会收到；Python 策略要自己决定断线期间是否暂停下单，不暂停的话新单会被拒 `TD_DISCONNECTED`。
 - `td_console_t` 把状态打一条 WARN。
 
-`td_session_state()`（C++）返回 Ts 当前记录的状态。单测：[`td_session_test.cpp`](../tests/trade/td_session_test.cpp) — `./ut "[td_session]"`；策略侧 `./ut "[order_handler][td_session]"`。
+`td_session_state()` 返回 Ts 当前记录的状态（Python `mkt.Ts.td_session_state()` 返回 `Ts.TD_DISCONNECTED` / `TD_CONNECTED` / `TD_LOGGED_IN` / `TD_LOGIN_FAILED`，即 0～3）。单测：[`td_session_test.cpp`](../tests/trade/td_session_test.cpp) — `./ut "[td_session]"`；策略侧 `./ut "[order_handler][td_session]"`；Python 桥接 `./ut "[callback][td_session]"`。
 
 ---
 
@@ -307,6 +309,11 @@ ts.reset_margin(0)
 | `reload_position()` | `reload_position()` | 重载 risk 持仓 map |
 | `log_position(contract)` | `print_positions` | 日志打印持仓 |
 | `reset_margin(diff)` | `reset_margin` | 调整保证金预算（正数增加、负数减少） |
+| `pending_requests()` | `pending_requests()` | 待柜台确认的请求：`{ts_id: "place" / "cancel"}` |
+| `halt_trading(reason='')` | `halt_trading` | 停止交易：撤全部挂单，之后只接受纯平仓（见 [§账户级关卡](#账户级关卡)） |
+| `resume_trading()` | `resume_trading` | 恢复交易 |
+| `account_status()` | `account_status` | dict：`halted`、`halt_reason`、`daily_pnl`、`counters` |
+| `td_session_state()` | `td_session_state` | 柜台连接状态，0～3，常量 `Ts.TD_LOGGED_IN` 等 |
 
 > 说明：`register_strategy` / `close_position` / `strategy_position` / `strategy_inflight_volume` 已于 2026-12-04 移除。策略账由策略本地 `position_monitor_t` 独立维护，不回头查询 Ts；一键平仓接口已撤销。
 
@@ -446,7 +453,7 @@ grep '\[capital_check\]' trade.log # Ts 账本：盘中定时查资金，与柜�
 |----|------|
 | **`SUB_STR` / `ACK_STR`** | [`msg_t.h`](../src/core/protobuf/msg_t.h) 已预留 `0x300x`，Ts **未**实现字符串通道 |
 | **FIX `broker_t`** | 并行 WIP 路径，默认构建未编入 `ploutus_core` |
-| **Python 绑定** | `halt_trading` / `resume_trading` / `account_status` / `td_session_state` / `unresolved_orders` / `force_complete_order` 只有 C++；`TD_SESSION` 不转给 Python 策略 |
+| **Python 绑定** | `unresolved_orders` / `force_complete_order` 只有 C++ |
 | **其他柜台的连接状态** | 只有 CTP 实现 `td_session_source_i`；FTDC 模板已能推状态，其他柜台的对外类还没接 |
 
 ---

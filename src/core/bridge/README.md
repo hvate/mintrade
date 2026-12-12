@@ -228,7 +228,6 @@ pos_sig, neg_sig = rf.get_signal()
 | `demo_bridge_regression_feed` | `bridge::regression_t::feed` |
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 bash scripts/build-replay.sh
 cmake --build build --target demo_bridge_marketdata demo_bridge_regression_feed demo_market_update_backtest -j
 

@@ -63,3 +63,5 @@ dist/
 /config/template.json
 /config/*.tmp
 /config/.accounts.*
+# test_conf.py 的 conf.dump 输出
+/config/new.conf

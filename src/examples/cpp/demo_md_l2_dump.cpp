@@ -259,7 +259,6 @@ int main(int argc, char** argv)
                   << "  export PLOUTUS_MD_L2_IP=tcp://host:port\n"
                   << "  export PLOUTUS_MD_L2_USER=...\n"
                   << "  export PLOUTUS_MD_L2_PASSWORD=...\n"
-                  << "  export PLOUTUS_CONFIG_DIR=config\n"
                   << "  build/ploutus/demo_md_l2_dump\n";
         return 1;
     }

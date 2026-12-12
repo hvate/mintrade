@@ -230,7 +230,6 @@ md.run()  # 阻塞，tick 经回调驱动
 - 并行 `Ss` → `PUB_SIG` 打印 `rb_tv` / `rb_bv` 因子。
 
 ```bash
-PLOUTUS_CONFIG_DIR=src/examples/python \
 PLOUTUS_TRADING_DAY=20161111 \
 ./build/ploutus/demo_bar_factor
 ```
@@ -450,7 +449,6 @@ sequenceDiagram
 ```bash
 bash scripts/build-replay.sh          # 回放 + C++ demo
 # 或 bash scripts/build-centos7.sh    # 全量（含 ZMQ/AMQP）
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_TRADING_DAY=20161111
 ```
 

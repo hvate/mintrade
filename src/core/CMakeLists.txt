@@ -9,7 +9,6 @@ set(_ploutus_cpp_srcs
     utils/signal_parser_t.cpp
     utils/symbol_parser_t.cpp
     utils/strategy_parser_t.cpp
-    utils/risk_parser_t.cpp
     utils/conf_parser_t.cpp
     utils/data_analyzer_t.cpp
     utils/closure_t.cpp

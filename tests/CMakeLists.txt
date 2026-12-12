@@ -33,7 +33,6 @@ set(_ut_srcs
     utils/strategy_parser_test.cpp
     utils/symbol_parser_test.cpp
     utils/signal_parser_test.cpp
-    utils/risk_parser_test.cpp
     utils/cstr_copy_test.cpp
     utils/parse_number_test.cpp
     signal/bv_test.cpp
@@ -43,6 +42,7 @@ set(_ut_srcs
     strategy/regression_smoke_test.cpp
     strategy/pricer_mode_golden_test.cpp
     strategy/subscriber_ack_test.cpp
+    strategy/callback_forward_test.cpp
     strategy/td_fake.cpp
     adapters/td_query_mapping_test.cpp
     bridge/bridge_regression_smoke_test.cpp

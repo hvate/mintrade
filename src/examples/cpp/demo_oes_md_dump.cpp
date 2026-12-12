@@ -70,7 +70,6 @@ int main(int argc, char** argv)
                   << "  export PLOUTUS_OES_MD_IP=tcp://host:port\n"
                   << "  export PLOUTUS_OES_MD_USER=...\n"
                   << "  export PLOUTUS_OES_MD_PASSWORD=...\n"
-                  << "  export PLOUTUS_CONFIG_DIR=config\n"
                   << "  build/bin/demo_oes_md_dump\n";
         return 1;
     }

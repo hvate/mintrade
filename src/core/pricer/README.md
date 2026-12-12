@@ -118,7 +118,7 @@ Strategy 与 dumper 依赖 [CONFIG.md](../../../docs/CONFIG.md) 四类 JSON（�
 | `signal` | `signals.conf` | `signal_parser_t` |
 | `symbol` | `symbol_list.conf` | `symbol_parser_t` |
 | `strategy` | `strategy.conf` / `strategy_info.conf` | `strategy_parser_t` |
-| `risk` | `risk.conf` | `risk_parser_t` |
+| `risk` | `risk.conf` | `trade/risk_config_t`（Ts 构造 / `reload_config` 时读） |
 
 C++ demo 通过 [`demo_common.hpp`](../../examples/cpp/demo_common.hpp) 的 `load_backtest_configs()` / `load_signal_configs()` 加载。
 

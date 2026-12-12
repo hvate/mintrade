@@ -157,7 +157,8 @@
 
 > 本节仅列 **仍开放** 项。
 
-- [ ] **示例默认 conf 目录找不到 conf**：Python `ploutus_env.config_path()` 与 C++ `demo_common.hpp::config_dir()` 默认 `src/examples/python`，示例 conf 实际在 `config/`；不设 `PLOUTUS_CONFIG_DIR` 时直接跑脚本 / demo 找不到 conf（`run-cpp-demos.sh` 与 CI 已设，不受影响）。`demo_model_dumper` 默认读的 `src/examples/cpp/fixtures/model_dumper/strategy_info.conf` 也不在仓库里。待定：改默认值为 `config/`、补 fixture
+- [x] **示例默认 conf 目录**：Python `ploutus_env.config_dir()` / `config_path()` 与 C++ `demo_common.hpp::config_dir()` 默认仓库根 `config/`（C++ 相对路径按 cwd → 仓库根解析，从 `build/bin/` 运行也能找到）；C++ `replay_dir()` 不再跟着 conf 目录走，默认 `src/examples/python/replayed_futures`，与 Python 一致；恢复 `demo_model_dumper` 用的 `src/examples/cpp/fixtures/model_dumper/strategy_info.conf`；文档里 `PLOUTUS_CONFIG_DIR=src/examples/python` 的写法全部去掉
+- [ ] **录播样本合约与示例 conf 对不上**：`demo_generate_replay_sample` / `generate_replay_sample.py` / `run-cpp-demos.sh` 默认 rb1705，`config/symbol_list.conf` 把 rb 映射到 rb2610，策略和因子订阅不到样本行情：`demo_model_dumper` 写不出数据（退出码 1），回测类 demo 不下单。生成样本时设 `PLOUTUS_REPLAY_CONTRACT=rb2610` 可绕过。改默认合约会动 CI 回放基线，待定
 - [x] **仓库内明文柜台凭证清理**：`config/ctp_config.json`、`ploutus.json`、`template.json` 已 `git rm --cached` 并加入 `.gitignore`；示例脚本和 [`tool.py`](src/python/scripts/tool.py) 不再写账号，改为 [`ploutus.accounts`](src/python/scripts/accounts.py) 按名字从本地账号文件（权限必须 600，C++ demo 加载也检查）或 `PLOUTUS_ACCOUNT_<名字>_<字段>` 环境变量取；旧账号用 [`scripts/migrate_accounts.py`](scripts/migrate_accounts.py) 从历史提交搬进本地文件；`generate_live_configs.py` 密码不回显、打印遮掉、写 600（见 [`docs/CONFIG.md`](docs/CONFIG.md) §ctp_config.json）。**未做**：git 历史未改写，旧密码仍在历史和远端里，须到柜台改密码
 
 ---
@@ -182,13 +183,15 @@
 - [x] **Ts 拆分**：工作线程和定时任务抽成 `actor_t`（命名定时任务：持仓快照重查、资金对账、待核对查单），拆单父单抽成 `split_order_t`，`trade_server_t` 按职责拆成 snapshot / recovery / split / reconcile / guard / session 几个源文件；`direction_rule_t` 的开平决策拆成小函数。`./ut "[actor]"`、`./ut "[split]"`
 - [x] **账户级关卡**：`account_guard_t` 在规则链之后检查：按合约本交易日报单 / 撤单笔数上限（`max_orders` / `max_cancels`，撤单本身不拦，计数写进订单流水、重启后接着算）、当日亏损熔断（`max_daily_loss`，按资金回报的平仓盈亏 + 持仓盈亏 − 手续费）、人工 `halt_trading` / `resume_trading`（撤全部挂单，只放行纯平仓）。新拒单码 `EXCEED_ORDER_LIMIT` / `EXCEED_CANCEL_LIMIT` / `TRADING_HALTED`。见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md) §账户级关卡、`./ut "[account_guard]"`
 - [x] **柜台连接状态进消息模型**：新消息 `TD_SESSION`（`td_session_t`）和可选接口 `td_session_source_i`，CTP 在连上前置、登录成功 / 失败、断线时推送。Ts 未登录期间拒新单 `TD_DISCONNECTED`，重新登录后把在挂的单逐笔向柜台查一遍并再查资金，状态转给下过单的策略；`order_handler_t` 断线期间暂停下单。见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md) §柜台连接状态、`./ut "[td_session]"`
-- [ ] **Python 绑定 `unresolved_orders` / `force_complete_order` / `halt_trading` / `resume_trading` / `account_status` / `td_session_state`**：运维从 `mkt.Ts` 查看、人工结单、停止交易；Python 策略接收 `TD_SESSION`（`callback_trader_t` / `callback_pricer_t` 目前不转发）。按约定暂不动 Python 端
+- [x] **Python 绑定停止交易 / 账户状态 / 柜台连接状态**：`mkt.Ts.halt_trading(reason)` / `resume_trading()` / `account_status()`（dict）/ `td_session_state()`（`Ts.TD_LOGGED_IN` 等常量）；`callback_trader_t` / `callback_pricer_t` 把 `TD_SESSION` 转给 Python，`CallbackTrader` / `PricerX` 的 `recv` 收到 `td_session_t`。`./ut "[callback]"`
+- [ ] **Python 绑定 `unresolved_orders` / `force_complete_order`**：运维从 `mkt.Ts` 查看待核对订单、人工结单，目前只有 C++
+- [ ] **`demo_live_trading_system` 退出时偶发段错误**：策略真下了单时（样本合约与 conf 对上），约六七成的运行在 `main` 返回后崩在 Ts 工作线程：策略和 Ts 经按单 receptor 互相持有，Ts 句柄放不掉、工作线程不停，进程退出析构全局配置时它还在处理排队的下单（`symbol_parser_t` 读已释放的 Json）。ff56417 上同样复现，不是 Ts 拆分引入的。CI 的 `backtest` 组因合约对不上不下单，所以没暴露。需要定退出顺序：进程退出前停掉并等完 Ts 工作线程
 - [ ] **其他柜台的连接状态**：FTDC 模板（`td_exchange_imp_t`）已在连上 / 登录时推 `TD_SESSION`，REM / USTP / XTP 的对外类还没实现 `td_session_source_i`，断线回调也没接
-- [ ] **`utils/risk_parser_t` 已无引用**：Ts 改用 `risk_config_t` 后不再使用，确认无外部依赖后删除
+- [x] **删除 `utils/risk_parser_t`**：Ts 改用 `risk_config_t` 后仓库内无引用，RPM 不带头文件，Python 未绑定；连同 `tests/utils/risk_parser_test.cpp` 删除（同样的解析由 `[risk_config]` 覆盖）
 
 - [x] **zmq 帧头长度**：帧头统一为 `frame_head_t`（`uint32_t`）一处定义，`channel_t::_construct_filvec` 预留和写入的长度都取它；空前缀不对空指针 `memcpy`；接收端丢弃短于 4 字节的帧并 WARN（避免 `size - 4` 下溢）。见 `tests/middleware/zmq/channel_send_test.cpp`
 - [x] **`td_rander_t` 拒单**：构造参数 `reject`（默认 0）：每单抽一次，先判拒单（NEW → REJECT，整单作撤、累计量自洽），再判撤单 / 成交；回报 `target_vo` 为委托量。Ts 能正常记账并释放占用。见 `./ut "[td_rander]"`
-- [ ] **Python `mkt.TdRander` 暴露 `reject` 参数**：目前只有 C++ 构造参数（按约定暂不动 Python 端）
+- [x] **Python `mkt.TdRander` 暴露拒单概率**：`mkt.TdRander(seed, pass_rate, reject_rate)`，`reject_rate` 默认 0，超出 [0, 1] 抛 `ValueError`
 - [x] **`md_cacher_t` 档位变少时清多出的档位**：记住上一条写了几档，新 tick 档位变少时（如 `md_merger_t` 从五档源切到一档源，或某一边整边没有）把多出的档位清回价 0、量 0；一档源每条 tick 不多写。见 `./ut "[md_cacher]"`
 - [x] **订阅者收到 ACK 时不写 Ss 缓冲**：`model_dumper_t`、`regression_t`、`signal_dumper_t` 收到 ACK_MKT / ACK_SIG 只记指针，不写时间戳（Ss 给每个本地订阅单独建 `md_cacher_t` / `cacher_t`，新建时时间戳本来就是 0）；`regression_t` 的 ACK_MKT 只清自己的行情副本。见 `./ut "[subscriber_ack]"`
 - [x] **模式参数归各模式类**：每个模式类自带 `mode_param_`（`take_param_t` 等，值初始化），`bartop_mode_t` 另有 `bar_size_`；`regression_t::param_t` 只放各模式共用的 signal / bigsig 参数。golden 基线不变（`./ut "[golden]"`）
@@ -255,7 +258,7 @@ bash scripts/run-cpp-demos.sh backtest     # 快烟：3 个因子 demo
 bash scripts/run-cpp-demos.sh list         # 分组与 demo 名
 
 # 单个 demo 示例
-PLOUTUS_CONFIG_DIR=config ./build/ploutus/demo_list_signals_conf
+./build/ploutus/demo_list_signals_conf
 PLOUTUS_TRADING_DAY=20161111 ./build/ploutus/demo_generate_replay_sample
 
 # ── Python 示例（需先构建）────────────────────────────────────────────

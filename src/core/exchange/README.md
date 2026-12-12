@@ -7,7 +7,7 @@
 | 实盘 / 联调 | `mkt.Md(type=…)`、`mkt.Td(type=…)` | 适配器包装 `ftdc/*_imp_t`（见 [ADAPTERS.md](../../../docs/ADAPTERS.md)） |
 | 录播 / 路径 A | `mkt.MdReplayer([*.new])`、`run_factor_replay.py` | **`md_replayer_t`** |
 | 带因子回测 / bridge | `simulator.TdMarket` / `TdPats` + `RegressionFast` | **`td_sim_i`** 子类 |
-| Ts 拒单压测 | `mkt.TdRander(pass_rate=…)` + `mkt.Ts` | **`td_rander_t`**（非 bridge 撮合） |
+| Ts 拒单压测 | `mkt.TdRander(pass_rate=…, reject_rate=…)` + `mkt.Ts` | **`td_rander_t`**（非 bridge 撮合） |
 | 手工控制台下单 | C++ `td_console_t::new_console` | 已移至 [`core/console/`](../console/)（`ploutus::console`） |
 
 统一消息模型：`protobuf::msg_t` + `sender_i::send` / `receptor_i::recv`，详见 [SENDER_RECEPTOR.md](../../../docs/SENDER_RECEPTOR.md)。全链路七阶段见 [E2E_PIPELINE.md](../../../docs/E2E_PIPELINE.md)；回测路径 A/B 见 [BACKTEST.md](../../../docs/BACKTEST.md) 与 [bridge/README.md](../bridge/README.md)。
@@ -126,9 +126,9 @@ src/core/exchange/
 | 行情依赖 | 是（`SUB_SYM` + 每 tick `process_orders`） | 是 | 否 |
 | 撮合模型 | tick 末即时全成 + slippage | PATS 排队/成交 | 即时 synthetic 回报 |
 | bridge 回测 | **推荐默认**（`TdMarket(slippage)`） | 可选（`demo_bridge_marketdata`） | **勿用**（见 BACKTEST 说明） |
-| Python | `simulator.TdMarket(md, slippage)` | `simulator.TdPats(md)` | `mkt.TdRander(seed, pass_rate)` |
+| Python | `simulator.TdMarket(md, slippage)` | `simulator.TdPats(md)` | `mkt.TdRander(seed, pass_rate, reject_rate)` |
 
-`td_rander_t` 用于 **Trade Server + 策略** 联调时模拟拒单/撤单路径；拒单概率目前只有 C++ 构造参数 `td_rander_t(seed, pass, reject)`，Python `mkt.TdRander` 还未暴露。`mkt.Ts` 构造时对 `TdRander` **跳过** `init_query`（无真实持仓查询）。
+`td_rander_t` 用于 **Trade Server + 策略** 联调时模拟拒单/撤单路径；拒单概率为构造参数 `td_rander_t(seed, pass, reject)`，Python 为 `mkt.TdRander(seed, pass_rate, reject_rate)`。`mkt.Ts` 构造时对 `TdRander` **跳过** `init_query`（无真实持仓查询）。
 
 ---
 
@@ -278,7 +278,7 @@ CTP 适配器补充：`id_jys`（local_id → ExchangeID）、查询 `take_pendi
 | `simulator.MdReplayer([paths])` | `md_replayer_t` | `.run(steps)` 推进回放 |
 | `simulator.TdMarket(md, slippage)` | `td_market_t` | bridge 默认仿真 Td |
 | `simulator.TdPats(md)` | `td_pats_t` | PATS 仿真 |
-| `mkt.TdRander(seed, pass_rate)` | `td_rander_t` | Ts 压测 |
+| `mkt.TdRander(seed, pass_rate, reject_rate)` | `td_rander_t` | Ts 压测；`reject_rate` 默认 0，NEW 后直接 REJECT 的概率 |
 
 组装示例（与 [pricer/README.md](../pricer/README.md) 一致）：
 

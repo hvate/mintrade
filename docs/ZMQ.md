@@ -352,8 +352,8 @@ cmake --build build --target demo_zmqsvr demo_zmqmd -j
 
 1. 已完成构建且 `PLOUTUS_BUILD_ZMQ=ON`（`cmake -L build | grep PLOUTUS_BUILD_ZMQ`）。`build-replay.sh` 默认 **OFF**，须 `-DPLOUTUS_BUILD_ZMQ=ON` 后 `cmake --build build --target demo_zmqsvr demo_zmqmd -j`（或 `cpp_demos`）。
 2. CTP 发布端另需 `PLOUTUS_BUILD_CTP=ON` 与 CTP SDK（`demo_zmqsvr_ctp`）。
-3. 订阅端合约列表：默认 `src/examples/python/instrs.txt`，或 `export PLOUTUS_INSTRS_FILE=/path/to/instrs.txt`（**须 export**）。
-4. C++ demo 路径解析（`demo_common.hpp`）：可从仓库根或 `build/ploutus/` 运行；相对路径按 cwd → 仓库根 → 可执行文件目录解析；`instrs.txt` 可回退 `build/ploutus/instrs.txt`。**`PLOUTUS_CONFIG_DIR` 须为 `src/examples/python`（或绝对路径），勿设为 `build/ploutus`。**
+3. 订阅端合约列表：默认 `config/instrs.txt`，或 `export PLOUTUS_INSTRS_FILE=/path/to/instrs.txt`（**须 export**）。
+4. C++ demo 路径解析（`demo_common.hpp`）：可从仓库根或 `build/ploutus/` 运行；相对路径按 cwd → 仓库根 → 可执行文件目录解析；`instrs.txt` 可回退 `build/ploutus/instrs.txt`。`PLOUTUS_CONFIG_DIR` 默认仓库根 `config/`，一般不用设；**勿设为 `build/ploutus`**。
 5. 录播发布端需要 tick 文件（见 [CI_REPLAY.md](CI_REPLAY.md)）；默认 `rb20161111.new`，可用 `PLOUTUS_REPLAY_FILE` 覆盖。
 
 ### 落盘输出
@@ -403,7 +403,6 @@ cd build/ploutus
 **仓库根目录**：
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_CTP_CONFIG=$PWD/my_ctp_md.json   # 或 PLOUTUS_CTP_MD_IP / BROKER / USER / PASSWORD
 build/ploutus/demo_zmqsvr_ctp   # 终端 1
 build/ploutus/demo_zmqmd         # 终端 2
@@ -412,7 +411,6 @@ build/ploutus/demo_zmqmd         # 终端 2
 **从 `build/ploutus/`**：
 
 ```bash
-export PLOUTUS_CONFIG_DIR=/root/mintrade-main/src/examples/python
 export PLOUTUS_CTP_CONFIG=/path/to/my_ctp_md.json
 cd build/ploutus && ./demo_zmqsvr_ctp   # 终端 1
 ./demo_zmqmd                             # 终端 2
@@ -433,7 +431,7 @@ cd build/ploutus && ./demo_zmqsvr_ctp   # 终端 1
 | `PLOUTUS_ZMQ_CONNECT_DELAY` | `1` | 客户端建连后等待秒数（`demo_zmqmd`） |
 | `PLOUTUS_ZMQ_DB` | `zmq_futures` | TickDumper 落盘根目录；写入 `<db>/<YYYYMMDD>/` |
 | `PLOUTUS_TRADING_DAY` | C++ `demo_zmqmd`：本地当天 | 落盘子目录名；`demo_zmqsvr` 默认 `20161111`（录播文件名） |
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python` | 含 `instrs.txt`；**勿**设为 `build/ploutus` |
+| `PLOUTUS_CONFIG_DIR` | 仓库根 `config/` | 含 `instrs.txt`；**勿**设为 `build/ploutus` |
 | `PLOUTUS_INSTRS_FILE` | `<config>/instrs.txt` | 订阅合约列表；**须 `export` 或命令前内联** |
 | `PLOUTUS_DUMP_LEVEL` | `1` | L1 snapshot（见 `md_t::L1_SNAPSHOT`） |
 | `PLOUTUS_REPLAY_FILE` | `rb<day>.new` | `demo_zmqsvr` 录播 tick 路径 |
@@ -467,7 +465,7 @@ cd build/ploutus && ./demo_zmqsvr_ctp   # 终端 1
 |------|----------|------|
 | 客户端无 tick | 服务端未启动或地址不一致 | 先起 `demo_zmqsvr` / `zmqsvr.py`；核对 `PUB_ADDR`/`SVR_ADDR` 与 `zmqaddr.py` |
 | 订阅后仍无数据 | `instrs.txt` 合约与 tick 中 `contract` 不一致 | 对齐录播合约（如 `rb1705`）；检查 `PLOUTUS_DUMP_LEVEL` |
-| `Missing instrs file` | `PLOUTUS_CONFIG_DIR` 指向错误目录 | 设为 `src/examples/python` 或绝对路径；**勿用** `build/ploutus`；或 `export PLOUTUS_INSTRS_FILE=...` |
+| `Missing instrs file` | `PLOUTUS_CONFIG_DIR` 指向错误目录 | 不设（默认 `config/`）或设为含 `instrs.txt` 的目录；**勿用** `build/ploutus`；或 `export PLOUTUS_INSTRS_FILE=...` |
 | `CTP Md config error` | 未配置 CTP | `export PLOUTUS_CTP_CONFIG=...` 或完整 `PLOUTUS_CTP_MD_*`（须 `export`） |
 | 环境变量未生效 | 未 export | 使用 `export VAR=value` 或 `VAR=value command` |
 | `Missing tick replay file` | 无录播文件 | 运行 `generate_replay_sample.py` 或 `export PLOUTUS_REPLAY_FILE=...` |

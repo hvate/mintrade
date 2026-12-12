@@ -701,8 +701,6 @@ cmake --build build --target cpp_demos -j   # 或单个 demo_* 目标
 **延伸（Phase 4 pricer）**：[`demo_bar_factor`](../../examples/cpp/demo_bar_factor.cpp) — 同一 tick 流上并行 `update_bar_data` 时间 K 线与 Signal Server 因子（`rb_tv` / `rb_bv`）；见 [examples/cpp/README.md § demo_bar_factor](../../../src/examples/cpp/README.md#demo--k-线--因子demo_bar_factor)。
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
-
 # 1 — 配置检查（exit 0 = 全部 signal 条目合法）
 bash scripts/run-ploutus.sh python2 src/examples/python/list_signals_conf.py
 

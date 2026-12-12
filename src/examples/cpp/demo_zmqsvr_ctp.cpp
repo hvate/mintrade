@@ -19,7 +19,6 @@
  * ZMQ: PLOUTUS_ZMQ_PUB_ADDR, PLOUTUS_ZMQ_SVR_ADDR (defaults ipc://zmq_pub, ipc://zmq_svr)
  *
  * Runtime:
- *   export PLOUTUS_CONFIG_DIR=src/examples/python
  *   export LD_LIBRARY_PATH=build/ploutus:src/adapters/ctp/v6.3.15/lib:$LD_LIBRARY_PATH
  *   build/ploutus/demo_zmqsvr_ctp
  */
@@ -70,7 +69,7 @@ int main(int argc, char** argv)
     if (!boost::filesystem::exists(boost::filesystem::path(instr_path)))
     {
         std::cerr << "Missing instrs file: " << instr_path << "\n"
-                  << "Create one (see src/examples/python/instrs.txt) or set PLOUTUS_INSTRS_FILE.\n";
+                  << "Create one (see config/instrs.txt) or set PLOUTUS_INSTRS_FILE.\n";
         return 1;
     }
 

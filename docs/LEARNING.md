@@ -126,9 +126,9 @@
    |------|------|------|
    | 1 | `list_signals_conf.py` 或 `./build/ploutus/demo_list_signals_conf` | 校验 `signals.conf` / `symbol_list.conf`，不启动 Signal Server |
    | 2 | `bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py` | 若无 `rb20161111.new`，生成 rb1705 小样 tick |
-   | 3 | `PLOUTUS_CONFIG_DIR=src/examples/python ./build/ploutus/demo_signal_single_factor` | C++：单因子远程 `SUB_SIG`，最小 stdout |
-   | 4 | `PLOUTUS_CONFIG_DIR=src/examples/python ./build/ploutus/demo_signal_factor_print` | C++：独立 Signal Server，远程 `SUB_SIG`，stdout 打印 `PUB_SIG` |
-   | 5 | `PLOUTUS_CONFIG_DIR=src/examples/python ./build/ploutus/demo_signal_local_sub` | C++：本地 `SUB_SIG` + pinger 空脉冲 |
+   | 3 | `./build/ploutus/demo_signal_single_factor` | C++：单因子远程 `SUB_SIG`，最小 stdout |
+   | 4 | `./build/ploutus/demo_signal_factor_print` | C++：独立 Signal Server，远程 `SUB_SIG`，stdout 打印 `PUB_SIG` |
+   | 5 | `./build/ploutus/demo_signal_local_sub` | C++：本地 `SUB_SIG` + pinger 空脉冲 |
    | 6 | `bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py` | Python：tick → `mkt.Ss` → `SignalDumper` → `*.market_update` |
    | 7 | `print_market_update_factors.py` 或 `./build/ploutus/demo_print_market_update_factors` | 只读查看录播文件中的因子字段 |
 
@@ -168,7 +168,7 @@
 
    | 步骤 | 命令 | 说明 |
    |------|------|------|
-   | 1 | `PLOUTUS_CONFIG_DIR=src/examples/python ./build/ploutus/demo_regression_construct` | 构造 smoke，无需 tick 文件 |
+   | 1 | `./build/ploutus/demo_regression_construct` | 构造 smoke，无需 tick 文件 |
    | 2 | `PLOUTUS_REPLAY_MAX_TICKS=50 ./build/ploutus/demo_pricer_order_handler` | `order_handler_t` + 本地 SUB_SYM（需 `rb20161111.new`） |
    | 3 | `./build/ploutus/demo_strategy_dry_run` | 全链路 regression + dry-run Td |
    | 4 | `./build/ploutus/demo_historical_tick_replay` | 完整回放 + TdRander 仿真成交 |
@@ -210,7 +210,7 @@
 |------|-------------|------|
 | 1 | `bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py` | 生成/刷新 `replayed_futures/20161111.new` |
 | 2 | `bash scripts/run-ploutus.sh python2 src/examples/python/replay.py` | 确认录播可读（Phase 3 复习） |
-| 3 | `PLOUTUS_CONFIG_DIR=config bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py` | 回放 + `Strategy`（`start` + `md.run`）+ 示例 conf |
+| 3 | `bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py` | 回放 + `Strategy`（`start` + `md.run`）+ 示例 conf |
 | 4 | Python REPL：`from ploutus import backtest, mkt` | 确认 `backtest` 子模块可 import（需已构建 `libc_mod.so`） |
 | 5 | `cd build-ut/ploutus && ./ut "[bridge]"` 或 `ctest … -R ploutus_ut` | C++：[`tests/bridge/`](../tests/bridge/)（**14** 例：smoke/feed/v3/aggregate）；全量用例清单见 [tests/README.md](../tests/README.md) |
 
@@ -269,7 +269,7 @@
    ./ut "[trade][reconciliation]" # 2：平仓 / 反手记账
    ./ut "[split]"                 # 8：反手拆单（平仓段 + 开仓段、父子单回报与撤单）
    ./ut "[account_guard]"         # 6：报单 / 撤单笔数、亏损熔断、停止交易
-   ./ut "[td_session]"            # 5：柜台断线拒单、重连核对挂单、策略暂停下单
+   ./ut "[td_session]"            # 7：柜台断线拒单、重连核对挂单、策略暂停下单、转给 Python 回调
    ./ut "[order_handler]"         # 8：策略侧下单 / 拒单回滚 / 断线暂停
    ./ut "[strat_position]"        # 1：position_monitor_t 本地账
    ./ut "[regression][risk]"      # Trade Server 零 max_size 拒单（见 CONFIG risk.conf）

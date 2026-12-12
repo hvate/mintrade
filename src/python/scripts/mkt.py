@@ -6,7 +6,8 @@ All rights reserved.
 mkt — 行情与交易接入：Md/Td（柜台或回放）、Ss（信号服务）、Ts（交易服务）、MdMerger（多路行情主备）及 AMQP/ZMQ 行情。
 
 Ts 对应 C++ trade_server_t：规则链 + 唯一账本 + 按单回报路由，外部并发安全；
-配置入口为 reload_config / reload_position / reset_margin / log_position。
+配置入口为 reload_config / reload_position / reset_margin / log_position；
+运维入口为 halt_trading / resume_trading / account_status / td_session_state。
 '''
 
 import json
@@ -104,6 +105,53 @@ class Ts(Market):
         trade_server_reset_margin.restype = None
         trade_server_reset_margin.argtypes = [c_void_p, c_long]
         trade_server_reset_margin(self._as_parameter_, diff)
+
+    # td_session_state() 的返回值，与 order_t.proto 的 td_session_t.state_t 一致
+    TD_DISCONNECTED = 0
+    TD_CONNECTED = 1
+    TD_LOGGED_IN = 2
+    TD_LOGIN_FAILED = 3
+
+    def halt_trading(self, reason=''):
+        """停止交易：撤掉 Ts 的所有挂单，之后只接受纯平仓，含开仓量的单拒 TRADING_HALTED。
+
+        在 Ts 工作线程上异步执行，返回时撤单可能还没发出；之后的 account_status 会看到停止状态。
+        """
+        halt = c_mod.trade_server_halt_trading
+        halt.restype = None
+        halt.argtypes = [c_void_p, c_char_p]
+        if isinstance(reason, type(u'')):
+            reason = reason.encode('utf-8')
+        halt(self._as_parameter_, reason)
+
+    def resume_trading(self):
+        """恢复交易。亏损熔断后要恢复，先调大 risk.conf 的 max_daily_loss 并 reload_config，否则下次资金查询会再停。"""
+        resume = c_mod.trade_server_resume_trading
+        resume.restype = None
+        resume.argtypes = [c_void_p]
+        resume(self._as_parameter_)
+
+    def account_status(self):
+        """账户级关卡状态：dict，键为 halted、halt_reason、daily_pnl（柜台不报盈亏时为 None）、
+        counters（合约 -> {'orders': 报单笔数, 'cancels': 撤单笔数}，本交易日）。"""
+        query = c_mod.trade_server_account_status
+        query.restype = c_char_p
+        query.argtypes = [c_void_p]
+        response = query(self._as_parameter_)
+        if response is None:
+            raise RuntimeError("无法查询账户状态")
+        return json.loads(response)
+
+    def td_session_state(self):
+        """柜台连接状态：Ts.TD_DISCONNECTED / TD_CONNECTED / TD_LOGGED_IN / TD_LOGIN_FAILED。
+        Td 不报连接状态时一直是 TD_LOGGED_IN；不是 TD_LOGGED_IN 时新单拒 TD_DISCONNECTED。"""
+        query = c_mod.trade_server_td_session_state
+        query.restype = c_int
+        query.argtypes = [c_void_p]
+        state = query(self._as_parameter_)
+        if state < 0:
+            raise RuntimeError("无法查询柜台连接状态")
+        return state
 
 class Td(Market):
     CTP = 0
@@ -212,13 +260,19 @@ class MdMerger(Market):
         return json.loads(response.decode('utf-8'))
 
 class TdRander(Market):
-    def __init__(self, seed = 0, pass_rate = 1):
+    """随机模拟柜台：每单抽一次 u ~ [0, 1)，u < reject_rate 拒单（NEW 后直接 REJECT），
+    否则 u >= pass_rate 撤单，其余成交；所以成交概率是 max(0, pass_rate - reject_rate)。
+    seed 非零时序列可复现。"""
+    def __init__(self, seed = 0, pass_rate = 1, reject_rate = 0):
+        if not 0 <= reject_rate <= 1:
+            raise ValueError("reject_rate 须在 [0, 1]: %r" % (reject_rate,))
         new_td_rander = c_mod.new_td_rander
         new_td_rander.restype = c_void_p
-        new_td_rander.argtypes = [c_uint, c_double]
+        new_td_rander.argtypes = [c_uint, c_double, c_double]
         self._as_parameter_ = new_td_rander(
             int(seed),
-            float(pass_rate))
+            float(pass_rate),
+            float(reject_rate))
 
 class AmqMd(Market):
     def __init__(self, host, port, user, password):

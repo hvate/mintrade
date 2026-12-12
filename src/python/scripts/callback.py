@@ -134,6 +134,8 @@ class CallbackTrader(Callback):
             response = query_placeorder_t()
         elif type == 0x1010:
             response = query_customercapital_t()
+        elif type == 0x1012:
+            response = td_session_t()
         else:
             print "Unknown type", str(type)
             assert(False)
@@ -146,6 +148,7 @@ class CallbackTrader(Callback):
 
     def recv(self, response):
         # Override; check query_result_failed() before using query_position_t / query_customercapital_t info.
+        # td_session_t: 柜台连接状态变化（断开 / 重新登录），经 Ts 下过单才会收到
         pass
         #{"contract":"IH1907","pos":3,"holding_px":2908.6},
                             

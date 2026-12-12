@@ -76,7 +76,6 @@ int main(int argc, char** argv)
                   << "  export PLOUTUS_REM_MD_PASSWORD=...\n"
                   << "  export PLOUTUS_REM_MD_BROKER=        # optional, rem.py uses empty\n"
                   << "  export PLOUTUS_REM_MD_EXCHANGE=      # optional venue hint\n"
-                  << "  export PLOUTUS_CONFIG_DIR=config\n"
                   << "  build/ploutus/demo_rem_md_dump\n";
         return 1;
     }

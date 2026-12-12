@@ -89,7 +89,6 @@ int main(int argc, char** argv)
     if (!boost::filesystem::exists(boost::filesystem::path(tick_file)))
     {
         std::cerr << "Missing tick replay file. Generate sample data:\n"
-                  << "  export PLOUTUS_CONFIG_DIR=src/examples/python\n"
                   << "  bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py\n"
                   << "  # CONTRACT rb1705 -> replayed_futures/rb20161111.new\n";
         return 1;

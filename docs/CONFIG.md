@@ -2,7 +2,7 @@
 
 > **本文件是 ploutus 运行时配置的权威说明**：四类 JSON conf（`signals` / `symbol` / `strategy` / `risk`）、CTP 连接 JSON、辅助模板与 fixtures。回测上下文与对齐清单见 [BACKTEST.md](BACKTEST.md) §7。
 
-示例配置目录：**[`config/`](../config/)**。Python 通过 `ploutus_env.config_path(...)`、C++ demo 通过 `demo_common.hpp` 的 `config_dir()` 解析路径，两者默认都是 `src/examples/python`（该目录没有 conf），运行前要 `export PLOUTUS_CONFIG_DIR=config`（`scripts/run-cpp-demos.sh` 与 CI 已设）。
+示例配置目录：**[`config/`](../config/)**。Python 通过 `ploutus_env.config_path(...)`、C++ demo 通过 `demo_common.hpp` 的 `config_dir()` 解析路径，两者默认都是仓库根 `config/`，换目录时设 `PLOUTUS_CONFIG_DIR`。
 
 ---
 
@@ -63,7 +63,7 @@ ploutus_env.setup()
 from ploutus import conf
 
 # 推荐：指向仓库 config/
-export PLOUTUS_CONFIG_DIR=config   # 或绝对路径
+export PLOUTUS_CONFIG_DIR=/path/to/conf   # 可选，默认仓库根 config/
 
 conf.add("signal", ploutus_env.config_path("signals.conf"))
 conf.add("symbol", ploutus_env.config_path("symbol_list.conf"))
@@ -73,10 +73,10 @@ conf.add("risk", ploutus_env.config_path("risk.conf"))
 
 | 环境变量 | 默认 | 说明 |
 |----------|------|------|
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python/`（示例脚本所在目录，没有 conf） | **需设为 `config` 或其绝对路径**；勿指向 `build/ploutus` |
+| `PLOUTUS_CONFIG_DIR` | 仓库根 `config/` | 换一套 conf 时设为其目录；勿指向 `build/ploutus` |
 | `PLOUTUS_CTP_CONFIG` | — | CTP JSON 路径（见 [ctp_config.json](#ctp_configjson)）；不经 `conf.add` |
 
-C++ demo 默认同样是 `src/examples/python`，需 `export PLOUTUS_CONFIG_DIR=config`（见 [`demo_common.hpp`](../src/examples/cpp/demo_common.hpp)）；`scripts/run-cpp-demos.sh` 默认设为仓库 `config/`。
+C++ demo 默认同样是仓库根 `config/`（见 [`demo_common.hpp`](../src/examples/cpp/demo_common.hpp)；相对路径按 cwd → 仓库根解析，从 `build/bin/` 运行也能找到）。录播目录与 conf 目录无关：默认 `src/examples/python/replayed_futures`，`PLOUTUS_REPLAY_DIR` 可改。
 
 ### `conf.add` 注册名与解析器
 
@@ -685,7 +685,6 @@ C++ demo 可选覆盖 exchange 键名：`PLOUTUS_CTP_MD_KEY`、`PLOUTUS_CTP_TD_K
 cp config/ctp_config.example.json config/ctp_config.json   # 填入 SimNow/券商参数
 chmod 600 config/ctp_config.json
 export PLOUTUS_CTP_CONFIG=$PWD/config/ctp_config.json     # C++ demo 需要；Python 不设也能找到
-export PLOUTUS_CONFIG_DIR=config
 ./build/ploutus/demo_ctp_live    # 或 demo_zmqsvr_ctp、demo_amqsvr_ctp
 ```
 

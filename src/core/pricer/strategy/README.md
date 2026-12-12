@@ -308,8 +308,6 @@ ctest -R ploutus_ut -V
 | [`demo_strategy_dry_run`](../../../examples/cpp/demo_strategy_dry_run.cpp) | MdReplayer → Ss → Ts → `regression_t`；Td 为 dry-run（只打 `PLC_ORD` 日志并 REJECT） |
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
-
 # 1 — 构造 smoke（无需 tick 文件）
 cmake --build build --target demo_regression_construct -j
 ./build/ploutus/demo_regression_construct

@@ -88,7 +88,6 @@ int main(int argc, char** argv)
                   << "  export PLOUTUS_XTP_MD_USER=...\n"
                   << "  export PLOUTUS_XTP_MD_PASSWORD=...\n"
                   << "  export PLOUTUS_XTP_MD_LOCATION=sh   # or sz\n"
-                  << "  export PLOUTUS_CONFIG_DIR=config\n"
                   << "  build/ploutus/demo_xtp_md_dump\n";
         return 1;
     }

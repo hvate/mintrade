@@ -12,6 +12,7 @@ using namespace ploutus::pricer;
 using ploutus::i::sender_i;
 using ploutus::protobuf::msg_t;
 using ploutus::time::calendar_time_t;
+using ploutus::protobuf::td_session_t;
 using ploutus::protobuf::query_order_t;
 using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::order_result_t;
@@ -49,13 +50,6 @@ void callback_trader_t::recv(const msg_t& msg)
         return;
     }
 
-    if (msg.type == msg_t::TD_SESSION)
-    {
-        // Python 侧还没有对应的处理：不转发，断线期间下单会收到 TD_DISCONNECTED 拒单
-        PLOUTUS_LOGD("[callback_trader] TD_SESSION not forwarded to python");
-        return;
-    }
-
     std::string data;
     switch (msg.type)
     {
@@ -85,6 +79,10 @@ void callback_trader_t::recv(const msg_t& msg)
 
         case msg_t::CUSCAP_STS:
             static_cast<const query_customercapital_t*>(msg.buf)->SerializeToString(&data);
+            break;
+
+        case msg_t::TD_SESSION:
+            static_cast<const td_session_t*>(msg.buf)->SerializeToString(&data);
             break;
 
         default:
