@@ -217,12 +217,12 @@ Ts 收单后异步处理，策略在第一条回报（通常是 ACCEPT）到达�
 即使策略想下单，`trade_server_t` 还会过一层规则链（[`order_rules_t.cpp`](../src/core/trade/order_rules_t.cpp)，配置快照来自 [`order_ledger_t.cpp`](../src/core/trade/order_ledger_t.cpp)）：
 
 - **`price_limit_rule_t`**：`max_price` / `min_price` 涨跌停校验
-- **`max_size_rule_t`**：`max_size` 单边持仓（如 rb 最多 22 手）与 `max_net_size` 净持仓上限
-- **`direction_rule_t`**：开仓 / 平今 / 平昨方向校验
+- **`direction_rule_t`**：开仓 / 平今 / 平昨方向校验；开仓单遇反向持仓按 `close_order` 先平，平不完整笔时拆成平仓段 + 开仓段（[反手拆单](TRADE_SERVER.md#开平方向与反手拆单)）
+- **`max_size_rule_t`**：`max_size` 单边持仓（如 rb 最多 22 手，拆单只算开仓段）与 `max_net_size` 净持仓上限
 - **`margin_rule_t`**：`total_margin` / `margin` 保证金是否够用
 - **`self_trade_rule_t`**：按合约做自成交检查
 
-任一规则失败 → `REJECT` + `done`（测试里 `init_conf_zero_risk` 把 max_size 设为 0，策略有信号也发不出去）。Ts 准入是单次加锁的原子边界：`view() → rules_.check() → place() → router_->add()`。Trade Server 行为见 [TRADE_SERVER.md](TRADE_SERVER.md)。
+任一规则失败 → `REJECT` + `done`（测试里 `init_conf_zero_risk` 把 max_size 设为 0，策略有信号也发不出去）。Ts 准入在唯一工作线程上一次做完：`view() → rules_.check() → place() → router_->add()`。Trade Server 行为见 [TRADE_SERVER.md](TRADE_SERVER.md)。
 
 ### 3.3 策略内持仓跟踪：position_monitor_t
 

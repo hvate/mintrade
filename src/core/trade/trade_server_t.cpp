@@ -96,18 +96,36 @@ namespace
         return " hint=margin not computable";
     }
 
+    // 拆单各段，打日志用：方向:手数，逗号分隔
+    std::string describe_legs(const std::vector<order_leg_t>& legs)
+    {
+        if (legs.empty())
+        {
+            return "none";
+        }
+
+        std::string text;
+        for (const auto& leg : legs)
+        {
+            text += (text.empty() ? "" : ",") + place_order_t::direction_t_Name(leg.direction) + ":" + std::to_string(leg.volume);
+        }
+        return text;
+    }
+
     // Ts 准入拒单：打出原因名称和判断用到的账本数字，不必再去翻代码
-    void log_reject(const place_order_t& order, const ledger_view_t& view, const place_order_t::direction_t direction,
+    void log_reject(const place_order_t& order, const ledger_view_t& view, const decision_t& decision,
                     const order_result_t::reject_reason_t reason)
     {
         const position_snapshot_t& pos = view.pos;
-        const double margin = estimate_margin(view, order);
-        PLOUTUS_LOGW("{} order rejected reason={} contract={} volume={} price={} direction={} "
+        // 拆单时保证金只算开仓那一段
+        const int64_t opening = decision.legs().empty() ? order.volume() : decision.open_volume(order.volume());
+        const double margin = estimate_margin(view, order.price(), opening);
+        PLOUTUS_LOGW("{} order rejected reason={} contract={} volume={} price={} direction={} legs={} "
             "margin_estimate={:.2f} margin_budget={:.2f} total_margin_cost={:.2f} margin_rate={} "
             "position long_yd/td={}/{} short_yd/td={}/{} long_margin_known={} short_margin_known={} "
             "max_size={} max_net_size={} price_limit={}-{}{}",
             k_log_tag, order_result_t::reject_reason_t_Name(reason), order.contract(), order.volume(), order.price(),
-            place_order_t::direction_t_Name(direction),
+            place_order_t::direction_t_Name(decision.direction()), describe_legs(decision.legs()),
             margin, view.margin_budget, view.total_margin_cost, view.margin_rate,
             pos.bought_yesterday, pos.bought, pos.shorten_yesterday, pos.shorten,
             pos.long_margin_known, pos.short_margin_known,
@@ -667,18 +685,87 @@ void trade_server_t::place_order(uint64_t ts_id, place_order_t& order,
 {
     const auto submitted_at = calendar_time_t::local_time().nano_since_epoch();
     const auto owner = order_owner(receptor);
-    if (!owner || !admit_order(order, ts_id, submitted_at, receptor, owner))
+    if (!owner)
     {
         return;
     }
 
-    auto td_receptor = std::make_shared<td_receptor_t>(self_weak_, td_receptor_t::role_t::order, ts_id);
-    order_state_t fresh;
-    fresh.receptor = td_receptor;
-    fresh.owner = owner;
-    const auto context = orders_.emplace(ts_id, std::move(fresh)).first;
+    const auto decision = admit_order(order, ts_id, receptor);
+    if (!decision)
+    {
+        return;
+    }
+
+    if (!decision->legs().empty())
+    {
+        place_split_order(ts_id, order, *decision, submitted_at, receptor, owner);
+        return;
+    }
+
+    order.set_direction(decision->direction());
+    auto& context = track_order(ts_id, order, *decision, submitted_at, owner);
+    router_->add(ts_id, receptor);
     msg_t request = { msg_t::PLC_ORD, &order };
-    send_to_td(ts_id, request, context->second);
+    send_to_td(ts_id, request, context);
+}
+
+trade_server_t::order_state_t& trade_server_t::track_order(const uint64_t id, const place_order_t& order, const decision_t& decision,
+                                                           const uint64_t now, const std::shared_ptr<receptor_i>& owner)
+{
+    order_result_t init_result;
+    init_order_result(init_result, order, id, now);
+    ledger_->place(id, decision, order, init_result, ledger_->owner_id(owner));
+    journal_place(id, order, owner);
+
+    order_state_t fresh;
+    fresh.receptor = std::make_shared<td_receptor_t>(self_weak_, td_receptor_t::role_t::order, id);
+    fresh.owner = owner;
+    return orders_.emplace(id, std::move(fresh)).first->second;
+}
+
+void trade_server_t::place_split_order(const uint64_t parent_id, const place_order_t& order, const decision_t& decision,
+                                       const uint64_t now, const std::shared_ptr<receptor_i>& receptor,
+                                       const std::shared_ptr<receptor_i>& owner)
+{
+    split_order_t split;
+    split.order = order;
+    split.owner = owner;
+    std::vector<place_order_t> children;
+    std::string legs_text;
+    for (const auto& leg : decision.legs())
+    {
+        place_order_t child = order;
+        child.set_volume(leg.volume);
+        child.set_direction(leg.direction);
+        const uint64_t child_id = next_order_id();
+        track_order(child_id, child, decision_t(leg.direction), now, owner);
+        split_parent_[child_id] = parent_id;
+
+        split_leg_t state;
+        state.ts_id = child_id;
+        state.direction = leg.direction;
+        state.volume = leg.volume;
+        split.legs.push_back(state);
+        children.push_back(std::move(child));
+        legs_text += (legs_text.empty() ? "" : ",") + place_order_t::direction_t_Name(leg.direction) + ":"
+            + std::to_string(leg.volume) + ":" + std::to_string(child_id);
+    }
+
+    PLOUTUS_LOGI("{} order split ts_id={} contract={} volume={} price={} direction={} legs={}",
+        k_log_tag, parent_id, order.contract(), order.volume(), order.price(),
+        place_order_t::direction_t_Name(order.direction()), legs_text);
+
+    const auto& legs = split_orders_.emplace(parent_id, std::move(split)).first->second.legs;
+    router_->add(parent_id, receptor);
+    for (std::size_t i = 0; i < legs.size(); ++i)
+    {
+        const auto context = orders_.find(legs[i].ts_id);
+        if (context != orders_.end())
+        {
+            msg_t request = { msg_t::PLC_ORD, &children[i] };
+            send_to_td(legs[i].ts_id, request, context->second);
+        }
+    }
 }
 
 void trade_server_t::send_to_td(uint64_t ts_id, msg_t& request, const order_state_t& context)
@@ -715,6 +802,13 @@ void trade_server_t::handle_cancel_request(cancel_order_t& cancel, std::shared_p
     }
 
     const auto owner = order_owner(receptor);
+    const auto split = split_orders_.find(cancel.local_id());
+    if (split != split_orders_.end() && owner && split->second.owner.lock() == owner)
+    {
+        cancel_split_order(split->second, cancel);
+        return;
+    }
+
     if (context == orders_.end() || !owner || context->second.owner.lock() != owner)
     {
         order_result_t reject;
@@ -746,6 +840,29 @@ void trade_server_t::handle_cancel_request(cancel_order_t& cancel, std::shared_p
     }
 
     send_cancel(context->first, cancel, context->second);
+}
+
+void trade_server_t::cancel_split_order(split_order_t& split, const cancel_order_t& cancel)
+{
+    // 撤父单 = 撤所有还挂着的子单；每笔子单仍按自己的状态撤（未确认先挂起、撤单在途不重发）
+    for (const auto& leg : split.legs)
+    {
+        const auto context = orders_.find(leg.ts_id);
+        if (leg.done || context == orders_.end() || context->second.cancel_in_flight)
+        {
+            continue;
+        }
+
+        cancel_order_t child = cancel;
+        child.set_local_id(leg.ts_id);
+        child.set_exchange_id("");
+        if (!context->second.ready_to_cancel)
+        {
+            context->second.deferred_cancel = child;
+            continue;
+        }
+        send_cancel(leg.ts_id, child, context->second);
+    }
 }
 
 void trade_server_t::send_cancel(uint64_t ts_id, const cancel_order_t& cancel, order_state_t& context)
@@ -897,7 +1014,7 @@ bool trade_server_t::apply_order_report(const uint64_t ts_id, order_state_t& ord
         suspect_orders_.erase(ts_id);
         ledger_->remove_order(ts_id);
         orders_.erase(ts_id);   // order 引用随之失效，下面不再使用
-        router_->route(*result);
+        deliver_report(ts_id, *result);
         return true;
     }
 
@@ -913,34 +1030,181 @@ bool trade_server_t::apply_order_report(const uint64_t ts_id, order_state_t& ord
         order.deferred_cancel.reset();
         send_cancel(ts_id, cancel, order);
     }
-    router_->route(*result);
+    deliver_report(ts_id, *result);
     return true;
 }
 
-bool trade_server_t::admit_order(place_order_t& order, const uint64_t id, const uint64_t now,
-                                 const std::shared_ptr<receptor_i>& receptor, const std::shared_ptr<receptor_i>& owner)
+void trade_server_t::deliver_report(const uint64_t ts_id, const order_result_t& result)
+{
+    if (split_parent_.count(ts_id) != 0)
+    {
+        on_split_leg_report(ts_id, result);
+        return;
+    }
+    router_->route(result);
+}
+
+void trade_server_t::on_split_leg_report(const uint64_t leg_id, const order_result_t& result)
+{
+    const auto parent = split_parent_.find(leg_id);
+    const uint64_t parent_id = parent->second;
+    const auto found = split_orders_.find(parent_id);
+    if (found == split_orders_.end())
+    {
+        split_parent_.erase(parent);
+        PLOUTUS_LOGW("{} split leg report has no parent ts_id={} parent_ts_id={}", k_log_tag, leg_id, parent_id);
+        return;
+    }
+
+    auto& split = found->second;
+    const auto leg = std::find_if(split.legs.begin(), split.legs.end(),
+        [leg_id](const split_leg_t& item) { return item.ts_id == leg_id; });
+    if (leg == split.legs.end())
+    {
+        return;
+    }
+
+    const place_order_t& order = split.order;
+    order_result_t report;
+    report.set_local_id(parent_id);
+    report.set_timestamp(result.timestamp());
+    report.set_contract(order.contract());
+    report.set_exchange_id(result.exchange_id());
+    report.set_direction(order.direction());
+    report.set_time_condition(order.time_condition());
+    report.set_target_px(order.price());
+    report.set_target_vo(order.volume());
+    report.set_logical_id(order.logical_id());
+    report.set_cancel_ready(true);
+
+    if (result.status() == order_result_t::CANCEL_REJECTED)
+    {
+        // 子单拒撤：父单报拒撤，累计量用已报给策略的，让策略清掉撤单中标记
+        report.set_status(order_result_t::CANCEL_REJECTED);
+        report.set_done(false);
+        report.set_filled_volume(split.reported_filled);
+        report.set_cancel_volume(split.reported_canceled);
+        report.set_remain_volume(order.volume() - split.reported_filled - split.reported_canceled);
+        report.set_volume(0);
+        report.set_cancel(0);
+        router_->route(report);
+        return;
+    }
+
+    // 本次成交价：有逐笔价用逐笔价，否则由该子单成交均价的变化反推
+    double fill_price = result.price();
+    if (result.volume() != 0 && !(std::isfinite(fill_price) && fill_price > 0.0))
+    {
+        const double notional_before = leg->avg_filled_px * static_cast<double>(leg->filled);
+        const double notional_after = result.avg_filled_px() * static_cast<double>(result.filled_volume());
+        fill_price = (notional_after - notional_before) / static_cast<double>(result.volume());
+        if (!(std::isfinite(fill_price) && fill_price > 0.0))
+        {
+            fill_price = result.avg_filled_px();
+        }
+    }
+
+    leg->filled = result.filled_volume();
+    leg->canceled = result.cancel_volume();
+    if (result.filled_volume() != 0)
+    {
+        leg->avg_filled_px = result.avg_filled_px();
+    }
+
+    if (result.done())
+    {
+        leg->done = true;
+        leg->rejected = result.status() == order_result_t::REJECT;
+        leg->reason = result.reason();
+        split_parent_.erase(parent);
+    }
+
+    int64_t filled = 0;
+    int64_t canceled = 0;
+    double notional = 0.0;
+    bool all_done = true;
+    bool all_rejected = true;
+    order_result_t::reject_reason_t reason = order_result_t::NO_ERROR;
+    for (const auto& item : split.legs)
+    {
+        filled += item.filled;
+        canceled += item.canceled;
+        notional += item.avg_filled_px * static_cast<double>(item.filled);
+        all_done = all_done && item.done;
+        all_rejected = all_rejected && item.rejected;
+        if (item.rejected && reason == order_result_t::NO_ERROR)
+        {
+            reason = item.reason;
+        }
+    }
+
+    const int64_t filled_delta = filled - split.reported_filled;
+    const int64_t canceled_delta = canceled - split.reported_canceled;
+    if (!all_done)
+    {
+        // 子单被拒且还有别的子单在挂：撤单量并到下一条父单回报，子单全被拒时父单整单报 REJECT
+        if (result.done() && leg->rejected)
+        {
+            return;
+        }
+
+        // 其余子单的 ACCEPT 不再重复报
+        if (filled_delta == 0 && canceled_delta == 0 && split.reported)
+        {
+            return;
+        }
+        report.set_status(filled_delta == 0 && canceled_delta == 0 ? order_result_t::ACCEPT : order_result_t::PARTIAL);
+    }
+    else if (all_rejected && filled == 0)
+    {
+        report.set_status(order_result_t::REJECT);
+        report.set_reason(reason);
+    }
+    else
+    {
+        report.set_status(filled == order.volume() ? order_result_t::FILLED : order_result_t::CANCEL);
+    }
+
+    report.set_done(all_done);
+    report.set_filled_volume(filled);
+    report.set_cancel_volume(canceled);
+    report.set_remain_volume(order.volume() - filled - canceled);
+    report.set_avg_filled_px(filled != 0 ? notional / static_cast<double>(filled) : 0.0);
+    report.set_volume(filled_delta);
+    report.set_cancel(canceled_delta);
+    if (filled_delta != 0)
+    {
+        report.set_price(fill_price);
+    }
+
+    split.reported_filled = filled;
+    split.reported_canceled = canceled;
+    split.reported = true;
+    if (all_done)
+    {
+        PLOUTUS_LOGI("{} split order done ts_id={} contract={} status={} filled={} canceled={} avg_filled_px={}",
+            k_log_tag, parent_id, order.contract(), order_result_t::status_t_Name(report.status()), filled, canceled,
+            report.avg_filled_px());
+        split_orders_.erase(found);
+    }
+    router_->route(report);
+}
+
+std::optional<decision_t> trade_server_t::admit_order(const place_order_t& order, const uint64_t id,
+                                                      const std::shared_ptr<receptor_i>& receptor)
 {
     const ledger_view_t view = ledger_->view(order.contract());
     const order_context_t context{ order, view };
     const decision_t decision = rules_.check(context);
 
-    const bool opening_before_snapshot = awaiting_position_snapshot_ && decision.direction() == place_order_t::OPEN;
+    const bool opening_before_snapshot = awaiting_position_snapshot_ && decision.open_volume(order.volume()) != 0;
     if (!decision.accept() || opening_before_snapshot)
     {
         const auto reason = decision.accept() ? order_result_t::POSITION_NOT_READY : decision.reason();
-        log_reject(order, view, decision.direction(), reason);
+        log_reject(order, view, decision, reason);
         const order_result_t reject = make_reject_result(id, order, reason);
         receptor->recv(msg_t{ msg_t::ORD_STS, const_cast<order_result_t*>(&reject) });
-        return false;
+        return std::nullopt;
     }
-
-    order.set_direction(decision.direction());
-
-    order_result_t init_result;
-    init_order_result(init_result, order, id, now);
-    ledger_->place(id, decision, order, init_result, ledger_->owner_id(owner));
-    journal_place(id, order, owner);
-
-    router_->add(id, receptor);
-    return true;
+    return decision;
 }

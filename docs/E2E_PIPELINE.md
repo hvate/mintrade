@@ -332,12 +332,12 @@ stateDiagram-v2
 | 顺序 | 规则 | 拒单码 |
 |------|------|--------|
 | 1 | `price_limit_rule_t` | `EXCEED_PRICE_LIMIT` |
-| 2 | `max_size_rule_t` | `EXCEED_MAX_POS` |
-| 3 | `direction_rule_t` | `EXCEED_MAX_POS` |
+| 2 | `direction_rule_t` | `POSITION_MISMATCH` |
+| 3 | `max_size_rule_t` | `EXCEED_MAX_POS` |
 | 4 | `margin_rule_t` | `EXCEED_MARGIN` |
 | 5 | `self_trade_rule_t` | `EXCEED_MAX_POS` |
 
-`decision_t` 同时携带方向决策，经 `decision_state_t` 在规则间传递（规则链按声明顺序执行是隐式契约）。
+`decision_t` 同时携带方向决策和拆单段，经 `decision_state_t` 在规则间传递：`direction_rule_t` 先定方向（反手时拆成平仓段 + 开仓段），后面的持仓上限和保证金只按开仓段算，所以注册顺序不能换。拆单见 [TRADE_SERVER.md § 开平方向与反手拆单](TRADE_SERVER.md#开平方向与反手拆单)。
 
 ### 7.3 成交后更新账本 `apply`
 

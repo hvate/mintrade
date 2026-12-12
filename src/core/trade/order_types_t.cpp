@@ -7,9 +7,10 @@
 
 #include "order_types_t.h"
 
-#include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
+#include <algorithm>
 
 namespace ploutus
 {
@@ -24,8 +25,14 @@ namespace ploutus
     }
 
 
-    decision_t::decision_t(const bool accept, const order_result_t::reject_reason_t reason, const place_order_t::direction_t direction)
-      : accept_(accept), direction_(direction), reason_(reason)
+    decision_t::decision_t(const place_order_t::direction_t direction, std::vector<order_leg_t> legs)
+      : direction_(direction), legs_(std::move(legs))
+    {
+    }
+
+
+    decision_t::decision_t(const bool accept, const order_result_t::reject_reason_t reason, const place_order_t::direction_t direction, std::vector<order_leg_t> legs)
+      : accept_(accept), direction_(direction), reason_(reason), legs_(std::move(legs))
     {
     }
 
@@ -45,6 +52,37 @@ namespace ploutus
     place_order_t::direction_t decision_t::direction() const
     {
         return direction_;
+    }
+
+
+    const std::vector<order_leg_t>& decision_t::legs() const
+    {
+        return legs_;
+    }
+
+
+    int64_t decision_t::open_volume(const int64_t volume) const
+    {
+        return trade::open_volume(legs_, direction_, volume);
+    }
+
+
+    int64_t open_volume(const std::vector<order_leg_t>& legs, const place_order_t::direction_t direction, const int64_t volume)
+    {
+        if (legs.empty())
+        {
+            return direction == place_order_t::OPEN ? volume : 0;
+        }
+
+        int64_t opening = 0;
+        for (const auto& leg : legs)
+        {
+            if (leg.direction == place_order_t::OPEN)
+            {
+                opening += leg.volume;
+            }
+        }
+        return opening;
     }
 
 
@@ -78,8 +116,13 @@ namespace ploutus
 
     double estimate_margin(const ledger_view_t& view, const place_order_t& order)
     {
+        return estimate_margin(view, order.price(), order.volume());
+    }
+
+    double estimate_margin(const ledger_view_t& view, const double price, const int64_t volume)
+    {
         auto projected = view.pos;
-        reserve_order(projected, place_order_t::OPEN, order.price(), order.volume());
+        reserve_order(projected, place_order_t::OPEN, price, volume);
         if (!std::isfinite(view.total_margin_cost))
         {
             return view.total_margin_cost;

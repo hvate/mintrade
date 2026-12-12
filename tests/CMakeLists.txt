@@ -20,6 +20,7 @@ set(_ut_srcs
     trade/trade_server_test.cpp
     trade/order_ledger_invariant_test.cpp
     trade/order_recovery_test.cpp
+    trade/order_split_test.cpp
     trade/td_console_test.cpp
     trade/td_pats_test.cpp
     trade/td_rander_test.cpp

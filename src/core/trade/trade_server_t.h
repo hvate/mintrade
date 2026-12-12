@@ -186,6 +186,35 @@ namespace ploutus
                     claim_callback_t on_claimed;
                 };
 
+                /**
+                 * 反手拆单：一个持仓桶平不完整笔时，规则链把策略的一笔下单拆成几段（先平后开）。
+                 * 每段是一笔真实子单：自己的 Ts 单号、账本记录、订单流水和柜台委托。策略只看到父单号，
+                 * 子单回报在 Ts 里合成父单回报（累计量相加，本次增量取子单的），子单全部结束时父单结束；
+                 * 策略撤父单时撤掉所有还挂着的子单。
+                 */
+                struct split_leg_t
+                {
+                    uint64_t ts_id = 0;
+                    place_order_t::direction_t direction = place_order_t::OPEN;
+                    int64_t volume = 0;          // 带符号委托量
+                    int64_t filled = 0;          // 累计成交（带符号）
+                    int64_t canceled = 0;        // 累计撤单（带符号）
+                    double  avg_filled_px = 0.0;
+                    bool    done = false;
+                    bool    rejected = false;    // 柜台拒单
+                    order_result_t::reject_reason_t reason = order_result_t::NO_ERROR;
+                };
+
+                struct split_order_t
+                {
+                    place_order_t order;            // 策略的原始下单
+                    std::weak_ptr<receptor_i> owner;
+                    std::vector<split_leg_t> legs;
+                    int64_t reported_filled = 0;    // 已报给策略的累计成交
+                    int64_t reported_canceled = 0;  // 已报给策略的累计撤单
+                    bool    reported = false;       // 已给策略发过回报
+                };
+
                 trade_server_t(std::shared_ptr<i::sender_i> td, bool allow_close_today);
 
                 void stop();
@@ -232,8 +261,17 @@ namespace ploutus
                 void send_cancel(uint64_t ts_id, const cancel_order_t& cancel, order_state_t& context);
                 void place_order(uint64_t ts_id, place_order_t& order, const std::shared_ptr<receptor_i>& receptor);
 
-                bool admit_order(place_order_t& order, uint64_t id, uint64_t now,
+                // 规则链准入；拒单时直接回 REJECT 给 receptor 并返回空
+                std::optional<decision_t> admit_order(const place_order_t& order, uint64_t id, const std::shared_ptr<receptor_i>& receptor);
+                // 登记一笔要发给柜台的订单：账本、流水、柜台回报接收方
+                order_state_t& track_order(uint64_t id, const place_order_t& order, const decision_t& decision, uint64_t now,
+                    const std::shared_ptr<receptor_i>& owner);
+                void place_split_order(uint64_t parent_id, const place_order_t& order, const decision_t& decision, uint64_t now,
                     const std::shared_ptr<receptor_i>& receptor, const std::shared_ptr<receptor_i>& owner);
+                // 账本已接受的回报交给策略：子单回报先合成父单回报
+                void deliver_report(uint64_t ts_id, const order_result_t& result);
+                void on_split_leg_report(uint64_t leg_id, const order_result_t& result);
+                void cancel_split_order(split_order_t& split, const cancel_order_t& cancel);
 
             private:
                 std::shared_ptr<i::sender_i> td_adapter_;
@@ -244,6 +282,8 @@ namespace ploutus
                 std::shared_ptr<order_router_t> router_;
 
                 std::map<uint64_t, order_state_t> orders_;
+                std::map<uint64_t, split_order_t> split_orders_;   // 父单号 → 拆单
+                std::map<uint64_t, uint64_t> split_parent_;        // 未结束的子单号 → 父单号
                 std::map<uint64_t, pending_request_t> pending_requests_;
                 uint64_t last_reconciled_id_ = 0;
                 std::chrono::steady_clock::time_point next_reconciliation_{};

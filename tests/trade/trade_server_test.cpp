@@ -2108,8 +2108,14 @@ TEST_CASE("explicit close selects and validates an available position bucket", "
     REQUIRE(rule.check(context, state).accept());
     REQUIRE(state.direction == place_order_t::CLOSE_TODAY);
 
+    // 昨仓 2、今仓剩 2 都不够 3 手：CLOSE 拆成平昨 2 手 + 平今 1 手（拆单见 order_split_test.cpp）
     view.pos.selling = -2;
-    REQUIRE(rule.check(context, state).reason() == order_result_t::POSITION_MISMATCH);
+    REQUIRE(rule.check(context, state).accept());
+    REQUIRE(state.legs.size() == 2);
+    REQUIRE(state.legs[0].direction == place_order_t::CLOSE_YESTERDAY);
+    REQUIRE(state.legs[0].volume == -2);
+    REQUIRE(state.legs[1].direction == place_order_t::CLOSE_TODAY);
+    REQUIRE(state.legs[1].volume == -1);
     order.set_direction(place_order_t::CLOSE_YESTERDAY);
     REQUIRE_FALSE(rule.check(context, state).accept());
     order.set_volume(-2);
@@ -2802,7 +2808,7 @@ TEST_CASE("trade_server logs margin reserve, fill, release, reject and capital s
     CHECK(log_contains(path, "direction=OPEN filled=10 canceled=0 order_price=100 fill_price=100 "
         "long_margin=0.00->2660.00 short_margin=0.00->0.00 contract_margin=2660.00->2660.00"));
     CHECK(log_contains(path, "[trade_server] order rejected reason=EXCEED_MARGIN contract=rb1705 volume=1 price=100 "
-        "direction=OPEN margin_estimate=2926.00 margin_budget=2800.00 total_margin_cost=2660.00"));
+        "direction=OPEN legs=none margin_estimate=2926.00 margin_budget=2800.00 total_margin_cost=2660.00"));
     CHECK(log_contains(path, "direction=CLOSE_TODAY filled=-5 canceled=0 order_price=100 fill_price=100 "
         "long_margin=2660.00->1330.00 short_margin=0.00->0.00 contract_margin=2660.00->1330.00 total_margin=2660.00->1330.00"));
     CHECK(log_contains(path, "[order_ledger][margin] capital snapshot available=100.00 ctp_curr_margin=1330.00 "

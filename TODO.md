@@ -177,6 +177,7 @@
 - [x] **TSan 误报清零**：md_merger 测试里 glibc `tzset` 的 3 条误报（libc 内部锁 TSan 看不到）用 `tests/tsan_suppressions.cpp` 内置抑制；全量 ut 在 TSan 下 0 告警。用法见 `docs/CATCH2.md` §3.4
 
 - [x] **终态回报对不上账本**：打 ERROR 并带明细，订单进入待核对表，经 `order_recovery_i` 每三秒轮询向柜台查单，约每分钟重复报 ERROR；`unresolved_orders()` 查看待核对订单，`force_complete_order()` 人工结单（C++，Python 尚未绑定）。见 `docs/TRADE_SERVER.md`「终态回报对不上账本」与 `./ut "[reconcile]"`
+- [x] **反手拆单**：开仓单遇反向持仓、单一方向平不完整笔时，`direction_rule_t` 按 `close_order` 把单拆成平仓段 + 开仓段（显式 `CLOSE` 拆成平昨 + 平今）；`max_size` 和保证金只按开仓段算，`max_net_size` 按整笔。Ts 每段发一笔子单，回报汇总成一笔父单给策略，撤父单撤所有还挂着的子单，子单全被拒才整单报 `REJECT`。同时更正 `close_order` 文档：`2` 是先平昨、`3` 是先平今。见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md) §开平方向与反手拆单、`./ut "[split]"`。已知限制：`0` / `1` 保证金够时仍锁仓不拆；反手一次 2～3 笔报单，撤单也逐笔撤，报撤单次数增加；进程重启后按子单逐笔接管，不再汇总成父单
 - [ ] **Python 绑定 `unresolved_orders` / `force_complete_order`**：运维从 `mkt.Ts` 查看和人工结单（按约定暂不动 Python 端）
 
 - [x] **zmq 帧头长度**：帧头统一为 `frame_head_t`（`uint32_t`）一处定义，`channel_t::_construct_filvec` 预留和写入的长度都取它；空前缀不对空指针 `memcpy`；接收端丢弃短于 4 字节的帧并 WARN（避免 `size - 4` 下溢）。见 `tests/middleware/zmq/channel_send_test.cpp`
@@ -290,13 +291,14 @@ cd ploutus
 ./ut "[bridge][regression]"      # bridge::regression_t feed/spit 等
 ./ut "[bridge][regressionv3]"    # regressionv3_t + td_sim 委托
 ./ut "[bridge][aggregate]"       # bridge_t PnL/lastupdate 聚合
-./ut "[trade_server]"            # trade_server_t（43；文件内共 54 例）
+./ut "[trade_server]"            # trade_server_t（51：trade_server_test.cpp 47 + order_split_test.cpp 4）
 ./ut "[self_trade]"              # 8：按合约自成交规则
-./ut "[margin]"                  # 9：在途 / 持仓保证金
+./ut "[margin]"                  # 10：在途 / 持仓保证金
 ./ut "[trade][position]"         # 2：策略账按回报增量维护，不查 Ts；与 Ts 账本对得上
 ./ut "[trade][reconciliation]"   # 2：平仓 / 反手记账
-./ut "[order_handler]"           # 5：策略侧下单 / 拒单回滚 / 撤单
-./ut "[strat_position]"          # 1：position_monitor_t 本地账
+./ut "[split]"                   # 7：反手拆单（平仓段 + 开仓段、父子单回报与撤单）
+./ut "[order_handler]"           # 6：策略侧下单 / 拒单回滚 / 撤单
+./ut "[strat_position]"          # 3：position_monitor_t 本地账
 ./ut "[logger][core]"            # logger 单测
 ./ut "[fix][market_data]"        # FIX market_data 头
 ./ut "[adapter]"                 # CTP/REM 映射 smoke（需 SDK 已编入）

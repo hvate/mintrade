@@ -9,6 +9,7 @@
 
 #include "protobuf/order_t.pb.h"
 
+#include <vector>
 #include <cstdint>
 
 namespace ploutus
@@ -20,24 +21,44 @@ namespace ploutus
 
     /* ---------------- 决策与只读上下文 ---------------- */
 
+    /* 拆单的一段：开平方向与带符号手数（买正卖负） */
+    struct order_leg_t
+    {
+        place_order_t::direction_t direction = place_order_t::OPEN;
+        int64_t volume = 0;
+    };
+
+    /* 下单中开仓部分的带符号手数：拆单时取开仓段之和；不拆时开仓取整笔，平仓为 0 */
+    int64_t open_volume(const std::vector<order_leg_t>& legs, place_order_t::direction_t direction, int64_t volume);
+
     struct decision_t
     {
         public:
             decision_t();
             explicit decision_t(const place_order_t::direction_t direction);
 
-            decision_t(const bool accept, const order_result_t::reject_reason_t reason, const place_order_t::direction_t direction);
+            decision_t(const place_order_t::direction_t direction, std::vector<order_leg_t> legs);
+
+            decision_t(const bool accept, const order_result_t::reject_reason_t reason, const place_order_t::direction_t direction,
+                std::vector<order_leg_t> legs = {});
 
             bool accept() const;
 
             order_result_t::reject_reason_t reason() const;
 
+            // 不拆单时为落定的开平方向；拆单时为策略原本指定的方向
             place_order_t::direction_t direction() const;
+
+            // 拆单时的各段（先平后开），不拆时为空；被拒时为拒单前已算出的拆法（打日志用）
+            const std::vector<order_leg_t>& legs() const;
+
+            int64_t open_volume(int64_t volume) const;
 
         private:
             bool accept_ = true;
             place_order_t::direction_t direction_ = place_order_t::OPEN;
             order_result_t::reject_reason_t reason_ = order_result_t::NO_ERROR;
+            std::vector<order_leg_t> legs_;
     };
 
     /* 多头 / 买方向（+）
@@ -122,14 +143,19 @@ namespace ploutus
         const ledger_view_t& ledger;
     };
 
-    /* 由 direction_rule_t 写入，margin_rule_t 读取；规则链按声明顺序执行 */
+    /* 由 direction_rule_t 写入，max_size_rule_t / margin_rule_t 读取；规则链按声明顺序执行。
+     * 一个持仓桶（昨仓或今仓）平不完整笔时，direction_rule_t 把订单拆成几段写进 legs（先平后开），
+     * direction 保持策略指定的方向；legs 为空时整笔按 direction 下。 */
     struct decision_state_t
     {
         place_order_t::direction_t direction = place_order_t::OPEN;
+        std::vector<order_leg_t> legs;
     };
 
     double contract_margin_cost(const position_snapshot_t& position, double rate, double multiplier);
     double estimate_margin(const ledger_view_t& view, const place_order_t& order);
+    /* 按 price、带符号手数 volume 新开仓后的总保证金占用 */
+    double estimate_margin(const ledger_view_t& view, double price, int64_t volume);
 
     /* 在途预占：开仓记 buying / shorting 和委托估值，平今 / 平昨记对应的平仓在途。volume 带符号（买正卖负）。 */
     void reserve_order(position_snapshot_t& position, place_order_t::direction_t direction, double price, int64_t volume);

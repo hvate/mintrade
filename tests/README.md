@@ -73,7 +73,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `time/` | `time_test.cpp`、`clock_range_test.cpp`、`trading_hours_test.cpp`、`utils_test.cpp` | 交易日历、`clock_range_t`、交易时段、时间工具 |
 | `core/` | `closure_test.cpp`、`lf_test.cpp`、`logger_test.cpp`、`market_data_test.cpp` | 闭包、无锁队列 / 线程池、`logger_t` 文件 sink、行情一致快照 |
 | `conf/` | `conf_test.cpp` | `conf_t` 配置加载 |
-| `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`order_ledger_invariant_test.cpp`、`order_recovery_test.cpp`、`self_trader_test.cpp`、`td_pats_test.cpp`、`td_console_test.cpp`、`td_rander_test.cpp`、`td_fake.*` | TD 抽象、`trade_server_t`、账本随机不变量、订单日志与重启接管、自成交、PATS / 控制台 / 随机仿真 Td |
+| `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`order_ledger_invariant_test.cpp`、`order_recovery_test.cpp`、`order_split_test.cpp`、`self_trader_test.cpp`、`td_pats_test.cpp`、`td_console_test.cpp`、`td_rander_test.cpp`、`td_fake.*` | TD 抽象、`trade_server_t`、账本随机不变量、订单日志与重启接管、反手拆单、自成交、PATS / 控制台 / 随机仿真 Td |
 | `md/` | `md_test.cpp`、`md_replayer_test.cpp`、`md_merger_test.cpp`、`md_fake.*` | 行情适配、录播回放、多路主备与 fake |
 | `signal/` | `ss_test.cpp`、`md_cacher_test.cpp`、`bv_test.cpp` | Signal Server、本地行情缓冲（档位变少时清旧档）、BV 因子 |
 | `strategy/` | `order_handler_test.cpp`、`losswin_handler_test.cpp`、`position_monitor_test.cpp`、`regression_smoke_test.cpp`、`pricer_mode_golden_test.cpp` + `golden/`、`subscriber_ack_test.cpp`、`regression_fixture.h`、`td_fake.*` | 策略执行层、`regression_t` 冒烟、交易模式金标准、订阅者收 ACK 时不改 Ss 缓冲 |
@@ -103,6 +103,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[trade][ledger]` | `trade/trade_server_test.cpp` | 重载 `risk.conf` 时生效限额日志、删掉的按品种配置回到默认值 |
 | `[capital_check]` | `trade/trade_server_test.cpp` | 盘中定时查资金、账本与柜台的保证金 / 余量对账 |
 | `[journal]` `[recovery]` | `trade/order_recovery_test.cpp` | 订单日志读写、重启接管上一次运行的在途单；接管旧单撤单走 `EXT_ABT`，拒撤后重撤、撤单完结经 `order_handler_t` 回到 `regression_t` |
+| `[split]` | `trade/order_split_test.cpp` | 反手拆单：按 `close_order` 拆成平仓段 + 开仓段、显式 `CLOSE` 拆平昨 + 平今、`max_size` / 保证金只算开仓段；Ts 父子单的回报汇总、撤父单撤子单、子单全拒才整单拒，`order_handler_t` 按一笔单记账（**7** 例，其中 4 例也带 `[trade_server]`） |
 | `[selftrade]` | `trade/self_trader_test.cpp` | `self_trader_t` 本地/Ts 边界 |
 | `[strat_position]` | `strategy/position_monitor_test.cpp` | 策略本地仓位账 / PnL；每笔成交按所属委托价算理论价与滑点 |
 | `[order_handler]` | `strategy/order_handler_test.cpp` | 策略本地仓位账：PLC_ORD 预扣、ORD_STS 增量更新、不向 Ts 查询 |
@@ -235,7 +236,7 @@ cd build-ut/ploutus && ./ut "[bridge]"
 | 限额日志 | 加载 / 重载 `risk.conf` 打每个合约生效的 `max_size` / `max_net_size` / `close_order`；删掉的按品种配置回到默认值并 WARN（`[ledger]`） |
 | 盘中资金对账 | `capital_check_seconds` 到点再查资金、改成 0 停止；保证金 / 余量连续两次超差才 WARN（`[capital_check]`） |
 
-文件内共 **59** 例：`[trade_server]`×47、`[self_trade]`×8、`[margin]`×9、`[ledger]`×1、`[capital_check]`×2（标签有交叉）。账本随机不变量见 [`order_ledger_invariant_test.cpp`](trade/order_ledger_invariant_test.cpp)，订单日志与重启接管见 [`order_recovery_test.cpp`](trade/order_recovery_test.cpp)。策略侧另见 [`order_handler_test.cpp`](strategy/order_handler_test.cpp)（`[order_handler]`×6）与 [`position_monitor_test.cpp`](strategy/position_monitor_test.cpp)（`[strat_position]`×3）。
+文件内共 **59** 例：`[trade_server]`×47、`[self_trade]`×8、`[margin]`×9、`[ledger]`×1、`[capital_check]`×2（标签有交叉）。账本随机不变量见 [`order_ledger_invariant_test.cpp`](trade/order_ledger_invariant_test.cpp)，订单日志与重启接管见 [`order_recovery_test.cpp`](trade/order_recovery_test.cpp)，反手拆单见 [`order_split_test.cpp`](trade/order_split_test.cpp)（`[split]`×7）。策略侧另见 [`order_handler_test.cpp`](strategy/order_handler_test.cpp)（`[order_handler]`×6）与 [`position_monitor_test.cpp`](strategy/position_monitor_test.cpp)（`[strat_position]`×3）。
 
 ```bash
 cd build-ut/ploutus && ./ut "[trade_server]"
@@ -305,13 +306,14 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **241** |
-| 含 `[hide][perf]` 等性能用例 | **244** |
+| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **248** |
+| 含 `[hide][perf]` 等性能用例 | **251** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **20** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **32** |
 | `./ut "[bridge]"` | **14** |
-| `./ut "[trade_server]"` | **47**（`trade_server_test.cpp` 共 59 例） |
+| `./ut "[trade_server]"` | **51**（`trade_server_test.cpp` 47 例 + `order_split_test.cpp` 4 例；`trade_server_test.cpp` 共 59 例） |
+| `./ut "[split]"` | **7** |
 | `./ut "[capital_check]"` | **2** |
 | `./ut "[self_trade]"` | **8** |
 | `./ut "[margin]"` | **10** |

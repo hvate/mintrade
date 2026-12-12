@@ -41,7 +41,7 @@ ledger_->view(contract) → rules_.check(context)
   → td_adapter_->send(msg, td_order_receptor)
 ```
 
-风控拒单不进账本、不登记 receptor、不转发 Td，策略立即收到 `ORD_STS/REJECT`。
+风控拒单不进账本、不登记 receptor、不转发 Td，策略立即收到 `ORD_STS/REJECT`。规则链给出多段（反手拆单）时，每段作为一笔子单各自进账本、发 Td，回报汇总成一笔发给策略，见 [§开平方向与反手拆单](#开平方向与反手拆单)。
 
 ---
 
@@ -102,6 +102,80 @@ CTP 使用下单交易日、前置号、会话号、合约和 OrderRef 匹配委
 只有订单真正结单才离开待核对表。重复的旧回报、撤单拒绝通知也能通过账本校验，但说明不了订单的去向。未完结的回报对不上多半是乱序到达的旧回报，只打 WARN，订单按已确认的累计量继续。
 
 单测覆盖：[`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp) — `./ut "[trade_server]"`、`./ut "[reconcile]"`。
+
+---
+
+## 开平方向与反手拆单
+
+`direction_rule_t` 决定每笔单的开平方向。可平手数是反向持仓扣掉在途平仓：卖单看多头、买单看空头，昨仓、今仓分开算；`allow_close_today=false` 时今仓不可平。
+
+**显式平仓**：
+
+| 策略下的方向 | 处理 |
+|--------------|------|
+| `CLOSE` | 昨仓够平整笔就平昨，否则今仓够就平今；都不够但合起来够，拆成「平昨（昨仓全部）+ 平今（其余）」；合起来也不够拒单 `POSITION_MISMATCH` |
+| `CLOSE_YESTERDAY` / `CLOSE_TODAY` | 对应仓位够就照下，不够拒单，不拆 |
+
+**开仓单**（`OPEN`）按 `risk.conf` 的 `close_order`（[CONFIG.md](CONFIG.md#close_order-取值)）决定先平哪些反向持仓。「保证金不够」指按整笔开仓估的保证金超过 `margin_budget`，或估不出来：
+
+| `close_order` | 保证金不够 | 保证金够 |
+|---------------|------------|----------|
+| `0` | 先平昨、再平今 | 整笔开仓（锁仓） |
+| `1` | 先平今、再平昨 | 整笔开仓（锁仓） |
+| `2` | 先平昨、再平今 | 本合约今天还没开过仓才平昨，否则整笔开仓 |
+| `3` | 先平今、再平昨 | 平今 |
+| `10` | 不改方向，整笔开仓 | 同左 |
+
+按顺序看可平的方向：有一个能平完整笔，整笔按它下，不拆；都平不完，按顺序把各方向平完，剩下的开仓，这就是反手拆单。各方向刚好平完时没有开仓段；一手都平不了时整笔开仓。例：多头昨仓 1、今仓 2，卖 5 手：
+
+| `close_order` | 拆成 |
+|---------------|------|
+| `3` | 平今 2 + 开空 3 |
+| `2`（今天没开过仓） | 平昨 1 + 开空 4 |
+| `0`，保证金不够 | 平昨 1 + 平今 2 + 开空 2 |
+| `0`，保证金够 | 不拆，开空 5（锁仓） |
+
+风控口径：`max_size` 和保证金只按开仓段算，平仓段不加仓、不占保证金；`max_net_size` 按整笔算。
+
+### 父单与子单
+
+策略只看到一笔单，即父单：`submit_order()` 返回和回报里的 `local_id` 都是父单号。每段是一笔子单，有自己的系统订单号，各自进账本和订单流水、发 Td；账本的在途、持仓和保证金都按子单记。
+
+```
+[trade_server] order split ts_id=<父单> contract=… volume=-5 price=… direction=OPEN legs=CLOSE_TODAY:-2:<子单>,OPEN:-3:<子单>
+[trade_server] split order done ts_id=<父单> contract=… status=FILLED filled=-5 canceled=0 avg_filled_px=…
+```
+
+子单回报由 Ts 汇总成父单回报：
+
+| 字段 | 取值 |
+|------|------|
+| `filled_volume` / `cancel_volume` / `remain_volume` | 各子单累计量之和；剩余量按父单委托量算 |
+| `volume` / `cancel` | 相对上一条父单回报的增量 |
+| `avg_filled_px` | 各子单按成交量加权的均价 |
+| `price` | 本次成交价；子单回报没带逐笔价时由该子单均价的变化反推 |
+| `exchange_id` | 这条回报对应子单的交易所单号，各子单不同 |
+
+| 状态 | 什么时候 |
+|------|----------|
+| `ACCEPT` | 第一笔子单确认时报一次，其他子单的确认不再重复报 |
+| `PARTIAL` | 有成交或撤单增量、还有子单未结束 |
+| `REJECT` | 子单全被拒且没有成交；`reason` 取第一笔被拒子单的 |
+| `FILLED` | 子单全部结束且成交量等于委托量 |
+| `CANCEL` | 子单全部结束、其余情况（包括部分子单被拒） |
+
+部分子单被拒、其他子单还挂着时不单独报，被拒的量并进下一条父单回报的撤单量。
+
+**撤单**：策略按父单号撤（`ABT_ORD`），Ts 撤掉所有还挂着的子单。已结束和撤单在途的子单跳过；还没拿到柜台单号的子单先挂起，确认后再撤。任一子单拒撤，父单报 `CANCEL_REJECTED`，累计量用已报给策略的值，策略可以再撤，只发给还挂着的子单。
+
+**注意**：
+
+- 反手一次报 2～3 笔单，撤单也按子单逐笔撤，留意交易所的报单、撤单次数限制。
+- 子单分别成交：可能平仓段成交、开仓段撤单（或反过来），父单最后报 `CANCEL` 带部分成交，策略按成交量记仓位。
+- `close_order` 为 `0` / `1` 且保证金够时照旧整笔开仓锁仓，不拆。
+- `pending_requests()`、`unresolved_orders()`、`force_complete_order()` 和订单流水用子单号。进程重启后按子单逐笔接管，不再汇总成父单。
+
+单测：[`tests/trade/order_split_test.cpp`](../tests/trade/order_split_test.cpp) — `./ut "[split]"`。
 
 ---
 
@@ -232,12 +306,12 @@ md.run()
 | 规则 | reason | 检查 |
 |------|--------|------|
 | `price_limit_rule_t` | `EXCEED_PRICE_LIMIT` | 限价超出 `symbol_list.conf` 的 `max_price`/`min_price`；运行时可用 `update_price_limits(contract, max, min)` 覆盖 |
-| `direction_rule_t` | `POSITION_MISMATCH` | 显式平今、平昨校验对应可平量。通用平仓优先选能承接整笔的昨仓，其次是允许平的今仓。 |
-| `max_size_rule_t` | `EXCEED_MAX_POS` | 开仓检查单侧手数，净仓上限按各侧分别先成交的情形检查。 |
-| `margin_rule_t` | `EXCEED_MARGIN` | `total_margin`（总预算）、`margin` map |
+| `direction_rule_t` | `POSITION_MISMATCH` | 显式平今、平昨校验对应可平量；`CLOSE` 昨仓、今仓都平不完整笔时拆成两段，合起来也不够才拒。开仓单按 `close_order` 先平反向持仓，见 [§开平方向与反手拆单](#开平方向与反手拆单) |
+| `max_size_rule_t` | `EXCEED_MAX_POS` | 开仓检查单侧手数（拆单只算开仓段），净仓上限按整笔、各侧分别先成交的情形检查。 |
+| `margin_rule_t` | `EXCEED_MARGIN` | `total_margin`（总预算）、`margin` map；拆单只算开仓段 |
 | `self_trade_rule_t` | `EXCEED_MAX_POS` | 自成交检查 |
 
-每次拒单打一行 `[trade_server] order rejected reason=…`，带判断用到的账本数字（`margin_estimate`、`margin_budget`、`total_margin_cost`、`margin_rate`、持仓、`max_size` 等）；`EXCEED_MARGIN` 估不出保证金时另带 `hint=` 说明原因。
+每次拒单打一行 `[trade_server] order rejected reason=…`，带规则链定的方向和拆单段（`legs=`，`none` 表示没拆单），以及判断用到的账本数字（`margin_estimate`、`margin_budget`、`total_margin_cost`、`margin_rate`、持仓、`max_size` 等）；`EXCEED_MARGIN` 估不出保证金时另带 `hint=` 说明原因。
 
 详见 [CONFIG.md](CONFIG.md) 与 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。
 
