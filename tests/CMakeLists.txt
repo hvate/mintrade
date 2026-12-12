@@ -21,6 +21,10 @@ set(_ut_srcs
     trade/order_ledger_invariant_test.cpp
     trade/order_recovery_test.cpp
     trade/order_split_test.cpp
+    trade/risk_config_test.cpp
+    trade/actor_test.cpp
+    trade/account_guard_test.cpp
+    trade/td_session_test.cpp
     trade/td_console_test.cpp
     trade/td_pats_test.cpp
     trade/td_rander_test.cpp

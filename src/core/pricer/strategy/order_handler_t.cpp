@@ -259,6 +259,10 @@ void order_handler_t::recv(const msg_t& msg)
             position_monitor_->log(tag_ + " [update_trading_status]: ");
             return;
 
+        case msg_t::TD_SESSION:
+            on_td_session(*static_cast<const ploutus::protobuf::td_session_t*>(msg.buf));
+            return;
+
         case msg_t::ORD_STS:
             break;
 
@@ -362,8 +366,35 @@ void order_handler_t::on_ord_reject(const msg_t& msg, const order_result_t& resu
     PLOUTUS_LOGW("{}[order_rejected] order_num={} reason={} px={} qty={} md time={}",
         tag_, order_number_, result.reason(), result.target_px(),
         result.target_vo(), format_last_md_time());
+    if (result.reason() == order_result_t::TD_DISCONNECTED)
+    {
+        // 还没收到过 TD_SESSION（断线前没下过单）时靠拒单得知
+        set_td_connected(false, "TD_DISCONNECTED");
+    }
     // target_vo 为 0 的是 Ts 对撤单请求的拒绝，不是某张单的回报
     settle_rejected(msg, result, result.target_vo() != 0);
+}
+
+void order_handler_t::on_td_session(const ploutus::protobuf::td_session_t& session)
+{
+    set_td_connected(session.state() == ploutus::protobuf::td_session_t::LOGGED_IN,
+        ploutus::protobuf::td_session_t::state_t_Name(session.state()).c_str());
+}
+
+void order_handler_t::set_td_connected(const bool connected, const char* state)
+{
+    if (td_connected_.exchange(connected) == connected)
+    {
+        return;
+    }
+
+    if (connected)
+    {
+        PLOUTUS_LOGI("{}[td_session] Td logged in, placing orders again state={}", tag_, state);
+        return;
+    }
+    td_pause_logged_ = false;
+    PLOUTUS_LOGW("{}[td_session] Td not logged in, new orders dropped until login state={}", tag_, state);
 }
 
 void order_handler_t::settle_rejected(const msg_t& msg, const order_result_t& result, const bool own_order)
@@ -862,6 +893,15 @@ void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, doub
             PLOUTUS_LOGW("{}[recover] orders held until recovery from last run completes", tag_);
         }
         PLOUTUS_LOGD("{}[recover] order dropped volume={} price={}", tag_, volume, price);
+        return;
+    }
+
+    if (!td_connected_)
+    {
+        if (!td_pause_logged_.exchange(true))
+        {
+            PLOUTUS_LOGW("{}[td_session] order dropped while Td is not logged in volume={} price={}", tag_, volume, price);
+        }
         return;
     }
 

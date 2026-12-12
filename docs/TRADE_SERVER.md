@@ -15,30 +15,50 @@ flowchart LR
     Td["td_exchange_t\nmkt.Td / TdRander"]
     Strat -->|"PLC_ORD / ABT_ORD"| Ts
     Ts -->|"PLC_ORD / ABT_ORD / QUE_ORD"| Td
-    Td -->|"ORD_STS / POS_STS / CUSCAP_STS"| Ts
-    Ts -->|"ORD_STS"| Strat
+    Td -->|"ORD_STS / POS_STS / CUSCAP_STS / TD_SESSION"| Ts
+    Ts -->|"ORD_STS / TD_SESSION"| Strat
 ```
 
 ---
 
 ## 内部组件
 
-Ts 由三块构成：
-
 | 组件 | 文件 | 职责 |
 |------|------|------|
 | `rule_chain_t` | `order_rules_t.*` | 准入规则链：价格限制 → 开平方向和可平量 → 持仓上限 → 保证金 → 自成交 |
+| `account_guard_t` | `account_guard_t.*` | 账户级关卡：按合约的报单 / 撤单笔数、当日亏损熔断、停止交易，见 [§账户级关卡](#账户级关卡) |
 | `order_ledger_t` | `order_ledger_t.*` | **唯一权威账本**：在途单、总仓/保证金、按 owner 的策略持仓、id 双向映射 |
 | `order_router_t` | `order_router_t.*` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
+| `split_order_t` | `split_order_t.*` | 反手拆单的父单：各段子单的回报合成一笔父单回报 |
+| `order_journal_t` | `order_journal_t.*` | 订单流水：重启接管旧单，恢复本交易日的报单 / 撤单笔数 |
+| `actor_t` | `actor_t.*` | 单工作线程执行器：命令队列 + 命名定时任务（持仓快照重查、盘中资金对账、待核对查单） |
 
-构造（`new_trade_server`）按上述顺序注册 5 条规则。`allow_close_today` 传入账本，决定平今是否计入可用持仓。
+`trade_server_t` 自身按职责分文件：
+
+| 文件 | 内容 |
+|------|------|
+| `trade_server_t.cpp` | 构造、下单撤单、回报处理、准入（规则链 → 柜台连接 → 账户关卡） |
+| `trade_server_snapshot.cpp` | 启动持仓 / 资金 / 挂单快照，盘中资金对账 |
+| `trade_server_recovery.cpp` | 订单流水、重启接管旧单 |
+| `trade_server_split.cpp` | 反手拆单的下单、撤单、回报合成 |
+| `trade_server_reconcile.cpp` | 发单结果未知、终态回报对不上的订单的核对，人工结单 |
+| `trade_server_guard.cpp` | 停止 / 恢复交易、撤全部挂单 |
+| `trade_server_session.cpp` | 柜台连接状态 |
+
+构造按上述顺序注册 5 条规则。`allow_close_today` 传入账本，决定平今是否计入可用持仓。
+
+**风控配置注入**：账本和规则链只认 `risk_config_t`（[`risk_config_t.h`](../src/core/trade/risk_config_t.h)，`risk.conf` 的解析结果），不读全局配置。
+
+- `new_trade_server(td)` 用全局配置（`conf` 的 `risk` 和 `symbol`），单账户进程用这个。
+- `new_trade_server_with_config(td, source)` 用调用方给的来源。一个进程跑多个账户时每个 Ts 各给一份，如 `[path] { return risk_config_t::from_file(path); }`。
+- 来源在构造时取一次，`reload_config()` / `reload_position()` 时再取；`reload_config(config)` 直接换成给定配置。
 
 一次下单在 Trade Server 工作线程上的执行顺序：
 
 ```
-ledger_->view(contract) → rules_.check(context)
-  → ledger_->place(id, decision, ...) → router_->add(id, receptor)
-  → td_adapter_->send(msg, td_order_receptor)
+ledger_->view(contract) → rules_.check(context) → 柜台已登录？ → guard_.check(...)
+  → ledger_->place(id, decision, ...) → journal place → guard_.count_order
+  → router_->add(id, receptor) → td_adapter_->send(msg, td_order_receptor)
 ```
 
 风控拒单不进账本、不登记 receptor、不转发 Td，策略立即收到 `ORD_STS/REJECT`。规则链给出多段（反手拆单）时，每段作为一笔子单各自进账本、发 Td，回报汇总成一笔发给策略，见 [§开平方向与反手拆单](#开平方向与反手拆单)。
@@ -47,7 +67,7 @@ ledger_->view(contract) → rules_.check(context)
 
 ## `send`：策略 → Ts → Td
 
-所有 public 入口只把命令投递到 mailbox 后立即返回，由唯一工作线程串行执行（见 §线程与并发）。
+所有 public 入口只把命令投递到 `actor_t` 后立即返回，由唯一工作线程串行执行（见 §线程与并发）。
 
 | 入站 `msg_t` | 行为 |
 |--------------|------|
@@ -67,7 +87,8 @@ ledger_->view(contract) → rules_.check(context)
 |--------------|------|
 | **`ORD_STS`** | 逐单回报接收者携带系统订单号。首条含 Td 单号的回报可建立映射。重复确认同一映射有效，编号冲突拒绝处理。策略收到 `apply_report` 的结果，`local_id` 是系统订单号，`volume` 和 `cancel` 是本次实际增量。 |
 | **`POS_STS`** | 首次成功回报通过 `ledger_->on_position` 应用，标记 `position_snapshot_applied_`。启动查询随后请求资金快照。查询失败可重试，重复成功回报忽略。 |
-| **`CUSCAP_STS`** | 首次成功回报通过 `ledger_->on_capital` 应用，标记 `capital_snapshot_applied_`。配置了正值 `total_margin` 时继续使用该预算。之后的成功回报（盘中定时查资金）只做对账（`order_ledger_t::check_capital`），不改预算。 |
+| **`CUSCAP_STS`** | 首次成功回报通过 `ledger_->on_capital` 应用，标记 `capital_snapshot_applied_`。配置了正值 `total_margin` 时继续使用该预算。之后的成功回报（盘中定时查资金）只做对账（`order_ledger_t::check_capital`），不改预算。每次成功回报都算当日盈亏，供亏损熔断（[§账户级关卡](#账户级关卡)）。 |
+| **`TD_SESSION`** | 柜台连接状态，见 [§柜台连接状态](#柜台连接状态)。 |
 | 其它 | `unexpected msg` 警告 |
 
 `avg_filled_px`：Td 回报常为 0，Ts 合并时 **保留** 策略侧已有均价。
@@ -223,6 +244,60 @@ ts.reset_margin(0)
 
 ---
 
+## 账户级关卡
+
+规则链按单笔订单检查，账户级关卡（[`account_guard_t`](../src/core/trade/account_guard_t.h)）按整个账户拦截，在规则链通过、柜台已登录之后检查：
+
+| 检查 | 配置（`risk.conf`） | 拒单 reason | 说明 |
+|------|---------------------|-------------|------|
+| 停止交易 | — | `TRADING_HALTED` | 停止期间只接受不含开仓量的单（纯平仓）；反手拆单有开仓段也拒 |
+| 报单笔数 | `max_orders`（按品种）/ `default_max_orders` | `EXCEED_ORDER_LIMIT` | 该合约本交易日 Ts 发往柜台的笔数，反手拆单每段算一笔；加上这一笔（的段数）超过上限就拒，平仓单也算 |
+| 撤单笔数 | `max_cancels`（按品种）/ `default_max_cancels` | `EXCEED_CANCEL_LIMIT` | 该合约本交易日 Ts 发往柜台的撤单笔数（含拆单子单、接管旧单的撤单）达到上限后拒新单；**撤单本身不拦**，免得挂单撤不下来 |
+| 当日亏损 | `max_daily_loss` | 触发停止交易 | 见下 |
+
+0 或不写为不限。上限按交易所报撤单监管阈值留余量配置。Ts 只数自己发出的报单和撤单，同一账户里其他终端的不算。
+
+**计数在重启后接着算**：订单流水里每笔报单有 `place` 行，撤单发往柜台前写一行 `cancel ts_id=…`，`open_journal` 读回时按合约恢复笔数。流水每个账户每个交易日一个文件，计数也就按交易日。没开流水的进程重启后从 0 计。`cancel` 行只 `fflush` 不 `fdatasync`，整机掉电可能少记几笔。
+
+**当日亏损熔断**：每次成功的资金回报（启动资金查询和 `capital_check_seconds` 的定时查询）算当日盈亏 = 平仓盈亏 + 持仓盈亏 − 手续费（CTP `CloseProfit + PositionProfit − Commission`，逐日盯市口径）。亏损达到 `max_daily_loss` 时停止交易，效果同 `halt_trading`。检查频率就是资金查询间隔，配 `max_daily_loss` 时要同时配 `capital_check_seconds`。柜台不报平仓 / 持仓盈亏时（目前只有 CTP 报）不查，打一次 WARN。
+
+**停止交易**（C++，Python 尚未绑定）：
+
+- `halt_trading(reason)`：撤掉 Ts 的所有挂单（含拆单子单、接管的旧单；还没 ACCEPT 的等 ACCEPT 到了再撤），之后只接受纯平仓。已在停止状态时再调一次只会再撤一遍挂单，原因不变。
+- `resume_trading()`：恢复。亏损熔断后要恢复，先在 `risk.conf` 调大 `max_daily_loss` 并 `reload_config()`，否则下一次资金查询会再次停止。
+- `account_status()`：是否停止及原因、最近一次算出的当日盈亏、按合约的报单 / 撤单笔数。
+
+| 日志 | 含义 |
+|------|------|
+| WARN `[trade_server] order rejected by account guard reason=… orders=… cancels=… halt_reason=…` | 关卡拒单，带该合约已用的笔数 |
+| ERROR `[account_guard] cancel count reached limit, new orders on this contract are rejected contract=… cancels=… max_cancels=…` | 撤单笔数刚到上限 |
+| ERROR `[trade_server] trading halted, only close orders are accepted until resume_trading cancels_sent=… cancels_deferred=… reason=…` | 停止交易；亏损熔断的原因是 `daily loss limit reached pnl=… max_daily_loss=…` |
+| WARN `[trade_server] trading resumed halt_reason=…` | 恢复交易 |
+| WARN `[account_guard] max_daily_loss is set but the Td does not report close/position profit …` | 柜台不报盈亏，亏损熔断不生效 |
+
+单测：[`account_guard_test.cpp`](../tests/trade/account_guard_test.cpp) — `./ut "[account_guard]"`。
+
+---
+
+## 柜台连接状态
+
+柜台实现 `td_session_source_i`（[`td_session_source_i.h`](../src/core/interface/td_session_source_i.h)，目前 CTP）时，连上前置、登录成功 / 失败、断线时推一条 `TD_SESSION`（`td_session_t`：`DISCONNECTED` / `CONNECTED` / `LOGGED_IN` / `LOGIN_FAILED`）。Ts 登记时柜台已有状态的，立即推一次当前状态。柜台不实现这个接口时 Ts 一直按已登录处理，和以前一样。
+
+| 状态变化 | Ts 的处理 |
+|----------|-----------|
+| 变成非 `LOGGED_IN` | ERROR `[trade_server] Td not logged in, new orders rejected until login state=… code=…`。新单拒 `TD_DISCONNECTED`（规则链之后、账户关卡之前）。撤单照常发给柜台，发送失败的走上面「发送异常后的对账」 |
+| 重新 `LOGGED_IN` | WARN `[trade_server] Td logged in, new orders accepted again`。CTP 私有流按 QUICK 订阅，断线期间的回报不补推，所以在挂的单（接管的旧单除外）都进待核对表（`pending_requests()` 里是 `place`），每 3 秒一笔向柜台查一遍，柜台应答的回报到了就离开。启动资金查询有过应答的，再查一次资金（对账和亏损熔断都看它） |
+
+同一状态重复推送只处理一次。状态变化转发给下过单或认领过旧单的策略接收方。
+
+- `order_handler_t` 收到非 `LOGGED_IN` 的 `TD_SESSION`，或者还没收到过状态时收到 `TD_DISCONNECTED` 拒单，就暂停下单：`place_limit_order` 直接丢弃、理论持仓不动，每次断线打一条 WARN。收到 `LOGGED_IN` 后恢复，策略下一次计算重新发单。
+- Python 桥接（`callback_trader_t` / `callback_pricer_t`）暂不把 `TD_SESSION` 转给 Python，Python 策略断线期间下单会收到 `TD_DISCONNECTED` 拒单。
+- `td_console_t` 把状态打一条 WARN。
+
+`td_session_state()`（C++）返回 Ts 当前记录的状态。单测：[`td_session_test.cpp`](../tests/trade/td_session_test.cpp) — `./ut "[td_session]"`；策略侧 `./ut "[order_handler][td_session]"`。
+
+---
+
 ## Python API（`mkt.Ts`）
 
 | 方法 | C++ | 说明 |
@@ -251,7 +326,7 @@ Ts **没有**按策略名的 receptor 名表——唯一路由机制是 `send(ms
 
 ## 线程与并发
 
-`trade_server_t` 当前是 **Actor / 单写者**：所有 public 入口只把「命令」投递到 `mailbox_` 后立即返回；唯一工作线程 `run()` 串行取出并执行，状态只在单线程内修改。因此无业务锁、无锁内回调、无 ABBA。
+`trade_server_t` 当前是 **Actor / 单写者**：所有 public 入口只把「命令」投递到 `actor_t` 后立即返回；唯一工作线程串行执行命令和到期的定时任务（到期定时任务先于排队命令），状态只在单线程内修改。因此无业务锁、无锁内回调、无 ABBA。
 
 | 方向 | 调用方 | 说明 |
 |------|--------|------|
@@ -264,7 +339,7 @@ Ts **没有**按策略名的 receptor 名表——唯一路由机制是 `send(ms
 
 ### 同步等待（测试 / 关停）
 
-- `wait_idle()` 阻塞至 Actor 静默：`mailbox_` 为空且无命令正在执行（`active_jobs_ == 0`）。
+- `wait_idle()` 阻塞至 Actor 静默：命令队列为空且无命令正在执行。
 - 它覆盖工作线程执行期间**内嵌投递**的后续命令（例如批量发单中嵌套的 `PLC_ORD`），不是简单的 mailbox 尾部 barrier。
 - 不等核对定时器：有待核对订单时，每 3 秒的查单任务在 `wait_idle()` 返回之后仍会投递。断言待核对相关的副作用时，测试要自己等到条件成立（见 `[reconcile]` 用例）。
 - 不得在工作线程调用；误用会抛 `std::logic_error`。
@@ -301,7 +376,7 @@ md.run()
 
 ## 常见拒单原因（风控）
 
-规则链任一规则失败即拒单，策略收到统一 `status=REJECT` / `done=true` / `reason!=NO_ERROR`，不转发柜台。规则顺序与常见原因：
+规则链任一规则失败即拒单，策略收到统一 `status=REJECT` / `done=true` / `reason!=NO_ERROR`，不转发柜台。规则链通过后再查柜台连接和账户关卡。规则顺序与常见原因：
 
 | 规则 | reason | 检查 |
 |------|--------|------|
@@ -309,7 +384,10 @@ md.run()
 | `direction_rule_t` | `POSITION_MISMATCH` | 显式平今、平昨校验对应可平量；`CLOSE` 昨仓、今仓都平不完整笔时拆成两段，合起来也不够才拒。开仓单按 `close_order` 先平反向持仓，见 [§开平方向与反手拆单](#开平方向与反手拆单) |
 | `max_size_rule_t` | `EXCEED_MAX_POS` | 开仓检查单侧手数（拆单只算开仓段），净仓上限按整笔、各侧分别先成交的情形检查。 |
 | `margin_rule_t` | `EXCEED_MARGIN` | `total_margin`（总预算）、`margin` map；拆单只算开仓段 |
-| `self_trade_rule_t` | `EXCEED_MAX_POS` | 自成交检查 |
+| `self_trade_rule_t` | `SELF_TRADE` | 自成交检查 |
+| 规则链之后 | `POSITION_NOT_READY` | 初始持仓快照未就绪，拒开仓 |
+| 规则链之后 | `TD_DISCONNECTED` | 柜台未登录，见 [§柜台连接状态](#柜台连接状态) |
+| 规则链之后 | `TRADING_HALTED` / `EXCEED_ORDER_LIMIT` / `EXCEED_CANCEL_LIMIT` | 账户级关卡，见 [§账户级关卡](#账户级关卡) |
 
 每次拒单打一行 `[trade_server] order rejected reason=…`，带规则链定的方向和拆单段（`legs=`，`none` 表示没拆单），以及判断用到的账本数字（`margin_estimate`、`margin_budget`、`total_margin_cost`、`margin_rate`、持仓、`max_size` 等）；`EXCEED_MARGIN` 估不出保证金时另带 `hint=` 说明原因。
 
@@ -368,6 +446,8 @@ grep '\[capital_check\]' trade.log # Ts 账本：盘中定时查资金，与柜�
 |----|------|
 | **`SUB_STR` / `ACK_STR`** | [`msg_t.h`](../src/core/protobuf/msg_t.h) 已预留 `0x300x`，Ts **未**实现字符串通道 |
 | **FIX `broker_t`** | 并行 WIP 路径，默认构建未编入 `ploutus_core` |
+| **Python 绑定** | `halt_trading` / `resume_trading` / `account_status` / `td_session_state` / `unresolved_orders` / `force_complete_order` 只有 C++；`TD_SESSION` 不转给 Python 策略 |
+| **其他柜台的连接状态** | 只有 CTP 实现 `td_session_source_i`；FTDC 模板已能推状态，其他柜台的对外类还没接 |
 
 ---
 

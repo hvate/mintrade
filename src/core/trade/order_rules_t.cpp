@@ -7,10 +7,169 @@
 
 #include "order_rules_t.h"
 
+#include <array>
+#include <cmath>
+#include <cstdlib>
+#include <algorithm>
+
 namespace ploutus
 {
     namespace trade
     {
+    namespace
+    {
+        // 反向持仓的可平手数（不带符号）：持仓扣掉在途平仓；不允许平今时今仓为 0
+        struct closable_t
+        {
+            int64_t today = 0;
+            int64_t yesterday = 0;
+
+            int64_t of(const place_order_t::direction_t bucket) const
+            {
+                return bucket == place_order_t::CLOSE_TODAY ? today : yesterday;
+            }
+        };
+
+        closable_t closable_lots(const ledger_view_t& view, const bool buying)
+        {
+            const position_snapshot_t& pos = view.pos;
+            closable_t closable;
+            if (buying)
+            {
+                closable.today = view.allow_close_today ? -(pos.shorten + pos.covering) : 0;
+                closable.yesterday = -(pos.shorten_yesterday + pos.covering_yesterday);
+            }
+            else
+            {
+                closable.today = view.allow_close_today ? pos.bought + pos.selling : 0;
+                closable.yesterday = pos.bought_yesterday + pos.selling_yesterday;
+            }
+            closable.today = std::max<int64_t>(closable.today, 0);
+            closable.yesterday = std::max<int64_t>(closable.yesterday, 0);
+            return closable;
+        }
+
+        // 开仓单先平哪些方向（按顺序，最多两个）；空表示整笔开仓
+        struct close_order_t
+        {
+            std::array<place_order_t::direction_t, 2> buckets{};
+            std::size_t size = 0;
+
+            void add(const place_order_t::direction_t bucket) { buckets[size++] = bucket; }
+            const place_order_t::direction_t* begin() const { return buckets.data(); }
+            const place_order_t::direction_t* end() const { return buckets.data() + size; }
+        };
+
+        close_order_t close_order(const close_policy_t policy, const bool margin_short, const bool already_open)
+        {
+            constexpr auto yesterday = place_order_t::CLOSE_YESTERDAY;
+            constexpr auto today = place_order_t::CLOSE_TODAY;
+            close_order_t order;
+            switch (policy)
+            {
+                case close_policy_t::margin_short_yesterday_first:
+                case close_policy_t::close_yesterday_first:
+                    if (margin_short)
+                    {
+                        order.add(yesterday);
+                        order.add(today);
+                    }
+                    else if (policy == close_policy_t::close_yesterday_first && !already_open)
+                    {
+                        order.add(yesterday);
+                    }
+                    break;
+
+                case close_policy_t::margin_short_today_first:
+                case close_policy_t::close_today_first:
+                    if (margin_short)
+                    {
+                        order.add(today);
+                        order.add(yesterday);
+                    }
+                    else if (policy == close_policy_t::close_today_first)
+                    {
+                        order.add(today);
+                    }
+                    break;
+
+                case close_policy_t::as_requested:
+                    break;
+            }
+            return order;
+        }
+
+        // 显式平仓：昨仓或今仓能平完整笔就整笔平；CLOSE 两边各自不够但合起来够时拆成先平昨、再平今
+        decision_t decide_close(const place_order_t::direction_t origin, const int64_t lots, const int64_t sign,
+                                const closable_t& closable, decision_state_t& state)
+        {
+            const bool any_close = origin == place_order_t::CLOSE;
+            if (lots <= closable.yesterday && (any_close || origin == place_order_t::CLOSE_YESTERDAY))
+            {
+                state.direction = place_order_t::CLOSE_YESTERDAY;
+                return decision_t{};
+            }
+
+            if (lots <= closable.today && (any_close || origin == place_order_t::CLOSE_TODAY))
+            {
+                state.direction = place_order_t::CLOSE_TODAY;
+                return decision_t{};
+            }
+
+            if (any_close && lots <= closable.yesterday + closable.today)
+            {
+                state.direction = place_order_t::CLOSE;
+                state.legs.push_back({ place_order_t::CLOSE_YESTERDAY, closable.yesterday * sign });
+                state.legs.push_back({ place_order_t::CLOSE_TODAY, (lots - closable.yesterday) * sign });
+                return decision_t{};
+            }
+            return { false, order_result_t::POSITION_MISMATCH, origin };
+        }
+
+        /**
+         * 开仓单遇反向持仓：按顺序有一个方向平得完整笔就整笔平（不拆）；
+         * 都平不完时按顺序平完各方向、剩下的开仓（反手拆单），刚好平完时没有开仓段、方向记为 CLOSE。
+         * 一手都平不了时保持整笔开仓。
+         */
+        void decide_reversal(const close_order_t& order, const int64_t lots, const int64_t sign, const closable_t& closable,
+                             decision_state_t& state)
+        {
+            for (const auto bucket : order)
+            {
+                if (lots <= closable.of(bucket))
+                {
+                    state.direction = bucket;
+                    return;
+                }
+            }
+
+            int64_t remaining = lots;
+            for (const auto bucket : order)
+            {
+                const int64_t closing = std::min(closable.of(bucket), remaining);
+                if (closing > 0)
+                {
+                    state.legs.push_back({ bucket, closing * sign });
+                    remaining -= closing;
+                }
+            }
+
+            if (state.legs.empty())
+            {
+                return;
+            }
+
+            if (remaining > 0)
+            {
+                state.legs.push_back({ place_order_t::OPEN, remaining * sign });
+            }
+            else
+            {
+                state.direction = place_order_t::CLOSE;
+            }
+        }
+    } // namespace
+
     order_rule_i::~order_rule_i() = default;
 
 
@@ -71,10 +230,9 @@ namespace ploutus
 
     decision_t direction_rule_t::check(const order_context_t& context, decision_state_t& state) const
     {
-        const ledger_view_t& view      = context.ledger;
-        const position_snapshot_t& pos = view.pos;
-        const int64_t volume           = context.order.volume();
-        const auto origin              = context.order.direction();
+        const ledger_view_t& view = context.ledger;
+        const int64_t volume      = context.order.volume();
+        const auto origin         = context.order.direction();
 
         state.direction = place_order_t::OPEN;
         state.legs.clear();
@@ -83,47 +241,12 @@ namespace ploutus
             return { false, order_result_t::POSITION_MISMATCH, origin };
         }
 
-        // 可平手数（不带符号）：持仓扣掉在途平仓；不允许平今时今仓为 0
         const int64_t lots = std::llabs(volume);
         const int64_t sign = volume > 0 ? 1 : -1;
-        int64_t today = 0;
-        int64_t yesterday = 0;
-        if (volume > 0)
-        {
-            today = view.allow_close_today ? -(pos.shorten + pos.covering) : 0;
-            yesterday = -(pos.shorten_yesterday + pos.covering_yesterday);
-        }
-        else
-        {
-            today = view.allow_close_today ? pos.bought + pos.selling : 0;
-            yesterday = pos.bought_yesterday + pos.selling_yesterday;
-        }
-        today = std::max<int64_t>(today, 0);
-        yesterday = std::max<int64_t>(yesterday, 0);
-
+        const closable_t closable = closable_lots(view, volume > 0);
         if (origin != place_order_t::OPEN)
         {
-            if (lots <= yesterday && (origin == place_order_t::CLOSE || origin == place_order_t::CLOSE_YESTERDAY))
-            {
-                state.direction = place_order_t::CLOSE_YESTERDAY;
-                return decision_t{};
-            }
-
-            if (lots <= today && (origin == place_order_t::CLOSE || origin == place_order_t::CLOSE_TODAY))
-            {
-                state.direction = place_order_t::CLOSE_TODAY;
-                return decision_t{};
-            }
-
-            // CLOSE 昨仓、今仓各自不够但合起来够：先平昨仓，剩下的平今
-            if (origin == place_order_t::CLOSE && lots <= yesterday + today)
-            {
-                state.direction = place_order_t::CLOSE;
-                state.legs.push_back({ place_order_t::CLOSE_YESTERDAY, yesterday * sign });
-                state.legs.push_back({ place_order_t::CLOSE_TODAY, (lots - yesterday) * sign });
-                return decision_t{};
-            }
-            return { false, order_result_t::POSITION_MISMATCH, origin };
+            return decide_close(origin, lots, sign, closable, state);
         }
 
         if (view.close_policy == close_policy_t::as_requested)
@@ -131,85 +254,9 @@ namespace ploutus
             return decision_t{};
         }
 
-        // 按开平策略决定先平哪个桶；空表示整笔开仓
         const double margin = estimate_margin(view, context.order);
         const bool margin_short = !std::isfinite(margin) || margin > view.margin_budget;
-        const std::vector<place_order_t::direction_t> yesterday_first = { place_order_t::CLOSE_YESTERDAY, place_order_t::CLOSE_TODAY };
-        const std::vector<place_order_t::direction_t> today_first = { place_order_t::CLOSE_TODAY, place_order_t::CLOSE_YESTERDAY };
-        std::vector<place_order_t::direction_t> buckets;
-        switch (view.close_policy)
-        {
-            case close_policy_t::margin_short_yesterday_first:
-                if (margin_short)
-                {
-                    buckets = yesterday_first;
-                }
-                break;
-
-            case close_policy_t::margin_short_today_first:
-                if (margin_short)
-                {
-                    buckets = today_first;
-                }
-                break;
-
-            case close_policy_t::close_yesterday_first:
-                if (margin_short)
-                {
-                    buckets = yesterday_first;
-                }
-                else if (!pos.already_open)
-                {
-                    buckets = { place_order_t::CLOSE_YESTERDAY };
-                }
-                break;
-
-            case close_policy_t::close_today_first:
-                buckets = margin_short ? today_first : std::vector<place_order_t::direction_t>{ place_order_t::CLOSE_TODAY };
-                break;
-
-            case close_policy_t::as_requested:
-                break;
-        }
-
-        const auto available = [&](const place_order_t::direction_t bucket)
-        {
-            return bucket == place_order_t::CLOSE_TODAY ? today : yesterday;
-        };
-
-        // 有一个桶平得完整笔就整笔平
-        for (const auto bucket : buckets)
-        {
-            if (lots <= available(bucket))
-            {
-                state.direction = bucket;
-                return decision_t{};
-            }
-        }
-
-        // 反手拆单：按顺序把各桶平完，剩下的开仓
-        int64_t remaining = lots;
-        for (const auto bucket : buckets)
-        {
-            const int64_t closing = std::min(available(bucket), remaining);
-            if (closing > 0)
-            {
-                state.legs.push_back({ bucket, closing * sign });
-                remaining -= closing;
-            }
-        }
-
-        if (!state.legs.empty())
-        {
-            if (remaining > 0)
-            {
-                state.legs.push_back({ place_order_t::OPEN, remaining * sign });
-            }
-            else
-            {
-                state.direction = place_order_t::CLOSE;
-            }
-        }
+        decide_reversal(close_order(view.close_policy, margin_short, view.pos.already_open), lots, sign, closable, state);
         return decision_t{};
     }
 

@@ -46,7 +46,7 @@ namespace ploutus
 
             order_result_t::reject_reason_t reason() const;
 
-            // 不拆单时为落定的开平方向；拆单时为策略原本指定的方向
+            // 不拆单时为落定的开平方向；拆单时只用于日志：有开仓段为 OPEN，只有平仓段为 CLOSE
             place_order_t::direction_t direction() const;
 
             // 拆单时的各段（先平后开），不拆时为空；被拒时为拒单前已算出的拆法（打日志用）
@@ -144,8 +144,8 @@ namespace ploutus
     };
 
     /* 由 direction_rule_t 写入，max_size_rule_t / margin_rule_t 读取；规则链按声明顺序执行。
-     * 一个持仓桶（昨仓或今仓）平不完整笔时，direction_rule_t 把订单拆成几段写进 legs（先平后开），
-     * direction 保持策略指定的方向；legs 为空时整笔按 direction 下。 */
+     * 昨仓、今仓都平不完整笔时，direction_rule_t 把订单拆成几段写进 legs（先平后开），
+     * 此时 direction 有开仓段为 OPEN、只有平仓段为 CLOSE；legs 为空时整笔按 direction 下。 */
     struct decision_state_t
     {
         place_order_t::direction_t direction = place_order_t::OPEN;

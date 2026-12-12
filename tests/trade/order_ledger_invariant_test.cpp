@@ -140,7 +140,7 @@ TEST_CASE("order ledger margin and in-flight bookkeeping stay consistent through
         std::mt19937 rng(seed);
         auto pick = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
 
-        order_ledger_t ledger(true);
+        order_ledger_t ledger(true, risk_config_t::from_conf());
         model_t model;
         uint64_t next_id = 1;
         check(ledger, model);

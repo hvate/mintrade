@@ -183,6 +183,14 @@ bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.p
 
 常见原因：[CONFIG.md](CONFIG.md) / [BACKTEST.md](BACKTEST.md) — `risk.conf` 缺 `default_max_size` / `max_net_size`（默认 **0** → `EXCEED_MAX_POS`）；`strategy_info.signals` 键与 `signals.conf` 不一致；tick 不在 `trading_hours` 内。
 
+实盘中突然全部拒单，先看拒单的 `reason`（[PROTOBUF.md](PROTOBUF.md) 有全表）：
+
+| reason | 查什么 |
+|--------|--------|
+| `TD_DISCONNECTED` | 柜台断线或在重连登录：`grep 'Td not logged in\|Td logged in\|front disconnected' trade.log`。重新登录后自动恢复 |
+| `TRADING_HALTED` | 人工 `halt_trading` 或当日亏损熔断：`grep 'trading halted' trade.log` 看 `reason=`；恢复见 [TRADE_SERVER.md § 账户级关卡](TRADE_SERVER.md#账户级关卡) |
+| `EXCEED_ORDER_LIMIT` / `EXCEED_CANCEL_LIMIT` | 该合约本交易日报单 / 撤单笔数到了 `risk.conf` 的上限：`grep 'rejected by account guard' trade.log` 看 `orders=` `cancels=`。计数按订单流水在重启后接着算，换交易日（新流水文件）才清零 |
+
 ### `Strategy` / conf 加载失败
 
 确认四 conf 已通过 `conf.add("signal"|"symbol"|"strategy"|"risk", ...)` 注册；路径用 `ploutus_env.config_path(...)`。
@@ -235,7 +243,7 @@ cmake --build . --target ut
 ctest --output-on-failure -R ploutus_ut
 ```
 
-默认 **248** 个用例（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（32）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（51，`trade_server_test.cpp` 共 59 例）、`./ut "[split]"`（7）、`./ut "[capital_check]"`（2）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（6）、`./ut "[strat_position]"`（3）。
+默认 **268** 个用例（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（32）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（51，`trade_server_test.cpp` 共 59 例）、`./ut "[split]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（5）、`./ut "[risk_config]"`（4）、`./ut "[actor]"`（4）、`./ut "[capital_check]"`（2）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（8）、`./ut "[strat_position]"`（3）。
 
 完整说明（`regression_fixture.h`、`config_fake::init_conf_zero_risk`、目录布局）：[tests/README.md](../tests/README.md)。
 

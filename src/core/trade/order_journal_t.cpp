@@ -194,6 +194,14 @@ bool order_journal_t::apply_line(const std::string& line, std::map<uint64_t, jou
         }
         return true;
     }
+
+    if (event == "cancel")
+    {
+        auto& order = orders[ts_id];
+        order.ts_id = ts_id;
+        ++order.cancel_requests;
+        return true;
+    }
     return false;
 }
 
@@ -234,6 +242,11 @@ void order_journal_t::record_report(const uint64_t ts_id, const order_result_t& 
     }
     // 只有终态落盘；中间回报是累计量，丢了也会被后续回报覆盖
     write_line(line, result.done());
+}
+
+void order_journal_t::record_cancel(const uint64_t ts_id)
+{
+    write_line("cancel ts_id=" + std::to_string(ts_id), false);
 }
 
 void order_journal_t::write_line(const std::string& line, const bool durable)

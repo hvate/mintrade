@@ -183,6 +183,14 @@ void td_console_t::recv(const msg_t& msg)
             log_instruments(*static_cast<const query_instrument_result*>(msg.buf));
             return;
 
+        case msg_t::TD_SESSION:
+        {
+            const auto& session = *static_cast<const ploutus::protobuf::td_session_t*>(msg.buf);
+            PLOUTUS_LOGW("{} Td session state={} code={} message={}", k_log_tag,
+                ploutus::protobuf::td_session_t::state_t_Name(session.state()), session.code(), session.message());
+            return;
+        }
+
         // 行情走 md_tap_t，控制台不订阅因子：这些到了这里也不用处理
         case msg_t::SUB_MKT:
         case msg_t::ACK_MKT:

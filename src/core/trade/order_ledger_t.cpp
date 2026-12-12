@@ -40,18 +40,6 @@ namespace ploutus
     {
     namespace
     {
-        // risk.conf 里按品种配的 map 参数，键换成合约
-        template <typename T>
-        std::map<std::string, T> by_contract(const char* key)
-        {
-            std::map<std::string, T> result;
-            for (const auto& [symbol, value] : risk_parser_t::get_map_param(key))
-            {
-                result[symbol_parser_t::get_contract(symbol)] = static_cast<T>(value);
-            }
-            return result;
-        }
-
         template <typename T>
         T find_or(const std::map<std::string, T>& values, const std::string& key, const T fallback)
         {
@@ -94,50 +82,37 @@ namespace ploutus
         }
     } // namespace
 
-        order_ledger_t::order_ledger_t(const bool allow_close_today)
+        order_ledger_t::order_ledger_t(const bool allow_close_today, const risk_config_t& config)
           : allow_close_today_(allow_close_today)
         {
-            reload_config();
-            reload_position();
+            reload_config(config);
+            reload_position(config);
         }
 
-        void order_ledger_t::reload_config()
+        void order_ledger_t::reload_config(const risk_config_t& config)
         {
             std::unique_lock<std::mutex> lock(mutex_);
             const risk_limits_t previous = risk_limits_;
-            risk_limits_.margin_budget = risk_parser_t::get_double_param("total_margin");
+            risk_limits_.margin_budget = config.total_margin;
             capital_from_conf_ = risk_limits_.margin_budget > 0;
-            risk_limits_.default_max_size = risk_parser_t::get_int_param("default_max_size");
-            risk_limits_.default_max_net_size = risk_parser_t::get_int_param("default_max_net_size");
-            risk_limits_.capital_check_seconds = std::max(0, risk_parser_t::get_int_param("capital_check_seconds"));
-            const double tolerance = risk_parser_t::get_double_param("capital_check_tolerance");
-            risk_limits_.capital_check_tolerance = tolerance > 0.0 ? tolerance : k_default_capital_check_tolerance;
+            risk_limits_.default_max_size = config.default_max_size;
+            risk_limits_.default_max_net_size = config.default_max_net_size;
+            risk_limits_.capital_check_seconds = std::max(0, config.capital_check_seconds);
+            risk_limits_.capital_check_tolerance = config.capital_check_tolerance > 0.0
+                ? config.capital_check_tolerance : k_default_capital_check_tolerance;
 
             // 整表替换：从 risk.conf 删掉的条目，重载后回到默认值
-            risk_limits_.margin_rate_by_contract = by_contract<double>("margin");
-            risk_limits_.max_position_by_contract = by_contract<int>("max_size");
-            risk_limits_.max_net_position_by_contract = by_contract<int>("max_net_size");
-            risk_limits_.close_policy_by_contract = by_contract<int>("close_order");
+            risk_limits_.margin_rate_by_contract = config.margin_rate;
+            risk_limits_.max_position_by_contract = config.max_size;
+            risk_limits_.max_net_position_by_contract = config.max_net_size;
+            risk_limits_.close_policy_by_contract = config.close_order;
 
             risk_limits_.max_price_by_contract.clear();
             risk_limits_.min_price_by_contract.clear();
-            const conf_t::json_t symbol_root(conf_t::get("symbol"));
-            for (const auto& member : symbol_root.getMemberNames())
+            for (const auto& [contract, limit] : config.price_limits)
             {
-                const auto& sym = symbol_root[member];
-                if (!sym.isMember("contract"))
-                {
-                    continue;
-                }
-
-                const auto contract = sym["contract"].asString();
-                const double max_price = sym["max_price"].asDouble();
-                const double min_price = sym["min_price"].asDouble();
-                if (max_price > 0.0 && min_price > 0.0 && max_price >= min_price)
-                {
-                    risk_limits_.max_price_by_contract[contract] = max_price;
-                    risk_limits_.min_price_by_contract[contract] = min_price;
-                }
+                risk_limits_.max_price_by_contract[contract] = limit.max_price;
+                risk_limits_.min_price_by_contract[contract] = limit.min_price;
             }
 
             for (auto& [contract, position] : positions_)
@@ -269,17 +244,17 @@ namespace ploutus
         }
 
 
-        void order_ledger_t::reload_position()
+        void order_ledger_t::reload_position(const risk_config_t& config)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto restore = [this](const char* key, int64_t position_t::*quantity, bool position_t::*margin_known)
+            const auto restore = [this](const char* key, const std::map<std::string, int64_t>& values,
+                                        int64_t position_t::*quantity, bool position_t::*margin_known)
             {
                 // 多头 ≥ 0、空头 ≤ 0；空头写成正数会和 CTP 永远对不上，该合约保证金未知，开仓全被拒
                 const bool is_short = quantity == &position_t::shorten || quantity == &position_t::shorten_yesterday;
-                for (const auto& [contract, value] : risk_parser_t::get_map_param(key))
+                for (const auto& [contract, restored] : values)
                 {
                     auto& position = positions_[contract];
-                    const auto restored = static_cast<int64_t>(value);
                     if (is_short ? restored > 0 : restored < 0)
                     {
                         PLOUTUS_LOGW("{} risk.conf {} {} = {}: {} positions must be {} 0 (e.g. {}); "
@@ -295,15 +270,12 @@ namespace ploutus
                     }
                 }
             };
-            restore("short_today", &position_t::shorten, &position_t::short_margin_known);
-            restore("long_today", &position_t::bought, &position_t::long_margin_known);
-            restore("long_yesterday", &position_t::bought_yesterday, &position_t::long_margin_known);
-            restore("short_yesterday", &position_t::shorten_yesterday, &position_t::short_margin_known);
+            restore("short_today", config.short_today, &position_t::shorten, &position_t::short_margin_known);
+            restore("long_today", config.long_today, &position_t::bought, &position_t::long_margin_known);
+            restore("long_yesterday", config.long_yesterday, &position_t::bought_yesterday, &position_t::long_margin_known);
+            restore("short_yesterday", config.short_yesterday, &position_t::shorten_yesterday, &position_t::short_margin_known);
 
-            positions_from_conf_ = !risk_parser_t::get_map_param("long_yesterday").empty()
-                || !risk_parser_t::get_map_param("short_yesterday").empty()
-                || !risk_parser_t::get_map_param("long_today").empty()
-                || !risk_parser_t::get_map_param("short_today").empty();
+            positions_from_conf_ = config.has_conf_positions();
             if (positions_from_conf_)
             {
                 PLOUTUS_LOGI("{} position quantities come from risk.conf; the CTP position snapshot will not override them", k_log_tag);

@@ -335,9 +335,11 @@ stateDiagram-v2
 | 2 | `direction_rule_t` | `POSITION_MISMATCH` |
 | 3 | `max_size_rule_t` | `EXCEED_MAX_POS` |
 | 4 | `margin_rule_t` | `EXCEED_MARGIN` |
-| 5 | `self_trade_rule_t` | `EXCEED_MAX_POS` |
+| 5 | `self_trade_rule_t` | `SELF_TRADE` |
 
 `decision_t` 同时携带方向决策和拆单段，经 `decision_state_t` 在规则间传递：`direction_rule_t` 先定方向（反手时拆成平仓段 + 开仓段），后面的持仓上限和保证金只按开仓段算，所以注册顺序不能换。拆单见 [TRADE_SERVER.md § 开平方向与反手拆单](TRADE_SERVER.md#开平方向与反手拆单)。
+
+规则链通过后 Ts 再查三项：柜台未登录拒 `TD_DISCONNECTED`（[§柜台连接状态](TRADE_SERVER.md#柜台连接状态)）；账户级关卡拒 `TRADING_HALTED` / `EXCEED_ORDER_LIMIT` / `EXCEED_CANCEL_LIMIT`（[§账户级关卡](TRADE_SERVER.md#账户级关卡)）；初始持仓快照未就绪时拒开仓 `POSITION_NOT_READY`。
 
 ### 7.3 成交后更新账本 `apply`
 
@@ -521,7 +523,7 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | `symbol_list.conf` | `symbol_parser_t` | Md、Ss、策略、风控 |
 | `strategy_info.conf` | `strategy_parser_t` | `regression_t` 系数、`pricer_type` |
 | `strategy.conf` | `strategy_parser_t` | 部分策略参数 |
-| `risk.conf` | `risk_parser_t` | `order_ledger_t` / `margin_rule_t` / `max_size_rule_t` |
+| `risk.conf` | `risk_config_t::parse` | `order_ledger_t` / `margin_rule_t` / `max_size_rule_t` / `account_guard_t` |
 
 | 链路阶段 | 核心源文件 |
 |----------|------------|

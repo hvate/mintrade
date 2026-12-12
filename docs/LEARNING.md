@@ -267,8 +267,10 @@
    ./ut "[reconcile]"             # 2：终态回报对不上账本时查单、人工结单
    ./ut "[trade][position]"       # 2：策略账按 ORD_STS 增量维护，不查 Ts
    ./ut "[trade][reconciliation]" # 2：平仓 / 反手记账
-   ./ut "[split]"                 # 7：反手拆单（平仓段 + 开仓段、父子单回报与撤单）
-   ./ut "[order_handler]"         # 6：策略侧下单 / 拒单回滚
+   ./ut "[split]"                 # 8：反手拆单（平仓段 + 开仓段、父子单回报与撤单）
+   ./ut "[account_guard]"         # 6：报单 / 撤单笔数、亏损熔断、停止交易
+   ./ut "[td_session]"            # 5：柜台断线拒单、重连核对挂单、策略暂停下单
+   ./ut "[order_handler]"         # 8：策略侧下单 / 拒单回滚 / 断线暂停
    ./ut "[strat_position]"        # 1：position_monitor_t 本地账
    ./ut "[regression][risk]"      # Trade Server 零 max_size 拒单（见 CONFIG risk.conf）
    ```

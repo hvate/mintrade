@@ -124,6 +124,11 @@ namespace ploutus
 
                     /** 重启认领已完成（或无需认领）：此前 place_limit_order 直接丢弃，避免先发单导致恢复的持仓采纳失败。 */
                     bool recovery_done() const { return recovery_done_; }
+                    /**
+                     * 柜台是否已登录（Ts 转来的 TD_SESSION，或 TD_DISCONNECTED 拒单）。未登录期间 place_limit_order 直接丢弃，
+                     * 理论持仓不动，登录后策略下一次计算重新发单。
+                     */
+                    bool td_connected() const { return td_connected_; }
                     /** 对所有 bid_orders_ 发 ABT_ORD。 */
                     void cancel_all_bids();
                     /** 对所有 ask_orders_ 发 ABT_ORD。 */
@@ -209,6 +214,8 @@ namespace ploutus
                     // --- ORD_STS 各阶段处理（由 recv 分派） ---
                     void on_ord_new(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
                     void on_ord_reject(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
+                    void on_td_session(const ploutus::protobuf::td_session_t& session);
+                    void set_td_connected(bool connected, const char* state);
                     void on_ord_accept(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
                     void on_ord_terminal(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
                     void on_ord_cancel_rejected(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
@@ -269,6 +276,8 @@ namespace ploutus
                     std::atomic<bool> orders_recovered_{false};  // recover_orders 已发起
                     std::atomic<bool> recovery_done_{true};      // 认领完成前为 false，期间不发新单
                     std::atomic<bool> recovery_wait_logged_{false};
+                    std::atomic<bool> td_connected_{true};          // 见 td_connected()
+                    std::atomic<bool> td_pause_logged_{false};      // 本次断线已打过丢单日志
             };
         }
     }

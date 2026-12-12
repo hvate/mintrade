@@ -78,6 +78,10 @@ message order_result_t
         EXCEED_PRICE_LIMIT = 4;
         POSITION_MISMATCH = 5;
         POSITION_NOT_READY = 6;   // 初始持仓快照未就绪，暂不接受开仓
+        EXCEED_ORDER_LIMIT = 7;   // 该合约本交易日 Ts 报单笔数已达 max_orders
+        EXCEED_CANCEL_LIMIT = 8;  // 该合约本交易日 Ts 撤单笔数已达 max_cancels（撤单本身不拦）
+        TRADING_HALTED = 9;       // 账户已停止交易（人工 halt_trading 或当日亏损熔断），只接受纯平仓
+        TD_DISCONNECTED = 10;     // 柜台未登录（断线或重连登录中），暂不接受新单
     }
     optional reject_reason_t reason = 7;
     required place_order_t.direction_t direction = 8;
@@ -94,6 +98,21 @@ message order_result_t
     optional int32    logical_id = 19;
     optional bool cancel_ready = 20 [default = true]; // 柜台已具备撤单所需标识
     optional string broker_session = 21; // 柜台下单会话，用于查询时匹配原订单
+}
+
+// 柜台连接状态（msg_t::TD_SESSION）：Td 在连上前置、登录成功 / 失败、断线时推送，Ts 转给下过单的策略
+message td_session_t
+{
+    enum state_t
+    {
+        DISCONNECTED = 0;   // 与柜台前置断开（CTP OnFrontDisconnected），API 自动重连
+        CONNECTED = 1;      // 前置已连上，认证 / 登录中
+        LOGGED_IN = 2;      // 登录成功，可以交易
+        LOGIN_FAILED = 3;   // 认证或登录被拒
+    }
+    required state_t state = 1;
+    optional int32 code = 2;       // 断开原因码 / 认证或登录错误码
+    optional string message = 3;   // 说明（英文短句，进日志）
 }
 
 message money_transfer_t 

@@ -95,6 +95,7 @@ namespace ploutus
                         case protobuf::msg_t::POS_STS:
                         case protobuf::msg_t::CUSCAP_STS:
                         case protobuf::msg_t::PLCORD_STS:
+                        case protobuf::msg_t::TD_SESSION:
                             server.recv(message);
                             break;
 

@@ -178,7 +178,13 @@
 
 - [x] **终态回报对不上账本**：打 ERROR 并带明细，订单进入待核对表，经 `order_recovery_i` 每三秒轮询向柜台查单，约每分钟重复报 ERROR；`unresolved_orders()` 查看待核对订单，`force_complete_order()` 人工结单（C++，Python 尚未绑定）。见 `docs/TRADE_SERVER.md`「终态回报对不上账本」与 `./ut "[reconcile]"`
 - [x] **反手拆单**：开仓单遇反向持仓、单一方向平不完整笔时，`direction_rule_t` 按 `close_order` 把单拆成平仓段 + 开仓段（显式 `CLOSE` 拆成平昨 + 平今）；`max_size` 和保证金只按开仓段算，`max_net_size` 按整笔。Ts 每段发一笔子单，回报汇总成一笔父单给策略，撤父单撤所有还挂着的子单，子单全被拒才整单报 `REJECT`。同时更正 `close_order` 文档：`2` 是先平昨、`3` 是先平今。见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md) §开平方向与反手拆单、`./ut "[split]"`。已知限制：`0` / `1` 保证金够时仍锁仓不拆；反手一次 2～3 笔报单，撤单也逐笔撤，报撤单次数增加；进程重启后按子单逐笔接管，不再汇总成父单
-- [ ] **Python 绑定 `unresolved_orders` / `force_complete_order`**：运维从 `mkt.Ts` 查看和人工结单（按约定暂不动 Python 端）
+- [x] **风控配置注入**：账本和规则链只认 `risk_config_t`（`risk.conf` 解析结果），不读全局配置；`new_trade_server_with_config(td, source)` 让一个进程里的多个 Ts 各用一份配置（如 `risk_config_t::from_file`）。`./ut "[risk_config]"`
+- [x] **Ts 拆分**：工作线程和定时任务抽成 `actor_t`（命名定时任务：持仓快照重查、资金对账、待核对查单），拆单父单抽成 `split_order_t`，`trade_server_t` 按职责拆成 snapshot / recovery / split / reconcile / guard / session 几个源文件；`direction_rule_t` 的开平决策拆成小函数。`./ut "[actor]"`、`./ut "[split]"`
+- [x] **账户级关卡**：`account_guard_t` 在规则链之后检查：按合约本交易日报单 / 撤单笔数上限（`max_orders` / `max_cancels`，撤单本身不拦，计数写进订单流水、重启后接着算）、当日亏损熔断（`max_daily_loss`，按资金回报的平仓盈亏 + 持仓盈亏 − 手续费）、人工 `halt_trading` / `resume_trading`（撤全部挂单，只放行纯平仓）。新拒单码 `EXCEED_ORDER_LIMIT` / `EXCEED_CANCEL_LIMIT` / `TRADING_HALTED`。见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md) §账户级关卡、`./ut "[account_guard]"`
+- [x] **柜台连接状态进消息模型**：新消息 `TD_SESSION`（`td_session_t`）和可选接口 `td_session_source_i`，CTP 在连上前置、登录成功 / 失败、断线时推送。Ts 未登录期间拒新单 `TD_DISCONNECTED`，重新登录后把在挂的单逐笔向柜台查一遍并再查资金，状态转给下过单的策略；`order_handler_t` 断线期间暂停下单。见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md) §柜台连接状态、`./ut "[td_session]"`
+- [ ] **Python 绑定 `unresolved_orders` / `force_complete_order` / `halt_trading` / `resume_trading` / `account_status` / `td_session_state`**：运维从 `mkt.Ts` 查看、人工结单、停止交易；Python 策略接收 `TD_SESSION`（`callback_trader_t` / `callback_pricer_t` 目前不转发）。按约定暂不动 Python 端
+- [ ] **其他柜台的连接状态**：FTDC 模板（`td_exchange_imp_t`）已在连上 / 登录时推 `TD_SESSION`，REM / USTP / XTP 的对外类还没实现 `td_session_source_i`，断线回调也没接
+- [ ] **`utils/risk_parser_t` 已无引用**：Ts 改用 `risk_config_t` 后不再使用，确认无外部依赖后删除
 
 - [x] **zmq 帧头长度**：帧头统一为 `frame_head_t`（`uint32_t`）一处定义，`channel_t::_construct_filvec` 预留和写入的长度都取它；空前缀不对空指针 `memcpy`；接收端丢弃短于 4 字节的帧并 WARN（避免 `size - 4` 下溢）。见 `tests/middleware/zmq/channel_send_test.cpp`
 - [x] **`td_rander_t` 拒单**：构造参数 `reject`（默认 0）：每单抽一次，先判拒单（NEW → REJECT，整单作撤、累计量自洽），再判撤单 / 成交；回报 `target_vo` 为委托量。Ts 能正常记账并释放占用。见 `./ut "[td_rander]"`
@@ -296,8 +302,10 @@ cd ploutus
 ./ut "[margin]"                  # 10：在途 / 持仓保证金
 ./ut "[trade][position]"         # 2：策略账按回报增量维护，不查 Ts；与 Ts 账本对得上
 ./ut "[trade][reconciliation]"   # 2：平仓 / 反手记账
-./ut "[split]"                   # 7：反手拆单（平仓段 + 开仓段、父子单回报与撤单）
-./ut "[order_handler]"           # 6：策略侧下单 / 拒单回滚 / 撤单
+./ut "[split]"                   # 8：反手拆单（平仓段 + 开仓段、父子单回报与撤单）
+./ut "[account_guard]"           # 6：报单 / 撤单笔数、亏损熔断、停止交易
+./ut "[td_session]"              # 5：柜台断线拒单、重连核对挂单、策略暂停下单
+./ut "[order_handler]"           # 8：策略侧下单 / 拒单回滚 / 撤单 / 断线暂停
 ./ut "[strat_position]"          # 3：position_monitor_t 本地账
 ./ut "[logger][core]"            # logger 单测
 ./ut "[fix][market_data]"        # FIX market_data 头

@@ -132,6 +132,8 @@ message query_customercapital_t
         optional double marketValue = 5;
         optional double currMargin = 6;     // 柜台当前占用保证金（CTP CurrMargin）
         optional double commission = 7;     // 柜台当日累计手续费（CTP Commission）
+        optional double close_profit = 8;   // 当日平仓盈亏（CTP CloseProfit，逐日盯市）
+        optional double position_profit = 9; // 持仓盈亏（CTP PositionProfit，相对昨结算价）
     }
     repeated info_t info = 1;
     optional bool succeed = 2;

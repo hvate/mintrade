@@ -3,6 +3,7 @@
  */
 
 #include "config_fake.h"
+#include "scripted_td.h"
 
 #include <protobuf/order_t.pb.h>
 #include <protobuf/query_t.pb.h>
@@ -23,120 +24,14 @@ using namespace ploutus::trade;
 using namespace ploutus::protobuf;
 
 using fake::config_t;
+using ts_test::collector_t;
+using ts_test::scripted_td_t;
 
 namespace
 {
-    class split_collector_t final : public receptor_i
-    {
-        public:
-            void recv(const msg_t& msg) override
-            {
-                if (msg.type == msg_t::ORD_STS)
-                {
-                    results.push_back(*static_cast<const order_result_t*>(msg.buf));
-                }
-            }
-
-            vector<order_result_t> results;
-    };
-
-    // 柜台：记下报单和撤单，回报由测试按需推送
-    class split_td_t final : public sender_i
-    {
-        public:
-            struct submission_t
-            {
-                place_order_t order;
-                weak_ptr<receptor_i> receptor;
-                uint64_t td_id = 0;
-            };
-
-            void send(msg_t& request, shared_ptr<receptor_i> receptor) override
-            {
-                if (request.type == msg_t::PLC_ORD)
-                {
-                    submissions.push_back({ *static_cast<const place_order_t*>(request.buf), receptor, 0 });
-                    submissions.back().td_id = 900 + submissions.size();
-                }
-                else if (request.type == msg_t::ABT_ORD)
-                {
-                    cancels.push_back(*static_cast<const cancel_order_t*>(request.buf));
-                }
-            }
-
-            // 按第 index 笔报单推一条回报：filled / canceled 为不带符号的累计手数
-            void report(const size_t index, const order_result_t::status_t status, const int64_t filled, const int64_t canceled,
-                        const double price = 0.0, const double avg_px = 0.0)
-            {
-                const auto& submitted = submissions.at(index);
-                const auto receptor = submitted.receptor.lock();
-                REQUIRE(receptor != nullptr);
-                const auto& order = submitted.order;
-                const int64_t sign = order.volume() > 0 ? 1 : -1;
-                order_result_t result;
-                result.set_local_id(submitted.td_id);
-                result.set_contract(order.contract());
-                result.set_exchange_id("E" + to_string(submitted.td_id));
-                result.set_status(status);
-                result.set_done(status == order_result_t::FILLED || status == order_result_t::CANCEL
-                    || status == order_result_t::REJECT);
-                result.set_direction(order.direction());
-                result.set_time_condition(order.time_condition());
-                result.set_target_px(order.price());
-                result.set_target_vo(order.volume());
-                result.set_filled_volume(filled * sign);
-                result.set_cancel_volume(canceled * sign);
-                result.set_remain_volume(order.volume() - (filled + canceled) * sign);
-                if (price > 0.0)
-                {
-                    result.set_price(price);
-                }
-
-                if (avg_px > 0.0)
-                {
-                    result.set_avg_filled_px(avg_px);
-                }
-                result.set_timestamp(++clock_);
-                receptor->recv(msg_t{ msg_t::ORD_STS, &result });
-            }
-
-            void cancel_rejected(const size_t index)
-            {
-                const auto& submitted = submissions.at(index);
-                const auto receptor = submitted.receptor.lock();
-                REQUIRE(receptor != nullptr);
-                order_result_t result;
-                result.set_local_id(submitted.td_id);
-                result.set_contract(submitted.order.contract());
-                result.set_exchange_id("E" + to_string(submitted.td_id));
-                result.set_status(order_result_t::CANCEL_REJECTED);
-                result.set_done(false);
-                result.set_direction(submitted.order.direction());
-                result.set_time_condition(submitted.order.time_condition());
-                result.set_target_px(submitted.order.price());
-                result.set_target_vo(submitted.order.volume());
-                result.set_filled_volume(0);
-                result.set_cancel_volume(0);
-                result.set_remain_volume(submitted.order.volume());
-                result.set_timestamp(++clock_);
-                receptor->recv(msg_t{ msg_t::ORD_STS, &result });
-            }
-
-            vector<submission_t> submissions;
-            vector<cancel_order_t> cancels;
-
-        private:
-            uint64_t clock_ = 1000;
-    };
-
     place_order_t make_split_order(const int64_t volume, const double price, const place_order_t::time_condition_t condition)
     {
-        place_order_t order;
-        order.set_contract("rb1705");
-        order.set_volume(volume);
-        order.set_price(price);
-        order.set_time_condition(condition);
-        return order;
+        return ts_test::make_order("rb1705", volume, price, condition);
     }
 
     // risk.conf 用 close_order=policy；保证金预算够大，规则链不会因保证金把订单改成平仓
@@ -187,13 +82,7 @@ namespace
         return view;
     }
 
-    struct leg_check_t
-    {
-        place_order_t::direction_t direction;
-        int64_t volume;
-    };
-
-    void require_legs(const vector<order_leg_t>& legs, const vector<leg_check_t>& expected)
+    void require_legs(const vector<order_leg_t>& legs, const vector<order_leg_t>& expected)
     {
         REQUIRE(legs.size() == expected.size());
         for (size_t i = 0; i < legs.size(); ++i)
@@ -357,9 +246,9 @@ TEST_CASE("position and margin limits only count the opening leg of a split orde
 TEST_CASE("trade server places a split order as child orders and reports one parent order", "[trade][trade_server][split]")
 {
     load_split_risk(3);
-    auto td = make_shared<split_td_t>();
+    auto td = make_shared<scripted_td_t>();
     auto ts = trade_server_t::new_trade_server(td);
-    auto strategy = make_shared<split_collector_t>();
+    auto strategy = make_shared<collector_t>();
     apply_long_position(ts, 2, 0);
 
     const auto parent = ts->submit_order(make_split_order(-5, 100.0, place_order_t::GFD), strategy);
@@ -446,10 +335,10 @@ TEST_CASE("trade server places a split order as child orders and reports one par
 TEST_CASE("cancelling a split order cancels every live child order", "[trade][trade_server][split]")
 {
     load_split_risk(3);
-    auto td = make_shared<split_td_t>();
+    auto td = make_shared<scripted_td_t>();
     auto ts = trade_server_t::new_trade_server(td);
-    auto strategy = make_shared<split_collector_t>();
-    auto stranger = make_shared<split_collector_t>();
+    auto strategy = make_shared<collector_t>();
+    auto stranger = make_shared<collector_t>();
     apply_long_position(ts, 2, 0);
 
     const auto parent = ts->submit_order(make_split_order(-5, 100.0, place_order_t::GFD), strategy);
@@ -506,9 +395,9 @@ TEST_CASE("cancelling a split order cancels every live child order", "[trade][tr
 TEST_CASE("a split order is rejected as a whole only when every child order is rejected", "[trade][trade_server][split]")
 {
     load_split_risk(3);
-    auto td = make_shared<split_td_t>();
+    auto td = make_shared<scripted_td_t>();
     auto ts = trade_server_t::new_trade_server(td);
-    auto strategy = make_shared<split_collector_t>();
+    auto strategy = make_shared<collector_t>();
     apply_long_position(ts, 2, 0);
 
     // 两笔都被柜台拒：只给策略一条 REJECT
@@ -559,7 +448,7 @@ TEST_CASE("a split order is rejected as a whole only when every child order is r
 TEST_CASE("order handler books a split reversal like one order", "[trade][trade_server][split]")
 {
     load_split_risk(3);
-    auto td = make_shared<split_td_t>();
+    auto td = make_shared<scripted_td_t>();
     auto ts = trade_server_t::new_trade_server(td);
     apply_long_position(ts, 2, 0);
     auto pm = make_shared<ploutus::pricer::strategy::position_monitor_t>("rb1705", "fixed", 0.0, 1.0, 19.0);
@@ -587,4 +476,67 @@ TEST_CASE("order handler books a split reversal like one order", "[trade][trade_
     CHECK(handler->get_position().current_position == -3);
     CHECK(handler->get_position().theo_position == 0);
     CHECK(ts->strategy_position("rb1705", handler).volume == -3);
+}
+
+TEST_CASE("split_order_t merges leg reports without a trade server", "[trade][split]")
+{
+    // 卖 5：平今 2（子单 11）+ 开空 3（子单 12）
+    split_order_t split(10, make_split_order(-5, 100.0, place_order_t::GFD), {});
+    split.add_leg(11, { place_order_t::CLOSE_TODAY, -2 });
+    split.add_leg(12, { place_order_t::OPEN, -3 });
+    CHECK(split.describe_legs() == "CLOSE_TODAY:-2:11,OPEN:-3:12");
+
+    const auto leg = [](const int64_t volume, const order_result_t::status_t status, const int64_t filled, const int64_t canceled,
+                        const int64_t delta, const double avg)
+    {
+        order_result_t result;
+        result.set_status(status);
+        result.set_done(status == order_result_t::FILLED || status == order_result_t::CANCEL || status == order_result_t::REJECT);
+        result.set_target_vo(volume);
+        result.set_filled_volume(filled);
+        result.set_cancel_volume(canceled);
+        result.set_remain_volume(volume - filled - canceled);
+        result.set_volume(delta);
+        result.set_avg_filled_px(avg);
+        return result;
+    };
+
+    auto report = split.on_leg_report(11, leg(-2, order_result_t::ACCEPT, 0, 0, 0, 0.0));
+    REQUIRE(report);
+    CHECK(report->local_id() == 10);
+    CHECK(report->status() == order_result_t::ACCEPT);
+    CHECK_FALSE(split.on_leg_report(12, leg(-3, order_result_t::ACCEPT, 0, 0, 0, 0.0)));   // 只报一次 ACCEPT
+    CHECK_FALSE(split.on_leg_report(99, leg(-3, order_result_t::ACCEPT, 0, 0, 0, 0.0)));   // 不是本单的子单
+
+    // 子单没给逐笔价：由均价变化反推，第二笔 1 手成交价 = (2×101 − 1×100) / 1 = 102
+    report = split.on_leg_report(11, leg(-2, order_result_t::PARTIAL, -1, 0, -1, 100.0));
+    REQUIRE(report);
+    CHECK(report->price() == Approx(100.0));
+    report = split.on_leg_report(11, leg(-2, order_result_t::FILLED, -2, 0, -1, 101.0));
+    REQUIRE(report);
+    CHECK(report->status() == order_result_t::PARTIAL);
+    CHECK(report->volume() == -1);
+    CHECK(report->price() == Approx(102.0));
+    CHECK(report->filled_volume() == -2);
+    CHECK_FALSE(split.done());
+
+    // 拒撤：累计量用已报的
+    order_result_t cancel_rejected;
+    cancel_rejected.set_status(order_result_t::CANCEL_REJECTED);
+    report = split.on_leg_report(12, cancel_rejected);
+    REQUIRE(report);
+    CHECK(report->status() == order_result_t::CANCEL_REJECTED);
+    CHECK(report->filled_volume() == -2);
+    CHECK(report->volume() == 0);
+
+    // 开仓段成交 1 手后撤掉其余 2 手：父单结束，报 CANCEL，均价按成交量加权
+    report = split.on_leg_report(12, leg(-3, order_result_t::CANCEL, -1, -2, -1, 99.0));
+    REQUIRE(report);
+    CHECK(split.done());
+    CHECK(report->status() == order_result_t::CANCEL);
+    CHECK(report->done());
+    CHECK(report->filled_volume() == -3);
+    CHECK(report->cancel_volume() == -2);
+    CHECK(report->cancel() == -2);
+    CHECK(report->avg_filled_px() == Approx((101.0 * 2 + 99.0) / 3));
 }

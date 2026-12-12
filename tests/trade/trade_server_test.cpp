@@ -1725,11 +1725,11 @@ TEST_CASE("unvalued configured positions and missing margin rates block new expo
     config_t::init_conf();
     config_t::_load_conf("symbol", R"({"rb": {"contract": "rb1705", "multiplier": 19}})");
     const auto order = make_order("rb1705", 1, 100.0);
-    order_ledger_t flat_ledger(true);
+    order_ledger_t flat_ledger(true, risk_config_t::from_conf());
     REQUIRE(std::isfinite(estimate_margin(flat_ledger.view("rb1705"), order)));
 
     config_t::_load_conf("risk", R"({"total_margin": 3000, "margin": {"rb": 0.14}, "long_yesterday": {"rb1705": 10}})");
-    order_ledger_t ledger(true);
+    order_ledger_t ledger(true, risk_config_t::from_conf());
     REQUIRE_FALSE(std::isfinite(estimate_margin(ledger.view("rb1705"), order)));
 
     query_position_t position;
@@ -1745,7 +1745,7 @@ TEST_CASE("unvalued configured positions and missing margin rates block new expo
     REQUIRE(estimate_margin(valued, order) == Approx(2266.0));
 
     config_t::_load_conf("risk", R"({"total_margin": 3000, "margin": {}})");
-    ledger.reload_config();
+    ledger.reload_config(risk_config_t::from_conf());
     REQUIRE_FALSE(std::isfinite(estimate_margin(ledger.view("rb1705"), order)));
 }
 
@@ -1816,7 +1816,7 @@ TEST_CASE("GFD strategy and trade ledger agree after late fill at a different pr
 TEST_CASE("order ledger reconciles strategy owned positions and ignores duplicate fills", "[trade][reconciliation]")
 {
     config_t::init_conf();
-    order_ledger_t ledger(true);
+    order_ledger_t ledger(true, risk_config_t::from_conf());
     auto first = make_shared<strategy_collector_t>();
     auto second = make_shared<strategy_collector_t>();
     const uint64_t first_owner = ledger.owner_id(first);
@@ -1872,7 +1872,7 @@ TEST_CASE("order ledger reconciles strategy owned positions and ignores duplicat
 TEST_CASE("order ledger closes and reverses strategy owned positions correctly", "[trade][reconciliation]")
 {
     config_t::init_conf();
-    order_ledger_t ledger(true);
+    order_ledger_t ledger(true, risk_config_t::from_conf());
     auto first = make_shared<strategy_collector_t>();
     auto second = make_shared<strategy_collector_t>();
     auto third = make_shared<strategy_collector_t>();
@@ -1940,7 +1940,7 @@ TEST_CASE("order ledger adds occupied margin to broker available capital", "[tra
     )";
     config_t::_load_conf("risk", risk);
 
-    order_ledger_t ledger(true);
+    order_ledger_t ledger(true, risk_config_t::from_conf());
     auto order = make_order("rb1705", 10, 100.0);
     order_result_t initial;
     initial.set_contract("rb1705");
@@ -1972,7 +1972,7 @@ TEST_CASE("margin reserves each open order and values positions independently of
 {
     config_t::init_conf();
     config_t::_load_conf("risk", R"({"total_margin": 3000, "margin": {"rb": 0.14}})");
-    order_ledger_t ledger(true);
+    order_ledger_t ledger(true, risk_config_t::from_conf());
     const auto check_margin = [&](double notional)
     {
         const auto view = ledger.view("rb1705");
@@ -2050,7 +2050,7 @@ TEST_CASE("a smaller opposite position still needs margin at its own price", "[t
 TEST_CASE("broker position margin is summed separately and refreshed as a snapshot", "[trade][margin]")
 {
     config_t::init_conf();
-    order_ledger_t ledger(true);
+    order_ledger_t ledger(true, risk_config_t::from_conf());
     query_position_t position;
     auto* yesterday_long = position.add_info();
     yesterday_long->set_contract("rb1705");
@@ -2836,7 +2836,7 @@ TEST_CASE("ledger logs effective limits and warns when a risk.conf entry is remo
         "default_max_size": 60, "default_max_net_size": 50,
         "max_size": {"rb": 30, "hc": 20}, "close_order": {"rb": 2}
     })");
-    order_ledger_t ledger(true);
+    order_ledger_t ledger(true, risk_config_t::from_conf());
     CHECK(ledger.view("hc1705").max_size == 20);
     CHECK(log_contains(path, "[order_ledger][limit] defaults default_max_size=60 default_max_net_size=50 default_close_order=0"));
     CHECK(log_contains(path,
@@ -2848,7 +2848,7 @@ TEST_CASE("ledger logs effective limits and warns when a risk.conf entry is remo
         "default_max_size": 60, "default_max_net_size": 50,
         "max_size": {"rb": 40}, "close_order": {"rb": 2}
     })");
-    ledger.reload_config();
+    ledger.reload_config(risk_config_t::from_conf());
     CHECK(ledger.view("rb1705").max_size == 40);
     CHECK(ledger.view("hc1705").max_size == 60);
     CHECK(log_contains(path, "[order_ledger][limit] changed contract=rb1705 field=max_size from=30 to=40"));

@@ -27,13 +27,15 @@ namespace
     constexpr std::chrono::seconds kSnapshotFailureRetry{5};
     // 挂单快照最多查询次数：不支持挂单查询的柜台不会无限重试
     constexpr int kOpenOrdersMaxAttempts = 3;
+
+    // actor 定时任务名
+    const char* const kSnapshotRetryTimer = "snapshot_retry";
+    const char* const kCapitalCheckTimer = "capital_check";
 } // namespace
 
 void trade_server_t::arm_snapshot_retry(const std::chrono::steady_clock::duration delay)
 {
-    // 只在工作线程调用；run() 在同一线程读取，无需额外同步
-    snapshot_retry_armed_ = true;
-    next_snapshot_retry_ = std::chrono::steady_clock::now() + delay;
+    actor_.schedule(kSnapshotRetryTimer, std::chrono::steady_clock::now() + delay, [this] { retry_snapshots(); });
 }
 
 void trade_server_t::retry_snapshots()
@@ -89,7 +91,11 @@ void trade_server_t::on_position_report(const query_position_t& position)
     ledger_->apply_position_snapshot(position);
     awaiting_position_snapshot_ = false;
     // 重试定时器与挂单快照共用：挂单快照还在等时保留
-    snapshot_retry_armed_ = awaiting_open_orders_snapshot_ && snapshot_retry_armed_;
+    if (!awaiting_open_orders_snapshot_)
+    {
+        actor_.cancel(kSnapshotRetryTimer);
+    }
+
     if (query_capital_after_position_)
     {
         query_capital_after_position_ = false;
@@ -112,6 +118,11 @@ void trade_server_t::on_capital_report(const query_customercapital_t& capital)
     }
 
     const bool failed = capital.has_succeed() && !capital.succeed();
+    if (!failed && guard_.on_capital(capital))
+    {
+        on_trading_halted();
+    }
+
     if (!capital_snapshot_applied_)
     {
         // 启动资金快照还没用上（查询失败或尚未查询）：这一份当快照用，定时查询的应答也一样
@@ -134,11 +145,13 @@ void trade_server_t::on_capital_report(const query_customercapital_t& capital)
 void trade_server_t::schedule_capital_check()
 {
     const int seconds = ledger_->capital_check_seconds();
-    capital_check_armed_ = capital_reported_ && seconds > 0;
-    if (capital_check_armed_)
+    if (!capital_reported_ || seconds <= 0)
     {
-        next_capital_check_ = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+        actor_.cancel(kCapitalCheckTimer);
+        return;
     }
+    actor_.schedule(kCapitalCheckTimer, std::chrono::steady_clock::now() + std::chrono::seconds(seconds),
+        [this] { run_capital_check(); });
 }
 
 void trade_server_t::run_capital_check()
@@ -189,7 +202,10 @@ void trade_server_t::on_open_orders_report(const query_placeorder_t& orders)
     }
 
     awaiting_open_orders_snapshot_ = false;
-    snapshot_retry_armed_ = awaiting_position_snapshot_ && snapshot_retry_armed_;
+    if (!awaiting_position_snapshot_)
+    {
+        actor_.cancel(kSnapshotRetryTimer);
+    }
     for (const auto& info : orders.info())
     {
         ledger_->apply_external_order(info.contract(), info.exchange_id(), info.target_px(),

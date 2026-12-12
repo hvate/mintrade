@@ -7,19 +7,22 @@
  * reload_position / log_position / reset_margin，签名不得改）。
  *
  * 并发模型（路线 A）：
- *   - 所有 public 入口只把「命令」投递到 mailbox，立即返回；
- *   - 唯一工作线程 run() 串行执行命令：改状态 + 调 td_adapter_->send / receptor->recv；
+ *   - 所有 public 入口只把「命令」投递到 actor_t，立即返回；
+ *   - 唯一工作线程串行执行命令和定时任务：改状态 + 调 td_adapter_->send / receptor->recv；
  *   - 无业务锁、无锁内回调、无跨线程状态竞争；策略在回调里再 send 只是再投一条命令。
  */
 #ifndef __PLOUTUS_OMS_TRADE_SERVER_T__
 #define __PLOUTUS_OMS_TRADE_SERVER_T__
 
 
+#include "actor_t.h"
+#include "account_guard_t.h"
 #include "order_types_t.h"
 #include "order_rules_t.h"
 #include "order_ledger_t.h"
 #include "order_router_t.h"
 #include "order_journal_t.h"
+#include "split_order_t.h"
 #include "protobuf/msg_t.h"
 #include "protobuf/order_t.pb.h"
 #include "protobuf/query_t.pb.h"
@@ -45,6 +48,7 @@ namespace ploutus
 {
     namespace trade
     {
+        using ploutus::protobuf::td_session_t;
         using ploutus::protobuf::place_order_t;
         using ploutus::protobuf::query_order_t;
         using ploutus::protobuf::cancel_order_t;
@@ -78,14 +82,25 @@ namespace ploutus
             public:
                 using claim_callback_t = std::function<void(const recovered_owner_state_t&)>;
 
+                // 风控配置取自全局配置（risk.conf / symbol），单账户进程用这个
                 static std::shared_ptr<trade_server_t> new_trade_server(std::shared_ptr<i::sender_i> td, bool allow_close_today = true);
+                /**
+                 * 风控配置由 risk_config 提供：构造时取一次，reload_config() / reload_position() 时再取。
+                 * 一个进程跑多个账户时每个 Ts 给自己的来源，如 [path] { return risk_config_t::from_file(path); }。
+                 */
+                static std::shared_ptr<trade_server_t> new_trade_server_with_config(std::shared_ptr<i::sender_i> td,
+                    risk_config_source_t risk_config, bool allow_close_today = true);
                 ~trade_server_t();
 
                 trade_server_t(const trade_server_t&) = delete;
                 trade_server_t& operator = (const trade_server_t&) = delete;
 
                 void init_query();
+                // 从配置来源重新取风控配置并生效
                 void reload_config();
+                // 直接换成给定的风控配置
+                void reload_config(const risk_config_t& config);
+                // 从配置来源重新取启动持仓并灌入账本
                 void reload_position();
                 void reset_margin(long diff);
                 // 在 Ts 工作线程把该合约的账本持仓、在途与保证金打到日志（运维排查用）
@@ -152,6 +167,24 @@ namespace ploutus
                  */
                 bool force_complete_order(uint64_t ts_id, int64_t filled_lots, double avg_filled_px = NAN);
 
+                /**
+                 * 账户级关卡（account_guard_t，限额见 risk.conf）：
+                 * halt_trading 停止交易：撤掉 Ts 的所有挂单（含接管的旧单），之后只接受纯平仓，含开仓量的单拒 TRADING_HALTED；
+                 * 已在停止状态时再调一次只会再撤一遍挂单。当日亏损达到 max_daily_loss 时 Ts 自动停止，效果相同。
+                 * resume_trading 恢复。亏损熔断后要恢复，先调大 max_daily_loss 并 reload_config，否则下一次资金查询会再停。
+                 */
+                void halt_trading(const std::string& reason);
+                void resume_trading();
+                // 停止状态、当日盈亏和按合约的报单 / 撤单笔数
+                account_guard_t::status_t account_status();
+
+                /**
+                 * 柜台连接状态（Td 实现 td_session_source_i 时由它推送，否则一直视为已登录）。
+                 * 不是 LOGGED_IN 时新单拒 TD_DISCONNECTED；状态变化转发给下过单的策略（TD_SESSION）。
+                 * 断线后重新登录：在挂的单逐笔向柜台查一遍（断线期间的回报柜台不补推），并再查一次资金对账。
+                 */
+                td_session_t::state_t td_session_state();
+
             private:
                 class td_receptor_t;
 
@@ -186,53 +219,27 @@ namespace ploutus
                     claim_callback_t on_claimed;
                 };
 
-                /**
-                 * 反手拆单：一个持仓桶平不完整笔时，规则链把策略的一笔下单拆成几段（先平后开）。
-                 * 每段是一笔真实子单：自己的 Ts 单号、账本记录、订单流水和柜台委托。策略只看到父单号，
-                 * 子单回报在 Ts 里合成父单回报（累计量相加，本次增量取子单的），子单全部结束时父单结束；
-                 * 策略撤父单时撤掉所有还挂着的子单。
-                 */
-                struct split_leg_t
-                {
-                    uint64_t ts_id = 0;
-                    place_order_t::direction_t direction = place_order_t::OPEN;
-                    int64_t volume = 0;          // 带符号委托量
-                    int64_t filled = 0;          // 累计成交（带符号）
-                    int64_t canceled = 0;        // 累计撤单（带符号）
-                    double  avg_filled_px = 0.0;
-                    bool    done = false;
-                    bool    rejected = false;    // 柜台拒单
-                    order_result_t::reject_reason_t reason = order_result_t::NO_ERROR;
-                };
-
-                struct split_order_t
-                {
-                    place_order_t order;            // 策略的原始下单
-                    std::weak_ptr<receptor_i> owner;
-                    std::vector<split_leg_t> legs;
-                    int64_t reported_filled = 0;    // 已报给策略的累计成交
-                    int64_t reported_canceled = 0;  // 已报给策略的累计撤单
-                    bool    reported = false;       // 已给策略发过回报
-                };
-
-                trade_server_t(std::shared_ptr<i::sender_i> td, bool allow_close_today);
+                trade_server_t(std::shared_ptr<i::sender_i> td, risk_config_source_t risk_config, bool allow_close_today);
 
                 void stop();
-                void run();
                 bool post(std::function<void()> job);
-                /**
-                 * 在工作线程上执行 fn 并返回其结果：已在工作线程时直接执行，否则投递后阻塞等待。
-                 * 关停后投递失败抛 std::runtime_error。
-                 */
+                // 在工作线程上执行 fn 并返回其结果（见 actor_t::call）
                 template <typename F>
-                auto call_on_worker(F fn) -> decltype(fn());
+                auto call_on_worker(F fn) -> decltype(fn())
+                {
+                    return actor_.call(std::move(fn));
+                }
                 void post_order_report(uint64_t ts_id, const order_result_t& report);
                 void post_external_order_report(const order_result_t& report);
+                // 有发送结果不明或待核对的订单时，按 when 布置下一次查单；已布置的不提前（force 时改到 when）
+                void arm_reconciliation(std::chrono::steady_clock::time_point when, bool force = false);
+                void run_reconciliation();
                 void reconcile_next_order();
                 void retry_snapshots();
                 void arm_snapshot_retry(std::chrono::steady_clock::duration delay);
 
                 // —— 以下只在工作线程执行（无锁）——
+                void apply_risk_config(const risk_config_t& config);
                 void request_initial_position_snapshot();
                 void request_capital_snapshot();
                 /** 按 risk.conf capital_check_seconds 布置下一次盘中资金查询；为 0 或启动资金查询还没应答时不布置。 */
@@ -255,6 +262,11 @@ namespace ploutus
                 unresolved_order_t describe_unresolved(uint64_t ts_id) const;
                 void on_position_report(const query_position_t& position);
                 void on_capital_report(const query_customercapital_t& capital);
+                void on_session_report(const td_session_t& session);
+                void reconcile_after_login();
+                // 下过单 / 认领过的策略接收方，连接状态变化时通知
+                void remember_session_listener(const std::shared_ptr<receptor_i>& receptor);
+                void notify_session_listeners(const td_session_t& session);
                 void forward_query(query_order_t& query, std::shared_ptr<receptor_i> receptor);
                 void handle_cancel_request(cancel_order_t& cancel, std::shared_ptr<receptor_i> receptor, bool external);
                 void send_to_td(uint64_t ts_id, protobuf::msg_t& request, const order_state_t& context);
@@ -270,16 +282,24 @@ namespace ploutus
                     const std::shared_ptr<receptor_i>& receptor, const std::shared_ptr<receptor_i>& owner);
                 // 账本已接受的回报交给策略：子单回报先合成父单回报
                 void deliver_report(uint64_t ts_id, const order_result_t& result);
-                void on_split_leg_report(uint64_t leg_id, const order_result_t& result);
-                void cancel_split_order(split_order_t& split, const cancel_order_t& cancel);
+                void cancel_split_order(const split_order_t& split, const cancel_order_t& cancel);
+                // 撤单发往柜台前：计入撤单笔数并记流水
+                void note_cancel_sent(uint64_t ts_id, const std::string& contract);
+                // 停止交易后撤掉所有挂单
+                void on_trading_halted();
 
             private:
                 std::shared_ptr<i::sender_i> td_adapter_;
+                risk_config_source_t risk_config_source_;
 
                 rule_chain_t rules_;
                 bool allow_close_today_ = true;
                 std::shared_ptr<order_ledger_t> ledger_;
                 std::shared_ptr<order_router_t> router_;
+                account_guard_t guard_;
+                // 柜台连接状态（只在工作线程触碰）；Td 不推状态时一直是 LOGGED_IN
+                td_session_t::state_t td_state_ = td_session_t::LOGGED_IN;
+                std::map<const receptor_i*, std::weak_ptr<receptor_i>> session_listeners_;
 
                 std::map<uint64_t, order_state_t> orders_;
                 std::map<uint64_t, split_order_t> split_orders_;   // 父单号 → 拆单
@@ -301,17 +321,13 @@ namespace ploutus
                 bool capital_snapshot_applied_ = false;
                 bool query_capital_after_position_ = false;
                 bool awaiting_position_snapshot_ = false;
-                // 初始持仓快照未到（无应答或查询失败）时定时重发；未就绪期间拒绝开仓
-                bool snapshot_retry_armed_ = false;
+                // 初始持仓快照未到（无应答或查询失败）时定时重发（actor 定时任务 snapshot_retry）；未就绪期间拒绝开仓
                 // 启动挂单快照（外部挂单，供自成交检查）；在资金查询之后发出，避开柜台查询流控
                 bool awaiting_open_orders_snapshot_ = false;
                 bool query_open_orders_after_capital_ = false;
                 int  open_orders_attempts_ = 0;
-                std::chrono::steady_clock::time_point next_snapshot_retry_{};
-                // 盘中定时查资金对账：启动资金查询有了应答之后开始
+                // 盘中定时查资金对账（actor 定时任务 capital_check）：启动资金查询有了应答之后开始
                 bool capital_reported_ = false;
-                bool capital_check_armed_ = false;
-                std::chrono::steady_clock::time_point next_capital_check_{};
 
                 // 订单流水与重启恢复（只在工作线程触碰）
                 std::unique_ptr<order_journal_t> journal_;
@@ -323,15 +339,11 @@ namespace ploutus
                 std::vector<pending_claim_t> pending_claims_;
                 std::shared_ptr<receptor_i> adopted_cancel_receptor_;   // 接管旧单撤单（EXT_ABT）的应答方
 
-                // Actor 运行时
                 std::weak_ptr<trade_server_t> self_weak_;
                 std::shared_ptr<receptor_i> snapshot_receptor_;
-                std::deque<std::function<void()>> mailbox_;
-                mutable std::mutex mailbox_mutex_;
-                std::condition_variable mailbox_cv_;
-                bool stopping_ = false;
-                std::thread worker_;
-                std::size_t active_jobs_ = 0;   // 已取件但尚未执行完的命令数（含嵌套投递）
+
+                // 工作线程和定时任务；放在最后，析构时最先停下
+                actor_t actor_{ "[trade_server]" };
 
         };
 

@@ -52,6 +52,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         using _imp_t::run;
         using _imp_t::send;
         using _imp_t::set_external_order_receptor;
+        using _imp_t::set_session_receptor;
 
         void reconcile_order(uint64_t td_id, const std::string& session, const std::string& contract,
                              const std::shared_ptr<receptor_i>& receptor)
@@ -159,12 +160,15 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             {
                 PLOUTUS_LOGE("[ctp][auth] authenticate failed error_id={}", pRspInfo ? pRspInfo->ErrorID : -1);
                 complete_login_attempt(false);
+                publish_session(ploutus::protobuf::td_session_t::LOGIN_FAILED, pRspInfo ? pRspInfo->ErrorID : -1,
+                    "authenticate failed");
             }
         }
 
         virtual void OnFrontDisconnected(int nReason) override final
         {
             PLOUTUS_LOGW("[ctp] front disconnected broker={} user={} reason={}", login_.BrokerID, login_.UserID, nReason);
+            publish_session(ploutus::protobuf::td_session_t::DISCONNECTED, nReason, "front disconnected");
         }
 
         virtual void OnHeartBeatWarning(int nTimeLapse) override final
@@ -420,6 +424,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 data->set_marketvalue(pTradingAccount->CurrMargin); // market value为保证金总额
                 data->set_currmargin(pTradingAccount->CurrMargin);
                 data->set_commission(pTradingAccount->Commission);
+                data->set_close_profit(pTradingAccount->CloseProfit);
+                data->set_position_profit(pTradingAccount->PositionProfit);
             }
 
             if(bIsLast)
@@ -1211,6 +1217,11 @@ void td_exchange_t::reconcile_order(uint64_t td_id, const std::string& session, 
 void td_exchange_t::set_external_order_receptor(const std::shared_ptr<receptor_i>& receptor)
 {
     impl_->set_external_order_receptor(receptor);
+}
+
+void td_exchange_t::set_session_receptor(const std::shared_ptr<receptor_i>& receptor)
+{
+    impl_->set_session_receptor(receptor);
 }
 
 void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)

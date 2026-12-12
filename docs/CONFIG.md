@@ -85,7 +85,7 @@ C++ demo 默认同样是 `src/examples/python`，需 `export PLOUTUS_CONFIG_DIR=
 | `signal` | `signals.conf` | `signal_parser_t` | Signal Server（`signal_server_t`） |
 | `symbol` | `symbol_list.conf` | `symbol_parser_t` | Ss、regression、`order_ledger_t`（Ts 限价配置） |
 | `strategy` | `strategy_info.conf` / `strategy.conf` | `strategy_parser_t` | `regression_t::init()`、`prc.Strategy` |
-| `risk` | `risk.conf` | `risk_parser_t` | `order_ledger_t`（Ts 账本 / 风控配置） |
+| `risk` | `risk.conf` | `risk_config_t::parse` | Ts：`order_ledger_t`（账本 / 规则链）、`account_guard_t`（账户关卡） |
 | `vars` | `all_vars_list.conf` | 通用 `conf_t` | 仅 `test_conf.py` 演示 `conf.dump` |
 
 `conf.merge(name, path)` 可叠加同名校验块；`conf.dump(name, path)` 导出合并结果（见 [`test_conf.py`](../src/examples/python/test_conf.py)）。
@@ -573,7 +573,10 @@ Bar / TOP / losswin 系、`DAILY_PLAIN`、`INTRADAY_VOLUME` **无** bigsig。
 
 ## risk.conf
 
-JSON **对象**；[`order_ledger_t::reload_config`](../src/core/trade/order_ledger_t.cpp) 读取。解析器：[`risk_parser_t`](../src/core/utils/risk_parser_t.cpp)。
+JSON **对象**；由 [`risk_config_t::parse`](../src/core/trade/risk_config_t.cpp) 解析成 `risk_config_t`，按值交给 Ts 的账本、规则链和账户关卡，它们不读全局配置。
+
+- `trade_server_t::new_trade_server(td)`：用全局配置的 `risk`（本文件）和 `symbol`。
+- `trade_server_t::new_trade_server_with_config(td, source)`：用调用方给的来源。一个进程跑多个账户时每个 Ts 一份，如 `[path] { return risk_config_t::from_file(path); }`（`symbol` 仍用全局配置；文件读不了时打 ERROR、返回空配置）。
 
 ### 字段
 
@@ -588,6 +591,11 @@ JSON **对象**；[`order_ledger_t::reload_config`](../src/core/trade/order_ledg
 | `close_order` | 否 | map | **port → 平仓顺序类型**（见下表） |
 | `capital_check_seconds` | 否 | int | 盘中定时查资金、与柜台对账的间隔（秒）；缺省 **0** 不查。实盘建议 30–60，太短会撞柜台查询流控。见 [TRADE_SERVER.md § 盘中定时查资金对账](TRADE_SERVER.md#盘中定时查资金对账) |
 | `capital_check_tolerance` | 否 | number | 对账容差（相对值）；缺省 **0.05** |
+| `default_max_orders` | 否 | int | 每个合约本交易日 Ts 报单笔数上限（反手拆单每段算一笔）；缺省 **0** 不限。超了拒 `EXCEED_ORDER_LIMIT` |
+| `max_orders` | 否 | map | **port → 报单笔数上限**，覆盖 `default_max_orders` |
+| `default_max_cancels` | 否 | int | 每个合约本交易日 Ts 撤单笔数上限；缺省 **0** 不限。到了上限拒新单 `EXCEED_CANCEL_LIMIT`，撤单本身不拦 |
+| `max_cancels` | 否 | map | **port → 撤单笔数上限**，覆盖 `default_max_cancels` |
+| `max_daily_loss` | 否 | number | 当日亏损熔断额（元，正数）；缺省 **0** 不查。按资金回报算「平仓盈亏 + 持仓盈亏 − 手续费」，亏损达到它时停止交易（只接受纯平仓）。要同时配 `capital_check_seconds`，目前只有 CTP 报盈亏 |
 | `long_yesterday` / `long_today` | 否 | map | **contract → 多头持仓**（启动灌入，≥ 0） |
 | `short_yesterday` / `short_today` | 否 | map | **contract → 空头持仓**（≤ 0） |
 
@@ -606,6 +614,8 @@ JSON **对象**；[`order_ledger_t::reload_config`](../src/core/trade/order_ledg
 反向持仓平不完整笔时，Ts 把单拆成平仓段和开仓段（反手拆单），策略仍只看到一笔单；`max_size` 和保证金只按开仓段算。拆法、回报和撤单见 [TRADE_SERVER.md § 开平方向与反手拆单](TRADE_SERVER.md#开平方向与反手拆单)。
 
 > 缺 `default_max_*` 或未出现在 `max_size` map 中的 port → **max_size=0 → 拒单**（`EXCEED_MAX_POS`）。回测 PnL=0 常见原因之一。详见 [`risk.example.conf`](../config/risk.example.conf) 的 `_meta.note_*`。
+
+> 报单 / 撤单笔数和亏损熔断见 [TRADE_SERVER.md § 账户级关卡](TRADE_SERVER.md#账户级关卡)。笔数按订单流水在重启后接着算；上限按交易所报撤单监管阈值留余量配。
 
 > 运行中重载（`trade_server_t::reload_config`）时，`max_size` / `max_net_size` / `close_order` / `margin` 都按当前 `risk.conf` 整表重建：改了的值立即生效，**删掉的条目回到默认值**，结果与用同一份文件重启一致。加载和重载后都会打 `[order_ledger][limit]` 日志列出每个合约生效的限额，删条目导致值变化时打 WARN，见 [TRADE_SERVER.md](TRADE_SERVER.md#保证金与手续费日志)。
 

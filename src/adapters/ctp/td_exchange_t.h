@@ -11,6 +11,7 @@
 #include "ploutus/protobuf/msg_t.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/order_recovery_i.h"
+#include "ploutus/interface/td_session_source_i.h"
 #include "ploutus/interface/external_order_source_i.h"
 
 #include <memory>
@@ -19,7 +20,7 @@
 namespace ctp
 {
     class td_exchange_t final : public ploutus::i::sender_i, public ploutus::i::order_recovery_i,
-        public ploutus::i::external_order_source_i
+        public ploutus::i::external_order_source_i, public ploutus::i::td_session_source_i
     {
         public:
             td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password);
@@ -34,6 +35,8 @@ namespace ctp
                 const std::shared_ptr<ploutus::i::receptor_i>& receptor) override;
 
             void set_external_order_receptor(const std::shared_ptr<ploutus::i::receptor_i>& receptor) override;
+            // 连上前置、登录成功 / 失败、断线时推 TD_SESSION
+            void set_session_receptor(const std::shared_ptr<ploutus::i::receptor_i>& receptor) override;
 
         private:
             class exchange_imp_t;

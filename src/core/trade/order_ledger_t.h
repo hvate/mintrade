@@ -8,12 +8,11 @@
 #define __PLOUTUS_OMS_ORDER_LEDGER_T__
 
 #include "order_types_t.h"
+#include "risk_config_t.h"
 
-#include "conf/conf_t.h"
 #include "protobuf/msg_t.h"
 #include "protobuf/order_t.pb.h"
 #include "protobuf/query_t.pb.h"
-#include "ploutus/utils/risk_parser_t.h"
 #include "ploutus/interface/receptor_i.h"
 #include "ploutus/utils/symbol_parser_t.h"
 
@@ -33,10 +32,8 @@ namespace ploutus
 {
     namespace trade
     {
-    using ploutus::conf::conf_t;
     using ploutus::i::receptor_i;
     using ploutus::protobuf::msg_t;
-    using ploutus::utils::risk_parser_t;
     using ploutus::utils::symbol_parser_t;
     using ploutus::protobuf::place_order_t;
     using ploutus::protobuf::order_result_t;
@@ -67,11 +64,13 @@ namespace ploutus
     class order_ledger_t final
     {
         public:
-            explicit order_ledger_t(const bool allow_close_today);
+            order_ledger_t(bool allow_close_today, const risk_config_t& config);
 
-            void reload_config();
+            /* 换成新的风控配置：限额、保证金率、涨跌停整表替换，删掉的条目回到默认值。不动持仓。 */
+            void reload_config(const risk_config_t& config);
 
-            void reload_position();
+            /* 按配置里的启动持仓（long_yesterday 等）重灌持仓数量。 */
+            void reload_position(const risk_config_t& config);
 
             void reset_margin(const long diff);
 

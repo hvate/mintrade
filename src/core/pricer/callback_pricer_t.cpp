@@ -58,6 +58,13 @@ void callback_pricer_t::recv(const msg_t& msg)
         return;
     }
 
+    if (msg.type == msg_t::TD_SESSION)
+    {
+        // Python 侧还没有对应的处理：不转发，断线期间下单会收到 TD_DISCONNECTED 拒单
+        PLOUTUS_LOGD("[callback_pricer] TD_SESSION not forwarded to python");
+        return;
+    }
+
     std::string data;
     switch (msg.type)
     {

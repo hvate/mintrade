@@ -61,8 +61,9 @@ Proto：[`market_data_t.proto`](../src/core/protobuf/market_data_t.proto)、[`su
 | `COMIS_STS` | `query_commission_result` | 手续费 |
 | `POS_STS` | `query_position_t` | 持仓 |
 | `PLCORD_STS` | `query_placeorder_t` | 在途单 |
-| `CUSCAP_STS` | `query_customercapital_t` | 资金 |
+| `CUSCAP_STS` | `query_customercapital_t` | 资金；CTP 另填 `currMargin`、`commission`、`close_profit`（平仓盈亏）、`position_profit`（持仓盈亏），Ts 用后两项和手续费算当日盈亏 |
 | `MONEY_TRANS_ORD` | — | 证券资金划转（股票） |
+| `TD_SESSION` | `td_session_t` | 柜台连接状态：`DISCONNECTED` / `CONNECTED` / `LOGGED_IN` / `LOGIN_FAILED`，带 `code`（断开原因 / 错误码）。Td → Ts → 下过单的策略，见 [TRADE_SERVER.md § 柜台连接状态](TRADE_SERVER.md#柜台连接状态) |
 
 Proto：[`order_t.proto`](../src/core/protobuf/order_t.proto)、[`query_t.proto`](../src/core/protobuf/query_t.proto)。
 
@@ -123,6 +124,21 @@ test.place_order("ag2610", 16000, -6, False, True, False, 14103, 2)
 | `exchange_id` | 交易所 **`OrderSysID`**（`char[21]`，上期所常 12 位左补空格） | 按系统号撤单；比对须与柜台原串一致 |
 
 CTP 结构见 SDK `CThostFtdcInputOrderField` / `CThostFtdcOrderField`（`OrderRef`、`Direction`、`CombOffsetFlag`、`VolumeTotalOriginal`、`OrderSysID`）。空格是定长 `char[]` 填充，不是业务单号的一部分；`local_id` 已解析成整数，`exchange_id` 目前原样保留。
+
+`reason`（`order_result_t.reject_reason_t`，Ts 拒单时填）：
+
+| 值 | 名 | 来源 |
+|----|----|------|
+| 1 | `EXCEED_MARGIN` | 保证金规则 |
+| 2 | `EXCEED_MAX_POS` | 持仓上限规则 |
+| 3 | `SELF_TRADE` | 自成交规则 |
+| 4 | `EXCEED_PRICE_LIMIT` | 涨跌停规则 |
+| 5 | `POSITION_MISMATCH` | 开平方向规则：可平量不够 |
+| 6 | `POSITION_NOT_READY` | 初始持仓快照未就绪，拒开仓 |
+| 7 | `EXCEED_ORDER_LIMIT` | 账户关卡：该合约本交易日报单笔数到上限 |
+| 8 | `EXCEED_CANCEL_LIMIT` | 账户关卡：该合约本交易日撤单笔数到上限（撤单本身不拦） |
+| 9 | `TRADING_HALTED` | 账户关卡：已停止交易（人工或当日亏损熔断），只接受纯平仓 |
+| 10 | `TD_DISCONNECTED` | 柜台未登录（断线或重连登录中） |
 
 其它常用回报字段：`status`（`NEW` 本地已发 / `ACCEPT` 已有系统号 / `FILLED` `PARTIAL` `CANCEL` `REJECT`）、`done`（本单是否结束）、`target_px`/`target_vo`（原委托限价与带符号量）、`remain_volume`/`filled_volume`/`cancel_volume`。`status` 由适配器根据 CTP `OrderStatus` / `OrderSubmitStatus` / `OnRtnTrade` 映射；成功 `OnRspOrderInsert` 默认不推（仅拒单推 `REJECT`）。
 

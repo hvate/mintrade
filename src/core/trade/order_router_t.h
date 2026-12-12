@@ -7,11 +7,9 @@
 #ifndef __PLOUTUS_OMS_ORDER_ROUTER_T__
 #define __PLOUTUS_OMS_ORDER_ROUTER_T__
 
-#include "conf/conf_t.h"
 #include "protobuf/msg_t.h"
 #include "protobuf/order_t.pb.h"
 #include "protobuf/query_t.pb.h"
-#include "ploutus/utils/risk_parser_t.h"
 #include "ploutus/interface/receptor_i.h"
 #include "ploutus/utils/symbol_parser_t.h"
 
@@ -30,10 +28,8 @@ namespace ploutus
 {
     namespace trade
     {
-    using ploutus::conf::conf_t;
     using ploutus::i::receptor_i;
     using ploutus::protobuf::msg_t;
-    using ploutus::utils::risk_parser_t;
     using ploutus::utils::symbol_parser_t;
     using ploutus::protobuf::place_order_t;
     using ploutus::protobuf::order_result_t;

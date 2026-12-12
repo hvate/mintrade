@@ -91,7 +91,7 @@ void trade_server_t::post_external_order_report(const order_result_t& report)
 
 bool trade_server_t::open_journal(const std::string& path)
 {
-    if (worker_.get_id() == std::this_thread::get_id())
+    if (actor_.on_worker())
     {
         throw std::logic_error("trade_server_t::open_journal must not be called from the worker thread");
     }
@@ -110,6 +110,8 @@ bool trade_server_t::open_journal(const std::string& path)
         seed_order_ids(journal->max_ts_id() + 1);
         recovered_positions_.clear();
         recovery_candidates_.clear();
+        // 本交易日已发往柜台的报单 / 撤单笔数接着计，重启不清零
+        std::map<std::string, account_guard_t::counters_t> sent;
         for (const auto& entry : journal->orders())
         {
             const auto& order = entry.second;
@@ -117,6 +119,10 @@ bool trade_server_t::open_journal(const std::string& path)
             {
                 continue;
             }
+
+            auto& counters = sent[order.contract];
+            ++counters.orders;
+            counters.cancels += order.cancel_requests;
 
             if (order.filled != 0)
             {
@@ -129,9 +135,10 @@ bool trade_server_t::open_journal(const std::string& path)
                 recovery_candidates_.push_back(order);
             }
         }
+        guard_.restore(sent);
         recovery_pending_ = !recovery_candidates_.empty();
-        PLOUTUS_LOGI("{} journal opened path={} orders={} unfinished={} next_order_id={}", k_log_tag, path,
-            journal->orders().size(), recovery_candidates_.size(), journal->max_ts_id() + 1);
+        PLOUTUS_LOGI("{} journal opened path={} orders={} unfinished={} next_order_id={} contracts={}", k_log_tag, path,
+            journal->orders().size(), recovery_candidates_.size(), journal->max_ts_id() + 1, sent.size());
         journal_ = std::move(journal);
         done->set_value(true);
     });
@@ -148,6 +155,7 @@ void trade_server_t::claim_orders(const std::string& owner, const std::string& c
 
     post([this, owner, contract, receptor = std::move(receptor), on_claimed = std::move(on_claimed)]() mutable
     {
+        remember_session_listener(receptor);
         pending_claim_t claim{owner, contract, std::move(receptor), std::move(on_claimed)};
         if (!journal_)
         {
@@ -372,6 +380,7 @@ void trade_server_t::cancel_adopted_order(const uint64_t ts_id, order_state_t&)
     cancel_order_t cancel;
     cancel.set_local_id(0);
     cancel.set_exchange_id(adopted->second.exch_id);
+    note_cancel_sent(ts_id, adopted->second.contract);
     msg_t request = { msg_t::EXT_ABT, &cancel };
     try
     {

@@ -301,6 +301,25 @@ namespace ploutus
                         external_order_receptor_ = receptor;
                     }
 
+                    /**
+                     * 登记连接状态监听者（TD_SESSION）：只保存弱引用；已有状态时立即推一次当前状态。
+                     */
+                    void set_session_receptor(const std::shared_ptr<receptor_i>& receptor)
+                    {
+                        ploutus::protobuf::td_session_t current;
+                        {
+                            std::unique_lock<std::mutex> lock(session_mutex_);
+                            session_receptor_ = receptor;
+                            if (!session_.has_state() || !receptor)
+                            {
+                                return;
+                            }
+                            current = session_;
+                        }
+                        msg_t msg = { msg_t::TD_SESSION, &current };
+                        receptor->recv(msg);
+                    }
+
                     virtual void OnRspOrderAction(td_input_order_action_t* pInputAction, td_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
                     {
                         if (!pInputAction || !pRspInfo)
@@ -364,6 +383,7 @@ namespace ploutus
                     virtual void OnFrontConnected() override
                     {
                         PLOUTUS_LOGI("[ftdc_td] front connected broker={} user={}", login_.BrokerID, login_.UserID);
+                        publish_session(ploutus::protobuf::td_session_t::CONNECTED, 0, "front connected");
                         if (needs_authenticate())
                         {
                             do_authenticate();
@@ -376,22 +396,35 @@ namespace ploutus
 
                     virtual void OnRspUserLogin(td_loginrsp_field_t* pRspUserLogin, td_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override
                     {
-                        std::unique_lock<std::mutex> lock(mutex_);
                         const bool ok = (pRspInfo) && (pRspInfo->ErrorID == 0);
-                        if (ok && pRspUserLogin)
                         {
-                            login_rsp_ = *pRspUserLogin;
-                            PLOUTUS_LOGI("[ftdc_td] login succeeded");
+                            std::unique_lock<std::mutex> lock(mutex_);
+                            if (ok && pRspUserLogin)
+                            {
+                                login_rsp_ = *pRspUserLogin;
+                                PLOUTUS_LOGI("[ftdc_td] login succeeded");
+                            }
+                            else
+                            {
+                                PLOUTUS_LOGE("[ftdc_td] login failed error_id={} error_msg={}",
+                                    pRspInfo ? pRspInfo->ErrorID : -1, pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
+                            }
+
+                            cmd_success_.store(ok);
+                            login_finished_.store(true);
+                            cmd_cv_.notify_all();
+                        }
+
+                        // 解锁后再推：监听者可能在回调里调回本对象
+                        if (ok)
+                        {
+                            publish_session(ploutus::protobuf::td_session_t::LOGGED_IN, 0, "login succeeded");
                         }
                         else
                         {
-                            PLOUTUS_LOGE("[ftdc_td] login failed error_id={} error_msg={}",
-                                pRspInfo ? pRspInfo->ErrorID : -1, pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
+                            publish_session(ploutus::protobuf::td_session_t::LOGIN_FAILED, pRspInfo ? pRspInfo->ErrorID : -1,
+                                "login failed");
                         }
-
-                        cmd_success_.store(ok);
-                        login_finished_.store(true);
-                        cmd_cv_.notify_all();
                     }
                 
                     void OnRtnQueryResult(std::shared_ptr<query_result_impt_t>& data)
@@ -1282,6 +1315,28 @@ namespace ploutus
                         return request_id_++;
                     }
 
+                    // 记下连接状态并推给监听者（不持有其他锁时调用）
+                    void publish_session(const ploutus::protobuf::td_session_t::state_t state, const int code,
+                                         const std::string& message)
+                    {
+                        ploutus::protobuf::td_session_t session;
+                        std::shared_ptr<receptor_i> receptor;
+                        {
+                            std::unique_lock<std::mutex> lock(session_mutex_);
+                            session_.set_state(state);
+                            session_.set_code(code);
+                            session_.set_message(message);
+                            session = session_;
+                            receptor = session_receptor_.lock();
+                        }
+
+                        if (receptor)
+                        {
+                            msg_t msg = { msg_t::TD_SESSION, &session };
+                            receptor->recv(msg);
+                        }
+                    }
+
                     void complete_login_attempt(bool ok)
                     {
                         std::unique_lock<std::mutex> lock(mutex_);
@@ -1313,6 +1368,9 @@ namespace ploutus
                     std::map<std::string, std::weak_ptr<receptor_i>> ord2receptor_;  // OrderRef → 策略 receptor（weak）
                     std::map<std::string, std::weak_ptr<receptor_i>> ext2receptor_;  // ExchangeID → receptor（回报路由）
                     std::weak_ptr<receptor_i> external_order_receptor_;              // 外部委托监听者（Ts）
+                    std::mutex session_mutex_;                                         // 只护 session_ / session_receptor_
+                    ploutus::protobuf::td_session_t session_;                          // 最近一次连接状态
+                    std::weak_ptr<receptor_i> session_receptor_;                       // 连接状态监听者（Ts）
                     std::map<std::string, std::shared_ptr<receptor_i>> que2receptor_;    // 查询请求 id → receptor
                     std::mutex report_mutex_;  // 串行化交易回调与同步失败对订单快照的访问。
                     std::map<std::string, std::shared_ptr<order_result_t>> ord2result_;  // OrderRef → 在途回报快照

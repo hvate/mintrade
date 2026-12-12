@@ -524,3 +524,79 @@ TEST_CASE("order_handler_t cancels orders that were not confirmed when cancel_al
         REQUIRE(oh->open_buy_volume() == 0);
     }
 }
+
+TEST_CASE("order_handler_t drops new orders while the Td is not logged in", "[order_handler][td_session]")
+{
+    auto td = make_shared<fake_td_t>();
+    auto fake_md = make_shared<fake_md_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto poh = make_shared<order_handler_t>("c", "c log", 2, pm, td, fake_md);
+    order_handler_t& oh = *poh;
+
+    ploutus::types::market_data_t md;
+    msg_t md_msg{msg_t::ACK_MKT, &md};
+    oh.recv(md_msg);
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 30;
+
+    td_session_t session;
+    session.set_state(td_session_t::DISCONNECTED);
+    msg_t session_msg{msg_t::TD_SESSION, &session};
+    oh.recv(session_msg);
+    CHECK_FALSE(oh.td_connected());
+
+    // 理论持仓不动，柜台也收不到
+    oh.gfd_limit_order(12345, 10, 25);
+    CHECK(oh.get_position().theo_position == 0);
+    place_order_t sent;
+    CHECK_FALSE(td->dequeue(sent));
+
+    session.set_state(td_session_t::LOGGED_IN);
+    oh.recv(session_msg);
+    CHECK(oh.td_connected());
+    oh.gfd_limit_order(12346, 10, 25);
+    CHECK(oh.get_position().theo_position == 10);
+    REQUIRE(td->dequeue(sent));
+    CHECK(sent.volume() == 10);
+}
+
+TEST_CASE("order_handler_t pauses on a TD_DISCONNECTED reject before any TD_SESSION", "[order_handler][td_session]")
+{
+    auto td = make_shared<fake_td_t>();
+    auto fake_md = make_shared<fake_md_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto poh = make_shared<order_handler_t>("c", "c log", 2, pm, td, fake_md);
+    order_handler_t& oh = *poh;
+
+    ploutus::types::market_data_t md;
+    msg_t md_msg{msg_t::ACK_MKT, &md};
+    oh.recv(md_msg);
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 30;
+
+    oh.gfd_limit_order(12345, 100, 25);
+    REQUIRE(oh.get_position().theo_position == 100);
+
+    order_result_t reject;
+    reject.set_local_id(0);
+    reject.set_contract("c");
+    reject.set_status(order_result_t::REJECT);
+    reject.set_reason(order_result_t::TD_DISCONNECTED);
+    reject.set_done(true);
+    reject.set_target_px(25.0);
+    reject.set_target_vo(100);
+    reject.set_remain_volume(0);
+    reject.set_filled_volume(0);
+    reject.set_cancel_volume(0);
+    reject.set_time_condition(place_order_t::GFD);
+    msg_t reject_msg{msg_t::ORD_STS, &reject};
+    oh.recv(reject_msg);
+
+    CHECK(oh.get_position().theo_position == 0);
+    CHECK_FALSE(oh.td_connected());
+    place_order_t sent;
+    REQUIRE(td->dequeue(sent));   // 被拒的那一笔
+    oh.gfd_limit_order(12346, 100, 25);
+    CHECK_FALSE(td->dequeue(sent));
+    CHECK(oh.get_position().theo_position == 0);
+}

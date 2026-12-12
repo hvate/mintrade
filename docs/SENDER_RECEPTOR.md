@@ -270,6 +270,7 @@ Python 侧：`mkt.Md` / `mkt.Td` / `mkt.Ss` / `mkt.Ts` 包装上述 C++ 对象�
 | `0x1002` | `EXT_ABT` | 按 exchange_id 撤单 |
 | `0x1003` | `ORD_STS` | 委托/成交回报 |
 | `0x1004`–`0x1011` | `QUE_ORD` … `MONEY_TRANS_ORD` | 查询与证券资金划转（并非所有柜台支持） |
+| `0x1012` | `TD_SESSION` | 柜台连接状态（`td_session_t`）：Td → Ts → 下过单的策略；柜台实现 `td_session_source_i` 时才有（目前 CTP） |
 
 ### 信号 Ss（`0x200x`）
 

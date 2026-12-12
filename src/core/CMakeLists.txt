@@ -89,7 +89,9 @@ set(_ploutus_cpp_srcs
     signal/algorithm/ts_t.cpp
     signal/algorithm/bo_t.cpp
     signal/algorithm/bd_t.cpp
+    trade/actor_t.cpp
     trade/order_types_t.cpp
+    trade/risk_config_t.cpp
     trade/order_rules_t.cpp
     trade/order_ledger_t.cpp
     trade/order_journal_t.cpp
@@ -97,6 +99,12 @@ set(_ploutus_cpp_srcs
     trade/trade_server_t.cpp
     trade/trade_server_snapshot.cpp
     trade/trade_server_recovery.cpp
+    trade/trade_server_split.cpp
+    trade/trade_server_reconcile.cpp
+    trade/trade_server_guard.cpp
+    trade/trade_server_session.cpp
+    trade/account_guard_t.cpp
+    trade/split_order_t.cpp
     trade/self_trader_t.cpp
 )
 
