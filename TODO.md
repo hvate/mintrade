@@ -138,7 +138,7 @@
 - [x] **`bridge` 单测扩充**：smoke 之外有 [`bridge_regression_feed_test.cpp`](tests/bridge/bridge_regression_feed_test.cpp)（弱信号/`spit` 消费/链式 `signal.more`/仅行情/ORD_STS）、[`bridge_regressionv3_smoke_test.cpp`](tests/bridge/bridge_regressionv3_smoke_test.cpp)（外接 Ss+`td_sim` 委托）、[`bridge_t_aggregate_test.cpp`](tests/bridge/bridge_t_aggregate_test.cpp)（PnL/lastupdate 聚合）；`[bridge]` 标签共 **14** 例
 - [x] **Ts 结构**：`trade_server_t` 编排 `rule_chain_t`（准入规则链：价格限制 → 开平方向和可平量 → 持仓上限 → 保证金 → 自成交）+ `order_ledger_t`（唯一权威账本）+ `order_router_t`（回报路由）；行为与契约见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md)，单测 `./ut "[trade_server]"`
 - [x] **`src/core/trade/TODO.md` 合并**：模块内 TODO 并入根 `TODO.md`
-- [x] **凭证 `.gitignore`**：已列入 `config/ploutus.json`、`config/template.json`；模板 [`ctp_config.example.json`](config/ctp_config.example.json) 随仓库提供（真实配置文件仍被 git 跟踪，见「短期可做」）
+- [x] **凭证 `.gitignore`**：`config/ctp_config.json`、`config/ploutus.json`、`config/template.json` 均已忽略且不再跟踪；模板 [`ctp_config.example.json`](config/ctp_config.example.json) 随仓库提供
 - [x] **`docs/PRICER_TYPE.md`**：`pricer_type` 枚举专篇（各模式定价/`exec_mode` 适用范围）；与 [`SIGNAL_TO_ORDER.md`](docs/SIGNAL_TO_ORDER.md)、[`CONFIG.md`](docs/CONFIG.md) 交叉链接
 - [x] **`SIGNAL_TO_ORDER.md` `exec_mode` 节**：四种定价模式对比、`take_md_logic` 换向行为、与 [`PRICER_TYPE.md`](docs/PRICER_TYPE.md) 适用范围
 - [x] **删除联调工具 `delay_test_t` / `test_place_order_t`**：两个类及其依赖一并移除——`demo_place_order`、`tests/strategy/delay_test_smoke_test.cpp`、Python `prc.DelayTester`（C 接口 `new_delay_tester`）。Python `Tcon.test_place_order`（td_console 多线程报单）与此无关，保留
@@ -158,7 +158,7 @@
 > 本节仅列 **仍开放** 项。
 
 - [ ] **示例默认 conf 目录找不到 conf**：Python `ploutus_env.config_path()` 与 C++ `demo_common.hpp::config_dir()` 默认 `src/examples/python`，示例 conf 实际在 `config/`；不设 `PLOUTUS_CONFIG_DIR` 时直接跑脚本 / demo 找不到 conf（`run-cpp-demos.sh` 与 CI 已设，不受影响）。`demo_model_dumper` 默认读的 `src/examples/cpp/fixtures/model_dumper/strategy_info.conf` 也不在仓库里。待定：改默认值为 `config/`、补 fixture
-- [ ] **仓库内明文柜台凭证清理**：`config/ctp_config.json` 与 `config/ploutus.json` 都被 git 跟踪（[`.gitignore`](.gitignore) 只列了 `ploutus.json`、`template.json`，没有 `ctp_config.json`）；停止跟踪需 `git rm --cached` 并补 `.gitignore`，已提交的口令仍在 git 历史里，需在柜台侧更换。Python 示例 `test_ctp.py`、`query_contract.py`、`query_position_real.py`、`get_position_config.py`、`zmqsvr.py`、`amqsvr.py` 及 [`src/python/scripts/tool.py`](src/python/scripts/tool.py) 内嵌 USTP/CTP 凭证 — 改环境变量 / `PLOUTUS_*`（见 [`docs/CONFIG.md`](docs/CONFIG.md) §ctp_config.json）
+- [x] **仓库内明文柜台凭证清理**：`config/ctp_config.json`、`ploutus.json`、`template.json` 已 `git rm --cached` 并加入 `.gitignore`；示例脚本和 [`tool.py`](src/python/scripts/tool.py) 不再写账号，改为 [`ploutus.accounts`](src/python/scripts/accounts.py) 按名字从本地账号文件（权限必须 600，C++ demo 加载也检查）或 `PLOUTUS_ACCOUNT_<名字>_<字段>` 环境变量取；旧账号用 [`scripts/migrate_accounts.py`](scripts/migrate_accounts.py) 从历史提交搬进本地文件；`generate_live_configs.py` 密码不回显、打印遮掉、写 600（见 [`docs/CONFIG.md`](docs/CONFIG.md) §ctp_config.json）。**未做**：git 历史未改写，旧密码仍在历史和远端里，须到柜台改密码
 
 ---
 

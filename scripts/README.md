@@ -94,6 +94,15 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 
 示例内路径解析见 [`src/examples/python/ploutus_env.py`](../src/examples/python/ploutus_env.py)（`PLOUTUS_REPLAY_*`、`PLOUTUS_CONFIG_DIR`）。
 
+### 柜台账号
+
+| 脚本 | 作用 |
+|------|------|
+| [`generate_live_configs.py`](generate_live_configs.py) | 交互生成 `demo_ctp_live` 的 5 个配置；密码不回显、打印遮掉，`ctp_config.json` 写成 600 |
+| [`migrate_accounts.py`](migrate_accounts.py) | 一次性：把以前写在仓库里的账号从历史提交搬进本地 `config/ctp_config.json`（600），只打印账号名 |
+
+账号文件格式、命名和环境变量见 [CONFIG.md § ctp_config.json](../docs/CONFIG.md#ctp_configjson)。
+
 ---
 
 ## C++ demo

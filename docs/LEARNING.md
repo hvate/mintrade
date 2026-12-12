@@ -319,7 +319,7 @@
 | **没录播数据就跑 replay** | `replayed_futures/` 可能无样本；用 `generate_replay_sample.py` 生成 `20161111.new`，或设 `PLOUTUS_REPLAY_*`。 |
 | **SDK 缺失却以为编译失败** | CMake **跳过**该适配器；Python 里对应 `type` 可能为 `nullptr` + 日志，可 `-DPLOUTUS_BUILD_XXX=OFF` 或 `build-minimal.sh`。 |
 | **把 mintrade 和 ploutus 当成两个项目** | 同一代码库：仓库名 mintrade，产物名 ploutus。 |
-| **示例里硬编码账号当生产配置** | 部分示例脚本内嵌明文口令；实盘用环境变量。 |
+| **账号文件权限或位置不对** | 柜台账号只在本地 `config/ctp_config.json`（须 `chmod 600`，否则拒绝读取）或 `PLOUTUS_ACCOUNT_*` 环境变量；见 [CONFIG.md § ctp_config.json](CONFIG.md#ctp_configjson)。 |
 | **`risk.conf` 未配限额导致全拒单** | 缺 `default_max_size` / `max_net_size` 时默认 **0** → `EXCEED_MAX_POS`；回测 PnL=0 常见原因。见 [CONFIG.md](CONFIG.md) § risk.conf、[TROUBLESHOOTING.md](TROUBLESHOOTING.md)「回测 PnL=0」。 |
 | **改 C++ 不跑单测** | 策略 / bridge / Trade Server 已有标签过滤；改完至少 `./ut "[regression]"` 或 `"[trade_server]"`。见 [tests/README.md](../tests/README.md)。 |
 

@@ -202,10 +202,10 @@ SDK 缺失时 CMake **跳过整适配器**，对应 `type` 在 `switch` 中走 `
 ```python
 import ploutus_env
 ploutus_env.setup()
-from ploutus import mkt, prc, db, log
+from ploutus import accounts, prc, db, log
 
 log.reset("", log.VERBOSE)
-td = mkt.Td(ip="tcp://...", broker="...", user="...", password="...", type=mkt.Td.CTP)
+td = accounts.td("td_ctp")   # 账号从本地 config/ctp_config.json（600）或 PLOUTUS_ACCOUNT_* 环境变量取
 # 若 td 为 NULL，此处不报错；QueryDumper/send 可能 segfault — 应先确认 build 无 Skipping ctp
 
 fs = db.FileSysDb("query_out")
@@ -214,7 +214,7 @@ qd.query_comission("rb1705")   # kind=COMMISS，需 CTP/REM
 # qd.query_position()          # kind=POSITION
 ```
 
-运行：`bash scripts/run-ploutus.sh python2 src/examples/python/query_contract.py`（勿提交真实口令）。
+运行：`bash scripts/run-ploutus.sh python2 src/examples/python/query_contract.py`（账号 `td_ctp`，见 [CONFIG.md § ctp_config.json](CONFIG.md#ctp_configjson)）。
 
 ### 常见问题
 

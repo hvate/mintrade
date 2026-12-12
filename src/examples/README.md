@@ -57,7 +57,7 @@ python2 src/examples/python/replay.py
 
 ### 实盘 / 模拟账号
 
-多数柜台脚本内仍写死 **front / 用户 / 密码**（历史联调用）。上线前请改为环境变量或本地未入库配置，**勿将真实口令提交 Git**。CTP 类示例可参考 SimNow 等模拟环境；无 CTP SDK 时 `mkt.Md(..., type=mkt.Md.CTP)` 会在日志中出现 `MD adapter not built or unknown type (type=0)`，需安装 `src/adapters/ctp/` 下厂商 SDK 后重编，或改用 `AmqMd` / 回放。
+柜台脚本不再写账号：按名字从本地账号文件 `config/ctp_config.json`（权限 600，不进 git）或 `PLOUTUS_ACCOUNT_<名字>_<字段>` 环境变量取，如 `accounts.td("td_ctp")`；文件格式、命名和从旧仓库迁移账号见 [CONFIG.md § ctp_config.json](../../docs/CONFIG.md#ctp_configjson)。CTP 类示例可参考 SimNow 等模拟环境；无 CTP SDK 时 `mkt.Md(..., type=mkt.Md.CTP)` 会在日志中出现 `MD adapter not built or unknown type (type=0)`，需安装 `src/adapters/ctp/` 下厂商 SDK 后重编，或改用 `AmqMd` / 回放。
 
 ---
 
@@ -66,7 +66,7 @@ python2 src/examples/python/replay.py
 | 类型 | 路径 |
 |------|------|
 | Python 脚本 | `*.py`（见下表） |
-| 配置 / 模板 | `ploutus.json`, `template.json`, `all_vars_list.conf`, `signals.conf`, `symbol_list.conf`, `strategy.conf`, `risk.conf` |
+| 配置 / 模板 | 仓库根 `config/`：`all_vars_list.conf`、`*.example.*`；账号文件 `ctp_config.json` 只在本地 |
 | 合约列表 | `instrs.txt` |
 | ZMQ 地址 | `zmqaddr.py` |
 | 录播数据 | `replayed_futures/`（含 `20161111.new` 小样；大文件 `20161111` 可选） |
@@ -111,7 +111,7 @@ python2 src/examples/python/replay.py
 | `verify_replay_sample.py` | 校验录播文件记录格式与字段 |
 | `mddata.py` | 只读打印录播 tick 的合约、价、时间戳；`--full` 打印完整 `market_data_t` |
 | `legacy2mddata.py` | 将旧版 `legacy_market_data_t` 录播转换为现行 `market_data_t` 格式 |
-| `test_ctp.py` | CTP `Md`+`Td` + 自定义 `PricerX` 报单/回报（含硬编码 SimNow 类参数） |
+| `test_ctp.py` | CTP `Md`+`Td` + 自定义 `PricerX` 报单/回报（账号 `md_ctp` / `td_ctp`） |
 | `xtp.py` | XTP 行情 + `TickDumper`，合约来自 `instrs.txt` |
 | `rem.py` | REM 期货 L5 五档（`mkt.Md.REM`；勿对 Td 发 `query_depth`） |
 | `ustp.py` | USTP 行情 + `TickDumper` |
@@ -156,8 +156,6 @@ python2 src/examples/python/replay.py
 | `test_conf.py` | `conf.add` / `conf.dump` 演示（`all_vars_list.conf` → `new.conf`） |
 | `python_server.py` | TCP 端口转发子进程 stdin/stdout（远程 REPL 用） |
 | `instrs.txt` | `TickDumper` / AMQP-ZMQ 客户端用的合约列表 |
-| `ploutus.json` | 策略/变量 JSON 模板（与 C++ regression 配置对应） |
-| `template.json` | 另一套配置模板 |
 | `all_vars_list.conf` | `test_conf.py` 使用的变量列表示例 |
 
 ---
@@ -233,7 +231,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/zmqmd.py    # 终端 2 �
 bash scripts/run-ploutus.sh python2 src/examples/python/test_ctp.py
 
 # 仅行情落盘
-bash scripts/run-ploutus.sh python2 src/examples/python/xtp.py    # 改 ip/user/password
+bash scripts/run-ploutus.sh python2 src/examples/python/xtp.py    # 账号 md_xtp
 bash scripts/run-ploutus.sh python2 src/examples/python/rem.py    # REM L5 深度（Md 订阅）
 bash scripts/run-ploutus.sh python2 src/examples/python/ustp.py
 export PLOUTUS_OES_MD_IP=tcp://host:port PLOUTUS_OES_MD_USER=... PLOUTUS_OES_MD_PASSWORD=...
@@ -316,10 +314,7 @@ examples 的价值在于 **联调路径与最小可运行片段**；深度行为
 
 ## 过时脚本与已知问题
 
-1. **硬编码账号**  
-   `test_ctp.py`、`amqsvr.py`、`zmqsvr.py`、`get_position_config.py`、`query_*.py` 等含明文 front/用户/密码，仅作历史参考，运行前请替换。
-
-2. **REM 独立 C++ 样例**（`src/adapters/rem/demo/rem_trade_demo.cpp`）  
+1. **REM 独立 C++ 样例**（`src/adapters/rem/demo/rem_trade_demo.cpp`）  
    不经过 `libc_mod`、不参与主 CMake；与主工程 `demo_rem_md_dump` / `demo_rem_td_query` 及 `rem_trade.py` 互补。需 REM SDK 与单独编译（见该目录 `README.md`）。
 
 ---

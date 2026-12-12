@@ -229,7 +229,7 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 
 ### `conf/`
 
-`conf_t`：加载与访问运行配置（与 `utils/conf_parser_t` 等配合）。示例配置见仓库根 `config/`（`*.conf`、`ploutus.json`）。
+`conf_t`：加载与访问运行配置（与 `utils/conf_parser_t` 等配合）。示例配置见仓库根 `config/`（`*.example.*`）。
 
 ### `log/`
 

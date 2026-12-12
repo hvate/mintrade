@@ -7,24 +7,11 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
-from ploutus import mkt, db, prc, log
+from ploutus import accounts, mkt, db, prc, log
 
 log.reset('', log.VERBOSE)
 
-td = mkt.Td(
-    #ip = "tcp://180.168.214.246:41205",
-    #broker = "8070",
-    #user = "500266",
-    #password = "yykj1708",
-
-    ip = "tcp://182.254.243.31:30001",
-    broker = "9999",
-    user = "193423",
-    password = "120120120@hq",
-    location = "cffex",
-    appid = "simnow_client_test",
-    authcode = "0000000000000000",
-    type = mkt.Td.CTP)
+td = accounts.td("td_ctp")
 database = db.FileSysDb("xxxx")
 # per-contract commission query (same as symbol_info_process com_file loop)
 qd = prc.QueryDumper(td, database, "output_contract")

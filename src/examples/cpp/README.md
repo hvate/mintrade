@@ -265,10 +265,10 @@ cmake --build build --target demo_amqsvr_ctp -j
 
 **配置**（勿将真实口令提交 Git）：
 
-1. **JSON**（推荐）：复制 `config/ctp_config.example.json`，填入 Md 参数后：
+1. **JSON**（推荐）：复制 `config/ctp_config.example.json` 为 `config/ctp_config.json`，填入 Md 参数并 `chmod 600`（权限更宽时拒绝读取）后：
 
 ```bash
-export PLOUTUS_CTP_CONFIG=/path/to/your_ctp_config.json
+export PLOUTUS_CTP_CONFIG=$PWD/config/ctp_config.json
 export PLOUTUS_CONFIG_DIR=src/examples/python
 ```
 
@@ -413,8 +413,9 @@ cmake --build build --target demo_zmqsvr_ctp demo_zmqmd -j
 1. **JSON**（推荐）：复制 [`ctp_config.example.json`](../../../config/ctp_config.example.json)，填入 SimNow/券商 **Md** 参数（`demo_zmqsvr_ctp` 只需 `md_ctp` / `run.md_exchange`，无需 Td）：
 
 ```bash
-cp config/ctp_config.example.json /path/to/my_ctp_md.json   # 编辑 user/password
-export PLOUTUS_CTP_CONFIG=/path/to/my_ctp_md.json
+cp config/ctp_config.example.json config/ctp_config.json   # 编辑 user/password
+chmod 600 config/ctp_config.json                           # 权限更宽时拒绝读取
+export PLOUTUS_CTP_CONFIG=$PWD/config/ctp_config.json
 export PLOUTUS_CONFIG_DIR=src/examples/python
 # 或绝对路径：export PLOUTUS_CONFIG_DIR=/root/mintrade-main/src/examples/python
 ```
@@ -724,13 +725,13 @@ cmake -B build \
 cmake --build build --target demo_ctp_live -j
 ```
 
-**配置**（勿将真实口令提交 Git）：复制 `config/ctp_config.example.json` 填入 SimNow/券商参数，或设置 `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*`（见 `demo_ctp_config.hpp`）。
+**配置**（勿将真实口令提交 Git）：复制 `config/ctp_config.example.json` 为 `config/ctp_config.json` 填入 SimNow/券商参数并 `chmod 600`，或设置 `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*`（见 `demo_ctp_config.hpp`）。
 
 **运行示例**：
 
 ```bash
 export PLOUTUS_CONFIG_DIR=src/examples/python
-export PLOUTUS_CTP_CONFIG=$PWD/my_ctp.json   # 勿提交真实口令到 Git
+export PLOUTUS_CTP_CONFIG=$PWD/config/ctp_config.json   # 权限 600，已被 .gitignore 忽略
 
 # 1) 仅验证 Md/Td 连通（默认 300s，每 30s 打印 tick 计数）
 build/bin/demo_ctp_live --connect

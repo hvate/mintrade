@@ -9,7 +9,7 @@ import argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
-from ploutus import mkt, db, prc, log
+from ploutus import accounts, mkt, db, prc, log
 
 if __name__ == "__main__":
     PARSER = argparse.ArgumentParser()
@@ -22,20 +22,7 @@ if __name__ == "__main__":
 
     log.reset('',log.VERBOSE)
 
-    td = mkt.Td(
-        #ip = "tcp://180.166.12.243:41205",
-        #broker = "4020",
-        #user = "20053",
-        #password = "123456Aa",
-        ip = "tcp://182.254.243.31:30001",
-        broker = "9999",
-        user = "193423",
-        password = "120120120@hq",
-        location = "cffex",
-        appid = "simnow_client_test",
-        authcode = "0000000000000000",
-        location = "zce",
-        type = mkt.Td.CTP)
+    td = accounts.td("td_ctp")
 
     db = db.FileSysDb(ARGS.opDir)
 

@@ -9,11 +9,15 @@
 
 对每个字段先打印默认值（来自仓库 config/ 样本），直接回车即采用。
 写完会逐个回读并做 JSON 解析与必填字段校验。
+密码和 authcode 输入时不回显、打印时遮掉；ctp_config.json 里有密码，写成只有属主能读写（600），不要提交进 git。
 """
 import argparse
+import getpass
 import json
 import os
 import sys
+
+SECRET_KEYS = ("password", "authcode")
 
 
 SIGNAL_VARS = [
@@ -31,6 +35,18 @@ def ask_text(prompt, default=""):
     hint = " [{}]".format(default) if default != "" else ""
     while True:
         line = input("{}{}: ".format(prompt, hint)).strip()
+        if line:
+            return line
+        if default != "":
+            return default
+        print("  !!不能为空，请重新输入")
+
+
+def ask_secret(prompt, default=""):
+    """密码类字段：输入不回显，默认值也不显示。"""
+    hint = " [回车用示例占位值]" if default != "" else ""
+    while True:
+        line = getpass.getpass("{}{}: ".format(prompt, hint)).strip()
         if line:
             return line
         if default != "":
@@ -129,18 +145,18 @@ def collect_ctp_config():
         "ip": ask_text("  Md 前置地址", "tcp://182.254.243.31:30011"),
         "broker": ask_text("  Md BrokerID", "9999"),
         "user": ask_text("  Md 账号", "YOUR_MD_USER"),
-        "password": ask_text("  Md 密码", "YOUR_MD_PASSWORD"),
+        "password": ask_secret("  Md 密码", "YOUR_MD_PASSWORD"),
     }
     td = {
         "type": "ctp",
         "ip": ask_text("  Td 前置地址", "tcp://182.254.243.31:30001"),
         "broker": ask_text("  Td BrokerID", "9999"),
         "user": ask_text("  Td 账号", "YOUR_TD_USER"),
-        "password": ask_text("  Td 密码", "YOUR_TD_PASSWORD"),
+        "password": ask_secret("  Td 密码", "YOUR_TD_PASSWORD"),
     }
     if ask_bool("  是否填写 appid/authcode（CTP 认证需要）", True):
         td["appid"] = ask_text("  Td appid", "simnow_client_test")
-        td["authcode"] = ask_text("  Td authcode", "0000000000000000")
+        td["authcode"] = ask_secret("  Td authcode", "0000000000000000")
     md_name = ask_text("  exchanges 中 Md 条目的 key", "md_ctp")
     td_name = ask_text("  exchanges 中 Td 条目的 key", "td_ctp")
     return {
@@ -343,6 +359,23 @@ def validate(data):
     return issues
 
 
+def masked(obj):
+    """打印用的副本：密码类字段换成 ******。"""
+    if isinstance(obj, dict):
+        return {k: ("******" if k in SECRET_KEYS and v else masked(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [masked(v) for v in obj]
+    return obj
+
+
+def has_secret(obj):
+    if isinstance(obj, dict):
+        return any((k in SECRET_KEYS and v) or has_secret(v) for k, v in obj.items())
+    if isinstance(obj, list):
+        return any(has_secret(v) for v in obj)
+    return False
+
+
 def write_files(data, out_dir, dry_run):
     os.makedirs(out_dir, exist_ok=True)
     written = []
@@ -350,12 +383,18 @@ def write_files(data, out_dir, dry_run):
         path = os.path.join(out_dir, name)
         text = json.dumps(obj, ensure_ascii=False, indent=4) + "\n"
         print("\n--- {} ---".format(path))
-        print(text)
+        print(json.dumps(masked(obj), ensure_ascii=False, indent=4))
         if dry_run:
             print("[dry-run] 未写盘")
             continue
         tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        # 有密码的文件只给属主读写；先建成 600 再写内容，避免短暂可读
+        mode = 0o600 if has_secret(obj) else 0o644
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+        os.fchmod(fd, mode)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
         os.replace(tmp, path)
         # 回读校验：能 parse 且内容一致才算成功

@@ -145,7 +145,7 @@ CTP 五档扩展在适配器里完成：
 | 配置 | 用途 |
 |------|------|
 | `symbol_list.conf` | 合约代码、tick size、乘数等（Md 与 Ss 共用） |
-| CTP 连接 JSON | 模板 [`config/ctp_config.example.json`](../config/ctp_config.example.json)（复制为本地 `ctp_config.json`，经 `PLOUTUS_CTP_CONFIG` 加载；**勿提交真实密码**） |
+| CTP 连接 JSON | 模板 [`config/ctp_config.example.json`](../config/ctp_config.example.json)（复制为本地 `config/ctp_config.json` 并 `chmod 600`，经 `PLOUTUS_CTP_CONFIG` 加载；已被 `.gitignore` 忽略） |
 
 | Demo / 脚本 | 说明 |
 |-------------|------|

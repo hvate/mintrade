@@ -8,7 +8,7 @@
 
 ## config 目录总览
 
-本表仅列 **可提交 Git 的模板**（`*.example.*` 及 JSON 参考模板）。复制改名后填入本地值即可生成运行时 conf；**生产 JSON 须删除 `_meta` 块**。运行时文件（`signals.conf`、`ctp_config.json`、`instrs.txt`、`fixtures/` 等）的加载方式见 [路径解析与加载方式](#路径解析与加载方式)，字段说明见下文各专章。
+本表仅列 **可提交 Git 的模板**（`*.example.*`）。复制改名后填入本地值即可生成运行时 conf；**生产 JSON 须删除 `_meta` 块**。运行时文件（`signals.conf`、`ctp_config.json`、`instrs.txt`、`fixtures/` 等）的加载方式见 [路径解析与加载方式](#路径解析与加载方式)，字段说明见下文各专章。
 
 | 模板文件 | 复制为 | 用途 |
 |----------|--------|------|
@@ -17,10 +17,8 @@
 | [`strategy_info.example.conf`](../config/strategy_info.example.conf) | `strategy_info.conf` | 完整策略参数（回测/联调首选） |
 | [`strategy.example.conf`](../config/strategy.example.conf) | `strategy.conf` | 最小 Ts 骨架 stub（`rb.1`） |
 | [`risk.example.conf`](../config/risk.example.conf) | `risk.conf` | Trade Server 风控与保证金 |
-| [`ctp_config.example.json`](../config/ctp_config.example.json) | 任意路径（如 `ctp_config.json`） | CTP Md/Td 连接占位符；经 `PLOUTUS_CTP_CONFIG` 加载 |
+| [`ctp_config.example.json`](../config/ctp_config.example.json) | `config/ctp_config.json`（`chmod 600`，不进 git） | 柜台账号文件：C++ CTP demo 与 Python [`ploutus.accounts`](#ctp_configjson) 共用；见 [ctp_config.json](#ctp_configjson) |
 | [`instrs.example.txt`](../config/instrs.example.txt) | `instrs.txt` | 中间件 Md 订阅合约列表（每行一个合约代码） |
-| [`ploutus.json`](../config/ploutus.json) | — | ploutus 运行时 JSON **参考模板**（exchanges/pricers/dbs/run；不经 `conf.add`；C++ CTP demo 只读其中 `exchanges` + `run`） |
-| [`template.json`](../config/template.json) | — | 更完整的 ploutus 运行时 JSON **参考模板**（含 LTS/AMQ、`run.instruments_file`） |
 
 ```bash
 cp config/signals.example.conf config/signals.conf
@@ -28,7 +26,7 @@ cp config/symbol_list.example.conf config/symbol_list.conf
 cp config/strategy_info.example.conf config/strategy_info.conf
 cp config/risk.example.conf config/risk.conf
 cp config/instrs.example.txt config/instrs.txt
-cp config/ctp_config.example.json /path/to/my_ctp.json   # export PLOUTUS_CTP_CONFIG=...
+cp config/ctp_config.example.json config/ctp_config.json && chmod 600 config/ctp_config.json   # 填真实账号
 ```
 
 ### 模板 vs 运行时配置
@@ -36,12 +34,12 @@ cp config/ctp_config.example.json /path/to/my_ctp.json   # export PLOUTUS_CTP_CO
 | 模式 | 文件 | 建议 |
 |------|------|------|
 | **可提交 Git 的模板** | `*.example.conf`、`*.example.json` | 保留占位符（`YOUR_*`）；`_meta` 块仅供阅读，**生产 JSON 须删除** |
-| **本地运行时** | `signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`risk.conf`、`ctp_config.json`、`ploutus.json`、`template.json` | 含真实合约/限额/凭证；根 [`.gitignore`](../.gitignore) **已忽略** `ctp_config.json` / `ploutus.json` / `template.json` |
+| **本地运行时** | `signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`risk.conf`、`ctp_config.json` | 含真实合约/限额/账号；账号文件 `ctp_config.json` 被根 [`.gitignore`](../.gitignore) 忽略，权限须为 600 |
 | **演示 stub** | `strategy.conf` 内 `rb.1` / `rb.test` | 缺 `trading_hours` 等字段，**勿作生产模板** |
 
 ### `.gitignore`（凭证 JSON）
 
-根目录 [`.gitignore`](../.gitignore) 已忽略下列本地运行时副本（模板 [`ctp_config.example.json`](../config/ctp_config.example.json) 仍跟踪）：
+根目录 [`.gitignore`](../.gitignore) 忽略下列本地文件（模板 [`ctp_config.example.json`](../config/ctp_config.example.json) 仍跟踪）：
 
 ```gitignore
 /config/ctp_config.json
@@ -49,7 +47,7 @@ cp config/ctp_config.example.json /path/to/my_ctp.json   # export PLOUTUS_CTP_CO
 /config/template.json
 ```
 
-若历史上已提交含真实 `user`/`password` 的文件，须 `git rm --cached` 后轮换口令；`risk.conf` / `symbol_list.conf` 等可按需自行追加忽略规则。
+这三个文件以前被 git 跟踪、含真实账号密码，示例脚本和 `tool.py` 里也写死过账号；现已从仓库删除，账号改由本地账号文件或环境变量提供（见 [ctp_config.json](#ctp_configjson)）。**旧密码仍在 git 历史和远端仓库里，必须到柜台改密码**。`risk.conf` / `symbol_list.conf` 等可按需自行追加忽略规则。
 
 ---
 
@@ -104,12 +102,8 @@ flowchart TB
     end
 
     subgraph env["环境变量 / 直读"]
-        ctp["ctp_config.json\nPLOUTUS_CTP_CONFIG"]
+        ctp["ctp_config.json（600）\nPLOUTUS_CTP_CONFIG"]
         instrs["instrs.txt\nopen()"]
-    end
-
-    subgraph legacy["参考模板（不经 conf.add）"]
-        tpl["template.json / ploutus.json"]
     end
 
     tick["tick / 实盘行情\nmarket_data.contract"]
@@ -122,13 +116,12 @@ flowchart TB
     strat --> sig
     strat --> sl
     risk --> sl
-    tpl -.->|"exchanges 布局参考"| ctp
 ```
 
 要点：
 
 - **策略全链路**（Ss → Strategy → Ts）只需四类 conf + 录播 tick；**不**读取 `ctp_config.json`。
-- **实盘/CTP demo** 额外需要 `PLOUTUS_CTP_CONFIG`（或 `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*` 环境变量）；JSON 布局与 `template.json` 的 `exchanges` / `run` 段一致。
+- **实盘/CTP demo** 额外需要账号：C++ demo 读 `PLOUTUS_CTP_CONFIG`（或 `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*` 环境变量），Python 柜台脚本经 `ploutus.accounts` 读同一个账号文件（或 `PLOUTUS_ACCOUNT_*` 环境变量）；布局见 [`ctp_config.example.json`](../config/ctp_config.example.json)。
 - **`instrs.txt`** 供 `zmqmd.py`、`amqmd.py` 等订阅列表，**不**经过 `conf_parser_t`。
 - **`all_vars_list.conf`** 与四类 conf 无交叉引用，仅演示配置合并。
 
@@ -627,36 +620,43 @@ JSON **对象**；[`order_ledger_t::reload_config`](../src/core/trade/order_ledg
 
 ## ctp_config.json
 
-CTP **Md/Td 连接** JSON，由 C++ demo 经环境变量 **`PLOUTUS_CTP_CONFIG`** 加载（[`demo_ctp_config.hpp`](../src/examples/cpp/demo_ctp_config.hpp)），**不经** `conf.add`。Python CTP 脚本亦可指向同一路径。
+**柜台账号文件**（含密码）：放本地 `config/ctp_config.json`，**权限必须是 600**（组或其他用户有任何权限时 C++ 和 Python 都拒绝读取），被 [`.gitignore`](../.gitignore) 忽略，不进 git。不经 `conf.add`。读它的有两处：
 
-### 解析顺序
+| 读取方 | 文件位置 | 没有文件时 |
+|--------|----------|------------|
+| C++ CTP demo（[`demo_ctp_config.hpp`](../src/examples/cpp/demo_ctp_config.hpp)） | 环境变量 `PLOUTUS_CTP_CONFIG`（`demo_ctp_live` 固定读 `/shared/ctp_config.json`） | `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*` 环境变量 |
+| Python 柜台脚本（[`ploutus.accounts`](../src/python/scripts/accounts.py)：示例脚本、`tool.get_td/get_md`） | `PLOUTUS_CTP_CONFIG`；没设时从当前目录、再从 `ploutus` 包所在目录逐级往上找 `config/ctp_config.json` | `PLOUTUS_ACCOUNT_<名字>_<字段>` 环境变量 |
 
-1. `PLOUTUS_CTP_CONFIG` → JSON 文件
-2. 否则 `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*` 环境变量
-
-可选覆盖 exchange 键名：`PLOUTUS_CTP_MD_KEY`、`PLOUTUS_CTP_TD_KEY`。
+C++ demo 可选覆盖 exchange 键名：`PLOUTUS_CTP_MD_KEY`、`PLOUTUS_CTP_TD_KEY`。
 
 ### 顶层结构
 
 | 键 | 必填 | 说明 |
 |----|------|------|
 | `name` | 否 | 描述（仅阅读） |
-| `exchanges` | 是 | 命名 exchange 对象集合 |
-| `run` | 推荐 | 指定默认 Md/Td exchange 名 |
+| `exchanges` | 是 | 按名字放各个账号 |
+| `run` | 推荐 | C++ demo 默认用的 Md/Td 账号名 |
 
-### `exchanges.<name>`（`type: "ctp"`）
+### `exchanges.<name>`
 
 | 字段 | Md | Td | 说明 |
 |------|:--:|:--:|------|
-| `type` | 是 | 是 | 须为 `"ctp"` |
+| `type` | 是 | 是 | `ctp` / `ustp` / `rem` / `xtp` 等，对应 `mkt.Md` / `mkt.Td` 的同名类型（C++ demo 只收 `ctp`） |
 | `ip` | 是 | 是 | Front 地址，如 `tcp://182.254.243.31:30011` |
-| `broker` | 是 | 是 | 经纪商代码 |
+| `broker` | 是 | 是 | 经纪商代码（XTP 行情填 client id） |
 | `user` | 是 | 是 | 登录名 |
 | `password` | 是 | 是 | 登录密码 |
 | `appid` | 否 | 是* | 穿透式监管 appid（SimNow：`simnow_client_test`） |
 | `authcode` | 否 | 是* | 穿透式 authcode |
+| `location` / `product` / `auth` / `investor` | 否 | 否 | 非 CTP 柜台的附加参数，原样传给 `mkt.Md` / `mkt.Td`（Md 只用 `location`） |
 
-### `run` 段
+### 账号命名（Python）
+
+行情账号叫 `md_<名字>`，交易账号叫 `td_<名字>`：`accounts.md("md_ctp")`、`accounts.td("td_ctp")`；`tool.get_td("CTP")` 读 `td_CTP`、`tool.get_md("CTP")` 读 `md_CTP`。名字区分大小写。示例脚本用到的名字见各脚本里的 `accounts.md/td(...)` 调用。
+
+环境变量 `PLOUTUS_ACCOUNT_<名字>_<字段>` 覆盖文件里的同名字段（名字保持大小写、非字母数字换成下划线，字段大写），如 `PLOUTUS_ACCOUNT_td_ctp_PASSWORD`；没有账号文件时也可以全部用环境变量给（至少 `TYPE`、`IP`、`USER`、`PASSWORD`）。
+
+### `run` 段（C++ demo）
 
 | 字段 | 说明 |
 |------|------|
@@ -666,26 +666,30 @@ CTP **Md/Td 连接** JSON，由 C++ demo 经环境变量 **`PLOUTUS_CTP_CONFIG`*
 ### 使用方式
 
 ```bash
-cp config/ctp_config.example.json /path/to/my_ctp.json   # 填入 SimNow/券商参数
-export PLOUTUS_CTP_CONFIG=/path/to/my_ctp.json
+cp config/ctp_config.example.json config/ctp_config.json   # 填入 SimNow/券商参数
+chmod 600 config/ctp_config.json
+export PLOUTUS_CTP_CONFIG=$PWD/config/ctp_config.json     # C++ demo 需要；Python 不设也能找到
 export PLOUTUS_CONFIG_DIR=config
 ./build/ploutus/demo_ctp_live    # 或 demo_zmqsvr_ctp、demo_amqsvr_ctp
 ```
 
-[`ctp_config.example.json`](../config/ctp_config.example.json) 为可提交模板；本地 `ctp_config.json` 副本由 [`.gitignore`](../.gitignore) 忽略，勿推送远程。
+[`scripts/generate_live_configs.py`](../scripts/generate_live_configs.py) 交互生成时密码不回显、打印时遮掉，写出的 `ctp_config.json` 权限为 600。
+
+### 从旧仓库迁移账号
+
+以前写在仓库里的账号（旧 `config/ctp_config.json`、`config/ploutus.json`，以及示例脚本和 `tool.py` 里写死的账号）已从仓库删除。拉取前先备份本地 `config/ctp_config.json`、`ploutus.json`、`template.json`（拉取会删掉这几个被跟踪的文件；本地改过时 git 会拒绝拉取）。拉取后在仓库根目录运行：
+
+```bash
+python3 scripts/migrate_accounts.py      # python2 也可
+```
+
+它从删除这些文件之前的提交里读出全部账号，按上面的命名写进 `config/ctp_config.json`（权限 600；文件已存在时只补没有的账号，已有的不动），只打印账号名。旧 `ploutus.json` 里的 `md_ctp` 改名为 `md_ctp_zmq`（`zmqsvr.py` 用），`td_ctp1` 保留原名。**旧密码在 git 历史和远端仓库里仍能看到，迁移后必须到柜台改密码，再改本地账号文件。**
 
 ---
 
 ## ploutus.json 与 template.json
 
-历史 **ploutus 运行时** 配置（ exchanges / pricers / dbs / run ），**不**通过 `conf.add` 加载。用途：
-
-| 文件 | 说明 |
-|------|------|
-| [`ploutus.json`](../config/ploutus.json) | 含 CTP + 多个 `sim*` exchange、`pricers`（short_momentum 等）、`dbs.filesys` |
-| [`template.json`](../config/template.json) | 更全模板：CTP、LTS、AMQ、`pricers` 多种类型、`run.instruments_file` → `instrs.txt` |
-
-[`demo_ctp_config.hpp`](../src/examples/cpp/demo_ctp_config.hpp) 仅读取 **`exchanges` + `run`** 子集；其余字段（`pricers`、`dbs` 等）仓库内代码不读取，仅作布局参考。新建 CTP 连接请优先复制 **`ctp_config.example.json`**（字段更少、意图更清晰）。
+历史 ploutus 运行时配置（exchanges / pricers / dbs / run），含真实账号，已从仓库删除并加入 `.gitignore`。仓库内代码不读这两个文件；其中的账号由 [`scripts/migrate_accounts.py`](../scripts/migrate_accounts.py) 迁到 `ctp_config.json`。新建账号文件请复制 [`ctp_config.example.json`](../config/ctp_config.example.json)。
 
 ---
 
@@ -729,7 +733,7 @@ conf.dump("vars", ploutus_env.config_path("new.conf"))  # 导出合并结果
 | 4 | `strategy_info.trade_symbol` ∈ `symbol_list` |
 | 5 | tick 时间戳 ∈ `trading_hours` |
 | 6 | `risk.conf` 对 trade port 配置了合理 `max_size` / `max_net_size` |
-| 7 | CTP 实盘：`PLOUTUS_CTP_CONFIG` 中 Md/Td front 与账号有效，且 **未提交** 含口令的 JSON |
+| 7 | CTP 实盘：账号文件中 Md/Td front 与账号有效，权限 600，且 **未提交** 进 git |
 
 ---
 

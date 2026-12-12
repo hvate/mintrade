@@ -15,26 +15,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 
 ploutus_env.setup()
-from ploutus import mkt, db, prc, log
+from ploutus import accounts, mkt, db, prc, log
 
-IP = "tcp://183.129.220.106:40006"
-BROKER = ""
-USER = "000227"
-PASSWORD = "7"
-LOCATION = ""
 OUTPUT_DB = "rem_futures"
 INSTR_FILE = ploutus_env.config_path("instrs.txt")
 
 log.reset("", log.VERBOSE)
 
-md = mkt.Md(
-    ip=IP,
-    broker=BROKER,
-    user=USER,
-    password=PASSWORD,
-    location=LOCATION,
-    type=mkt.Md.REM,
-)
+md = accounts.md("md_rem")
 fs = db.FileSysDb(OUTPUT_DB)
 
 if not os.path.isfile(INSTR_FILE):

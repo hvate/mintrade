@@ -6,16 +6,10 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
-from ploutus import mkt, db, prc, log
+from ploutus import accounts, mkt, db, prc, log
 
-# make sure you have all parameters right.
-md = mkt.Md(
-        ip="tcp://58.246.96.150:20712",
-        broker="1", # client id
-        user="012983021062",
-        password="123456",
-        location="sh", # or "sz"
-        type=mkt.Md.XTP);
+# 账号 md_xtp：broker 填 client id，location 填 sh 或 sz
+md = accounts.md("md_xtp")
 
 db = db.FileSysDb("xtp_futures")
 log.reset('', log.VERBOSE)

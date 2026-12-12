@@ -19,15 +19,10 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
-from ploutus import mkt
+from ploutus import accounts, mkt
 from zmqaddr import *
 
-md = mkt.Md(
-      ip="tcp://180.166.25.18:41213",
-      broker="9080",
-      user="11090075",
-      password="110701",
-      type=mkt.Md.CTP)
+md = accounts.md("md_ctp_zmq")
 
 svr = mkt.ZmqSvr(md, SVR_ADDR, PUB_ADDR)
 

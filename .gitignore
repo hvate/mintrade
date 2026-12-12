@@ -57,6 +57,9 @@ dist/
 *.log
 /tmp/
 
-# --- Local runtime config (broker credentials; copy from *.example.*) ---
+# --- 柜台账号（含密码）只放本地，权限 600；从 config/ctp_config.example.json 复制 ---
+/config/ctp_config.json
 /config/ploutus.json
 /config/template.json
+/config/*.tmp
+/config/.accounts.*

@@ -20,15 +20,10 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
-from ploutus import mkt
+from ploutus import accounts, mkt
 
 svr = mkt.AmqSvr(
-      market=mkt.Md(
-          ip="tcp://182.254.243.31:30011",
-          broker="9999",
-          user="193423",
-          password="120120120@hq",
-          type=mkt.Md.CTP),
+      market=accounts.md("md_ctp"),
       host="localhost",
       port=5672,
       user="guest",

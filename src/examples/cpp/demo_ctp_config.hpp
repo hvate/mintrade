@@ -5,7 +5,8 @@
  * CTP connection settings for demo_ctp_live (no hardcoded credentials).
  *
  * Resolution order:
- *   1. PLOUTUS_CTP_CONFIG — JSON file (template.json / ploutus.json layout)
+ *   1. PLOUTUS_CTP_CONFIG — accounts JSON file (layout of config/ctp_config.example.json).
+ *      The file holds passwords: it must be chmod 600 (no group/other access) or loading fails.
  *   2. Environment variables (see load_ctp_config)
  */
 #ifndef PLOUTUS_EXAMPLES_DEMO_CTP_CONFIG_HPP
@@ -15,6 +16,9 @@
 
 #include <json/json.h>
 
+#include <sys/stat.h>
+
+#include <cstdio>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -39,8 +43,34 @@ namespace ploutus
         ctp_endpoint_t td;
     };
 
+    /** 账号文件里有密码：组或其他用户有任何权限时拒绝读取，要求 chmod 600。 */
+    inline bool check_private_file(const std::string& path, std::string& err)
+    {
+        struct stat st;
+        if (::stat(path.c_str(), &st) != 0)
+        {
+            err = "cannot open config file: " + path;
+            return false;
+        }
+
+        const auto exposed = st.st_mode & (S_IRWXG | S_IRWXO);
+        if (exposed != 0)
+        {
+            char mode[8];
+            std::snprintf(mode, sizeof(mode), "%03o", static_cast<unsigned>(st.st_mode & 0777));
+            err = "config file " + path + " has mode " + mode + ": group or others can read the passwords; run chmod 600 " + path;
+            return false;
+        }
+        return true;
+    }
+
     inline bool read_json_file(const std::string& path, Json::Value& root, std::string& err)
     {
+        if (!check_private_file(path, err))
+        {
+            return false;
+        }
+
         std::ifstream ifs(path.c_str());
         if (!ifs)
         {

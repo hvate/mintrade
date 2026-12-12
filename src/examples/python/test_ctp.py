@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ploutus_env
 ploutus_env.setup()
 
-from ploutus import mkt, prc, log
+from ploutus import accounts, mkt, prc, log
 
 class Rem(prc.PricerX):
     def __init__(self, md, td):
@@ -30,23 +30,9 @@ if __name__ == "__main__":
     #log.reset("rem_td.log", log.INFO)
     log.reset("", log.VERBOSE)
     sys.stderr.write("VERBOSE on: watch for 'Receive place_order response' / OnRspOrderInsert\n")
-    md = mkt.Md(
-            ip="tcp://182.254.243.31:30011",
-            broker="9999",
-            user="193423",
-            password="120120120@hq",
-            location="cffex",
-            type=mkt.Md.CTP);
+    md = accounts.md("md_ctp")
 
-    td = mkt.Td(
-            ip="tcp://182.254.243.31:30001",
-            broker="9999",
-            user="193423",
-            password="120120120@hq",
-            location="cffex",
-            appid="simnow_client_test",
-            authcode="0000000000000000",
-            type=mkt.Td.CTP);
+    td = accounts.td("td_ctp")
 
     test = Rem(md, td)
     test.place_order("ag2610", 16762, 6, True, False, False, 14103)
