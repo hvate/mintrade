@@ -7,13 +7,14 @@
 #pragma once
 
 #include <ploutus/interface/sender_i.h>
+#include <ploutus/interface/lifecycle_i.h>
 
 #include <memory>
 #include <string>
 
 namespace sipui
 {
-    class md_exchange_t final : public ploutus::i::sender_i
+    class md_exchange_t final : public ploutus::i::sender_i, public ploutus::i::lifecycle_i
     {
         public:
             md_exchange_t(const std::string& ip, const std::string& user, const std::string& passwd, const size_t& threads = 0);
@@ -21,6 +22,8 @@ namespace sipui
             md_exchange_t& operator = (const md_exchange_t&) = delete;
             ~md_exchange_t();
             virtual void send(ploutus::protobuf::msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
+            // 断开柜台 API 并停掉本适配器的线程（FTDC 模板 shutdown）；幂等，不得在柜台回调线程上调用
+            void shutdown() override;
 
         private:
             class exchange_imp_t;

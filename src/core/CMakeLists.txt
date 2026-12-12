@@ -88,7 +88,8 @@ set(_ploutus_cpp_srcs
     signal/algorithm/ts_t.cpp
     signal/algorithm/bo_t.cpp
     signal/algorithm/bd_t.cpp
-    trade/actor_t.cpp
+    runtime/actor_t.cpp
+    runtime/engine_t.cpp
     trade/order_types_t.cpp
     trade/risk_config_t.cpp
     trade/order_rules_t.cpp

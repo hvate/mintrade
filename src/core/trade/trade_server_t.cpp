@@ -214,6 +214,17 @@ void trade_server_t::stop()
     actor_.stop();
 }
 
+void trade_server_t::shutdown()
+{
+    if (actor_.on_worker())
+    {
+        throw std::logic_error("trade_server_t::shutdown must not be called from the Ts worker thread");
+    }
+    PLOUTUS_LOGI("{} shutdown: draining queued commands", k_log_tag);
+    actor_.stop();
+    PLOUTUS_LOGI("{} shutdown: worker joined", k_log_tag);
+}
+
 bool trade_server_t::post(std::function<void()> job)
 {
     return actor_.post(std::move(job));
@@ -319,7 +330,12 @@ uint64_t trade_server_t::submit_order(const place_order_t& order, std::shared_pt
     {
         place_order(ts_id, *request, receptor);
     });
-    return queued ? ts_id : 0;
+    if (!queued)
+    {
+        PLOUTUS_LOGE("{} order dropped after shutdown contract={} volume={} price={}", k_log_tag, order.contract(), order.volume(), order.price());
+        return 0;
+    }
+    return ts_id;
 }
 
 void trade_server_t::post_order_report(uint64_t ts_id, const order_result_t& report)

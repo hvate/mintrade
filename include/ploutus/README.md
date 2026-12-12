@@ -34,7 +34,7 @@ bash scripts/create-include-symlinks.sh
 | Module | Role | Example include |
 |--------|------|-----------------|
 | `time/` | Calendar, trading hours, clocks | `#include <ploutus/time/clock_t.h>` |
-| `interface/` | `sender_i`, `receptor_i`, serializers | `#include <ploutus/interface/sender_i.h>` |
+| `interface/` | `sender_i`, `receptor_i`, `lifecycle_i`, serializers | `#include <ploutus/interface/sender_i.h>` |
 | `log/` | Logging | `#include <ploutus/log/logger_t.h>` |
 | `protobuf/` | `msg_t`, generated proto headers | `#include <ploutus/protobuf/msg_t.h>` |
 | `exchange/` | MD/TD exchange interfaces | `#include <ploutus/exchange/md_exchange_t.h>` |
@@ -42,6 +42,7 @@ bash scripts/create-include-symlinks.sh
 | `console/` | 交互式交易控制台（Tcon，应用层编排） | `#include <ploutus/console/td_console_t.h>` |
 | `signal/` | Signal Server 与信号类型 | `#include <ploutus/signal/signal_server_t.h>` |
 | `trade/` | Trade server, order handlers | `#include <ploutus/trade/trade_server_t.h>` |
+| `runtime/` | 单线程执行器 `actor_t`、组件统一关停 `engine_t` | `#include <ploutus/runtime/engine_t.h>` |
 | `utils/` | Parsers, serializers | `#include <ploutus/utils/strategy_parser_t.h>` |
 | `pricer/` | 策略与 Research 层（Strategy / pricer；非仅定价） | `#include <ploutus/pricer/strategy/regression_t.h>` |
 | `bridge/` | Backtest bridge headers | `#include <ploutus/bridge/...>` |

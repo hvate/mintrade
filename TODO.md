@@ -185,7 +185,12 @@
 - [x] **柜台连接状态进消息模型**：新消息 `TD_SESSION`（`td_session_t`）和可选接口 `td_session_source_i`，CTP 在连上前置、登录成功 / 失败、断线时推送。Ts 未登录期间拒新单 `TD_DISCONNECTED`，重新登录后把在挂的单逐笔向柜台查一遍并再查资金，状态转给下过单的策略；`order_handler_t` 断线期间暂停下单。见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md) §柜台连接状态、`./ut "[td_session]"`
 - [x] **Python 绑定停止交易 / 账户状态 / 柜台连接状态**：`mkt.Ts.halt_trading(reason)` / `resume_trading()` / `account_status()`（dict）/ `td_session_state()`（`Ts.TD_LOGGED_IN` 等常量）；`callback_trader_t` / `callback_pricer_t` 把 `TD_SESSION` 转给 Python，`CallbackTrader` / `PricerX` 的 `recv` 收到 `td_session_t`。`./ut "[callback]"`
 - [ ] **Python 绑定 `unresolved_orders` / `force_complete_order`**：运维从 `mkt.Ts` 查看待核对订单、人工结单，目前只有 C++
-- [ ] **`demo_live_trading_system` 退出时偶发段错误**：策略真下了单时（样本合约与 conf 对上），约六七成的运行在 `main` 返回后崩在 Ts 工作线程：策略和 Ts 经按单 receptor 互相持有，Ts 句柄放不掉、工作线程不停，进程退出析构全局配置时它还在处理排队的下单（`symbol_parser_t` 读已释放的 Json）。ff56417 上同样复现，不是 Ts 拆分引入的。CI 的 `backtest` 组因合约对不上不下单，所以没暴露。需要定退出顺序：进程退出前停掉并等完 Ts 工作线程
+- [x] **`demo_live_trading_system` 退出时偶发段错误**：原因是 `main` 返回时 Ts 队列里还有下单，命令持有的 `order_handler` 又持有 Ts 的最后一个句柄，Ts 在自己的工作线程上析构只能 detach，进程析构全局配置时它还在下单。新增运行时层 `src/core/runtime/`：`actor_t` 从 `trade/` 迁入，新接口 `i::lifecycle_i::shutdown()`，`engine_t` 登记 Md / Td / Ss / Ts / 策略并按 策略 → Md → Ss → Ts → Td 关停、在调用线程上 join。Ts、`regression_t`（含 FAST 模式）、`md_replayer_t`、`md_merger_t`、Ss、FTDC 行情 / 交易模板和 15 个适配器、回测 bridge 都实现了 `shutdown()`；FAST 模式不再每单起一个 detach 线程，改用自己的 `actor_t` 定时执行。C++ demo 和 Python 示例改用 engine，Python 新增 `mkt.Engine`、`Ts.wait_idle()` / `Ts.shutdown()` 和 `atexit` 兜底。demo 连跑 30 次 0 次崩溃（之前 20 次崩 12 次）。见 [`src/core/runtime/README.md`](src/core/runtime/README.md)、`./ut "[engine]"`、`./ut "[shutdown]"`
+- [ ] **OES 行情适配器的回调线程不归 `shutdown()` 管**：`_spi_i` 自己起的行情 / 订阅回包线程仍只在 `_spi_i` 析构时 join，`oes::md_exchange_t::shutdown()` 只停 FTDC 模板那一层
+- [ ] **回测 bridge 同步驱动策略、Ts 却是异步的**（待查）：`bridge_marketdata_t` / `regression_fast_t` 同步把行情推给策略后立刻 `process_orders()`，中间没有等 Ts 把单发到仿真柜台，成交可能依赖线程时序
+- [ ] **多账户同时下单的缺口**：一个 Td + 一个 Ts 对应一个账户已经能跑（账本、风控、关卡、会话、订单流水都按 Ts 分开），但：① `CreateFtdcTraderApi()` 没给 flow 目录，多个 CTP 账户共用当前目录的流文件；② Python `mkt.Ts` 只能用全局 `risk.conf`（C++ 可用 `new_trade_server_with_config`），`total_margin` / `max_daily_loss` / 启动持仓是按账户的；③ `ctp_config.json` 的 `run` 只选一个 td，没有多账户入口；④ 没有跨账户视图，自成交检查只在一个 Ts 内（同一实控人的多个账户有合规问题）
+- [ ] **`include/ploutus/{ctp,rem,ustp,xtp}/` 下的柜台头文件是旧副本**：和 `src/adapters/` 里的早已不同步（本次只给它们补了 `shutdown()`），应改成符号链接或删除
+- [ ] **`demo_ctp_common.hpp` 没有 demo 引用**：connect / full / dry-run 分支已由各自独立的 demo 取代，确认后删除
 - [ ] **其他柜台的连接状态**：FTDC 模板（`td_exchange_imp_t`）已在连上 / 登录时推 `TD_SESSION`，REM / USTP / XTP 的对外类还没实现 `td_session_source_i`，断线回调也没接
 - [x] **删除 `utils/risk_parser_t`**：Ts 改用 `risk_config_t` 后仓库内无引用，RPM 不带头文件，Python 未绑定；连同 `tests/utils/risk_parser_test.cpp` 删除（同样的解析由 `[risk_config]` 覆盖）
 
@@ -227,7 +232,7 @@
 - **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
 - **C++ demo**：`src/examples/cpp/` **38** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/OES/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
-- **单测**：`ploutus_ut` 默认 **222** 例，加隐藏用例共 **225**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **28**（策略 19 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **54** 例（`[trade_server]` **43**、`[self_trade]` **8**、`[margin]` **8**）；`[order_handler]` **5**、`[strat_position]` **1**；[`tests/README.md`](tests/README.md)
+- **单测**：`ploutus_ut` 默认 **285** 例，加隐藏用例共 **288**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **8**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 - **示例覆盖率**：12 适配器最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)

@@ -107,7 +107,7 @@ size_t md_replayer_t::process_marketdata(size_t steps)
 
     while (auto ifs = cur_ifs())
     {
-        while(ifs->read((char*)&size, sizeof(size)))
+        while (!shut_down_ && ifs->read((char*)&size, sizeof(size)))
         {
             little_to_native_inplace(size);
             data.resize(size);
@@ -129,9 +129,12 @@ size_t md_replayer_t::process_marketdata(size_t steps)
             {
                 return done;
             }
-            
         }
 
+        if (shut_down_)
+        {
+            return done;
+        }
         nxt_ifs();
     }
     return done;
@@ -139,6 +142,30 @@ size_t md_replayer_t::process_marketdata(size_t steps)
 
 size_t md_replayer_t::run(size_t steps)
 {
+    std::lock_guard<std::recursive_mutex> lock(run_mutex_);
+    if (shut_down_)
+    {
+        return 0;
+    }
+
+    const auto outer = running_thread_.exchange(std::this_thread::get_id());
+    struct restore_t
+    {
+        std::atomic<std::thread::id>& running;
+        std::thread::id previous;
+        ~restore_t() { running = previous; }
+    } restore{ running_thread_, outer };
+
     process_subs();
     return process_marketdata(steps);
+}
+
+void md_replayer_t::shutdown()
+{
+    shut_down_ = true;
+    if (running_thread_.load() != std::this_thread::get_id())
+    {
+        // 等别的线程上正在跑的 run 返回
+        std::lock_guard<std::recursive_mutex> wait(run_mutex_);
+    }
 }

@@ -2962,3 +2962,71 @@ TEST_CASE("trade_server reconciles ledger margin and headroom with CTP capital",
     log::logger_t::reset("", log::logger_t::level_t::INFO);
     std::remove(path.c_str());
 }
+
+TEST_CASE("trade_server shutdown drains queued orders then drops new ones", "[trade][trade_server][shutdown]")
+{
+    config_t::init_conf();
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+
+    // 关停前 wait_idle：单和回报都处理完
+    for (int i = 0; i < 3; ++i)
+    {
+        REQUIRE(ts->submit_order(make_order("rb1705", 1, 100.0 + i), strat) != 0);
+    }
+    ts->wait_idle();
+    REQUIRE(strat->results().size() == 3);
+
+    // 不等就关停：已排队的单照样发到柜台，关停期间到达的回报不再处理
+    for (int i = 0; i < 2; ++i)
+    {
+        REQUIRE(ts->submit_order(make_order("rb1705", 1, 110.0 + i), strat) != 0);
+    }
+    ts->shutdown();
+    REQUIRE(td->last_td_local_id() == 1005);
+    REQUIRE(strat->results().size() == 3);
+
+    // 关停后的新单丢弃，不到柜台、不回策略
+    REQUIRE(ts->submit_order(make_order("rb1705", 1, 100.0), strat) == 0);
+    auto order = make_order("rb1705", 1, 100.0);
+    msg_t msg = {msg_t::PLC_ORD, &order};
+    ts->send(msg, strat);
+    ts->wait_idle();
+    REQUIRE(td->last_td_local_id() == 1005);
+    REQUIRE(strat->results().size() == 3);
+
+    REQUIRE_NOTHROW(ts->shutdown());
+}
+
+TEST_CASE("trade_server shutdown refuses to run on its own worker thread", "[trade][trade_server][shutdown]")
+{
+    config_t::init_conf();
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    auto strat = make_shared<strategy_collector_t>();
+    trade_server_t* raw = ts.get();
+    atomic<bool> threw{ false };
+    strat->on_result = [raw, &threw](const order_result_t&)
+    {
+        try
+        {
+            raw->shutdown();
+        }
+        catch (const std::logic_error&)
+        {
+            threw = true;
+        }
+    };
+
+    REQUIRE(ts->submit_order(make_order("rb1705", 1, 100.0), strat) != 0);
+    ts->wait_idle();
+    REQUIRE(threw);
+
+    // 没被停掉，照常下单
+    strat->on_result = nullptr;
+    REQUIRE(ts->submit_order(make_order("rb1705", 1, 101.0), strat) != 0);
+    ts->wait_idle();
+    REQUIRE(td->last_td_local_id() == 1002);
+    ts->shutdown();
+}

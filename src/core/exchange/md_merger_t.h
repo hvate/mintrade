@@ -12,6 +12,7 @@
 #define __PLOUTUS_EXCHANGE_MD_MERGER_T__
 
 #include "ploutus/interface/sender_i.h"
+#include "ploutus/interface/lifecycle_i.h"
 
 #include <chrono>
 #include <cstdint>
@@ -35,7 +36,7 @@ namespace ploutus
          * 线程：各行情源在自己的线程上回调；同一订阅的判定与下发在一把锁内完成，保证下发顺序。
          * 订阅 / 退订语义与 FTDC 行情一致：SUB_MKT 回 ACK_MKT，UNS_MKT 退掉该 receptor 的全部订阅并回 AKU_MKT。
          */
-        class md_merger_t final : public i::sender_i
+        class md_merger_t final : public i::sender_i, public i::lifecycle_i
         {
             public:
                 struct options_t
@@ -82,6 +83,9 @@ namespace ploutus
 
                 /** 各路统计，顺序与构造时一致。 */
                 std::vector<source_stats_t> stats() const;
+
+                /** 退掉全部订阅，再依次关停实现了 lifecycle_i 的行情源（源也单独登记给 engine 时重复关停无害）。 */
+                void shutdown() override;
 
             private:
                 struct source_state_t;

@@ -168,6 +168,24 @@ TEST_CASE("regression_t start and strong signal can place order", "[regression][
     REQUIRE(place.volume() > 0);
 }
 
+TEST_CASE("regression_t shutdown ignores market data and places no orders", "[regression][shutdown]")
+{
+    config_t::init_conf();
+    auto td = std::make_shared<fake_td_t>();
+    auto ss = std::make_shared<regression_ss_fake_t>();
+    auto strategy = make_smoke_strategy(td, ss);
+    strategy->start();
+    strategy->shutdown();
+    strategy->shutdown();
+
+    // 与 "start and strong signal can place order" 同样的强信号，关停后不下单
+    const uint64_t t_sig = session_exchange_ns(9, 30, 0);
+    drive_take_tick(*strategy, *ss, t_sig, t_sig + 1000000000ULL, 100.0);
+
+    place_order_t place;
+    REQUIRE_FALSE(td->dequeue(place));
+}
+
 // 卡顿后补发的积压 tick：本地收到时间比交易所时间晚 10 秒
 TEST_CASE("regression_t skips trade logic on stale market data", "[regression][stale]")
 {
@@ -403,8 +421,8 @@ TEST_CASE("regression_t trade_server zero max_size rejects order", "[regression]
 namespace
 {
     /**
-     * FAST 模式：喂 tick_count 个间隔 1ms 的 tick，after_ticks 在发完 tick 后立即执行（线程还在 sleep），
-     * 再等 wait_ms 让 late_exec 线程跑完，返回发出的所有下单。
+     * FAST 模式：喂 tick_count 个间隔 1ms 的 tick，after_ticks 在发完 tick 后立即执行（下单还在等 late_exec），
+     * 再等 wait_ms 让 FAST 执行线程把到点的单发出，返回发出的所有下单。
      */
     std::vector<place_order_t> run_fast(const std::string& strategy_name,
                                         int tick_count,
@@ -455,6 +473,23 @@ TEST_CASE("regression_t FAST drops the order when strategy stops during late_exe
     REQUIRE(orders.empty());
 }
 
+TEST_CASE("regression_t FAST drops the pending order when the strategy shuts down during late_exec", "[regression][fast][shutdown]")
+{
+    const auto started = std::chrono::steady_clock::now();
+    std::chrono::steady_clock::duration shutdown_cost{};
+    const auto orders = run_fast("regression.fast", 1, 400,
+        [&shutdown_cost](regression_t& strategy, regression_ss_fake_t&)
+        {
+            const auto before = std::chrono::steady_clock::now();
+            strategy.shutdown();
+            shutdown_cost = std::chrono::steady_clock::now() - before;
+        });
+    REQUIRE(orders.empty());
+    // 不等 late_exec 到点：排着的单直接作废
+    REQUIRE(shutdown_cost < std::chrono::milliseconds(100));
+    REQUIRE(std::chrono::steady_clock::now() - started >= std::chrono::milliseconds(400));
+}
+
 TEST_CASE("regression_t FAST prices from the last delivered tick, not the live md buffer", "[regression][fast]")
 {
     const auto baseline = run_fast("regression.fast", 1, 400);
@@ -470,7 +505,7 @@ TEST_CASE("regression_t FAST prices from the last delivered tick, not the live m
     }
 }
 
-// regression.fast_slow: late_exec = 1.2s，整秒部分要放进 tv_sec（tv_nsec 放不下时 nanosleep 失败、永不发单）
+// regression.fast_slow: late_exec = 1.2s，一秒以上的延时照样发单
 TEST_CASE("regression_t FAST supports late_exec of one second or more", "[regression][fast]")
 {
     REQUIRE(!run_fast("regression.fast_slow", 1, 1600).empty());

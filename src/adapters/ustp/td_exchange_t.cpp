@@ -37,6 +37,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       {
       }
       using _imp_t::send;
+      using _imp_t::shutdown;
       using _imp_t::run;
 
    private:
@@ -413,4 +414,9 @@ td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, c
 
 td_exchange_t::~td_exchange_t()
 {
+}
+
+void td_exchange_t::shutdown()
+{
+    impl_->shutdown();
 }

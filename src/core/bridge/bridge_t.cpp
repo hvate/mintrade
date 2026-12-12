@@ -6,14 +6,49 @@
  */
 
 #include "bridge_t.h"
+#include "ploutus/log/logger_t.h"
 #include "ploutus/trade/trade_server_t.h"
+
+#include <exception>
 
 using namespace ploutus::bridge;
 using ploutus::exchange::td_sim_i;
+using ploutus::trade::trade_server_t;
 
 bridge_t::bridge_t(std::shared_ptr<ploutus::exchange::td_sim_i> td)
   : td_(td)
 {
+}
+
+bridge_t::~bridge_t()
+{
+    try
+    {
+        shutdown();
+    }
+    catch (const std::exception& error)
+    {
+        PLOUTUS_LOGE("[bridge] shutdown in destructor failed error={}", error.what());
+    }
+}
+
+void bridge_t::shutdown()
+{
+    for (const auto& strat : strats_)
+    {
+        strat->shutdown();
+    }
+    for (const auto& ts : trade_servers_)
+    {
+        ts->shutdown();
+    }
+}
+
+std::shared_ptr<trade_server_t> bridge_t::new_trade_server()
+{
+    auto ts = trade_server_t::new_trade_server(td_, true);
+    trade_servers_.push_back(ts);
+    return ts;
 }
 
 double bridge_t::get_total_pnl()

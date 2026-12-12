@@ -81,6 +81,8 @@ build/bin/demo_live_trading_system
 
 实盘替换：仅将 `md_replayer_t` 换为交易所 `Md` 适配器；`Ss` / `Ts` / `regression_t::new_strategy` 组装不变。仿真 Td 换为真实 `Td` 连柜台。
 
+各组件登记到运行时 `engine_t`：回放结束后先 `ts->wait_idle()` 等 Ts 处理完排队的单和回报（汇总才完整），退出前 `engine.shutdown()` 按 策略 → Md → Ss → Ts → Td 关停并 join 线程，见 [runtime/README.md](../src/core/runtime/README.md)。
+
 ---
 
 ## 5. 路径 A：单次回放回测（推荐入门）
@@ -488,14 +490,17 @@ conf.add("symbol", ploutus_env.config_path("symbol_list.conf"))
 conf.add("strategy", ploutus_env.config_path("strategy_info.conf"))
 conf.add("risk", ploutus_env.config_path("risk.conf"))
 
-td = mkt.TdRander(pass_rate=1.0)
-md = mkt.MdReplayer([tick_file])
-ss = mkt.Ss(md, multithread=False)
-ts = mkt.Ts(td)
-strat = prc.Strategy("regression.smoke", "20161111", ts, ss)
+engine = mkt.Engine()      # 结束时按 策略 -> Md -> Ss -> Ts -> Td 关停
+td = engine.add_td(mkt.TdRander(pass_rate=1.0))
+md = engine.add_md(mkt.MdReplayer([tick_file]))
+ss = engine.add_ss(mkt.Ss(md, multithread=False))
+ts = engine.add_ts(mkt.Ts(td))
+strat = engine.add_strategy(prc.Strategy("regression.smoke", "20161111", ts, ss))
 
 strat.start()
 md.run(0)
+ts.wait_idle()             # Ts 在自己的线程上处理订单：等它处理完，PnL 才完整
+engine.shutdown()
 strat.show_pnl()
 ```
 

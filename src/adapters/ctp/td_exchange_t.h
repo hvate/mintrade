@@ -10,6 +10,7 @@
 #include "ploutus/log/logger_t.h"
 #include "ploutus/protobuf/msg_t.h"
 #include "ploutus/interface/sender_i.h"
+#include "ploutus/interface/lifecycle_i.h"
 #include "ploutus/interface/order_recovery_i.h"
 #include "ploutus/interface/td_session_source_i.h"
 #include "ploutus/interface/external_order_source_i.h"
@@ -19,7 +20,7 @@
 
 namespace ctp
 {
-    class td_exchange_t final : public ploutus::i::sender_i, public ploutus::i::order_recovery_i,
+    class td_exchange_t final : public ploutus::i::sender_i, public ploutus::i::lifecycle_i, public ploutus::i::order_recovery_i,
         public ploutus::i::external_order_source_i, public ploutus::i::td_session_source_i
     {
         public:
@@ -30,6 +31,8 @@ namespace ctp
             td_exchange_t& operator = (const td_exchange_t&) = delete;
             ~td_exchange_t();
             virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
+            // 断开柜台 API 并停掉本适配器的线程（FTDC 模板 shutdown）；幂等，不得在柜台回调线程上调用
+            void shutdown() override;
 
             void reconcile_order(uint64_t td_id, const std::string& session, const std::string& contract,
                 const std::shared_ptr<ploutus::i::receptor_i>& receptor) override;

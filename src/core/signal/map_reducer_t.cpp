@@ -45,6 +45,11 @@ class map_reducer_t::inline_dispatcher_t
         void recv(const msg_t& msg)
         {
             std::unique_lock<std::recursive_mutex> lock(mutex_);
+            if (shut_down_)
+            {
+                return;
+            }
+
             switch (msg.type)
             {
                 case msg_t::AKU_MKT:
@@ -67,6 +72,11 @@ class map_reducer_t::inline_dispatcher_t
         void add(const std::shared_ptr<receptor_i>& rcv, const std::shared_ptr<batcher_i>& batcher)
         {
             std::unique_lock<std::recursive_mutex> lock(mutex_);
+            if (shut_down_)
+            {
+                return;
+            }
+
             if (state_ != kNoAck)
             {
                 subscription_result_t result;
@@ -124,9 +134,22 @@ class map_reducer_t::inline_dispatcher_t
             return rcvs_.empty();
         }
 
+        // 之后不再分发行情、不再接新订阅；并行分发的线程池在这里 join
+        void shutdown()
+        {
+            std::unique_lock<std::recursive_mutex> lock(mutex_);
+            if (shut_down_)
+            {
+                return;
+            }
+            shut_down_ = true;
+            stop_workers();
+        }
+
     private:
         virtual void more_rcv() { }
         virtual void less_rcv() { }
+        virtual void stop_workers() { }
 
         void handle_result(const subscription_result_t& result)
         {
@@ -211,6 +234,7 @@ class map_reducer_t::inline_dispatcher_t
 
         std::string contract_;
         std::recursive_mutex mutex_;
+        bool shut_down_ = false;     // 持 mutex_ 读写
         std::set<std::shared_ptr<receptor_i>> rcvs_;
         std::set<std::shared_ptr<batcher_i>> batchers_;
         std::multimap<std::shared_ptr<receptor_i>, std::shared_ptr<batcher_i>> rcv2batcher_;
@@ -246,6 +270,11 @@ class map_reducer_t::parallel_dispatcher_t final : public map_reducer_t::inline_
             {
                 market_dispatch_pool_t::kill();
             }
+        }
+
+        virtual void stop_workers() override
+        {
+            market_dispatch_pool_t::kill_all();
         }
 
         virtual void each_map(const market_data_t& market_data, const std::shared_ptr<receptor_i>& rcv, size_t index) override
@@ -300,6 +329,11 @@ void map_reducer_t::del(const std::set<std::shared_ptr<receptor_i>>& rcvs)
 bool map_reducer_t::empty()
 {
     return dispatcher_->empty();
+}
+
+void map_reducer_t::shutdown()
+{
+    dispatcher_->shutdown();
 }
 
 void map_reducer_t::recv(const protobuf::msg_t& msg)

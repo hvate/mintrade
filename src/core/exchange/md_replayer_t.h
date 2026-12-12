@@ -6,6 +6,7 @@
  *
  * 回测/离线入口：读取历史 market_data 文件，按 SUB_MKT 订阅队列推送 PUB_MKT。
  * run(steps) 驱动回放步进；与 Signal Server、Bridge 联用见 docs/BACKTEST.md。
+ * 回放在调用 run 的线程上同步推送，本类没有自己的线程；shutdown() 让正在跑的 run 在当前 tick 后返回。
  */
 #ifndef __PLOUTUS_EXCHANGE_MD_REPLAYER_T__
 #define __PLOUTUS_EXCHANGE_MD_REPLAYER_T__
@@ -16,8 +17,12 @@
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/interface/sender_i.h"
+#include "ploutus/interface/lifecycle_i.h"
 
 #include <queue>
+#include <mutex>
+#include <atomic>
+#include <thread>
 #include <vector>
 #include <memory>
 #include <utility>
@@ -31,7 +36,7 @@ namespace ploutus
         * 历史行情 sender：send(SUB_MKT) 入队订阅，run 时按时间序 emit PUB_MKT。
         * 继承 md_monitor_t 做合约/文件切换监控。
         */
-        class md_replayer_t : public i::sender_i, private md_monitor_t
+        class md_replayer_t : public i::sender_i, public i::lifecycle_i, private md_monitor_t
         {
             public:
                 /**
@@ -43,8 +48,13 @@ namespace ploutus
                 ~md_replayer_t();
                 /** SUB_MKT/UNS_MKT：登记/移除 receptor；不立即读文件。 */
                 virtual void send(protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> recptor) override final;
-                /** 推进回放；steps=0 表示跑至文件结束。返回本步处理的 tick 数。 */
+                /** 推进回放；steps=0 表示跑至文件结束。返回本步处理的 tick 数。shutdown 之后直接返回 0。 */
                 size_t run(size_t steps = 0);
+                /**
+                 * 停止回放：正在别的线程上跑的 run 推完当前 tick 后返回，本调用等到它返回为止；
+                 * 在回放回调里调用（同一线程）时不等，run 推完当前 tick 后返回。之后的 run 不再推送。
+                 */
+                void shutdown() override;
 
             private:
                 /** 打开 files_[file_index_] 对应的 ifstream；文件耗尽时返回 nullptr。 */
@@ -62,6 +72,9 @@ namespace ploutus
                 std::vector<boost::filesystem::path> files_;         // 历史行情文件列表；按序回放
                 size_t file_index_;                                  // 当前回放文件下标；nxt_ifs 递增
                 std::shared_ptr<os::ifstream> ifs_;                  // 当前打开的文件流；EOF 时切换下一文件
+                std::recursive_mutex run_mutex_;                     // run 期间持有；shutdown 借它等 run 返回
+                std::atomic<bool> shut_down_{ false };
+                std::atomic<std::thread::id> running_thread_{};      // 正在执行 run 的线程
         };
     }
 }

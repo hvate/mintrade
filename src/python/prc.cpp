@@ -9,10 +9,12 @@
  * 策略账由 position_monitor_t 本地增量维护。
  */
 #include "export.h"
+#include "ploutus/log/logger_t.h"
 #include "ploutus/pricer/tick_dumper_t.h"
 #include "ploutus/pricer/cond_trader_t.h"
 #include "console/td_console_t.h"
 #include "ploutus/pricer/query_dumper_t.h"
+#include "ploutus/signal/signal_server_t.h"
 #include "ploutus/pricer/callback_pricer_t.h"
 #include "ploutus/pricer/strategy/regression_t.h"
 #include "ploutus/pricer/strategy/model_dumper_t.h"
@@ -178,12 +180,17 @@ extern "C"
         return td_con;
     }
 
-    /** Ss+Td 模式：ss 为 signal_server_t，td 为 trade sender。 */
+    /** Ss+Td 模式：ss 为 new_signal_server 的句柄（shared_ptr<sender_i>*），td 为 trade sender。 */
     C_MOD_API void * new_td_console_md(void* ss, void* td)
     {
         assert(td);
         assert(ss);
-        auto ss_mkt = *(static_cast<std::shared_ptr<signal_server_t>*>(ss));
+        auto ss_mkt = std::dynamic_pointer_cast<signal_server_t>(*(static_cast<std::shared_ptr<sender_i>*>(ss)));
+        if (!ss_mkt)
+        {
+            PLOUTUS_LOGE("[py_prc] new_td_console_md: handle is not a signal server");
+            return nullptr;
+        }
         auto td_mkt = *(static_cast<std::shared_ptr<sender_i>*>(td));
         auto td_con = new std::shared_ptr<receptor_i>;
         *td_con = td_console_t::new_console(ss_mkt,td_mkt);

@@ -43,6 +43,9 @@ namespace ploutus
                 /** 无 calc 订阅者为 true。 */
                 bool empty();
 
+                /** 不再分发行情、不再接新订阅；多线程分发时 join 线程池。幂等。 */
+                void shutdown();
+
                 /** 移除 calc/batcher 对；可能触发 UNS_SYM。 */
                 void del(const std::set<std::shared_ptr<receptor_i>>& rcvs);
 

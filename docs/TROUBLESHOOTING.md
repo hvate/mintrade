@@ -137,8 +137,9 @@ bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
 | `mkt.Td` / `mkt.Md` 为 **NULL**（适配器未编入） | 看构建日志 `Skipping`；CTP 用 `build-minimal.sh` + SDK；**Md** 会 `_require_handle` 抛错，**Td 不会** |
 | 混用系统旧版 `site-packages/ploutus` | 只用 `build/ploutus` + `run-ploutus.sh` |
 | CTP 厂商 `.so` 未在 `LD_LIBRARY_PATH` | `run-ploutus.sh` 或 `ploutus_env.setup()` |
+| **退出时**偶发崩溃（脚本 / demo 已经打完汇总） | Ts 工作线程、FAST 执行线程或行情线程在进程退出时还在跑，碰到已析构的全局配置。把 Md / Td / Ss / Ts / 策略登记到 `mkt.Engine`（C++ 用 `runtime::engine_t`），结束前先 `ts.wait_idle()` 再 `engine.shutdown()`；Python 忘了调时 `atexit` 会兜底关停。见 [TRADE_SERVER.md](TRADE_SERVER.md)「关停」 |
 
-日志关键词：`MD adapter not built`、`TD adapter not built`、`fail_td`。
+日志关键词：`MD adapter not built`、`TD adapter not built`、`fail_td`；退出时看 `[engine] shutdown done`、`order dropped after shutdown`。
 
 ### `ImportError: No module named ploutus`
 
@@ -243,7 +244,7 @@ cmake --build . --target ut
 ctest --output-on-failure -R ploutus_ut
 ```
 
-默认 **269** 个用例（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（32）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（51，`trade_server_test.cpp` 共 59 例）、`./ut "[split]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（7）、`./ut "[risk_config]"`（4）、`./ut "[actor]"`（4）、`./ut "[capital_check]"`（2）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（8）、`./ut "[strat_position]"`（3）。
+默认 **285** 个用例（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（34）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（53，`trade_server_test.cpp` 共 61 例）、`./ut "[split]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（7）、`./ut "[risk_config]"`（4）、`./ut "[actor]"`（4）、`./ut "[engine]"`（9）、`./ut "[shutdown]"`（7）、`./ut "[capital_check]"`（2）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（8）、`./ut "[strat_position]"`（3）。
 
 完整说明（`regression_fixture.h`、`config_fake::init_conf_zero_risk`、目录布局）：[tests/README.md](../tests/README.md)。
 

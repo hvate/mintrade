@@ -135,8 +135,8 @@ flowchart TB
 | 维度 | 说明 |
 |------|------|
 | **中文** | 略提前于下一 tick 的异步 IOC |
-| **触发** | **PUB_MKT** → `fast_md_logic` **detach** 独立线程 |
-| **决策** | `nanosleep(late_exec)` 后读 **`last_signal`**（非 `cmpl_signal`）；`tgt_px = 当前 mid + signal_value×tick`；按 take/low_take 算四条 **IOC 限价**（`floor`/`ceil` 对齐 tick）；`bigsig` 过滤开仓；反向 `bigsig` 平仓走 `smart_market_order` |
+| **触发** | **PUB_MKT** → `fast_md_logic` 在本模式的执行线程（`runtime::actor_t`）上登记 `late_exec` 后到期的定时任务；策略 `shutdown()` 时排着的任务作废、线程 join |
+| **决策** | 到期后读 **`last_signal`**（非 `cmpl_signal`）；`tgt_px = 当前 mid + signal_value×tick`；按 take/low_take 算四条 **IOC 限价**（`floor`/`ceil` 对齐 tick）；`bigsig` 过滤开仓；反向 `bigsig` 平仓走 `smart_market_order` |
 | **相对 MR** | **不用 spread 阈值线**；忽略 `exec_mode`（硬编码 IOC / market）；`theo_position ≠ 0` 时跳过 |
 | **配置** | `take`, `low_take`, **`late_exec`**（纳秒，默认 **450**）, `big_sig_*` |
 | **代码** | [`modes/fast_mode_t.cpp`](../src/core/pricer/strategy/modes/fast_mode_t.cpp) |

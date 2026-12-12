@@ -13,6 +13,7 @@
 #include <ploutus/exchange/md_replayer_t.h>
 #include <ploutus/exchange/td_rander_t.h>
 #include <ploutus/pricer/cond_trader_t.h>
+#include <ploutus/runtime/engine_t.h>
 #include <ploutus/trade/trade_server_t.h>
 
 #include <atomic>
@@ -24,6 +25,7 @@ using ploutus::exchange::td_rander_t;
 using ploutus::pricer::cond_trader_t;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::runtime::engine_t;
 using ploutus::trade::trade_server_t;
 
 namespace
@@ -98,13 +100,15 @@ int main(int argc, char** argv)
 
     load_backtest_configs();
 
+    // 各组件登记到 engine，main 返回前按依赖顺序关停（提前 return 时由析构兜底）
+    engine_t engine;
     auto td_inner = std::make_shared<td_rander_t>(seed, pass_rate);
-    auto td = std::make_shared<order_tap_t>(td_inner);
+    auto td = engine.add(engine_t::role_t::td, std::make_shared<order_tap_t>(td_inner), "td_rander");
     // 条件单必须经过 Ts 风控；order_tap_t 只在 Ts 放行后统计真正到达 Td 的报单
-    auto ts = trade_server_t::new_trade_server(td);
+    auto ts = engine.add(engine_t::role_t::trade, trade_server_t::new_trade_server(td), "ts");
 
     std::vector<boost::filesystem::path> files{boost::filesystem::path(tick_file)};
-    auto md = std::make_shared<md_replayer_t>(files);
+    auto md = engine.add(engine_t::role_t::md, std::make_shared<md_replayer_t>(files), "md_replayer");
 
     const int orders_before = td->orders_sent();
     auto trader = cond_trader_t::new_cond_trader(
@@ -139,5 +143,6 @@ int main(int argc, char** argv)
     }
 
     (void)trader;
+    engine.shutdown();
     return 0;
 }

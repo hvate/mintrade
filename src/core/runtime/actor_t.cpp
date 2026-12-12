@@ -13,7 +13,7 @@
 
 namespace ploutus
 {
-    namespace trade
+    namespace runtime
     {
         actor_t::actor_t(std::string log_tag)
           : tag_(std::move(log_tag))
@@ -187,5 +187,5 @@ namespace ploutus
                 cv_.notify_all();
             }
         }
-    } // namespace trade
+    } // namespace runtime
 } // namespace ploutus

@@ -10,17 +10,38 @@
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/trade/trade_server_t.h"
 
+#include <exception>
+
 using namespace ploutus::bridge;
 using ploutus::i::sender_i;
 using ploutus::exchange::td_sim_i;
 using ploutus::trade::trade_server_t;
 
 regressionv3_t::regressionv3_t(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td, std::shared_ptr<ploutus::i::sender_i> ss)
-  : core_(core_t::new_strategy(strategy_name, tradingday, trade_server_t::new_trade_server(td, true), ss)),
+  : trade_server_(trade_server_t::new_trade_server(td, true)),
+    core_(core_t::new_strategy(strategy_name, tradingday, trade_server_, ss)),
     td_(td)
 {
     PLOUTUS_LOGD("[regression_v3] bridge regression_v3 load strategy {}", strategy_name);
     core_->start();
+}
+
+regressionv3_t::~regressionv3_t()
+{
+    try
+    {
+        shutdown();
+    }
+    catch (const std::exception& error)
+    {
+        PLOUTUS_LOGE("[regression_v3] shutdown in destructor failed error={}", error.what());
+    }
+}
+
+void regressionv3_t::shutdown()
+{
+    core_->shutdown();
+    trade_server_->shutdown();
 }
 
 double regressionv3_t::get_total_pnl()

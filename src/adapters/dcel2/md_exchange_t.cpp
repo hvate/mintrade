@@ -250,6 +250,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
         {
         }
         using _imp_t::send;
+        using _imp_t::shutdown;
 };
 
 md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
@@ -259,6 +260,11 @@ md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, c
 
 md_exchange_t::~md_exchange_t()
 {
+}
+
+void md_exchange_t::shutdown()
+{
+    impl_->shutdown();
 }
 
 void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)

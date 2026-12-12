@@ -52,14 +52,19 @@ def main():
     print("Trading day:", TRADING_DAY)
     print("Strategy   :", STRATEGY_NAME)
 
-    td = mkt.TdRander(pass_rate=PASS_RATE)
-    md = mkt.MdReplayer([TICK_FILE])
-    ss = mkt.Ss(md, multithread=False)
-    ts = mkt.Ts(td)
-    strat = prc.Strategy(STRATEGY_NAME, TRADING_DAY, ts, ss)
+    # 各组件登记到 Engine，结束前按 策略 -> Md -> Ss -> Ts -> Td 关停并 join 后台线程
+    engine = mkt.Engine()
+    td = engine.add_td(mkt.TdRander(pass_rate=PASS_RATE), "td_rander")
+    md = engine.add_md(mkt.MdReplayer([TICK_FILE]), "md_replayer")
+    ss = engine.add_ss(mkt.Ss(md, multithread=False))
+    ts = engine.add_ts(mkt.Ts(td))
+    strat = engine.add_strategy(prc.Strategy(STRATEGY_NAME, TRADING_DAY, ts, ss), STRATEGY_NAME)
 
     strat.start()
     ticks = md.run(0)
+    # 回放在本线程同步推送，Ts 在自己的线程上处理订单：等它处理完，汇总才完整
+    ts.wait_idle()
+    engine.shutdown()
     strat.show_pnl()
     strat.show_position()
     print("Ticks replayed:", ticks)

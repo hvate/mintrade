@@ -129,6 +129,12 @@ namespace ploutus
                      * 理论持仓不动，登录后策略下一次计算重新发单。
                      */
                     bool td_connected() const { return td_connected_; }
+                    /**
+                     * 关停发单口（regression_t::shutdown 调用）：之后 place_limit_order / cancel_limit_order 直接丢弃，
+                     * 回报照常记账。不可恢复。
+                     */
+                    void shutdown();
+                    bool is_shut_down() const { return shut_down_; }
                     /** 对所有 bid_orders_ 发 ABT_ORD。 */
                     void cancel_all_bids();
                     /** 对所有 ask_orders_ 发 ABT_ORD。 */
@@ -278,6 +284,8 @@ namespace ploutus
                     std::atomic<bool> recovery_wait_logged_{false};
                     std::atomic<bool> td_connected_{true};          // 见 td_connected()
                     std::atomic<bool> td_pause_logged_{false};      // 本次断线已打过丢单日志
+                    std::atomic<bool> shut_down_{false};            // 见 shutdown()
+                    std::atomic<bool> shut_down_logged_{false};     // 关停后丢单日志只打一次
             };
         }
     }

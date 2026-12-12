@@ -645,8 +645,22 @@ void order_handler_t::gfd_limit_order(uint64_t timestamp, int64_t volume, double
  * 首次撤单将 order_info.stat 置 -1；已在撤单中则跳过，避免重复 ABT_ORD。
  * Ts 将策略 local_id 反查为 Td local_id 后转发柜台（见 trade_server_t::recv ABT_ORD）。
  */
+void order_handler_t::shutdown()
+{
+    if (!shut_down_.exchange(true))
+    {
+        PLOUTUS_LOGI("{} shutdown: no more orders or cancels from this strategy", tag_);
+    }
+}
+
 void order_handler_t::cancel_limit_order(uint64_t local_id)
 {
+    if (shut_down_)
+    {
+        PLOUTUS_LOGI("{} cancel dropped after shutdown local_id={}", tag_, local_id);
+        return;
+    }
+
     double price = 0.0;
     int64_t volume = 0;
     std::string exchange_id;
@@ -885,6 +899,15 @@ void order_handler_t::aggressive_limit_order(uint64_t timestamp, int64_t volume)
  */
 void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond)
 {
+    if (shut_down_)
+    {
+        if (!shut_down_logged_.exchange(true))
+        {
+            PLOUTUS_LOGI("{} order dropped after shutdown volume={} price={}", tag_, volume, price);
+        }
+        return;
+    }
+
     if (!recovery_done_)
     {
         // 理论持仓不动，策略下一次计算会重新发单

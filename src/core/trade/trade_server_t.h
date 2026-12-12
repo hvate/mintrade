@@ -10,12 +10,13 @@
  *   - 所有 public 入口只把「命令」投递到 actor_t，立即返回；
  *   - 唯一工作线程串行执行命令和定时任务：改状态 + 调 td_adapter_->send / receptor->recv；
  *   - 无业务锁、无锁内回调、无跨线程状态竞争；策略在回调里再 send 只是再投一条命令。
+ *   - 进程退出前由 runtime::engine_t（或调用方自己）调 shutdown() 在调用方线程 join 工作线程。
  */
 #ifndef __PLOUTUS_OMS_TRADE_SERVER_T__
 #define __PLOUTUS_OMS_TRADE_SERVER_T__
 
 
-#include "actor_t.h"
+#include "ploutus/runtime/actor_t.h"
 #include "account_guard_t.h"
 #include "order_types_t.h"
 #include "order_rules_t.h"
@@ -28,6 +29,7 @@
 #include "protobuf/query_t.pb.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
+#include "ploutus/interface/lifecycle_i.h"
 
 #include <map>
 #include <cmath>
@@ -77,7 +79,7 @@ namespace ploutus
             std::vector<live_order_t> live_orders;
         };
 
-        class trade_server_t : public i::sender_i, public i::receptor_i
+        class trade_server_t : public i::sender_i, public i::receptor_i, public i::lifecycle_i
         {
             public:
                 using claim_callback_t = std::function<void(const recovered_owner_state_t&)>;
@@ -121,6 +123,12 @@ namespace ploutus
 
                 // 阻塞至 mailbox 清空（单测 / 关停前对齐用；不得在工作线程调用）。
                 void wait_idle();
+
+                /**
+                 * 关停：不再接受新命令（之后的下单记 ERROR 丢弃，柜台回报不再处理），定时任务作废；
+                 * 已入队的命令执行完后在调用方线程 join 工作线程。幂等；在工作线程上调用抛 std::logic_error。
+                 */
+                void shutdown() override;
 
                 /**
                  * 打开订单流水文件（每个账户每个交易日一个），须在 init_query 和第一笔下单之前调用。
@@ -221,6 +229,7 @@ namespace ploutus
 
                 trade_server_t(std::shared_ptr<i::sender_i> td, risk_config_source_t risk_config, bool allow_close_today);
 
+                // 公开句柄释放时调用；可能在工作线程上（此时只能分离线程），所以进程退出前要先 shutdown()
                 void stop();
                 bool post(std::function<void()> job);
                 // 在工作线程上执行 fn 并返回其结果（见 actor_t::call）
@@ -343,7 +352,7 @@ namespace ploutus
                 std::shared_ptr<receptor_i> snapshot_receptor_;
 
                 // 工作线程和定时任务；放在最后，析构时最先停下
-                actor_t actor_{ "[trade_server]" };
+                runtime::actor_t actor_{ "[trade_server]" };
 
         };
 

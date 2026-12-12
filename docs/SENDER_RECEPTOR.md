@@ -63,6 +63,10 @@ public:
 
 常见实现：`regression_t`（策略）、`trade_server_t`（同时是 sender 也是 receptor）、`cacher_t` / `md_cacher_t`（本地订阅缓存）、`order_handler_t` 等。
 
+### `lifecycle_i` — 关停
+
+定义于 [`src/core/interface/lifecycle_i.h`](../src/core/interface/lifecycle_i.h)：有后台线程的组件（Ts、策略、Md、Ss、Td 适配器）实现 `shutdown()`，停掉自己的线程并在调用线程上 join；幂等，不得在组件自己的线程上调用。进程里一般不直接调，而是把组件登记到运行时 `engine_t`（Python `mkt.Engine`），由它按 策略 → Md → Ss → Ts → Td 的顺序统一关停，见 [runtime/README.md](../src/core/runtime/README.md)。
+
 ### 链式包装（了解即可）
 
 `receptor_chain_i` / `receptor_wchain_i` 可把多个 receptor 串成链，用于转发或组合回调。日常读代码时知道「消息可以经中间层再转给下一级」即可。

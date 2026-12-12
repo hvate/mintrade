@@ -3,10 +3,10 @@
  * All rights reserved.
  *
  * actor_t.h — 单工作线程执行器：mailbox 串行执行任务，外加按名字登记的定时任务。
- * 宿主（如 Ts）的状态只在工作线程上改，所以不需要业务锁；外部线程只投递任务。
+ * 宿主（如 Ts、FAST 模式）的状态只在工作线程上改，所以不需要业务锁；外部线程只投递任务。
  */
-#ifndef __PLOUTUS_OMS_ACTOR_T__
-#define __PLOUTUS_OMS_ACTOR_T__
+#ifndef __PLOUTUS_RUNTIME_ACTOR_T__
+#define __PLOUTUS_RUNTIME_ACTOR_T__
 
 #include <map>
 #include <deque>
@@ -22,7 +22,7 @@
 
 namespace ploutus
 {
-    namespace trade
+    namespace runtime
     {
         class actor_t final
         {
@@ -106,7 +106,7 @@ namespace ploutus
                 std::size_t active_jobs_ = 0;   // 已取出但还没执行完的任务数
                 std::thread worker_;
         };
-    } // namespace trade
+    } // namespace runtime
 } // namespace ploutus
 
 #endif

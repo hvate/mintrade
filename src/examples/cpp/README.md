@@ -556,6 +556,8 @@ build/bin/demo_market_update_backtest
 
 与 `demo_historical_tick_replay` 同一套 Ts+Ss+Strategy，额外打印策略状态、`show_position()`、`show_pnl()`、tick 计数等，便于对照实盘监控。
 
+各组件登记到 `runtime::engine_t`：回放结束先 `ts->wait_idle()` 再打汇总，`main` 返回前 `engine.shutdown()` 按 策略 → Md → Ss → Ts → Td 关停并 join 线程（回放类、CTP 类 demo 同样如此，见 [runtime/README.md](../../core/runtime/README.md)）。
+
 ```bash
 export PLOUTUS_REPLAY_DIR=src/examples/python/replayed_futures
 build/bin/demo_live_trading_system

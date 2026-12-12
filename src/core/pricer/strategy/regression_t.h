@@ -11,6 +11,7 @@
  * 线程契约：recv 会被多个线程调用（Ss 行情线程送 PUB_MKT / PUB_SIG，Ts 工作线程经订单责任链送 ORD_STS，
  *   控制线程调 start/stop/freeze 等）；recv 与全部公开接口都先拿 strategy_mutex_，策略逻辑串行执行。
  *   FAST 模式的后台下单线程不拿该锁，只读原子标记与快照（见 modes/pricer_modes.h fast_mode_t）。
+ * 关停：lifecycle_i::shutdown 由 runtime::engine_t 调用，见下方 shutdown()。
  * 工厂：new_strategy(strategy_name, tradingday, trade_server, signal_server)
  * 配置：strategy_info.conf（exec_mode、signal、bigsig、risk 等）
  * 详见 docs/SIGNAL_TO_ORDER.md、docs/E2E_PIPELINE.md。
@@ -32,6 +33,7 @@
 #include "protobuf/market_data_t.pb.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
+#include "ploutus/interface/lifecycle_i.h"
 #include "ploutus/time/trading_hours_t.h"
 
 #include <map>
@@ -47,7 +49,8 @@ namespace ploutus
     {
         namespace strategy
         {
-            class regression_t : public ploutus::i::receptor_i, public subscriber_t, public std::enable_shared_from_this<regression_t>
+            class regression_t : public ploutus::i::receptor_i, public subscriber_t, public ploutus::i::lifecycle_i,
+                public std::enable_shared_from_this<regression_t>
             {
                     // 各模式经 pricer_mode_t 的引用成员与转发函数读写本类状态
                     friend class pricer_mode_t;
@@ -93,6 +96,11 @@ namespace ploutus
                     void start();
                     /** close_all_position → unsubscribe → 停止收单逻辑。 */
                     void stop();
+                    /**
+                     * 关停：之后不再处理任何消息、不再发单和撤单，FAST 模式还没到期的延迟单作废、正在执行的等它结束。
+                     * 不撤单、不平仓（那是 stop / kill 的事，需要的话在 shutdown 之前调）。幂等。
+                     */
+                    void shutdown() override;
                     /** 暂停发单逻辑，仍收行情/因子（进入 PSEUDO_TRADING）。 */
                     void freeze();
                     /** 解除 freeze，恢复 TRADING。 */
@@ -221,6 +229,7 @@ namespace ploutus
                     ploutus::time::trading_hours_t trading_hours_;         // 交易时段判定；freeze/stop 与 bar 边界
                     std::vector<ploutus::signal::signal_t*> signals_;      // SUB_SIG 绑定的因子指针；PUB_SIG 更新 value
                     std::unique_ptr<pricer_mode_t> mode_;                  // 本策略的交易模式；init 时按 pricer_type 建好，之后不变
+                    bool shut_down_ = false;                               // 见 shutdown()；持策略锁读写
             };
         }
     }

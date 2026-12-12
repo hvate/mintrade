@@ -259,6 +259,8 @@ class Tcon(Pricer):
             if not isinstance(ss_mkt, Market):
                 raise ArgumentError()
             self._as_parameter_ = new_td_console_md(ss_mkt, td)
+            if not self._as_parameter_:
+                raise RuntimeError('Tcon: md / ss must be a signal server (mkt.Ss), see log')
 
     NORMAL = 0
     ETF = 1

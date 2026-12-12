@@ -440,6 +440,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor, const std::string& appid, const std::string& authcode)
         : _imp_t(ip, broker, user, password, int(0), [exchange, broker, appid, authcode, this]() { auto api = new td_api_t(exchange,broker, appid, authcode); this->api_ = api; return api; }, false), id_(0), account_(investor) {}
       using _imp_t::send;
+      using _imp_t::shutdown;
       using _imp_t::run;
 
    private:
@@ -825,4 +826,9 @@ td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, c
 
 td_exchange_t::~td_exchange_t()
 {
+}
+
+void td_exchange_t::shutdown()
+{
+    impl_->shutdown();
 }

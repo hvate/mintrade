@@ -11,6 +11,7 @@
 
 #include "ploutus/exchange/td_sim_i.h"
 #include "ploutus/interface/sender_i.h"
+#include "ploutus/interface/lifecycle_i.h"
 #include "pricer/strategy/regression_t.h"
 
 #include <memory>
@@ -19,13 +20,18 @@
 
 namespace ploutus
 {
+    namespace trade
+    {
+        class trade_server_t;
+    }
+
     namespace bridge
     {
         /**
         * 单策略回测宿主：外接 Ss sender，不内嵌 mock Signal Server。
         * 构造时加载 strategy 并 register 至 td_ / ss_。
         */
-        class regressionv3_t
+        class regressionv3_t : public i::lifecycle_i
         {
             public:
                 /**
@@ -37,7 +43,11 @@ namespace ploutus
                 regressionv3_t(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td, std::shared_ptr<ploutus::i::sender_i> ss);
                 regressionv3_t(const regressionv3_t&) = delete;
                 regressionv3_t& operator = (const regressionv3_t&) = delete;
-                ~regressionv3_t() = default;
+                // 调 shutdown（异常只记日志）
+                ~regressionv3_t();
+
+                /** 关停策略，再关停它的 Ts（执行完已入队的命令后 join）。幂等。 */
+                void shutdown() override;
 
                 int get_cancel_qty();
                 int get_filled_qty();
@@ -55,6 +65,7 @@ namespace ploutus
                 using core_t = pricer::strategy::regression_t;
 
             private:
+                std::shared_ptr<trade::trade_server_t> trade_server_;   // core_ 用的 Ts；须先于 core_ 声明（构造顺序）
                 std::shared_ptr<core_t> core_;                        // 加载的 regression_t 策略实例
                 std::shared_ptr<ploutus::exchange::td_sim_i> td_;     // 外接仿真柜台；与外部 Ss 联调
         };

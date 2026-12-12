@@ -79,13 +79,14 @@ flowchart TB
 ```
 src/core/
 ├── CMakeLists.txt          # ploutus_core 静态库、proto 生成、Python pb2 目标
-├── interface/              # sender_i、receptor_i、serializer 抽象
+├── interface/              # sender_i、receptor_i、lifecycle_i、serializer 抽象
 ├── protobuf/               # msg_t、.proto、db 序列化辅助
 ├── exchange/               # 行情/交易交换层、回放、仿真、FTDC 实现骨架
 │   └── ftdc/               # md/td exchange 通用实现（适配器可复用）
 ├── signal/                 # Signal Server、因子算法
 │   └── algorithm/          # bv_t、rel_t、ret_t … 各因子实现
 ├── trade/                  # Trade Server、订单/持仓/自成交检查
+├── runtime/                # actor_t 单线程执行器、engine_t 组件统一关停
 ├── pricer/                 # 行情消费、条件单、策略与 dump 工具
 │   └── strategy/           # regression_t 及子逻辑、order_handler_t 等（见 strategy/README.md）
 ├── fix/                    # FIX 消息类型（头文件；broker_t 等 WIP，未编入 ploutus_core）
@@ -125,6 +126,7 @@ src/core/
 | `i::receptor_i` | `recv(const msg_t & resp)` — 处理下行消息 |
 | `receptor_chain_i` / `receptor_wchain_i` | 可链式转发的 receptor 包装 |
 | `serializable_i` / `serializer_i` | 序列化接口，供 db、录播等使用 |
+| `i::lifecycle_i` | `shutdown()` — 停掉组件自己的后台线程；幂等、在调用线程上 join、不得在组件自己的线程上调用。由 `runtime::engine_t` 统一调度 |
 
 几乎所有服务（Md、Td、Signal Server、Trade Server、Replayer、Bridge）均实现或组合 `sender_i` / `receptor_i`。
 
@@ -180,7 +182,16 @@ Python 侧：`mkt.Ss(md)` 封装对应 C++ 对象。
 | `order_router_t` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
 | `self_trader_t` | 自成交压测：**本地 waiting 不经 Ts 风控**；转发 Ts 后走完整规则链（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §self_trader_t） |
 
-Python 侧：`mkt.Ts(td)`；回报路由**唯一机制**是 `send(..., receptor)` 登记的按单 receptor（无策略名表）。**线程**：Ts 是 Actor / 单写者——所有 public 入口只把命令投进 mailbox 后返回，唯一工作线程串行执行，状态只在该线程内修改（见 [TRADE_SERVER.md §线程与并发](../../docs/TRADE_SERVER.md#线程与并发)）。
+Python 侧：`mkt.Ts(td)`；回报路由**唯一机制**是 `send(..., receptor)` 登记的按单 receptor（无策略名表）。**线程**：Ts 是 Actor / 单写者——所有 public 入口只把命令投进 mailbox 后返回，唯一工作线程（`runtime::actor_t`）串行执行，状态只在该线程内修改（见 [TRADE_SERVER.md §线程与并发](../../docs/TRADE_SERVER.md#线程与并发)）。进程退出前由 `runtime::engine_t` 关停，见下节。
+
+### `runtime/`
+
+运行时层：管理各组件的后台线程，见 **[runtime/README.md](runtime/README.md)**。
+
+| 组件 | 说明 |
+|------|------|
+| `actor_t` | 单工作线程执行器：命令队列 + 命名定时任务；Ts 和 FAST 模式的延迟下单各用一个 |
+| `engine_t` | 登记 Md / Td / Ss / Ts / 策略，`shutdown()` 按 策略 → Md → Ss → Ts → Td 关停并 join 线程；Python `mkt.Engine` |
 
 ### `pricer/`
 

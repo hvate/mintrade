@@ -10,6 +10,7 @@
 #define __PLOUTUS_BRIDGE_REGRESSION_FAST_T__
 
 #include "ploutus/exchange/td_sim_i.h"
+#include "ploutus/interface/lifecycle_i.h"
 #include "pricer/strategy/regression_t.h"
 
 #include <memory>
@@ -17,6 +18,11 @@
 
 namespace ploutus
 {
+    namespace trade
+    {
+        class trade_server_t;
+    }
+
     namespace bridge
     {
         /**
@@ -24,7 +30,7 @@ namespace ploutus
         *
         * 示例：run("my_take") → 读 update_file → 末 tick 时间 + check_stat 汇总。
         */
-        class regression_fast_t
+        class regression_fast_t : public i::lifecycle_i
         {
             public:
                 /**
@@ -35,7 +41,11 @@ namespace ploutus
                 regression_fast_t(const std::string& update_file, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td);
                 regression_fast_t(const regression_fast_t&) = delete;
                 regression_fast_t& operator = (const regression_fast_t&) = delete;
-                ~regression_fast_t() = default;
+                // 调 shutdown（异常只记日志）
+                ~regression_fast_t();
+
+                /** 关停当前策略及其 Ts（执行完已入队的命令后 join）。幂等；之后 run 会建新的一对。 */
+                void shutdown() override;
 
                 /**
                  * 加载 strategy_name，回放 update 文件直至结束或 force_break。
@@ -69,6 +79,7 @@ namespace ploutus
                 std::string trading_day_;                              // update 文件交易日过滤
                 std::shared_ptr<market_update_replay_t> replay_feed_;                            // 内嵌 Ss；回放 MKT+SIG 至 strategy_
                 std::shared_ptr<strategy_t> strategy_;                        // 单策略 regression_t
+                std::shared_ptr<trade::trade_server_t> trade_server_;          // strategy_ 用的 Ts；换策略前先关停
                 std::shared_ptr<ploutus::exchange::td_sim_i> simulated_td_;     // 共享仿真柜台
         };
     }

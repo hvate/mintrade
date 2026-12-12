@@ -2,8 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * mkt.cpp — Md / Td / Ts / Ss / 多路行情合并 工厂与 Ts 配置 C ABI。
+ * mkt.cpp — Md / Td / Ts / Ss / 多路行情合并 工厂、Ts 配置与运行时 engine C ABI。
  * Ts 编排 rule_chain_t + order_ledger_t + order_router_t，外部并发安全。
+ * Md / Td / Ts / Ss / 合并器句柄统一是 std::shared_ptr<sender_i>*，由 del_market 释放；
+ * engine 句柄是 engine_t*，由 del_engine 释放（析构时没关停过就先关停）。
  */
 #ifdef PLOUTUS_BUILD_AMQP
 #include <amqp/md_exchange_t.h>
@@ -60,10 +62,12 @@
 #include "ploutus/exchange/td_rander_t.h"
 #include "ploutus/trade/trade_server_t.h"
 #include "ploutus/signal/signal_server_t.h"
+#include "ploutus/runtime/engine_t.h"
 
 using namespace ploutus::i;
 using namespace ploutus::exchange;
 
+using ploutus::runtime::engine_t;
 using ploutus::trade::trade_server_t;
 using ploutus::signal::signal_server_t;
 
@@ -86,6 +90,44 @@ namespace
         PLOUTUS_LOGE("[py_mkt] {} (type={})", msg, type);
         delete td;
         return nullptr;
+    }
+
+    // Python 侧 Engine.STRATEGY..TD 与 engine_t::role_t 的声明顺序一致
+    bool engine_role_from_int(int value, engine_t::role_t& role)
+    {
+        switch (value)
+        {
+            case 0: role = engine_t::role_t::strategy; return true;
+            case 1: role = engine_t::role_t::md; return true;
+            case 2: role = engine_t::role_t::signal; return true;
+            case 3: role = engine_t::role_t::trade; return true;
+            case 4: role = engine_t::role_t::td; return true;
+            default: return false;
+        }
+    }
+
+    template <typename T>
+    bool engine_add_handle(void* engine, int role_value, void* handle, const char* name)
+    {
+        engine_t::role_t role;
+        if (!engine || !handle || !engine_role_from_int(role_value, role))
+        {
+            PLOUTUS_LOGE("[py_mkt] engine add rejected role={} handle_null={} engine_null={}",
+                role_value, handle == nullptr, engine == nullptr);
+            return false;
+        }
+
+        try
+        {
+            static_cast<engine_t*>(engine)->add(role, *static_cast<std::shared_ptr<T>*>(handle), name ? name : "");
+            return true;
+        }
+        catch (const std::exception& error)
+        {
+            PLOUTUS_LOGE("[py_mkt] engine add failed role={} name={} error={}",
+                engine_t::role_name(role), name ? name : "", error.what());
+            return false;
+        }
     }
 
 }  // namespace
@@ -376,13 +418,41 @@ extern "C"
         }
     }
 
+    /**
+     * 停掉 Ts：之后的新单丢弃并记 ERROR，定时器作废，排队的任务处理完后 join 工作线程。幂等。
+     * 不得在 Ts 工作线程上调用（如策略回报回调里），否则记 E 日志并直接返回。
+     */
+    C_MOD_API void trade_server_shutdown(void* ts)
+    {
+        try
+        {
+            trade_server_from_handle(ts).shutdown();
+        }
+        catch (const std::exception& error)
+        {
+            PLOUTUS_LOGE("[py_mkt] trade server shutdown failed error={}", error.what());
+        }
+    }
+
+    /** 阻塞到 Ts 队列里的单和回报都处理完（汇总、关停前对齐用）。不得在 Ts 工作线程上调用。 */
+    C_MOD_API void trade_server_wait_idle(void* ts)
+    {
+        try
+        {
+            trade_server_from_handle(ts).wait_idle();
+        }
+        catch (const std::exception& error)
+        {
+            PLOUTUS_LOGE("[py_mkt] trade server wait idle failed error={}", error.what());
+        }
+    }
+
+    // 句柄与其它 Market 一样是 shared_ptr<sender_i>*，del_market 释放；要 signal_server_t 时 dynamic_pointer_cast
     C_MOD_API void * new_signal_server(void* md, bool multithread)
     {
         assert(md);
         auto md_mkt = *(static_cast<std::shared_ptr<sender_i>*>(md));
-        auto ss = new std::shared_ptr<signal_server_t>;
-        *ss = signal_server_t::new_signal_server(md_mkt, multithread);
-        return ss;
+        return new std::shared_ptr<sender_i>(signal_server_t::new_signal_server(md_mkt, multithread));
     }
 
     /**
@@ -461,5 +531,45 @@ extern "C"
     C_MOD_API void del_market(void* md)
     {
         delete static_cast<std::shared_ptr<ploutus::i::sender_i>*>(md);
+    }
+
+    /**
+     * 运行时 engine：登记各组件，engine_shutdown 时按 策略 → Md → Ss → Ts → Td 停掉并 join 后台线程。
+     * role 取值 0 策略、1 Md、2 Ss、3 Ts、4 Td。engine 复制一份 shared_ptr，Python 对象先释放也没关系。
+     */
+    C_MOD_API void* new_engine()
+    {
+        return new engine_t();
+    }
+
+    /** 登记 Market 句柄（Md / Td / Ss / Ts / 合并器 / 仿真 Md、Td，均为 shared_ptr<sender_i>*）。 */
+    C_MOD_API bool engine_add_sender(void* engine, int role, void* handle, const char* name)
+    {
+        return engine_add_handle<sender_i>(engine, role, handle, name);
+    }
+
+    /** 登记 Pricer 句柄（Strategy、TdConsole 等，shared_ptr<receptor_i>*）。 */
+    C_MOD_API bool engine_add_receptor(void* engine, int role, void* handle, const char* name)
+    {
+        return engine_add_handle<receptor_i>(engine, role, handle, name);
+    }
+
+    /** 关停全部登记的组件；幂等。不得在被登记组件自己的线程上调用（如策略回调里）。 */
+    C_MOD_API void engine_shutdown(void* engine)
+    {
+        if (engine)
+        {
+            static_cast<engine_t*>(engine)->shutdown();
+        }
+    }
+
+    C_MOD_API bool engine_is_shut_down(void* engine)
+    {
+        return engine && static_cast<engine_t*>(engine)->is_shut_down();
+    }
+
+    C_MOD_API void del_engine(void* engine)
+    {
+        delete static_cast<engine_t*>(engine);
     }
 }

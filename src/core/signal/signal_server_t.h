@@ -21,6 +21,7 @@
 #include "map_reducer_t.h"
 #include "ploutus/protobuf/msg_t.h"
 #include "ploutus/interface/sender_i.h"
+#include "ploutus/interface/lifecycle_i.h"
 #include "protobuf/subscription_t.pb.h"
 
 #include <map>
@@ -35,7 +36,7 @@ namespace ploutus
         * Signal Server：策略与 Md 之间的因子层，统一管理 calc/merger/pinger 生命周期。
         * new_signal_server(md, multi_thread) 为回测/实盘共用入口。
         */
-        class signal_server_t : public ploutus::i::sender_i
+        class signal_server_t : public ploutus::i::sender_i, public ploutus::i::lifecycle_i
         {
             public:
                 ~signal_server_t(void);
@@ -43,6 +44,12 @@ namespace ploutus
                 signal_server_t& operator = (const signal_server_t&) = delete;
                 /** 处理 SUB_SIG/SUB_SYM/UNS_* 等；维护 receptor → calc/merger 映射。 */
                 virtual void send(protobuf::msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
+                /**
+                 * 各合约的因子分发节点（SUB_SIG 建的 map_reducer）不再分发行情、因子不再更新，多线程分发的线程池 join；
+                 * 之后的订阅请求忽略。幂等。SUB_SYM 的行情订阅直接挂在 Md 上（local 时经 md_cacher），
+                 * 不经过这里，由 Md 关停来停（engine 里 Md 先于 Ss 停）。
+                 */
+                void shutdown() override;
 
             public:
                 static std::shared_ptr<signal_server_t> new_signal_server(std::shared_ptr<ploutus::i::sender_i> md, bool multi_thread = false);
@@ -91,6 +98,7 @@ namespace ploutus
 
             private:
                 std::mutex mutex_;
+                bool shut_down_ = false;                                                                                           // 见 shutdown()；持 mutex_ 读写
                 bool multi_thread_;                                                                                                // 传给 map_reducer；true 时 PUB_MKT fan-out 走线程池
                 std::shared_ptr<ploutus::i::sender_i> md_;                                                                         // 上游 Md sender；代策略 SUB_SYM/UNS_SYM
                 std::map<std::string, std::shared_ptr<calc_t>> signal2calc_;                                                       // 因子名 → calc_t；SUB_SIG 懒创建

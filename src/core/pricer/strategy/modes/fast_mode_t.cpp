@@ -2,23 +2,22 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * FAST 模式（EARLY_NEXT_TICK_MR，fast_mode_t）— 独立线程 late_exec 延迟后 IOC 吃单。
+ * FAST 模式（EARLY_NEXT_TICK_MR，fast_mode_t）— late_exec 延迟后 IOC 吃单。
  *
- * 链路：PUB_MKT → fast_md_logic → detach fast_trading_logic 线程
- *   → nanosleep(late_exec) → place_limit_order(IOC) / smart_market_order。
+ * 链路：PUB_MKT → fast_md_logic → 在 executor_ 上登记 late_exec 后到期的定时任务
+ *   → fast_trading_logic → place_limit_order(IOC) / smart_market_order。
  * 与 TAKE 共用 take_param（init 继承 take_mode_t）；bigsig 强制 cover/sell 时走 market。
  *
- * 线程：fast_trading_logic 跑在自己的线程上，不拿策略锁；只读 fast_tradable_，
+ * 线程：fast_trading_logic 跑在 executor_ 的工作线程上，不拿策略锁；只读 fast_tradable_，
  * 经 snapshot_mutex_ 取信号、bigsig、盘口快照（快照由 after_update 在策略线程里刷新）。
+ * executor_ 在 shutdown / 析构时 join，进程退出前不会有延迟单还在跑。
  */
 
 #include "pricer_modes.h"
 #include "../utils.h"
 #include "../regression_t.h"
 
-#include <cerrno>
-#include <system_error>
-#include <thread>
+#include <chrono>
 
 using namespace ploutus::pricer::strategy;
 using ploutus::time::nano_to_string;
@@ -50,7 +49,19 @@ namespace
     }
 } // namespace
 
-/** PUB_MKT：校验通过后 detach 异步 fast_trading_logic（不阻塞 md 线程）。 */
+void fast_mode_t::init(const std::string& strategy_name)
+{
+    take_mode_t::init(strategy_name);
+    executor_.start(nullptr);
+}
+
+void fast_mode_t::shutdown()
+{
+    fast_tradable_ = false;
+    executor_.stop();
+}
+
+/** PUB_MKT：校验通过后在 executor_ 上登记延迟单（不阻塞 md 线程）。 */
 void fast_mode_t::fast_md_logic()
 {
     uint64_t md_time = market_data_->timestamps.exchange;
@@ -87,8 +98,8 @@ void fast_mode_t::fast_md_logic()
         return;
     }
 
-    // theo_position / last_order_time 要等线程真正发单后才更新；late_exec 期间来的 tick
-    // 会通过上面的检查，所以用在途标记保证同一时刻只有一个 FAST 线程
+    // theo_position / last_order_time 要等延迟单真正发出后才更新；late_exec 期间来的 tick
+    // 会通过上面的检查，所以用在途标记保证同一时刻只有一笔延迟单
     bool expected = false;
     if (!fast_in_flight_.compare_exchange_strong(expected, true))
     {
@@ -96,50 +107,32 @@ void fast_mode_t::fast_md_logic()
         return;
     }
 
-    try
+    // late_exec 单位纳秒；到期任务在 executor_ 线程执行，参数按登记时的值拷贝
+    PLOUTUS_LOGI("{} schedule fast order md_timestamp {} late_exec_ns {}", tag_, nano_to_string(md_time), mode_param_.late_exec);
+    const auto due = runtime::actor_t::clock_t::now()
+        + std::chrono::nanoseconds(static_cast<std::chrono::nanoseconds::rep>(mode_param_.late_exec));
+    executor_.schedule("fast_order", due, [this, tag = tag_, stat = stat_, symbol = symbol_, param = mode_param_, md_time]
     {
-        std::thread(fast_trading_logic, shared_from_this(), this, tag_, stat_, symbol_, mode_param_, md_time).detach();
-    }
-    catch (const std::system_error& e)
-    {
-        fast_in_flight_ = false;
-        PLOUTUS_LOGE("{} failed to start fast trading thread error={}", tag_, e.what());
-    }
-    return;
+        fast_trading_logic(this, tag, stat, symbol, param, md_time);
+    });
 }
 
 /**
- * 异步交易线程：late_exec 纳秒 sleep 后按 tgt_px±take/low_take 算 IOC 限价；
+ * 延迟单（executor_ 线程，late_exec 到期后）：按 tgt_px±take/low_take 算 IOC 限价；
  * bigsig 方向过滤开仓；force_cover/force_sell 时平仓走 market。
  */
-void fast_mode_t::fast_trading_logic(std::shared_ptr<regression_t> strategy, fast_mode_t* mode, std::string tag_, regression_stat_t stat_, symbol_info_t symbol_, take_param_t param, uint64_t md_time)
+void fast_mode_t::fast_trading_logic(fast_mode_t* mode, std::string tag_, regression_stat_t stat_, symbol_info_t symbol_, take_param_t param, uint64_t md_time)
 {
-    (void)strategy; // 只用来保活：mode 归 regression_t 所有
     struct in_flight_guard_t
     {
         std::atomic<bool>& flag;
         ~in_flight_guard_t() { flag = false; }
     } in_flight_guard{ mode->fast_in_flight_ };
 
-    PLOUTUS_LOGI("{} before sleep md_timestamp {}", tag_, nano_to_string(md_time));
-
-    // late_exec 单位纳秒；tv_nsec 必须 < 1e9，所以拆成秒 + 纳秒；被信号打断时睡完剩余时间
-    struct timespec remaining;
-    remaining.tv_sec = static_cast<time_t>(param.late_exec / 1000000000ULL);
-    remaining.tv_nsec = static_cast<long>(param.late_exec % 1000000000ULL);
-    while (nanosleep(&remaining, &remaining) != 0)
-    {
-        if (errno != EINTR)
-        {
-            PLOUTUS_LOGE("{} nanosleep failed errno={} late_exec={}", tag_, errno, param.late_exec);
-            return;
-        }
-    }
-
-    // sleep 期间策略可能已 stop/freeze、出了交易时段或触及涨跌停预警，此时放弃本次发单
+    // late_exec 期间策略可能已 stop/freeze/关停、出了交易时段或触及涨跌停预警，此时放弃本次发单
     if (!mode->fast_tradable_)
     {
-        PLOUTUS_LOGI("{} skip fast order after sleep: strategy not tradable md_timestamp {}", tag_, nano_to_string(md_time));
+        PLOUTUS_LOGI("{} skip fast order after late_exec: strategy not tradable md_timestamp {}", tag_, nano_to_string(md_time));
         return;
     }
 
@@ -155,7 +148,7 @@ void fast_mode_t::fast_trading_logic(std::shared_ptr<regression_t> strategy, fas
     const signal_stat_t* signal = &signal_snapshot;
     const bigsig_stat_t* bigsig = &bigsig_snapshot;
 
-    PLOUTUS_LOGI("{} after sleep md_timestamps{} signal_timestamps {} sig_val {}", tag_, nano_to_string(md_time), nano_to_string(signal->lastupdate), signal->signal_value);
+    PLOUTUS_LOGI("{} after late_exec md_timestamps{} signal_timestamps {} sig_val {}", tag_, nano_to_string(md_time), nano_to_string(signal->lastupdate), signal->signal_value);
 
     if (std::isnan(signal->signal_value))
     {

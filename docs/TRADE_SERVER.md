@@ -31,7 +31,7 @@ flowchart LR
 | `order_router_t` | `order_router_t.*` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
 | `split_order_t` | `split_order_t.*` | 反手拆单的父单：各段子单的回报合成一笔父单回报 |
 | `order_journal_t` | `order_journal_t.*` | 订单流水：重启接管旧单，恢复本交易日的报单 / 撤单笔数 |
-| `actor_t` | `actor_t.*` | 单工作线程执行器：命令队列 + 命名定时任务（持仓快照重查、盘中资金对账、待核对查单） |
+| `runtime::actor_t` | [`runtime/actor_t.*`](../src/core/runtime/actor_t.h) | 单工作线程执行器：命令队列 + 命名定时任务（持仓快照重查、盘中资金对账、待核对查单）；FAST 模式的延迟下单也用它 |
 
 `trade_server_t` 自身按职责分文件：
 
@@ -314,6 +314,8 @@ ts.reset_margin(0)
 | `resume_trading()` | `resume_trading` | 恢复交易 |
 | `account_status()` | `account_status` | dict：`halted`、`halt_reason`、`daily_pnl`、`counters` |
 | `td_session_state()` | `td_session_state` | 柜台连接状态，0～3，常量 `Ts.TD_LOGGED_IN` 等 |
+| `wait_idle()` | `wait_idle` | 阻塞到队列里的单和回报处理完（回放跑完后、看汇总或关停前调用） |
+| `shutdown()` | `shutdown` | 关停，见 [§关停](#关停)；和其它组件一起用时改用 `mkt.Engine` |
 
 > 说明：`register_strategy` / `close_position` / `strategy_position` / `strategy_inflight_volume` 已于 2026-12-04 移除。策略账由策略本地 `position_monitor_t` 独立维护，不回头查询 Ts；一键平仓接口已撤销。
 
@@ -352,6 +354,17 @@ Ts **没有**按策略名的 receptor 名表——唯一路由机制是 `send(ms
 - 不得在工作线程调用；误用会抛 `std::logic_error`。
 - 单测在所有异步入口（`send` / `recv` / `init_query` / `reload_position` / `reset_margin` 等）后调用它，再断言副作用。
 
+### 关停
+
+`shutdown()`（`i::lifecycle_i`）停掉 Ts 的工作线程：
+
+- 之后的 `send` / `submit_order` 不再入队，下单记 ERROR `order dropped after shutdown` 并丢弃（`submit_order` 返回 0）；柜台回报也不再处理。
+- 定时任务作废；已经排队的命令照样执行完，然后在调用线程上 join 工作线程。关停期间到达的回报不处理，要完整的汇总先 `wait_idle()`。
+- 幂等；不得在工作线程上调用（如策略回报回调里），否则抛 `std::logic_error`，Ts 照常工作。
+- 不平仓、不撤单。需要的话先 `halt_trading()` 并等撤单回报。
+
+进程里有 Md / Ss / 策略时不要单独关 Ts：用运行时 [`engine_t`](../src/core/runtime/engine_t.h)（Python `mkt.Engine`）登记全部组件，由它按 **策略 → Md → Ss → Ts → Td** 依次关停，先切断新单的来源再停 Ts。不关停就让 `main` 返回时，Ts 工作线程可能还在处理排队的单，而进程已经在析构全局配置，会偶发段错误。
+
 文档与头文件注释见 [`trade_server_t.h`](../src/core/trade/trade_server_t.h) 文件头与类注释。
 
 ---
@@ -368,13 +381,16 @@ conf.add("symbol", ploutus_env.config_path("symbol_list.conf"))
 conf.add("strategy", ploutus_env.config_path("strategy_info.conf"))
 conf.add("risk", ploutus_env.config_path("risk.conf"))
 
-td = mkt.TdRander()                    # 或 mkt.Td(..., type=mkt.Td.CTP)
-md = mkt.MdReplayer([ploutus_env.replay_file()])
-ts = mkt.Ts(td)
-ss = mkt.Ss(md, multithread=False)
-strat = prc.Strategy("regression.smoke", "20161111", ts, ss)
+engine = mkt.Engine()                  # 结束时按 策略 -> Md -> Ss -> Ts -> Td 关停
+td = engine.add_td(mkt.TdRander())     # 或 mkt.Td(..., type=mkt.Td.CTP)
+md = engine.add_md(mkt.MdReplayer([ploutus_env.replay_file()]))
+ts = engine.add_ts(mkt.Ts(td))
+ss = engine.add_ss(mkt.Ss(md, multithread=False))
+strat = engine.add_strategy(prc.Strategy("regression.smoke", "20161111", ts, ss))
 strat.start()
 md.run()
+ts.wait_idle()                         # 排队的单和回报处理完
+engine.shutdown()                      # 忘了调时 atexit 兜底
 ```
 
 配置字段见 [CONFIG.md](CONFIG.md)。回放 + 因子见 [BACKTEST.md](BACKTEST.md)。

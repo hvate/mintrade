@@ -10,9 +10,14 @@
 #include <catch.hpp>
 
 #include <boost/filesystem.hpp>
+#include <atomic>
+#include <chrono>
 #include <fstream>
+#include <functional>
+#include <future>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace ploutus;
@@ -128,6 +133,104 @@ TEST_CASE("md_replayer SUB_MKT then ACK then PUB_MKT step-through", "[exchange][
     REQUIRE(receptor->acks().size() == 1);
     REQUIRE(receptor->pub_contracts().size() == 2);
     REQUIRE(receptor->pub_prices().back() == Approx(3001.0));
+
+    boost::filesystem::remove(replay_path);
+}
+
+namespace
+{
+    // 收到第 stop_at 条 PUB_MKT 时调用 on_stop
+    class stop_receptor_t final : public receptor_i
+    {
+        public:
+            void recv(const msg_t& msg) override final
+            {
+                if (msg.type == msg_t::PUB_MKT && ++pubs == stop_at && on_stop)
+                {
+                    on_stop();
+                }
+            }
+
+            size_t pubs = 0;
+            size_t stop_at = 0;
+            std::function<void()> on_stop;
+    };
+} // namespace
+
+TEST_CASE("md_replayer shutdown inside a callback stops the running replay", "[exchange][md_replayer][shutdown]")
+{
+    auto replay_path = write_replay_file({
+        make_tick("rb1705", 3000.0, 1000),
+        make_tick("rb1705", 3001.0, 2000),
+        make_tick("rb1705", 3002.0, 3000),
+        make_tick("rb1705", 3003.0, 4000),
+    });
+    vector<boost::filesystem::path> files{replay_path};
+    md_replayer_t replayer(files);
+    auto receptor = make_shared<stop_receptor_t>();
+    receptor->stop_at = 2;
+    receptor->on_stop = [&replayer] { replayer.shutdown(); };
+
+    subscription_t sub;
+    sub.set_name("rb1705");
+    msg_t req{msg_t::SUB_MKT, &sub};
+    replayer.send(req, receptor);
+
+    // 在回放线程（这里就是本线程）上关停：当前这条推完就返回，不死等自己
+    REQUIRE(replayer.run(0) == 2);
+    REQUIRE(receptor->pubs == 2);
+
+    REQUIRE(replayer.run(0) == 0);
+    REQUIRE(receptor->pubs == 2);
+    replayer.shutdown();
+
+    boost::filesystem::remove(replay_path);
+}
+
+TEST_CASE("md_replayer shutdown from another thread waits for the running replay", "[exchange][md_replayer][shutdown]")
+{
+    vector<market_data_t> ticks;
+    for (int i = 0; i < 200; ++i)
+    {
+        ticks.push_back(make_tick("rb1705", 3000.0 + i, 1000 * (i + 1)));
+    }
+    auto replay_path = write_replay_file(ticks);
+    vector<boost::filesystem::path> files{replay_path};
+    md_replayer_t replayer(files);
+    auto receptor = make_shared<stop_receptor_t>();
+
+    std::promise<void> started;
+    std::promise<void> release;
+    auto release_future = release.get_future().share();
+    receptor->stop_at = 1;
+    // 第一条 tick 时卡住回放线程，让关停在回放进行中发生
+    receptor->on_stop = [&started, release_future]
+    {
+        started.set_value();
+        release_future.wait();
+    };
+
+    subscription_t sub;
+    sub.set_name("rb1705");
+    msg_t req{msg_t::SUB_MKT, &sub};
+    replayer.send(req, receptor);
+
+    size_t replayed = 0;
+    std::thread runner([&] { replayed = replayer.run(0); });
+    started.get_future().wait();
+
+    std::atomic<bool> shut_down{ false };
+    std::thread stopper([&] { replayer.shutdown(); shut_down = true; });
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    // 回放还卡在回调里，shutdown 要等它返回
+    REQUIRE_FALSE(shut_down);
+
+    release.set_value();
+    stopper.join();
+    runner.join();
+    REQUIRE(shut_down);
+    REQUIRE(replayed == 1);
+    REQUIRE(receptor->pubs == 1);
 
     boost::filesystem::remove(replay_path);
 }

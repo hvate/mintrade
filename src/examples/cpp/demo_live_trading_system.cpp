@@ -4,7 +4,8 @@
  *
  * Demo 3 — live-style trading loop (实盘交易系统骨架).
  *
- * End-to-end pipeline on a single thread:
+ * End-to-end pipeline (replay drives Ss and the strategy on the main thread,
+ * Ts handles orders on its own worker thread):
  *   Market data -> Signal Server (Ss) -> Trade Server (Ts) -> regression strategy
  *   -> position monitor + PnL.
  *
@@ -16,6 +17,10 @@
  * via PLOUTUS_TD_SIM=market. Live production uses mkt.Td(...) to the broker.
  *
  * Same conf and tick sample as run_factor_replay.py (rb1705, rb20161111.new).
+ *
+ * Shutdown: every component is registered with runtime::engine_t; engine.shutdown()
+ * stops them in dependency order and joins the Ts worker before main returns
+ * (see src/core/runtime/engine_t.h).
  */
 
 #include "demo_common.hpp"
@@ -24,6 +29,7 @@
 #include <ploutus/exchange/td_market_t.h>
 #include <ploutus/exchange/td_rander_t.h>
 #include <ploutus/pricer/strategy/regression_t.h>
+#include <ploutus/runtime/engine_t.h>
 #include <ploutus/signal/signal_server_t.h>
 #include <ploutus/trade/trade_server_t.h>
 
@@ -35,6 +41,7 @@ using ploutus::exchange::md_replayer_t;
 using ploutus::exchange::td_market_t;
 using ploutus::exchange::td_rander_t;
 using ploutus::pricer::strategy::regression_t;
+using ploutus::runtime::engine_t;
 using ploutus::signal::signal_server_t;
 using ploutus::trade::trade_server_t;
 using ploutus::i::sender_i;
@@ -100,8 +107,11 @@ int main(int argc, char** argv)
     const unsigned seed = static_cast<unsigned>(std::atol(getenv_or("PLOUTUS_TD_SEED", "0").c_str()));
     const double slippage = std::atof(getenv_or("PLOUTUS_SLIPPAGE", "0.0").c_str());
 
+    // 先于各组件声明：提前 return 时它最后析构，析构里也会 shutdown
+    engine_t engine;
+
     std::vector<boost::filesystem::path> files{boost::filesystem::path(tick_file)};
-    auto md = std::make_shared<md_replayer_t>(files);
+    auto md = engine.add(engine_t::role_t::md, std::make_shared<md_replayer_t>(files), "md_replayer");
 
     std::shared_ptr<sender_i> td;
     if (td_mode == "market")
@@ -114,11 +124,13 @@ int main(int argc, char** argv)
         td = std::make_shared<td_rander_t>(seed, pass_rate);
         std::cout << "td pass rate   : " << pass_rate << " (TdRander)\n";
     }
+    engine.add(engine_t::role_t::td, td, td_mode);
 
     // Ss multithread=false: same as run_factor_replay.py (avoid replay races).
-    auto ss = signal_server_t::new_signal_server(md, false);
-    auto ts = trade_server_t::new_trade_server(td);
-    auto strat = regression_t::new_strategy(strategy_name(), trading_day(), ts, ss);
+    auto ss = engine.add(engine_t::role_t::signal, signal_server_t::new_signal_server(md, false), "ss");
+    auto ts = engine.add(engine_t::role_t::trade, trade_server_t::new_trade_server(td), "ts");
+    auto strat = engine.add(engine_t::role_t::strategy,
+        regression_t::new_strategy(strategy_name(), trading_day(), ts, ss), strategy_name());
 
     std::cout << "\n--- pipeline ---\n";
     std::cout << "1. Signal Server (Ss)  : factors from signals.conf\n";
@@ -130,6 +142,8 @@ int main(int argc, char** argv)
     std::cout << "--- run (strat.start + md.run) ---\n";
     strat->start();
     const size_t ticks = md->run(0);
+    // 回放在本线程同步推送，Ts 在自己的线程上处理订单：等它处理完排队的单和回报，汇总才完整
+    ts->wait_idle();
 
     std::cout << "\n--- session summary ---\n";
     std::cout << "ticks processed: " << ticks << "\n";
@@ -148,5 +162,7 @@ int main(int argc, char** argv)
     std::cout << "\n--- pnl detail ---\n";
     strat->show_pnl();
 
+    // 策略 → 行情 → Ss → Ts（join 工作线程）→ Td；之后进程退出时没有后台线程在跑
+    engine.shutdown();
     return 0;
 }

@@ -73,6 +73,8 @@ namespace ploutus
                     virtual double neg_signal() const { return NAN; }
                     /** 打印本模式参数。 */
                     virtual void show_param() {}
+                    /** 策略关停：停掉本模式自己的后台任务并等它结束。不在策略锁内调用。 */
+                    virtual void shutdown() {}
 
                 protected:
                     // ---- 转发到 regression_t 的公共操作 ----

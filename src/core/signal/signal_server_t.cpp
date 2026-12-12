@@ -18,6 +18,8 @@
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/signal_parser_t.h"
 
+#include <vector>
+
 using namespace ploutus::signal;
 
 using ploutus::i::receptor_i;
@@ -47,9 +49,41 @@ signal_server_t::~signal_server_t()
 {
 }
 
+void signal_server_t::shutdown()
+{
+    std::vector<std::shared_ptr<map_reducer_t>> reducers;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (shut_down_)
+        {
+            return;
+        }
+        shut_down_ = true;
+        for (const auto& item : contract2mapreducer_)
+        {
+            reducers.push_back(item.second);
+        }
+    }
+
+    for (const auto& reducer : reducers)
+    {
+        reducer->shutdown();
+    }
+    PLOUTUS_LOGI("{} shutdown map_reducers={}", k_log_tag, reducers.size());
+}
+
 /** SUB_SYM/SUB_SIG/UNS_* 入口：symbol 校验、转发 Md 或创建 calc_t/cacher。 */
 void signal_server_t::send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> receptor)
 {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (shut_down_)
+        {
+            PLOUTUS_LOGW("{} request ignored after shutdown type={}", k_log_tag, static_cast<int>(msg.type));
+            return;
+        }
+    }
+
     if (msg.type == protobuf::msg_t::SUB_SYM)
     {
         auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);

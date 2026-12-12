@@ -34,6 +34,7 @@
 #include <ploutus/interface/receptor_i.h>
 #include <ploutus/utils/signal_parser_t.h>
 #include <ploutus/signal/signal_server_t.h>
+#include <ploutus/runtime/engine_t.h>
 
 #include <protobuf/signal_t.pb.h>
 #include <protobuf/subscription_t.pb.h>
@@ -54,6 +55,7 @@ using ploutus::protobuf::msg_t;
 using ploutus::protobuf::signal_t;
 using ploutus::utils::signal_parser_t;
 using ploutus::signal::signal_server_t;
+using ploutus::runtime::engine_t;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::subscription_signal_t;
@@ -226,9 +228,12 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    auto md = std::make_shared<md_exchange_t>(
-        ctp_md.ip, ctp_md.broker, ctp_md.user, ctp_md.password);
-    auto ss = signal_server_t::new_signal_server(md, false);
+    // Md 和 Ss 登记到 engine，退出前按依赖顺序关停（提前 return 时由析构兜底）
+    engine_t engine;
+    auto md = engine.add(engine_t::role_t::md,
+                         std::make_shared<md_exchange_t>(ctp_md.ip, ctp_md.broker, ctp_md.user, ctp_md.password),
+                         "ctp_md");
+    auto ss = engine.add(engine_t::role_t::signal, signal_server_t::new_signal_server(md, false), "ss");
 
     std::shared_ptr<live_factor_receptor_t> receptor;
     try
@@ -260,6 +265,9 @@ int main(int argc, char** argv)
             }
         }
     }
+
+    // 先停行情和 Ss，回调线程不再进 receptor，再读计数
+    engine.shutdown();
 
     std::cout << "PUB_SIG rows  : " << receptor->pub_count() << "\n";
     std::cout << "wrote log     : " << receptor->log_path() << "\n";

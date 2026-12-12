@@ -291,6 +291,28 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             }
         }
 
+        void shutdown_sources()
+        {
+            for (const auto& source : sources_)
+            {
+                auto* lifecycle = dynamic_cast<ploutus::i::lifecycle_i*>(source->md.get());
+                if (!lifecycle)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    lifecycle->shutdown();
+                    PLOUTUS_LOGI("{} source shut down source={}", k_log_tag, source->name);
+                }
+                catch (const std::exception& e)
+                {
+                    PLOUTUS_LOGE("{} source shutdown failed source={} error={}", k_log_tag, source->name, e.what());
+                }
+            }
+        }
+
         std::vector<source_stats_t> stats() const
         {
             const int64_t now = steady_ns();
@@ -867,4 +889,10 @@ void md_merger_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
 std::vector<md_merger_t::source_stats_t> md_merger_t::stats() const
 {
     return impl_->stats();
+}
+
+void md_merger_t::shutdown()
+{
+    impl_->shutdown();
+    impl_->shutdown_sources();
 }

@@ -201,7 +201,7 @@ bridge_marketdata_t::bridge_marketdata_t(const std::string& inputfile, const std
 
 void bridge_marketdata_t::add_strategy(const std::string& strategy)
 {
-    std::shared_ptr<bridge_t::strat_t> strat = bridge_t::strat_t::new_strategy(strategy, trading_day_, trade_server_t::new_trade_server(td_, true), tick_feed_);
+    std::shared_ptr<bridge_t::strat_t> strat = bridge_t::strat_t::new_strategy(strategy, trading_day_, new_trade_server(), tick_feed_);
     strat->start();
     strat->show_pnl();
     strats_.push_back(strat);

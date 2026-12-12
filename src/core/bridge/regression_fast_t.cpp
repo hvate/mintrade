@@ -14,6 +14,8 @@
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/signal_parser_t.h"
 
+#include <exception>
+
 using namespace ploutus::bridge;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::subscription_t;
@@ -369,12 +371,41 @@ regression_fast_t::regression_fast_t(const std::string& update_file, const std::
     PLOUTUS_LOGD("[regression_fast] bridge regreession_fast load update_file {}", update_file);
 }
 
+regression_fast_t::~regression_fast_t()
+{
+    try
+    {
+        shutdown();
+    }
+    catch (const std::exception& error)
+    {
+        PLOUTUS_LOGE("[regression_fast] shutdown in destructor failed error={}", error.what());
+    }
+}
+
+void regression_fast_t::shutdown()
+{
+    if (strategy_)
+    {
+        strategy_->shutdown();
+        strategy_.reset();
+    }
+
+    if (trade_server_)
+    {
+        trade_server_->shutdown();
+        trade_server_.reset();
+    }
+}
+
 uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_break)
 {
     int count = 0;
     if (replay_feed_->cached_updates_.empty())
     {
-        strategy_ = strategy_t::new_strategy(strategy_name, trading_day_, trade_server_t::new_trade_server(simulated_td_, true), replay_feed_);
+        shutdown();
+        trade_server_ = trade_server_t::new_trade_server(simulated_td_, true);
+        strategy_ = strategy_t::new_strategy(strategy_name, trading_day_, trade_server_, replay_feed_);
         strategy_->start();
 
         PLOUTUS_LOGW("[regression_fast] before run: bridge regression_fast loading a new file");
@@ -412,10 +443,11 @@ uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_bre
     }
     else
     {
+        shutdown();
         replay_feed_->reset();
         simulated_td_->reset();
-        strategy_.reset();
-        strategy_ = strategy_t::new_strategy(strategy_name, trading_day_, trade_server_t::new_trade_server(simulated_td_, true), replay_feed_);
+        trade_server_ = trade_server_t::new_trade_server(simulated_td_, true);
+        strategy_ = strategy_t::new_strategy(strategy_name, trading_day_, trade_server_, replay_feed_);
         strategy_->start();
 
         PLOUTUS_LOGW("[regression_fast] before run: bridge regression_fast reset size {}", replay_feed_->cached_updates_.size());

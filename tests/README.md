@@ -77,7 +77,8 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `time/` | `time_test.cpp`、`clock_range_test.cpp`、`trading_hours_test.cpp`、`utils_test.cpp` | 交易日历、`clock_range_t`、交易时段、时间工具 |
 | `core/` | `closure_test.cpp`、`lf_test.cpp`、`logger_test.cpp`、`market_data_test.cpp` | 闭包、无锁队列 / 线程池、`logger_t` 文件 sink、行情一致快照 |
 | `conf/` | `conf_test.cpp` | `conf_t` 配置加载 |
-| `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`order_ledger_invariant_test.cpp`、`order_recovery_test.cpp`、`order_split_test.cpp`、`risk_config_test.cpp`、`actor_test.cpp`、`account_guard_test.cpp`、`td_session_test.cpp`、`self_trader_test.cpp`、`td_pats_test.cpp`、`td_console_test.cpp`、`td_rander_test.cpp`、`td_fake.*`、`scripted_td.h` | TD 抽象、`trade_server_t`、账本随机不变量、订单日志与重启接管、反手拆单、风控配置注入、工作线程执行器、账户级关卡、柜台连接状态、自成交、PATS / 控制台 / 随机仿真 Td；`scripted_td.h` 是回报由测试逐条推送的柜台替身（可带连接状态和查单） |
+| `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`order_ledger_invariant_test.cpp`、`order_recovery_test.cpp`、`order_split_test.cpp`、`risk_config_test.cpp`、`account_guard_test.cpp`、`td_session_test.cpp`、`self_trader_test.cpp`、`td_pats_test.cpp`、`td_console_test.cpp`、`td_rander_test.cpp`、`td_fake.*`、`scripted_td.h` | TD 抽象、`trade_server_t`、账本随机不变量、订单日志与重启接管、反手拆单、风控配置注入、账户级关卡、柜台连接状态、自成交、PATS / 控制台 / 随机仿真 Td；`scripted_td.h` 是回报由测试逐条推送的柜台替身（可带连接状态和查单） |
+| `runtime/` | `actor_test.cpp`、`engine_test.cpp` | 单工作线程执行器（Ts、FAST 模式共用）、`engine_t` 按依赖顺序关停 |
 | `md/` | `md_test.cpp`、`md_replayer_test.cpp`、`md_merger_test.cpp`、`md_fake.*` | 行情适配、录播回放、多路主备与 fake |
 | `signal/` | `ss_test.cpp`、`md_cacher_test.cpp`、`bv_test.cpp` | Signal Server、本地行情缓冲（档位变少时清旧档）、BV 因子 |
 | `strategy/` | `order_handler_test.cpp`、`losswin_handler_test.cpp`、`position_monitor_test.cpp`、`regression_smoke_test.cpp`、`pricer_mode_golden_test.cpp` + `golden/`、`subscriber_ack_test.cpp`、`callback_forward_test.cpp`、`regression_fixture.h`、`td_fake.*` | 策略执行层、`regression_t` 冒烟、交易模式金标准、订阅者收 ACK 时不改 Ss 缓冲、Python 桥接转发 `TD_SESSION` |
@@ -109,13 +110,15 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[journal]` `[recovery]` | `trade/order_recovery_test.cpp` | 订单日志读写、重启接管上一次运行的在途单；接管旧单撤单走 `EXT_ABT`，拒撤后重撤、撤单完结经 `order_handler_t` 回到 `regression_t` |
 | `[split]` | `trade/order_split_test.cpp` | 反手拆单：按 `close_order` 拆成平仓段 + 开仓段、显式 `CLOSE` 拆平昨 + 平今、`max_size` / 保证金只算开仓段；Ts 父子单的回报汇总、撤父单撤子单、子单全拒才整单拒，`order_handler_t` 按一笔单记账，`split_order_t` 单独合成回报（**8** 例，其中 4 例也带 `[trade_server]`） |
 | `[risk_config]` | `trade/risk_config_test.cpp` | `risk.conf` 解析（品种 → 合约、缺省值）、`from_file`、同一进程两个 Ts 各用各的配置、无参 `reload_config` 重新取配置（**4** 例） |
-| `[actor]` | `trade/actor_test.cpp` | `actor_t`：单线程按序执行、`call`、命名定时任务按到期先后 / 覆盖 / 取消、`stop` 清队列丢定时任务、线程持有 owner 到退出（**4** 例） |
+| `[actor]` | `runtime/actor_test.cpp` | `actor_t`：单线程按序执行、`call`、命名定时任务按到期先后 / 覆盖 / 取消、`stop` 清队列丢定时任务、线程持有 owner 到退出（**4** 例） |
+| `[engine]` | `runtime/engine_test.cpp` | `engine_t`：按 策略 → Md → Ss → Ts → Td 关停、同一角色按登记反序、只执行一次（含多线程同时调用）、某个组件抛异常不影响其余、析构兜底、关停后登记抛异常、关停后才放掉引用（**9** 例） |
+| `[shutdown]` | `trade/trade_server_test.cpp`、`strategy/regression_smoke_test.cpp`、`md/md_replayer_test.cpp`、`signal/ss_test.cpp` | 各组件的 `shutdown()`：Ts 处理完已排队的单再 join、之后的新单丢弃、不能在自己的工作线程上关；策略关停后不处理行情不下单、FAST 排着的单作废且不等 late_exec；回放在回调里 / 别的线程关停；Ss 关停后因子不再更新、新订阅不受理（**7** 例） |
 | `[account_guard]` | `trade/account_guard_test.cpp` | 按合约报单 / 撤单笔数（拆单按段数）、亏损熔断只触发一次、停止交易撤全部挂单只放行平仓、资金回报触发熔断、计数经订单流水在重启后接着算（**6** 例，1 例也带 `[journal]`） |
 | `[td_session]` | `trade/td_session_test.cpp`、`strategy/order_handler_test.cpp` | 柜台未登录时 Ts 拒新单并通知策略、重新登录后逐笔查挂单并再查资金、登记时柜台还在登录；`order_handler_t` 断线期间丢弃新单；`callback_trader_t` / `callback_pricer_t` 把状态转给 Python 回调（**7** 例，2 例也带 `[callback]`） |
 | `[selftrade]` | `trade/self_trader_test.cpp` | `self_trader_t` 本地/Ts 边界 |
 | `[strat_position]` | `strategy/position_monitor_test.cpp` | 策略本地仓位账 / PnL；每笔成交按所属委托价算理论价与滑点 |
 | `[order_handler]` | `strategy/order_handler_test.cpp` | 策略本地仓位账：PLC_ORD 预扣、ORD_STS 增量更新、不向 Ts 查询 |
-| `[exchange]` `[md_replayer]` | `md/md_replayer_test.cpp` | 录播 `SUB_MKT` → `ACK_MKT` → `PUB_MKT` 步进（**1** 例） |
+| `[exchange]` `[md_replayer]` | `md/md_replayer_test.cpp` | 录播 `SUB_MKT` → `ACK_MKT` → `PUB_MKT` 步进；回调里关停当前这条推完就返回、别的线程关停等回放返回（**3** 例，2 例也带 `[shutdown]`） |
 | `[exchange]` `[td_rander]` | `trade/td_rander_test.cpp` | 放行率 / 拒单率边界、固定 seed 可复现、拒单累计量自洽（**5** 例；Ts 记账另 1 例在 `trade_server_test.cpp`） |
 | `[exchange]` `[td_pats]` | `trade/td_pats_test.cpp` | PATS 仿真撮合（**2** 例） |
 | `[exchange]` `[td_console]` | `trade/td_console_test.cpp` | 控制台：按合约路由、盘口定价单等行情、一键平仓 / 换仓按真实行情链路触发、发单时不持锁（**12** 例） |
@@ -154,7 +157,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 
 策略冒烟辅助函数（`regression_smoke_test.cpp`）：`drive_take_tick` 先 `PUB_SIG` 再 `PUB_MKT`（**md 时间戳须晚于 signal**，以便 `update_cmpl_signal` 复制组合信号），触发 `NEXT_TICK_MR` 下单路径。
 
-### `strategy/regression_smoke_test.cpp`（21 例）
+### `strategy/regression_smoke_test.cpp`（23 例）
 
 | 用例 | 标签 | 验证要点 |
 |------|------|----------|
@@ -170,7 +173,8 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `regression_t SAME_TICK_TAKER …`（3 例） | `[regression][same_tick]` | 同 tick 下单 / md 晚于 signal 不下 / FILLED 回报 |
 | `regression_t PUB_MKT updates lastupdate and count` | `[regression][smoke]` | `PUB_MKT` 更新 `lastupdate` 与 tick 计数 |
 | `regression_t trade_server zero max_size rejects order` | `[regression][risk]` | `init_conf_zero_risk()` + `trade_server_t` → 驱动 tick 后 **无** 下单入队 |
-| `regression_t FAST …`（4 例） | `[regression][fast]` | late_exec 期间只发一批；期间停策略则不发；按最后送达的 tick 定价；late_exec ≥ 1 秒 |
+| `regression_t FAST …`（5 例） | `[regression][fast]` | late_exec 期间只发一批；期间停策略则不发；期间关停策略则排着的单作废（也带 `[shutdown]`）；按最后送达的 tick 定价；late_exec ≥ 1 秒 |
+| `regression_t shutdown ignores market data and places no orders` | `[regression][shutdown]` | `shutdown()` 后同样的强信号 tick 不下单；重复调用无害 |
 | `regression_t serializes market data, order reports and control calls` | `[regression][concurrency]` | 行情、回报、控制调用经策略锁串行 |
 | `regression_t GFD does not stack orders behind unconfirmed ones` | `[regression][gfd]` | 已发出未确认的单计入在途，不再叠单 |
 | `regression_t weak opposite signal only pulls the pending reversal` | `[regression][gfd]` | 弱反向信号只撤反向在途单，不反向加仓 |
@@ -245,7 +249,7 @@ cd build-ut/ploutus && ./ut "[bridge]"
 | 限额日志 | 加载 / 重载 `risk.conf` 打每个合约生效的 `max_size` / `max_net_size` / `close_order`；删掉的按品种配置回到默认值并 WARN（`[ledger]`） |
 | 盘中资金对账 | `capital_check_seconds` 到点再查资金、改成 0 停止；保证金 / 余量连续两次超差才 WARN（`[capital_check]`） |
 
-文件内共 **59** 例：`[trade_server]`×47、`[self_trade]`×8、`[margin]`×9、`[ledger]`×1、`[capital_check]`×2（标签有交叉）。账本随机不变量见 [`order_ledger_invariant_test.cpp`](trade/order_ledger_invariant_test.cpp)，订单日志与重启接管见 [`order_recovery_test.cpp`](trade/order_recovery_test.cpp)，反手拆单见 [`order_split_test.cpp`](trade/order_split_test.cpp)（`[split]`×8），账户级关卡见 [`account_guard_test.cpp`](trade/account_guard_test.cpp)，柜台连接状态见 [`td_session_test.cpp`](trade/td_session_test.cpp)。策略侧另见 [`order_handler_test.cpp`](strategy/order_handler_test.cpp)（`[order_handler]`×8）与 [`position_monitor_test.cpp`](strategy/position_monitor_test.cpp)（`[strat_position]`×3）。
+文件内共 **61** 例：`[trade_server]`×49（其中 `[shutdown]`×2）、`[self_trade]`×8、`[margin]`×9、`[ledger]`×1、`[capital_check]`×2（标签有交叉）。账本随机不变量见 [`order_ledger_invariant_test.cpp`](trade/order_ledger_invariant_test.cpp)，订单日志与重启接管见 [`order_recovery_test.cpp`](trade/order_recovery_test.cpp)，反手拆单见 [`order_split_test.cpp`](trade/order_split_test.cpp)（`[split]`×8），账户级关卡见 [`account_guard_test.cpp`](trade/account_guard_test.cpp)，柜台连接状态见 [`td_session_test.cpp`](trade/td_session_test.cpp)。策略侧另见 [`order_handler_test.cpp`](strategy/order_handler_test.cpp)（`[order_handler]`×8）与 [`position_monitor_test.cpp`](strategy/position_monitor_test.cpp)（`[strat_position]`×3）。
 
 ```bash
 cd build-ut/ploutus && ./ut "[trade_server]"
@@ -315,16 +319,18 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **269** |
-| 含 `[hide][perf]` 等性能用例 | **272** |
+| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **285** |
+| 含 `[hide][perf]` 等性能用例 | **288** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
-| `./ut "[exchange]"` | **20** |
-| `./ut "[regression]"`（策略 + bridge，均带该标签） | **32** |
+| `./ut "[exchange]"` | **22** |
+| `./ut "[regression]"`（策略 + bridge，均带该标签） | **34** |
 | `./ut "[bridge]"` | **14** |
-| `./ut "[trade_server]"` | **51**（`trade_server_test.cpp` 47 例 + `order_split_test.cpp` 4 例；`trade_server_test.cpp` 共 59 例） |
+| `./ut "[trade_server]"` | **53**（`trade_server_test.cpp` 49 例 + `order_split_test.cpp` 4 例；`trade_server_test.cpp` 共 61 例） |
 | `./ut "[split]"` | **8** |
 | `./ut "[risk_config]"` | **4** |
 | `./ut "[actor]"` | **4** |
+| `./ut "[engine]"` | **9** |
+| `./ut "[shutdown]"` | **7** |
 | `./ut "[account_guard]"` | **6** |
 | `./ut "[td_session]"` | **7** |
 | `./ut "[capital_check]"` | **2** |
@@ -333,7 +339,7 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 | `./ut "[order_handler]"` | **8** |
 | `./ut "[strat_position]"` | **3** |
 | `./ut "[md_merger]"` | **17** |
-| 其中策略 `[regression]` 仅 | **23** |
+| 其中策略 `[regression]` 仅 | **25** |
 | 其中 bridge `[regression]` 仅 | **9** |
 
 以 `./ut --list-tests` 为准。

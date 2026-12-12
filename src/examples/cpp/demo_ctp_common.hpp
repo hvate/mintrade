@@ -14,6 +14,7 @@
 #include <ploutus/trade/trade_server_t.h>
 #include <ploutus/signal/signal_server_t.h>
 #include <ploutus/pricer/strategy/regression_t.h>
+#include <ploutus/runtime/engine_t.h>
 
 #include "md_exchange_t.h"
 #include "td_exchange_t.h"
@@ -41,6 +42,7 @@ namespace ploutus
     using ploutus::pricer::strategy::regression_t;
     using ploutus::signal::signal_server_t;
     using ploutus::trade::trade_server_t;
+    using ploutus::runtime::engine_t;
     using ploutus::i::sender_i;
     using ploutus::i::receptor_i;
     using ploutus::protobuf::msg_t;
@@ -499,8 +501,12 @@ namespace ploutus
         }
         std::cout << "dry run         : " << (dry_run ? "yes (no CTP Td)" : "no (real CTP Td)") << "\n";
 
-        auto md = std::make_shared<md_exchange_t>(
-            ctp_cfg.md.ip, ctp_cfg.md.broker, ctp_cfg.md.user, ctp_cfg.md.password);
+        // 各组件登记到 engine，退出前按依赖顺序关停（提前 return 时由析构兜底）
+        engine_t engine;
+        auto md = engine.add(engine_t::role_t::md,
+                             std::make_shared<md_exchange_t>(
+                                 ctp_cfg.md.ip, ctp_cfg.md.broker, ctp_cfg.md.user, ctp_cfg.md.password),
+                             "ctp_md");
 
         std::shared_ptr<sender_i> td;
         if (dry_run)
@@ -512,9 +518,13 @@ namespace ploutus
             td = make_ctp_td(ctp_cfg.td);
         }
 
-        auto ss = signal_server_t::new_signal_server(md, false);
-        auto ts = trade_server_t::new_trade_server(td);
-        auto strat = regression_t::new_strategy(strategy_name(), trading_day(), ts, ss);
+        engine.add(engine_t::role_t::td, td, dry_run ? "td_dry_run" : "ctp_td");
+
+        auto ss = engine.add(engine_t::role_t::signal, signal_server_t::new_signal_server(md, false), "ss");
+        auto ts = engine.add(engine_t::role_t::trade, trade_server_t::new_trade_server(td), "ts");
+        auto strat = engine.add(engine_t::role_t::strategy,
+                                regression_t::new_strategy(strategy_name(), trading_day(), ts, ss),
+                                strategy_name());
 
         std::cout << "\n--- pipeline ---\n";
         std::cout << "1. CTP Md              : live market data\n";
@@ -560,6 +570,11 @@ namespace ploutus
 
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }
+
+        // 先把 Ts 队列里的单和回报处理完，再按 策略 → Md → Ss → Ts → Td 关停；汇总是静止快照。
+        // shutdown 不平仓、不撤单
+        ts->wait_idle();
+        engine.shutdown();
 
         std::cout << "\n--- session summary ---\n";
         std::cout << "strategy ticks : " << strat->get_count() << "\n";

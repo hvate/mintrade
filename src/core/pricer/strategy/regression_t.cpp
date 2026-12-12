@@ -196,6 +196,11 @@ std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& stra
 
 regression_t::~regression_t()
 {
+    // 没经 shutdown 就析构时，先停掉模式自己的后台任务（FAST 的延迟单），免得它在析构期间还发单
+    if (mode_)
+    {
+        mode_->shutdown();
+    }
 }
 
 /**
@@ -205,6 +210,11 @@ regression_t::~regression_t()
 void regression_t::recv(const msg_t& msg)
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
+    if (shut_down_)
+    {
+        return;
+    }
+
     switch (msg.type)
     {
         case msg_t::ACK_SIG:  on_ack_sig(msg);  return;
@@ -825,6 +835,27 @@ void regression_t::unfreeze()
 }
 
 /** STOPPED；模式要求时（TOP / BAR_INTERVAL 由 losswin 自行收尾，不要求）cancel_all + close_all_position。 */
+void regression_t::shutdown()
+{
+    {
+        std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
+        if (shut_down_)
+        {
+            return;
+        }
+        shut_down_ = true;
+        PLOUTUS_LOGI("{} shutdown trading_status={} contract={}", tag_, int(stat_.trading_status), symbol_.contract);
+    }
+
+    // 先关发单口，再停模式自己的后台任务：正在执行的 FAST 延迟单发出的单在这里被丢弃。
+    // 不持策略锁：FAST 任务不拿策略锁，但等它结束时也不该挡住别的线程
+    order_handler_->shutdown();
+    if (mode_)
+    {
+        mode_->shutdown();
+    }
+}
+
 void regression_t::stop()
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);

@@ -32,6 +32,7 @@
 #include <ploutus/trade/trade_server_t.h>
 #include <ploutus/signal/signal_server_t.h>
 #include <ploutus/pricer/strategy/regression_t.h>
+#include <ploutus/runtime/engine_t.h>
 
 #include "md_exchange_t.h"
 #include "td_exchange_t.h"
@@ -53,6 +54,7 @@ using ploutus::log::logger_t;
 using ploutus::trade::trade_server_t;
 using ploutus::signal::signal_server_t;
 using ploutus::pricer::strategy::regression_t;
+using ploutus::runtime::engine_t;
 
 namespace
 {
@@ -148,12 +150,16 @@ namespace
         }
         std::cout << "dry run         : no (real CTP Td)\n";
 
-        auto md = std::make_shared<ctp::md_exchange_t>(
-            ctp_cfg.md.ip, ctp_cfg.md.broker, ctp_cfg.md.user, ctp_cfg.md.password);
-        auto td = make_ctp_td(ctp_cfg.td);
+        // 各组件登记到 engine，退出前按依赖顺序关停（提前 return 时由析构兜底）
+        engine_t engine;
+        auto md = engine.add(engine_t::role_t::md,
+                             std::make_shared<ctp::md_exchange_t>(
+                                 ctp_cfg.md.ip, ctp_cfg.md.broker, ctp_cfg.md.user, ctp_cfg.md.password),
+                             "ctp_md");
+        auto td = engine.add(engine_t::role_t::td, make_ctp_td(ctp_cfg.td), "ctp_td");
 
-        auto ss = signal_server_t::new_signal_server(md, false);
-        auto ts = trade_server_t::new_trade_server(td);
+        auto ss = engine.add(engine_t::role_t::signal, signal_server_t::new_signal_server(md, false), "ss");
+        auto ts = engine.add(engine_t::role_t::trade, trade_server_t::new_trade_server(td), "ts");
         // 订单流水：每个账户每个交易日一个文件，重启后 Ts 单号接着编、旧挂单挂回原策略
         const auto journal_dir = getenv_or("PLOUTUS_ORDER_JOURNAL_DIR", "journal");
         boost::filesystem::create_directories(journal_dir);
@@ -165,7 +171,9 @@ namespace
         }
         std::cout << "order journal  : " << journal_path << "\n";
         ts->init_query();
-        auto strat = regression_t::new_strategy(strategy_name(), trading_day(), ts, ss);
+        auto strat = engine.add(engine_t::role_t::strategy,
+                                regression_t::new_strategy(strategy_name(), trading_day(), ts, ss),
+                                strategy_name());
 
         std::cout << "\n--- pipeline ---\n";
         std::cout << "1. CTP Md              : live market data\n";
@@ -210,6 +218,12 @@ namespace
 
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }
+
+        // 先把 Ts 队列里的单和回报处理完，再按 策略 → Md → Ss → Ts → Td 关停；
+        // 之后不再有行情和回报进来，下面的汇总是静止快照。
+        // 注意：shutdown 不平仓、不撤单，需要的话在这之前自己做
+        ts->wait_idle();
+        engine.shutdown();
 
         std::cout << "\n--- session summary ---\n";
         std::cout << "strategy ticks : " << strat->get_count() << "\n";

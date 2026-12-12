@@ -2,7 +2,7 @@
  * actor_t：单工作线程执行任务和定时任务。
  */
 
-#include <ploutus/trade/actor_t.h>
+#include <ploutus/runtime/actor_t.h>
 
 #include <atomic>
 #include <chrono>
@@ -15,7 +15,7 @@
 
 using namespace std;
 using namespace std::chrono_literals;
-using ploutus::trade::actor_t;
+using ploutus::runtime::actor_t;
 
 namespace
 {

@@ -24,6 +24,7 @@
 #define __PLOUTUS_PRICER_STRATEGY_MODES_PRICER_MODES__
 
 #include "../pricer_mode_t.h"
+#include "ploutus/runtime/actor_t.h"
 
 #include <atomic>
 
@@ -72,9 +73,9 @@ namespace ploutus
             };
 
             /**
-             * EARLY_NEXT_TICK_MR（FAST）：PUB_MKT 后起独立线程，late_exec 后 IOC / 市价发单。
-             * 该线程不拿策略锁：只读 fast_tradable_，经 snapshot_mutex_ 取信号、bigsig、盘口快照；
-             * 线程持有 regression_t 的 shared_ptr，本对象由 regression_t 持有，所以线程运行期间都有效。
+             * EARLY_NEXT_TICK_MR（FAST）：PUB_MKT 后在本模式的执行器上登记 late_exec 后到期的定时任务，到期 IOC / 市价发单。
+             * 执行器是本对象自己的 actor_t 工作线程，不拿策略锁：只读 fast_tradable_，经 snapshot_mutex_ 取信号、bigsig、盘口快照。
+             * 执行器在 shutdown / 析构时 join（executor_ 最后声明、最先析构），任务里用到的本对象和 regression_t 成员都还在。
              */
             class fast_mode_t : public take_mode_t
             {
@@ -85,6 +86,10 @@ namespace ploutus
                     void after_update() override { refresh_fast_snapshot(); }
                     /** 离开 TRADING（可能来自控制线程）：只关闸，不碰行情快照。 */
                     void on_status_changed(regression_stat_t::trading_status_t status) override;
+                    /** take 参数 + 启动执行器。 */
+                    void init(const std::string& strategy_name) override;
+                    /** 关闸，作废还没到期的延迟单，等正在执行的结束后 join 执行器。 */
+                    void shutdown() override;
 
                 private:
                     /** 盘口一档快照（行情缓冲区各字段单独原子，整体读会撕裂）。 */
@@ -99,15 +104,16 @@ namespace ploutus
                     void fast_md_logic();
                     void refresh_fast_snapshot();
                     /**
-                     * FAST 交易线程：late_exec sleep 后先看 fast_tradable_，再经 snapshot_mutex_ 取快照下单；
-                     * 结束时清除 fast_in_flight_。strategy 只用来保活。
+                     * FAST 延迟单（执行器线程，late_exec 到期后）：先看 fast_tradable_，再经 snapshot_mutex_ 取快照下单；
+                     * 结束时清除 fast_in_flight_。
                      */
-                    static void fast_trading_logic(std::shared_ptr<regression_t> strategy, fast_mode_t* mode, std::string tag,
+                    static void fast_trading_logic(fast_mode_t* mode, std::string tag,
                         regression_stat_t stat, symbol_info_t symbol, take_param_t param, uint64_t md_time);
 
                     fast_quote_t fast_quote_;                  // 末次 PUB_MKT 时的买卖一档；snapshot_mutex_ 保护
-                    std::atomic<bool> fast_in_flight_{false};  // FAST 线程已起、尚未发完单；期间不再起新线程
+                    std::atomic<bool> fast_in_flight_{false};  // 延迟单已登记、尚未发完；期间不再登记新的
                     std::atomic<bool> fast_tradable_{false};   // TRADING + 交易时段 + 行情正常
+                    runtime::actor_t executor_{ "[fast_mode]" };  // 延迟单执行器；须最后声明（最先析构并 join）
             };
 
             /** SAME_TICK_PATS：GFD 双边挂单 + 动态撤单维护报价带（读 take 参数）。 */

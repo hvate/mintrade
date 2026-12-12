@@ -433,18 +433,45 @@ namespace ploutus
 
                     ~md_exchange_imp_t()
                     {
+                        shutdown();
+                    }
+
+                    /**
+                     * 停推行情：停订阅线程，Release 柜台 API（它的回调线程随之退出），再 join 分发线程池。
+                     * 幂等；不得在柜台回调线程或分发线程上调用。之后的订阅请求忽略。
+                     */
+                    void shutdown()
+                    {
+                        if (shut_down_.exchange(true))
+                        {
+                            return;
+                        }
+
                         subscribe_thread_running_ = false;
                         cmd_cv_.notify_all();
-                        subscribe_thread_.join();
-                        if (phost_) {
+                        if (subscribe_thread_.joinable())
+                        {
+                            subscribe_thread_.join();
+                        }
+
+                        if (phost_)
+                        {
                             phost_->Release();
+                            phost_ = nullptr;
                         }
 
                         thread_pool_t::kill_all();
+                        PLOUTUS_LOGI("[ftdc_md] shutdown server={}", ip_.c_str());
                     }
 
                     void send(const msg_t& msg, const std::shared_ptr<receptor_i>& receptor)
                     {
+                        if (shut_down_)
+                        {
+                            PLOUTUS_LOGW("[ftdc_md] request ignored after shutdown type={}", msg.type);
+                            return;
+                        }
+
                         if (msg.type == msg_t::SUB_MKT)
                         {
                             subscribe(*static_cast<const subscription_t*>(msg.buf), receptor);
@@ -641,6 +668,7 @@ namespace ploutus
                     obj_pool<market_data_t> md_pool_;          // 行情对象池；OnRtnDepthMarketData 复用
                     std::set<std::string> subscribed_;         // 已成功订阅的合约集合
                     std::atomic<bool> subscribe_thread_running_;
+                    std::atomic<bool> shut_down_{ false };      // 见 shutdown()
                     std::multimap<std::string, std::shared_ptr<receptor_i>> to_subscribe_, subscribing_;  // 待订阅/订阅中 → receptor
             };
         }

@@ -556,15 +556,36 @@ namespace ploutus
 
                     ~td_exchange_imp_t()
                     {
+                        shutdown();
+                    }
+
+                    /**
+                     * 断开柜台：Release 柜台 API（它的回调线程随之退出），之后不再有回报。
+                     * 幂等；不得在柜台回调线程上调用。之后的请求记 ERROR 丢弃，所以要在 Ts 关停之后调。
+                     */
+                    void shutdown()
+                    {
+                        if (shut_down_.exchange(true))
+                        {
+                            return;
+                        }
+
                         if (phost_)
                         {
                             phost_->Release();
                             phost_ = nullptr;
                         }
+                        PLOUTUS_LOGI("[ftdc_td] shutdown front={}", ip_.c_str());
                     }
 
                     void send(msg_t& req, std::shared_ptr<receptor_i> receptor)
                     {
+                        if (shut_down_)
+                        {
+                            PLOUTUS_LOGE("[ftdc_td] request dropped after shutdown type={}", req.type);
+                            return;
+                        }
+
                         if (req.type == msg_t::PLC_ORD)
                         {
                             td_input_order_field_t order;
@@ -1363,6 +1384,7 @@ namespace ploutus
                     std::condition_variable cmd_cv_;           // 同步等待 OnRsp* 回调
                     std::atomic<bool> cmd_success_;
                     std::atomic<bool> login_finished_;
+                    std::atomic<bool> shut_down_{ false };      // 见 shutdown()
                     std::map<uint64_t, std::string> id2ord_;          // 本地 local_id → 柜台 OrderRef/ExchangeID
                     std::map<std::string, query_order_t> que2query_;  // 查询 id → 原始请求
                     std::map<std::string, std::weak_ptr<receptor_i>> ord2receptor_;  // OrderRef → 策略 receptor（weak）
