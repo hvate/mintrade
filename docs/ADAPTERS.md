@@ -131,7 +131,7 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 | **批量下单** | `BAT_PLC_ORD`：FTDC 模板把每一笔按 `PLC_ORD` 逐笔发，各自回报（所有 FTDC 柜台都一样） |
 | **查询收尾** | 应答回调用 `pending_result<…>(nRequestID)` 取模板建好的缓冲累加；`bIsLast` 时 `complete_query` 交付一次，末包带错误码按失败交付（WARN 带柜台错误信息）。费率查询只回一包空应答（柜台没有该合约费率）时按失败交付 |
 | **撤单** | `ABT_ORD`：`exchange_id` = OrderSysID；交易所代码来自适配器记下的本会话在途委托（按 local_id，且 OrderSysID 须对得上），委托离开在途跟踪时清掉。`EXT_ABT` 撤其他会话 / 上次运行的委托时按 OrderSysID 找交易所代码（来自外部委托回报和委托查询），清空 OrderRef；这类委托终结后不再能按编号撤 |
-| **登录** | `OnRspUserLogin`：下一个 OrderRef 取 `MaxOrderRef + 1`，重连后只增不减；发 `ReqSettlementInfoConfirm` 后基类置 `login_finished_`（不等待结算确认回调） |
+| **登录** | `OnRspUserLogin`：下一个 OrderRef 取 `MaxOrderRef + 1`，重连后只增不减；发 `ReqSettlementInfoConfirm` 后基类置 `login_done_`（不等待结算确认回调） |
 
 FTDC 映射表与锁见 [exchange/README.md §5](../src/core/exchange/README.md#5-ftdc-模板exchangeftdc)。
 

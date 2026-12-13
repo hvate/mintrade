@@ -11,7 +11,7 @@
 
 #include "os/string_s.h"
 #include "ploutus/log/logger_t.h"
-#include "ploutus/utils/obj_pool.h"
+#include "ploutus/utils/cstr_copy.h"
 #include "ploutus/protobuf/msg_t.h"
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
@@ -27,7 +27,7 @@
 #include <vector>
 #include <thread>
 #include <cassert>
-#include <sstream>
+#include <sstream>      // 适配器里特化的 md_traits 有的用 ostringstream，靠这里带进来
 #include <iomanip>
 #include <stdexcept>
 #include <functional>
@@ -43,7 +43,6 @@ namespace ploutus
         {
             using ploutus::i::receptor_i;
             using ploutus::protobuf::msg_t;
-            using ploutus::utils::obj_pool;
             using ploutus::time::calendar_time_t;
             using ploutus::exchange::md_monitor_t;
             using ploutus::utils::dist_thread_pool;
@@ -87,28 +86,44 @@ namespace ploutus
                 buf[8] = '\0';
             }
 
+            // 定长 char 数组字段 → string：不要求以 '\0' 结尾（有的柜台把 8 位日期填满 char[8]）
+            template<size_t N>
+            inline std::string ftdc_field_str(const char (&field)[N])
+            {
+                return std::string(field, strnlen(field, N));
+            }
+
             template<typename md_data_field_t>
             struct md_traits
             {
+                // ActionDay 没填时用本机日期
                 static std::string to_date(const md_data_field_t& data)
                 {
-                    if (strcmp(data.ActionDay, "") == 0)
+                    if (data.ActionDay[0] == '\0')
                     {
                         return calendar_time_t::local_time().date_str();
                     }
 
-                    return sizeof(data.ActionDay) == 8 ? std::string(data.ActionDay, data.ActionDay + 8) : std::string(data.ActionDay);
+                    return ftdc_field_str(data.ActionDay);
                 }
 
+                // "HH:MM:SS.mmm"。每个 tick 都要算，直接拼字符，不走 ostringstream
                 static std::string to_time(const md_data_field_t& data)
                 {
-                    std::ostringstream oss;
-                    std::string time = sizeof(data.UpdateTime) == 8 ? std::string(data.UpdateTime, data.UpdateTime + 8) : std::string(data.UpdateTime);
-                    oss << time
-                    << '.'
-                    << std::setfill('0') << std::setw(3)
-                    << static_cast<uint16_t>(data.UpdateMillisec);
-                    return oss.str();
+                    std::string time = ftdc_field_str(data.UpdateTime);
+                    const unsigned millisec = static_cast<uint16_t>(data.UpdateMillisec);
+                    time.push_back('.');
+                    if (millisec < 1000)
+                    {
+                        time.push_back(static_cast<char>('0' + millisec / 100));
+                        time.push_back(static_cast<char>('0' + millisec / 10 % 10));
+                        time.push_back(static_cast<char>('0' + millisec % 10));
+                    }
+                    else
+                    {
+                        time += std::to_string(millisec);
+                    }
+                    return time;
                 }
             };
 
@@ -117,7 +132,7 @@ namespace ploutus
             {
                 static std::string to_trade_day(const md_data_field_t& data)
                 {
-                    return data.TradingDay;
+                    return ftdc_field_str(data.TradingDay);
                 }
             };
 
@@ -154,6 +169,7 @@ namespace ploutus
                     }
             };
 
+            // 第 2～5 档取 BidPrice[1..4] 这类数组字段；CTP 等字段名不同的柜台在适配器里特化
             template<typename md_data_field_t>
             struct to_l5_market_data_t : public to_core_market_data_t<md_data_field_t>
             {
@@ -161,36 +177,18 @@ namespace ploutus
                     void operator() (market_data_t& to, const md_data_field_t& from, uint64_t nano_since_epoch)
                     {
                         to_core_market_data_t<md_data_field_t>::operator()(to, from, nano_since_epoch);
-                        auto bid1 = to.bid_size() > 1 ? to.mutable_bid(1) : to.add_bid();
-                        auto ask1 = to.ask_size() > 1 ? to.mutable_ask(1) : to.add_ask();
-                        bid1->set_price(from.BidPrice[1]);
-                        bid1->set_volume(from.BidVolume[1]);
-                        ask1->set_price(from.AskPrice[1]);
-                        ask1->set_volume(from.AskVolume[1]);
-
-                        auto bid2 = to.bid_size() > 2 ? to.mutable_bid(2) : to.add_bid();
-                        auto ask2 = to.ask_size() > 2 ? to.mutable_ask(2) : to.add_ask();
-                        bid2->set_price(from.BidPrice[2]);
-                        bid2->set_volume(from.BidVolume[2]);
-                        ask2->set_price(from.AskPrice[2]);
-                        ask2->set_volume(from.AskVolume[2]);
-
-                        auto bid3 = to.bid_size() > 3 ? to.mutable_bid(3) : to.add_bid();
-                        auto ask3 = to.ask_size() > 3 ? to.mutable_ask(3) : to.add_ask();
-                        bid3->set_price(from.BidPrice[3]);
-                        bid3->set_volume(from.BidVolume[3]);
-                        ask3->set_price(from.AskPrice[3]);
-                        ask3->set_volume(from.AskVolume[3]);
-
-                        auto bid4 = to.bid_size() > 4 ? to.mutable_bid(4) : to.add_bid();
-                        auto ask4 = to.ask_size() > 4 ? to.mutable_ask(4) : to.add_ask();
-                        bid4->set_price(from.BidPrice[4]);
-                        bid4->set_volume(from.BidVolume[4]);
-                        ask4->set_price(from.AskPrice[4]);
-                        ask4->set_volume(from.AskVolume[4]);
+                        for (int level = 1; level < 5; ++level)
+                        {
+                            auto bid = to.bid_size() > level ? to.mutable_bid(level) : to.add_bid();
+                            auto ask = to.ask_size() > level ? to.mutable_ask(level) : to.add_ask();
+                            bid->set_price(from.BidPrice[level]);
+                            bid->set_volume(from.BidVolume[level]);
+                            ask->set_price(from.AskPrice[level]);
+                            ask->set_volume(from.AskVolume[level]);
+                        }
                     }
             };
-            
+
             template<typename md_data_field_t>
             struct to_market_data_t : public to_core_market_data_t<md_data_field_t>
             {
@@ -218,6 +216,15 @@ namespace ploutus
                     }
             };
 
+            // 分发线程的任务：一条快照、本机收到的时间（纳秒）、推给谁
+            template<typename md_data_field_t>
+            struct md_tick_task_t
+            {
+                md_data_field_t raw;
+                uint64_t received_ns;
+                std::shared_ptr<receptor_i> receptor;
+            };
+
             template <
             typename md_api_t,
             typename md_spi_i,
@@ -230,14 +237,17 @@ namespace ploutus
 
             class md_exchange_imp_t :
                 public md_spi_i,
-                public dist_thread_pool<std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>>>,
+                public dist_thread_pool<md_tick_task_t<md_data_field_t>>,
                 private md_monitor_t
             {
                 private:
                     typedef std::function<md_api_t*()> create_phost_func_t;
-                    typedef dist_thread_pool<std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>>> thread_pool_t;
+                    typedef md_tick_task_t<md_data_field_t> tick_task_t;
+                    typedef dist_thread_pool<tick_task_t> thread_pool_t;
 
-                    static md_api_t* _create_phost()
+                    static constexpr size_t kSubscribeBatch = 30;   // 一次 SubscribeMarketData 最多带的合约数
+
+                    static md_api_t* create_default_api()
                     {
                         return md_api_t::CreateFtdcMdApi();
                     }
@@ -245,38 +255,38 @@ namespace ploutus
                 public:
                     virtual void OnRspSubMarketData(md_instr_field_t* pSpecificInstrument, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
                     {
-                        PLOUTUS_LOGI("[ftdc_md] On submarketdate isLast {} requestID {}", bIsLast, nRequestID);
+                        PLOUTUS_LOGI("[ftdc_md] OnRspSubMarketData isLast {} requestID {}", bIsLast, nRequestID);
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
                         if (!pSpecificInstrument)
                         {
-                            if (pRspInfo && pRspInfo->ErrorID != 0)
-                            {
-                                subscription_result_t sub_result;
-                                sub_result.set_is_accept(false);
-                                msg_t msg = { msg_t::ACK_MKT, &sub_result };
-
-                                for (auto it = subscribing_.begin(); it != subscribing_.end(); )
-                                {
-                                    sub_result.set_name(it->first);
-                                    it->second->recv(msg);
-                                    it = subscribing_.erase(it);
-                                }
-                                PLOUTUS_LOGE("[ftdc_md] OnRspSubMarketData: null instrument, fail all pending (ErrorID={} {})",
-                                pRspInfo ? pRspInfo->ErrorID : -1,
-                                pRspInfo ? pRspInfo->ErrorMsg : "");
-                                if (!resubscribing_.empty())
-                                {
-                                    PLOUTUS_LOGE("[ftdc_md] resubscription failed contracts={}", resubscribing_.size());
-                                    resubscribing_.clear();
-                                }
-                            }
-                            else
+                            if (!pRspInfo || pRspInfo->ErrorID == 0)
                             {
                                 PLOUTUS_LOGW("[ftdc_md] OnRspSubMarketData: null instrument, requestID={}", nRequestID);
+                                return;
+                            }
+
+                            // 不知道是哪个合约失败：订阅中的全按失败回
+                            PLOUTUS_LOGE("[ftdc_md] OnRspSubMarketData: null instrument, fail all pending (ErrorID={} {})",
+                                pRspInfo->ErrorID,
+                                pRspInfo->ErrorMsg);
+                            subscription_result_t sub_result;
+                            sub_result.set_is_accept(false);
+                            msg_t msg = { msg_t::ACK_MKT, &sub_result };
+                            for (auto it = subscribing_.begin(); it != subscribing_.end(); )
+                            {
+                                sub_result.set_name(it->first);
+                                it->second->recv(msg);
+                                it = subscribing_.erase(it);
+                            }
+
+                            if (!resubscribing_.empty())
+                            {
+                                PLOUTUS_LOGE("[ftdc_md] resubscription failed contracts={}", resubscribing_.size());
+                                resubscribing_.clear();
                             }
                             return;
                         }
-                    
+
                         subscription_result_t sub_result;
                         sub_result.set_name(pSpecificInstrument->InstrumentID);
                         sub_result.set_is_accept(true);
@@ -287,9 +297,9 @@ namespace ploutus
                         if (pRspInfo && pRspInfo->ErrorID != 0)
                         {
                             PLOUTUS_LOGE("[ftdc_md] Subscription of {} failed: Error Code - {} Error Message - {}",
-                            pSpecificInstrument->InstrumentID,
-                            pRspInfo->ErrorID,
-                            pRspInfo->ErrorMsg);
+                                pSpecificInstrument->InstrumentID,
+                                pRspInfo->ErrorID,
+                                pRspInfo->ErrorMsg);
                             if (resubscribed && range.first == range.second)
                             {
                                 PLOUTUS_LOGE("[ftdc_md] Resubscription of {} after reconnect failed, no ticks for it until the next login",
@@ -337,31 +347,33 @@ namespace ploutus
                             return;
                         }
 
-                        auto now = calendar_time_t::local_time().nano_since_epoch();
+                        const uint64_t now = calendar_time_t::local_time().nano_since_epoch();
                         raw_data_process(*pDepthMarketData);
-                        // 同一合约固定到同一 worker，保证 tick 按到达顺序送给 receptor。
                         const char* instrument = pDepthMarketData->InstrumentID;
+                        const auto receptors = find_receptors(instrument);
+                        if (receptors.empty())
+                        {
+                            return;
+                        }
+
+                        // 同一合约固定到同一 worker，保证 tick 按到达顺序送给 receptor。
                         const size_t key = thread_pool_t::key_of(
                             std::string_view(instrument, strnlen(instrument, sizeof(pDepthMarketData->InstrumentID))));
-                        for (auto receptor: find_receptors(instrument))
+                        for (const auto& receptor : receptors)
                         {
-                            thread_pool_t::notify_task(key, std::make_pair(std::make_pair(*pDepthMarketData, now), receptor));
+                            thread_pool_t::notify_task(key, tick_task_t{ *pDepthMarketData, now, receptor });
                         }
                     }
-                
-                    virtual void handle_task(std::pair<std::pair<md_data_field_t, uint64_t>, std::shared_ptr<receptor_i>> context) override final
+
+                    // 分发线程上：转成 market_data_t 推给 receptor。market_data 每个分发线程一份，反复用
+                    virtual void handle_task(tick_task_t task) override final
                     {
-                        auto& receptor = context.second;
-                        auto& raw = context.first.first;
-                        auto& now = context.first.second;
-
-                        static md_data_converter_t converter;
                         static thread_local market_data_t market_data;
-
-                        converter(market_data, raw, now);
+                        md_data_converter_t convert;
+                        convert(market_data, task.raw, task.received_ns);
 
                         msg_t msg = { msg_t::PUB_MKT, &market_data };
-                        receptor->recv(msg);
+                        task.receptor->recv(msg);
                     }
 
                     virtual void OnFrontConnected() override final
@@ -380,27 +392,27 @@ namespace ploutus
                     // 包装层的 SPI 能拿到断线通知的转到这里；拿不到的（组播行情等）不调。
                     virtual void OnFrontDisconnected(int nReason) override final
                     {
-                        PLOUTUS_LOGW("[ftdc_md] front disconnected server={} reason={}", ip_.c_str(), nReason);
+                        PLOUTUS_LOGW("[ftdc_md] front disconnected server={} reason={}", ip_, nReason);
                         resubscribe_after_login_.store(true);
                     }
-                
+
                     virtual void OnRspUserLogin(md_loginrsp_field_t* pRspUserLogin, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
                     {
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
                         const bool ok = (pRspInfo) && (pRspInfo->ErrorID == 0);
-                        cmd_success_.store(ok);
-                        login_finished_.store(true);
+                        login_ok_.store(ok);
+                        login_done_.store(true);
 
                         if (!ok)
                         {
-                            PLOUTUS_LOGE("[ftdc_md] Loggin Failed: Error Code - {}", pRspInfo ? pRspInfo->ErrorID : -1);
+                            PLOUTUS_LOGE("[ftdc_md] Login failed: Error Code - {}", pRspInfo ? pRspInfo->ErrorID : -1);
                         }
                         else if (resubscribe_after_login_.exchange(false))
                         {
                             queue_resubscribe();
                         }
 
-                        cmd_cv_.notify_all();   // 也叫醒订阅线程去补订
+                        cv_.notify_all();   // 叫醒构造函数；断线后也叫醒订阅线程去补订
                     }
 
                     md_exchange_imp_t(
@@ -408,54 +420,47 @@ namespace ploutus
                         const std::string& broker,
                         const std::string& user,
                         const std::string& password,
-                        const size_t& threads = 0,
-                        std::vector<uint32_t> host_affinity = {},
-                        std::vector<uint32_t> worker_affinity = {},
-                        create_phost_func_t create_phost_func = &_create_phost)
-                          : ip_(ip),
-                            cmd_success_(false),
-                            login_finished_(false),
-                            subscribe_thread_running_(false)
+                        size_t threads = 0,
+                        const std::vector<uint32_t>& host_affinity = {},
+                        const std::vector<uint32_t>& worker_affinity = {},
+                        create_phost_func_t create_phost_func = &create_default_api)
+                          : ip_(ip)
                     {
-                        host_cpus_ = do_get_host_cpu_set(host_affinity);
-                        auto worker_cpus = do_get_worker_cpu_set(worker_affinity);
+                        host_cpus_ = cpu_set_for(host_affinity, true);
+                        cpu_set_t worker_cpus = cpu_set_for(worker_affinity, false);
 
-                        strcpy_s(login_.UserID, user.c_str());
-                        strcpy_s(login_.BrokerID, broker.c_str());
-                        strcpy_s(login_.Password, password.c_str());
+                        const bool broker_fits = ploutus::utils::copy_cstr(login_.BrokerID, broker);
+                        const bool user_fits = ploutus::utils::copy_cstr(login_.UserID, user);
+                        const bool password_fits = ploutus::utils::copy_cstr(login_.Password, password);
+                        if (!broker_fits || !user_fits || !password_fits)
+                        {
+                            PLOUTUS_LOGE("[ftdc_md] broker/user/password too long for the login request, truncated");
+                        }
 
                         phost_ = create_phost_func();
                         phost_->RegisterSpi(this);
-                        PLOUTUS_LOGI("[ftdc_md] Connect to MD server={}", ip_.c_str());
+                        PLOUTUS_LOGI("[ftdc_md] Connect to MD server={}", ip_);
                         phost_->RegisterFront(const_cast<char*>(ip_.c_str()));
-                        cmd_success_ = false;
                         phost_->Init();
 
-                        std::unique_lock<std::recursive_mutex> lock(mutex_);
-                        if (!cmd_cv_.wait_for(lock, std::chrono::seconds(30), [this] { return login_finished_.load(); }))
+                        bool answered = false;
                         {
-                            if (phost_) 
-                            {
-                                phost_->Release();
-                                phost_ = nullptr;
-                            }
-
-                            throw std::runtime_error("md_exchange_imp_t: login timeout");
+                            std::unique_lock<std::recursive_mutex> lock(mutex_);
+                            answered = cv_.wait_for(lock, std::chrono::seconds(30), [this] { return login_done_.load(); });
                         }
 
-                        if (!cmd_success_.load())
+                        if (!answered)
                         {
-                            PLOUTUS_LOGE("[ftdc_md] MD login failed");
-                            if (phost_) {
-                                phost_->Release();
-                                phost_ = nullptr;
-                            }
-                            throw std::runtime_error("md_exchange_imp_t: login failed");
+                            abort_login("md_exchange_imp_t: login timeout");
                         }
-                    
-                        // login success 
+
+                        if (!login_ok_.load())
+                        {
+                            abort_login("md_exchange_imp_t: login failed");
+                        }
+
                         subscribe_thread_running_ = true;
-                        subscribe_thread_= std::thread(&md_exchange_imp_t::do_subscribe_thread, this);
+                        subscribe_thread_ = std::thread(&md_exchange_imp_t::subscribe_thread_loop, this);
 
                         const size_t worker_count = ploutus::utils::resolve_worker_count(threads);
                         for (size_t i = 0; i < worker_count; ++i)
@@ -480,8 +485,13 @@ namespace ploutus
                             return;
                         }
 
-                        subscribe_thread_running_ = false;
-                        cmd_cv_.notify_all();
+                        // 持锁改标志：订阅线程要么还没进 wait（会看到标志），要么在 wait 里（被叫醒）。
+                        // 拿到锁也说明手上持锁的退订已做完，之后的退订都会看到 shut_down_，不再碰 API
+                        {
+                            std::lock_guard<std::recursive_mutex> lock(mutex_);
+                            subscribe_thread_running_ = false;
+                        }
+                        cv_.notify_all();
                         if (subscribe_thread_.joinable())
                         {
                             subscribe_thread_.join();
@@ -494,7 +504,7 @@ namespace ploutus
                         }
 
                         thread_pool_t::kill_all();
-                        PLOUTUS_LOGI("[ftdc_md] shutdown server={}", ip_.c_str());
+                        PLOUTUS_LOGI("[ftdc_md] shutdown server={}", ip_);
                     }
 
                     void send(const msg_t& msg, const std::shared_ptr<receptor_i>& receptor)
@@ -505,17 +515,19 @@ namespace ploutus
                             return;
                         }
 
-                        if (msg.type == msg_t::SUB_MKT)
+                        switch (msg.type)
                         {
-                            subscribe(*static_cast<const subscription_t*>(msg.buf), receptor);
-                        }
-                        else if (msg.type == msg_t::UNS_MKT)
-                        {
-                            unsubscribe(*static_cast<const unsubscription_t*>(msg.buf), receptor);
-                        }
-                        else
-                        {
-                            PLOUTUS_LOGE("[ftdc_md] Unknow type={}", msg.type);
+                            case msg_t::SUB_MKT:
+                                subscribe(*static_cast<const subscription_t*>(msg.buf), receptor);
+                                break;
+
+                            case msg_t::UNS_MKT:
+                                unsubscribe(*static_cast<const unsubscription_t*>(msg.buf), receptor);
+                                break;
+
+                            default:
+                                PLOUTUS_LOGE("[ftdc_md] Unknown type={}", msg.type);
+                                break;
                         }
                     }
 
@@ -525,14 +537,27 @@ namespace ploutus
                         // debug
                     }
 
+                    // 登录没成：Release 柜台 API 后抛异常。调用时不能持 mutex_：Release 要等回调线程退出，回调可能正等这把锁
+                    [[noreturn]] void abort_login(const char* reason)
+                    {
+                        PLOUTUS_LOGE("[ftdc_md] {} server={}", reason, ip_);
+                        if (phost_)
+                        {
+                            phost_->Release();
+                            phost_ = nullptr;
+                        }
+                        throw std::runtime_error(reason);
+                    }
+
                     void subscribe(const subscription_t& subscription, const std::shared_ptr<receptor_i>& receptor)
                     {
                         const std::string& instrmt = subscription.name();
-                        PLOUTUS_LOGD("[ftdc_md][md_exchange_imp] subscribe contract {}", instrmt);
+                        PLOUTUS_LOGD("[ftdc_md] subscribe contract {}", instrmt);
 
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
                         if (subscribed_.find(instrmt) != subscribed_.end())
                         {
+                            // 已订上：直接 ACK 并登记
                             subscription_result_t sub_result;
                             sub_result.set_name(instrmt);
                             sub_result.set_is_accept(true);
@@ -544,37 +569,43 @@ namespace ploutus
 
                         if (subscribing_.find(instrmt) != subscribing_.end())
                         {
-                            subscribing_.insert(std::make_pair(instrmt, receptor));
+                            // 已发出、在等应答：应答到了一起 ACK
+                            subscribing_.emplace(instrmt, receptor);
                             return;
                         }
 
-                        to_subscribe_.insert(std::make_pair(instrmt, receptor));
-
-                        if (to_subscribe_.size() >= 30)
+                        // 交给订阅线程发；同一合约排了几个 receptor 也只发一次（见 send_subscriptions）
+                        to_subscribe_.emplace(instrmt, receptor);
+                        if (to_subscribe_.size() >= kSubscribeBatch)
                         {
-                            cmd_cv_.notify_one();
+                            cv_.notify_one();
                         }
                     }
 
                     void unsubscribe(const unsubscription_t&, const std::shared_ptr<receptor_i>& receptor)
                     {
-                        bool complete = true;
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
                         std::set<std::string> unused_contracts;
                         unregister_receptor(receptor, unused_contracts);
-                        for (auto it = subscribing_.begin(); it != subscribing_.end(); ++it)
+
+                        // 在等订阅应答的合约先不退；这个 receptor 自己也在等的话，就退不干净
+                        bool complete = true;
+                        for (const auto& entry : subscribing_)
                         {
-                            if (it->second == receptor)
+                            if (entry.second == receptor)
                             {
                                 complete = false;
-                                PLOUTUS_LOGW("[ftdc_md] The receptor cannot not be fully unsubscribed because it is waiting for some subscription response");
                             }
-
-                            unused_contracts.erase(it->first);
+                            unused_contracts.erase(entry.first);
                         }
-                        
-                        auto it = to_subscribe_.begin();
-                        while (it != to_subscribe_.end())
+
+                        if (!complete)
+                        {
+                            PLOUTUS_LOGW("[ftdc_md] The receptor cannot be fully unsubscribed because it is waiting for some subscription response");
+                        }
+
+                        // 还没发出去的：这个 receptor 的直接撤掉；别人还排着的合约不退
+                        for (auto it = to_subscribe_.begin(); it != to_subscribe_.end(); )
                         {
                             if (it->second == receptor)
                             {
@@ -589,20 +620,25 @@ namespace ploutus
 
                         if (!unused_contracts.empty())
                         {
-                            for (const auto& unused : unused_contracts)
+                            std::vector<char*> raw_instrs;
+                            raw_instrs.reserve(unused_contracts.size());
+                            for (const auto& instr : unused_contracts)
                             {
-                                subscribed_.erase(unused);
-                                resubscribe_.erase(unused);
-                            }
-                            size_t i = 0;
-                            std::unique_ptr<char *[]> raw_instrs(new char *[unused_contracts.size()]);
-                            for (auto& instr : unused_contracts)
-                            {
-                                PLOUTUS_LOGI("[ftdc_md] Send unsubscription of instrument={}", instr.c_str());
-                                raw_instrs[i++] = const_cast<char*>(instr.c_str());
+                                subscribed_.erase(instr);
+                                resubscribe_.erase(instr);
+                                PLOUTUS_LOGI("[ftdc_md] Send unsubscription of instrument={}", instr);
+                                raw_instrs.push_back(const_cast<char*>(instr.c_str()));
                             }
 
-                            phost_->UnSubscribeMarketData(raw_instrs.get(), unused_contracts.size());
+                            // 已经 shutdown（API 可能正在 Release）就不发了
+                            if (!shut_down_)
+                            {
+                                const int rc = phost_->UnSubscribeMarketData(raw_instrs.data(), static_cast<int>(raw_instrs.size()));
+                                if (rc != 0)
+                                {
+                                    PLOUTUS_LOGE("[ftdc_md] unsubscription not sent rc={} size={}", rc, raw_instrs.size());
+                                }
+                            }
                         }
 
                         unsubscription_result_t result;
@@ -611,89 +647,81 @@ namespace ploutus
                         receptor->recv(msg);
                     }
 
-                    static cpu_set_t do_get_host_cpu_set(const std::vector<uint32_t> affinity)
+                    // 绑核。配置了就用配置的核；没配就从当前线程可用的核里分：
+                    // 柜台回调线程（host）独占第一个核，分发线程用其余的核；只有一个核时都用它。
+                    static cpu_set_t cpu_set_for(const std::vector<uint32_t>& affinity, bool host)
                     {
                         cpu_set_t cpus;
                         CPU_ZERO(&cpus);
-                        if (affinity.empty())
+                        if (!affinity.empty())
                         {
-                            pthread_getaffinity_np(pthread_self(), sizeof(cpus), &cpus);
-                            for(uint32_t cpu = 0; cpu < CPU_SETSIZE && CPU_COUNT(&cpus) > 1; ++cpu)
-                            {
-                                if (CPU_ISSET(cpu, &cpus))
-                                {
-                                    CPU_ZERO(&cpus);
-                                    CPU_SET(cpu, &cpus);
-                                    break;
-                                }
-                            }
-                        }
-                        else
-                        {
-                            for (auto cpu: affinity)
+                            for (const auto cpu : affinity)
                             {
                                 CPU_SET(cpu, &cpus);
                             }
+                            return cpus;
+                        }
+
+                        pthread_getaffinity_np(pthread_self(), sizeof(cpus), &cpus);
+                        if (CPU_COUNT(&cpus) <= 1)
+                        {
+                            return cpus;
+                        }
+
+                        for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu)
+                        {
+                            if (!CPU_ISSET(cpu, &cpus))
+                            {
+                                continue;
+                            }
+
+                            if (host)
+                            {
+                                CPU_ZERO(&cpus);
+                                CPU_SET(cpu, &cpus);
+                            }
+                            else
+                            {
+                                CPU_CLR(cpu, &cpus);
+                            }
+                            break;
                         }
                         return cpus;
                     }
 
-                    static cpu_set_t do_get_worker_cpu_set(const std::vector<uint32_t> affinity)
+                    // 订阅线程：每秒醒一次，或待订阅攒够一批、登录成功后被叫醒，先补订再发新订阅
+                    void subscribe_thread_loop()
                     {
-                        cpu_set_t cpus;
-                        CPU_ZERO(&cpus);
-                        if (affinity.empty())
+                        std::unique_lock<std::recursive_mutex> lock(mutex_);
+                        while (subscribe_thread_running_)
                         {
-                            pthread_getaffinity_np(pthread_self(), sizeof(cpus), &cpus);
-                            for(uint32_t cpu = 0; cpu < CPU_SETSIZE && CPU_COUNT(&cpus) > 1; ++cpu)
+                            cv_.wait_for(lock, std::chrono::seconds(1));
+                            if (!subscribe_thread_running_)
                             {
-                                if (CPU_ISSET(cpu, &cpus))
-                                {
-                                    CPU_CLR(cpu, &cpus);
-                                    break;
-                                }
+                                break;
                             }
-                        }
-                        else
-                        {
-                            for (auto cpu: affinity)
-                            {
-                                CPU_SET(cpu, &cpus);
-                            }
-                        }
-                        return cpus;
-                    }
 
-                    void do_subscribe_thread()
-                    {
-                        while (subscribe_thread_running_ == true)
-                        {
-                            using std::chrono::seconds;
-                            std::unique_lock<std::recursive_mutex> lock(mutex_);
-                            cmd_cv_.wait_for(lock, seconds(1));
                             send_resubscriptions();
-                            while (to_subscribe_.size() > 0)
-                            {
-                                size_t size = to_subscribe_.size() > 30 ? 30 : to_subscribe_.size();
-                                std::unique_ptr<char *[]> raw_instrs(new char *[size]);
-                                size_t i = 0;
-                                while (size > 0)
-                                {
-                                    auto begin = to_subscribe_.begin();
-                                    auto inserted = subscribing_.insert(*begin);
-                                    raw_instrs[i++] = const_cast<char*>((inserted->first).c_str());
-                                    to_subscribe_.erase(begin);
-                                    size--;
-                                }
+                            send_subscriptions();
+                        }
+                    }
 
-                                PLOUTUS_LOGI("[ftdc_md] Send subscription of instrument size={}", i);
-                                const int rc = phost_->SubscribeMarketData(raw_instrs.get(), i);
-                                if (rc != 0)
-                                {
-                                    // 多半是断线中：这批留在「订阅中」，断线重连、重新登录后补订
-                                    PLOUTUS_LOGE("[ftdc_md] subscription not sent rc={} size={}", rc, i);
-                                }
+                    // 订阅线程上调（持 mutex_）：待订阅的合约每批最多 kSubscribeBatch 个发出去，转入「订阅中」。
+                    // 同一合约排了几个 receptor 只发一次，应答到了一起 ACK
+                    void send_subscriptions()
+                    {
+                        while (!to_subscribe_.empty())
+                        {
+                            std::vector<std::string> batch;
+                            while (!to_subscribe_.empty() && batch.size() < kSubscribeBatch)
+                            {
+                                const auto range = to_subscribe_.equal_range(to_subscribe_.begin()->first);
+                                batch.push_back(range.first->first);
+                                subscribing_.insert(range.first, range.second);
+                                to_subscribe_.erase(range.first, range.second);
                             }
+
+                            subscribe_batch(batch, "subscription");
                         }
                     }
 
@@ -711,54 +739,62 @@ namespace ploutus
                         PLOUTUS_LOGW("[ftdc_md] logged in again after disconnect, resubscribe contracts={}", resubscribe_.size());
                     }
 
-                    // 订阅线程上调（持 mutex_）：待补订的合约每批 30 个重发
+                    // 订阅线程上调（持 mutex_）：待补订的合约每批最多 kSubscribeBatch 个重发
                     void send_resubscriptions()
                     {
                         while (!resubscribe_.empty())
                         {
                             std::vector<std::string> batch;
-                            while (!resubscribe_.empty() && batch.size() < 30)
+                            while (!resubscribe_.empty() && batch.size() < kSubscribeBatch)
                             {
                                 auto first = resubscribe_.begin();
-                                resubscribing_.insert(*first);   // 有的包装层在 SubscribeMarketData 里就同步回应答
+                                resubscribing_.insert(*first);   // 先记下：应答可能在 SubscribeMarketData 里就同步回来
                                 batch.push_back(*first);
                                 resubscribe_.erase(first);
                             }
 
-                            std::vector<char*> raw_instrs;
-                            for (auto& contract : batch)
-                            {
-                                raw_instrs.push_back(const_cast<char*>(contract.c_str()));
-                            }
+                            subscribe_batch(batch, "resubscription");
+                        }
+                    }
 
-                            PLOUTUS_LOGI("[ftdc_md] Send resubscription of instrument size={}", batch.size());
-                            const int rc = phost_->SubscribeMarketData(raw_instrs.data(), static_cast<int>(raw_instrs.size()));
-                            if (rc != 0)
-                            {
-                                PLOUTUS_LOGE("[ftdc_md] resubscription not sent rc={} size={}", rc, batch.size());
-                            }
+                    // 发一批订阅（持 mutex_）。交给柜台的是 batch 里的拷贝：有的包装层在 SubscribeMarketData
+                    // 里就同步回应答，应答会删「订阅中」的条目，不能把指向它们的指针交出去
+                    void subscribe_batch(const std::vector<std::string>& batch, const char* what)
+                    {
+                        std::vector<char*> raw_instrs;
+                        raw_instrs.reserve(batch.size());
+                        for (const auto& contract : batch)
+                        {
+                            raw_instrs.push_back(const_cast<char*>(contract.c_str()));
+                        }
+
+                        PLOUTUS_LOGI("[ftdc_md] Send {} of instrument size={}", what, batch.size());
+                        const int rc = phost_->SubscribeMarketData(raw_instrs.data(), static_cast<int>(raw_instrs.size()));
+                        if (rc != 0)
+                        {
+                            // 多半是断线中：这批留在「订阅中」，重新登录后补订
+                            PLOUTUS_LOGE("[ftdc_md] {} not sent rc={} size={}", what, rc, batch.size());
                         }
                     }
 
                 private:
-                    md_api_t* phost_;                          // CTP Md API 实例
-                    std::string ip_;                           // 前置地址（RegisterFront 生命周期）
-                    md_loginreq_field_t login_;                // 登录请求字段缓存
-                    std::recursive_mutex mutex_;
-                    std::atomic<bool> cmd_success_;            // 同步 API 调用是否成功
-                    std::atomic<bool> login_finished_;
-                    std::condition_variable_any cmd_cv_;       // 等待 OnRsp* 回调唤醒
-
-                    cpu_set_t host_cpus_;                      // subscribe 线程 CPU 亲和
-                    std::thread subscribe_thread_;             // 批量 SubscribeMarketData 后台线程
-                    obj_pool<market_data_t> md_pool_;          // 行情对象池；OnRtnDepthMarketData 复用
-                    std::set<std::string> subscribed_;         // 已成功订阅的合约集合
+                    md_api_t* phost_ = nullptr;                // 柜台行情 API
+                    std::string ip_;                           // 前置地址（RegisterFront 要求一直有效）
+                    md_loginreq_field_t login_{};              // 登录请求；重连后 OnFrontConnected 再用它登录
+                    cpu_set_t host_cpus_;                      // 柜台回调线程绑的核（OnFrontConnected 里设）
+                    std::recursive_mutex mutex_;               // 订阅状态。可重入：receptor 收 ACK 时可能再订阅，包装层可能在 Subscribe 里同步回应答
+                    std::condition_variable_any cv_;           // 登录应答、待订阅攒够一批、关停时叫醒
+                    std::atomic<bool> login_ok_{ false };      // 最近一次登录应答是否成功
+                    std::atomic<bool> login_done_{ false };    // 收到过登录应答（构造函数等它）
+                    std::atomic<bool> resubscribe_after_login_{ false };  // 断过线：下次登录成功后补订
+                    std::atomic<bool> subscribe_thread_running_{ false }; // 持 mutex_ 改
+                    std::atomic<bool> shut_down_{ false };     // 见 shutdown()
+                    std::thread subscribe_thread_;             // 订阅线程：发订阅、补订
+                    std::set<std::string> subscribed_;         // 已订上的合约
                     std::set<std::string> resubscribe_;        // 断线重连后待补订的合约（订阅线程去发）
                     std::set<std::string> resubscribing_;      // 已补订、等应答的合约
-                    std::atomic<bool> resubscribe_after_login_{ false };  // 断过线：下次登录成功后补订
-                    std::atomic<bool> subscribe_thread_running_;
-                    std::atomic<bool> shut_down_{ false };      // 见 shutdown()
-                    std::multimap<std::string, std::shared_ptr<receptor_i>> to_subscribe_, subscribing_;  // 待订阅/订阅中 → receptor
+                    std::multimap<std::string, std::shared_ptr<receptor_i>> to_subscribe_;  // 待订阅：合约 → receptor（订阅线程去发）
+                    std::multimap<std::string, std::shared_ptr<receptor_i>> subscribing_;   // 已发出、等应答：合约 → receptor
             };
         }
     }

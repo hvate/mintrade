@@ -1,14 +1,18 @@
 /*
- * FTDC 行情模板（md_exchange_imp_t）断线后的补订，不依赖任何柜台 SDK：
+ * FTDC 行情模板（md_exchange_imp_t）的订阅、补订和通用转换，不依赖任何柜台 SDK：
  *   - 断线（OnFrontDisconnected）后重新登录，断线前订上的合约重新订阅，receptor 不会再收到一次 ACK；
  *   - 发出去还没回音的订阅重发，应答到了照常 ACK 一次；
- *   - 没断过线的重复登录应答不补订，断线期间退订的合约不补订。
+ *   - 没断过线的重复登录应答不补订，断线期间退订的合约不补订；
+ *   - 同一合约几个 receptor 排着时只发一次订阅，都收到 ACK 和 tick；
+ *   - 没人订的合约来了 tick，之后退订时不会被一并退掉；
+ *   - 通用转换：毫秒补零、日期字段不带结尾、数组字段的五档。
  */
 
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 #include <ploutus/utils/cstr_copy.h>
 
 #include <chrono>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -311,4 +315,110 @@ TEST_CASE("ftdc md: a contract unsubscribed while disconnected is not subscribed
     md.reconnect();
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
     CHECK(api.subscriptions().size() == 1);
+}
+
+TEST_CASE("ftdc md: a contract queued by two receptors is sent once and both are acknowledged", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto first = std::make_shared<sink_t>();
+    auto second = std::make_shared<sink_t>();
+
+    // 订阅线程每秒才发一次：两个都排在「待订阅」里（万一中间发了一次，第二个走「已订上」直接 ACK，结果一样）
+    subscribe(md, first, "rb2610");
+    subscribe(md, second, "rb2610");
+    REQUIRE(wait_until([&] { return first->ack_list().size() == 1 && second->ack_list().size() == 1; }));
+    CHECK(api.subscriptions() == (batches_t{ { "rb2610" } }));
+    CHECK(first->ack_list() == (std::vector<std::string>{ "rb2610:ok" }));
+    CHECK(second->ack_list() == (std::vector<std::string>{ "rb2610:ok" }));
+
+    md.tick("rb2610", 3500.0);
+    REQUIRE(wait_until([&] { return first->tick_list().size() == 1 && second->tick_list().size() == 1; }));
+    CHECK(first->tick_list()[0] == 3500.0);
+    CHECK(second->tick_list()[0] == 3500.0);
+}
+
+TEST_CASE("ftdc md: ticks for contracts nobody subscribed are not unsubscribed later", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto sink = std::make_shared<sink_t>();
+
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return sink->ack_list().size() == 1; }));
+
+    // 组播行情什么合约都推；退订后还在路上的 tick 也是这样
+    md.tick("ag2612", 6000.0);
+    unsubscribe(md, sink);
+    std::lock_guard<std::mutex> lock(api.mutex);
+    CHECK(api.unsubscribes == (std::vector<std::string>{ "rb2610" }));
+}
+
+namespace
+{
+    // 五档用数组字段的快照（通用 to_l5_market_data_t 的取法）
+    struct depth_t
+    {
+        char InstrumentID[31];
+        char TradingDay[8];     // 8 位日期填满、不留结尾
+        char ActionDay[9];
+        char UpdateTime[9];
+        int UpdateMillisec;
+        double LastPrice;
+        int Volume;
+        double BidPrice1;
+        int BidVolume1;
+        double AskPrice1;
+        int AskVolume1;
+        double BidPrice[5];
+        int BidVolume[5];
+        double AskPrice[5];
+        int AskVolume[5];
+    };
+}
+
+TEST_CASE("ftdc md: generic converters pad milliseconds and map array depth levels", "[ftdc][md]")
+{
+    depth_t raw = {};
+    ploutus::utils::copy_cstr(raw.InstrumentID, "rb2610");
+    std::memcpy(raw.TradingDay, "20261214", 8);
+    ploutus::utils::copy_cstr(raw.ActionDay, "20261213");
+    ploutus::utils::copy_cstr(raw.UpdateTime, "21:00:01");
+    raw.UpdateMillisec = 7;
+    raw.LastPrice = 3500.0;
+    raw.BidPrice1 = 3499.0;
+    raw.AskPrice1 = 3501.0;
+    for (int level = 0; level < 5; ++level)
+    {
+        raw.BidPrice[level] = 3499.0 - level;
+        raw.BidVolume[level] = 10 + level;
+        raw.AskPrice[level] = 3501.0 + level;
+        raw.AskVolume[level] = 20 + level;
+    }
+
+    CHECK(md_traits<depth_t>::to_time(raw) == "21:00:01.007");
+    raw.UpdateMillisec = 250;
+    CHECK(md_traits<depth_t>::to_time(raw) == "21:00:01.250");
+    CHECK(md_traits<depth_t>::to_date(raw) == "20261213");
+    CHECK(md_day_traits<depth_t>::to_trade_day(raw) == "20261214");
+
+    market_data_t md;
+    to_l5_market_data_t<depth_t>{}(md, raw, 42);
+    CHECK(md.contract() == "rb2610");
+    CHECK(md.tradingday() == "20261214");
+    CHECK(md.timestamps().dataserver() == 42);
+    CHECK(md.timestamps().exchange()
+        == ploutus::time::calendar_time_t("20261213", "21:00:01.250").nano_since_epoch());
+    REQUIRE(md.bid_size() == 5);
+    REQUIRE(md.ask_size() == 5);
+    CHECK(md.bid(0).price() == 3499.0);
+    CHECK(md.bid(4).price() == 3495.0);
+    CHECK(md.bid(4).volume() == 14);
+    CHECK(md.ask(4).price() == 3505.0);
+    CHECK(md.ask(4).volume() == 24);
+
+    // 再转一次：档位复用，不会越转越多
+    to_l5_market_data_t<depth_t>{}(md, raw, 43);
+    CHECK(md.bid_size() == 5);
+    CHECK(md.ask_size() == 5);
 }

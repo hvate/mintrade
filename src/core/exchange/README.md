@@ -233,7 +233,7 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 
 | 模板 | 关键行为 |
 |------|----------|
-| `md_exchange_imp_t` | 连接 front、登录、批量订阅线程、`OnRtnDepthMarketData` → 线程池 → `PUB_MKT`；内置 `md_monitor_t`；断线重连、重新登录后重新订阅 |
+| `md_exchange_imp_t` | 连接 front、登录、订阅线程（每批最多 30 个，同一合约几个 receptor 只发一次）、`OnRtnDepthMarketData` → 线程池 → `PUB_MKT`；内置 `md_monitor_t`；断线重连、重新登录后重新订阅 |
 | `td_exchange_imp_t` | 登录；`PLC_ORD`/`ABT_ORD`/`EXT_ABT`/`QUE_ORD`；`report_handle_t` 合并 PLACE/TRADE/ORDER/ACTION；映射表路由 `ORD_STS` |
 
 ### `td_exchange_imp_t`：下单 / 撤单 / 查询（与当前代码一致）
