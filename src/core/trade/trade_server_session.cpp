@@ -52,7 +52,8 @@ void trade_server_t::on_session_report(const td_session_t& session)
 
 void trade_server_t::reconcile_after_login()
 {
-    // 断线期间的回报柜台不补推（CTP 私有流按 QUICK 订阅），在挂的单逐笔向柜台查一遍，走发单结果未知的核对轮询
+    // CTP 私有流按断点续传（RESUME）订阅，断线期间的委托 / 成交回报重连后会补推。
+    // 在挂的单仍逐笔向柜台查一遍兜底（只对实现了 order_recovery_i 的柜台，目前是 CTP），走发单结果未知的核对轮询
     size_t queued = 0;
     if (dynamic_cast<i::order_recovery_i*>(td_adapter_.get()) != nullptr)
     {

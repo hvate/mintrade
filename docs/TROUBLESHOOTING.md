@@ -188,7 +188,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.p
 
 | reason | 查什么 |
 |--------|--------|
-| `TD_DISCONNECTED` | 柜台断线或在重连登录：`grep 'Td not logged in\|Td logged in\|front disconnected' trade.log`。重新登录后自动恢复 |
+| `TD_DISCONNECTED` | 柜台断线或在重连登录：`grep 'Td not logged in\|Td logged in\|front disconnected' trade.log`。重新登录后自动恢复（REM 不会重连，要重启） |
 | `TRADING_HALTED` | 人工 `halt_trading` 或当日亏损熔断：`grep 'trading halted' trade.log` 看 `reason=`；恢复见 [TRADE_SERVER.md § 账户级关卡](TRADE_SERVER.md#账户级关卡) |
 | `EXCEED_ORDER_LIMIT` / `EXCEED_CANCEL_LIMIT` | 该合约本交易日报单 / 撤单笔数到了 `risk.conf` 的上限：`grep 'rejected by account guard' trade.log` 看 `orders=` `cancels=`。计数按订单流水在重启后接着算，换交易日（新流水文件）才清零 |
 
@@ -244,7 +244,7 @@ cmake --build . --target ut
 ctest --output-on-failure -R ploutus_ut
 ```
 
-默认 **313** 个用例（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（34）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（53，`trade_server_test.cpp` 共 61 例）、`./ut "[split]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（7）、`./ut "[ftdc]"`（10）、`./ut "[ctp][td]"`（18）、`./ut "[risk_config]"`（4）、`./ut "[actor]"`（4）、`./ut "[engine]"`（9）、`./ut "[shutdown]"`（7）、`./ut "[capital_check]"`（2）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（8）、`./ut "[strat_position]"`（3）。
+默认 **320** 个用例（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（34）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（53，`trade_server_test.cpp` 共 61 例）、`./ut "[split]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（7）、`./ut "[ftdc]"`（17）、`./ut "[ctp][td]"`（18）、`./ut "[risk_config]"`（4）、`./ut "[actor]"`（4）、`./ut "[engine]"`（9）、`./ut "[shutdown]"`（7）、`./ut "[capital_check]"`（2）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（8）、`./ut "[strat_position]"`（3）。
 
 完整说明（`regression_fixture.h`、`config_fake::init_conf_zero_risk`、目录布局）：[tests/README.md](../tests/README.md)。
 

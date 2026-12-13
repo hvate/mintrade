@@ -192,7 +192,13 @@
 - [ ] **`include/ploutus/{ctp,rem,ustp,xtp}/` 下的柜台头文件是旧副本**：和 `src/adapters/` 里的早已不同步（本次只给它们补了 `shutdown()`），应改成符号链接或删除
 - [ ] **`demo_ctp_common.hpp` 没有 demo 引用**：connect / full / dry-run 分支已由各自独立的 demo 取代，确认后删除
 - [x] **其他柜台的连接状态**：REM / USTP / XTP 的对外类实现 `td_session_source_i`，转到 FTDC 模板的 `set_session_receptor`，Ts 能收到它们的 `TD_SESSION`
-- [ ] **XTP / REM 断线后不重新登录**：XTP 的 API 不自动重连（SDK 文档明确），REM 适配器也没有重新登录；断线后 Ts 一直拒新单，只能重启进程
+- [x] **XTP 断线后重新登录**：FTDC 交易模板新增重连线程和钩子 `needs_reconnect()` / `do_reconnect()` / `reconnect_delay()`：首次登录成功后起线程，断线后按 1 秒起翻倍、最多 30 秒的间隔调 `do_reconnect()`，直到重新登录成功或 `shutdown()`。XTP 的 `do_reconnect()` 重新 `Login` 并换上新 session。登录请求没发出去（`ReqUserLogin` 返回非 0、CTP 认证失败）推 `LOGIN_FAILED`。`./ut "[reconnect]"`
+- [ ] **REM 断线后不重新登录**（实盘只用 CTP，暂缓）：SDK 没说会自动重连。做法：`needs_reconnect()` 为真，`do_reconnect()` 先 `DisConnServer` 再 `ConnServer`；`OnConnection` 带错误码按断线处理；本地主动断开（`LOCAL_DISCONN_SERVER`）不算断线
+- [x] **FTDC 行情模板断线后重新订阅**：之前行情 API 重连、重新登录后不再订阅，那一路一直没有 tick（`md_merger_t` 里「故障那一路恢复后自动重新参与」实际做不到）。现在 `OnFrontDisconnected` 记下要重订阅，重新登录成功后把断线前已订阅和还在订阅中的合约分批重新订阅，不再回 `ACK_MKT`；断线期间退订的不再订阅。各行情包装补上 `OnFrontDisconnected`（XTP `OnDisconnected`、REM `OnEqsDisconnected` 转过去）。`./ut "[ftdc][md]"`
+- [ ] **XTP / REM 行情 API 断线后不重新登录**（实盘只用 CTP，暂缓）：这两种行情 API 不自动重连，行情模板没有重连线程，重订阅用不上，那一路要重启才恢复
+- [x] **FTDC 交易模板断线时在途查询一直挂着**：断线后柜台不会再回旧会话的查询，登记一直留着、发起方等不到结果。现在 `OnFrontDisconnected` 把还在等应答的查询全部按失败交付，迟到的应答忽略。`./ut "[ftdc][td][query]"`
+- [ ] **USTP FAK 部分成交的订单回报**（实盘只用 CTP，暂缓）：`PartTradedNotQueueing` 把剩余量直接设成 `VolumeTraded`，只在成交回报晚于订单回报时才对；成交回报先到时剩余量算错、订单不结束。应改成和「已撤且有成交」分支一样按已累计的量扣减
+- [ ] **XTP 成交 / 撤单回报记不进 Ts 账本**（股票，不在使用范围，暂不修）：订单事件的 `volume` 填累计成交量（应为本次增量），没填 `filled_volume` / `cancel_volume`，撤单时 `remain_volume` 填的是撤单量；成交回报直接丢弃。账本的累计量检查不过，订单和冻结资金一直挂着
 - [x] **FTDC 模板：断线状态和同步发送失败**：`OnFrontDisconnected` 推 `DISCONNECTED` 从 CTP 适配器移进模板（REM `OnDisConnection`、XTP `OnDisconnected` 在 SPI 包装里转过去）；`do_submit_order` / `do_submit_cancel` 默认返回 API 的同步返回码，非 0 转成 `REJECT` / `CANCEL_REJECTED`，外部撤单（`EXT_ABT`）也一样。之前只有 CTP 这样做，REM / USTP / XTP 发单失败时订单一直挂在在途表。XTP 成功返回订单号，在 API 包装里换算成 0。`./ut "[ftdc]"`
 - [x] **XTP 拒单事件取错误信息写反了**：`td_spi_t::OnOrderEvent` 改为有 `error_info` 才拷贝；状态是被拒却没带错误码时补 -1，模板才按拒单处理
 - [x] **REM / XTP 同步撤单失败找不到原订单**：同步撤单失败时模板按发撤单前查到的柜台单号投递 `CANCEL_REJECTED`，不再依赖适配器从撤单结构里取单号；`EXT_ABT` 撤已跟踪的单同样回给原订单的接收者。`./ut "[ftdc]"`
@@ -241,7 +247,7 @@
 - **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
 - **C++ demo**：`src/examples/cpp/` **38** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/OES/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
-- **单测**：`ploutus_ut` 默认 **313** 例，加隐藏用例共 **316**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **8**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
+- **单测**：`ploutus_ut` 默认 **320** 例，加隐藏用例共 **323**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **8**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 - **示例覆盖率**：12 适配器最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)

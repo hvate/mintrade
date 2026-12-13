@@ -161,6 +161,7 @@ sequenceDiagram
 要点：
 
 - `md_monitor_t` 被 **`md_replayer_t`**、**`ftdc::md_exchange_imp_t`**、bridge 内 `ss_t` 复用，保证「同一合约多 receptor fan-out」语义一致。
+- **断线重订阅**：`OnFrontDisconnected` 记下要重订阅；重新登录成功后，订阅线程把断线前已订阅和还在订阅中的合约按 30 个一批重新订阅，成功只记 INFO、不再回 `ACK_MKT`，失败记 ERROR（该合约到下次登录前没有 tick）。断线期间退订的合约不再订阅。回调名不同的行情 API 在 SPI 包装里转到 `OnFrontDisconnected`：XTP `OnDisconnected`、REM `OnEqsDisconnected`。XTP / REM 的行情 API 不自动重连，模板也没有行情重连线程，这两种暂时用不上。
 - Signal Server 向 Md 发 **`SUB_MKT`**；策略本地行情缓存走 Ss 的 **`SUB_SYM`**（`is_local=true`），不直连 Md——见 [SENDER_RECEPTOR.md §本地 vs 远程](../../../docs/SENDER_RECEPTOR.md#本地-vs-远程订阅)。
 
 ### 4.2 交易：`PLC_ORD` → `ORD_STS`
@@ -232,7 +233,7 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 
 | 模板 | 关键行为 |
 |------|----------|
-| `md_exchange_imp_t` | 连接 front、登录、批量订阅线程、`OnRtnDepthMarketData` → 线程池 → `PUB_MKT`；内置 `md_monitor_t` |
+| `md_exchange_imp_t` | 连接 front、登录、批量订阅线程、`OnRtnDepthMarketData` → 线程池 → `PUB_MKT`；内置 `md_monitor_t`；断线重连、重新登录后重新订阅 |
 | `td_exchange_imp_t` | 登录；`PLC_ORD`/`ABT_ORD`/`EXT_ABT`/`QUE_ORD`；`report_handle_t` 合并 PLACE/TRADE/ORDER/ACTION；映射表路由 `ORD_STS` |
 
 ### `td_exchange_imp_t`：下单 / 撤单 / 查询（与当前代码一致）
@@ -258,14 +259,17 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 
 **连接状态（`TD_SESSION`）**：模板在 `OnFrontConnected` 推 `CONNECTED`，`OnRspUserLogin` 推 `LOGGED_IN` / `LOGIN_FAILED`，`OnFrontDisconnected` 推 `DISCONNECTED`（带断开原因码）。断线回调名不同的柜台在 SPI 包装里转到 `OnFrontDisconnected`：REM `OnDisConnection`、XTP `OnDisconnected`；USTP 本身就是 FTDC 回调。
 
+**登录与重连**：`OnFrontConnected` 后模板发登录（需要认证的柜台先认证，CTP 认证成功后由适配器调 `request_login()`）；登录请求没发出去（返回非 0）或认证失败时推 `LOGIN_FAILED`。API 自己会重连的柜台（CTP、USTP）重连后照常走 `OnFrontConnected` → 登录。不会自己重连的柜台覆盖 `needs_reconnect()` 返回真并实现 `do_reconnect()`：首次登录成功后模板起一个重连线程，断线后按 `reconnect_delay(attempt)`（默认 1 秒起翻倍、最多 30 秒）的间隔不持锁调 `do_reconnect()`，直到重新登录成功或 `shutdown()`（`shutdown()` 先 join 这个线程再释放 API）。目前接入的是 XTP（重新 `Login` 并换上新 session）；REM 还没有（实盘只用 CTP，暂缓）。
+
 **`QUE_ORD`**：分配 `request_id`，按查询种类建好空结果（`make_query_result`），连同接收方和原始请求登记进 `pending_queries_`，再调适配器的 `do_query_action_with_id` 发请求。适配器在应答回调里用 `pending_result<结果类型>(request_id)` 取出缓冲追加行，最后一包调 `complete_query`（或 `finish_query` / `fail_query_rsp`）收尾：成功时带 `succeed` 的结果置 true 后交付，失败时丢掉已收的行、交付 `succeed=false` 的空结果。请求没发出去（返回非 0）同样按失败交付。断线（`OnFrontDisconnected`）时还在等应答的查询随旧会话作废，全部按失败交付，发起方据此重试（Ts 的启动持仓 / 挂单快照按失败重试，盘中资金核对等下一轮）。同一查询只交付一次，迟到的应答找不到缓冲直接忽略。应答不带请求号的柜台（REM 的费率 / 合约 / 委托查询）在发请求时记下请求号。
 
 **`handle`（回报）**：按 OrderRef 查内部单；找不到且为 ORDER 类型时按交易所单号走 `ext2receptor_`；`done` 时擦映射。
 
 | 锁 / 表 | 用途 |
 |---------|------|
-| `mutex_` | 模板私有：映射表、登录 CV、登录应答、查询登记。适配器用自己的锁，登录应答经 `login_response()` 取副本 |
+| `mutex_` | 模板私有：映射表、成交去重表、登录 CV、登录应答、查询登记。适配器用自己的锁，登录应答经 `login_response()` 取副本（`login_rsp_`、请求号也是模板私有） |
 | `plc_mutex_` | 单笔下单串行（含 NEW 回调） |
+| `report_mutex_` | 回报处理（更新在途快照）与撤单前取在途快照串行 |
 | `abt_mutex_` | 撤单 API 串行 |
 | `id2ord_` / `ord2result_` / `ord2receptor_` | 数字 local_id ↔ 柜台单号 ↔ 在途结果 / receptor |
 | `ext2receptor_` | 外部撤单（未知内部单）回报路由 |
