@@ -66,17 +66,11 @@ namespace
               void RegisterFront(char* pszFrontAddress)
               {
                   std::string ip = pszFrontAddress;
-                  if (ip.substr(0, 6) == "tcp://")
-                  {
-                      ip = ip.substr(6);
-                  }
+                  if (ip.substr(0, 6) == "tcp://") ip = ip.substr(6);
 
                   uint16_t port = 40006;
                   auto pos = ip.find(':');
-                  if (pos != std::string::npos)
-                  {
-                      port = stoi(ip.substr(pos + 1));
-                  }
+                  if (pos != std::string::npos) port = stoi(ip.substr(pos + 1));
 
                   ip = ip.substr(0, pos);
                   ploutus::utils::copy_cstr(tcp_.m_eqsIp, ip);

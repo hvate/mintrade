@@ -80,10 +80,7 @@ namespace
 
     inline bool contract_matches_filter(const std::string& contract, const std::string& filter)
     {
-        if (filter.empty())
-        {
-            return true;
-        }
+        if (filter.empty()) return true;
         return contract == filter || contract.find(filter) == 0;
     }
 
@@ -120,10 +117,7 @@ namespace
                         for (int i = 0; i < pos.info_size(); ++i)
                         {
                             const auto& e = pos.info(i);
-                            if (!contract_matches_filter(e.contract(), contract_filter_))
-                            {
-                                continue;
-                            }
+                            if (!contract_matches_filter(e.contract(), contract_filter_)) continue;
 
                             std::cout << "  " << e.contract()
                                       << " position=" << e.position()
@@ -141,10 +135,7 @@ namespace
                         for (int i = 0; i < instr.data_size(); ++i)
                         {
                             const auto& e = instr.data(i);
-                            if (!contract_matches_filter(e.contract(), contract_filter_))
-                            {
-                                continue;
-                            }
+                            if (!contract_matches_filter(e.contract(), contract_filter_)) continue;
                             ++shown;
                             std::cout << "  " << e.contract()
                                       << " tick=" << e.pricetick()
@@ -154,10 +145,7 @@ namespace
 
                         std::cout << "[query] instrument entries=" << instr.data_size()
                                   << " shown=" << shown;
-                        if (!contract_filter_.empty())
-                        {
-                            std::cout << " filter=" << contract_filter_;
-                        }
+                        if (!contract_filter_.empty()) std::cout << " filter=" << contract_filter_;
                         std::cout << "\n";
                         break;
                     }
@@ -313,10 +301,7 @@ int main(int argc, char** argv)
     std::cout << "rem exchange  : " << cfg.exchange << "\n";
     std::cout << "rem investor  : " << cfg.investor << "\n";
     std::cout << "output mode   : " << (db_root.empty() ? "stdout" : ("FileSysDb " + db_root)) << "\n";
-    if (!contract_filter.empty())
-    {
-        std::cout << "contract      : " << contract_filter << "\n";
-    }
+    if (!contract_filter.empty()) std::cout << "contract      : " << contract_filter << "\n";
     std::cout << "Python peer   : src/examples/python/adapters/rem_trade.py\n";
 
     auto td = std::make_shared<rem::td_exchange_t>(

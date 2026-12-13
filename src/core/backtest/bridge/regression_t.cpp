@@ -94,30 +94,15 @@ class regression_t::injected_market_feed_t : public i::sender_i
             md.timestamps.exchange = pb_md.timestamps().exchange();
             md.timestamps.dataserver = pb_md.timestamps().dataserver();
 
-            if (pb_md.has_max_price())
-            {
-                md.max_price = pb_md.max_price();
-            }
+            if (pb_md.has_max_price()) md.max_price = pb_md.max_price();
 
-            if (pb_md.has_min_price())
-            {
-                md.min_price = pb_md.min_price();
-            }
+            if (pb_md.has_min_price()) md.min_price = pb_md.min_price();
 
-            if (pb_md.has_open_price())
-            {
-                md.open_price = pb_md.open_price();
-            }
+            if (pb_md.has_open_price()) md.open_price = pb_md.open_price();
 
-            if (pb_md.has_highest_price())
-            {
-                md.highest_price = pb_md.highest_price();
-            }
+            if (pb_md.has_highest_price()) md.highest_price = pb_md.highest_price();
 
-            if (pb_md.has_lowest_price())
-            {
-                md.lowest_price = pb_md.lowest_price();
-            }
+            if (pb_md.has_lowest_price()) md.lowest_price = pb_md.lowest_price();
         }
 
     private:
@@ -249,10 +234,7 @@ void regression_t::feed(int type, const std::string& buffer)
         for (;;)
         {
             market_feed_->update_signal(signal->name(), signal->value(), signal->time());
-            if (!signal->has_more())
-            {
-                break;
-            }
+            if (!signal->has_more()) break;
 
             signal = &signal->more();
         }

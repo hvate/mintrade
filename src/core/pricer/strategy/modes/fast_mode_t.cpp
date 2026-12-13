@@ -31,20 +31,11 @@ namespace
     {
         const bool bid_ok = quote.bid_px > 0 && quote.bid_vol > 0;
         const bool ask_ok = quote.ask_px > 0 && quote.ask_vol > 0;
-        if (bid_ok && ask_ok)
-        {
-            return (quote.bid_px + quote.ask_px) / 2;
-        }
+        if (bid_ok && ask_ok) return (quote.bid_px + quote.ask_px) / 2;
 
-        if (bid_ok)
-        {
-            return quote.bid_px;
-        }
+        if (bid_ok) return quote.bid_px;
 
-        if (ask_ok)
-        {
-            return quote.ask_px;
-        }
+        if (ask_ok) return quote.ask_px;
         return NAN;
     }
 } // namespace
@@ -150,10 +141,7 @@ void fast_mode_t::fast_trading_logic(fast_mode_t* mode, std::string tag_, regres
 
     PLOUTUS_LOGI("{} after late_exec md_timestamps{} signal_timestamps {} sig_val {}", tag_, nano_to_string(md_time), nano_to_string(signal->lastupdate), signal->signal_value);
 
-    if (std::isnan(signal->signal_value))
-    {
-        return;
-    }
+    if (std::isnan(signal->signal_value)) return;
 
     int max_size = stat_.size;
     auto curr_pos = mode->order_handler_->get_position().current_position;
@@ -204,15 +192,9 @@ void fast_mode_t::fast_trading_logic(fast_mode_t* mode, std::string tag_, regres
         }
     }
 
-    if (allow_buy)
-    {
-        mode->order_handler_->place_limit_order(md_time, b_vol, buy_px, place_order_t::IOC);
-    }
+    if (allow_buy) mode->order_handler_->place_limit_order(md_time, b_vol, buy_px, place_order_t::IOC);
 
-    if (allow_short)
-    {
-        mode->order_handler_->place_limit_order(md_time, s_vol, short_px, place_order_t::IOC);
-    }
+    if (allow_short) mode->order_handler_->place_limit_order(md_time, s_vol, short_px, place_order_t::IOC);
 
     PLOUTUS_LOGI("[regression][fast_trading_logic] px_time {} mid_px {} sig_time {} raw_val {} sig_val {} "
         "big_sig {} big_time {} tgt_px {} take {} low_take {} buy_px {} short_px {} cover_px {} "
@@ -224,10 +206,7 @@ void fast_mode_t::fast_trading_logic(fast_mode_t* mode, std::string tag_, regres
 
 void fast_mode_t::on_status_changed(regression_stat_t::trading_status_t status)
 {
-    if (status != regression_stat_t::TRADING)
-    {
-        fast_tradable_ = false;
-    }
+    if (status != regression_stat_t::TRADING) fast_tradable_ = false;
 }
 
 /** 在策略线程里刷新 FAST 线程要用的快照：盘口一档 + 是否可交易。 */
@@ -237,10 +216,7 @@ void fast_mode_t::refresh_fast_snapshot()
         && stat_.time_status == regression_stat_t::TRADING_HOUR
         && stat_.mkt_status == regression_stat_t::NORMAL;
 
-    if (!market_data_)
-    {
-        return;
-    }
+    if (!market_data_) return;
 
     // 本函数在行情回调线程里、这一笔行情写完之后调用，此时读出的一档是完整的
     fast_quote_t quote;

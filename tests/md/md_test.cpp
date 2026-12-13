@@ -66,10 +66,7 @@ namespace
                 {
                     std::this_thread::sleep_for(
                             std::chrono::seconds(1));
-                    if (++time > timeout)
-                    {
-                        return false;
-                    }
+                    if (++time > timeout) return false;
                 }
                 return true;
             }
@@ -98,16 +95,10 @@ namespace
                     return;
                 }
 
-                if (msg.type != msg_t::PUB_MKT)
-                {
-                    return;
-                }
+                if (msg.type != msg_t::PUB_MKT) return;
 
                 const auto& data = *static_cast<const market_data_t*>(msg.buf);
-                if (static_cast<int64_t>(data.lastprice()) % 7 == 0)
-                {
-                    std::this_thread::sleep_for(std::chrono::microseconds(50));
-                }
+                if (static_cast<int64_t>(data.lastprice()) % 7 == 0) std::this_thread::sleep_for(std::chrono::microseconds(50));
 
                 std::lock_guard<std::mutex> lock(mutex_);
                 seen_[data.contract()].push_back(data.lastprice());
@@ -279,10 +270,7 @@ TEST_CASE("ftdc md delivers ticks of one contract in arrival order", "[md][order
         size_t out_of_order = 0;
         for (size_t i = 1; i < seen.size(); ++i)
         {
-            if (seen[i] <= seen[i - 1])
-            {
-                ++out_of_order;
-            }
+            if (seen[i] <= seen[i - 1]) ++out_of_order;
         }
 
         INFO(contract << " out_of_order=" << out_of_order);

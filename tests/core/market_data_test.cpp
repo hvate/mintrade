@@ -106,10 +106,7 @@ TEST_CASE("market_data_t snapshot never mixes fields from two ticks under concur
         while (!stop.load(std::memory_order_relaxed))
         {
             const auto s = md.snapshot();
-            if (!is_one_tick(s))
-            {
-                torn.fetch_add(1, std::memory_order_relaxed);
-            }
+            if (!is_one_tick(s)) torn.fetch_add(1, std::memory_order_relaxed);
             reads.fetch_add(1, std::memory_order_relaxed);
         }
     };
@@ -121,10 +118,7 @@ TEST_CASE("market_data_t snapshot never mixes fields from two ticks under concur
         while (!stop.load(std::memory_order_relaxed))
         {
             copy.copy_from(md);
-            if (!is_one_tick(copy.snapshot()))
-            {
-                torn.fetch_add(1, std::memory_order_relaxed);
-            }
+            if (!is_one_tick(copy.snapshot())) torn.fetch_add(1, std::memory_order_relaxed);
         }
     };
 

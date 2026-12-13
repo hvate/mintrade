@@ -41,10 +41,7 @@ namespace
                 size_t count = 0;
                 for (const auto& result : results_)
                 {
-                    if (result.done() && result.status() == status)
-                    {
-                        ++count;
-                    }
+                    if (result.done() && result.status() == status) ++count;
                 }
                 return count;
             }
@@ -79,10 +76,7 @@ namespace
         vector<order_result_t::status_t> statuses;
         for (const auto& result : receptor->results())
         {
-            if (result.done())
-            {
-                statuses.push_back(result.status());
-            }
+            if (result.done()) statuses.push_back(result.status());
         }
         return statuses;
     }

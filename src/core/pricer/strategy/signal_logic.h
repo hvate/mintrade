@@ -100,15 +100,9 @@ namespace ploutus
                     return 0;
                 }
 
-                if (std::abs(pos_mean) > std::abs(neg_mean))
-                {
-                    signal_value = std::abs(pos_mean)/std::abs(neg_mean)-1;
-                }
+                if (std::abs(pos_mean) > std::abs(neg_mean)) signal_value = std::abs(pos_mean)/std::abs(neg_mean)-1;
 
-                if (std::abs(neg_mean) > std::abs(pos_mean))
-                {
-                    signal_value = -std::abs(neg_mean)/std::abs(pos_mean)+1;
-                }
+                if (std::abs(neg_mean) > std::abs(pos_mean)) signal_value = -std::abs(neg_mean)/std::abs(pos_mean)+1;
 
                 PLOUTUS_LOGW("{}[get_mean_signal] pos/neg {}/{} signal_value {} take {}", tag, pos_mean, neg_mean, signal_value, take);
 
@@ -162,17 +156,11 @@ namespace ploutus
 
                 if ((std::abs(top_pos/top_neg)-1 > take) && up_trend)
                 {
-                    if (top_pos > pos_thresh)
-                    {
-                        return 1;
-                    }
+                    if (top_pos > pos_thresh) return 1;
                 }
                 else if ((std::abs(top_pos/top_neg)-1 < -take) && down_trend)
                 {
-                    if (top_neg < neg_thresh)
-                    {
-                        return -1;
-                    }
+                    if (top_neg < neg_thresh) return -1;
                 }
                 return 0;
             }
@@ -215,31 +203,19 @@ namespace ploutus
                     return 0;
                 }
 
-                if (std::abs(top_pos) > std::abs(top_neg) && std::abs(top_pos) > 2)
-                {
-                    signal_value = std::abs(top_pos)/std::abs(top_neg)-1;
-                }
+                if (std::abs(top_pos) > std::abs(top_neg) && std::abs(top_pos) > 2) signal_value = std::abs(top_pos)/std::abs(top_neg)-1;
 
-                if (std::abs(top_neg) > std::abs(top_pos) && std::abs(top_neg) > 2)
-                {
-                    signal_value = -std::abs(top_neg)/std::abs(top_pos)+1;
-                }
+                if (std::abs(top_neg) > std::abs(top_pos) && std::abs(top_neg) > 2) signal_value = -std::abs(top_neg)/std::abs(top_pos)+1;
 
                 PLOUTUS_LOGW("{}[get_std_signal] top_pos/top_neg {}/{} signal_value{} take {}", tag, top_pos, top_neg, signal_value, take);
 
                 if (signal_value > take && up_trend)
                 {
-                    if (top_pos > pos_thresh)
-                    {
-                        return 1;
-                    }
+                    if (top_pos > pos_thresh) return 1;
                 }
                 else if (signal_value < -take && down_trend)
                 {
-                    if (top_neg < neg_thresh)
-                    {
-                        return -1;
-                    }
+                    if (top_neg < neg_thresh) return -1;
                 }
                 return 0;
             }       

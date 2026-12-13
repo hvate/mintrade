@@ -76,10 +76,7 @@ namespace
                     log_path_(std::move(log_path)),
                     log_(log_path_.c_str(), std::ios::out | std::ios::app)
             {
-                if (!log_)
-                {
-                    throw std::runtime_error("cannot open signal log: " + log_path_);
-                }
+                if (!log_) throw std::runtime_error("cannot open signal log: " + log_path_);
 
                 log_ << "# demo_ctp_signal_live signal=" << signal_name_
                      << " columns=row\\tvalue\\tcontract\\ttime\n";
@@ -127,10 +124,7 @@ namespace
                     case msg_t::PUB_SIG:
                     {
                         const auto& sig = *static_cast<const signal_t*>(msg.buf);
-                        if (sig.name() != signal_name_)
-                        {
-                            break;
-                        }
+                        if (sig.name() != signal_name_) break;
 
                         std::size_t n = 0;
                         {

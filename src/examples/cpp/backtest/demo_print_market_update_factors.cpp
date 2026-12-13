@@ -26,17 +26,11 @@ namespace
 {
     std::string format_signals(const market_update_t& upd)
     {
-        if (upd.signals_size() == 0)
-        {
-            return "(no signals)";
-        }
+        if (upd.signals_size() == 0) return "(no signals)";
         std::ostringstream oss;
         for (int i = 0; i < upd.signals_size(); ++i)
         {
-            if (i > 0)
-            {
-                oss << "  ";
-            }
+            if (i > 0) oss << "  ";
 
             const auto& sig = upd.signals(i);
             oss << sig.name() << "=" << std::setprecision(6) << sig.value();
@@ -82,10 +76,7 @@ int main(int argc, char** argv)
     while (rows < max_rows)
     {
         uint32_t size = 0;
-        if (!in.read(reinterpret_cast<char*>(&size), sizeof(size)))
-        {
-            break;
-        }
+        if (!in.read(reinterpret_cast<char*>(&size), sizeof(size))) break;
 
         little_to_native_inplace(size);
         std::string payload(size, '\0');
@@ -116,10 +107,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    if (rows >= max_rows)
-    {
-        std::cout << "... (truncated, set PLOUTUS_PRINT_MAX_ROWS to see more)\n";
-    }
+    if (rows >= max_rows) std::cout << "... (truncated, set PLOUTUS_PRINT_MAX_ROWS to see more)\n";
 
     std::cout << "---\n";
     std::cout << "rows printed: " << rows << "\n";

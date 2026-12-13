@@ -62,10 +62,7 @@ namespace
                 size_t count = 0;
                 for (const auto& result : results_)
                 {
-                    if (result.status() == status)
-                    {
-                        ++count;
-                    }
+                    if (result.status() == status) ++count;
                 }
                 return count;
             }

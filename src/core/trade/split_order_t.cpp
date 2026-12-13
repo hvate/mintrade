@@ -76,10 +76,7 @@ namespace ploutus
 
         double split_order_t::fill_price(const leg_t& leg, const order_result_t& result)
         {
-            if (result.volume() == 0 || valid_price(result.price()))
-            {
-                return result.price();
-            }
+            if (result.volume() == 0 || valid_price(result.price())) return result.price();
 
             const double notional_before = leg.avg_filled_px * static_cast<double>(leg.filled);
             const double notional_after = result.avg_filled_px() * static_cast<double>(result.filled_volume());
@@ -90,10 +87,7 @@ namespace ploutus
         std::optional<order_result_t> split_order_t::on_leg_report(const uint64_t leg_id, const order_result_t& result)
         {
             const auto leg = std::find_if(legs_.begin(), legs_.end(), [leg_id](const leg_t& item) { return item.ts_id == leg_id; });
-            if (leg == legs_.end())
-            {
-                return std::nullopt;
-            }
+            if (leg == legs_.end()) return std::nullopt;
 
             order_result_t report = report_header(result);
             if (result.status() == order_result_t::CANCEL_REJECTED)
@@ -112,10 +106,7 @@ namespace ploutus
             const double price = fill_price(*leg, result);
             leg->filled = result.filled_volume();
             leg->canceled = result.cancel_volume();
-            if (result.filled_volume() != 0)
-            {
-                leg->avg_filled_px = result.avg_filled_px();
-            }
+            if (result.filled_volume() != 0) leg->avg_filled_px = result.avg_filled_px();
 
             if (result.done())
             {
@@ -135,10 +126,7 @@ namespace ploutus
                 canceled += item.canceled;
                 notional += item.avg_filled_px * static_cast<double>(item.filled);
                 all_rejected = all_rejected && item.rejected;
-                if (item.rejected && reason == order_result_t::NO_ERROR)
-                {
-                    reason = item.reason;
-                }
+                if (item.rejected && reason == order_result_t::NO_ERROR) reason = item.reason;
             }
 
             const bool all_done = done();
@@ -147,16 +135,10 @@ namespace ploutus
             if (!all_done)
             {
                 // 子单被拒、别的子单还挂着：撤单量并进下一条父单回报
-                if (result.done() && leg->rejected)
-                {
-                    return std::nullopt;
-                }
+                if (result.done() && leg->rejected) return std::nullopt;
 
                 const bool changed = filled_delta != 0 || canceled_delta != 0;
-                if (!changed && reported_)
-                {
-                    return std::nullopt;
-                }
+                if (!changed && reported_) return std::nullopt;
                 report.set_status(changed ? order_result_t::PARTIAL : order_result_t::ACCEPT);
             }
             else if (all_rejected && filled == 0)
@@ -176,10 +158,7 @@ namespace ploutus
             report.set_avg_filled_px(filled != 0 ? notional / static_cast<double>(filled) : 0.0);
             report.set_volume(filled_delta);
             report.set_cancel(canceled_delta);
-            if (filled_delta != 0)
-            {
-                report.set_price(price);
-            }
+            if (filled_delta != 0) report.set_price(price);
 
             reported_filled_ = filled;
             reported_canceled_ = canceled;

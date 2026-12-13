@@ -26,10 +26,7 @@ namespace ploutus
         {
             std::map<std::string, T> result;
             const Json::Value& table = risk[key];
-            if (!table.isObject())
-            {
-                return result;
-            }
+            if (!table.isObject()) return result;
 
             for (const auto& port : table.getMemberNames())
             {
@@ -43,10 +40,7 @@ namespace ploutus
         {
             std::map<std::string, int64_t> result;
             const Json::Value& table = risk[key];
-            if (!table.isObject())
-            {
-                return result;
-            }
+            if (!table.isObject()) return result;
 
             for (const auto& contract : table.getMemberNames())
             {
@@ -85,10 +79,7 @@ namespace ploutus
                 for (const auto& port : symbol.getMemberNames())
                 {
                     const Json::Value& entry = symbol[port];
-                    if (!entry.isMember("contract"))
-                    {
-                        continue;
-                    }
+                    if (!entry.isMember("contract")) continue;
 
                     const double max_price = entry["max_price"].asDouble();
                     const double min_price = entry["min_price"].asDouble();

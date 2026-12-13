@@ -52,10 +52,7 @@ namespace ploutus
                     /** 若下游仍存活则转发 recv。 */
                     void chain_recv(const protobuf::msg_t& resp)
                     {
-                        if (auto chain = get_chain())
-                        {
-                            chain->recv(resp);
-                        }
+                        if (auto chain = get_chain()) chain->recv(resp);
                     }
 
                 private:
@@ -93,10 +90,7 @@ namespace ploutus
                     /** lock 成功才转发；下游已析构则静默丢弃。 */
                     void chain_recv(const protobuf::msg_t& resp)
                     {
-                        if (auto chain = get_chain())
-                        {
-                            chain->recv(resp);
-                        }
+                        if (auto chain = get_chain()) chain->recv(resp);
                     }
 
                 private:

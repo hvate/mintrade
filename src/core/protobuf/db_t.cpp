@@ -17,9 +17,6 @@ std::shared_ptr<storage_t> db_t::get_storage(const std::string& date)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     auto storage = stos_[date].lock();
-    if (!storage)
-    {
-        stos_[date] = storage = std::shared_ptr<storage_t>(new storage_t(root_/date));
-    }
+    if (!storage) stos_[date] = storage = std::shared_ptr<storage_t>(new storage_t(root_/date));
     return storage;
 }

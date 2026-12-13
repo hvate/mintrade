@@ -50,10 +50,7 @@ namespace ploutus
                 template <typename V>
                 deserializer_i& absorb(V& v)
                 {
-                    if (!is_end())
-                    {
-                        do_absorb(v);
-                    }
+                    if (!is_end()) do_absorb(v);
                     return *this;
                 }
 

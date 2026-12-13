@@ -69,18 +69,12 @@ namespace ploutus
 
     int64_t open_volume(const std::vector<order_leg_t>& legs, const place_order_t::direction_t direction, const int64_t volume)
     {
-        if (legs.empty())
-        {
-            return direction == place_order_t::OPEN ? volume : 0;
-        }
+        if (legs.empty()) return direction == place_order_t::OPEN ? volume : 0;
 
         int64_t opening = 0;
         for (const auto& leg : legs)
         {
-            if (leg.direction == place_order_t::OPEN)
-            {
-                opening += leg.volume;
-            }
+            if (leg.direction == place_order_t::OPEN) opening += leg.volume;
         }
         return opening;
     }
@@ -100,15 +94,9 @@ namespace ploutus
             return std::numeric_limits<double>::infinity();
         }
 
-        if (position.buying == 0 && position.shorting == 0)
-        {
-            return std::max(position.long_margin, position.short_margin);
-        }
+        if (position.buying == 0 && position.shorting == 0) return std::max(position.long_margin, position.short_margin);
 
-        if (!std::isfinite(rate) || rate < 0.0 || !std::isfinite(multiplier) || multiplier <= 0.0)
-        {
-            return std::numeric_limits<double>::infinity();
-        }
+        if (!std::isfinite(rate) || rate < 0.0 || !std::isfinite(multiplier) || multiplier <= 0.0) return std::numeric_limits<double>::infinity();
 
         return std::max(position.long_margin + position.buying_value * rate * multiplier,
                         position.short_margin + position.shorting_value * rate * multiplier);
@@ -123,10 +111,7 @@ namespace ploutus
     {
         auto projected = view.pos;
         reserve_order(projected, place_order_t::OPEN, price, volume);
-        if (!std::isfinite(view.total_margin_cost))
-        {
-            return view.total_margin_cost;
-        }
+        if (!std::isfinite(view.total_margin_cost)) return view.total_margin_cost;
         return view.total_margin_cost - view.pos.margin_cost
             + contract_margin_cost(projected, view.margin_rate, view.multiplier);
     }

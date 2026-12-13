@@ -128,20 +128,14 @@ namespace amqp
         {
             for (int i = 0; i < numinrow; i++) 
             {
-                if (i == 8) 
-                {
-                    offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " :");
-                }
+                if (i == 8) offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " :");
 
                 offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " %02X", chs[i]);
             }
 
             for (int i= numinrow; i < 16; i++) 
             {
-                if (i == 8) 
-                {
-                    offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " :");
-                }
+                if (i == 8) offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " :");
 
                 offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), "   ");
             }
@@ -167,10 +161,7 @@ namespace amqp
     {
         for (int i = 0; i < 16; i++)
         {
-            if (a[i] != b[i]) 
-            {
-                return 0;
-            }
+            if (a[i] != b[i]) return 0;
         }
         return 1;
     }

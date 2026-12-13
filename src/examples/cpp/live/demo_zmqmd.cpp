@@ -56,10 +56,7 @@ namespace
 
             void recv(const msg_t& msg) override final
             {
-                if (msg.type != msg_t::PUB_MKT)
-                {
-                    return;
-                }
+                if (msg.type != msg_t::PUB_MKT) return;
 
                 const market_data_t& md = *static_cast<const market_data_t*>(msg.buf);
                 const auto date = trading_day();
@@ -124,10 +121,7 @@ int main(int argc, char** argv)
     }
 
     auto md = std::make_shared<zmq::md_exchange_t>(pub_addr, svr_addr);
-    if (connect_delay > 0)
-    {
-        std::this_thread::sleep_for(std::chrono::seconds(connect_delay));
-    }
+    if (connect_delay > 0) std::this_thread::sleep_for(std::chrono::seconds(connect_delay));
 
     auto db = std::make_shared<db_t>(boost::filesystem::path(db_root));
 

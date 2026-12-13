@@ -125,10 +125,7 @@ void td_market_t::process_orders()
         result.set_price(filled_price);
         result.set_avg_filled_px(filled_price);
 
-        if (filled_order_.find(contract) == filled_order_.end())
-        {
-            reset_stat(contract);
-        }
+        if (filled_order_.find(contract) == filled_order_.end()) reset_stat(contract);
         filled_order_[contract] += 1;
         filled_qty_[contract] += std::abs(result.filled_volume());
         PLOUTUS_LOGD("{} order FILLED {} CANCEL {} REMAIN {} target_price {} filled_price {}", k_log_tag, result.filled_volume(), result.cancel_volume(), result.remain_volume(), price, result.price());

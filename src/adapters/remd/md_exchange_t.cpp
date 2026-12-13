@@ -428,15 +428,9 @@ namespace
                 md.SnapShot.TotalTurnover = ss->iTurnover;
                 //md.SnapShot.PrevClosePx = ss->nPreClose / RATIO;
                 std::string sub_instr = std::string(ss->szCode) + exchange + ".20";
-                if (volume_process(sub_instr, ss->iVolume, volume)) 
-                {
-                    md.SnapShot.Volume = volume;
-                }
+                if (volume_process(sub_instr, ss->iVolume, volume)) md.SnapShot.Volume = volume;
 
-                if (value_process(sub_instr, ss->iTurnover, turnover)) 
-                {
-                    md.SnapShot.Turnover = turnover / RATIO;
-                }
+                if (value_process(sub_instr, ss->iTurnover, turnover)) md.SnapShot.Turnover = turnover / RATIO;
                 md.L2SnapShot.TotalBidQty = ss->nTotalBidVol;
                 md.L2SnapShot.TotalOfferQty = ss->nTotalAskVol;
                 md.L2SnapShot.WeightedAvgBidPrice = ss->nWeightedAvgBidPrice;
@@ -692,17 +686,11 @@ namespace
                 std::string port = "";
                 std::string ip = pszFrontAddress;
 
-                if (ip.substr(0, 6) == "tcp://")
-                {
-                    ip = ip.substr(6);
-                }
+                if (ip.substr(0, 6) == "tcp://") ip = ip.substr(6);
 
                 auto pos = ip.find(':');
 
-                if (pos != std::string::npos)
-                {
-                    port = ip.substr(pos + 1);
-                }
+                if (pos != std::string::npos) port = ip.substr(pos + 1);
 
                 ip = ip.substr(0, pos);
                 tcp_addr_ = ip;
@@ -786,15 +774,9 @@ namespace
                 }
 
                 bool result = true;
-                if (!stock_string.empty())
-                {
-                    result = REMD_UpdateSubscription(handle_, REMD_DEL, stock_string.c_str());
-                }
+                if (!stock_string.empty()) result = REMD_UpdateSubscription(handle_, REMD_DEL, stock_string.c_str());
 
-                if (!index_string.empty())
-                {
-                    result = REMD_UpdateSubscription(handle_, REMD_DEL, index_string.c_str());
-                }
+                if (!index_string.empty()) result = REMD_UpdateSubscription(handle_, REMD_DEL, index_string.c_str());
 
                 if (result)
                 {
@@ -815,16 +797,10 @@ namespace
             {
                 std::string ip = std::string(pReqUserLoginField->BrokerID);
                 std::string udp_port = "";
-                if (ip.substr(0, 6) == "udp://")
-                {
-                    ip = ip.substr(6);
-                }
+                if (ip.substr(0, 6) == "udp://") ip = ip.substr(6);
 
                 auto pos = ip.find(':');
-                if (pos != std::string::npos)
-                {
-                    udp_port = ip.substr(pos + 1);
-                }
+                if (pos != std::string::npos) udp_port = ip.substr(pos + 1);
 
                 ip = ip.substr(0, pos);
                 int port = stoi(udp_port);

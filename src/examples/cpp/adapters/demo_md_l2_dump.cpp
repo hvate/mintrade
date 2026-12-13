@@ -74,20 +74,11 @@ namespace
     inline std::string normalize_vendor(std::string vendor)
     {
         vendor = to_lower(std::move(vendor));
-        if (vendor == "ustp_l2")
-        {
-            return "ustpl2";
-        }
+        if (vendor == "ustp_l2") return "ustpl2";
 
-        if (vendor == "gxl2")
-        {
-            return "gxmd";
-        }
+        if (vendor == "gxl2") return "gxmd";
 
-        if (vendor == "cffexl2")
-        {
-            return "gxl2p";
-        }
+        if (vendor == "cffexl2") return "gxl2p";
         return vendor;
     }
 
@@ -159,16 +150,10 @@ namespace
         }
     #endif
     #ifdef PLOUTUS_DEMO_L2_OES
-        if (cfg.vendor == "oes")
-        {
-            return std::make_shared<oes::md_exchange_t>(cfg.ip, cfg.user, cfg.password);
-        }
+        if (cfg.vendor == "oes") return std::make_shared<oes::md_exchange_t>(cfg.ip, cfg.user, cfg.password);
     #endif
     #ifdef PLOUTUS_DEMO_L2_SIPUI
-        if (cfg.vendor == "sipui")
-        {
-            return std::make_shared<sipui::md_exchange_t>(cfg.ip, cfg.user, cfg.password);
-        }
+        if (cfg.vendor == "sipui") return std::make_shared<sipui::md_exchange_t>(cfg.ip, cfg.user, cfg.password);
     #endif
     #ifdef PLOUTUS_DEMO_L2_OESCAP
         if (cfg.vendor == "oescap")
@@ -214,10 +199,7 @@ namespace
             oss << " (built: ";
             for (size_t i = 0; i < compiled.size(); ++i)
             {
-                if (i > 0)
-                {
-                    oss << ", ";
-                }
+                if (i > 0) oss << ", ";
                 oss << compiled[i];
             }
             oss << ")";
@@ -290,10 +272,7 @@ int main(int argc, char** argv)
     std::cout << "built vendors: ";
     for (size_t i = 0; i < compiled.size(); ++i)
     {
-        if (i > 0)
-        {
-            std::cout << ", ";
-        }
+        if (i > 0) std::cout << ", ";
         std::cout << compiled[i];
     }
     std::cout << "\n";
@@ -313,10 +292,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    if (connect_delay > 0)
-    {
-        std::this_thread::sleep_for(std::chrono::seconds(connect_delay));
-    }
+    if (connect_delay > 0) std::this_thread::sleep_for(std::chrono::seconds(connect_delay));
 
     auto db = std::make_shared<db_t>(boost::filesystem::path(db_root));
 

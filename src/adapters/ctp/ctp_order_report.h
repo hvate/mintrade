@@ -27,10 +27,7 @@ namespace ctp
     // 未记录会话的订单无从核对，保持放行。
     inline bool order_session_matches(std::string_view broker_session, int front_id, int session_id)
     {
-        if (broker_session.empty())
-        {
-            return true;
-        }
+        if (broker_session.empty()) return true;
         const std::string suffix = "/" + std::to_string(front_id) + "/" + std::to_string(session_id);
         return broker_session.size() > suffix.size()
             && broker_session.substr(broker_session.size() - suffix.size()) == suffix;
@@ -41,10 +38,7 @@ namespace ctp
     inline bool trade_matches_order(std::string_view order_sys_id, std::string_view exchange,
         std::string_view known_order_sys_id, std::string_view known_exchange)
     {
-        if (known_order_sys_id.empty() || order_sys_id != known_order_sys_id)
-        {
-            return false;
-        }
+        if (known_order_sys_id.empty() || order_sys_id != known_order_sys_id) return false;
         return known_exchange.empty() || exchange == known_exchange;
     }
 
@@ -71,10 +65,7 @@ namespace ctp
             return false;
         }
         const int64_t canceled = target - expected_filled;
-        if (target > 0 ? canceled < result.cancel_volume() : canceled > result.cancel_volume())
-        {
-            return false;
-        }
+        if (target > 0 ? canceled < result.cancel_volume() : canceled > result.cancel_volume()) return false;
         result.set_cancel_ready(false);
         const int64_t cancel_delta = canceled - result.cancel_volume();
         result.set_cancel(cancel_delta);

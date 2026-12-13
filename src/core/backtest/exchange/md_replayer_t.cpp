@@ -120,21 +120,12 @@ size_t md_replayer_t::process_marketdata(size_t steps)
                 receptor->recv(msg);
             }
 
-            if (++done >= steps && steps > 0)
-            {
-                return done;
-            }
+            if (++done >= steps && steps > 0) return done;
 
-            if (empty())
-            {
-                return done;
-            }
+            if (empty()) return done;
         }
 
-        if (shut_down_)
-        {
-            return done;
-        }
+        if (shut_down_) return done;
         nxt_ifs();
     }
     return done;
@@ -143,10 +134,7 @@ size_t md_replayer_t::process_marketdata(size_t steps)
 size_t md_replayer_t::run(size_t steps)
 {
     std::lock_guard<std::recursive_mutex> lock(run_mutex_);
-    if (shut_down_)
-    {
-        return 0;
-    }
+    if (shut_down_) return 0;
 
     const auto outer = running_thread_.exchange(std::this_thread::get_id());
     struct restore_t

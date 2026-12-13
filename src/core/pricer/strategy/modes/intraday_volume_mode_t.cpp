@@ -56,16 +56,10 @@ void intraday_volume_mode_t::init_intraday_volume_param(const std::string& strat
     }
 
     param.open_volume = 0;
-    if (strategy_parser_t::has_param(strategy, "open_volume"))
-    {
-        param.open_volume = strategy_parser_t::get_uint64_param(strategy, "open_volume");
-    }
+    if (strategy_parser_t::has_param(strategy, "open_volume")) param.open_volume = strategy_parser_t::get_uint64_param(strategy, "open_volume");
 
     param.base_volume = 0;
-    if (strategy_parser_t::has_param(strategy, "base_volume"))
-    {
-        param.base_volume = strategy_parser_t::get_uint64_param(strategy, "base_volume");
-    }
+    if (strategy_parser_t::has_param(strategy, "base_volume")) param.base_volume = strategy_parser_t::get_uint64_param(strategy, "base_volume");
 
     param.px_open = NAN;
     param.px_close = NAN;
@@ -165,10 +159,7 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
         return;
     }
 
-    if (param.stage >= 5)
-    {
-        return;
-    }
+    if (param.stage >= 5) return;
     
     // finish initializing base_volume
     bool checkpoint = false;
@@ -178,10 +169,7 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
         checkpoint = true;
     }
 
-    if (param.stage == 0 || param.stage > 5 || param.done)
-    {
-        return;
-    }
+    if (param.stage == 0 || param.stage > 5 || param.done) return;
 
     if (!checkpoint)
     {
@@ -220,10 +208,7 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
             
         for (unsigned i = 0; i < 5; i++)
         {
-            if (param.size[i] == 0)
-            {
-                continue;
-            }
+            if (param.size[i] == 0) continue;
 
             int64_t target_qty = (param.px_close > param.px_open ? param.size[i] : -param.size[i]);
             double target_px = (target_qty > 0 ? bid : ask);

@@ -120,10 +120,7 @@ namespace
 
             int ReqUserLogin(req_login_t*, int)
             {
-                if (state_.login_rc != 0)
-                {
-                    return state_.login_rc;
-                }
+                if (state_.login_rc != 0) return state_.login_rc;
 
                 rsp_login_t rsp_login = {};
                 rsp_t rsp = {};
@@ -185,10 +182,7 @@ namespace
             void position_response(int request_id, int rows, bool last, int error_id = 0)
             {
                 auto position = pending_result<query_position_t>(request_id);
-                if (!position)
-                {
-                    return;
-                }
+                if (!position) return;
 
                 for (int i = 0; i < rows; ++i)
                 {
@@ -200,10 +194,7 @@ namespace
         private:
             std::string id_string(uint64_t ref) const
             {
-                if (!hex_ids_)
-                {
-                    return std::to_string(ref);
-                }
+                if (!hex_ids_) return std::to_string(ref);
                 std::ostringstream oss;
                 oss << std::hex << ref;
                 return oss.str();
@@ -278,10 +269,7 @@ namespace
 
             bool do_td2proto_result(const order_status_t& order, order_result_t& result) override
             {
-                if (order.SysID[0])
-                {
-                    result.set_exchange_id(order.SysID);
-                }
+                if (order.SysID[0]) result.set_exchange_id(order.SysID);
                 result.set_status(static_cast<order_result_t::status_t>(order.Status));
                 result.set_done(order.Done);
                 return true;
@@ -303,10 +291,7 @@ namespace
     {
         void recv(const msg_t& msg) override
         {
-            if (msg.type == msg_t::ORD_STS)
-            {
-                reports.push_back(*static_cast<const order_result_t*>(msg.buf));
-            }
+            if (msg.type == msg_t::ORD_STS) reports.push_back(*static_cast<const order_result_t*>(msg.buf));
         }
 
         std::vector<order_result_t> reports;
@@ -316,10 +301,7 @@ namespace
     {
         void recv(const msg_t& msg) override
         {
-            if (msg.type == msg_t::POS_STS)
-            {
-                results.push_back(*static_cast<const query_position_t*>(msg.buf));
-            }
+            if (msg.type == msg_t::POS_STS) results.push_back(*static_cast<const query_position_t*>(msg.buf));
         }
 
         std::vector<query_position_t> results;
@@ -329,10 +311,7 @@ namespace
     {
         void recv(const msg_t& msg) override
         {
-            if (msg.type == msg_t::TD_SESSION)
-            {
-                sessions.push_back(*static_cast<const td_session_t*>(msg.buf));
-            }
+            if (msg.type == msg_t::TD_SESSION) sessions.push_back(*static_cast<const td_session_t*>(msg.buf));
         }
 
         std::vector<td_session_t> sessions;
@@ -367,10 +346,7 @@ namespace
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
         while (!done())
         {
-            if (std::chrono::steady_clock::now() > deadline)
-            {
-                return false;
-            }
+            if (std::chrono::steady_clock::now() > deadline) return false;
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         return true;

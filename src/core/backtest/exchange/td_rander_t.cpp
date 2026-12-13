@@ -27,10 +27,7 @@ namespace
     /** seed==0 时用 random_device 生成非零 seed，保证 default_random_engine 合法初始化。 */
     unsigned int _gen_non_zero_seed(unsigned int seed)
     {
-        if (seed > 0)
-        {
-            return seed;
-        }
+        if (seed > 0) return seed;
 
         std::random_device rd;
         do
@@ -57,10 +54,7 @@ td_rander_t::~td_rander_t()
  */
 void td_rander_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
 {
-    if (req.type == msg_t::ABT_ORD || req.type == msg_t::QUE_ORD ) 
-    {
-        return;
-    }
+    if (req.type == msg_t::ABT_ORD || req.type == msg_t::QUE_ORD ) return;
 
     assert(req.type == msg_t::PLC_ORD);
     const place_order_t& proto_order = *static_cast<const place_order_t*>(req.buf);

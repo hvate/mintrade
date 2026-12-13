@@ -18,10 +18,7 @@ using boost::filesystem::path;
 static inline std::set<std::string> _find_dates(const path& dir, const std::string& tag)
 {
     std::set<std::string> dates;
-    if (!boost::filesystem::exists(dir) || !boost::filesystem::is_directory(dir))
-    {
-        return dates;
-    }
+    if (!boost::filesystem::exists(dir) || !boost::filesystem::is_directory(dir)) return dates;
 
     const std::string postfix = (tag == "tick" ? "" : ("." + tag)) + ".txt";
     const std::string expr("\\d{8}" + postfix);
@@ -30,17 +27,11 @@ static inline std::set<std::string> _find_dates(const path& dir, const std::stri
     boost::filesystem::directory_iterator end;
     for (boost::filesystem::directory_iterator i(dir); i != end; ++i)
     {
-        if (!boost::filesystem::is_regular_file(i->path()))
-        {
-            continue;
-        }
+        if (!boost::filesystem::is_regular_file(i->path())) continue;
 
         std::smatch what;
         auto leaf = i->path().filename().string();
-        if (!std::regex_match(leaf, what, filter))
-        {
-            continue;
-        }
+        if (!std::regex_match(leaf, what, filter)) continue;
 
         dates.insert(leaf.substr(0, 8));
     }
@@ -51,10 +42,7 @@ static inline calendar_time_t _find_latest(const path& dir, journal_t::type_ptr_
 {
     auto entry = type->new_entry();
     auto dates = _find_dates(dir, type->tag());
-    if (dates.empty())
-    {
-        return calendar_time_t();
-    }
+    if (dates.empty()) return calendar_time_t();
 
     auto latest_date = *dates.rbegin();
     date_deserializer_t reader(dir, *dates.rbegin(), type->tag());
@@ -101,10 +89,7 @@ std::vector<journal_t::entry_ptr_t> journal_t::tail(size_t n) const
 
         size_t to_skip = 0;
         auto remain = n - n_entries.size();
-        if (d_entries.size() > remain)
-        {
-            to_skip = d_entries.size() - remain;
-        }
+        if (d_entries.size() > remain) to_skip = d_entries.size() - remain;
 
         n_entries.insert(n_entries.begin(), d_entries.begin() + to_skip, d_entries.end());
     }

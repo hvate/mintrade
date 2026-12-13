@@ -43,10 +43,7 @@ int main(int argc, char** argv)
 
     load_backtest_configs();
 
-    if (boost::filesystem::exists(boost::filesystem::path(update_file)))
-    {
-        std::remove(update_file.c_str());
-    }
+    if (boost::filesystem::exists(boost::filesystem::path(update_file))) std::remove(update_file.c_str());
 
     std::vector<boost::filesystem::path> files{boost::filesystem::path(tick_file)};
     auto md = std::make_shared<md_replayer_t>(files);
@@ -59,10 +56,7 @@ int main(int argc, char** argv)
     dumper->print_stat();
 
     std::uintmax_t size = 0;
-    if (boost::filesystem::exists(boost::filesystem::path(update_file)))
-    {
-        size = boost::filesystem::file_size(boost::filesystem::path(update_file));
-    }
+    if (boost::filesystem::exists(boost::filesystem::path(update_file))) size = boost::filesystem::file_size(boost::filesystem::path(update_file));
 
     std::cout << "Replay ticks processed: " << ticks << "\n";
     std::cout << "market_update bytes: " << size << "\n";

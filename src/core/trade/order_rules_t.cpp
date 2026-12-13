@@ -154,10 +154,7 @@ namespace ploutus
                 }
             }
 
-            if (state.legs.empty())
-            {
-                return;
-            }
+            if (state.legs.empty()) return;
 
             if (remaining > 0)
             {
@@ -244,10 +241,7 @@ namespace ploutus
         const int64_t lots = std::llabs(volume);
         const int64_t sign = volume > 0 ? 1 : -1;
         const closable_t closable = closable_lots(view, volume > 0);
-        if (origin != place_order_t::OPEN)
-        {
-            return decide_close(origin, lots, sign, closable, state);
-        }
+        if (origin != place_order_t::OPEN) return decide_close(origin, lots, sign, closable, state);
 
         if (view.close_policy == close_policy_t::as_requested)
         {
@@ -309,10 +303,7 @@ namespace ploutus
         for (const auto& rule : rules_)
         {
             const decision_t decision = rule->check(context, state);
-            if (!decision.accept())
-            {
-                return decision_t(false, decision.reason(), decision.direction(), std::move(state.legs));
-            }
+            if (!decision.accept()) return decision_t(false, decision.reason(), decision.direction(), std::move(state.legs));
         }
         return decision_t(state.direction, std::move(state.legs));
     }

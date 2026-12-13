@@ -33,10 +33,7 @@ namespace
     {
         for (const char* v : kSupportedVar)
         {
-            if (var == v)
-            {
-                return true;
-            }
+            if (var == v) return true;
         }
         return false;
     }
@@ -54,10 +51,7 @@ namespace
 
     std::string contract_for_port(const std::string& port)
     {
-        if (!symbol_parser_t::has_contract(port))
-        {
-            return "";
-        }
+        if (!symbol_parser_t::has_contract(port)) return "";
 
         return symbol_parser_t::get_contract(port);
     }
@@ -114,24 +108,15 @@ int main(int argc, char** argv)
         }
 
         std::vector<std::string> problems;
-        if (!spec.isMember("port"))
-        {
-            problems.push_back("missing field: port");
-        }
+        if (!spec.isMember("port")) problems.push_back("missing field: port");
 
-        if (!spec.isMember("var"))
-        {
-            problems.push_back("missing field: var");
-        }
+        if (!spec.isMember("var")) problems.push_back("missing field: var");
 
         const std::string var = spec.get("var", "").asString();
         const std::string port = spec.get("port", "").asString();
         const std::string dep = spec.get("dep", "").asString();
 
-        if (!var.empty() && !is_supported_var(var))
-        {
-            problems.push_back("unknown var=" + var);
-        }
+        if (!var.empty() && !is_supported_var(var)) problems.push_back("unknown var=" + var);
 
         if (!port.empty() && ports.count(port) == 0)
         {
@@ -142,52 +127,31 @@ int main(int argc, char** argv)
             problems.push_back("port " + port + " has no contract");
         }
 
-        if (!dep.empty() && ports.count(dep) == 0)
-        {
-            problems.push_back("dep " + dep + " not in symbol_list.conf");
-        }
+        if (!dep.empty() && ports.count(dep) == 0) problems.push_back("dep " + dep + " not in symbol_list.conf");
 
         const std::string contract = port.empty() ? "?" : contract_for_port(port);
         const std::string dep_contract = dep.empty() ? "" : contract_for_port(dep);
 
         std::vector<std::string> extra;
-        if (spec.isMember("len"))
-        {
-            extra.push_back("len=" + std::to_string(spec["len"].asInt()) + "s");
-        }
+        if (spec.isMember("len")) extra.push_back("len=" + std::to_string(spec["len"].asInt()) + "s");
 
-        if (spec.isMember("calc") && spec["calc"].isString())
-        {
-            extra.push_back("calc=" + spec["calc"].asString());
-        }
+        if (spec.isMember("calc") && spec["calc"].isString()) extra.push_back("calc=" + spec["calc"].asString());
 
-        if (spec.isMember("mode") && spec["mode"].isString())
-        {
-            extra.push_back("mode=" + spec["mode"].asString());
-        }
+        if (spec.isMember("mode") && spec["mode"].isString()) extra.push_back("mode=" + spec["mode"].asString());
 
         const bool parser_ok = problems.empty() && signal_parser_t::is_valid(key);
-        if (problems.empty() && !parser_ok)
-        {
-            problems.push_back("signal_parser_t::is_valid failed");
-        }
+        if (problems.empty() && !parser_ok) problems.push_back("signal_parser_t::is_valid failed");
 
         const char* tag = problems.empty() ? "OK" : "INVALID";
         std::cout << "[" << tag << "] " << key << "  var=" << var << " port=" << port << "->" << contract;
-        if (!dep.empty())
-        {
-            std::cout << " dep=" << dep << "->" << (dep_contract.empty() ? "?" : dep_contract);
-        }
+        if (!dep.empty()) std::cout << " dep=" << dep << "->" << (dep_contract.empty() ? "?" : dep_contract);
 
         if (!extra.empty())
         {
             std::cout << "  (";
             for (std::size_t i = 0; i < extra.size(); ++i)
             {
-                if (i > 0)
-                {
-                    std::cout << ", ";
-                }
+                if (i > 0) std::cout << ", ";
                 std::cout << extra[i];
             }
             std::cout << ")";

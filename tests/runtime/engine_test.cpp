@@ -53,10 +53,7 @@ namespace
             {
                 ++calls;
                 recorder_->record(name_);
-                if (throws_)
-                {
-                    throw runtime_error("shutdown failed: " + name_);
-                }
+                if (throws_) throw runtime_error("shutdown failed: " + name_);
             }
 
             atomic<int> calls{ 0 };

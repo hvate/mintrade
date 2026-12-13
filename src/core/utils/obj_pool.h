@@ -32,10 +32,7 @@ namespace ploutus
                 ptr_t acquire()
                 {
                     std::unique_lock<std::mutex> lock(mutex_);
-                    if (pool_.empty())
-                    {
-                        reserve_more();
-                    }
+                    if (pool_.empty()) reserve_more();
 
                     ptr_t t(
                     pool_.top().release(),

@@ -25,10 +25,7 @@ line_serializer_t::~line_serializer_t()
     {
         auto size = ofs_.tellp();
         ofs_.close();
-        if (size == std::streamoff(0))
-        {
-            remove(file_);
-        }
+        if (size == std::streamoff(0)) remove(file_);
     }
 }
 

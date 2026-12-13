@@ -86,10 +86,7 @@ void take_mode_t::take_md_logic()
             close_all_position();
         }
 
-        if (position.theo_position != 0)
-        {
-            order_handler_->cancel_all_orders();
-        }
+        if (position.theo_position != 0) order_handler_->cancel_all_orders();
         return;
     }
 
@@ -110,10 +107,7 @@ void take_mode_t::take_md_logic()
     PLOUTUS_LOGD("{} md_timestamp {} signal_timestamp {}", tag_, nano_to_string(md_time), nano_to_string(last_signal.lastupdate));
 
     bool updated = update_cmpl_signal(md_time, local_time, last_signal, cmpl_signal, param_.signal_param.use_exch_time, tag_);
-    if (updated)
-    {
-        update_bigsig(param_.bigsig_param, cmpl_signal);
-    }
+    if (updated) update_bigsig(param_.bigsig_param, cmpl_signal);
 
     take_trading_logic();
     return;
@@ -135,15 +129,9 @@ void same_tick_mode_t::same_tick_md_logic()
             unsubscribe_all(shared_from_this());
         }
 
-        if (position.current_position != 0 && position.theo_position == 0)
-        {
-            close_all_position();
-        }
+        if (position.current_position != 0 && position.theo_position == 0) close_all_position();
 
-        if (position.theo_position != 0)
-        {
-            order_handler_->cancel_all_orders();
-        }
+        if (position.theo_position != 0) order_handler_->cancel_all_orders();
         return;
     }
 
@@ -174,10 +162,7 @@ void same_tick_mode_t::same_tick_md_logic()
 /** PUB_SIG 先于 PUB_MKT 到达时：same_tick 路径下仅信号更新触发交易。 */
 void same_tick_mode_t::same_tick_signal_logic()
 {
-    if (!market_data_)
-    {
-        return;
-    }
+    if (!market_data_) return;
 
     auto position = order_handler_->get_position();
     uint64_t md_time = market_data_->timestamps.exchange;
@@ -187,23 +172,14 @@ void same_tick_mode_t::same_tick_signal_logic()
         return;
     }
 
-    if (position.theo_position != 0 && stat_.exec_mode != regression_stat_t::GFD_LIMIT)
-    {
-        return;
-    }
+    if (position.theo_position != 0 && stat_.exec_mode != regression_stat_t::GFD_LIMIT) return;
 
-    if (exch_time_ <= order_handler_->get_last_order_time())
-    {
-        return;
-    }
+    if (exch_time_ <= order_handler_->get_last_order_time()) return;
 
     auto& last_signal = param_.signal_param.last_signal;
     auto& cmpl_signal = param_.signal_param.cmpl_signal;
     bool updated = update_cmpl_signal_same_tick(md_time, local_time, last_signal, cmpl_signal, param_.signal_param.use_exch_time, tag_);
-    if (!updated)
-    {
-        return;
-    }
+    if (!updated) return;
 
     update_bigsig(param_.bigsig_param, cmpl_signal);
     take_trading_logic();
@@ -226,15 +202,9 @@ void take_mode_t::take_trading_logic()
 
     //check if we need to cancel gfd limit order
     //only valid when exec_mode is GFD_LIMIT
-    if (cancel != 0)
-    {
-        order_handler_->cancel_all_orders();
-    }
+    if (cancel != 0) order_handler_->cancel_all_orders();
 
-    if (volume != 0)
-    {
-        volume = cap_by_open_orders(volume);
-    }
+    if (volume != 0) volume = cap_by_open_orders(volume);
     
     if (volume != 0)
     {

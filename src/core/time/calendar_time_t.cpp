@@ -70,10 +70,7 @@ namespace
         value = 0;
         for (size_t i = pos; i < pos + n; ++i)
         {
-            if (s[i] < '0' || s[i] > '9')
-            {
-                return false;
-            }
+            if (s[i] < '0' || s[i] > '9') return false;
             value = value * 10 + (s[i] - '0');
         }
         return true;
@@ -109,25 +106,16 @@ namespace
         }
 
         t.frac_ns = 0;
-        if (s.size() == 8)
-        {
-            return true;
-        }
+        if (s.size() == 8) return true;
 
         static const double kPow10[] = { 1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15 };
         const size_t digits = s.size() - 9;
-        if (s[8] != '.' || digits < 1 || digits > 15)
-        {
-            return false;
-        }
+        if (s[8] != '.' || digits < 1 || digits > 15) return false;
 
         uint64_t value = 0;
         for (size_t i = 9; i < s.size(); ++i)
         {
-            if (s[i] < '0' || s[i] > '9')
-            {
-                return false;
-            }
+            if (s[i] < '0' || s[i] > '9') return false;
             value = value * 10 + static_cast<uint64_t>(s[i] - '0');
         }
 
@@ -155,10 +143,7 @@ namespace
             tm.tm_mon = t.month - 1;
             tm.tm_mday = t.day;
             const time_t result = std::mktime(&tm);
-            if (result == static_cast<time_t>(-1))
-            {
-                return false;
-            }
+            if (result == static_cast<time_t>(-1)) return false;
             cache.day_key = day_key;
             cache.midnight = result;
         }
@@ -172,10 +157,7 @@ namespace
     {
         civil_time_t t;
         time_t midnight = 0;
-        if (!parse_date(date, t) || !parse_time(time, t) || !local_midnight(t, midnight))
-        {
-            return false;
-        }
+        if (!parse_date(date, t) || !parse_time(time, t) || !local_midnight(t, midnight)) return false;
 
         const time_t seconds = midnight + t.hour * 3600 + t.minute * 60 + t.second;
         tp = high_resolution_clock::from_time_t(seconds) + nanoseconds(t.frac_ns);
@@ -187,20 +169,14 @@ static inline time_point<high_resolution_clock> _str2time(const std::string& str
 {
     const std::string_view view(str);
     time_point<high_resolution_clock> tp;
-    if (view.size() > 9 && view[8] == 'T' && parse_fast(view.substr(0, 8), view.substr(9), tp))
-    {
-        return tp;
-    }
+    if (view.size() > 9 && view[8] == 'T' && parse_fast(view.substr(0, 8), view.substr(9), tp)) return tp;
     return parse_with_stream(str);
 }
 
 static inline time_point<high_resolution_clock> _str2time(const std::string& date, const std::string& time)
 {
     time_point<high_resolution_clock> tp;
-    if (parse_fast(date, time, tp))
-    {
-        return tp;
-    }
+    if (parse_fast(date, time, tp)) return tp;
 
     // 拼成和 _str2time(str) 一样的 "%Y%m%dT%H:%M:%S"（中间是 T 不是空格）。CTP 行情走 calendar_time_t(ActionDay, UpdateTime.ms)，
     // 以前拼的是空格，交易所时间全成了当天 0 点，datum_t 窗口永远不就绪（PUB_SIG 一条都没有）
@@ -257,10 +233,7 @@ namespace
         time2tm(t, tm);
         std::ostringstream oss;
         oss << std::put_time(&tm, with_date && with_time ? "%Y%m%dT%H:%M:%S" : (with_date ? "%Y%m%d" : "%H:%M:%S"));
-        if (with_time)
-        {
-            oss << "." << setw(6) << setfill('0') << (static_cast<uint64_t>(since_epoch.count()) % kNanoPerSec) / 1000;
-        }
+        if (with_time) oss << "." << setw(6) << setfill('0') << (static_cast<uint64_t>(since_epoch.count()) % kNanoPerSec) / 1000;
         return oss.str();
     }
 
@@ -313,10 +286,7 @@ namespace
 calendar_time_t::operator std::string() const
 {
     const auto t = duration_since_epoch();
-    if (t.count() < 0)
-    {
-        return format_with_stream(t, true, true);
-    }
+    if (t.count() < 0) return format_with_stream(t, true, true);
 
     char buf[kDateLen + 1 + kTimeLen];
     char* p = write_date(buf, t.count() / kNanoPerDay);
@@ -328,10 +298,7 @@ calendar_time_t::operator std::string() const
 std::string calendar_time_t::date_str() const
 {
     const auto t = duration_since_epoch();
-    if (t.count() < 0)
-    {
-        return format_with_stream(t, true, false);
-    }
+    if (t.count() < 0) return format_with_stream(t, true, false);
 
     char buf[kDateLen];
     return std::string(buf, write_date(buf, t.count() / kNanoPerDay));
@@ -340,10 +307,7 @@ std::string calendar_time_t::date_str() const
 std::string calendar_time_t::time_str() const
 {
     const auto t = duration_since_epoch();
-    if (t.count() < 0)
-    {
-        return format_with_stream(t, false, true);
-    }
+    if (t.count() < 0) return format_with_stream(t, false, true);
 
     char buf[kTimeLen];
     return std::string(buf, write_time(buf, static_cast<uint64_t>(t.count() % kNanoPerDay)));

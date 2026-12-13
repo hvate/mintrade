@@ -139,10 +139,7 @@ class O : public S
             a->Register(this);
             a->Init();
             unique_lock<mutex> lock(mutex_);
-            if(!cmd_success_)
-            {
-                cmd_cv_.wait(lock);
-            }
+            if(!cmd_success_) cmd_cv_.wait(lock);
         }
 
         O(func s):O(s())

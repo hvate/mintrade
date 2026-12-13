@@ -19,6 +19,7 @@ STEPS = [
     ("anon-namespace", [sys.executable, str(ROOT / "format-anon-namespace.py")]),
     ("nested-namespace", [sys.executable, str(ROOT / "format-nested-namespace.py")]),
     ("fn-blank-line", [sys.executable, str(ROOT / "format-fn-blank-line.py")]),
+    ("if-single-line", [sys.executable, str(ROOT / "format-if-single-line.py")]),
     ("if-blank-line", [sys.executable, str(ROOT / "format-if-blank-line.py")]),
     ("header-no-blank", [sys.executable, str(ROOT / "format-header-blank.py")]),
     ("ptr-ref-attach", [sys.executable, str(ROOT / "format-ptr-ref-attach.py")]),

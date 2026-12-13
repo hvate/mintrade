@@ -34,18 +34,12 @@ namespace ploutus
         {
             {
                 std::unique_lock<std::mutex> lock(mutex_);
-                if (stopping_)
-                {
-                    return;
-                }
+                if (stopping_) return;
                 stopping_ = true;
                 timers_.clear();
             }
             cv_.notify_all();
-            if (!worker_.joinable())
-            {
-                return;
-            }
+            if (!worker_.joinable()) return;
 
             if (on_worker())
             {
@@ -61,10 +55,7 @@ namespace ploutus
         {
             {
                 std::unique_lock<std::mutex> lock(mutex_);
-                if (stopping_)
-                {
-                    return false;
-                }
+                if (stopping_) return false;
                 mailbox_.push_back(std::move(job));
             }
             cv_.notify_all();
@@ -75,10 +66,7 @@ namespace ploutus
         {
             {
                 std::unique_lock<std::mutex> lock(mutex_);
-                if (stopping_)
-                {
-                    return;
-                }
+                if (stopping_) return;
                 timers_[name] = timer_t{ when, std::move(job) };
             }
             cv_.notify_all();
@@ -98,10 +86,7 @@ namespace ploutus
 
         void actor_t::wait_idle()
         {
-            if (on_worker())
-            {
-                throw std::logic_error(tag_ + " wait_idle must not be called from the worker thread");
-            }
+            if (on_worker()) throw std::logic_error(tag_ + " wait_idle must not be called from the worker thread");
 
             std::unique_lock<std::mutex> lock(mutex_);
             cv_.wait(lock, [this] { return stopping_ || (mailbox_.empty() && active_jobs_ == 0); });
@@ -135,10 +120,7 @@ namespace ploutus
                     return true;
                 }
 
-                if (stopping_)
-                {
-                    return false;
-                }
+                if (stopping_) return false;
 
                 if (timers_.empty())
                 {
@@ -160,10 +142,7 @@ namespace ploutus
                 job_t job;
                 {
                     std::unique_lock<std::mutex> lock(mutex_);
-                    if (!next_job(lock, job))
-                    {
-                        return;
-                    }
+                    if (!next_job(lock, job)) return;
                     ++active_jobs_;
                 }
 

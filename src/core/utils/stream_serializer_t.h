@@ -113,10 +113,7 @@ namespace ploutus
                 {
                     typename istream_t::int_type v;
                     while (is_ && _is_jumpable(v = is_.get()));
-                    if (is_) 
-                    {
-                        is_.unget();
-                    }
+                    if (is_) is_.unget();
                 }
 
             private:

@@ -56,10 +56,7 @@ void daily_mode_t::init_daily_param(const std::string& strategy, daily_param_t& 
     param.px_exit = NAN;
     param.score = NAN;
     param.pos = strategy_parser_t::get_int_param(strategy, "pos");
-    if (param.pos == 0)
-    {
-        param.stop_loss = NAN;
-    }
+    if (param.pos == 0) param.stop_loss = NAN;
 
     param.fund_bias = strategy_parser_t::get_int_param(strategy, "fund_bias");
     param.exec_time = str2nano("14:59:55");
@@ -70,10 +67,7 @@ void daily_mode_t::init_daily_param(const std::string& strategy, daily_param_t& 
 static int64_t _get_target_qty(double px_enter, double capital, double multiplier, int64_t fund_bias, bool is_long)
 {
     double size = std::floor((capital * 0.01) / (px_enter * 0.01 * multiplier));
-    if (size * px_enter * multiplier < 0.65 * capital)
-    {
-        size = std::floor(capital * 0.015 / (px_enter * 0.01 * multiplier));
-    }
+    if (size * px_enter * multiplier < 0.65 * capital) size = std::floor(capital * 0.015 / (px_enter * 0.01 * multiplier));
 
     if ((fund_bias > 0 && is_long) || (fund_bias < 0 && !is_long))
     {
@@ -114,10 +108,7 @@ void daily_mode_t::daily_plain_md_logic()
         PLOUTUS_LOGE("{}[daily_plain] cannot find high_px/low_px", tag_);
     }
 
-    if (param.done)
-    {
-        return;
-    }
+    if (param.done) return;
     
     // stop loss short
     // if pos<0 and row['high']>=px_enter*(1+float(stop_loss)/100):
@@ -218,20 +209,14 @@ void daily_mode_t::daily_plain_calc_score()
         "ma5 {} ma5_ratio1 {} ma5_ratio {} ma_ratio {} mr_ratio {} px_open {} px_high {} px_low {}",
         tag_, last_px, volume, param.volume_prev1, param.volume_prev2, param.ma5, ma5_ratio1, ma5_ratio, param.ma_ratio, param.mr_ratio, px_open, px_high, px_low);
     
-    if (std::abs(ma5_ratio) < param.ma_ratio)
-    {
-        ma5_ratio = ma5_ratio/3;
-    }
+    if (std::abs(ma5_ratio) < param.ma_ratio) ma5_ratio = ma5_ratio/3;
 
     //df_symbol['volume_ratio1']=(df_symbol['volume']+df_symbol['dvolume'])/df_symbol['volume_prev1']-1
     //df_symbol['volume_ratio2']=(df_symbol['volume_prev1']/df_symbol['volume_prev2']-1)*0.8
     //df_symbol['volume_ratio']=df_symbol['volume_ratio1']+df_symbol['volume_ratio2']
     double volume_ratio1 = (double)volume/(double)param.volume_prev1 - 1;
     double volume_ratio2 = ((double)param.volume_prev1 / (double)param.volume_prev2 -1) * 0.8;
-    if ((volume_ratio1 + volume_ratio2) < param.volume_ratio)
-    {
-        param.volume_ratio = volume_ratio1+volume_ratio2;
-    }
+    if ((volume_ratio1 + volume_ratio2) < param.volume_ratio) param.volume_ratio = volume_ratio1+volume_ratio2;
     
     double bar = (last_px/px_open-1)*2;
     if (bar >= 0.04)

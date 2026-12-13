@@ -145,10 +145,7 @@ namespace
         public:
             void recv(const msg_t& msg) override final
             {
-                if (msg.type == msg_t::PUB_MKT && ++pubs == stop_at && on_stop)
-                {
-                    on_stop();
-                }
+                if (msg.type == msg_t::PUB_MKT && ++pubs == stop_at && on_stop) on_stop();
             }
 
             size_t pubs = 0;

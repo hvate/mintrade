@@ -207,17 +207,11 @@ namespace
             void getIpAndPortFromAddr(const char* pszFrontAddress, std::string& ip, int* port)
             {
                 ip = pszFrontAddress;
-                if (ip.substr(0, 6) == "tcp://")
-                {
-                    ip = ip.substr(6);
-                }
+                if (ip.substr(0, 6) == "tcp://") ip = ip.substr(6);
 
                 *port = 6001;
                 auto pos = ip.find(':');
-                if (pos != std::string::npos)
-                {
-                    *port = stoi(ip.substr(pos + 1));
-                }
+                if (pos != std::string::npos) *port = stoi(ip.substr(pos + 1));
 
                 ip = ip.substr(0, pos);
             }
@@ -463,10 +457,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           if(pInv && std::string(pInv->m_Symbol) != "")
           {
               int flag = 1;
-              if(pInv->m_PosiDirection == 5)
-              {
-                  flag = -1;
-              }
+              if(pInv->m_PosiDirection == 5) flag = -1;
 
               auto bid = position->add_info();
               bid->set_contract(pInv->m_Symbol);
@@ -511,10 +502,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             }
         }
 
-        if (!bFinish)
-        {
-            return;
-        }
+        if (!bFinish) return;
 
         // 没有这个合约的费率：按查询失败交付（succeed=false），不交一份全 0 的费率
         if (!commission->has_openratiobymoney())
@@ -617,10 +605,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       // 结果缓冲由模板按请求号建好；应答不带请求号的几种查询在这里记下请求号
       virtual int do_query_action_with_id(query_order_t& query, td_api_t* api, int id) override final
       {
-          if(query.kind() == query_order_t::POSITION)
-          {
-              return api->QueryAccountPosition(account_.c_str(), id);
-          }
+          if(query.kind() == query_order_t::POSITION) return api->QueryAccountPosition(account_.c_str(), id);
 
           if (query.kind() == query_order_t::COMMISS)
           {
@@ -628,10 +613,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               return api->QueryAccountTradeFee(account_.c_str());
           }
 
-          if (query.kind() == query_order_t::CUSTOMERCAPITAL)
-          {
-              return api->QueryAccountBP(account_.c_str(), id);
-          }
+          if (query.kind() == query_order_t::CUSTOMERCAPITAL) return api->QueryAccountBP(account_.c_str(), id);
 
           if (query.kind() == query_order_t::INSTR)
           {
@@ -746,10 +728,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
       virtual bool do_td2proto_result(const trade_t& trade, order_result_t& result) override final
       {
-          if (result.done())
-          {
-              return false;
-          }
+          if (result.done()) return false;
 
           int64_t current = 0;
           if (trade.type == trade_t::EXE)
@@ -772,10 +751,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           result.set_remain_volume(result.remain_volume() - current);
           
           PLOUTUS_LOGD("[rem] current {} remain {} filled {} cancel {}", current, result.remain_volume(), result.filled_volume(), result.cancel_volume());
-          if (result.remain_volume() != 0)
-          {
-              return true;
-          }
+          if (result.remain_volume() != 0) return true;
 
           result.set_done(true);
           if (result.filled_volume() == 0)

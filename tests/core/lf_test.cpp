@@ -88,10 +88,7 @@ namespace
 
             virtual void handle_task(int t) final
             {
-                if (t == 0)
-                {
-                    gate_.wait();
-                }
+                if (t == 0) gate_.wait();
 
                 std::lock_guard<std::mutex> lock(mutex_);
                 seen_.push_back(t);
@@ -131,10 +128,7 @@ namespace
 
             virtual void handle_task(std::pair<int, int> task) final
             {
-                if (task.second % 5 == 0)
-                {
-                    std::this_thread::sleep_for(std::chrono::microseconds(50));
-                }
+                if (task.second % 5 == 0) std::this_thread::sleep_for(std::chrono::microseconds(50));
 
                 std::lock_guard<std::mutex> lock(mutex_);
                 seen_[task.first].push_back(task.second);

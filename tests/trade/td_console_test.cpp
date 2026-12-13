@@ -44,18 +44,12 @@ namespace
 
             void send(msg_t& req, std::shared_ptr<receptor_i> receptor) override
             {
-                if (req.type != msg_t::SUB_MKT)
-                {
-                    return;
-                }
+                if (req.type != msg_t::SUB_MKT) return;
 
                 const auto& sub = *static_cast<subscription_t*>(req.buf);
                 subscribed_.push_back(sub.name());
                 const bool accept = std::find(rejected_.begin(), rejected_.end(), sub.name()) == rejected_.end();
-                if (accept)
-                {
-                    receptors_[sub.name()].push_back(receptor);
-                }
+                if (accept) receptors_[sub.name()].push_back(receptor);
 
                 subscription_result_t result;
                 result.set_name(sub.name());
@@ -115,10 +109,7 @@ namespace
                 if (req.type == msg_t::QUE_ORD)
                 {
                     const auto& query = *static_cast<query_order_t*>(req.buf);
-                    if (query.kind() != query_order_t::POSITION)
-                    {
-                        return;
-                    }
+                    if (query.kind() != query_order_t::POSITION) return;
 
                     ++position_queries;
                     query_position_t result;
@@ -128,10 +119,7 @@ namespace
                         info->set_contract(row.contract);
                         info->set_ydposition(row.yd);
                         info->set_todayposition(row.today);
-                        if (row.has_position)
-                        {
-                            info->set_position(row.position);
-                        }
+                        if (row.has_position) info->set_position(row.position);
                     }
                     result.set_succeed(true);
                     msg_t rsp = { msg_t::POS_STS, &result };
@@ -142,10 +130,7 @@ namespace
                 if (req.type == msg_t::PLC_ORD)
                 {
                     placed.push_back(*static_cast<place_order_t*>(req.buf));
-                    if (on_place)
-                    {
-                        on_place();
-                    }
+                    if (on_place) on_place();
                 }
             }
     };
@@ -446,10 +431,7 @@ TEST_CASE("td_console does not hold its lock while sending orders", "[exchange][
     {
         auto console = f.console;
         auto done = std::async(std::launch::async, [console] { console->add_contract("rb1705", "probe", td_console_t::LOSSWIN); });
-        if (done.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
-        {
-            ++held;
-        }
+        if (done.wait_for(std::chrono::seconds(2)) != std::future_status::ready) ++held;
         probes.push_back(std::move(done));
     };
 

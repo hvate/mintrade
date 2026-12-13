@@ -66,10 +66,7 @@ namespace ploutus
 
     inline bool read_json_file(const std::string& path, Json::Value& root, std::string& err)
     {
-        if (!check_private_file(path, err))
-        {
-            return false;
-        }
+        if (!check_private_file(path, err)) return false;
 
         std::ifstream ifs(path.c_str());
         if (!ifs)
@@ -119,10 +116,7 @@ namespace ploutus
     inline bool load_ctp_config_from_json(const std::string& path, ctp_runtime_config_t& out, std::string& err)
     {
         Json::Value root;
-        if (!read_json_file(path, root, err))
-        {
-            return false;
-        }
+        if (!read_json_file(path, root, err)) return false;
 
         if (!root.isMember("exchanges") || !root["exchanges"].isObject())
         {
@@ -138,26 +132,14 @@ namespace ploutus
         if (root.isMember("run") && root["run"].isObject())
         {
             const auto& run = root["run"];
-            if (md_name.empty() && run.isMember("md_exchange"))
-            {
-                md_name = run["md_exchange"].asString();
-            }
+            if (md_name.empty() && run.isMember("md_exchange")) md_name = run["md_exchange"].asString();
 
-            if (td_name.empty() && run.isMember("td_exchange"))
-            {
-                td_name = run["td_exchange"].asString();
-            }
+            if (td_name.empty() && run.isMember("td_exchange")) td_name = run["td_exchange"].asString();
         }
 
-        if (md_name.empty())
-        {
-            md_name = "md_ctp";
-        }
+        if (md_name.empty()) md_name = "md_ctp";
 
-        if (td_name.empty())
-        {
-            td_name = "td_ctp";
-        }
+        if (td_name.empty()) td_name = "td_ctp";
 
         const auto& exchanges = root["exchanges"];
         if (!exchanges.isMember(md_name))
@@ -212,40 +194,22 @@ namespace ploutus
     inline bool load_ctp_config(ctp_runtime_config_t& out, std::string& err)
     {
         const auto config_path = getenv_or("PLOUTUS_CTP_CONFIG", "");
-        if (!config_path.empty())
-        {
-            return load_ctp_config_from_json(config_path, out, err);
-        }
+        if (!config_path.empty()) return load_ctp_config_from_json(config_path, out, err);
 
-        if (!fill_endpoint_from_env("PLOUTUS_CTP_MD_", out.md, err))
-        {
-            return false;
-        }
+        if (!fill_endpoint_from_env("PLOUTUS_CTP_MD_", out.md, err)) return false;
 
-        if (!fill_endpoint_from_env("PLOUTUS_CTP_TD_", out.td, err))
-        {
-            return false;
-        }
+        if (!fill_endpoint_from_env("PLOUTUS_CTP_TD_", out.td, err)) return false;
 
-        if (out.td.appid.empty())
-        {
-            out.td.appid = getenv_or("PLOUTUS_CTP_APPID", "");
-        }
+        if (out.td.appid.empty()) out.td.appid = getenv_or("PLOUTUS_CTP_APPID", "");
 
-        if (out.td.authcode.empty())
-        {
-            out.td.authcode = getenv_or("PLOUTUS_CTP_AUTHCODE", "");
-        }
+        if (out.td.authcode.empty()) out.td.authcode = getenv_or("PLOUTUS_CTP_AUTHCODE", "");
         return true;
     }
 
     inline bool load_ctp_md_config_from_json(const std::string& path, ctp_endpoint_t& out, std::string& err)
     {
         Json::Value root;
-        if (!read_json_file(path, root, err))
-        {
-            return false;
-        }
+        if (!read_json_file(path, root, err)) return false;
 
         if (!root.isMember("exchanges") || !root["exchanges"].isObject())
         {
@@ -258,16 +222,10 @@ namespace ploutus
         if (root.isMember("run") && root["run"].isObject())
         {
             const auto& run = root["run"];
-            if (md_name.empty() && run.isMember("md_exchange"))
-            {
-                md_name = run["md_exchange"].asString();
-            }
+            if (md_name.empty() && run.isMember("md_exchange")) md_name = run["md_exchange"].asString();
         }
 
-        if (md_name.empty())
-        {
-            md_name = "md_ctp";
-        }
+        if (md_name.empty()) md_name = "md_ctp";
 
         const auto& exchanges = root["exchanges"];
         if (!exchanges.isMember(md_name))
@@ -288,10 +246,7 @@ namespace ploutus
     inline bool load_ctp_md_config(ctp_endpoint_t& out, std::string& err)
     {
         const auto config_path = getenv_or("PLOUTUS_CTP_CONFIG", "");
-        if (!config_path.empty())
-        {
-            return load_ctp_md_config_from_json(config_path, out, err);
-        }
+        if (!config_path.empty()) return load_ctp_md_config_from_json(config_path, out, err);
 
         return fill_endpoint_from_env("PLOUTUS_CTP_MD_", out, err);
     }
@@ -307,10 +262,7 @@ namespace ploutus
         print_ctp_md_config_summary(cfg.md);
         std::cout << "td front       : " << cfg.td.ip << "\n";
         std::cout << "td broker/user : " << cfg.td.broker << " / " << cfg.td.user << "\n";
-        if (!cfg.td.appid.empty())
-        {
-            std::cout << "td appid       : " << cfg.td.appid << "\n";
-        }
+        if (!cfg.td.appid.empty()) std::cout << "td appid       : " << cfg.td.appid << "\n";
     }
 
     } // namespace examples

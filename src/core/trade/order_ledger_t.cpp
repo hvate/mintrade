@@ -179,10 +179,7 @@ namespace ploutus
                 }
             };
             collect(current);
-            if (previous)
-            {
-                collect(*previous);
-            }
+            if (previous) collect(*previous);
 
             for (const auto& entry : positions_)
             {
@@ -191,10 +188,7 @@ namespace ploutus
 
             const auto log_change = [](const std::string& contract, const char* field, int from, int to, bool removed)
             {
-                if (from == to)
-                {
-                    return;
-                }
+                if (from == to) return;
 
                 if (removed)
                 {
@@ -213,25 +207,16 @@ namespace ploutus
                                                         std::pair<bool, const char*>{ now.max_net_size_from_conf, "max_net_size" },
                                                         std::pair<bool, const char*>{ now.close_order_from_conf, "close_order" } })
                 {
-                    if (from_conf)
-                    {
-                        continue;
-                    }
+                    if (from_conf) continue;
 
-                    if (!from_default.empty())
-                    {
-                        from_default += ',';
-                    }
+                    if (!from_default.empty()) from_default += ',';
                     from_default += field;
                 }
                 PLOUTUS_LOGI("{}[limit] effective contract={} max_size={} max_net_size={} close_order={} from_default={}",
                     k_log_tag, contract, now.max_size, now.max_net_size, now.close_order,
                     from_default.empty() ? std::string("none") : from_default);
 
-                if (!previous)
-                {
-                    continue;
-                }
+                if (!previous) continue;
 
                 const auto before = effective_limits(*previous, contract);
                 log_change(contract, "max_size", before.max_size, now.max_size,
@@ -329,10 +314,7 @@ namespace ploutus
             ledger_view_t result;
             std::unique_lock<std::mutex> lock(mutex_);
             const auto it = positions_.find(contract);
-            if (it != positions_.end())
-            {
-                result.pos = it->second;
-            }
+            if (it != positions_.end()) result.pos = it->second;
             result.margin_budget = risk_limits_.margin_budget;
             result.total_margin_cost = total_margin_cost();
 
@@ -365,10 +347,7 @@ namespace ploutus
             if (it != order_owners_.end())
             {
                 const auto existing = it->second.receptor.lock();
-                if (existing == receptor)
-                {
-                    return it->second.id;
-                }
+                if (existing == receptor) return it->second.id;
             }
             const uint64_t id = next_owner_id_++;
             order_owners_[key] = order_owner_t{ id, receptor };
@@ -396,10 +375,7 @@ namespace ploutus
             for (const auto& entry : inflight_orders_)
             {
                 const inflight_order_t& record = entry.second;
-                if (!record.result.done() && record.owner_id == owner && record.contract == contract)
-                {
-                    volume += record.result.remain_volume();
-                }
+                if (!record.result.done() && record.owner_id == owner && record.contract == contract) volume += record.result.remain_volume();
             }
             return volume;
         }
@@ -433,10 +409,7 @@ namespace ploutus
         {
             std::unique_lock<std::mutex> lock(mutex_);
             const auto it = inflight_orders_.find(ts_id);
-            if (it == inflight_orders_.end())
-            {
-                return std::nullopt;
-            }
+            if (it == inflight_orders_.end()) return std::nullopt;
 
             auto& record = it->second;
             if (incoming.status() == order_result_t::CANCEL_REJECTED)
@@ -453,10 +426,7 @@ namespace ploutus
 
             order_result_t result = incoming;
             result.set_local_id(ts_id);
-            if (result.exchange_id().empty() && !record.result.exchange_id().empty())
-            {
-                result.set_exchange_id(record.result.exchange_id());
-            }
+            if (result.exchange_id().empty() && !record.result.exchange_id().empty()) result.set_exchange_id(record.result.exchange_id());
 
             // 启动挂单快照可能把本 Ts 自己的委托也当成外部挂单记下，拿到交易所编号后标记为非外部
             mark_own_order_no_lock(record.contract, result.exchange_id());
@@ -538,10 +508,7 @@ namespace ploutus
             {
                 const auto remaining_long = position.bought + position.bought_yesterday;
                 const auto remaining_short = position.shorten + position.shorten_yesterday;
-                if (remaining_long != previous_long)
-                {
-                    release_position_margin(previous_long, remaining_long, position.long_margin, position.long_margin_known);
-                }
+                if (remaining_long != previous_long) release_position_margin(previous_long, remaining_long, position.long_margin, position.long_margin_known);
 
                 if (remaining_short != previous_short)
                 {
@@ -570,10 +537,7 @@ namespace ploutus
                 apply_strategy_fill(strategy_positions_[record.owner_id][record.contract], filled_volume_delta, fill_price);
             }
 
-            if (result.filled_volume() != 0)
-            {
-                record.last_known_avg_px = result.avg_filled_px();
-            }
+            if (result.filled_volume() != 0) record.last_known_avg_px = result.avg_filled_px();
             record.result = result;
             return result;
         }
@@ -587,10 +551,7 @@ namespace ploutus
             for (int i = 0; i < position.info_size(); ++i)
             {
                 const auto& info = position.info(i);
-                if (info.contract().empty())
-                {
-                    continue;
-                }
+                if (info.contract().empty()) continue;
 
                 auto& rate = ctp_rates[info.contract()];
                 rate.by_money = std::max(rate.by_money, info.marginratebymoney());
@@ -650,10 +611,7 @@ namespace ploutus
             const bool short_match = current.shorten + current.shorten_yesterday == reported.shorten + reported.shorten_yesterday;
             const bool flat = current.bought == 0 && current.bought_yesterday == 0 && current.shorten == 0 && current.shorten_yesterday == 0
                 && reported.bought == 0 && reported.bought_yesterday == 0 && reported.shorten == 0 && reported.shorten_yesterday == 0;
-            if (flat)
-            {
-                return;
-            }
+            if (flat) return;
 
             const double rate = margin_rate(contract);
             PLOUTUS_LOGI("{}[margin] position contract={} ledger long_yd/td={}/{} short_yd/td={}/{} ctp long_yd/td={}/{} short_yd/td={}/{} "
@@ -690,20 +648,14 @@ namespace ploutus
 
         void order_ledger_t::apply_capital_snapshot(const query_customercapital_t& capital)
         {
-            if (capital.info_size() == 0)
-            {
-                return;
-            }
+            if (capital.info_size() == 0) return;
 
             std::unique_lock<std::mutex> lock(mutex_);
             const auto& info = capital.info(0);
             const double occupied = total_margin_cost();
             const double available = info.availablecapital();
             const double budget = available + occupied;
-            if (!capital_from_conf_ && std::isfinite(budget))
-            {
-                risk_limits_.margin_budget = budget;
-            }
+            if (!capital_from_conf_ && std::isfinite(budget)) risk_limits_.margin_budget = budget;
 
             PLOUTUS_LOGI("{}[margin] capital snapshot available={:.2f} ctp_curr_margin={:.2f} ctp_frozen_margin={:.2f} "
                 "ctp_commission={:.2f} ctp_frozen_commission={:.2f} ledger_margin={:.2f} budget={:.2f} budget_source={}",
@@ -779,10 +731,7 @@ namespace ploutus
         {
             std::unique_lock<std::mutex> lock(mutex_);
             const auto order = inflight_orders_.find(ts_id);
-            if (order == inflight_orders_.end())
-            {
-                return false;
-            }
+            if (order == inflight_orders_.end()) return false;
 
             const auto existing_strategy = ts_ids_by_td_id_.find(td_id);
             const auto existing_td = td_ids_by_ts_id_.find(ts_id);
@@ -811,10 +760,7 @@ namespace ploutus
         {
             std::unique_lock<std::mutex> lock(mutex_);
             const auto it = td_ids_by_ts_id_.find(ts_id);
-            if (it == td_ids_by_ts_id_.end())
-            {
-                return false;
-            }
+            if (it == td_ids_by_ts_id_.end()) return false;
             td_id = it->second;
             return true;
         }
@@ -862,23 +808,14 @@ namespace ploutus
         void order_ledger_t::apply_external_order(const std::string& contract, const std::string& exchange_id,
             const double price, const int64_t remain_volume, const bool done, const bool from_snapshot)
         {
-            if (contract.empty() || exchange_id.empty())
-            {
-                return;
-            }
+            if (contract.empty() || exchange_id.empty()) return;
 
             std::unique_lock<std::mutex> lock(mutex_);
             const auto key = external_order_key(contract, exchange_id);
             const auto it = external_orders_.find(key);
-            if (from_snapshot && it != external_orders_.end())
-            {
-                return;
-            }
+            if (from_snapshot && it != external_orders_.end()) return;
 
-            if (it != external_orders_.end() && it->second.own)
-            {
-                return;
-            }
+            if (it != external_orders_.end() && it->second.own) return;
 
             auto& record = external_orders_[key];
             record.contract = contract;
@@ -890,10 +827,7 @@ namespace ploutus
 
         void order_ledger_t::mark_own_order(const std::string& contract, const std::string& exchange_id)
         {
-            if (contract.empty() || exchange_id.empty())
-            {
-                return;
-            }
+            if (contract.empty() || exchange_id.empty()) return;
 
             std::unique_lock<std::mutex> lock(mutex_);
             mark_own_order_no_lock(contract, exchange_id);
@@ -902,10 +836,7 @@ namespace ploutus
 
         void order_ledger_t::mark_own_order_no_lock(const std::string& contract, const std::string& exchange_id)
         {
-            if (exchange_id.empty())
-            {
-                return;
-            }
+            if (exchange_id.empty()) return;
 
             auto& external = external_orders_[external_order_key(contract, exchange_id)];
             external.contract = contract;
@@ -918,10 +849,7 @@ namespace ploutus
         {
             std::unique_lock<std::mutex> lock(mutex_);
             track_order_no_lock(id, owner, order.direction(), order, current, current.remain_volume());
-            if (current.filled_volume() != 0 && current.has_avg_filled_px())
-            {
-                inflight_orders_[id].last_known_avg_px = current.avg_filled_px();
-            }
+            if (current.filled_volume() != 0 && current.has_avg_filled_px()) inflight_orders_[id].last_known_avg_px = current.avg_filled_px();
         }
 
 
@@ -929,10 +857,7 @@ namespace ploutus
         {
             std::unique_lock<std::mutex> lock(mutex_);
             const auto it = inflight_orders_.find(id);
-            if (it != inflight_orders_.end())
-            {
-                it->second.owner_id = owner;
-            }
+            if (it != inflight_orders_.end()) it->second.owner_id = owner;
         }
 
 
@@ -958,18 +883,12 @@ namespace ploutus
             {
                 if (remain > 0)
                 {
-                    if (!view.has_buy || price > view.best_buy)
-                    {
-                        view.best_buy = price;
-                    }
+                    if (!view.has_buy || price > view.best_buy) view.best_buy = price;
                     view.has_buy = true;
                 }
                 else if (remain < 0)
                 {
-                    if (!view.has_sell || price < view.best_sell)
-                    {
-                        view.best_sell = price;
-                    }
+                    if (!view.has_sell || price < view.best_sell) view.best_sell = price;
                     view.has_sell = true;
                 }
             };
@@ -977,19 +896,13 @@ namespace ploutus
             for (const auto& entry : external_orders_)
             {
                 const external_order_t& record = entry.second;
-                if (record.live && record.contract == contract)
-                {
-                    add(record.price, record.remain_volume);
-                }
+                if (record.live && record.contract == contract) add(record.price, record.remain_volume);
             }
 
             for (const auto& entry : inflight_orders_)
             {
                 const inflight_order_t& record = entry.second;
-                if (!record.result.done() && record.contract == contract)
-                {
-                    add(record.place_order.price(), record.result.remain_volume());
-                }
+                if (!record.result.done() && record.contract == contract) add(record.place_order.price(), record.result.remain_volume());
             }
             return view;
         }
@@ -1032,10 +945,7 @@ namespace ploutus
 
             auto& position = positions_[order.contract()];
             reserve_order(position, direction, order.price(), reserve_volume);
-            if (direction == place_order_t::OPEN)
-            {
-                position.already_open = true;
-            }
+            if (direction == place_order_t::OPEN) position.already_open = true;
             position.margin_cost = calc_margin_cost(order.contract(), position);
             return position;
         }

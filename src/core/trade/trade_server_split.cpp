@@ -62,10 +62,7 @@ void trade_server_t::cancel_split_order(const split_order_t& split, const cancel
     for (const auto& leg : split.legs())
     {
         const auto context = orders_.find(leg.ts_id);
-        if (leg.done || context == orders_.end() || context->second.cancel_in_flight)
-        {
-            continue;
-        }
+        if (leg.done || context == orders_.end() || context->second.cancel_in_flight) continue;
 
         cancel_order_t child = cancel;
         child.set_local_id(leg.ts_id);
@@ -89,10 +86,7 @@ void trade_server_t::deliver_report(const uint64_t ts_id, const order_result_t& 
     }
 
     const uint64_t parent_id = parent->second;
-    if (result.done())
-    {
-        split_parent_.erase(parent);
-    }
+    if (result.done()) split_parent_.erase(parent);
 
     const auto split = split_orders_.find(parent_id);
     if (split == split_orders_.end())
@@ -102,10 +96,7 @@ void trade_server_t::deliver_report(const uint64_t ts_id, const order_result_t& 
     }
 
     const auto report = split->second.on_leg_report(ts_id, result);
-    if (!report)
-    {
-        return;
-    }
+    if (!report) return;
 
     if (split->second.done())
     {

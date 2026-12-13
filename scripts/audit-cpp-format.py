@@ -347,6 +347,32 @@ def check_ptr_ref_attach(lines):
     return hits
 
 
+_IF_SINGLE_FMT = None
+
+
+def _if_single_formatter():
+    global _IF_SINGLE_FMT
+    if _IF_SINGLE_FMT is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "format_if_single_line",
+            Path(__file__).resolve().parent / "format-if-single-line.py",
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _IF_SINGLE_FMT = mod
+    return _IF_SINGLE_FMT
+
+
+def check_single_statement_if(lines):
+    """块里只有一条单行语句的 if 写成一行（see format-if-single-line.py）。"""
+    return [
+        (i + 1, "`if` with a single one-line statement should be one line (`if (cond) stmt;`)")
+        for i, _ in _if_single_formatter().find_single_statement_ifs(lines)
+    ]
+
+
 def audit_file(path):
     text = path.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
@@ -373,6 +399,7 @@ def audit_file(path):
                 issues.append((i + 1, "use `} // namespace` before TEST_CASE"))
 
     issues.extend(check_sibling_if(lines))
+    issues.extend(check_single_statement_if(lines))
     issues.extend(check_ptr_ref_attach(lines))
     return issues
 

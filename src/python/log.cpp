@@ -24,10 +24,7 @@ extern "C"
 
         const size_t max_level_index = sizeof(levels) / sizeof(logger_t::level_t);
         level_index = std::min(max_level_index - 1, static_cast<size_t>(level_index));
-        if (!file || strlen(file) == 0)
-        {
-            file = "";
-        }
+        if (!file || strlen(file) == 0) file = "";
 
         logger_t::reset(file, levels[level_index]);
     }

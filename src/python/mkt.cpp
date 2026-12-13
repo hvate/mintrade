@@ -307,10 +307,7 @@ extern "C"
     /** 打开订单流水（须在 init_query 之前）；失败返回 false。 */
     C_MOD_API bool trade_server_open_journal(void* ts, const char* path)
     {
-        if (!path || !path[0])
-        {
-            return false;
-        }
+        if (!path || !path[0]) return false;
         return trade_server_from_handle(ts).open_journal(path);
     }
 
@@ -480,10 +477,7 @@ extern "C"
             md_merger_t::options_t options;
             auto apply = [](int64_t value, std::chrono::milliseconds& option)
             {
-                if (value >= 0)
-                {
-                    option = std::chrono::milliseconds(value);
-                }
+                if (value >= 0) option = std::chrono::milliseconds(value);
             };
             apply(silence_alarm_ms, options.silence_alarm);
             apply(max_clock_skew_ms, options.max_clock_skew);
@@ -557,10 +551,7 @@ extern "C"
     /** 关停全部登记的组件；幂等。不得在被登记组件自己的线程上调用（如策略回调里）。 */
     C_MOD_API void engine_shutdown(void* engine)
     {
-        if (engine)
-        {
-            static_cast<engine_t*>(engine)->shutdown();
-        }
+        if (engine) static_cast<engine_t*>(engine)->shutdown();
     }
 
     C_MOD_API bool engine_is_shut_down(void* engine)

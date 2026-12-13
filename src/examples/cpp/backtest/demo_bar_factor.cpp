@@ -136,10 +136,7 @@ namespace
                 std::cout << "factors      : ";
                 for (std::size_t i = 0; i < factor_names_.size(); ++i)
                 {
-                    if (i > 0)
-                    {
-                        std::cout << ", ";
-                    }
+                    if (i > 0) std::cout << ", ";
                     std::cout << factor_names_[i];
                 }
                 std::cout << "\n";
@@ -191,10 +188,7 @@ namespace
                     case msg_t::PUB_MKT:
                     {
                         const auto& pb = *static_cast<const pb_market_data_t*>(msg.buf);
-                        if (pb.contract() != contract_)
-                        {
-                            break;
-                        }
+                        if (pb.contract() != contract_) break;
                         ++tick_count_;
                         copy_proto_to_signal_md(pb, scratch_md_);
                         const bool new_bar = update_bar_data(bars_, bar_stime_, bar_size_sec_, &scratch_md_);
@@ -211,10 +205,7 @@ namespace
                         const auto& sig = *static_cast<const signal_t*>(msg.buf);
                         for (const auto& want : factor_names_)
                         {
-                            if (sig.name() != want)
-                            {
-                                continue;
-                            }
+                            if (sig.name() != want) continue;
                             ++factor_pub_count_;
                             if (factors_printed_ < max_print_)
                             {
@@ -248,10 +239,7 @@ namespace
 
             void print_trailing_bar() const
             {
-                if (bars_.empty() || bars_printed_ >= max_print_)
-                {
-                    return;
-                }
+                if (bars_.empty() || bars_printed_ >= max_print_) return;
                 std::cout << "[BAR last] (incomplete)\n";
                 print_bar_row(bars_printed_, bars_.back());
             }
@@ -326,9 +314,6 @@ int main(int argc, char** argv)
               << " (cap PLOUTUS_PRINT_MAX_ROWS)\n";
     std::cout << "factor updates   : " << receptor->factor_pub_count() << "\n";
 
-    if (ticks == 0 || receptor->factor_pub_count() == 0)
-    {
-        return 1;
-    }
+    if (ticks == 0 || receptor->factor_pub_count() == 0) return 1;
     return 0;
 }

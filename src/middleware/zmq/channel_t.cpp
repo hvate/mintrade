@@ -72,10 +72,7 @@ channel_t::channel_t(const std::string& addr, int type, bool is_svr)
 channel_t::~channel_t()
 {
     term();
-    if (sock_)
-    {
-        zmq_close(sock_);
-    }
+    if (sock_) zmq_close(sock_);
 }
 
 void channel_t::term()
@@ -113,20 +110,14 @@ void channel_t::send(const msg_t& msg, const void* buf, size_t len, bool more)
 static bool _send_frame(void* sock, const void* buf, size_t len, int flags)
 {
     int res = zmq_send(sock, buf, len, flags);
-    if (res >= 0)
-    {
-        return true;
-    }
+    if (res >= 0) return true;
 
     int err = zmq_errno();
     if (err == EAGAIN)
     {
         std::this_thread::sleep_for(std::chrono::microseconds(500));
         res = zmq_send(sock, buf, len, flags);
-        if (res >= 0)
-        {
-            return true;
-        }
+        if (res >= 0) return true;
 
         err = zmq_errno();
         PLOUTUS_LOGW("[channel] zmq::channel_t::send: message dropped (EAGAIN/HWM, len={} more={}): {}",
@@ -155,10 +146,7 @@ static inline void _construct_filvec(std::vector<uint8_t>& filvec, const msg_t& 
     const frame_head_t head = encode_head(msg);
     filvec.resize(k_head_size + len);
     memcpy(filvec.data(), &head, k_head_size);
-    if (len > 0)
-    {
-        memcpy(filvec.data() + k_head_size, buf, len);
-    }
+    if (len > 0) memcpy(filvec.data() + k_head_size, buf, len);
 }
 
 void channel_t::filter(const msg_t& msg, const void* buf, size_t len)
@@ -192,10 +180,7 @@ int channel_t::do_recv()
         }
 
         int res = zmq_recv(sock_, &buf_[size], avail, 0);
-        if (res <= 0)
-        {
-            return res;
-        }
+        if (res <= 0) return res;
         size += res;
         die_on_error(zmq_getsockopt(sock_, ZMQ_RCVMORE, &more, &more_size), "check more rcv");
     } while (more);

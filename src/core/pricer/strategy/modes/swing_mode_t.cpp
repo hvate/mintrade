@@ -70,10 +70,7 @@ void swing_mode_t::swing_md_logic()
     PLOUTUS_LOGD("{} md_timestamp {} signal_timestamp {}", tag_, nano_to_string(md_time), nano_to_string(last_signal.lastupdate));
 
     bool updated = update_cmpl_signal(md_time, local_time, last_signal, cmpl_signal, param_.signal_param.use_exch_time, tag_);
-    if (updated)
-    {
-        update_bigsig(param_.bigsig_param, cmpl_signal);
-    }
+    if (updated) update_bigsig(param_.bigsig_param, cmpl_signal);
 
     swing_trading_logic();
     return;

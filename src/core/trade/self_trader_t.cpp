@@ -74,10 +74,7 @@ std::shared_ptr<self_trader_t> self_trader_t::new_self_trader(const std::string&
     if (auto it = _key2st.find(key); it != _key2st.end())
     {
         // ts 指针相同且仍存活才复用，避免旧 Ts 释放后地址被新 Ts 复用
-        if (auto existing = it->second.self_trader.lock(); existing && it->second.ts.lock() == ts)
-        {
-            return existing;
-        }
+        if (auto existing = it->second.self_trader.lock(); existing && it->second.ts.lock() == ts) return existing;
     }
 
     auto self_trader = std::make_shared<self_trader_t>(ts);
@@ -133,10 +130,7 @@ void self_trader_t::cancel_order(const cancel_order_t& cancel, const std::shared
 
     if (!receptor || !router_->owns(self_id, receptor))
     {
-        if (receptor)
-        {
-            reject_cancel_no_lock(self_id, receptor);
-        }
+        if (receptor) reject_cancel_no_lock(self_id, receptor);
         auto outgoing = take_outbox_no_lock();
         lock.unlock();
         deliver(outgoing);
@@ -225,10 +219,7 @@ void self_trader_t::relay_result(const order_result_t& result)
     {
         std::unique_lock<std::mutex> lock(mutex_);
         const auto ts_it = tsid2lid_.find(result.local_id());
-        if (ts_it == tsid2lid_.end())
-        {
-            return;
-        }
+        if (ts_it == tsid2lid_.end()) return;
         self_id = ts_it->second;
     }
     on_forwarded_report(self_id, result);
@@ -243,10 +234,7 @@ void self_trader_t::on_forwarded_report(self_id_t self_id, const order_result_t&
     {
         std::unique_lock<std::mutex> lock(mutex_);
         const auto it = lid2record_.find(self_id);
-        if (it == lid2record_.end() || !it->second.ts_receptor)
-        {
-            return;
-        }
+        if (it == lid2record_.end() || !it->second.ts_receptor) return;
 
         auto& record = it->second;
         const auto ts_id = result.local_id();
@@ -260,15 +248,9 @@ void self_trader_t::on_forwarded_report(self_id_t self_id, const order_result_t&
 
         lid2tsid_[self_id] = ts_id;
         tsid2lid_[ts_id] = self_id;
-        if (!result.exchange_id().empty())
-        {
-            record.result.set_exchange_id(result.exchange_id());
-        }
+        if (!result.exchange_id().empty()) record.result.set_exchange_id(result.exchange_id());
 
-        if (result.status() == order_result_t::NEW)
-        {
-            return;
-        }
+        if (result.status() == order_result_t::NEW) return;
 
         if (result.status() == order_result_t::CANCEL_REJECTED)
         {
@@ -297,28 +279,16 @@ void self_trader_t::on_forwarded_report(self_id_t self_id, const order_result_t&
                 ? reported_price : result.avg_filled_px();
             if (result.status() != order_result_t::REJECT)
             {
-                if (result.volume() != 0)
-                {
-                    update_result_no_lock(record, result.volume(), fill_price);
-                }
+                if (result.volume() != 0) update_result_no_lock(record, result.volume(), fill_price);
 
-                if (result.cancel() != 0)
-                {
-                    apply_cancel(record.result, result.cancel());
-                }
+                if (result.cancel() != 0) apply_cancel(record.result, result.cancel());
             }
 
-            if (result.done())
-            {
-                force_done_no_lock(record);
-            }
+            if (result.done()) force_done_no_lock(record);
             const auto filled_delta = record.result.filled_volume() - previous_filled;
             record.result.set_volume(filled_delta);
             record.result.set_cancel(record.result.cancel_volume() - previous_canceled);
-            if (filled_delta != 0)
-            {
-                record.result.set_price(fill_price);
-            }
+            if (filled_delta != 0) record.result.set_price(fill_price);
             relayed = record.result;
         }
 
@@ -337,10 +307,7 @@ void self_trader_t::on_forwarded_report(self_id_t self_id, const order_result_t&
         }
     }
 
-    if (should_relay)
-    {
-        router_->route(relayed);
-    }
+    if (should_relay) router_->route(relayed);
 
     if (cancel_receptor)
     {
@@ -352,10 +319,7 @@ void self_trader_t::on_forwarded_report(self_id_t self_id, const order_result_t&
 void self_trader_t::report_result_no_lock(record_t& record)
 {
     outbox_.push_back(outgoing_t{ record.result, nullptr });
-    if (record.result.done())
-    {
-       lid2record_.erase(record.result.local_id());
-    }
+    if (record.result.done()) lid2record_.erase(record.result.local_id());
 }
 
 void self_trader_t::cancel_local_no_lock(self_id_t self_id, std::shared_ptr<i::receptor_i> receptor)
@@ -459,10 +423,7 @@ void self_trader_t::collect_unsent_buys_sells(std::vector<self_id_t>& buy_ids, s
     for (auto& self_id : unsent_ids_)
     {
         const auto record = lid2record_.find(self_id);
-        if (record == lid2record_.end() || record->second.order.volume() == 0)
-        {
-            continue;
-        }
+        if (record == lid2record_.end() || record->second.order.volume() == 0) continue;
 
         if (record->second.order.volume() > 0)
         {
@@ -515,10 +476,7 @@ void self_trader_t::force_done_no_lock(record_t& record)
 
 void self_trader_t::trade_no_lock(record_t& record, int64_t volume, double price)
 {
-    if (record.result.status() == order_result_t::NEW)
-    {
-        accept_result_no_lock(record);
-    }
+    if (record.result.status() == order_result_t::NEW) accept_result_no_lock(record);
 
     update_result_no_lock(record, volume, price);
     report_result_no_lock(record);
@@ -531,10 +489,7 @@ void self_trader_t::match_crossing_orders(std::vector<self_id_t>& buy_ids, std::
         auto& buy_record = lid2record_[*buy_it];
         auto& sell_record = lid2record_[*sell_it];
 
-        if (buy_record.order.price() < sell_record.order.price())
-        {
-            break;
-        }
+        if (buy_record.order.price() < sell_record.order.price()) break;
 
         int64_t volume = 0;
         const auto buy_volume = buy_record.order.volume();

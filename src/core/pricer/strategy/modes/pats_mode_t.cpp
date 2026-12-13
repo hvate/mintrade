@@ -35,10 +35,7 @@ void pats_mode_t::pats_md_logic()
             unsubscribe_all(shared_from_this());
         }
 
-        if (order_handler_->has_order())
-        {
-            order_handler_->cancel_all_orders();
-        }
+        if (order_handler_->has_order()) order_handler_->cancel_all_orders();
 
         if (position.current_position != 0)
         {
@@ -61,10 +58,7 @@ void pats_mode_t::pats_md_logic()
     PLOUTUS_LOGD("{} md_timestamp {} signal_timestamp {}", tag_, nano_to_string(md_time), nano_to_string(last_signal.lastupdate));
 
     bool updated = update_cmpl_signal(md_time, local_time, last_signal, cmpl_signal, param_.signal_param.use_exch_time, tag_);
-    if (updated)
-    {
-        update_bigsig(param_.bigsig_param, cmpl_signal);
-    }
+    if (updated) update_bigsig(param_.bigsig_param, cmpl_signal);
 
     pats_trading_logic();
 }
@@ -96,15 +90,9 @@ void pats_mode_t::pats_trading_logic()
 
     // buy at bid if bid_signal
     // sell at ask if ask_signal
-    if (curr_ask-take > tgt_px && allow_ask > 0)
-    {
-        ask_signal = true;
-    }
+    if (curr_ask-take > tgt_px && allow_ask > 0) ask_signal = true;
 
-    if (curr_bid+take < tgt_px && allow_bid > 0)
-    {
-        bid_signal = true;
-    }
+    if (curr_bid+take < tgt_px && allow_bid > 0) bid_signal = true;
 
     double best_bid = tgt_px + low_take;
     double best_ask = tgt_px - low_take;
@@ -139,15 +127,9 @@ void pats_mode_t::pats_trading_logic()
         order_handler_->cancel_orders(false, true,  best_ask+wide*symbol_.ticksize);
     }
 
-    if (!order_handler_->has_bid(curr_bid) && (bid_signal || is_short))
-    {
-        order_handler_->gfd_limit_order(exch_time_, 1, curr_bid);
-    }
+    if (!order_handler_->has_bid(curr_bid) && (bid_signal || is_short)) order_handler_->gfd_limit_order(exch_time_, 1, curr_bid);
 
-    if (!order_handler_->has_ask(curr_ask) && (ask_signal || is_long))
-    {
-        order_handler_->gfd_limit_order(exch_time_, -1, curr_ask);
-    }
+    if (!order_handler_->has_ask(curr_ask) && (ask_signal || is_long)) order_handler_->gfd_limit_order(exch_time_, -1, curr_ask);
 
     order_handler_->log();
 }

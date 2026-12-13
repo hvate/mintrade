@@ -102,6 +102,34 @@ static_cast<const place_order_t *>(req.buf);
 
 适用于参数、局部变量、成员、返回类型与 C++ 风格转换。批量：`scripts/format-ptr-ref-attach.py`（已接入 `format-cpp.py`）。脚本用声明上下文启发式，避免把 `a * b` / `a & b` 等二元运算误改。
 
+## 只有一条语句的 if 写成一行
+
+`if` 块里只有一条单行语句时（`return`、`continue`、`break`、函数调用、赋值等），语句直接跟在 `if` 那一行，不加大括号：
+
+```cpp
+// ✅
+if (shut_down_) return;
+
+if (state_ == kErred) return ack_state_t::kRejected;
+
+if (supported) add_signal(sub_sig, receptor, deferred);
+
+if (mkt_state == ack_state_t::kPending) continue;
+
+// ❌
+if (shut_down_)
+{
+    return;
+}
+```
+
+- 只管「条件写在一行、块里只有一条写在一行里的语句、后面没有 `else`」的情况；语句行尾的 `//` 注释跟着挪到同一行。
+- 合并后超过 160 列的照旧分行加大括号。
+- 照旧用大括号的：`else if` 分支、多行条件、块里有多条语句、语句本身跨行、语句里带 `{` `}`（lambda、花括号初始化）、块里是嵌套的 `if` / `for` / `while` / `switch` 等。
+- 相邻的两个 `if` 之间照样空一行（见 `format-if-blank-line.py`）。
+
+批量：`scripts/format-if-single-line.py`（已接入 `format-cpp.py`；`--check` 只报告不改；保留 CRLF 行尾）。
+
 ## 工具
 
 ```bash
@@ -116,7 +144,7 @@ python3 scripts/audit-cpp-format.py   # 同上，输出详情
 python3 scripts/apply-unused-usings.py src tests
 ```
 
-`format-cpp.py` 依次运行：版权头 → 继承冒号 → 构造函数 init-list 冒号缩进 → 访问缩进 → 匿名/嵌套 namespace → 函数后空行 → 相邻 if 空行 → 头文件 `*/` 后空行清理 → 指针/引用附着（`Type&` / `Type*`）。
+`format-cpp.py` 依次运行：版权头 → 继承冒号 → 构造函数 init-list 冒号缩进 → 访问缩进 → 匿名/嵌套 namespace → 函数后空行 → 单语句 if 写成一行 → 相邻 if 空行 → 头文件 `*/` 后空行清理 → 指针/引用附着（`Type&` / `Type*`）。
 
 清理未使用 `using` / `#include` 的脚本说明与 `--namespaces` 编译验证用法见 [scripts/README.md §开发与维护](../scripts/README.md#开发与维护可选)。
 

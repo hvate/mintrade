@@ -139,10 +139,7 @@ void bartop_mode_t::bartop_trading_logic()
     int64_t target_qty = 0;
 
     bool reverse_take = (param.take < 0);
-    if (bar_data_.size() < 2)
-    {
-        return;
-    }
+    if (bar_data_.size() < 2) return;
 
     double hl_ratio = NAN;
     double mid_px = (bid + ask) / 2;
@@ -201,10 +198,7 @@ void bartop_mode_t::bartop_check_limit()
     auto position = order_handler_->get_position();
     int64_t curr_pos = position.current_position;
 
-    if (curr_pos == 0)
-    {
-        return;
-    }
+    if (curr_pos == 0) return;
     double bid = market_data_->bid[0].price;
     double ask = market_data_->ask[0].price;
     double theo_u_pnl = position.theo_u_pnl;

@@ -67,10 +67,7 @@ void trade_server_t::init_query()
 
 void trade_server_t::on_position_report(const query_position_t& position)
 {
-    if (position_snapshot_applied_)
-    {
-        return;
-    }
+    if (position_snapshot_applied_) return;
 
     if (position.has_succeed() && !position.succeed())
     {
@@ -91,10 +88,7 @@ void trade_server_t::on_position_report(const query_position_t& position)
     ledger_->apply_position_snapshot(position);
     awaiting_position_snapshot_ = false;
     // 重试定时器与挂单快照共用：挂单快照还在等时保留
-    if (!awaiting_open_orders_snapshot_)
-    {
-        actor_.cancel(kSnapshotRetryTimer);
-    }
+    if (!awaiting_open_orders_snapshot_) actor_.cancel(kSnapshotRetryTimer);
 
     if (query_capital_after_position_)
     {
@@ -118,10 +112,7 @@ void trade_server_t::on_capital_report(const query_customercapital_t& capital)
     }
 
     const bool failed = capital.has_succeed() && !capital.succeed();
-    if (!failed && guard_.on_capital(capital))
-    {
-        on_trading_halted();
-    }
+    if (!failed && guard_.on_capital(capital)) on_trading_halted();
 
     if (!capital_snapshot_applied_)
     {
@@ -163,10 +154,7 @@ void trade_server_t::run_capital_check()
 
 void trade_server_t::request_open_orders_snapshot()
 {
-    if (!awaiting_open_orders_snapshot_)
-    {
-        return;
-    }
+    if (!awaiting_open_orders_snapshot_) return;
 
     if (open_orders_attempts_ >= kOpenOrdersMaxAttempts)
     {
@@ -189,10 +177,7 @@ void trade_server_t::request_open_orders_snapshot()
 
 void trade_server_t::on_open_orders_report(const query_placeorder_t& orders)
 {
-    if (!awaiting_open_orders_snapshot_)
-    {
-        return;
-    }
+    if (!awaiting_open_orders_snapshot_) return;
 
     if (orders.has_succeed() && !orders.succeed())
     {
@@ -202,10 +187,7 @@ void trade_server_t::on_open_orders_report(const query_placeorder_t& orders)
     }
 
     awaiting_open_orders_snapshot_ = false;
-    if (!awaiting_position_snapshot_)
-    {
-        actor_.cancel(kSnapshotRetryTimer);
-    }
+    if (!awaiting_position_snapshot_) actor_.cancel(kSnapshotRetryTimer);
     for (const auto& info : orders.info())
     {
         ledger_->apply_external_order(info.contract(), info.exchange_id(), info.target_px(),

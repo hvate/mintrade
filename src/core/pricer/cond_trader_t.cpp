@@ -37,10 +37,7 @@ namespace
 
 void cond_trader_t::do_parse_mode(const std::string& mode)
 {
-    if (mode.empty())
-    {
-        return;
-    }
+    if (mode.empty()) return;
 
     switch (std::toupper(static_cast<unsigned char>(mode[0])))
     {
@@ -115,10 +112,7 @@ void cond_trader_t::do_parse_price_cond(const std::string& price_cond)
 {
     price_ = trade_price_ = 0.0;
     auto price_pos = price_cond.find_first_not_of(">=<");
-    if (price_pos == std::string::npos)
-    {
-        return;
-    }
+    if (price_pos == std::string::npos) return;
 
     price_ = trade_price_ = ploutus::utils::parse_double(price_cond.substr(price_pos), "cond_trader " + instr_ + " price_cond");
     switch (price_cond[0])
@@ -133,23 +127,14 @@ void cond_trader_t::do_parse_price_cond(const std::string& price_cond)
             return;
     }
 
-    if (price_cond.size() < 2)
-    {
-        return;
-    }
+    if (price_cond.size() < 2) return;
 
-    if (price_cond[1] == '=')
-    {
-        flags_ |= EQUAL_BIT;
-    }
+    if (price_cond[1] == '=') flags_ |= EQUAL_BIT;
 }
 
 bool cond_trader_t::do_check_price_cond(const double& price)
 {
-    if (flags_ & LESS_BIT)
-    {
-        return price < price_ - k_price_epsilon || ((flags_ & EQUAL_BIT) && price <= price_ + k_price_epsilon);
-    }
+    if (flags_ & LESS_BIT) return price < price_ - k_price_epsilon || ((flags_ & EQUAL_BIT) && price <= price_ + k_price_epsilon);
     return price > price_ + k_price_epsilon || ((flags_ & EQUAL_BIT) && price >= price_ - k_price_epsilon);
 }
 
@@ -201,28 +186,16 @@ cond_trader_t::cond_trader_t(std::shared_ptr<ploutus::i::sender_i> trader, const
     csv_t csv(trade_file);
     while (const auto row = csv.next_row())
     {
-        if (row.col_num() < 3 || row.as_string(0) != instr)
-        {
-            continue;
-        }
+        if (row.col_num() < 3 || row.as_string(0) != instr) continue;
 
         done_.store(false);
         do_parse_price_cond(row.as_string(1));
         volume_ = row.as_uint(2);
-        if (row.col_num() < 4)
-        {
-            return;
-        }
+        if (row.col_num() < 4) return;
 
-        if (row.col_num() >= 5)
-        {
-            do_parse_mode(row.as_string(4));
-        }
+        if (row.col_num() >= 5) do_parse_mode(row.as_string(4));
 
-        if (!do_parse_trade_price(row.as_string(3)))
-        {
-            do_deduce_upper_low();
-        }
+        if (!do_parse_trade_price(row.as_string(3))) do_deduce_upper_low();
     }
 }
 
@@ -233,19 +206,13 @@ cond_trader_t::cond_trader_t(std::shared_ptr<ploutus::i::sender_i> trader, const
     // 先解析买卖方向：trade_price 为 "S" 时要按方向推出涨停 / 跌停
     do_parse_mode(mode);
 
-    if (!trade_price.empty() && !do_parse_trade_price(trade_price))
-    {
-        do_deduce_upper_low();
-    }
+    if (!trade_price.empty() && !do_parse_trade_price(trade_price)) do_deduce_upper_low();
 }
 
 void cond_trader_t::do_trade()
 {
     bool expected = false;
-    if (!done_.compare_exchange_strong(expected, true))
-    {
-        return;
-    }
+    if (!done_.compare_exchange_strong(expected, true)) return;
 
     const bool buy = flags_ & BUY_BIT;
     const auto direction = direction_set_ ? direction_ : (buy ? place_order_t::OPEN : place_order_t::CLOSE_TODAY);
@@ -309,10 +276,7 @@ void cond_trader_t::do_on_order_result(const order_result_t& result)
         case order_result_t::CANCEL_REJECTED:
             return;
         default:
-            if (result.done())
-            {
-                next = filled == 0 ? CANCELED : (filled >= static_cast<int64_t>(volume_) ? FILLED : PARTIAL_DONE);
-            }
+            if (result.done()) next = filled == 0 ? CANCELED : (filled >= static_cast<int64_t>(volume_) ? FILLED : PARTIAL_DONE);
             break;
     }
 
@@ -419,23 +383,14 @@ void cond_trader_t::recv(const msg_t& msg)
         return;
     }
 
-    if (msg.type != msg_t::PUB_MKT || done_.load())
-    {
-        return;
-    }
+    if (msg.type != msg_t::PUB_MKT || done_.load()) return;
 
     const market_data_t& md = *static_cast<const market_data_t*>(msg.buf);
     const bool immediate = flags_ & IMMEDIATE_BIT;
-    if (!immediate && !do_check_price_cond(md.lastprice()))
-    {
-        return;
-    }
+    if (!immediate && !do_check_price_cond(md.lastprice())) return;
 
     // 激进价在触发时刻按当笔行情确定；取不到价格则不消耗触发，等下一笔
-    if ((flags_ & LIMIT_BIT) && !do_resolve_limit_price(md))
-    {
-        return;
-    }
+    if ((flags_ & LIMIT_BIT) && !do_resolve_limit_price(md)) return;
 
     do_trade();
 }

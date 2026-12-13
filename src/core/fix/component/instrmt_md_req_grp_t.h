@@ -33,10 +33,7 @@ namespace ploutus
 
                     instrument_t& instrument(std::size_t index)
                     {
-                        if (instruments_.size() <= index)
-                        {
-                            instruments_.resize(index + 1);
-                        }
+                        if (instruments_.size() <= index) instruments_.resize(index + 1);
                         return instruments_[index];
                     }
 

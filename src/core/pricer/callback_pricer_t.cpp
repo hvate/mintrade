@@ -54,10 +54,7 @@ void callback_pricer_t::recv(const msg_t& msg)
 {
     std::shared_lock<std::shared_timed_mutex> lock(mutex_);
     auto cb = callback_;
-    if (!cb)
-    {
-        return;
-    }
+    if (!cb) return;
 
     std::string data;
     switch (msg.type)
@@ -117,10 +114,7 @@ void callback_pricer_t::recv(const msg_t& msg)
 void callback_pricer_t::subscribe(const std::string& contract, int data_type)
 {
     auto market = market_.lock();
-    if (!market)
-    {
-        return;
-    }
+    if (!market) return;
     subscription_t subscription;
     subscription.set_name(contract);
     subscription.set_data_type(data_type);
@@ -132,10 +126,7 @@ void callback_pricer_t::subscribe(const std::string& contract, int data_type)
 void callback_pricer_t::unsubscribe()
 {
     auto market = market_.lock();
-    if (!market)
-    {
-        return;
-    }
+    if (!market) return;
     unsubscription_t unsubscription; 
     msg_t msg = { msg_t::UNS_MKT, &unsubscription };
     market->send(msg, shared_from_this());
@@ -159,10 +150,7 @@ static void _fill_order(
     order.set_operation_type(operation_type);
     order.set_timestamp(calendar_time_t::local_time().nano_since_epoch());
 
-    if (logical_id >= 0) 
-    {
-        order.set_logical_id(logical_id);
-    }
+    if (logical_id >= 0) order.set_logical_id(logical_id);
 }
 
 void callback_pricer_t::place_order(

@@ -65,10 +65,7 @@ std::shared_ptr<losswin_handler_t> losswin_handler_t::get_losswin(const std::str
     const auto map_key = std::make_pair(static_cast<const order_handler_t*>(order_handler.get()), key);
     if (auto it = _key2losswin.find(map_key); it != _key2losswin.end())
     {
-        if (auto losswin = it->second.lock())
-        {
-            return losswin;
-        }
+        if (auto losswin = it->second.lock()) return losswin;
     }
 
     auto losswin = std::make_shared<losswin_handler_t>(order_handler);
@@ -103,16 +100,10 @@ void losswin_handler_t::place_adjust_orders(uint64_t timestamp, int64_t volume, 
     {
         double adjust_tick = adjust[i];
 
-        if (std::isnan(adjust_tick))
-        {
-            continue;
-        }
+        if (std::isnan(adjust_tick)) continue;
 
         double entry_px = target_px;
-        if (adjust_tick >= 0)
-        {
-            entry_px = (volume > 0 ? target_px - adjust_tick * ticksize : target_px + adjust_tick * ticksize);
-        }
+        if (adjust_tick >= 0) entry_px = (volume > 0 ? target_px - adjust_tick * ticksize : target_px + adjust_tick * ticksize);
 
         double loss_px   = (volume > 0 ? target_px - ticksize * stop_loss : target_px + ticksize * stop_loss);
         double profit_px = (volume > 0 ? target_px + ticksize * take_profit : target_px - ticksize * take_profit);
@@ -249,10 +240,7 @@ void losswin_handler_t::stop_order(uint64_t local_id)
 {
     {
         std::unique_lock<std::recursive_mutex> lock(mutex_);
-        if (records_.by_lid().find(local_id) == records_.by_lid().end())
-        {
-            return;
-        }
+        if (records_.by_lid().find(local_id) == records_.by_lid().end()) return;
 
         stop_order_nolock(local_id);
     }
@@ -281,26 +269,17 @@ void losswin_handler_t::stop_order_nolock(uint64_t local_id)
     }
 
     auto& record = *record_it;
-    if (record.is_stopped)
-    {
-        return;
-    }
+    if (record.is_stopped) return;
 
     to_profits_.erase(local_id);
     records_.by_lid().modify(record_it, [](record_t& r) { r.is_stopped = true; });
 
-    if (!record.result.done())
-    {
-        queue_cancel(record.rid);
-    }
+    if (!record.result.done()) queue_cancel(record.rid);
 
     for (auto& id : record.related_ids)
     {
         auto profit = profits_.find(id);
-        if (profit != profits_.end() && !profit->second.result.done())
-        {
-            queue_cancel(id);
-        }
+        if (profit != profits_.end() && !profit->second.result.done()) queue_cancel(id);
     }
 }
 
@@ -324,10 +303,7 @@ void losswin_handler_t::log_summary(std::vector<uint64_t>& base_id)
     for (auto& id : base_id)
     {
         //order is already removed
-        if (removed_orders_.find(id) != removed_orders_.end())
-        {
-            continue;
-        }
+        if (removed_orders_.find(id) != removed_orders_.end()) continue;
         order_stat_t new_stat;
         log_order(id, new_stat);
 
@@ -358,10 +334,7 @@ void losswin_handler_t::log_summary(std::vector<uint64_t>& base_id)
     double target_px = (target_vol != 0 ? target_turnover / target_vol : NAN);
     double profit_px = (profit_vol != 0 ? profit_turnover / profit_vol : NAN);
 
-    if (vol != 0)
-    {
-        pnl += vol * (bid+ask)/2;
-    }
+    if (vol != 0) pnl += vol * (bid+ask)/2;
     pnl = pnl * multiplier_;
     PLOUTUS_LOGI("{}[summary_end] {} {}/{} target {}@{} profit {}@{} flat {}@{} pnl {}", tag_, contract_, bid, ask, target_vol, target_px, profit_vol, profit_px, flat_vol, flat_px,  pnl);
 }
@@ -405,10 +378,7 @@ void losswin_handler_t::log_order(uint64_t local_id, order_stat_t& stat)
         }
     }
 
-    if (stat.flat_qty != 0)
-    {
-        stat.flat_px = flat_turnover / stat.flat_qty;
-    }
+    if (stat.flat_qty != 0) stat.flat_px = flat_turnover / stat.flat_qty;
 }
 
 void losswin_handler_t::handle_market()
@@ -444,15 +414,9 @@ void losswin_handler_t::handle_market()
     std::set<uint64_t> to_stops{};
     for (auto& record : records_.by_rid())
     {
-        if (record.is_stopped)
-        {
-            continue;
-        }
+        if (record.is_stopped) continue;
 
-        if ((record.volume > 0 && price <= record.loss_px) || (record.volume < 0 && price >= record.loss_px))
-        {
-            to_stops.insert(record.lid);
-        }
+        if ((record.volume > 0 && price <= record.loss_px) || (record.volume < 0 && price >= record.loss_px)) to_stops.insert(record.lid);
     }
 
     for (auto& lid: to_stops)
@@ -475,10 +439,7 @@ void losswin_handler_t::handle_market()
 
         record_t record = *it;
         const int64_t volume = record.volume;
-        if (record.is_market)
-        {
-            record.target_px = (volume > 0 ? ask : bid);
-        }
+        if (record.is_market) record.target_px = (volume > 0 ? ask : bid);
         const auto kind = record.is_market ? action_t::MARKET : action_t::GFD;
         const double target_px = record.target_px;
         queue_order(std::move(record), kind, timestamp, volume, target_px);
@@ -552,10 +513,7 @@ void losswin_handler_t::flush_orders()
 {
     {
         std::unique_lock<std::recursive_mutex> lock(mutex_);
-        if (flushing_)
-        {
-            return;   // 别的线程（或本线程外层的 flush，发单时同步回调进来）正在发，由它按序发完
-        }
+        if (flushing_) return;  // 别的线程（或本线程外层的 flush，发单时同步回调进来）正在发，由它按序发完
 
         flushing_ = true;
     }
@@ -671,10 +629,7 @@ void losswin_handler_t::handle_new_order(const order_result_t& result)
     else
     {
         auto it = records_.by_lid().find(record.lid);
-        if (it != records_.by_lid().end())
-        {
-            records_.by_lid().erase(it);
-        }
+        if (it != records_.by_lid().end()) records_.by_lid().erase(it);
 
         records_.insert(record);
     }
@@ -738,10 +693,7 @@ bool losswin_handler_t::is_order_done(uint64_t local_id)
     }
 
     auto& record = *it;
-    if (!record.result.done())
-    {
-        return false;
-    }
+    if (!record.result.done()) return false;
 
     for (auto& id : record.related_ids)
     {
@@ -749,17 +701,11 @@ bool losswin_handler_t::is_order_done(uint64_t local_id)
         auto flat_it = flats_.find(id);
         if (profit_it != profits_.end())
         {
-            if (!profit_it->second.result.done())
-            {
-                return false;
-            }
+            if (!profit_it->second.result.done()) return false;
         }
         else if (flat_it != flats_.end())
         {
-            if (!flat_it->second.result.done())
-            {
-                return false;
-            }
+            if (!flat_it->second.result.done()) return false;
         }
     }
     return true;
@@ -893,10 +839,7 @@ void losswin_handler_t::check_and_flat_order(uint64_t local_id)
 
 static bool is_risk_control_reject(const order_result_t& result)
 {
-    if (result.status() != order_result_t::REJECT || !result.done())
-    {
-        return false;
-    }
+    if (result.status() != order_result_t::REJECT || !result.done()) return false;
 
     switch (result.reason())
     {
@@ -960,10 +903,7 @@ bool losswin_handler_t::handle_result(const order_result_t& result, order_result
     bool base_order = false;
     if (records_.by_rid().find(local_id) != records_.by_rid().end())
     {
-        if (handle_base_order(result, local_result))
-        {
-            return true;
-        }
+        if (handle_base_order(result, local_result)) return true;
 
         local_id = local_result.local_id();
         base_order = true;

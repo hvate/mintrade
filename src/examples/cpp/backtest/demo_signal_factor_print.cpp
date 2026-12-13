@@ -50,10 +50,7 @@ namespace
                           << " time=" << cur->time() << "\n";
             }
             ++pub_count;
-            if (!cur->has_more())
-            {
-                break;
-            }
+            if (!cur->has_more()) break;
 
             cur = &cur->more();
         }
@@ -84,10 +81,7 @@ namespace
                     }
 
                     ports.insert(signal_parser_t::get_port(name));
-                    if (signal_parser_t::has_dep(name))
-                    {
-                        ports.insert(signal_parser_t::get_dep(name));
-                    }
+                    if (signal_parser_t::has_dep(name)) ports.insert(signal_parser_t::get_dep(name));
 
                     subscription_signal_t sub_sig;
                     sub_sig.mutable_subscription()->set_name(name);

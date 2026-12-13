@@ -46,10 +46,7 @@ void trade_server_t::arm_reconciliation(const std::chrono::steady_clock::time_po
 
 void trade_server_t::run_reconciliation()
 {
-    if (pending_requests_.empty() && suspect_orders_.empty())
-    {
-        return;
-    }
+    if (pending_requests_.empty() && suspect_orders_.empty()) return;
 
     // 每 3 秒查一笔
     next_reconciliation_ = std::chrono::steady_clock::now() + std::chrono::seconds(3);
@@ -64,29 +61,17 @@ void trade_server_t::reconcile_next_order()
     {
         std::optional<uint64_t> best;
         const auto pending = inclusive ? pending_requests_.lower_bound(last) : pending_requests_.upper_bound(last);
-        if (pending != pending_requests_.end())
-        {
-            best = pending->first;
-        }
+        if (pending != pending_requests_.end()) best = pending->first;
 
         const auto suspect = inclusive ? suspect_orders_.lower_bound(last) : suspect_orders_.upper_bound(last);
-        if (suspect != suspect_orders_.end() && (!best || suspect->first < *best))
-        {
-            best = suspect->first;
-        }
+        if (suspect != suspect_orders_.end() && (!best || suspect->first < *best)) best = suspect->first;
         return best;
     };
 
     auto next = first_after(last_reconciled_id_, false);
-    if (!next)
-    {
-        next = first_after(0, true);
-    }
+    if (!next) next = first_after(0, true);
 
-    if (!next)
-    {
-        return;
-    }
+    if (!next) return;
     last_reconciled_id_ = *next;
 
     auto* recovery = dynamic_cast<i::order_recovery_i*>(td_adapter_.get());
@@ -105,10 +90,7 @@ void trade_server_t::reconcile_next_order()
         }
     }
 
-    if (!recovery)
-    {
-        return;
-    }
+    if (!recovery) return;
 
     uint64_t td_id = 0;
     const auto context = orders_.find(*next);
@@ -199,10 +181,7 @@ bool trade_server_t::force_complete_now(const uint64_t ts_id, const int64_t fill
     report.set_filled_volume(filled);
     report.set_cancel_volume(original - filled);
     report.set_remain_volume(0);
-    if (!std::isnan(avg_filled_px))
-    {
-        report.set_avg_filled_px(avg_filled_px);
-    }
+    if (!std::isnan(avg_filled_px)) report.set_avg_filled_px(avg_filled_px);
 
     PLOUTUS_LOGW("{} order force-completed by operator ts_id={} contract={} status={} filled={}->{} cancel={}->{} "
         "original={} avg_filled_px={}",

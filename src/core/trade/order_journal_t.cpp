@@ -29,10 +29,7 @@ namespace
         while (in >> token)
         {
             const auto eq = token.find('=');
-            if (eq != std::string::npos)
-            {
-                fields[token.substr(0, eq)] = token.substr(eq + 1);
-            }
+            if (eq != std::string::npos) fields[token.substr(0, eq)] = token.substr(eq + 1);
         }
         return fields;
     }
@@ -70,10 +67,7 @@ namespace
 
 order_journal_t::~order_journal_t()
 {
-    if (file_)
-    {
-        std::fclose(file_);
-    }
+    if (file_) std::fclose(file_);
 }
 
 bool order_journal_t::open(const std::string& path)
@@ -91,20 +85,11 @@ bool order_journal_t::open(const std::string& path)
         std::string line;
         while (std::getline(in, line))
         {
-            if (!line.empty() && line.back() == '\r')
-            {
-                line.pop_back();
-            }
+            if (!line.empty() && line.back() == '\r') line.pop_back();
 
-            if (line.empty())
-            {
-                continue;
-            }
+            if (line.empty()) continue;
             ++lines;
-            if (!apply_line(line, orders_))
-            {
-                ++bad;
-            }
+            if (!apply_line(line, orders_)) ++bad;
         }
     }
 
@@ -139,10 +124,7 @@ bool order_journal_t::apply_line(const std::string& line, std::map<uint64_t, jou
     in >> event;
     const auto fields = parse_fields(in);
     const uint64_t ts_id = field_u64(fields, "ts_id");
-    if (ts_id == 0)
-    {
-        return false;
-    }
+    if (ts_id == 0) return false;
 
     if (event == "place")
     {
@@ -165,10 +147,7 @@ bool order_journal_t::apply_line(const std::string& line, std::map<uint64_t, jou
         order.ts_id = ts_id;
         order.td_id = field_u64(fields, "td_id");
         const auto session = field(fields, "session");
-        if (!session.empty())
-        {
-            order.session = session;
-        }
+        if (!session.empty()) order.session = session;
         return true;
     }
 
@@ -182,16 +161,10 @@ bool order_journal_t::apply_line(const std::string& line, std::map<uint64_t, jou
         order.remain = field_i64(fields, "remain");
         order.done = field_i64(fields, "done") != 0;
         const double avg = field_double(fields, "avg_px");
-        if (std::isfinite(avg))
-        {
-            order.avg_px = avg;
-        }
+        if (std::isfinite(avg)) order.avg_px = avg;
 
         const auto exch_id = field(fields, "exch_id");
-        if (!exch_id.empty())
-        {
-            order.exch_id = exch_id;
-        }
+        if (!exch_id.empty()) order.exch_id = exch_id;
         return true;
     }
 
@@ -231,15 +204,9 @@ void order_journal_t::record_report(const uint64_t ts_id, const order_result_t& 
         + " cancel=" + std::to_string(result.cancel_volume())
         + " remain=" + std::to_string(result.remain_volume())
         + " done=" + (result.done() ? "1" : "0");
-    if (result.has_avg_filled_px() && std::isfinite(result.avg_filled_px()))
-    {
-        line += " avg_px=" + format_double(result.avg_filled_px());
-    }
+    if (result.has_avg_filled_px() && std::isfinite(result.avg_filled_px())) line += " avg_px=" + format_double(result.avg_filled_px());
 
-    if (!result.exchange_id().empty())
-    {
-        line += " exch_id=" + clean(result.exchange_id());
-    }
+    if (!result.exchange_id().empty()) line += " exch_id=" + clean(result.exchange_id());
     // 只有终态落盘；中间回报是累计量，丢了也会被后续回报覆盖
     write_line(line, result.done());
 }
@@ -251,10 +218,7 @@ void order_journal_t::record_cancel(const uint64_t ts_id)
 
 void order_journal_t::write_line(const std::string& line, const bool durable)
 {
-    if (!file_)
-    {
-        return;
-    }
+    if (!file_) return;
 
     if (std::fputs((line + "\n").c_str(), file_) < 0 || std::fflush(file_) != 0)
     {
@@ -273,19 +237,13 @@ std::string order_journal_t::clean(const std::string& value)
 {
     // 值内不能有空白（CTP 的 OrderSysID 左侧补空格），去掉首尾空白，中间的换成下划线
     const auto first = value.find_first_not_of(" \t");
-    if (first == std::string::npos)
-    {
-        return std::string();
-    }
+    if (first == std::string::npos) return std::string();
 
     const auto last = value.find_last_not_of(" \t");
     std::string out = value.substr(first, last - first + 1);
     for (auto& c : out)
     {
-        if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '=')
-        {
-            c = '_';
-        }
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '=') c = '_';
     }
     return out;
 }

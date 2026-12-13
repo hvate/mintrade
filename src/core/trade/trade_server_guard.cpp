@@ -67,10 +67,7 @@ void trade_server_t::on_trading_halted()
     for (const auto id : ids)
     {
         const auto context = orders_.find(id);
-        if (context == orders_.end() || context->second.cancel_in_flight)
-        {
-            continue;
-        }
+        if (context == orders_.end() || context->second.cancel_in_flight) continue;
 
         cancel_order_t cancel;
         cancel.set_local_id(id);
@@ -93,8 +90,5 @@ void trade_server_t::on_trading_halted()
 void trade_server_t::note_cancel_sent(const uint64_t ts_id, const std::string& contract)
 {
     guard_.count_cancel(contract);
-    if (journal_)
-    {
-        journal_->record_cancel(ts_id);
-    }
+    if (journal_) journal_->record_cancel(ts_id);
 }

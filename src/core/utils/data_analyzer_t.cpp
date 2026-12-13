@@ -81,15 +81,9 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
         std::string contract = md.contract();
         uint64_t timestamp = md.timestamps().exchange();
         
-        if (!clock_range_.is_within(timestamp))
-        {
-            continue;
-        }
+        if (!clock_range_.is_within(timestamp)) continue;
 
-        if (check_contract(contract, md))
-        {
-            continue;
-        }
+        if (check_contract(contract, md)) continue;
 
         datum_t<>::data_t data = { timestamp, md.lastprice() };
         raw10_[contract]->add(data);
@@ -119,10 +113,7 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
             delta120_[contract]->add(delta120);
         }
 
-        if (prev_mkt_data_.find(contract)!=prev_mkt_data_.end())
-        {
-            update_stat(contract, prev_mkt_data_[contract], md);
-        }
+        if (prev_mkt_data_.find(contract)!=prev_mkt_data_.end()) update_stat(contract, prev_mkt_data_[contract], md);
         prev_mkt_data_[md.contract()] = md;
     }
 
@@ -156,15 +147,9 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
 
 bool data_analyzer_t::check_contract(const std::string& contract, const market_data_t& md)
 {
-    if (bad_contract_.find(contract) != bad_contract_.end())
-    {
-        return true;
-    }
+    if (bad_contract_.find(contract) != bad_contract_.end()) return true;
 
-    if (good_contract_.find(contract) != good_contract_.end())
-    {
-        return false;
-    }
+    if (good_contract_.find(contract) != good_contract_.end()) return false;
 
     
     if (symbol_parser_t::get_symbol(contract) == "")
@@ -208,15 +193,9 @@ void data_analyzer_t::update_stat(const std::string& contract, const market_data
         stat_[contract].count_valid_md += 1;
     }
     
-    if (bv1 <= 0 || av1 <= 0 || bv2 <= 0 || av2 <= 0)
-    {
-        return;
-    }
+    if (bv1 <= 0 || av1 <= 0 || bv2 <= 0 || av2 <= 0) return;
 
-    if (prev.timestamps().exchange() < curr.timestamps().exchange()-500000000)
-    {
-        return;
-    }
+    if (prev.timestamps().exchange() < curr.timestamps().exchange()-500000000) return;
 
     double ticksize = good_contract_[contract].ticksize;
     double b_slippage = std::max(ap2-ap1, 0.0)/ticksize;
@@ -313,10 +292,7 @@ double data_analyzer_t::get_slippage(const std::string& symbol)
         contract = symbol;
     }
 
-    if (stat_.find(contract) == stat_.end())
-    {
-        return NAN;
-    }
+    if (stat_.find(contract) == stat_.end()) return NAN;
     return stat_[contract].count_slippage ? 
         stat_[contract].total_m_slippage/stat_[contract].count_slippage : NAN;
 }
@@ -333,10 +309,7 @@ double data_analyzer_t::get_buy_slippage(const std::string& symbol)
         contract = symbol;
     }
 
-    if (stat_.find(contract) == stat_.end())
-    {
-        return NAN;
-    }
+    if (stat_.find(contract) == stat_.end()) return NAN;
     return stat_[contract].count_slippage ? 
         stat_[contract].total_b_slippage/stat_[contract].count_slippage : NAN;
 }
@@ -353,9 +326,6 @@ double data_analyzer_t::get_sell_slippage(const std::string& symbol)
         contract = symbol;
     }
 
-    if (stat_.find(contract) == stat_.end())
-    {
-        return NAN;
-    }
+    if (stat_.find(contract) == stat_.end()) return NAN;
     return stat_[contract].count_slippage ? stat_[contract].total_s_slippage/stat_[contract].count_slippage : NAN;
 }

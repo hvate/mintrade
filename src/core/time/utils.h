@@ -51,10 +51,7 @@ namespace ploutus
          */
         static inline uint64_t str2nano(const std::string& str)
         {
-            if (str.empty())
-            {
-                return 0;
-            }
+            if (str.empty()) return 0;
 
             const auto first_colon = str.find(":");
             const auto hours = std::stoull(str.substr(0, first_colon));

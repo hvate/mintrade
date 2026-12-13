@@ -58,10 +58,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    if (boost::filesystem::exists(boost::filesystem::path(out_path)))
-    {
-        boost::filesystem::remove(boost::filesystem::path(out_path));
-    }
+    if (boost::filesystem::exists(boost::filesystem::path(out_path))) boost::filesystem::remove(boost::filesystem::path(out_path));
 
     auto td = std::make_shared<query_mock_td_t>();
     auto database = std::make_shared<db_t>(boost::filesystem::path(out_dir));
@@ -72,10 +69,7 @@ int main(int argc, char** argv)
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
     std::uintmax_t bytes = 0;
-    if (boost::filesystem::exists(boost::filesystem::path(out_path)))
-    {
-        bytes = boost::filesystem::file_size(boost::filesystem::path(out_path));
-    }
+    if (boost::filesystem::exists(boost::filesystem::path(out_path))) bytes = boost::filesystem::file_size(boost::filesystem::path(out_path));
 
     std::cout << "---\n";
     std::cout << "output bytes : " << bytes << " -> " << out_path << "\n";

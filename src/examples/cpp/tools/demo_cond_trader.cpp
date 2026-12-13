@@ -137,10 +137,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    if (td->orders_sent() <= orders_before)
-    {
-        std::cout << "note: order stopped by Ts risk rules, see reject reason above\n";
-    }
+    if (td->orders_sent() <= orders_before) std::cout << "note: order stopped by Ts risk rules, see reject reason above\n";
 
     (void)trader;
     engine.shutdown();

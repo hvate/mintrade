@@ -81,10 +81,7 @@ namespace
                 {
                     ++sends_;
                     auto done = std::async(std::launch::async, probe_);
-                    if (done.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
-                    {
-                        ++held_;
-                    }
+                    if (done.wait_for(std::chrono::seconds(2)) != std::future_status::ready) ++held_;
 
                     // std::async 的 future 析构会等线程结束；锁还被本线程持着时不能在这里等
                     pending_.push_back(std::move(done));
@@ -104,10 +101,7 @@ namespace
         public:
             virtual void recv(const ploutus::protobuf::msg_t& msg) override
             {
-                if (msg.type == msg_t::ORD_STS)
-                {
-                    results_.push(*static_cast<const order_result_t*>(msg.buf));
-                }
+                if (msg.type == msg_t::ORD_STS) results_.push(*static_cast<const order_result_t*>(msg.buf));
             }
 
             bool dequeue(order_result_t& result)
@@ -670,10 +664,7 @@ namespace
 
             bool take_canceled(uint64_t& id)
             {
-                if (canceled_.empty())
-                {
-                    return false;
-                }
+                if (canceled_.empty()) return false;
                 id = canceled_.front();
                 canceled_.pop();
                 return true;

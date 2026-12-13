@@ -68,10 +68,7 @@ namespace ploutus
         template <std::size_t N, typename Src>
         bool copy_field(char (&dst)[N], const Src& src, const char* field)
         {
-            if (copy_cstr(dst, src))
-            {
-                return true;
-            }
+            if (copy_cstr(dst, src)) return true;
             PLOUTUS_LOGE("[cstr_copy] field truncated field={} capacity={} kept={}", field, N - 1, dst);
             return false;
         }

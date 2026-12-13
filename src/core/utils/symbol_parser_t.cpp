@@ -30,10 +30,7 @@ std::string symbol_parser_t::get_symbol(const std::string& contract)
     auto symbols = root.getMemberNames();
     for (auto symbol : symbols)
     {
-        if (get_contract(symbol)==contract)
-        {
-            return symbol;
-        }
+        if (get_contract(symbol)==contract) return symbol;
     }
     return "";
 }
@@ -47,30 +44,21 @@ bool symbol_parser_t::has_contract(const std::string& symbol)
 // 调用方查不到返回 NAN，与 get_max_price/get_min_price 的约定一致。
 static std::string resolve_symbol(const std::string& symbol_or_contract)
 {
-    if (symbol_parser_t::has_contract(symbol_or_contract))
-    {
-        return symbol_or_contract;
-    }
+    if (symbol_parser_t::has_contract(symbol_or_contract)) return symbol_or_contract;
     return symbol_parser_t::get_symbol(symbol_or_contract);
 }
 
 double symbol_parser_t::get_multiplier(const std::string& symbol)
 {
     const std::string resolved = resolve_symbol(symbol);
-    if (resolved.empty() || !has_contract(resolved))
-    {
-        return NAN;
-    }
+    if (resolved.empty() || !has_contract(resolved)) return NAN;
     return _get_symbol_json(resolved)["multiplier"].asDouble();
 }
 
 double symbol_parser_t::get_ticksize(const std::string& symbol)
 {
     const std::string resolved = resolve_symbol(symbol);
-    if (resolved.empty() || !has_contract(resolved))
-    {
-        return NAN;
-    }
+    if (resolved.empty() || !has_contract(resolved)) return NAN;
     return _get_symbol_json(resolved)["ticksize"].asDouble();
 }
 

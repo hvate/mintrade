@@ -50,10 +50,7 @@ static inline std::shared_ptr<new_order_single_t> _new_order(const std::string& 
 
 static inline void _put_order(std::weak_ptr<sender_i> trader_wptr, std::shared_ptr<new_order_single_t> order, std::shared_ptr<receptor_i> receptor)
 {
-    if (auto trade = trader_wptr.lock())
-    {
-        trade->send(order, receptor);
-    }
+    if (auto trade = trader_wptr.lock()) trade->send(order, receptor);
 }
 
 void broker_t::open(const double& price, const uint64_t& volume, const int& to_position, const calendar_time_t& time)
@@ -76,10 +73,7 @@ void broker_t::close(const double& price, const uint64_t& volume, const int& fro
 
 static inline void _notify_client(std::weak_ptr<broker_t::client_i> client_wptr, bool succeed, const int& position, const double& price, const calendar_time_t& time)
 {
-    if (auto client = client_wptr.lock())
-    {
-        client->notify_result(succeed, position, price, time);
-    }
+    if (auto client = client_wptr.lock()) client->notify_result(succeed, position, price, time);
 }
 
 static inline int _to_position(const position_effect_t& pe, const side_t& s)

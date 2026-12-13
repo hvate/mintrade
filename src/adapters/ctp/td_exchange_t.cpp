@@ -58,10 +58,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         void reconcile_order(uint64_t td_id, const std::string& session, const std::string& contract,
                              const std::shared_ptr<receptor_i>& receptor)
         {
-            if (session.empty())
-            {
-                return;
-            }
+            if (session.empty()) return;
 
             const int id = next_request_id();
             const auto now = std::chrono::steady_clock::now();
@@ -80,15 +77,9 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
                     if (owner == receptor)
                     {
-                        if (!previous.awaiting_trades && now - previous.sent < std::chrono::seconds(20))
-                        {
-                            return;
-                        }
+                        if (!previous.awaiting_trades && now - previous.sent < std::chrono::seconds(20)) return;
 
-                        if (previous.awaiting_trades)
-                        {
-                            query.order = previous.order;
-                        }
+                        if (previous.awaiting_trades) query.order = previous.order;
                         recovery_queries_.erase(it);
                         break;
                     }
@@ -179,10 +170,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             {
                 {
                     std::lock_guard<std::mutex> lock(mutex_);
-                    if (recovery_queries_.erase(nRequestID))
-                    {
-                        return;
-                    }
+                    if (recovery_queries_.erase(nRequestID)) return;
                 }
                 fail_query_rsp(nRequestID, pRspInfo ? pRspInfo->ErrorID : -1);
             }
@@ -360,10 +348,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         virtual void OnRspQryOrder(CThostFtdcOrderField* pOrder, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
         {
             PLOUTUS_LOGD("[ctp][query] OnRspQryOrder request_id={} is_last={}", nRequestID, bIsLast);
-            if (on_recovery_order(nRequestID, pOrder, pRspInfo, bIsLast))
-            {
-                return;
-            }
+            if (on_recovery_order(nRequestID, pOrder, pRspInfo, bIsLast)) return;
 
             auto placeorder_data = pending_result<query_placeorder_t>(nRequestID);
             if (!placeorder_data)
@@ -447,10 +432,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 const auto it = own_cancel_targets_.find(tracked.local_id());
-                if (it != own_cancel_targets_.end())
-                {
-                    known_exchange = it->second.exchange;
-                }
+                if (it != own_cancel_targets_.end()) known_exchange = it->second.exchange;
             }
             return ctp::trade_matches_order(trade.OrderSysID, trade.ExchangeID, tracked.exchange_id(), known_exchange);
         }
@@ -459,10 +441,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         {
             std::unique_lock<std::mutex> lock(mutex_);
             auto it = recovery_queries_.find(id);
-            if (it == recovery_queries_.end())
-            {
-                return false;
-            }
+            if (it == recovery_queries_.end()) return false;
 
             if (error && error->ErrorID)
             {
@@ -478,10 +457,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 strcpy_s(query.order->OrderRef, query.order_ref.c_str());
             }
 
-            if (!last)
-            {
-                return true;
-            }
+            if (!last) return true;
 
             if (query.order && query.order->VolumeTraded > 0 && query.order->OrderSysID[0] && query.order->ExchangeID[0])
             {
@@ -493,10 +469,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             recovery_queries_.erase(it);
             lock.unlock();
             auto receptor = completed.receptor.lock();
-            if (receptor && completed.order && completed.order->VolumeTraded == 0)
-            {
-                replay_order_report(*completed.order, receptor);
-            }
+            if (receptor && completed.order && completed.order->VolumeTraded == 0) replay_order_report(*completed.order, receptor);
             return true;
         }
 
@@ -504,10 +477,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         {
             std::unique_lock<std::mutex> lock(mutex_);
             auto it = recovery_queries_.find(id);
-            if (it == recovery_queries_.end() || !it->second.order)
-            {
-                return;
-            }
+            if (it == recovery_queries_.end() || !it->second.order) return;
 
             if (error && error->ErrorID)
             {
@@ -524,10 +494,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 query.trades.emplace(trade.TradeID, trade);
             }
 
-            if (!last)
-            {
-                return;
-            }
+            if (!last) return;
 
             auto completed = std::move(query);
             recovery_queries_.erase(it);
@@ -706,10 +673,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         bool register_cancel_identifiers(order_result_t& result, const char* exchange, const char* system_id)
         {
-            if (!exchange[0] || !system_id[0] || !result.exchange_id().empty() || result.done() || result.cancel_volume() != 0)
-            {
-                return false;
-            }
+            if (!exchange[0] || !system_id[0] || !result.exchange_id().empty() || result.done() || result.cancel_volume() != 0) return false;
 
             std::lock_guard<std::mutex> lock(mutex_);
             own_cancel_targets_[result.local_id()] = cancel_target_t{ exchange, system_id };
@@ -865,10 +829,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
         void track_external_order(const CThostFtdcOrderField& order, bool done)
         {
-            if (!order.OrderSysID[0] || !order.ExchangeID[0])
-            {
-                return;
-            }
+            if (!order.OrderSysID[0] || !order.ExchangeID[0]) return;
 
             std::lock_guard<std::mutex> lock(mutex_);
             if (done)

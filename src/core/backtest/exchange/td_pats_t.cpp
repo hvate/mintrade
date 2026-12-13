@@ -48,30 +48,15 @@ static void update_signal_md(ploutus::types::market_data_t& dst, const market_da
         dst.ask[0].volume = src.ask(0).volume();
     }
 
-    if (src.has_max_price())
-    {
-        dst.max_price = src.max_price();
-    }
+    if (src.has_max_price()) dst.max_price = src.max_price();
 
-    if (src.has_min_price())
-    {
-        dst.min_price = src.min_price();
-    }
+    if (src.has_min_price()) dst.min_price = src.min_price();
 
-    if (src.has_lowest_price())
-    {
-        dst.lowest_price = src.lowest_price();
-    }
+    if (src.has_lowest_price()) dst.lowest_price = src.lowest_price();
 
-    if (src.has_highest_price())
-    {
-        dst.highest_price = src.highest_price();
-    }
+    if (src.has_highest_price()) dst.highest_price = src.highest_price();
 
-    if (src.has_open_price())
-    {
-        dst.open_price = src.open_price();
-    }
+    if (src.has_open_price()) dst.open_price = src.open_price();
 }
 
 td_pats_t::td_pats_t(std::shared_ptr<ploutus::i::sender_i> md_server)
@@ -158,10 +143,7 @@ void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
         {
             auto& pb_md = *static_cast<const market_data_t*>(msg.buf);
             auto md_it = market_data_.find(pb_md.contract());
-            if (md_it != market_data_.end())
-            {
-                update_signal_md(*md_it->second, pb_md);
-            }
+            if (md_it != market_data_.end()) update_signal_md(*md_it->second, pb_md);
         }
 
         for (auto it : market_data_)

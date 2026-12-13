@@ -49,10 +49,7 @@ namespace
                 if (msg.type == msg_t::ORD_STS)
                 {
                     results_.push_back(*static_cast<const order_result_t*>(msg.buf));
-                    if (on_result)
-                    {
-                        on_result(results_.back());
-                    }
+                    if (on_result) on_result(results_.back());
                 }
             }
 
@@ -143,10 +140,7 @@ namespace
                     query_forwarded_ = true;
                     last_query_receptor_ = receptor;
                     query_kinds_.push_back(static_cast<query_order_t*>(req.buf)->kind());
-                    if (query_kinds_.back() == query_order_t::CUSTOMERCAPITAL)
-                    {
-                        ++capital_queries_;
-                    }
+                    if (query_kinds_.back() == query_order_t::CUSTOMERCAPITAL) ++capital_queries_;
                     return;
                 }
             }
@@ -2176,10 +2170,7 @@ namespace
 
             void send(msg_t& request, shared_ptr<receptor_i> receptor) override
             {
-                if (request.type != msg_t::PLC_ORD)
-                {
-                    return;
-                }
+                if (request.type != msg_t::PLC_ORD) return;
 
                 const auto& place = *static_cast<const place_order_t*>(request.buf);
                 recipient = receptor;
@@ -2743,10 +2734,7 @@ namespace
             ifstream in(path);
             stringstream content;
             content << in.rdbuf();
-            if (content.str().find(needle) != string::npos)
-            {
-                return true;
-            }
+            if (content.str().find(needle) != string::npos) return true;
             this_thread::sleep_for(chrono::milliseconds(5));
         }
         return false;

@@ -37,16 +37,10 @@ namespace ploutus
                     /** 记一笔行情；stale 表示这笔已被判为过期、没交给交易模式。 */
                     void record(const std::string& tag, uint64_t exchange_ns, uint64_t local_ns, bool stale)
                     {
-                        if (exchange_ns == 0 || local_ns == 0)
-                        {
-                            return;
-                        }
+                        if (exchange_ns == 0 || local_ns == 0) return;
 
                         const uint64_t minute = local_ns / k_nanos_per_minute;
-                        if (minute != minute_ && !delays_ms_.empty())
-                        {
-                            flush_minute(tag);
-                        }
+                        if (minute != minute_ && !delays_ms_.empty()) flush_minute(tag);
                         minute_ = minute;
 
                         const uint64_t delay = delay_of(exchange_ns, local_ns);

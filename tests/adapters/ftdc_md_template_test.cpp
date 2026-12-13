@@ -251,10 +251,7 @@ namespace
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
         while (!done())
         {
-            if (std::chrono::steady_clock::now() > deadline)
-            {
-                return false;
-            }
+            if (std::chrono::steady_clock::now() > deadline) return false;
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         return true;
@@ -426,10 +423,7 @@ namespace
         void recv(const msg_t& msg) override
         {
             sink_t::recv(msg);
-            if (msg.type != msg_t::ACK_MKT)
-            {
-                return;
-            }
+            if (msg.type != msg_t::ACK_MKT) return;
 
             const auto& result = *static_cast<const subscription_result_t*>(msg.buf);
             if (!result.is_accept() && retries_left > 0)

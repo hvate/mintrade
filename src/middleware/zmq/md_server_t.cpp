@@ -87,10 +87,7 @@ class md_server_t::server_imp_t
                 {
                     assert(msg == msg_t::SUBSCRIBE_REQ);
                     auto instr = std::string(static_cast<const char*>(buf), len);
-                    if (fanout_instrs_.find(instr) != fanout_instrs_.end())
-                    {
-                        return;
-                    }
+                    if (fanout_instrs_.find(instr) != fanout_instrs_.end()) return;
 
                     fanout_instrs_.insert(instr);
                     subscription_t subscription;

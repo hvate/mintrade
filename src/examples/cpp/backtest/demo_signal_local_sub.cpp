@@ -117,18 +117,12 @@ namespace
                             break;
                         }
                         ++pulse_count_;
-                        if (pulse_count_ > max_print_)
-                        {
-                            break;
-                        }
+                        if (pulse_count_ > max_print_) break;
                         std::cout << "  [PUB_SIG pulse] tick batch #" << pulse_count_ << ":\n";
                         for (const auto& entry : caches_)
                         {
                             const signal_t* sig = entry.second;
-                            if (sig == nullptr || std::isnan(sig->value.load()))
-                            {
-                                continue;
-                            }
+                            if (sig == nullptr || std::isnan(sig->value.load())) continue;
 
                             std::cout << "    " << sig->name << " value=" << sig->value.load()
                                       << " contract=" << sig->contract
@@ -139,10 +133,7 @@ namespace
 
                     case msg_t::PUB_MKT:
                     {
-                        if (msg.buf == nullptr)
-                        {
-                            break;
-                        }
+                        if (msg.buf == nullptr) break;
                         break;
                     }
 

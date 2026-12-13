@@ -45,23 +45,14 @@ namespace ploutus
         order_result_t::reject_reason_t account_guard_t::check(const std::string& contract, const bool opens,
                                                                const std::size_t exchange_orders) const
         {
-            if (halted_ && opens)
-            {
-                return order_result_t::TRADING_HALTED;
-            }
+            if (halted_ && opens) return order_result_t::TRADING_HALTED;
 
             const counters_t used = counters(contract);
             const int64_t max_orders = limit_of(config_.max_orders, config_.default_max_orders, contract);
-            if (max_orders > 0 && used.orders + static_cast<int64_t>(exchange_orders) > max_orders)
-            {
-                return order_result_t::EXCEED_ORDER_LIMIT;
-            }
+            if (max_orders > 0 && used.orders + static_cast<int64_t>(exchange_orders) > max_orders) return order_result_t::EXCEED_ORDER_LIMIT;
 
             const int64_t max_cancels = limit_of(config_.max_cancels, config_.default_max_cancels, contract);
-            if (max_cancels > 0 && used.cancels >= max_cancels)
-            {
-                return order_result_t::EXCEED_CANCEL_LIMIT;
-            }
+            if (max_cancels > 0 && used.cancels >= max_cancels) return order_result_t::EXCEED_CANCEL_LIMIT;
             return order_result_t::NO_ERROR;
         }
 
@@ -104,10 +95,7 @@ namespace ploutus
             double pnl = 0.0;
             for (const auto& info : capital.info())
             {
-                if (!info.has_close_profit() || !info.has_position_profit())
-                {
-                    continue;
-                }
+                if (!info.has_close_profit() || !info.has_position_profit()) continue;
                 reported = true;
                 pnl += info.close_profit() + info.position_profit() - info.commission();
             }
@@ -124,10 +112,7 @@ namespace ploutus
             }
 
             daily_pnl_ = pnl;
-            if (config_.max_daily_loss <= 0.0 || pnl > -config_.max_daily_loss)
-            {
-                return false;
-            }
+            if (config_.max_daily_loss <= 0.0 || pnl > -config_.max_daily_loss) return false;
             char reason[128];
             std::snprintf(reason, sizeof(reason), "daily loss limit reached pnl=%.2f max_daily_loss=%.2f", pnl,
                 config_.max_daily_loss);
@@ -136,10 +121,7 @@ namespace ploutus
 
         bool account_guard_t::halt(const std::string& reason)
         {
-            if (halted_)
-            {
-                return false;
-            }
+            if (halted_) return false;
             halted_ = true;
             halt_reason_ = reason;
             return true;
@@ -147,10 +129,7 @@ namespace ploutus
 
         bool account_guard_t::resume()
         {
-            if (!halted_)
-            {
-                return false;
-            }
+            if (!halted_) return false;
             halted_ = false;
             halt_reason_.clear();
             return true;

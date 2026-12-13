@@ -75,10 +75,7 @@ namespace
     {
         for (const auto& entry : table)
         {
-            if (name == entry.first)
-            {
-                return entry.second;
-            }
+            if (name == entry.first) return entry.second;
         }
         return std::nullopt;
     }
@@ -327,10 +324,7 @@ void regression_t::init(const std::string& strategy_name, const std::string& tra
         init_signal(strategy_name);
     }
 
-    if (stat_.use_bigsig)
-    {
-        init_bigsig_param(strategy_name, param_.bigsig_param);
-    }
+    if (stat_.use_bigsig) init_bigsig_param(strategy_name, param_.bigsig_param);
 
     init_trading_hours(strategy_name, trading_hours_);
     exch_time_ = 0L;

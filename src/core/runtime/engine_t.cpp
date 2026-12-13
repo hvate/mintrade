@@ -49,16 +49,10 @@ namespace ploutus
 
         void engine_t::add_component(const role_t role, const std::string& name, std::shared_ptr<void> owner, i::lifecycle_i* lifecycle)
         {
-            if (!owner)
-            {
-                throw std::invalid_argument(std::string(k_log_tag) + " add: null component role=" + role_name(role));
-            }
+            if (!owner) throw std::invalid_argument(std::string(k_log_tag) + " add: null component role=" + role_name(role));
 
             std::lock_guard<std::mutex> lock(mutex_);
-            if (state_ != state_t::running)
-            {
-                throw std::logic_error(std::string(k_log_tag) + " add after shutdown role=" + role_name(role) + " name=" + name);
-            }
+            if (state_ != state_t::running) throw std::logic_error(std::string(k_log_tag) + " add after shutdown role=" + role_name(role) + " name=" + name);
             entries_.push_back(entry_t{ role, name, std::move(owner), lifecycle });
         }
 
@@ -67,10 +61,7 @@ namespace ploutus
             std::vector<entry_t> entries;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
-                if (state_ != state_t::running)
-                {
-                    return;
-                }
+                if (state_ != state_t::running) return;
                 state_ = state_t::shutting_down;
                 entries.swap(entries_);
             }
@@ -80,10 +71,7 @@ namespace ploutus
             {
                 for (auto it = entries.rbegin(); it != entries.rend(); ++it)
                 {
-                    if (it->role != role || !it->lifecycle)
-                    {
-                        continue;
-                    }
+                    if (it->role != role || !it->lifecycle) continue;
 
                     const auto begin = std::chrono::steady_clock::now();
                     try

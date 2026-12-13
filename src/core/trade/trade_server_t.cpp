@@ -72,35 +72,23 @@ namespace
     // 保证金估不出来（无穷大）时说明原因；顺序同 estimate_margin / contract_margin_cost 的判断
     const char* margin_hint(const ledger_view_t& view, const double margin)
     {
-        if (std::isfinite(margin))
-        {
-            return "";
-        }
+        if (std::isfinite(margin)) return "";
 
         if (!view.pos.long_margin_known || !view.pos.short_margin_known)
         {
             return " hint=position margin unknown on this contract: risk.conf positions do not match CTP (see [order_ledger] lines at startup)";
         }
 
-        if (view.margin_rate < 0.0)
-        {
-            return " hint=no margin rate for this contract in risk.conf";
-        }
+        if (view.margin_rate < 0.0) return " hint=no margin rate for this contract in risk.conf";
 
-        if (!std::isfinite(view.total_margin_cost))
-        {
-            return " hint=position margin unknown on another contract (see [order_ledger] lines at startup)";
-        }
+        if (!std::isfinite(view.total_margin_cost)) return " hint=position margin unknown on another contract (see [order_ledger] lines at startup)";
         return " hint=margin not computable";
     }
 
     // 拆单各段，打日志用：方向:手数，逗号分隔
     std::string describe_legs(const std::vector<order_leg_t>& legs)
     {
-        if (legs.empty())
-        {
-            return "none";
-        }
+        if (legs.empty()) return "none";
 
         std::string text;
         for (const auto& leg : legs)
@@ -216,10 +204,7 @@ void trade_server_t::stop()
 
 void trade_server_t::shutdown()
 {
-    if (actor_.on_worker())
-    {
-        throw std::logic_error("trade_server_t::shutdown must not be called from the Ts worker thread");
-    }
+    if (actor_.on_worker()) throw std::logic_error("trade_server_t::shutdown must not be called from the Ts worker thread");
     PLOUTUS_LOGI("{} shutdown: draining queued commands", k_log_tag);
     actor_.stop();
     PLOUTUS_LOGI("{} shutdown: worker joined", k_log_tag);
@@ -319,10 +304,7 @@ void trade_server_t::recv(const msg_t& msg)
 
 uint64_t trade_server_t::submit_order(const place_order_t& order, std::shared_ptr<receptor_i> receptor)
 {
-    if (!receptor)
-    {
-        return 0;
-    }
+    if (!receptor) return 0;
 
     const auto ts_id = next_order_id();
     auto request = std::make_shared<place_order_t>(order);
@@ -422,17 +404,11 @@ void trade_server_t::place_order(uint64_t ts_id, place_order_t& order,
 {
     const auto submitted_at = calendar_time_t::local_time().nano_since_epoch();
     const auto owner = order_owner(receptor);
-    if (!owner)
-    {
-        return;
-    }
+    if (!owner) return;
 
     remember_session_listener(receptor);
     const auto decision = admit_order(order, ts_id, receptor);
-    if (!decision)
-    {
-        return;
-    }
+    if (!decision) return;
 
     if (!decision->legs().empty())
     {
@@ -491,10 +467,7 @@ void trade_server_t::handle_cancel_request(cancel_order_t& cancel, std::shared_p
     }
 
     const auto context = orders_.find(cancel.local_id());
-    if (!receptor)
-    {
-        return;
-    }
+    if (!receptor) return;
 
     const auto owner = order_owner(receptor);
     const auto split = split_orders_.find(cancel.local_id());
@@ -523,10 +496,7 @@ void trade_server_t::handle_cancel_request(cancel_order_t& cancel, std::shared_p
         return;
     }
 
-    if (context->second.cancel_in_flight)
-    {
-        return;
-    }
+    if (context->second.cancel_in_flight) return;
 
     if (!context->second.ready_to_cancel)
     {
@@ -555,10 +525,7 @@ void trade_server_t::send_cancel(uint64_t ts_id, const cancel_order_t& cancel, o
     cancel_order_t mapped = cancel;
     mapped.set_local_id(td_id);
     const auto latest = ledger_->order_result(ts_id);
-    if (!latest.exchange_id().empty())
-    {
-        mapped.set_exchange_id(latest.exchange_id());
-    }
+    if (!latest.exchange_id().empty()) mapped.set_exchange_id(latest.exchange_id());
 
     context.cancel_in_flight = true;
     note_cancel_sent(ts_id, latest.contract());
@@ -600,10 +567,7 @@ void trade_server_t::handle_order_report(uint64_t ts_id, const order_result_t& t
     if (!td_report.broker_session().empty())
     {
         auto& session = context->second.broker_session;
-        if (!session.empty() && session != td_report.broker_session())
-        {
-            return;
-        }
+        if (!session.empty() && session != td_report.broker_session()) return;
         session = td_report.broker_session();
     }
 
@@ -617,29 +581,17 @@ void trade_server_t::handle_order_report(uint64_t ts_id, const order_result_t& t
         journal_->record_bind(ts_id, td_report.local_id(), bound.broker_session);
     }
 
-    if (td_report.status() == order_result_t::NEW && !td_report.done())
-    {
-        return;
-    }
+    if (td_report.status() == order_result_t::NEW && !td_report.done()) return;
 
-    if (!apply_order_report(ts_id, bound, td_report))
-    {
-        on_rejected_report(ts_id, td_report);
-    }
+    if (!apply_order_report(ts_id, bound, td_report)) on_rejected_report(ts_id, td_report);
 }
 
 bool trade_server_t::apply_order_report(const uint64_t ts_id, order_state_t& order, const order_result_t& td_report)
 {
     const auto result = ledger_->apply_report(ts_id, td_report);
-    if (!result)
-    {
-        return false;
-    }
+    if (!result) return false;
 
-    if (journal_)
-    {
-        journal_->record_report(ts_id, *result);
-    }
+    if (journal_) journal_->record_report(ts_id, *result);
 
     const auto pending = pending_requests_.find(ts_id);
     if (pending != pending_requests_.end() && (pending->second == pending_request_t::place
@@ -659,10 +611,7 @@ bool trade_server_t::apply_order_report(const uint64_t ts_id, order_state_t& ord
     }
 
     order.ready_to_cancel = td_report.cancel_ready();
-    if (result->status() == order_result_t::CANCEL_REJECTED)
-    {
-        order.cancel_in_flight = false;
-    }
+    if (result->status() == order_result_t::CANCEL_REJECTED) order.cancel_in_flight = false;
 
     if (order.ready_to_cancel && order.deferred_cancel)
     {
@@ -692,10 +641,7 @@ std::optional<decision_t> trade_server_t::admit_order(const place_order_t& order
         const bool opens = decision.open_volume(order.volume()) != 0;
         const std::size_t exchange_orders = decision.legs().empty() ? 1 : decision.legs().size();
         reason = guard_.check(order.contract(), opens, exchange_orders);
-        if (reason == order_result_t::NO_ERROR && awaiting_position_snapshot_ && opens)
-        {
-            reason = order_result_t::POSITION_NOT_READY;
-        }
+        if (reason == order_result_t::NO_ERROR && awaiting_position_snapshot_ && opens) reason = order_result_t::POSITION_NOT_READY;
     }
 
     if (reason != order_result_t::NO_ERROR)

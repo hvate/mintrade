@@ -165,10 +165,7 @@ void position_monitor_t::on_order_rejected(int64_t position)
 bool position_monitor_t::adopt_position(const int64_t volume, const double filled_price)
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    if (position_.current_position != 0 || position_.theo_position != 0 || !std::isfinite(filled_price) || filled_price <= 0.0)
-    {
-        return false;
-    }
+    if (position_.current_position != 0 || position_.theo_position != 0 || !std::isfinite(filled_price) || filled_price <= 0.0) return false;
     // theo_position 是在途量（下单加、成交 / 撤单减），采纳的是已成交持仓，不动在途
     position_.current_position = volume;
     position_.avg_filled_price = filled_price;
@@ -181,10 +178,7 @@ void position_monitor_t::on_price_updated(double mid_px)
     std::unique_lock<std::mutex> lock(mutex_);
     position_.theo_u_pnl = 0;
     position_.unrealized_pnl = 0;
-    if (position_.current_position == 0)
-    {
-        return;
-    }
+    if (position_.current_position == 0) return;
 
     position_.unrealized_pnl = position_.current_position * (mid_px - position_.avg_filled_price) * multiplier_;
     position_.theo_u_pnl = position_.current_position * (mid_px - position_.avg_target_price) * multiplier_;

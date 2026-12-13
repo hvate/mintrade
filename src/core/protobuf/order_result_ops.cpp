@@ -16,10 +16,7 @@ namespace ploutus
                 result.set_done(false);
                 result.set_status(order_result_t::PARTIAL);
 
-                if (result.remain_volume() != 0)
-                {
-                    return;
-                }
+                if (result.remain_volume() != 0) return;
 
                 result.set_done(true);
                 if (result.filled_volume() == result.target_vo())
@@ -77,10 +74,7 @@ namespace ploutus
 
         void force_done(order_result_t& result)
         {
-            if (!result.done())
-            {
-                apply_cancel(result, result.remain_volume());
-            }
+            if (!result.done()) apply_cancel(result, result.remain_volume());
         }
     }
 }

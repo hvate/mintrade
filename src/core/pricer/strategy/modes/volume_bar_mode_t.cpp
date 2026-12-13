@@ -43,10 +43,7 @@ void volume_bar_mode_t::init_volume_bar_param(const std::string& strategy, volum
     param.night_volume = 0;
     param.current_volume = 0;
 
-    if (strategy_parser_t::has_param(strategy, "night_volume"))
-    {
-        param.night_volume = strategy_parser_t::get_uint64_param(strategy, "night_volume");
-    }
+    if (strategy_parser_t::has_param(strategy, "night_volume")) param.night_volume = strategy_parser_t::get_uint64_param(strategy, "night_volume");
 
     param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");
     param.max_trades = strategy_parser_t::get_uint64_param(strategy, "max_trades");
@@ -61,25 +58,13 @@ void volume_bar_mode_t::init_volume_bar_param(const std::string& strategy, volum
 
     param.trade_logic = volume_bar_param_t::None;
     std::string trade_logic = strategy_parser_t::get_string_param(strategy, "trade_logic");
-    if (trade_logic.find("mean") != std::string::npos)
-    {
-        param.trade_logic |= volume_bar_param_t::Mean;
-    }
+    if (trade_logic.find("mean") != std::string::npos) param.trade_logic |= volume_bar_param_t::Mean;
 
-    if (trade_logic.find("px") != std::string::npos)
-    {
-        param.trade_logic |= volume_bar_param_t::Px;
-    }
+    if (trade_logic.find("px") != std::string::npos) param.trade_logic |= volume_bar_param_t::Px;
 
-    if (trade_logic.find("std") != std::string::npos)
-    {
-        param.trade_logic |= volume_bar_param_t::TopStd;
-    }
+    if (trade_logic.find("std") != std::string::npos) param.trade_logic |= volume_bar_param_t::TopStd;
 
-    if (trade_logic.find("top") != std::string::npos)
-    {
-        param.trade_logic |= volume_bar_param_t::Top;
-    }
+    if (trade_logic.find("top") != std::string::npos) param.trade_logic |= volume_bar_param_t::Top;
 }
 
 /** PUB_MKT：量 bar 阈值检测 → checkpoint_logic；flat_time 强平。 */
@@ -199,10 +184,7 @@ void volume_bar_mode_t::volume_bar_checkpoint_logic()
         mean_signal = get_mean_signal(sample_signals_, param.mean_take, param.pos_signal, param.neg_signal, tag_);
     }
 
-    if ((param.trade_logic&volume_bar_param_t::Px) != 0)
-    {
-        px_signal = get_px_signal(param.start_px, param.end_px, param.px_take, tag_);
-    }
+    if ((param.trade_logic&volume_bar_param_t::Px) != 0) px_signal = get_px_signal(param.start_px, param.end_px, param.px_take, tag_);
 
     if ((param.trade_logic&volume_bar_param_t::TopStd) != 0)
     {
@@ -262,10 +244,7 @@ void volume_bar_mode_t::volume_bar_checkpoint_logic()
     }
 
     param.position = param.position + close_qty + open_qty;
-    if (param.position != 0)
-    {
-        param.done = true;
-    }
+    if (param.position != 0) param.done = true;
 }
 
 void volume_bar_mode_t::volume_bar_log_pnl()

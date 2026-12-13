@@ -48,10 +48,7 @@ namespace
 
     order_result_t::status_t status_for(const model_order_t& order, bool done)
     {
-        if (done)
-        {
-            return order.canceled != 0 ? order_result_t::CANCEL : order_result_t::FILLED;
-        }
+        if (done) return order.canceled != 0 ? order_result_t::CANCEL : order_result_t::FILLED;
         return order.filled != 0 ? order_result_t::PARTIAL : order_result_t::ACCEPT;
     }
 

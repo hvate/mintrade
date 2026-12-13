@@ -75,10 +75,7 @@ namespace ploutus
 
                     md_entry_t& entry(std::size_t index)
                     {
-                        if (md_entries_.size() <= index)
-                        {
-                            md_entries_.resize(index + 1);
-                        }
+                        if (md_entries_.size() <= index) md_entries_.resize(index + 1);
                         return md_entries_[index];
                     }
 

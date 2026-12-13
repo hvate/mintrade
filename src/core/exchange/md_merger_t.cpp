@@ -183,10 +183,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
                 {
                     auto owner = owner_.lock();
                     auto feed = feed_.lock();
-                    if (owner && feed)
-                    {
-                        owner->on_leg_msg(*feed, source_, msg);
-                    }
+                    if (owner && feed) owner->on_leg_msg(*feed, source_, msg);
                 }
 
             private:
@@ -236,17 +233,11 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
         impl_t(std::vector<source_t> sources, options_t options)
           : options_(options), utc_offset_ms_(local_utc_offset_ms())
         {
-            if (sources.empty())
-            {
-                throw std::invalid_argument("md_merger_t: at least one source is required");
-            }
+            if (sources.empty()) throw std::invalid_argument("md_merger_t: at least one source is required");
 
             for (auto& source : sources)
             {
-                if (!source.second)
-                {
-                    throw std::invalid_argument("md_merger_t: source '" + source.first + "' is null");
-                }
+                if (!source.second) throw std::invalid_argument("md_merger_t: source '" + source.first + "' is null");
 
                 auto state = std::make_unique<source_state_t>();
                 state->name = std::move(source.first);
@@ -296,10 +287,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             for (const auto& source : sources_)
             {
                 auto* lifecycle = dynamic_cast<ploutus::i::lifecycle_i*>(source->md.get());
-                if (!lifecycle)
-                {
-                    continue;
-                }
+                if (!lifecycle) continue;
 
                 try
                 {
@@ -416,10 +404,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             ack_t ack;
             {
                 std::lock_guard<std::mutex> lock(feed.receptors_mutex);
-                if (feed.closed)
-                {
-                    return false;
-                }
+                if (feed.closed) return false;
 
                 ack = feed.ack;
                 switch (ack)
@@ -484,10 +469,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
         {
             std::lock_guard<std::mutex> lock(table_mutex_);
             auto it = feeds_.find(feed->key);
-            if (it != feeds_.end() && it->second == feed)
-            {
-                feeds_.erase(it);
-            }
+            if (it != feeds_.end() && it->second == feed) feeds_.erase(it);
         }
 
         /** 与 FTDC 行情一致：退掉该 receptor 的全部订阅，回一条 AKU_MKT。 */
@@ -594,20 +576,14 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
                 }
             }
 
-            if (reject_now)
-            {
-                erase_feed_by_key(feed);
-            }
+            if (reject_now) erase_feed_by_key(feed);
         }
 
         void erase_feed_by_key(const feed_t& feed)
         {
             std::lock_guard<std::mutex> lock(table_mutex_);
             auto it = feeds_.find(feed.key);
-            if (it != feeds_.end() && it->second.get() == &feed)
-            {
-                feeds_.erase(it);
-            }
+            if (it != feeds_.end() && it->second.get() == &feed) feeds_.erase(it);
         }
 
         /** 记录到达时间，检查其他路是否断流、本路是否恢复。 */
@@ -618,28 +594,19 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             const int64_t silence_ns = to_ns(options_.silence_alarm);
             // 全部沉寂超过告警阈值（休市、午休）后重新开始计时，避免开盘时慢的那一路被误报。
             const int64_t previous_any = last_any_tick_ns_.exchange(now);
-            if (previous_any == 0 || now - previous_any >= silence_ns)
-            {
-                active_since_ns_.store(now);
-            }
+            if (previous_any == 0 || now - previous_any >= silence_ns) active_since_ns_.store(now);
 
             if (me.silent.exchange(false))
             {
                 PLOUTUS_LOGW("{} source recovered source={}", k_log_tag, me.name);
             }
 
-            if (silence_ns <= 0)
-            {
-                return;
-            }
+            if (silence_ns <= 0) return;
 
             const int64_t active_since = active_since_ns_.load();
             for (size_t i = 0; i < sources_.size(); ++i)
             {
-                if (i == index)
-                {
-                    continue;
-                }
+                if (i == index) continue;
 
                 auto& other = *sources_[i];
                 const int64_t since = std::max(other.last_tick_ns.load(), active_since);
@@ -661,10 +628,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             std::vector<std::shared_ptr<receptor_i>> targets;
             {
                 std::lock_guard<std::mutex> lock(feed.receptors_mutex);
-                if (feed.ack != ack_t::accepted)
-                {
-                    return;
-                }
+                if (feed.ack != ack_t::accepted) return;
 
                 targets = feed.receptors;
             }
@@ -684,10 +648,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
 
                 case verdict_t::duplicate:
                     ++source.duplicate;
-                    if (lag_ns >= 0)
-                    {
-                        record_lag(source, feed, lag_ns, now);
-                    }
+                    if (lag_ns >= 0) record_lag(source, feed, lag_ns, now);
                     break;
 
                 case verdict_t::stale:
@@ -719,10 +680,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
         bool clock_skew_too_large(int64_t time_of_day) const
         {
             const int64_t max_skew = options_.max_clock_skew.count();
-            if (max_skew <= 0)
-            {
-                return false;
-            }
+            if (max_skew <= 0) return false;
 
             const int64_t local = time_of_day_ms(wall_ms(), utc_offset_ms_);
             int64_t diff = std::llabs(time_of_day - local);
@@ -741,10 +699,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
         {
             int64_t time_of_day = 0;
             const int64_t session = session_of(data, time_of_day);
-            if (feed.has_last && clock_skew_too_large(time_of_day))
-            {
-                return verdict_t::rejected;
-            }
+            if (feed.has_last && clock_skew_too_large(time_of_day)) return verdict_t::rejected;
 
             const tick_key_t key = make_key(session, data);
             for (const auto& entry : feed.recent)
@@ -765,10 +720,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
                     || (volume == feed.last_volume && session < feed.last_session_ms);
                 if (!new_day && older)
                 {
-                    if (!stalled(feed, now))
-                    {
-                        return verdict_t::stale;
-                    }
+                    if (!stalled(feed, now)) return verdict_t::stale;
 
                     PLOUTUS_LOGE("{} no tick forwarded for too long, reset baseline name={} source={} last_volume={} tick_volume={}",
                         k_log_tag, feed.sub.name(), sources_[index]->name, feed.last_volume, volume);
@@ -789,10 +741,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
 
             feed.has_last = true;
             feed.recent.emplace_back(key, now);
-            if (feed.recent.size() > k_recent_ticks)
-            {
-                feed.recent.pop_front();
-            }
+            if (feed.recent.size() > k_recent_ticks) feed.recent.pop_front();
 
             feed.last_forward_ns = now;
             feed.stale_since_ns = 0;
@@ -802,10 +751,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
         /** 只收到旧 tick 且已有 stall_reset 没下发任何 tick：认为基准被坏数据污染。 */
         bool stalled(feed_t& feed, int64_t now) const
         {
-            if (feed.stale_since_ns == 0)
-            {
-                feed.stale_since_ns = now;
-            }
+            if (feed.stale_since_ns == 0) feed.stale_since_ns = now;
 
             const int64_t limit = to_ns(options_.stall_reset);
             return limit > 0 && now - feed.stale_since_ns >= limit && now - feed.last_forward_ns >= limit;
@@ -815,10 +761,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
         {
             int64_t time_of_day = 0;
             const int64_t session = session_of(data, time_of_day);
-            if (feed.has_event && clock_skew_too_large(time_of_day))
-            {
-                return verdict_t::rejected;
-            }
+            if (feed.has_event && clock_skew_too_large(time_of_day)) return verdict_t::rejected;
 
             const int64_t seq = data.has_l2_order() ? data.l2_order().seq_num() : data.l2_trade().seq_num();
             if (seq > 0)
@@ -829,10 +772,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
                     feed.last_event_session_ms = session;
                 }
 
-                if (feed.has_event && seq <= feed.last_seq)
-                {
-                    return verdict_t::duplicate;
-                }
+                if (feed.has_event && seq <= feed.last_seq) return verdict_t::duplicate;
 
                 feed.has_event = true;
                 feed.last_seq = seq;

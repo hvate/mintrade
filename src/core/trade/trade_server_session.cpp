@@ -30,10 +30,7 @@ td_session_t::state_t trade_server_t::td_session_state()
 void trade_server_t::on_session_report(const td_session_t& session)
 {
     const auto previous = td_state_;
-    if (session.state() == previous)
-    {
-        return;
-    }
+    if (session.state() == previous) return;
 
     td_state_ = session.state();
     if (td_state_ == td_session_t::LOGGED_IN)
@@ -68,31 +65,19 @@ void trade_server_t::reconcile_after_login()
         }
     }
 
-    if (queued != 0)
-    {
-        arm_reconciliation(std::chrono::steady_clock::now(), true);
-    }
+    if (queued != 0) arm_reconciliation(std::chrono::steady_clock::now(), true);
 
     // 资金也再查一次：对账、亏损熔断都看它
-    if (capital_reported_)
-    {
-        request_capital_snapshot();
-    }
+    if (capital_reported_) request_capital_snapshot();
     PLOUTUS_LOGI("{} reconcile after login orders_to_query={} capital_query={}", k_log_tag, queued, capital_reported_);
 }
 
 void trade_server_t::remember_session_listener(const std::shared_ptr<receptor_i>& receptor)
 {
-    if (!receptor)
-    {
-        return;
-    }
+    if (!receptor) return;
 
     auto& slot = session_listeners_[receptor.get()];
-    if (slot.expired())
-    {
-        slot = receptor;
-    }
+    if (slot.expired()) slot = receptor;
 }
 
 void trade_server_t::notify_session_listeners(const td_session_t& session)

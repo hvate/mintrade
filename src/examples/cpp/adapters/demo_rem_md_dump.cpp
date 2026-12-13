@@ -113,10 +113,7 @@ int main(int argc, char** argv)
 
     auto md = std::make_shared<rem::md_exchange_t>(
         cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.exchange);
-    if (connect_delay > 0)
-    {
-        std::this_thread::sleep_for(std::chrono::seconds(connect_delay));
-    }
+    if (connect_delay > 0) std::this_thread::sleep_for(std::chrono::seconds(connect_delay));
 
     auto db = std::make_shared<db_t>(boost::filesystem::path(db_root));
 

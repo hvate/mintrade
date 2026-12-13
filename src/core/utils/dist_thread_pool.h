@@ -29,10 +29,7 @@ namespace ploutus
          */
         inline size_t resolve_worker_count(size_t requested)
         {
-            if (requested > 0)
-            {
-                return requested;
-            }
+            if (requested > 0) return requested;
             const unsigned cores = std::thread::hardware_concurrency();
             return cores > 0 ? cores : 1;
         }

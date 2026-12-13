@@ -58,20 +58,11 @@ void volume_reverse_mode_t::init_volume_reverse_param(const std::string& strateg
     param.trade_logic = volume_reverse_param_t::None;
     std::string trade_logic = strategy_parser_t::get_string_param(strategy, "trade_logic");
 
-    if (trade_logic.find("mean") != std::string::npos)
-    {
-        param.trade_logic |= volume_reverse_param_t::Mean;
-    }
+    if (trade_logic.find("mean") != std::string::npos) param.trade_logic |= volume_reverse_param_t::Mean;
 
-    if (trade_logic.find("px") != std::string::npos)
-    {
-        param.trade_logic |= volume_reverse_param_t::Px;
-    }
+    if (trade_logic.find("px") != std::string::npos) param.trade_logic |= volume_reverse_param_t::Px;
 
-    if (trade_logic.find("std") != std::string::npos)
-    {
-        param.trade_logic |= volume_reverse_param_t::Std;
-    }
+    if (trade_logic.find("std") != std::string::npos) param.trade_logic |= volume_reverse_param_t::Std;
 
     param.position = 0;
     param.end_px = NAN;
@@ -156,10 +147,7 @@ void volume_reverse_mode_t::volume_reverse_md_logic()
         }
     }
     
-    if ((param.base_volume == 0L) || (param.one_reverse && param.done))
-    {
-        return;
-    }
+    if ((param.base_volume == 0L) || (param.one_reverse && param.done)) return;
 
     //checkpoint logic
     if (stat_.time_status == regression_stat_t::TRADING_HOUR && param.checkpoints[0] > 0L && nano_in_day(md_time) >= nano_in_day(param.checkpoints[0]))
@@ -204,10 +192,7 @@ void volume_reverse_mode_t::volume_reverse_checkpoint_logic()
         mean_signal = get_mean_signal(sample_signals_, param.mean_take, param.pos_signal, param.neg_signal, tag_);
     }
 
-    if ((param.trade_logic&volume_reverse_param_t::Px) != 0)
-    {
-        px_signal = get_px_signal(param.start_px, param.end_px, param.px_take, tag_);
-    }
+    if ((param.trade_logic&volume_reverse_param_t::Px) != 0) px_signal = get_px_signal(param.start_px, param.end_px, param.px_take, tag_);
 
     if ((param.trade_logic&volume_reverse_param_t::Std) != 0)
     {
@@ -274,10 +259,7 @@ void volume_reverse_mode_t::volume_reverse_checkpoint_logic()
         for (uint64_t i = 0; i < 5; i++)
         {
             double adjust = param.adjust[i];
-            if (std::isnan(adjust))
-            {
-                continue;
-            }
+            if (std::isnan(adjust)) continue;
 
             double target_px;
             if (adjust >= 0)
@@ -307,10 +289,7 @@ void volume_reverse_mode_t::volume_reverse_checkpoint_logic()
         }
     }
     param.position = param.position + close_qty + open_qty;
-    if (param.position != 0)
-    {
-        param.done = true;
-    }
+    if (param.position != 0) param.done = true;
 }
 
 void volume_reverse_mode_t::volume_reverse_log_pnl()

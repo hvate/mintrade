@@ -67,10 +67,7 @@ namespace ploutus
 
                 void kill()
                 {
-                    if (threads_.empty())
-                    {
-                        return;
-                    }
+                    if (threads_.empty()) return;
 
                     // THREAD_KILL 插到队头，让某个 worker 尽快退出。
                     task_.push_front(task_t{ THREAD_KILL, task_T() });
@@ -100,10 +97,7 @@ namespace ploutus
                 void spawn(cpu_set_t* cpus = nullptr)
                 {
                     threads_.push_back(std::shared_ptr<std::thread>(new std::thread(&lf_thread_pool::tfunc, this)));
-                    if(cpus)
-                    {
-                        pthread_setaffinity_np(threads_.back()->native_handle(), sizeof(*cpus), cpus);
-                    }
+                    if(cpus) pthread_setaffinity_np(threads_.back()->native_handle(), sizeof(*cpus), cpus);
                 }
 
                 void kill_all()

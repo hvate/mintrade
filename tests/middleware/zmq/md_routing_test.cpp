@@ -38,25 +38,13 @@ namespace
 
     std::string instr_from_market_data(const market_data_t& market_data)
     {
-        if (market_data.bid_size() > 5)
-        {
-            return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_SNAPSHOT));
-        }
+        if (market_data.bid_size() > 5) return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_SNAPSHOT));
 
-        if (market_data.has_l2_best_order())
-        {
-            return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_BEST_ORDER));
-        }
+        if (market_data.has_l2_best_order()) return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_BEST_ORDER));
 
-        if (market_data.has_l2_order())
-        {
-            return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_ORDER));
-        }
+        if (market_data.has_l2_order()) return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_ORDER));
 
-        if (market_data.has_l2_trade())
-        {
-            return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_TRADE));
-        }
+        if (market_data.has_l2_trade()) return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L2_TRADE));
 
         return market_data.contract() + "." + std::to_string(static_cast<int>(md_t::L1_SNAPSHOT));
     }

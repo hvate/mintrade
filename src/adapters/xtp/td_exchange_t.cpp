@@ -68,10 +68,7 @@ namespace
 
             ~td_api_t()
             {
-                if (session_)
-                {
-                    phost_->Logout(session_);
-                }
+                if (session_) phost_->Logout(session_);
 
                 phost_->Release();
             }
@@ -106,16 +103,10 @@ namespace
             void RegisterFront(char* pszFrontAddress)
             {
                 ip_ = pszFrontAddress;
-                if (ip_.substr(0, 6) == "tcp://")
-                {
-                    ip_ = ip_.substr(6);
-                }
+                if (ip_.substr(0, 6) == "tcp://") ip_ = ip_.substr(6);
                 port_ = 6001;
                 auto pos = ip_.find(':');
-                if (pos != std::string::npos)
-                {
-                    port_ = stoi(ip_.substr(pos + 1));
-                }
+                if (pos != std::string::npos) port_ = stoi(ip_.substr(pos + 1));
 
                 ip_ = ip_.substr(0, pos);
             }
@@ -176,10 +167,7 @@ namespace
             virtual void OnCancelOrderError(XTPOrderCancelInfo* cancel_info, XTPRI* error_info) final
             {
                 static XTPRI noError{};
-                if (!error_info)
-                {
-                    error_info = &noError;
-                }
+                if (!error_info) error_info = &noError;
 
                 OnRspOrderAction(cancel_info, error_info, 0, true);
             }
@@ -193,16 +181,10 @@ namespace
                 else
                 {
                     XTPRI error{};
-                    if (error_info)
-                    {
-                        error = *error_info;
-                    }
+                    if (error_info) error = *error_info;
 
                     // 被拒却没带错误码时补一个，模板才会按拒单处理
-                    if (order_info->order_status == XTP_ORDER_STATUS_REJECTED && error.ErrorID == 0)
-                    {
-                        error.ErrorID = -1;
-                    }
+                    if (order_info->order_status == XTP_ORDER_STATUS_REJECTED && error.ErrorID == 0) error.ErrorID = -1;
                     XTPOrderInsertInfo info{};
                     info.order_xtp_id = order_info->order_xtp_id;
                     info.order_client_id = order_info->order_client_id;
@@ -392,19 +374,13 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               return api->QueryPosition(contract.empty() ? "" : contract.c_str(), id);
           }
 
-          if (query.kind() == query_order_t::CUSTOMERCAPITAL)
-          {
-              return api->QueryAsset(id);
-          }
+          if (query.kind() == query_order_t::CUSTOMERCAPITAL) return api->QueryAsset(id);
 
           if (query.kind() == query_order_t::PLACEORDER)
           {
               XTPQueryOrderReq req{};
               const std::string& contract = query.contract();
-              if (!contract.empty())
-              {
-                  ploutus::utils::copy_field(req.ticker, contract, "ticker");
-              }
+              if (!contract.empty()) ploutus::utils::copy_field(req.ticker, contract, "ticker");
 
               return api->QueryOrders(&req, id);
           }

@@ -21,19 +21,13 @@ namespace oes
             {
                 values_.clear();
                 std::ifstream ifs{std::string(path)};
-                if (!ifs) 
-                {
-                    return;
-                }
+                if (!ifs) return;
                 std::string line;
                 std::string section;
                 while (std::getline(ifs, line)) 
                 {
                     trim(line);
-                    if (line.empty() || line[0] == '#' || line[0] == ';') 
-                    {
-                        continue;
-                    }
+                    if (line.empty() || line[0] == '#' || line[0] == ';') continue;
 
                     if (line.front() == '[' && line.back() == ']') 
                     {
@@ -42,10 +36,7 @@ namespace oes
                     }
 
                     const auto pos = line.find('=');
-                    if (pos == std::string::npos) 
-                    {
-                        continue;
-                    }
+                    if (pos == std::string::npos) continue;
 
                     auto key = line.substr(0, pos);
                     auto value = line.substr(pos + 1);
@@ -117,10 +108,7 @@ namespace oes
             std::optional<std::string> get(std::string_view path) const
             {
                 const auto it = values_.find(std::string(path));
-                if (it == values_.end()) 
-                {
-                    return std::nullopt;
-                }
+                if (it == values_.end()) return std::nullopt;
                 return it->second;
             }
 
@@ -160,10 +148,7 @@ namespace oes
 
             static std::string make_key(const std::string& section, const std::string& key)
             {
-                if (section.empty()) 
-                {
-                    return key;
-                }
+                if (section.empty()) return key;
                 return section + '/' + key;
             }
 

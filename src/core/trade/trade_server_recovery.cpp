@@ -41,10 +41,7 @@ namespace
     // 把一笔带符号成交并入净持仓（均价：加仓加权，减仓不变，反手取成交价）
     void add_fill(strategy_position_state_t& state, const int64_t delta, const double price)
     {
-        if (delta == 0)
-        {
-            return;
-        }
+        if (delta == 0) return;
 
         const int64_t before = state.volume;
         const int64_t after = before + delta;
@@ -91,10 +88,7 @@ void trade_server_t::post_external_order_report(const order_result_t& report)
 
 bool trade_server_t::open_journal(const std::string& path)
 {
-    if (actor_.on_worker())
-    {
-        throw std::logic_error("trade_server_t::open_journal must not be called from the worker thread");
-    }
+    if (actor_.on_worker()) throw std::logic_error("trade_server_t::open_journal must not be called from the worker thread");
 
     auto done = std::make_shared<std::promise<bool>>();
     auto future = done->get_future();
@@ -115,10 +109,7 @@ bool trade_server_t::open_journal(const std::string& path)
         for (const auto& entry : journal->orders())
         {
             const auto& order = entry.second;
-            if (!order.has_place)
-            {
-                continue;
-            }
+            if (!order.has_place) continue;
 
             auto& counters = sent[order.contract];
             ++counters.orders;
@@ -130,10 +121,7 @@ bool trade_server_t::open_journal(const std::string& path)
                     std::isfinite(order.avg_px) && order.avg_px > 0 ? order.avg_px : order.price);
             }
 
-            if (!order.done)
-            {
-                recovery_candidates_.push_back(order);
-            }
+            if (!order.done) recovery_candidates_.push_back(order);
         }
         guard_.restore(sent);
         recovery_pending_ = !recovery_candidates_.empty();
@@ -148,10 +136,7 @@ bool trade_server_t::open_journal(const std::string& path)
 void trade_server_t::claim_orders(const std::string& owner, const std::string& contract,
     std::shared_ptr<receptor_i> receptor, claim_callback_t on_claimed)
 {
-    if (!receptor || !on_claimed)
-    {
-        return;
-    }
+    if (!receptor || !on_claimed) return;
 
     post([this, owner, contract, receptor = std::move(receptor), on_claimed = std::move(on_claimed)]() mutable
     {
@@ -174,10 +159,7 @@ void trade_server_t::claim_orders(const std::string& owner, const std::string& c
 
 void trade_server_t::journal_place(const uint64_t id, const place_order_t& order, const std::shared_ptr<receptor_i>& owner)
 {
-    if (!journal_)
-    {
-        return;
-    }
+    if (!journal_) return;
 
     const auto* named = dynamic_cast<const i::order_owner_name_i*>(owner.get());
     journal_->record_place(id, named ? named->order_owner_name() : std::string(), order);
@@ -185,10 +167,7 @@ void trade_server_t::journal_place(const uint64_t id, const place_order_t& order
 
 void trade_server_t::recover_from_snapshot(const query_placeorder_t* orders)
 {
-    if (!recovery_pending_)
-    {
-        return;
-    }
+    if (!recovery_pending_) return;
 
     if (!orders)
     {
@@ -231,10 +210,7 @@ void trade_server_t::recover_from_snapshot(const query_placeorder_t* orders)
             }
 
             const int64_t delta = row->filled_volume() - entry.filled;
-            if (delta != 0)
-            {
-                add_fill(recovered_positions_[owner_contract_key(entry.owner, entry.contract)], delta, entry.price);
-            }
+            if (delta != 0) add_fill(recovered_positions_[owner_contract_key(entry.owner, entry.contract)], delta, entry.price);
 
             if (row->done() || row->remain_volume() == 0)
             {
@@ -244,10 +220,7 @@ void trade_server_t::recover_from_snapshot(const query_placeorder_t* orders)
                 final_result.set_cancel_volume(row->cancel_volume());
                 final_result.set_remain_volume(0);
                 final_result.set_done(true);
-                if (row->has_avg_filled_px())
-                {
-                    final_result.set_avg_filled_px(row->avg_filled_px());
-                }
+                if (row->has_avg_filled_px()) final_result.set_avg_filled_px(row->avg_filled_px());
                 final_result.set_exchange_id(row->exchange_id());
                 journal_->record_report(entry.ts_id, final_result);
                 PLOUTUS_LOGI("{} order from last run finished while offline ts_id={} filled={}", k_log_tag,
@@ -298,10 +271,7 @@ void trade_server_t::adopt_recovered_order(const journal_order_t& entry, const q
     current.set_cancel_volume(row.cancel_volume());
     current.set_remain_volume(row.remain_volume());
     current.set_broker_session(row.broker_session());
-    if (row.has_avg_filled_px() && row.filled_volume() != 0)
-    {
-        current.set_avg_filled_px(row.avg_filled_px());
-    }
+    if (row.has_avg_filled_px() && row.filled_volume() != 0) current.set_avg_filled_px(row.avg_filled_px());
 
     ledger_->adopt_order(entry.ts_id, order, current, 0);
     ledger_->mark_own_order(entry.contract, row.exchange_id());
@@ -331,10 +301,7 @@ void trade_server_t::adopt_recovered_order(const journal_order_t& entry, const q
 void trade_server_t::handle_adopted_report(const uint64_t ts_id, order_result_t report)
 {
     const auto adopted = adopted_orders_.find(ts_id);
-    if (adopted == adopted_orders_.end())
-    {
-        return;
-    }
+    if (adopted == adopted_orders_.end()) return;
 
     // 外部委托回报不带状态 / 方向：按累计量补齐后走正常回报流程
     const auto latest = ledger_->order_result(ts_id);
@@ -370,10 +337,7 @@ void trade_server_t::handle_adopted_report(const uint64_t ts_id, order_result_t 
 void trade_server_t::cancel_adopted_order(const uint64_t ts_id, order_state_t&)
 {
     const auto adopted = adopted_orders_.find(ts_id);
-    if (adopted == adopted_orders_.end())
-    {
-        return;
-    }
+    if (adopted == adopted_orders_.end()) return;
 
     // 不置 cancel_in_flight：交易所端的撤单拒绝柜台不一定回报，策略可以再撤。
     // local_id 置 0：旧会话的 OrderRef 在本会话可能重号，柜台按交易所编号撤
@@ -401,15 +365,9 @@ void trade_server_t::handle_adopted_cancel_rejected(const order_result_t& report
     const auto exch_id = order_journal_t::clean(report.exchange_id());
     for (const auto& entry : adopted_orders_)
     {
-        if (order_journal_t::clean(entry.second.exch_id) != exch_id)
-        {
-            continue;
-        }
+        if (order_journal_t::clean(entry.second.exch_id) != exch_id) continue;
 
-        if (orders_.find(entry.first) == orders_.end())
-        {
-            return;
-        }
+        if (orders_.find(entry.first) == orders_.end()) return;
 
         PLOUTUS_LOGW("{} cancel of adopted order rejected ts_id={} exch_id={}", k_log_tag, entry.first, exch_id);
         auto rejected = ledger_->order_result(entry.first);
@@ -435,10 +393,7 @@ void trade_server_t::complete_claim(pending_claim_t& claim)
     {
         state.volume = position->second.volume;
         state.avg_filled_price = position->second.avg_filled_price;
-        if (state.volume != 0)
-        {
-            ledger_->set_strategy_position(owner_id, claim.contract, position->second);
-        }
+        if (state.volume != 0) ledger_->set_strategy_position(owner_id, claim.contract, position->second);
         recovered_positions_.erase(position);
     }
 
@@ -446,16 +401,10 @@ void trade_server_t::complete_claim(pending_claim_t& claim)
     for (auto& entry : adopted_orders_)
     {
         auto& adopted = entry.second;
-        if (adopted.claimed || adopted.owner != claim.owner || adopted.contract != claim.contract)
-        {
-            continue;
-        }
+        if (adopted.claimed || adopted.owner != claim.owner || adopted.contract != claim.contract) continue;
 
         const auto context = orders_.find(entry.first);
-        if (context == orders_.end())
-        {
-            continue;
-        }
+        if (context == orders_.end()) continue;
 
         adopted.claimed = true;
         ledger_->set_order_owner(entry.first, owner_id);

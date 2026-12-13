@@ -33,10 +33,7 @@ namespace ploutus
 
                     types::md_entry_type_t& md_entry_type(std::size_t index)
                     {
-                        if (md_entry_types_.size() <= index)
-                        {
-                            md_entry_types_.resize(index + 1);
-                        }
+                        if (md_entry_types_.size() <= index) md_entry_types_.resize(index + 1);
                         return md_entry_types_[index];
                     }
 

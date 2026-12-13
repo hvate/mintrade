@@ -124,10 +124,7 @@ namespace
 
     std::string fmt(double value)
     {
-        if (std::isnan(value))
-        {
-            return "nan";
-        }
+        if (std::isnan(value)) return "nan";
 
         char buf[64];
         std::snprintf(buf, sizeof(buf), "%.6g", value);
@@ -189,10 +186,7 @@ namespace
                         auto* md = ss_->md_for_port("rb");
                         md->volume = volume;
                         md->openinterest = 100000 + static_cast<int64_t>(index * 3) - static_cast<int64_t>(index % 50) * 10;
-                        if (std::isnan(open_px_))
-                        {
-                            open_px_ = high_px_ = low_px_ = mid;
-                        }
+                        if (std::isnan(open_px_)) open_px_ = high_px_ = low_px_ = mid;
                         high_px_ = std::max(high_px_, mid);
                         low_px_ = std::min(low_px_, mid);
                         md->open_price = open_px_;
@@ -275,10 +269,7 @@ namespace
                         }
                     }
 
-                    if (!any)
-                    {
-                        return;
-                    }
+                    if (!any) return;
                 }
 
                 out_ << clock_of(now_) << " SETTLE did not converge\n";
@@ -333,10 +324,7 @@ namespace
         fake::config_t::init_conf();
         fake::config_t::_load_conf("strategy", strategies_json());
         const char* verbose = std::getenv("PLOUTUS_GOLDEN_VERBOSE");
-        if (verbose && std::string(verbose) == "1")
-        {
-            ploutus::log::logger_t::reset("", ploutus::log::logger_t::level_t::VERB);
-        }
+        if (verbose && std::string(verbose) == "1") ploutus::log::logger_t::reset("", ploutus::log::logger_t::level_t::VERB);
 
         const std::string actual = golden_run_t("golden." + mode).run();
         const std::string path = golden_path(mode);
@@ -365,10 +353,7 @@ namespace
             const bool more_a = static_cast<bool>(std::getline(a, actual_line));
             const bool more_e = static_cast<bool>(std::getline(e, expected_line));
             ++line;
-            if (!more_a && !more_e)
-            {
-                break;
-            }
+            if (!more_a && !more_e) break;
 
             INFO(mode << " line " << line);
             REQUIRE(actual_line == expected_line);

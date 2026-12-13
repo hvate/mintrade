@@ -54,10 +54,7 @@ namespace
                         ++subscribes_;
                     }
 
-                    if (auto_ack_)
-                    {
-                        ack(sub.name(), accept_);
-                    }
+                    if (auto_ack_) ack(sub.name(), accept_);
                 }
                 else if (msg.type == msg_t::UNS_MKT)
                 {
@@ -555,10 +552,7 @@ TEST_CASE("md_merger keeps one ordered stream when sources race on two threads",
         for (int i = 1; i <= ticks; ++i)
         {
             source->push(data[static_cast<size_t>(i - 1)]);
-            if (i % jitter == 0)
-            {
-                std::this_thread::yield();
-            }
+            if (i % jitter == 0) std::this_thread::yield();
         }
     };
 

@@ -205,30 +205,15 @@ class regression_fast_t::market_update_replay_t : public i::sender_i
                 name2md_[contract].timestamps.exchange = update.market_data().timestamps().exchange();
                 name2md_[contract].timestamps.dataserver = update.market_data().timestamps().dataserver();
 
-                if (update.market_data().has_max_price())
-                {
-                    name2md_[contract].max_price = update.market_data().max_price();
-                }
+                if (update.market_data().has_max_price()) name2md_[contract].max_price = update.market_data().max_price();
 
-                if (update.market_data().has_min_price())
-                {
-                    name2md_[contract].min_price = update.market_data().min_price();
-                }
+                if (update.market_data().has_min_price()) name2md_[contract].min_price = update.market_data().min_price();
 
-                if (update.market_data().has_lowest_price())
-                {
-                    name2md_[contract].lowest_price = update.market_data().lowest_price();
-                }
+                if (update.market_data().has_lowest_price()) name2md_[contract].lowest_price = update.market_data().lowest_price();
 
-                if (update.market_data().has_highest_price())
-                {
-                    name2md_[contract].highest_price = update.market_data().highest_price();
-                }
+                if (update.market_data().has_highest_price()) name2md_[contract].highest_price = update.market_data().highest_price();
 
-                if (update.market_data().has_open_price())
-                {
-                    name2md_[contract].open_price = update.market_data().open_price();
-                }
+                if (update.market_data().has_open_price()) name2md_[contract].open_price = update.market_data().open_price();
                 market_updated = true;
             }
 
@@ -274,15 +259,9 @@ class regression_fast_t::market_update_replay_t : public i::sender_i
                 name2md_[contract].bid[0].volume = update.market_data().bid(0).volume();
                 name2md_[contract].ask[0].volume = update.market_data().ask(0).volume();
 
-                if (update.market_data().has_max_price())
-                {
-                    name2md_[contract].max_price = update.market_data().max_price();
-                }
+                if (update.market_data().has_max_price()) name2md_[contract].max_price = update.market_data().max_price();
 
-                if (update.market_data().has_min_price())
-                {
-                    name2md_[contract].min_price = update.market_data().min_price();
-                }
+                if (update.market_data().has_min_price()) name2md_[contract].min_price = update.market_data().min_price();
                 market_updated = true;
             }
 
@@ -326,10 +305,7 @@ class regression_fast_t::market_update_replay_t : public i::sender_i
             name2signal_[name].is_accept = true;
 
             add_related(symbol_parser_t::get_contract(signal_parser_t::get_port(name)));
-            if (signal_parser_t::has_dep(name))
-            {
-                add_related(symbol_parser_t::get_contract(signal_parser_t::get_dep(name)));
-            }
+            if (signal_parser_t::has_dep(name)) add_related(symbol_parser_t::get_contract(signal_parser_t::get_dep(name)));
             sub_signal_[name] = 1;
         }
 
@@ -419,10 +395,7 @@ uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_bre
         {
             // first run never break since we need a completed cache
             // unless force_break_ is true(default value is false)
-            if (replay_feed_->unsub_symbol && replay_feed_->unsub_signal && force_break)
-            {
-                break;
-            }
+            if (replay_feed_->unsub_symbol && replay_feed_->unsub_signal && force_break) break;
             
             if (market_updated && !replay_feed_->unsub_symbol)
             {
@@ -454,10 +427,7 @@ uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_bre
         strategy_->show_pnl();
         for (unsigned i = 0; i < replay_feed_->cached_updates_.size(); i++)
         {
-            if (replay_feed_->unsub_symbol && replay_feed_->unsub_signal)
-            {
-                break;
-            }
+            if (replay_feed_->unsub_symbol && replay_feed_->unsub_signal) break;
             bool market_updated = false;
             bool signal_updated = false;
             replay_feed_->restore_cached_update(i, market_updated, signal_updated);

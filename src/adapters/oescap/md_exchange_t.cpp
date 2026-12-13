@@ -749,16 +749,10 @@ namespace
             {
                 std::string ip = pszFrontAddress;
                 std::string port = "";
-                if (ip.substr(0, 6) == "udp://")
-                {
-                    ip = ip.substr(6);
-                }
+                if (ip.substr(0, 6) == "udp://") ip = ip.substr(6);
 
                 auto pos = ip.find(':');
-                if (pos != std::string::npos)
-                {
-                    port = ip.substr(pos + 1);
-                }
+                if (pos != std::string::npos) port = ip.substr(pos + 1);
 
                 ip = ip.substr(0, pos);
                 udp_addr_ = ip;

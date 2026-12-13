@@ -20,15 +20,9 @@ journal_i::type_ptr_t journal_i::type() const
 
 bool journal_i::is_time_stale(const calendar_time_t& now, const calendar_time_t& latest)
 {
-    if (now > latest)
-    {
-        return false;
-    }
+    if (now > latest) return false;
 
-    if (type_->is_multiple_entries_sametime() && now == latest)
-    {
-        return false;
-    }
+    if (type_->is_multiple_entries_sametime() && now == latest) return false;
     return true;
 }
 

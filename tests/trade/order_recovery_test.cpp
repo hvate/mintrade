@@ -41,10 +41,7 @@ namespace
 
             void recv(const msg_t& msg) override
             {
-                if (msg.type == msg_t::ORD_STS)
-                {
-                    results.push_back(*static_cast<const order_result_t*>(msg.buf));
-                }
+                if (msg.type == msg_t::ORD_STS) results.push_back(*static_cast<const order_result_t*>(msg.buf));
             }
 
             string order_owner_name() const override { return name_; }

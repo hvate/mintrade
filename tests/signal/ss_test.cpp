@@ -37,10 +37,7 @@ namespace
                 }
                 else if (msg.type == msg_t::PUB_MKT)
                 {
-                    if (msg.buf == nullptr)
-                    {
-                        return;
-                    }
+                    if (msg.buf == nullptr) return;
 
                     data = *static_cast<const market_data_t*>(msg.buf);
                 }
@@ -51,10 +48,7 @@ namespace
                 }
                 else if (msg.type == msg_t::PUB_SIG)
                 {
-                    if (msg.buf == nullptr && signal_ptr_ != nullptr)
-                    {
-                        copy_signal_from(signal_ptr_);
-                    }
+                    if (msg.buf == nullptr && signal_ptr_ != nullptr) copy_signal_from(signal_ptr_);
                 }
                 else if (msg.type == msg_t::AKU_MKT)
                 {
@@ -92,10 +86,7 @@ namespace
                 {
                     std::this_thread::sleep_for(
                             std::chrono::seconds(1));
-                    if (++time > timeout)
-                    {
-                        break;
-                    }
+                    if (++time > timeout) break;
                 }
                 return is_recv;
             }
@@ -107,10 +98,7 @@ namespace
         private:
             void copy_signal_from(const ss_t* src)
             {
-                if (src == nullptr)
-                {
-                    return;
-                }
+                if (src == nullptr) return;
                 signal_storage_.name = src->name;
                 signal_storage_.value.store(src->value.load());
                 signal_storage_.time.store(src->time.load());

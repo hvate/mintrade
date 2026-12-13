@@ -102,10 +102,7 @@ int main(int argc, char** argv)
         std::this_thread::sleep_for(std::chrono::seconds(status_interval > 0 ? status_interval : 60));
     }
 
-    if (replay_thread.joinable())
-    {
-        replay_thread.join();
-    }
+    if (replay_thread.joinable()) replay_thread.join();
 
     return 0;
 }

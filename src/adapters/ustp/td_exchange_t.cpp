@@ -52,10 +52,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           if (pInv)
           {
               int flag = 1;
-              if(pInv->Direction == '1')
-              {
-                  flag = -1;
-              }
+              if(pInv->Direction == '1') flag = -1;
 
               auto bid = position->add_info();
               bid->set_contract(pInv->InstrumentID);
@@ -108,10 +105,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
       virtual void do_proto2td_action(const CUstpFtdcRspUserLoginField&, const cancel_order_t& from, CUstpFtdcOrderActionField& to) override final
       {
-          if (from.local_id())
-          {
-              ploutus::utils::copy_cstr(to.UserOrderLocalID, format_local_id(from.local_id()));
-          }
+          if (from.local_id()) ploutus::utils::copy_cstr(to.UserOrderLocalID, format_local_id(from.local_id()));
           to.ActionFlag = USTP_FTDC_AF_Delete;
           ploutus::utils::copy_field(to.OrderSysID, from.exchange_id(), "OrderSysID");
           ploutus::utils::copy_cstr(to.ExchangeID, exchange_);

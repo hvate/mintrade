@@ -442,10 +442,7 @@ namespace
             drive_take_tick(*strategy, *ss, ts, ts, 100.0);
         }
 
-        if (after_ticks)
-        {
-            after_ticks(*strategy, *ss);
-        }
+        if (after_ticks) after_ticks(*strategy, *ss);
         std::this_thread::sleep_for(std::chrono::milliseconds(wait_ms));
 
         std::vector<place_order_t> orders;
@@ -619,10 +616,7 @@ namespace
 
             void send(msg_t& msg, std::shared_ptr<receptor_i> receptor) override
             {
-                if (msg.type == msg_t::PLC_ORD)
-                {
-                    open_[next_id_++] = static_cast<const place_order_t*>(msg.buf)->volume();
-                }
+                if (msg.type == msg_t::PLC_ORD) open_[next_id_++] = static_cast<const place_order_t*>(msg.buf)->volume();
                 td_->send(msg, receptor);
                 if (msg.type == msg_t::ABT_ORD)
                 {

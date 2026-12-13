@@ -401,10 +401,7 @@ namespace
                     {
                         std::unique_lock<std::mutex> lock(mutex_);
                         cv_.wait(lock, [this] { return !subscribe_rsp_thread_running_ || !subscribe_rsps_.empty(); });
-                        if (!subscribe_rsp_thread_running_)
-                        {
-                            return;
-                        }
+                        if (!subscribe_rsp_thread_running_) return;
 
                         rsps.clear();
                         rsps.swap(subscribe_rsps_);

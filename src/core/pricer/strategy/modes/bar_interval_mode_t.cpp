@@ -34,10 +34,7 @@ void bar_interval_mode_t::init_bar_interval_param(const std::string& strategy, b
 
     param.take = strategy_parser_t::get_double_param(strategy, "take");
     param.standardized = false;
-    if (strategy_parser_t::has_param(strategy, "standardized"))
-    {
-        param.standardized = (strategy_parser_t::get_string_param(strategy, "standardized")=="true");
-    }
+    if (strategy_parser_t::has_param(strategy, "standardized")) param.standardized = (strategy_parser_t::get_string_param(strategy, "standardized")=="true");
 
     param.top_size = strategy_parser_t::get_uint64_param(strategy, "top_size");
     param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");
@@ -179,15 +176,9 @@ void bar_interval_mode_t::bar_interval_checkpoint_logic()
             return;
         }
 
-        if (std::abs(top_pos) > std::abs(top_neg) && std::abs(top_pos) > 2)
-        {
-            signal_value = std::abs(top_pos) / std::abs(top_neg) - 1;
-        }
+        if (std::abs(top_pos) > std::abs(top_neg) && std::abs(top_pos) > 2) signal_value = std::abs(top_pos) / std::abs(top_neg) - 1;
 
-        if (std::abs(top_neg) > std::abs(top_pos) && std::abs(top_neg) > 2)
-        {
-            signal_value = -std::abs(top_neg) / std::abs(top_pos) + 1;
-        }
+        if (std::abs(top_neg) > std::abs(top_pos) && std::abs(top_neg) > 2) signal_value = -std::abs(top_neg) / std::abs(top_pos) + 1;
     }
     else
     {
@@ -198,15 +189,9 @@ void bar_interval_mode_t::bar_interval_checkpoint_logic()
             return;
         }
         
-        if (std::abs(top_pos) > std::abs(top_neg))
-        {
-            signal_value = std::abs(top_pos) / std::abs(top_neg) - 1;
-        }
+        if (std::abs(top_pos) > std::abs(top_neg)) signal_value = std::abs(top_pos) / std::abs(top_neg) - 1;
 
-        if (std::abs(top_neg) > std::abs(top_pos))
-        {
-            signal_value = -std::abs(top_neg) / std::abs(top_pos) + 1;
-        }
+        if (std::abs(top_neg) > std::abs(top_pos)) signal_value = -std::abs(top_neg) / std::abs(top_pos) + 1;
     }
 
     int64_t open_qty = 0;
@@ -292,10 +277,7 @@ void bar_interval_mode_t::bar_interval_checkpoint_logic()
         for (uint64_t i = 0; i < 5; i++)
         {
             double adjust = param.adjust[i];
-            if (std::isnan(adjust))
-            {
-                continue;
-            }
+            if (std::isnan(adjust)) continue;
 
             double target_px;
             if (adjust >= 0)

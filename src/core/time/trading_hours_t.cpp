@@ -32,10 +32,7 @@ static inline bool is_day(const std::string& start_end)
     const auto dash = start_end.find("-");
     const int start_hour = hour_of(start_end.substr(0, dash));
     const int end_hour = hour_of(start_end.substr(dash + 1));
-    if (start_hour > end_hour)
-    {
-        return false;
-    }
+    if (start_hour > end_hour) return false;
     return start_hour >= 9 && end_hour <= 15;
 }
 
@@ -132,10 +129,7 @@ bool trading_hours_t::is_trading_hour(uint64_t nano) const
     {
         for (const auto& range : *sessions)
         {
-            if (range.is_within(nano))
-            {
-                return true;
-            }
+            if (range.is_within(nano)) return true;
         }
     }
 
@@ -180,10 +174,7 @@ bool trading_hours_t::is_force_close(uint64_t nano) const
     const uint64_t now = nano_in_day(nano);
     for (const auto& [start, end] : force_close_windows_)
     {
-        if (now >= start && now <= end)
-        {
-            return true;
-        }
+        if (now >= start && now <= end) return true;
     }
     return false;
 }
@@ -192,10 +183,7 @@ bool trading_hours_t::is_day_session(uint64_t nano) const
 {
     for (const auto& range : day_session_)
     {
-        if (range.is_within(nano))
-        {
-            return true;
-        }
+        if (range.is_within(nano)) return true;
     }
     return false;
 }

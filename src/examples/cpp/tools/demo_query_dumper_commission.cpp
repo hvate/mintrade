@@ -72,10 +72,7 @@ int main(int argc, char** argv)
         std::cout << "instrs file : " << instrs_path << " (" << contracts.size() << " lines)\n";
     }
 
-    if (boost::filesystem::exists(boost::filesystem::path(out_path)))
-    {
-        boost::filesystem::remove(boost::filesystem::path(out_path));
-    }
+    if (boost::filesystem::exists(boost::filesystem::path(out_path))) boost::filesystem::remove(boost::filesystem::path(out_path));
 
     auto td = std::make_shared<query_mock_td_t>();
     auto database = std::make_shared<db_t>(boost::filesystem::path(out_dir));
@@ -89,10 +86,7 @@ int main(int argc, char** argv)
     }
 
     std::uintmax_t bytes = 0;
-    if (boost::filesystem::exists(boost::filesystem::path(out_path)))
-    {
-        bytes = boost::filesystem::file_size(boost::filesystem::path(out_path));
-    }
+    if (boost::filesystem::exists(boost::filesystem::path(out_path))) bytes = boost::filesystem::file_size(boost::filesystem::path(out_path));
 
     std::cout << "---\n";
     std::cout << "queries sent : " << contracts.size() << "\n";

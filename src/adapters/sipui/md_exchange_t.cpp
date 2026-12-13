@@ -316,10 +316,7 @@ namespace
             pos1 = sStr.find_first_of(sSep, pos);
             if (pos1 == std::string::npos)
             {
-                if (pos + 1 <= sStr.length())
-                {
-                    s = sStr.substr(pos);
-                }
+                if (pos + 1 <= sStr.length()) s = sStr.substr(pos);
             }
             else if (pos1 == pos)
             {
@@ -337,16 +334,10 @@ namespace
             }
             else
             {
-                if (!s.empty())
-                {
-                    vt.push_back(s);
-                }
+                if (!s.empty()) vt.push_back(s);
             }
 
-            if (pos1 == std::string::npos)
-            {
-                break;
-            }
+            if (pos1 == std::string::npos) break;
             pos++;
         }
         return vt;
@@ -371,10 +362,7 @@ namespace
     std::string safecode(const std::string& code)
     {
         std::vector<std::string> vtmp = sepstr(code, ".");
-        if (vtmp.size() != 3) 
-        {
-            return code;
-        }
+        if (vtmp.size() != 3) return code;
 
         std::string ret = to_upper(vtmp[0]) + "." + vtmp[1] + "." + to_upper(vtmp[2]);
         return ret;
@@ -454,10 +442,7 @@ namespace
         T_U32 i, un = sizeof(errcode) / sizeof(MSGCODE);
         for (i = 0; i < un; i++)
         {
-            if (errcode[i].icode == icode)
-            {
-                return errcode[i].sdes;
-            }
+            if (errcode[i].icode == icode) return errcode[i].sdes;
         }
         return pnull;
     }
@@ -568,10 +553,7 @@ namespace
                 auto vec = sepstr(sCode, ".");
                 assert(vec.size() == 3);
                 std::string instr("");
-                if (vec[2] == "ZK") 
-                {
-                    instr += "i";
-                }
+                if (vec[2] == "ZK") instr += "i";
                 instr += vec[1] + "." + vec[0];
                 return instr;
             }
@@ -584,10 +566,7 @@ namespace
                 for (size_t i = 0; i < iCount; i++)
                 {
                     oss << p[i];
-                    if (i != iCount - 1)
-                    {
-                        oss << ", ";
-                    }
+                    if (i != iCount - 1) oss << ", ";
                 }
                 oss << "]";
                 return oss.str();
@@ -660,15 +639,9 @@ namespace
         md.SnapShot.TotalTurnover = total_value;
         std::string sub_instr = instr + ".10";
 
-        if (volume_process(sub_instr, total_volume, volume)) 
-        {
-            md.SnapShot.Volume = volume;
-        }
+        if (volume_process(sub_instr, total_volume, volume)) md.SnapShot.Volume = volume;
 
-        if (value_process(sub_instr, total_value, turnover)) 
-        {
-            md.SnapShot.Turnover = turnover;
-        }
+        if (value_process(sub_instr, total_value, turnover)) md.SnapShot.Turnover = turnover;
 
         for (int i = 0; i <= 4; ++i)
         {
@@ -779,15 +752,9 @@ namespace
         md.SnapShot.TotalVolume = total_volume;
         md.SnapShot.TotalTurnover = total_value;
         std::string sub_instr = instr + ".10";
-        if (volume_process(sub_instr, total_volume, volume)) 
-        {
-            md.SnapShot.Volume = volume;
-        }
+        if (volume_process(sub_instr, total_volume, volume)) md.SnapShot.Volume = volume;
 
-        if (value_process(sub_instr, total_value, turnover)) 
-        {
-            md.SnapShot.Turnover = turnover;
-        }
+        if (value_process(sub_instr, total_value, turnover)) md.SnapShot.Turnover = turnover;
 
         for (int i = 0; i <= 4; ++i)
         {
@@ -960,15 +927,9 @@ namespace
         md.SnapShot.TotalTurnover = total_value;
         std::string sub_instr = instr + ".20";
 
-        if (volume_process(sub_instr, total_volume, volume)) 
-        {
-            md.SnapShot.Volume = volume;
-        }
+        if (volume_process(sub_instr, total_volume, volume)) md.SnapShot.Volume = volume;
 
-        if (value_process(sub_instr, total_value, turnover)) 
-        {
-            md.SnapShot.Turnover = turnover;
-        }
+        if (value_process(sub_instr, total_value, turnover)) md.SnapShot.Turnover = turnover;
         
         md.L2SnapShot.TotalBidQty = data->iTotalBidVol;
         md.L2SnapShot.TotalOfferQty = data->iTotalAskVol;
@@ -1084,15 +1045,9 @@ namespace
         md.SnapShot.TotalVolume = total_volume;
         md.SnapShot.TotalTurnover = total_value;
         std::string sub_instr = instr + ".20";
-        if (volume_process(sub_instr, total_volume, volume)) 
-        {
-            md.SnapShot.Volume = volume;
-        }
+        if (volume_process(sub_instr, total_volume, volume)) md.SnapShot.Volume = volume;
 
-        if (value_process(sub_instr, total_value, turnover)) 
-        {
-            md.SnapShot.Turnover = turnover;
-        }
+        if (value_process(sub_instr, total_value, turnover)) md.SnapShot.Turnover = turnover;
         
         md.L2SnapShot.TotalBidQty = data->iTotalBidVol;
         md.L2SnapShot.TotalOfferQty = data->iTotalAskVol;
@@ -1895,26 +1850,17 @@ namespace
                             return spi->OnNotifyMsg(pPkg);
                         }, spi_);
                 handle_.reset(&handle);
-                if (!handle_.get()) 
-                {
-                    PLOUTUS_LOGW("[sipui][md] ui open error");
-                }
+                if (!handle_.get()) PLOUTUS_LOGW("[sipui][md] ui open error");
             }
             // check
             void RegisterFront(char* pszFrontAddress)
             {
                 std::string ip = pszFrontAddress;
                 std::string port = "";
-                if (ip.substr(0, 6) == "tcp://") 
-                {
-                    ip = ip.substr(6);
-                }
+                if (ip.substr(0, 6) == "tcp://") ip = ip.substr(6);
 
                 auto pos = ip.find(':');
-                if (pos != std::string::npos) 
-                {
-                    port = ip.substr(pos + 1);
-                }
+                if (pos != std::string::npos) port = ip.substr(pos + 1);
 
                 ip = ip.substr(0, pos);
                 address_ = ip;
@@ -1932,10 +1878,7 @@ namespace
                 for (int i = 0; i < nCount; ++i)
                 {
                     size_t start = 0;
-                    if (ppInstrumentID[i][0] == 'i')
-                    {
-                        start = 1;
-                    }
+                    if (ppInstrumentID[i][0] == 'i') start = 1;
 
                     auto code_exch = sepstr(&ppInstrumentID[i][start], ".");
                     assert(code_exch.size() == 2);
@@ -1980,10 +1923,7 @@ namespace
                 for (int i = 0; i < nCount; ++i)
                 {
                     size_t start = 0;
-                    if (ppInstrumentID[i][0] == 'i')
-                    {
-                        start = 1;
-                    }
+                    if (ppInstrumentID[i][0] == 'i') start = 1;
 
                     auto code_exch = sepstr(&ppInstrumentID[i][start], ".");
                     assert(code_exch.size() == 2);

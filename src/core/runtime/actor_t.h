@@ -72,17 +72,11 @@ namespace ploutus
                 template <typename F>
                 auto call(F fn) -> decltype(fn())
                 {
-                    if (on_worker())
-                    {
-                        return fn();
-                    }
+                    if (on_worker()) return fn();
 
                     auto promise = std::make_shared<std::promise<decltype(fn())>>();
                     auto result = promise->get_future();
-                    if (!post([promise, fn] { promise->set_value(fn()); }))
-                    {
-                        throw std::runtime_error(tag_ + " is stopping");
-                    }
+                    if (!post([promise, fn] { promise->set_value(fn()); })) throw std::runtime_error(tag_ + " is stopping");
                     return result.get();
                 }
 

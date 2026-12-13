@@ -195,10 +195,7 @@ namespace ploutus
                             void modify_by_lid(uint64_t lid, Fn fn) 
                             {
                                 const auto it = by_lid_.find(lid);
-                                if (it == by_lid_.end()) 
-                                {
-                                    return;
-                                }
+                                if (it == by_lid_.end()) return;
 
                                 uint64_t old_rid = it->second.rid;
                                 fn(it->second);
@@ -206,10 +203,7 @@ namespace ploutus
                                 if (it->second.rid != old_rid) 
                                 {
                                     const auto rid_it = by_rid_.find(old_rid);
-                                    if (rid_it != by_rid_.end() && rid_it->second == lid) 
-                                    {
-                                        by_rid_.erase(rid_it);
-                                    }
+                                    if (rid_it != by_rid_.end() && rid_it->second == lid) by_rid_.erase(rid_it);
                                     by_rid_[it->second.rid] = it->second.lid;
                                 }
                             }
@@ -218,10 +212,7 @@ namespace ploutus
                             void modify_by_rid(uint64_t rid_key, Fn fn) 
                             {
                                 const auto rid_it = by_rid_.find(rid_key);
-                                if (rid_it == by_rid_.end()) 
-                                {
-                                    return;
-                                }
+                                if (rid_it == by_rid_.end()) return;
 
                                 modify_by_lid(rid_it->second, fn);
                             }

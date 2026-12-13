@@ -209,10 +209,7 @@ namespace
         gmtime_r(&secs, &tm);
         std::ostringstream oss;
         oss << std::put_time(&tm, fmt);
-        if (with_micros)
-        {
-            oss << "." << std::setw(6) << std::setfill('0') << (ns % 1000000000ULL) / 1000;
-        }
+        if (with_micros) oss << "." << std::setw(6) << std::setfill('0') << (ns % 1000000000ULL) / 1000;
         return oss.str();
     }
 

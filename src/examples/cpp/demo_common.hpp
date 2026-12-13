@@ -58,36 +58,21 @@ namespace ploutus
     inline std::string detect_repo_root()
     {
         const auto custom = getenv_or("PLOUTUS_REPO_ROOT", "");
-        if (!custom.empty())
-        {
-            return custom;
-        }
+        if (!custom.empty()) return custom;
 
         for (const char* key : {"PLOUTUS_HOME", "PLOUTUS_BUILD"})
         {
             const auto home = getenv_or(key, "");
-            if (home.empty())
-            {
-                continue;
-            }
+            if (home.empty()) continue;
 
             boost::filesystem::path p(home);
-            if (p.filename().string() == "ploutus" && p.parent_path().filename().string() == "build")
-            {
-                return p.parent_path().parent_path().string();
-            }
+            if (p.filename().string() == "ploutus" && p.parent_path().filename().string() == "build") return p.parent_path().parent_path().string();
 
-            if (boost::filesystem::is_directory(p / "src" / "adapters"))
-            {
-                return p.string();
-            }
+            if (boost::filesystem::is_directory(p / "src" / "adapters")) return p.string();
         }
         const boost::filesystem::path candidate =
             boost::filesystem::path(executable_dir()) / ".." / "..";
-        if (boost::filesystem::is_directory(candidate / "src" / "adapters"))
-        {
-            return boost::filesystem::absolute(candidate).string();
-        }
+        if (boost::filesystem::is_directory(candidate / "src" / "adapters")) return boost::filesystem::absolute(candidate).string();
         return "";
     }
 
@@ -101,10 +86,7 @@ namespace ploutus
     {
         boost::system::error_code ec;
         const boost::filesystem::path canonical = boost::filesystem::canonical(path, ec);
-        if (!ec)
-        {
-            return canonical.string();
-        }
+        if (!ec) return canonical.string();
 
         return boost::filesystem::absolute(path).string();
     }
@@ -112,67 +94,40 @@ namespace ploutus
     /** Resolve a relative path from cwd, repo root, or the executable directory. */
     inline std::string resolve_existing_path(const std::string& path)
     {
-        if (path.empty())
-        {
-            return path;
-        }
+        if (path.empty()) return path;
         namespace fs = boost::filesystem;
         const fs::path p(path);
-        if (p.is_absolute() && fs::exists(p))
-        {
-            return p.string();
-        }
+        if (p.is_absolute() && fs::exists(p)) return p.string();
 
         const fs::path cwd_rel = fs::absolute(p);
-        if (fs::exists(cwd_rel))
-        {
-            return normalize_display_path(cwd_rel);
-        }
+        if (fs::exists(cwd_rel)) return normalize_display_path(cwd_rel);
 
         const auto repo = detect_repo_root();
         if (!repo.empty())
         {
             const fs::path repo_rel = fs::path(repo) / p;
-            if (fs::exists(repo_rel))
-            {
-                return normalize_display_path(repo_rel);
-            }
+            if (fs::exists(repo_rel)) return normalize_display_path(repo_rel);
         }
         const fs::path exe_rel = fs::path(executable_dir()) / p;
-        if (fs::exists(exe_rel))
-        {
-            return normalize_display_path(exe_rel);
-        }
+        if (fs::exists(exe_rel)) return normalize_display_path(exe_rel);
         return path;
     }
 
     inline std::string resolve_config_dir(const std::string& dir)
     {
-        if (dir.empty())
-        {
-            return dir;
-        }
+        if (dir.empty()) return dir;
         namespace fs = boost::filesystem;
         const fs::path p(dir);
-        if (p.is_absolute() && path_is_usable_config_dir(p))
-        {
-            return p.string();
-        }
+        if (p.is_absolute() && path_is_usable_config_dir(p)) return p.string();
 
         const fs::path cwd_rel = fs::absolute(p);
-        if (path_is_usable_config_dir(cwd_rel))
-        {
-            return normalize_display_path(cwd_rel);
-        }
+        if (path_is_usable_config_dir(cwd_rel)) return normalize_display_path(cwd_rel);
 
         const auto repo = detect_repo_root();
         if (!repo.empty())
         {
             const fs::path repo_rel = fs::path(repo) / p;
-            if (path_is_usable_config_dir(repo_rel))
-            {
-                return normalize_display_path(repo_rel);
-            }
+            if (path_is_usable_config_dir(repo_rel)) return normalize_display_path(repo_rel);
         }
         return dir;
     }
@@ -185,16 +140,10 @@ namespace ploutus
 
     inline void warn_if_default_config_dir_unresolved()
     {
-        if (std::getenv("PLOUTUS_CONFIG_DIR") != nullptr)
-        {
-            return;
-        }
+        if (std::getenv("PLOUTUS_CONFIG_DIR") != nullptr) return;
         namespace fs = boost::filesystem;
         const std::string raw = "config";
-        if (fs::exists(fs::absolute(raw)))
-        {
-            return;
-        }
+        if (fs::exists(fs::absolute(raw))) return;
 
         const auto resolved = config_dir();
         if (resolved != raw && path_is_usable_config_dir(resolved))
@@ -208,10 +157,7 @@ namespace ploutus
     inline std::string replay_dir()
     {
         const auto custom = getenv_or("PLOUTUS_REPLAY_DIR", "");
-        if (!custom.empty())
-        {
-            return custom;
-        }
+        if (!custom.empty()) return custom;
         return resolve_existing_path("src/examples/python/replayed_futures");
     }
 
@@ -230,10 +176,7 @@ namespace ploutus
     /** Default PLOUTUS_TRADING_DAY to today when the variable is unset. */
     inline void ensure_trading_day_is_today()
     {
-        if (std::getenv("PLOUTUS_TRADING_DAY") != nullptr)
-        {
-            return;
-        }
+        if (std::getenv("PLOUTUS_TRADING_DAY") != nullptr) return;
 
         static const std::string today = local_trading_day_yyyymmdd();
         setenv("PLOUTUS_TRADING_DAY", today.c_str(), 0);
@@ -253,10 +196,7 @@ namespace ploutus
     {
         const auto day = trading_day();
         const auto custom = getenv_or("PLOUTUS_REPLAY_FILE", "");
-        if (!custom.empty())
-        {
-            return custom;
-        }
+        if (!custom.empty()) return custom;
         return replay_dir() + "/rb" + day + ".new";
     }
 
@@ -264,10 +204,7 @@ namespace ploutus
     {
         const auto day = trading_day();
         const auto custom = getenv_or("PLOUTUS_MARKET_UPDATE_FILE", "");
-        if (!custom.empty())
-        {
-            return custom;
-        }
+        if (!custom.empty()) return custom;
         return replay_dir() + "/" + day + ".market_update";
     }
 
@@ -275,10 +212,7 @@ namespace ploutus
     inline std::string legacy_tick_replay_file()
     {
         const auto custom = getenv_or("PLOUTUS_REPLAY_FILE", "");
-        if (!custom.empty())
-        {
-            return custom;
-        }
+        if (!custom.empty()) return custom;
         return replay_dir() + "/20161111.new";
     }
 
@@ -291,20 +225,11 @@ namespace ploutus
     inline std::string instrs_file()
     {
         const auto custom = getenv_or("PLOUTUS_INSTRS_FILE", "");
-        if (!custom.empty())
-        {
-            return resolve_existing_path(custom);
-        }
+        if (!custom.empty()) return resolve_existing_path(custom);
         const auto from_config = config_dir() + "/instrs.txt";
-        if (boost::filesystem::exists(from_config))
-        {
-            return normalize_display_path(boost::filesystem::path(from_config));
-        }
+        if (boost::filesystem::exists(from_config)) return normalize_display_path(boost::filesystem::path(from_config));
         const auto beside_exe = executable_dir() + "/instrs.txt";
-        if (boost::filesystem::exists(beside_exe))
-        {
-            return normalize_display_path(boost::filesystem::path(beside_exe));
-        }
+        if (boost::filesystem::exists(beside_exe)) return normalize_display_path(boost::filesystem::path(beside_exe));
         return from_config;
     }
 
@@ -312,10 +237,7 @@ namespace ploutus
     {
         std::vector<std::string> out;
         std::ifstream in(path.c_str());
-        if (!in)
-        {
-            return out;
-        }
+        if (!in) return out;
         std::string line;
         while (std::getline(in, line))
         {
@@ -329,10 +251,7 @@ namespace ploutus
                 ++start;
             }
 
-            if (start < line.size())
-            {
-                out.push_back(line.substr(start));
-            }
+            if (start < line.size()) out.push_back(line.substr(start));
         }
         return out;
     }

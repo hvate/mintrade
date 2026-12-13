@@ -43,10 +43,7 @@ class timer_i::timer_sys_t
         bool start(const milliseconds& interval, timer_i& t)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            if (!t.try_waiting())
-            {
-                return false;
-            }
+            if (!t.try_waiting()) return false;
             t.abs_ = monotonic_clock::now() + interval;
             abs_ordered_timers_.insert(&t);
             timers_.insert(&t);
@@ -91,10 +88,7 @@ class timer_i::timer_sys_t
                 auto now = monotonic_clock::now();
                 {
                     std::unique_lock<std::mutex> lock(mutex_);
-                    if (dead_)
-                    {
-                        return;
-                    }
+                    if (dead_) return;
 
                     auto it = abs_ordered_timers_.begin();
                     if (it == abs_ordered_timers_.end())
@@ -114,10 +108,7 @@ class timer_i::timer_sys_t
                     }
                 }
 
-                if (timer)
-                {
-                    timer->done();
-                }
+                if (timer) timer->done();
             }
         }
 
@@ -181,10 +172,7 @@ void timer_i::done()
 void timer_i::wait_done()
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    if (!done_)
-    {
-        cv_.wait(lock);
-    }
+    if (!done_) cv_.wait(lock);
 }
 
 void timer_i::cancel()

@@ -156,10 +156,7 @@ namespace regression_test
             void update_md(const std::string& port, double bid, double ask, uint64_t exchange_ns, uint64_t dataserver_ns = 0)
             {
                 auto* md = md_for_port(port);
-                if (md)
-                {
-                    fill_native_md(*md, md->contract, bid, ask, exchange_ns, dataserver_ns);
-                }
+                if (md) fill_native_md(*md, md->contract, bid, ask, exchange_ns, dataserver_ns);
             }
 
         private:

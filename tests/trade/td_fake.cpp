@@ -184,10 +184,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               const cancel_order_t& from,
               action_t& to) override final
       {
-          if (from.local_id())
-          {
-              to.UserOrderLocalID = from.local_id();
-          }
+          if (from.local_id()) to.UserOrderLocalID = from.local_id();
       }
       virtual string do_proto2td_order(
               const place_order_t& from,

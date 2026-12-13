@@ -37,10 +37,7 @@ void callback_market_t::recv(const msg_t& msg)
 {
     std::shared_lock<std::shared_timed_mutex> lock(mutex_);
     auto cb = callback_;
-    if (!cb)
-    {
-        return;
-    }
+    if (!cb) return;
 
     std::string data;
     switch (msg.type)

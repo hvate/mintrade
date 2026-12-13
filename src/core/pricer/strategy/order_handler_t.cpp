@@ -140,16 +140,10 @@ void order_handler_t::send_to_signal_server(msg_t& msg, std::shared_ptr<i::recep
  */
 void order_handler_t::recover_orders()
 {
-    if (orders_recovered_.exchange(true))
-    {
-        return;
-    }
+    if (orders_recovered_.exchange(true)) return;
 
     auto trade_server = std::dynamic_pointer_cast<trade::trade_server_t>(trade_server_);
-    if (!trade_server)
-    {
-        return;
-    }
+    if (!trade_server) return;
 
     recovery_done_ = false;
     std::weak_ptr<order_handler_t> weak = shared_from_this();
@@ -157,10 +151,7 @@ void order_handler_t::recover_orders()
         [weak](const trade::recovered_owner_state_t& state)
         {
             auto self = weak.lock();
-            if (!self)
-            {
-                return;
-            }
+            if (!self) return;
 
             const std::string& tag = self->tag_;
             if (state.volume != 0 && !self->position_monitor_->adopt_position(state.volume, state.avg_filled_price))
@@ -301,16 +292,10 @@ bool order_handler_t::is_duplicate_result(const order_result_t& result)
     const uint64_t id = result.local_id();
 
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    if (const auto done = done_result_sig_.find(id); done != done_result_sig_.end() && done->second == sig)
-    {
-        return true;
-    }
+    if (const auto done = done_result_sig_.find(id); done != done_result_sig_.end() && done->second == sig) return true;
 
     auto& sigs = active_result_sigs_[id];
-    if (sigs.count(sig))
-    {
-        return true;
-    }
+    if (sigs.count(sig)) return true;
 
     if (result.done())
     {
@@ -340,10 +325,7 @@ std::string order_handler_t::format_last_md_time() const
 void order_handler_t::reset_order_stat(uint64_t local_id)
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    if (auto* order = find_order_no_lock(local_id))
-    {
-        order->stat = 0;
-    }
+    if (auto* order = find_order_no_lock(local_id)) order->stat = 0;
 }
 
 void order_handler_t::on_ord_new(const msg_t& msg, const order_result_t& result)
@@ -383,10 +365,7 @@ void order_handler_t::on_td_session(const ploutus::protobuf::td_session_t& sessi
 
 void order_handler_t::set_td_connected(const bool connected, const char* state)
 {
-    if (td_connected_.exchange(connected) == connected)
-    {
-        return;
-    }
+    if (td_connected_.exchange(connected) == connected) return;
 
     if (connected)
     {
@@ -400,10 +379,7 @@ void order_handler_t::set_td_connected(const bool connected, const char* state)
 void order_handler_t::settle_rejected(const msg_t& msg, const order_result_t& result, const bool own_order)
 {
     position_monitor_->on_order_rejected(result.target_vo());
-    if (own_order && !is_known_order(result.local_id()))
-    {
-        on_first_report(result);
-    }
+    if (own_order && !is_known_order(result.local_id())) on_first_report(result);
 
     if (result.done())
         order_number_++;
@@ -470,10 +446,7 @@ void order_handler_t::on_ord_terminal(const msg_t& msg, const order_result_t& re
     if (result.done())
     {
         order_number_++;
-        if (!remove_order(result.local_id()))
-        {
-            on_first_report(result);
-        }
+        if (!remove_order(result.local_id())) on_first_report(result);
     }
     else
     {
@@ -528,10 +501,7 @@ bool order_handler_t::upsert_order(const order_result_t& result)
     if (!inserted)
     {
         auto& info = it->second;
-        if (!result.exchange_id().empty())
-        {
-            info.exchange_id = result.exchange_id();
-        }
+        if (!result.exchange_id().empty()) info.exchange_id = result.exchange_id();
         info.volume = result.remain_volume();
         info.price = result.target_px();
     }
@@ -564,10 +534,7 @@ bool order_handler_t::is_known_order(uint64_t local_id)
 
 order_handler_t::order_info_t* order_handler_t::find_order_no_lock(uint64_t local_id)
 {
-    if (auto it = bid_orders_.find(local_id); it != bid_orders_.end())
-    {
-        return &it->second;
-    }
+    if (auto it = bid_orders_.find(local_id); it != bid_orders_.end()) return &it->second;
 
     auto it = ask_orders_.find(local_id);
     return it == ask_orders_.end() ? nullptr : &it->second;
@@ -581,10 +548,7 @@ order_handler_t::order_info_t* order_handler_t::find_order_no_lock(uint64_t loca
 bool order_handler_t::on_first_report(const order_result_t& result)
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    if (recovered_ids_.erase(result.local_id()) != 0 || unconfirmed_orders_ == 0)
-    {
-        return false;
-    }
+    if (recovered_ids_.erase(result.local_id()) != 0 || unconfirmed_orders_ == 0) return false;
 
     const int64_t target_volume = order_target_volume(result);
     --unconfirmed_orders_;
@@ -774,10 +738,7 @@ void order_handler_t::cancel_where(const bool is_bid, const std::function<bool(c
         std::unique_lock<std::recursive_mutex> lock(mutex_);
         for (const auto& [id, order] : is_bid ? bid_orders_ : ask_orders_)
         {
-            if (pred(order))
-            {
-                ids.push_back(id);
-            }
+            if (pred(order)) ids.push_back(id);
         }
     }
 

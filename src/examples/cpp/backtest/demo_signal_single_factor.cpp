@@ -90,10 +90,7 @@ namespace
                     case msg_t::PUB_SIG:
                     {
                         const auto& sig = *static_cast<const signal_t*>(msg.buf);
-                        if (sig.name() != signal_name_)
-                        {
-                            break;
-                        }
+                        if (sig.name() != signal_name_) break;
                         ++pub_count_;
                         if (pub_count_ <= max_print_)
                         {

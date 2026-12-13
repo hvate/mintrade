@@ -301,10 +301,7 @@ namespace ploutus
 
                         std::unique_lock<std::mutex> report_lock(report_mutex_);
                         find_tracked_order(adapter_order_id, receptor, result);
-                        if (expected && (!result || receptor != expected))
-                        {
-                            return;
-                        }
+                        if (expected && (!result || receptor != expected)) return;
 
                         // 恢复查询（expected 非空）已按原会话匹配；实时回报需核对归属，
                         // 不属于该订单的委托回报按外部委托处理，成交回报直接忽略。
@@ -323,10 +320,7 @@ namespace ploutus
                         }
 
                         order_result_t snapshot;
-                        if (!apply_tracked_report(adapter_order_id, rep, receptor, *result, snapshot))
-                        {
-                            return;
-                        }
+                        if (!apply_tracked_report(adapter_order_id, rep, receptor, *result, snapshot)) return;
                         report_lock.unlock();
                         msg_t rsp = { msg_t::ORD_STS, &snapshot };
                         receptor->recv(rsp);
@@ -342,22 +336,13 @@ namespace ploutus
                         if (!receptor)
                         {
                             PLOUTUS_LOGW("[ftdc_td] receptor expired local_id={}", adapter_order_id);
-                            if (result.done())
-                            {
-                                erase_tracked_order(adapter_order_id);
-                            }
+                            if (result.done()) erase_tracked_order(adapter_order_id);
                             return false;
                         }
 
-                        if (rep.type == report_t::TRADE && !first_seen_trade(adapter_order_id, rep.data.traded))
-                        {
-                            return false;
-                        }
+                        if (rep.type == report_t::TRADE && !first_seen_trade(adapter_order_id, rep.data.traded)) return false;
 
-                        if (!update_result(rep, result))
-                        {
-                            return false;
-                        }
+                        if (!update_result(rep, result)) return false;
 
                         result.set_timestamp(rep.time);
                         if (result.done())
@@ -379,10 +364,7 @@ namespace ploutus
                             return;
                         }
 
-                        if (rep.type != report_t::ORDER)
-                        {
-                            return;
-                        }
+                        if (rep.type != report_t::ORDER) return;
 
                         const std::string exch_id = do_get_exch_order_id(rep.data.order);
                         const auto receptor = find_external_receptor(exch_id);
@@ -398,15 +380,9 @@ namespace ploutus
                         get_result_from_td(rep.data.order, result);
                         result.set_timestamp(rep.time);
                         msg_t rsp = { msg_t::ORD_STS, &result };
-                        if (listener)
-                        {
-                            listener->recv(rsp);
-                        }
+                        if (listener) listener->recv(rsp);
 
-                        if (!receptor)
-                        {
-                            return;
-                        }
+                        if (!receptor) return;
                         receptor->recv(rsp);
 
                         if (!result.done())
@@ -423,10 +399,7 @@ namespace ploutus
                     bool first_seen_trade(const std::string& adapter_order_id, const td_trade_field_t& trade)
                     {
                         const std::string trade_key = do_get_td_trade_key(trade);
-                        if (trade_key.empty())
-                        {
-                            return true;
-                        }
+                        if (trade_key.empty()) return true;
                         std::unique_lock<std::mutex> lock(mutex_);
                         auto it = tracked_orders_.find(adapter_order_id);
                         return it == tracked_orders_.end() || it->second.seen_trades.insert(trade_key).second;
@@ -472,10 +445,7 @@ namespace ploutus
                         {
                             std::unique_lock<std::mutex> lock(session_mutex_);
                             session_receptor_ = receptor;
-                            if (!session_.has_state() || !receptor)
-                            {
-                                return;
-                            }
+                            if (!session_.has_state() || !receptor) return;
                             current = session_;
                         }
                         msg_t msg = { msg_t::TD_SESSION, &current };
@@ -490,10 +460,7 @@ namespace ploutus
                             return;
                         }
 
-                        if (do_handle_action())
-                        {
-                            handle(report_t(*pInputAction, *pRspInfo, now_ns()));
-                        }
+                        if (do_handle_action()) handle(report_t(*pInputAction, *pRspInfo, now_ns()));
 
                         if (pRspInfo->ErrorID != 0) 
                         {
@@ -639,10 +606,7 @@ namespace ploutus
                         strcpy_s(login_.UserID, user.c_str());
                         strcpy_s(login_.BrokerID, broker.c_str());
                         strcpy_s(login_.Password, password.c_str());
-                        if (run_now)
-                        {
-                            run();
-                        }
+                        if (run_now) run();
                     }
 
                     td_exchange_imp_t(
@@ -670,10 +634,7 @@ namespace ploutus
                      */
                     void shutdown()
                     {
-                        if (shut_down_.exchange(true))
-                        {
-                            return;
-                        }
+                        if (shut_down_.exchange(true)) return;
 
                         stop_reconnect();
                         if (phost_)
@@ -748,10 +709,7 @@ namespace ploutus
                             catch (...)
                             {
                                 // 尚未调用柜台。逐单接收者能在没有 OrderRef 时确认本地拒单。
-                                if (result->has_local_id())
-                                {
-                                    erase_tracked_order(id);
-                                }
+                                if (result->has_local_id()) erase_tracked_order(id);
                                 lock.unlock();
                                 result->set_status(order_result_t::REJECT);
                                 result->set_done(true);
@@ -868,10 +826,7 @@ namespace ploutus
                         }
 
                         const int send_rc = do_query_action_with_id(query_order, phost_, req_id);
-                        if (send_rc != 0)
-                        {
-                            fail_query_rsp(req_id, send_rc);
-                        }
+                        if (send_rc != 0) fail_query_rsp(req_id, send_rc);
                     }
 
                     // 新委托的第一条回报：NEW，未成交、未撤，剩余为委托量
@@ -890,10 +845,7 @@ namespace ploutus
                         result->set_cancel_volume(0);
                         result->set_remain_volume(place_order.volume());
                         result->set_exchange_id("");
-                        if (place_order.has_logical_id())
-                        {
-                            result->set_logical_id(place_order.logical_id());
-                        }
+                        if (place_order.has_logical_id()) result->set_logical_id(place_order.logical_id());
                         return result;
                     }
 
@@ -1093,26 +1045,17 @@ namespace ploutus
                     // 外部撤单（EXT_ABT）被柜台拒绝：按交易所编号找到发起方，回 CANCEL_REJECTED
                     void notify_external_cancel_rejected(const report_t& rep)
                     {
-                        if (rep.data.action.resp.ErrorID == 0)
-                        {
-                            return;
-                        }
+                        if (rep.data.action.resp.ErrorID == 0) return;
 
                         notify_external_cancel_rejected(do_get_action_exch_id(rep.data.action.action), rep.data.action.resp.ErrorID, rep.time);
                     }
 
                     void notify_external_cancel_rejected(const std::string& exch_id, int error_id, uint64_t time)
                     {
-                        if (exch_id.empty())
-                        {
-                            return;
-                        }
+                        if (exch_id.empty()) return;
 
                         const auto receptor = find_external_receptor(exch_id);
-                        if (!receptor)
-                        {
-                            return;
-                        }
+                        if (!receptor) return;
 
                         PLOUTUS_LOGW("[ftdc_td][external_cancel] cancel rejected exch_id={} error_id={}", exch_id, error_id);
                         order_result_t result;
@@ -1189,15 +1132,9 @@ namespace ploutus
                             {
                                 const int64_t previous_filled = result.filled_volume();
                                 double previous_avg = 0.0;
-                                if (result.has_avg_filled_px())
-                                {
-                                    previous_avg = result.avg_filled_px();
-                                }
+                                if (result.has_avg_filled_px()) previous_avg = result.avg_filled_px();
 
-                                if (!do_td2proto_result(rep.data.traded, result))
-                                {
-                                    return false;
-                                }
+                                if (!do_td2proto_result(rep.data.traded, result)) return false;
 
                                 // 派生适配器负责设置：
                                 //   result.volume()  = 本次带符号成交量
@@ -1281,16 +1218,10 @@ namespace ploutus
                         std::lock_guard<std::mutex> report_lock(report_mutex_);
                         std::unique_lock<std::mutex> lock(mutex_);
                         auto ord = order_ids_.find(local_id);
-                        if (ord == order_ids_.end())
-                        {
-                            return std::nullopt;
-                        }
+                        if (ord == order_ids_.end()) return std::nullopt;
 
                         auto it = tracked_orders_.find(ord->second);
-                        if (it == tracked_orders_.end())
-                        {
-                            return std::nullopt;
-                        }
+                        if (it == tracked_orders_.end()) return std::nullopt;
                         return tracked_ref_t{ it->first, it->second.local_id, it->second.result->exchange_id() };
                     }
 
@@ -1316,19 +1247,13 @@ namespace ploutus
                         {
                             std::unique_lock<std::mutex> lock(mutex_);
                             auto it = tracked_orders_.find(order_id);
-                            if (it == tracked_orders_.end())
-                            {
-                                return;
-                            }
+                            if (it == tracked_orders_.end()) return;
                             local_id = it->second.local_id;
                             tracked_orders_.erase(it);
 
                             // local_id 撞号时别删掉别的委托的映射
                             auto ord = order_ids_.find(local_id);
-                            if (ord != order_ids_.end() && ord->second == order_id)
-                            {
-                                order_ids_.erase(ord);
-                            }
+                            if (ord != order_ids_.end() && ord->second == order_id) order_ids_.erase(ord);
                         }
                         do_forget_order(local_id);
                     }
@@ -1338,10 +1263,7 @@ namespace ploutus
                     {
                         std::unique_lock<std::mutex> lock(mutex_);
                         auto it = pending_queries_.find(request_id);
-                        if (it == pending_queries_.end())
-                        {
-                            return false;
-                        }
+                        if (it == pending_queries_.end()) return false;
                         pending = std::move(it->second);
                         pending_queries_.erase(it);
                         return true;
@@ -1432,25 +1354,13 @@ namespace ploutus
                         }
 
                         auto& data = *pending.result;
-                        if (data.commission)
-                        {
-                            data.commission->set_succeed(true);
-                        }
+                        if (data.commission) data.commission->set_succeed(true);
 
-                        if (data.position)
-                        {
-                            data.position->set_succeed(true);
-                        }
+                        if (data.position) data.position->set_succeed(true);
 
-                        if (data.placeorder)
-                        {
-                            data.placeorder->set_succeed(true);
-                        }
+                        if (data.placeorder) data.placeorder->set_succeed(true);
 
-                        if (data.customercapital)
-                        {
-                            data.customercapital->set_succeed(true);
-                        }
+                        if (data.customercapital) data.customercapital->set_succeed(true);
                         deliver_query(pending.receptor, data);
                     }
 
@@ -1472,10 +1382,7 @@ namespace ploutus
                     // 回调收尾的常用写法：不是最后一包什么也不做；最后一包带错误码按失败交付，否则按成功交付
                     void complete_query(int request_id, bool last, int error_id)
                     {
-                        if (!last)
-                        {
-                            return;
-                        }
+                        if (!last) return;
 
                         if (error_id != 0)
                         {
@@ -1540,10 +1447,7 @@ namespace ploutus
                             receptor->recv(msg);
                         }
 
-                        if (state == ploutus::protobuf::td_session_t::LOGGED_IN)
-                        {
-                            wake_reconnect();
-                        }
+                        if (state == ploutus::protobuf::td_session_t::LOGGED_IN) wake_reconnect();
                     }
 
                     // 一次认证 / 登录有了结果：叫醒还在等首次登录的 run()
@@ -1656,10 +1560,7 @@ namespace ploutus
                     void stop_reconnect()
                     {
                         wake_reconnect();
-                        if (reconnect_thread_.joinable())
-                        {
-                            reconnect_thread_.join();
-                        }
+                        if (reconnect_thread_.joinable()) reconnect_thread_.join();
                     }
 
                     std::mutex mutex_;                         // 护模板自己的在途委托表、查询登记、登录应答；适配器用自己的锁

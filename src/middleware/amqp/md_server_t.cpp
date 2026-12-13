@@ -67,10 +67,7 @@ class md_server_t::server_imp_t
                     msg.get_body().get(content, length);
 
                     auto instr = std::string(static_cast<const char*>(content), length);
-                    if (fanout_instrs_.find(instr) != fanout_instrs_.end())
-                    {
-                        return;
-                    }
+                    if (fanout_instrs_.find(instr) != fanout_instrs_.end()) return;
 
                     fanout_instrs_.insert(instr);
                     subscription_t subscription;

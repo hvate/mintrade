@@ -49,20 +49,11 @@ void top_mode_t::init_top_param(const std::string& strategy, top_param_t& param)
     if (strategy_parser_t::has_param(strategy, "trade_logic"))
     {
         std::string trade_logic = strategy_parser_t::get_string_param(strategy, "trade_logic");
-        if (trade_logic.find("top") != std::string::npos)
-        {
-            param.trade_logic |= top_param_t::Top;
-        }
+        if (trade_logic.find("top") != std::string::npos) param.trade_logic |= top_param_t::Top;
 
-        if (trade_logic.find("std") != std::string::npos)
-        {
-            param.trade_logic |= top_param_t::Std;
-        }
+        if (trade_logic.find("std") != std::string::npos) param.trade_logic |= top_param_t::Std;
 
-        if (trade_logic.find("sum") != std::string::npos)
-        {
-            param.trade_logic |= top_param_t::StdSum;
-        }
+        if (trade_logic.find("sum") != std::string::npos) param.trade_logic |= top_param_t::StdSum;
     }
     else
     {
@@ -94,10 +85,7 @@ void top_mode_t::init_top_param(const std::string& strategy, top_param_t& param)
     init_checkpoints(param.check_points_flatten, check_points_flatten);
         
     param.px_move = false;
-    if (strategy_parser_t::has_param(strategy, "px_move"))
-    {
-        param.px_move = (strategy_parser_t::get_string_param(strategy, "px_move")=="true");
-    }
+    if (strategy_parser_t::has_param(strategy, "px_move")) param.px_move = (strategy_parser_t::get_string_param(strategy, "px_move")=="true");
 
     param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");
     param.take_profit = strategy_parser_t::get_double_param(strategy, "take_profit");

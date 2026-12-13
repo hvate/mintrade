@@ -39,10 +39,7 @@ namespace
     double base_price_for_contract(const std::string& contract)
     {
         const auto custom = getenv_or("PLOUTUS_REPLAY_BASE_PX", "");
-        if (!custom.empty())
-        {
-            return std::atof(custom.c_str());
-        }
+        if (!custom.empty()) return std::atof(custom.c_str());
         return contract.size() >= 2 && contract.compare(0, 2, "cu") == 0 ? 47250.0 : 3200.0;
     }
 
@@ -96,16 +93,10 @@ namespace
         namespace fs = boost::filesystem;
         const fs::path out(path);
         const fs::path parent = out.parent_path();
-        if (!parent.empty() && !fs::exists(parent))
-        {
-            fs::create_directories(parent);
-        }
+        if (!parent.empty() && !fs::exists(parent)) fs::create_directories(parent);
 
         std::ofstream out_file(path, std::ios::binary | std::ios::trunc);
-        if (!out_file)
-        {
-            throw std::runtime_error("cannot open for write: " + path);
-        }
+        if (!out_file) throw std::runtime_error("cannot open for write: " + path);
 
         const uint64_t base_ns = session_base_ns();
         for (int i = 0; i < num_ticks; ++i)
@@ -117,10 +108,7 @@ namespace
             out_file.write(payload.data(), static_cast<std::streamsize>(payload.size()));
         }
 
-        if (!out_file)
-        {
-            throw std::runtime_error("write failed: " + path);
-        }
+        if (!out_file) throw std::runtime_error("write failed: " + path);
     }
 
 } // namespace
@@ -138,10 +126,7 @@ int main(int argc, char** argv)
     else
     {
         const auto env_num = getenv_or("PLOUTUS_REPLAY_NUM_TICKS", "");
-        if (!env_num.empty())
-        {
-            num_ticks = std::max(1, std::atoi(env_num.c_str()));
-        }
+        if (!env_num.empty()) num_ticks = std::max(1, std::atoi(env_num.c_str()));
     }
 
     const std::string out_path =

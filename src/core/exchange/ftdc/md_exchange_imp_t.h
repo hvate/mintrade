@@ -99,10 +99,7 @@ namespace ploutus
                 // ActionDay 没填时用本机日期
                 static std::string to_date(const md_data_field_t& data)
                 {
-                    if (data.ActionDay[0] == '\0')
-                    {
-                        return calendar_time_t::local_time().date_str();
-                    }
+                    if (data.ActionDay[0] == '\0') return calendar_time_t::local_time().date_str();
 
                     return ftdc_field_str(data.ActionDay);
                 }
@@ -148,19 +145,13 @@ namespace ploutus
                         to.set_lastprice(from.LastPrice);
                         to.set_volume(from.Volume);
 
-                        if (to.bid_size() > 1)
-                        {
-                            to.clear_bid();
-                        }
+                        if (to.bid_size() > 1) to.clear_bid();
 
                         auto bid = to.bid_size() > 0 ? to.mutable_bid(0) : to.add_bid();
                         bid->set_price(from.BidPrice1);
                         bid->set_volume(from.BidVolume1);
 
-                        if (to.ask_size() > 1)
-                        {
-                            to.clear_ask();
-                        }
+                        if (to.ask_size() > 1) to.clear_ask();
 
                         auto ask = to.ask_size() > 0 ? to.mutable_ask(0) : to.add_ask();
                         ask->set_price(from.AskPrice1);
@@ -347,10 +338,7 @@ namespace ploutus
                         raw_data_process(*pDepthMarketData);
                         const char* instrument = pDepthMarketData->InstrumentID;
                         const auto receptors = find_receptors(instrument);
-                        if (receptors.empty())
-                        {
-                            return;
-                        }
+                        if (receptors.empty()) return;
 
                         // 同一合约固定到同一 worker，保证 tick 按到达顺序送给 receptor。
                         const size_t key = thread_pool_t::key_of(
@@ -445,15 +433,9 @@ namespace ploutus
                             answered = cv_.wait_for(lock, std::chrono::seconds(30), [this] { return login_done_.load(); });
                         }
 
-                        if (!answered)
-                        {
-                            abort_login("md_exchange_imp_t: login timeout");
-                        }
+                        if (!answered) abort_login("md_exchange_imp_t: login timeout");
 
-                        if (!login_ok_.load())
-                        {
-                            abort_login("md_exchange_imp_t: login failed");
-                        }
+                        if (!login_ok_.load()) abort_login("md_exchange_imp_t: login failed");
 
                         subscribe_thread_running_ = true;
                         subscribe_thread_ = std::thread(&md_exchange_imp_t::subscribe_thread_loop, this);
@@ -476,10 +458,7 @@ namespace ploutus
                      */
                     void shutdown()
                     {
-                        if (shut_down_.exchange(true))
-                        {
-                            return;
-                        }
+                        if (shut_down_.exchange(true)) return;
 
                         // 持锁改标志：订阅线程要么还没进 wait（会看到标志），要么在 wait 里（被叫醒）。
                         // 拿到锁也说明手上持锁的退订已做完，之后的退订都会看到 shut_down_，不再碰 API
@@ -488,10 +467,7 @@ namespace ploutus
                             subscribe_thread_running_ = false;
                         }
                         cv_.notify_all();
-                        if (subscribe_thread_.joinable())
-                        {
-                            subscribe_thread_.join();
-                        }
+                        if (subscribe_thread_.joinable()) subscribe_thread_.join();
 
                         if (phost_)
                         {
@@ -570,10 +546,7 @@ namespace ploutus
 
                         // 交给订阅线程发；同一合约排了几个 receptor 也只发一次（见 send_subscriptions）
                         to_subscribe_.emplace(instrmt, receptor);
-                        if (to_subscribe_.size() >= kSubscribeBatch)
-                        {
-                            cv_.notify_one();
-                        }
+                        if (to_subscribe_.size() >= kSubscribeBatch) cv_.notify_one();
                     }
 
                     void unsubscribe(const unsubscription_t&, const std::shared_ptr<receptor_i>& receptor)
@@ -601,10 +574,7 @@ namespace ploutus
 
                             for (const auto& contract : dropped)
                             {
-                                if (find_receptors(contract).empty())
-                                {
-                                    unused_contracts.insert(contract);
-                                }
+                                if (find_receptors(contract).empty()) unused_contracts.insert(contract);
                             }
 
                             // 别人还在等 ACK、等应答或排着的合约不退；这个 receptor 自己还在等应答的，就退不干净
@@ -615,10 +585,7 @@ namespace ploutus
 
                             for (const auto& entry : subscribing_)
                             {
-                                if (entry.second == receptor)
-                                {
-                                    complete = false;
-                                }
+                                if (entry.second == receptor) complete = false;
                                 unused_contracts.erase(entry.first);
                             }
 
@@ -661,10 +628,7 @@ namespace ploutus
                             }
                         }
 
-                        if (!complete)
-                        {
-                            PLOUTUS_LOGW("[ftdc_md] The receptor cannot be fully unsubscribed because it is waiting for some subscription response");
-                        }
+                        if (!complete) PLOUTUS_LOGW("[ftdc_md] The receptor cannot be fully unsubscribed because it is waiting for some subscription response");
 
                         unsubscription_result_t result;
                         result.set_is_complete(complete);
@@ -682,10 +646,7 @@ namespace ploutus
                         msg_t msg = { msg_t::ACK_MKT, &sub_result };
                         for (const auto& receptor : receptors)
                         {
-                            if (!still_acking(instrument, receptor, false))
-                            {
-                                continue;
-                            }
+                            if (!still_acking(instrument, receptor, false)) continue;
 
                             receptor->recv(msg);
                             still_acking(instrument, receptor, true);
@@ -741,17 +702,11 @@ namespace ploutus
                         }
 
                         pthread_getaffinity_np(pthread_self(), sizeof(cpus), &cpus);
-                        if (CPU_COUNT(&cpus) <= 1)
-                        {
-                            return cpus;
-                        }
+                        if (CPU_COUNT(&cpus) <= 1) return cpus;
 
                         for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu)
                         {
-                            if (!CPU_ISSET(cpu, &cpus))
-                            {
-                                continue;
-                            }
+                            if (!CPU_ISSET(cpu, &cpus)) continue;
 
                             if (host)
                             {
@@ -774,10 +729,7 @@ namespace ploutus
                         while (subscribe_thread_running_)
                         {
                             cv_.wait_for(lock, std::chrono::seconds(1));
-                            if (!subscribe_thread_running_)
-                            {
-                                break;
-                            }
+                            if (!subscribe_thread_running_) break;
 
                             send_resubscriptions(lock);
                             send_subscriptions(lock);

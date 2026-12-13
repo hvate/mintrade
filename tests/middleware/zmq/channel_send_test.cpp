@@ -73,10 +73,7 @@ namespace
                 {
                     for (const auto& frame : frames_)
                     {
-                        if (frame.first == msg)
-                        {
-                            return true;
-                        }
+                        if (frame.first == msg) return true;
                     }
                     return false;
                 });

@@ -62,19 +62,13 @@ namespace ploutus
                         to.set_turnover(from.Turnover);
                         to.set_openinterest(from.OpenInterest);
 
-                        if (to.bid_size() > 1)
-                        {
-                            to.clear_bid();
-                        }
+                        if (to.bid_size() > 1) to.clear_bid();
 
                         auto bid = to.bid_size() > 0 ? to.mutable_bid(0) : to.add_bid();
                         bid->set_price(from.BidPrice1);
                         bid->set_volume(from.BidVolume1);
 
-                        if (to.ask_size() > 1)
-                        {
-                            to.clear_ask();
-                        }
+                        if (to.ask_size() > 1) to.clear_ask();
 
                         auto ask = to.ask_size() > 0 ? to.mutable_ask(0) : to.add_ask();
                         ask->set_price(from.AskPrice1);
@@ -135,17 +129,11 @@ namespace
               void RegisterFront(char* pszFrontAddress)
               {
                   ip_ = pszFrontAddress;
-                  if (ip_.substr(0, 6) == "tcp://")
-                  {
-                      ip_ = ip_.substr(6);
-                  }
+                  if (ip_.substr(0, 6) == "tcp://") ip_ = ip_.substr(6);
 
                   port_ = 6001;
                   auto pos = ip_.find(':');
-                  if (pos != std::string::npos)
-                  {
-                      port_ = stoi(ip_.substr(pos + 1));
-                  }
+                  if (pos != std::string::npos) port_ = stoi(ip_.substr(pos + 1));
 
                   ip_ = ip_.substr(0, pos);
               }
@@ -181,10 +169,7 @@ namespace
             virtual void OnSubMarketData(XTPST* ticker, XTPRI* error_info, bool is_last) final
             {
                 static XTPRI noError{};
-                if (!error_info)
-                {
-                    error_info = &noError;
-                }
+                if (!error_info) error_info = &noError;
 
                 OnRspSubMarketData(ticker, error_info, 0, is_last);
             };

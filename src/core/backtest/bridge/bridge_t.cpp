@@ -66,10 +66,7 @@ uint64_t bridge_t::get_lastupdate()
     uint64_t last = 0L;
     for (auto s : strats_)
     {
-        if (s->get_lastupdate() > last)
-        {
-            last = s->get_lastupdate();
-        }
+        if (s->get_lastupdate() > last) last = s->get_lastupdate();
     }
     return last;
 }

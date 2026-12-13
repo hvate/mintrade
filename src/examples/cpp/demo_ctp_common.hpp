@@ -104,15 +104,9 @@ namespace ploutus
                 std::exit(0);
             }
 
-            if (arg.size() > 2 && arg.compare(0, 2, "--") == 0)
-            {
-                arg = arg.substr(2);
-            }
+            if (arg.size() > 2 && arg.compare(0, 2, "--") == 0) arg = arg.substr(2);
 
-            if (parse_mode_token(arg, out))
-            {
-                return true;
-            }
+            if (parse_mode_token(arg, out)) return true;
             std::cerr << "Unknown mode flag: " << argv[i] << "\n";
             print_ctp_live_usage(argv[0]);
             return false;
@@ -288,10 +282,7 @@ namespace ploutus
         }
 
         const auto from_instrs = load_instrs(instrs_file());
-        if (!from_instrs.empty())
-        {
-            return from_instrs;
-        }
+        if (!from_instrs.empty()) return from_instrs;
         return {dump_contract()};
     }
 
@@ -336,10 +327,7 @@ namespace ploutus
 
             void send_customer_capital_query()
             {
-                if (capital_query_sent_ || !td_)
-                {
-                    return;
-                }
+                if (capital_query_sent_ || !td_) return;
                 capital_query_sent_ = true;
                 const auto self = shared_from_this();
                 query_order_t query;

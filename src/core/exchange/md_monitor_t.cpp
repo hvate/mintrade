@@ -25,10 +25,7 @@ void md_monitor_t::unregister_receptor(const std::shared_ptr<i::receptor_i>& rec
         auto& contract = pair.first;
         auto& receptors = pair.second;
         receptors.erase(std::remove(receptors.begin(), receptors.end(), receptor), receptors.end());
-        if (receptors.empty())
-        {
-            unused_contracts.insert(contract);
-        }
+        if (receptors.empty()) unused_contracts.insert(contract);
     }
 
     for (auto& instr : unused_contracts)

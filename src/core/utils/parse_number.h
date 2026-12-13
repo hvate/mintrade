@@ -34,10 +34,7 @@ namespace ploutus
             inline std::string trim_blank(const std::string& text)
             {
                 const auto first = text.find_first_not_of(" \t\r\n");
-                if (first == std::string::npos)
-                {
-                    return std::string();
-                }
+                if (first == std::string::npos) return std::string();
                 const auto last = text.find_last_not_of(" \t\r\n");
                 return text.substr(first, last - first + 1);
             }
@@ -46,46 +43,31 @@ namespace ploutus
         inline double parse_double(const std::string& text, const std::string& field)
         {
             const std::string s = detail::trim_blank(text);
-            if (s.empty())
-            {
-                detail::throw_bad_number(field, text, "a number");
-            }
+            if (s.empty()) detail::throw_bad_number(field, text, "a number");
 
             char* end = nullptr;
             errno = 0;
             const double value = std::strtod(s.c_str(), &end);
-            if (end != s.c_str() + s.size() || errno == ERANGE || !std::isfinite(value))
-            {
-                detail::throw_bad_number(field, text, "a finite number");
-            }
+            if (end != s.c_str() + s.size() || errno == ERANGE || !std::isfinite(value)) detail::throw_bad_number(field, text, "a finite number");
             return value;
         }
 
         inline int64_t parse_int64(const std::string& text, const std::string& field)
         {
             const std::string s = detail::trim_blank(text);
-            if (s.empty())
-            {
-                detail::throw_bad_number(field, text, "an integer");
-            }
+            if (s.empty()) detail::throw_bad_number(field, text, "an integer");
 
             char* end = nullptr;
             errno = 0;
             const long long value = std::strtoll(s.c_str(), &end, 10);
-            if (end != s.c_str() + s.size() || errno == ERANGE)
-            {
-                detail::throw_bad_number(field, text, "an integer");
-            }
+            if (end != s.c_str() + s.size() || errno == ERANGE) detail::throw_bad_number(field, text, "an integer");
             return static_cast<int64_t>(value);
         }
 
         inline int parse_int(const std::string& text, const std::string& field)
         {
             const int64_t value = parse_int64(text, field);
-            if (value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max())
-            {
-                detail::throw_bad_number(field, text, "an int");
-            }
+            if (value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max()) detail::throw_bad_number(field, text, "an int");
             return static_cast<int>(value);
         }
 
@@ -93,18 +75,12 @@ namespace ploutus
         {
             const std::string s = detail::trim_blank(text);
             // strtoull 会把 "-1" 当成 2^64-1，先拒绝负号
-            if (s.empty() || s[0] == '-')
-            {
-                detail::throw_bad_number(field, text, "a non-negative integer");
-            }
+            if (s.empty() || s[0] == '-') detail::throw_bad_number(field, text, "a non-negative integer");
 
             char* end = nullptr;
             errno = 0;
             const unsigned long long value = std::strtoull(s.c_str(), &end, 10);
-            if (end != s.c_str() + s.size() || errno == ERANGE)
-            {
-                detail::throw_bad_number(field, text, "a non-negative integer");
-            }
+            if (end != s.c_str() + s.size() || errno == ERANGE) detail::throw_bad_number(field, text, "a non-negative integer");
             return static_cast<uint64_t>(value);
         }
     } // namespace utils

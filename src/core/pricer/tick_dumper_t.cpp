@@ -39,10 +39,7 @@ tick_dumper_t::~tick_dumper_t(void)
 
 void tick_dumper_t::recv(const protobuf::msg_t& msg)
 {
-    if (msg.type != msg_t::PUB_MKT)
-    {
-        return;
-    }
+    if (msg.type != msg_t::PUB_MKT) return;
 
     const market_data_t& md = *((const market_data_t*)msg.buf);
     auto date = md.tradingday();

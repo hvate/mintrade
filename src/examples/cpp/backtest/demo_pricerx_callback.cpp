@@ -36,20 +36,14 @@ namespace
             case msg_t::PUB_MKT:
             {
                 market_data_t md;
-                if (md.ParseFromString(payload))
-                {
-                    std::cout << "[PUB_MKT] " << md.contract() << " last=" << md.lastprice() << "\n";
-                }
+                if (md.ParseFromString(payload)) std::cout << "[PUB_MKT] " << md.contract() << " last=" << md.lastprice() << "\n";
                 break;
             }
 
             case msg_t::ACK_MKT:
             {
                 subscription_result_t result;
-                if (result.ParseFromString(payload))
-                {
-                    std::cout << "[ACK_MKT] accept=" << result.is_accept() << "\n";
-                }
+                if (result.ParseFromString(payload)) std::cout << "[ACK_MKT] accept=" << result.is_accept() << "\n";
                 break;
             }
 

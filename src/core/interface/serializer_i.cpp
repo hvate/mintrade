@@ -38,10 +38,7 @@ void serializer_i::do_commit()
 
 deserializer_i& deserializer_i::refresh()
 {
-    if (!is_end())
-    {
-        do_refresh();
-    }
+    if (!is_end()) do_refresh();
     return *this;
 }
 
@@ -51,10 +48,7 @@ void deserializer_i::do_refresh()
 
 void deserializer_i::do_absorb(serializable_i& v)
 {
-    if (!is_end())
-    {
-        v.absorb(*this);
-    }
+    if (!is_end()) v.absorb(*this);
 }
 
 void deserializer_i::do_finish()
@@ -63,10 +57,7 @@ void deserializer_i::do_finish()
 
 deserializer_i& deserializer_i::finish()
 {
-    if (!is_end())
-    {
-        do_finish();
-    }
+    if (!is_end()) do_finish();
     return *this;
 }
 

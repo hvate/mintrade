@@ -98,10 +98,7 @@ namespace ploutus
                 uint64_t current = seq.load();
                 for (;;)
                 {
-                    if ((current & 1) == 0 && seq.compare_exchange_weak(current, current + 1))
-                    {
-                        break;
-                    }
+                    if ((current & 1) == 0 && seq.compare_exchange_weak(current, current + 1)) break;
 
                     if (current & 1)
                     {
@@ -150,10 +147,7 @@ namespace ploutus
                     out.highest_price = highest_price.load();
 
                     // 读到的任一字段若来自之后的写，seq 必已变化（seq_cst 全序保证）
-                    if (seq.load() == before)
-                    {
-                        return out;
-                    }
+                    if (seq.load() == before) return out;
                 }
             }
 

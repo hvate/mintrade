@@ -88,15 +88,9 @@ namespace ts_test
                 result.set_filled_volume(filled * sign);
                 result.set_cancel_volume(canceled * sign);
                 result.set_remain_volume(order.volume() - (filled + canceled) * sign);
-                if (price > 0.0)
-                {
-                    result.set_price(price);
-                }
+                if (price > 0.0) result.set_price(price);
 
-                if (avg_px > 0.0)
-                {
-                    result.set_avg_filled_px(avg_px);
-                }
+                if (avg_px > 0.0) result.set_avg_filled_px(avg_px);
                 deliver(index, result);
             }
 
@@ -151,10 +145,7 @@ namespace ts_test
             void set_session_receptor(const std::shared_ptr<ploutus::i::receptor_i>& receptor) override
             {
                 listener_ = receptor;
-                if (has_state_)
-                {
-                    deliver();
-                }
+                if (has_state_) deliver();
             }
 
             void reconcile_order(const uint64_t td_id, const std::string&, const std::string&,
@@ -176,10 +167,7 @@ namespace ts_test
             void deliver()
             {
                 const auto listener = listener_.lock();
-                if (!listener)
-                {
-                    return;
-                }
+                if (!listener) return;
 
                 td_session_t session;
                 session.set_state(state_);

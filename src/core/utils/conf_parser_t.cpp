@@ -21,37 +21,25 @@ bool conf_parser_t::has_param(const std::string& conf, const std::string& key, c
 
 double conf_parser_t::get_double_param(const std::string& conf, const std::string& key, const std::string& param)
 {
-    if (has_param(conf, key, param))
-    {
-        return _get_conf_json(conf, key)[param].asDouble();
-    }
+    if (has_param(conf, key, param)) return _get_conf_json(conf, key)[param].asDouble();
     return 0.0;
 }
 
 int conf_parser_t::get_int_param(const std::string& conf, const std::string& key, const std::string& param)
 {
-    if (has_param(conf, key, param))
-    {
-        return _get_conf_json(conf, key)[param].asInt();
-    }
+    if (has_param(conf, key, param)) return _get_conf_json(conf, key)[param].asInt();
     return 0;
 }
 
 uint64_t conf_parser_t::get_uint64_param(const std::string& conf, const std::string& key, const std::string& param)
 {
-    if (has_param(conf, key, param))
-    {
-        return _get_conf_json(conf, key)[param].asUInt64();
-    }
+    if (has_param(conf, key, param)) return _get_conf_json(conf, key)[param].asUInt64();
     return 0L;
 }
 
 std::string conf_parser_t::get_string_param(const std::string& conf, const std::string& key, const std::string& param)
 {
-    if (has_param(conf, key, param))
-    {
-        return _get_conf_json(conf, key)[param].asString();
-    }
+    if (has_param(conf, key, param)) return _get_conf_json(conf, key)[param].asString();
     return "";
 }
 

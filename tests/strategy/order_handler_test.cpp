@@ -310,10 +310,7 @@ namespace
         public:
             void send(msg_t& msg, std::shared_ptr<receptor_i>) override
             {
-                if (msg.type == msg_t::ABT_ORD)
-                {
-                    cancels.push_back(*static_cast<const cancel_order_t*>(msg.buf));
-                }
+                if (msg.type == msg_t::ABT_ORD) cancels.push_back(*static_cast<const cancel_order_t*>(msg.buf));
             }
 
             std::vector<cancel_order_t> cancels;

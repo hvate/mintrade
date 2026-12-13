@@ -48,18 +48,12 @@ namespace ploutus
                 void recv(const protobuf::msg_t& message) override
                 {
                     const auto server = server_.lock();
-                    if (!server)
-                    {
-                        return;
-                    }
+                    if (!server) return;
 
                     switch (role_)
                     {
                         case role_t::order:
-                            if (message.type == protobuf::msg_t::ORD_STS)
-                            {
-                                server->post_order_report(ts_id_, report_of(message));
-                            }
+                            if (message.type == protobuf::msg_t::ORD_STS) server->post_order_report(ts_id_, report_of(message));
                             break;
 
                         case role_t::snapshot:

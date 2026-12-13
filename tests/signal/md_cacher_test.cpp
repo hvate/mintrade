@@ -30,10 +30,7 @@ namespace
         public:
             void recv(const msg_t& msg) override
             {
-                if (msg.type == msg_t::ACK_MKT)
-                {
-                    md = static_cast<ploutus::types::market_data_t*>(msg.buf);
-                }
+                if (msg.type == msg_t::ACK_MKT) md = static_cast<ploutus::types::market_data_t*>(msg.buf);
             }
 
             ploutus::types::market_data_t* md = nullptr;

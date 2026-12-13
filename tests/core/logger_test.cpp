@@ -23,10 +23,7 @@ namespace
             std::ifstream in(path);
             std::stringstream ss;
             ss << in.rdbuf();
-            if (ss.str().find(needle) != std::string::npos)
-            {
-                return true;
-            }
+            if (ss.str().find(needle) != std::string::npos) return true;
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
         return false;

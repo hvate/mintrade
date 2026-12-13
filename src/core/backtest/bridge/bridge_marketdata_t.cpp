@@ -152,30 +152,15 @@ class bridge_marketdata_t::tick_replay_feed_t : public ploutus::i::sender_i, pub
                 market_data_by_contract_[contract].timestamps.exchange = md_time;
                 market_data_by_contract_[contract].timestamps.dataserver = local_time;
 
-                if (md.has_max_price())
-                {
-                    market_data_by_contract_[contract].max_price = md.max_price();
-                }
+                if (md.has_max_price()) market_data_by_contract_[contract].max_price = md.max_price();
 
-                if (md.has_min_price())
-                {
-                    market_data_by_contract_[contract].min_price = md.min_price();
-                }
+                if (md.has_min_price()) market_data_by_contract_[contract].min_price = md.min_price();
 
-                if (md.has_lowest_price())
-                {
-                    market_data_by_contract_[contract].lowest_price = md.lowest_price();
-                }
+                if (md.has_lowest_price()) market_data_by_contract_[contract].lowest_price = md.lowest_price();
 
-                if (md.has_highest_price())
-                {
-                    market_data_by_contract_[contract].highest_price = md.highest_price();
-                }
+                if (md.has_highest_price()) market_data_by_contract_[contract].highest_price = md.highest_price();
 
-                if (md.has_open_price())
-                {
-                    market_data_by_contract_[contract].open_price = md.open_price();
-                }
+                if (md.has_open_price()) market_data_by_contract_[contract].open_price = md.open_price();
             }
         }
 
@@ -214,16 +199,10 @@ uint64_t bridge_marketdata_t::run()
 
     while(tick_feed_->read_next_tick(contract))
     {
-        if (tick_feed_->empty())
-        {
-            break;
-        }
+        if (tick_feed_->empty()) break;
 
         receptors = tick_feed_->find_receptors(contract);
-        if (receptors.empty())
-        {
-            continue;
-        }
+        if (receptors.empty()) continue;
 
         td_->recv(msg_t{msg_t::PUB_MKT, nullptr});
 

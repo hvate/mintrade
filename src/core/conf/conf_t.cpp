@@ -46,10 +46,7 @@ bool conf_t::reset(const std::string& name, const std::wstring& file)
 bool conf_t::merge(const std::string& name, const std::wstring& file)
 {
     std::shared_ptr<conf_t> overlay(new conf_t(file));
-    if (!overlay->loaded_ok_)
-    {
-        return false;
-    }
+    if (!overlay->loaded_ok_) return false;
 
     std::unique_lock<std::mutex> lock(mutex_);
     auto it = _name2conf.find(name);
@@ -78,10 +75,7 @@ const conf_t& conf_t::get(const std::string& name)
         if (fs::exists(fs::path(file)))
         {
             std::shared_ptr<conf_t> conf(new conf_t(file));
-            if (_name2conf.insert(make_pair(name, conf)).second)
-            {
-                return *conf;
-            }
+            if (_name2conf.insert(make_pair(name, conf)).second) return *conf;
         }
         static conf_t _dumb;
         return _dumb;
@@ -92,10 +86,7 @@ const conf_t& conf_t::get(const std::string& name)
 
 static inline void _merge(Json::Value& a, const Json::Value& b)
 {
-    if (!a.isObject() || !b.isObject())
-    {
-        return;
-    }
+    if (!a.isObject() || !b.isObject()) return;
 
     for (const auto& key : b.getMemberNames())
     {

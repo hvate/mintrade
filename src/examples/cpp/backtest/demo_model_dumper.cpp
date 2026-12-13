@@ -25,10 +25,7 @@ namespace
     std::string model_dump_file()
     {
         const auto custom = getenv_or("PLOUTUS_MODEL_DUMP_FILE", "");
-        if (!custom.empty())
-        {
-            return custom;
-        }
+        if (!custom.empty()) return custom;
         return replay_dir() + "/" + trading_day() + ".model_dump";
     }
 
@@ -57,10 +54,7 @@ int main(int argc, char** argv)
 
     load_model_dumper_configs();
 
-    if (boost::filesystem::exists(boost::filesystem::path(dump_file)))
-    {
-        std::remove(dump_file.c_str());
-    }
+    if (boost::filesystem::exists(boost::filesystem::path(dump_file))) std::remove(dump_file.c_str());
 
     std::vector<boost::filesystem::path> files{boost::filesystem::path(tick_file)};
     auto md = std::make_shared<md_replayer_t>(files);
@@ -71,10 +65,7 @@ int main(int argc, char** argv)
     const size_t ticks = md->run(0);
 
     std::uintmax_t size = 0;
-    if (boost::filesystem::exists(boost::filesystem::path(dump_file)))
-    {
-        size = boost::filesystem::file_size(boost::filesystem::path(dump_file));
-    }
+    if (boost::filesystem::exists(boost::filesystem::path(dump_file))) size = boost::filesystem::file_size(boost::filesystem::path(dump_file));
 
     std::cout << "--- result ---\n";
     std::cout << "Replay ticks processed: " << ticks << "\n";

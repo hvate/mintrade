@@ -26,10 +26,7 @@ namespace
         const auto deadline = chrono::steady_clock::now() + 2s;
         while (chrono::steady_clock::now() < deadline)
         {
-            if (condition())
-            {
-                return true;
-            }
+            if (condition()) return true;
             this_thread::sleep_for(1ms);
         }
         return condition();
@@ -46,10 +43,7 @@ TEST_CASE("actor runs posted jobs in order on one worker thread", "[actor]")
     {
         actor.post([&, i]
         {
-            if (i == 0)
-            {
-                worker = this_thread::get_id();
-            }
+            if (i == 0) worker = this_thread::get_id();
             CHECK(this_thread::get_id() == worker);
             order.push_back(i);
         });

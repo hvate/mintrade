@@ -45,15 +45,9 @@ namespace ploutus
         {
             std::unique_lock<std::mutex> lock(mutex_);
             const auto it = receptors_.find(result.local_id());
-            if (it != receptors_.end())
-            {
-                receptor = it->second.lock();
-            }
+            if (it != receptors_.end()) receptor = it->second.lock();
 
-            if (result.done())
-            {
-                receptors_.erase(result.local_id());
-            }
+            if (result.done()) receptors_.erase(result.local_id());
         }
 
         if (receptor)

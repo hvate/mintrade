@@ -84,10 +84,7 @@ namespace ploutus
                 std::fill_n(adjust, 5, NAN);
                 for (unsigned i = 0; i < inputs.size(); i++)
                 {
-                    if (i >= 5)
-                    {
-                        break;
-                    }
+                    if (i >= 5) break;
                     adjust[i] = inputs.at(i);
                 }
             }
@@ -98,10 +95,7 @@ namespace ploutus
                 std::fill(std::begin(checkpoints), std::end(checkpoints), 0ULL);
                 for (unsigned i = 0; i < inputs.size(); i++)
                 {
-                    if (i >= 10)
-                    {
-                        break;
-                    }
+                    if (i >= 10) break;
 
                     checkpoints[i] = ploutus::time::str2nano(inputs.at(i));
                 }
@@ -313,10 +307,7 @@ namespace ploutus
                 double lastprice = md->lastprice;
                 uint64_t md_time = ploutus::time::nano_in_day(uint64_t(md->timestamps.exchange));
 
-                if (md_time < stime)
-                {
-                    return false;
-                }
+                if (md_time < stime) return false;
 
                 uint64_t last = (bar_data.empty() ? 0L : bar_data.back().etime);
                 //update current bar
