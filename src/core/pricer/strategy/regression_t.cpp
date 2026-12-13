@@ -67,10 +67,7 @@ void regression_t::update_time_status()
     if (trading_hours_.is_trading_hour(exch_time_))
     {
         stat_.time_status = regression_stat_t::TRADING_HOUR;
-        if (trading_hours_.is_force_close(exch_time_))
-        {
-            stat_.time_status = regression_stat_t::CLOSE_TIME;
-        }
+        if (trading_hours_.is_force_close(exch_time_)) stat_.time_status = regression_stat_t::CLOSE_TIME;
     }
     else
     {
@@ -87,10 +84,7 @@ void regression_t::update_time_status()
     if (stat_.time_status == regression_stat_t::TRADING_HOUR)
     {
 
-        if (stat_.trading_status == regression_stat_t::PSEUDO_TRADING && exch_time_ > stat_.resume_time)
-        {
-            update_status(regression_stat_t::TRADING);
-        }
+        if (stat_.trading_status == regression_stat_t::PSEUDO_TRADING && exch_time_ > stat_.resume_time) update_status(regression_stat_t::TRADING);
     }
 }
 
@@ -149,20 +143,14 @@ void regression_t::forward_to_order_chain(const msg_t& msg)
         return;
     }
 
-    if (order_handler_)
-    {
-        order_handler_->recv(msg);
-    }
+    if (order_handler_) order_handler_->recv(msg);
 }
 
 /** ORD_STS 经 order_handler 链到达后，仅在终态用累计成交驱动 mode_->on_result。 */
 void regression_t::on_ord_sts(const msg_t& msg)
 {
     const auto& result = *static_cast<const order_result_t*>(msg.buf);
-    if (!result.done())
-    {
-        return;
-    }
+    if (!result.done()) return;
 
     mode_->on_result(result.filled_volume(), result.avg_filled_px());
 }
@@ -197,10 +185,7 @@ std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& stra
 regression_t::~regression_t()
 {
     // 没经 shutdown 就析构时，先停掉模式自己的后台任务（FAST 的延迟单），免得它在析构期间还发单
-    if (mode_)
-    {
-        mode_->shutdown();
-    }
+    if (mode_) mode_->shutdown();
 }
 
 /**
@@ -210,10 +195,7 @@ regression_t::~regression_t()
 void regression_t::recv(const msg_t& msg)
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
-    if (shut_down_)
-    {
-        return;
-    }
+    if (shut_down_) return;
 
     switch (msg.type)
     {
@@ -303,10 +285,7 @@ void regression_t::on_pub_mkt(const msg_t& msg)
         md_delay_.record(tag_, market_data_->timestamps.exchange, market_data_->timestamps.dataserver, stale);
     }
 
-    if (stale)
-    {
-        return;
-    }
+    if (stale) return;
     mode_->on_market();
 }
 
@@ -330,24 +309,15 @@ void regression_t::on_pub_sig(const msg_t& msg)
         update_time_status();
     }
 
-    if (stat_.use_bigsig && updated)
-    {
-        update_bigsig(param_.bigsig_param, param_.signal_param.cmpl_signal);
-    }
+    if (stat_.use_bigsig && updated) update_bigsig(param_.bigsig_param, param_.signal_param.cmpl_signal);
     mode_->after_update();
-    if (md_is_stale())
-    {
-        return;
-    }
+    if (md_is_stale()) return;
     mode_->on_signal();
 }
 
 bool regression_t::md_is_stale() const 
 {
-    if (max_md_delay_ns_ == 0 || stat_.time_status != regression_stat_t::TRADING_HOUR)
-    {
-        return false;
-    }
+    if (max_md_delay_ns_ == 0 || stat_.time_status != regression_stat_t::TRADING_HOUR) return false;
     return md_delay_monitor_t::delay_of(market_data_->timestamps.exchange, market_data_->timestamps.dataserver) > max_md_delay_ns_;
 }
 
@@ -358,10 +328,7 @@ bool regression_t::md_is_stale() const
 bool regression_t::update_status(trading_status_t status)
 {
     const auto from = stat_.trading_status;
-    if (from == status)
-    {
-        return true;
-    }
+    if (from == status) return true;
 
     // 合法转换：INIT→READY（行情+信号就绪）→TRADING↔PSEUDO_TRADING→STOPPED；运行中任一状态可 reset 回 INIT
     bool allowed = false;
@@ -411,10 +378,7 @@ bool regression_t::update_status(trading_status_t status)
             break;
 
         case regression_stat_t::TRADING:
-            if (from == regression_stat_t::PSEUDO_TRADING)
-            {
-                stat_.resume_time = 0;
-            }
+            if (from == regression_stat_t::PSEUDO_TRADING) stat_.resume_time = 0;
             PLOUTUS_LOGI("{} status changed from={} to={}", tag_, status_name(from), status_name(status));
             break;
 
@@ -453,25 +417,16 @@ void regression_t::update_trading_status()
             if (is_ready())
             {
                 update_status(regression_stat_t::READY);
-                if (stat_.is_start)
-                {
-                    update_status(regression_stat_t::TRADING);
-                }
+                if (stat_.is_start) update_status(regression_stat_t::TRADING);
             }
             break;
 
         case regression_stat_t::READY:
-            if (stat_.is_start)
-            {
-                update_status(regression_stat_t::TRADING);
-            }
+            if (stat_.is_start) update_status(regression_stat_t::TRADING);
             break;
 
         case regression_stat_t::PSEUDO_TRADING:
-            if (exch_time_ > stat_.resume_time)
-            {
-                update_status(regression_stat_t::TRADING);
-            }
+            if (exch_time_ > stat_.resume_time) update_status(regression_stat_t::TRADING);
             break;
 
         case regression_stat_t::TRADING:
@@ -489,10 +444,7 @@ void regression_t::check_loss_limits()
     const auto position = order_handler_->get_position();
     const bool max_loss = position.get_total_theo_pnl() <= -risk_.max_loss;
     const bool unrealized_max_loss = position.theo_u_pnl < -risk_.unrealized_max_loss;
-    if (!max_loss && !unrealized_max_loss)
-    {
-        return;
-    }
+    if (!max_loss && !unrealized_max_loss) return;
 
     if (max_loss)
     {
@@ -505,10 +457,7 @@ void regression_t::check_loss_limits()
         update_status(regression_stat_t::PSEUDO_TRADING);
     }
 
-    if (position.theo_position == 0 && position.current_position != 0)
-    {
-        close_all_position();
-    }
+    if (position.theo_position == 0 && position.current_position != 0) close_all_position();
 }
 
 /** stop/kill 路径：theo=0 且 actual≠0 时 smart_market_order 强平至空仓。 */
@@ -516,10 +465,7 @@ void regression_t::close_all_position()
 {
     std::unique_lock<std::recursive_mutex> lock(strategy_mutex_);
     auto position = order_handler_->get_position();
-    if (position.current_position == 0)
-    {
-        return;
-    }
+    if (position.current_position == 0) return;
     
     // 有挂单时先撤，避免 theo 卡死无法平仓
     order_handler_->cancel_all_orders();
@@ -569,10 +515,7 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
 
     for (auto& it : signals_)
     {
-        if (!it)
-        {
-            continue;
-        }
+        if (!it) continue;
 
         auto coeff_it = sig2coeff_.find(it->name);
         if (coeff_it == sig2coeff_.end())
@@ -582,7 +525,9 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
             continue;
         }
 
-        const double raw = double(it->value);
+        // value 与时间戳按同一版本读（Ss 在别的行情线程上写）
+        const auto snapshot = it->snapshot();
+        const double raw = snapshot.value;
         if (!std::isfinite(raw))
         {
             PLOUTUS_LOGW("{} update_signal: invalid value {}={}, skip", tag_, it->name, raw);
@@ -590,22 +535,19 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
         }
 
         // 时间戳取最大，兼容乱序；updated_signals 只记录“最新交易所时间”那批信号
-        if (it->time > last_exch)
+        if (snapshot.time > last_exch)
         {
-            last_exch = it->time;
+            last_exch = snapshot.time;
             updated_signals.clear();
         }
 
-        if (it->time == last_exch)
+        if (snapshot.time == last_exch)
         {
             updated_signals += (updated_signals.empty() ? "" : ", ")
                              + it->name + ": " + std::to_string(raw);
         }
 
-        if (it->local_time > last_local)
-        {
-            last_local = it->local_time;
-        }
+        if (snapshot.local_time > last_local) last_local = snapshot.local_time;
 
         const double weighted = coeff_it->second * raw;
         val += weighted;
@@ -710,10 +652,7 @@ void regression_t::update_bigsig(bigsig_param_t& param, const signal_stat_t& sig
         }
     }
 
-    if (!param.is_ready)
-    {
-        return;
-    }
+    if (!param.is_ready) return;
 
     bigsig_stat_t& bigsig = param.bigsig;
     if (signal_value > param.pos_thr || signal_value < -param.neg_thr)
@@ -772,10 +711,7 @@ void regression_t::show_position()
 void regression_t::show_pnl()
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
-    if (stat_.use_losswin && losswin_order_id_.size() > 0)
-    {
-        losswin_handler_->log_summary(losswin_order_id_);
-    }
+    if (stat_.use_losswin && losswin_order_id_.size() > 0) losswin_handler_->log_summary(losswin_order_id_);
 }
 
 void regression_t::show_risk()
@@ -799,10 +735,7 @@ void regression_t::print_signal_param(const signal_param_t& param)
 void regression_t::show_param()
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
-    if (mode_)
-    {
-        mode_->show_param();
-    }
+    if (mode_) mode_->show_param();
 }
 
 /** 置 is_start；若已 READY 则立即切换 TRADING。 */
@@ -810,10 +743,7 @@ void regression_t::start()
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
     stat_.is_start = true;
-    if (stat_.trading_status == regression_stat_t::READY)
-    {
-        update_status(regression_stat_t::TRADING);
-    }
+    if (stat_.trading_status == regression_stat_t::READY) update_status(regression_stat_t::TRADING);
 
     PLOUTUS_LOGI("{} start trading_status={}", tag_, int(stat_.trading_status));
 }
@@ -839,10 +769,7 @@ void regression_t::shutdown()
 {
     {
         std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
-        if (shut_down_)
-        {
-            return;
-        }
+        if (shut_down_) return;
         shut_down_ = true;
         PLOUTUS_LOGI("{} shutdown trading_status={} contract={}", tag_, int(stat_.trading_status), symbol_.contract);
     }
@@ -850,10 +777,7 @@ void regression_t::shutdown()
     // 先关发单口，再停模式自己的后台任务：正在执行的 FAST 延迟单发出的单在这里被丢弃。
     // 不持策略锁：FAST 任务不拿策略锁，但等它结束时也不该挡住别的线程
     order_handler_->shutdown();
-    if (mode_)
-    {
-        mode_->shutdown();
-    }
+    if (mode_) mode_->shutdown();
 }
 
 void regression_t::stop()

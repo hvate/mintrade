@@ -26,23 +26,20 @@ namespace ploutus
         {
             public:
                 /**
-                 * 因子 ACK 缓存：PUB_SIG 更新 signal_，ACK_SIG 用缓存 value 回填再转发。
-                 *
-                 * 配合 pinger_t::bingo 空 PUB_SIG 刷新策略侧最近因子快照。
+                 * 因子 ACK 缓存：ACK_SIG 写 name / contract / is_accept 后把 signal_ 交给策略；
+                 * PUB_SIG 按 seqlock 更新 value / time / local_time，配合 pinger_t::bingo 在批结束时提醒策略。
+                 * PUB_SIG 由 calc_t 持锁送进来，这里不往外调。
                 */
                 cacher_t(const std::shared_ptr<i::receptor_i>& receptor, const std::shared_ptr<pinger_t>& pinger);
                 ~cacher_t(void);
                 cacher_t(const cacher_t&) = delete;
                 cacher_t& operator = (const cacher_t&) = delete;
 
-                /**
-                 * PUB_SIG 更新 signal_ 缓存；ACK_SIG 用缓存 value 回填后再转发 receptor。
-                 * 空 PUB_SIG（pinger 触发）下发最近快照。
-                */
+                /** ACK_SIG 回填后转发策略；PUB_SIG 只更新 signal_ 缓存并 bingo，由 pinger 在批结束时通知策略。 */
                 virtual void recv(const protobuf::msg_t& msg) override;
 
             private:
-                signal_t signal_;                        // 最近一条 PUB_SIG 快照；ACK_SIG 用其 value 回填
+                signal_t signal_;                        // 最近一条 PUB_SIG 快照；策略持有其指针跨线程读
                 std::shared_ptr<pinger_t> pinger_;       // 配对 batcher；stop/bingo 触发空 PUB_SIG 刷新缓存
                 std::weak_ptr<i::receptor_i> receptor_;  // 下游策略或更外层包装；ACK 回填后转发
         };

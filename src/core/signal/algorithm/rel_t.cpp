@@ -14,10 +14,7 @@ using namespace ploutus::signal::algorithm;
 /** 每 tick：相对价差或 mid 变化率入 datum_（SHIFT keep_extra=1）。 */
 void rel_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data;
     data.time = uint64_t(md.timestamps().exchange());

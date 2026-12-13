@@ -112,10 +112,7 @@ void model_dumper_t::recv(const msg_t& msg)
         case msg_t::ACK_SIG:
         {
             auto signal = static_cast<signal_t*>(msg.buf);
-            if (signal->is_accept)
-            {
-                signals_[signal->name] = signal;
-            }
+            if (signal->is_accept) signals_[signal->name] = signal;
             PLOUTUS_LOGI("[model_dumper] subscribed signal {} {} total {}",
                 signal->name, signal->is_accept ? " successfully" : " failed", signals_.size());
 
@@ -175,28 +172,25 @@ void model_dumper_t::update_signals(const std::string& model)
 
     for (auto& it : model2signals_[model])
     {
-        if (signals_[it]->time > last)
+        // value 与时间戳按同一版本读（Ss 在别的行情线程上写）
+        const auto& name = signals_[it]->name;
+        const auto snapshot = signals_[it]->snapshot();
+        if (snapshot.time > last)
         {
-            last = signals_[it]->time;
+            last = snapshot.time;
             updated_signals = "";
         }
 
-        if (signals_[it]->time == last)
-        {
-            updated_signals += (updated_signals == "" ? "" : ", ") + signals_[it]->name + ": " + std::to_string(double(signals_[it]->value));
-        }
+        if (snapshot.time == last) updated_signals += (updated_signals == "" ? "" : ", ") + name + ": " + std::to_string(snapshot.value);
 
-        val += coeff[signals_[it]->name] * double(signals_[it]->value);
-        all_signals += (all_signals == "" ? "" : ", ") + signals_[it]->name + ": " + std::to_string(coeff[signals_[it]->name]*double(signals_[it]->value));
+        val += coeff[name] * snapshot.value;
+        all_signals += (all_signals == "" ? "" : ", ") + name + ": " + std::to_string(coeff[name] * snapshot.value);
     }
     PLOUTUS_LOGD("[model_dumper] model {} [received_signal] timestamp_market={} "
         "timestamp_signal={} signals: {{{}}} [signals]: signal_val={} {{{}}}",
         model, nano_to_string(uint64_t(md->timestamps.exchange)), last, updated_signals, val, all_signals);
 
-    if (last > last_signals_[model].lastupdate)
-    {
-        copy_signal(last_signals_[model], cmpl_signals_[model]);
-    }
+    if (last > last_signals_[model].lastupdate) copy_signal(last_signals_[model], cmpl_signals_[model]);
     last_signals_[model].lastupdate = last;
     // 时间戳与中间价要来自同一条 tick
     const auto snapshot = md->snapshot();

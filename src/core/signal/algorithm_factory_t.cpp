@@ -11,7 +11,8 @@
  *
  * 本文件职责：
  *   1. 匿名命名空间：calc / pwr / post / field / weight 的具体函数与 _get_* 解析器；
- *   2. create()：12 路 var 分支，向各 *_t 注入与 signals.conf 一致的依赖。
+ *   2. try_create()：12 路 var 分支，先检查配置再向各 *_t 注入与 signals.conf 一致的依赖；
+ *      is_supported() / create() 都走它。
  *
  * post_func_t（mode）签名：(newest, oldest, sum, size) → double，定义见 algorithm_i.h。
  * calc_func_t / pwr_func_t / field_func_t / weight_func_t / tv_pwr_func_t 亦同。
@@ -36,6 +37,9 @@
 #include "ploutus/utils/signal_parser_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 
+#include <cmath>
+#include <string>
+
 using namespace ploutus::signal;
 using namespace ploutus::signal::algorithm;
 using ploutus::utils::signal_parser_t;
@@ -51,10 +55,7 @@ namespace
      */
     std::pair<double, double> _type(double lastprice, double avg_px, double previous_mid_px, double vol_diff)
     {
-        if (vol_diff == 0.0)
-        {
-            return std::make_pair(0.0, 0.0);
-        }
+        if (vol_diff == 0.0) return std::make_pair(0.0, 0.0);
 
         double weight = 0.0;
         if (avg_px > previous_mid_px)
@@ -75,10 +76,7 @@ namespace
      */
     std::pair<double, double> _pxdiff(double lastprice, double avg_px, double previous_mid_px, double vol_diff)
     {
-        if (vol_diff == 0.0)
-        {
-            return std::make_pair(0.0, 0.0);
-        }
+        if (vol_diff == 0.0) return std::make_pair(0.0, 0.0);
 
         return std::make_pair(lastprice, avg_px);
     }
@@ -136,10 +134,7 @@ namespace
      */
     double _log_sqrt(double v)
     {
-        if (v == 0.0)
-        {
-            return 0.0;
-        }
+        if (v == 0.0) return 0.0;
 
         if (v < 1 && v >= 0)
         {
@@ -179,10 +174,7 @@ namespace
      */
     double _sqrt_tv_type(double v1, double v2, double tick)
     {
-        if (v1 == 0.0 || v2 == 0.0)
-        {
-            return 0.0;
-        }
+        if (v1 == 0.0 || v2 == 0.0) return 0.0;
 
         return _sqrt(v1/v2);
     }
@@ -224,113 +216,76 @@ namespace
     }
 
     /**
-     * 解析 signals.conf 的 field → field_func_t。
-     * 未知 field：PLOUTUS_UNREACHABLE（依赖 signal_parser_t 配置校验）。
+     * 解析 signals.conf 的 field → field_func_t；未知 field 返回空函数。
      */
     field_func_t _get_field(const std::string& signal)
     {
         auto field = signal_parser_t::get_field(signal);
-        if (field == "lastprice")
-        {
-            return _lastprice;
-        }
+        if (field == "lastprice") return _lastprice;
 
-        if (field == "mid")
-        {
-            return _mid;
-        }
+        if (field == "mid") return _mid;
 
-        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown field {} for signal {}", field, signal);
+        return nullptr;
     }
 
     /**
      * 解析 calc → calc_func_t，供 bv 等盘口量因子。
-     * 仅支持 DIFF / RATIO；TYPE / PXDIFF 走 _get_weight / _get_tv_pwr_from_calc。
+     * 仅支持 DIFF / RATIO，其余返回空函数；TYPE / PXDIFF 走 _get_weight / _get_tv_pwr_from_calc。
      */
     calc_func_t _get_calc(const std::string& signal)
     {
         auto calc = signal_parser_t::get_calc(signal);
-        if (calc == "RATIO")
-        {
-            return _ratio;
-        }
+        if (calc == "RATIO") return _ratio;
 
-        if (calc == "DIFF")
-        {
-            return _diff;
-        }
+        if (calc == "DIFF") return _diff;
 
-        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown calc {} for signal {}", calc, signal);
+        return nullptr;
     }
 
     /**
-     * tv 专用：calc=TYPE / PXDIFF → weight_func_t（每 tick 产出带符号权重对）。
+     * tv 专用：calc=TYPE / PXDIFF → weight_func_t（每 tick 产出带符号权重对）；其余返回空函数。
      */
     weight_func_t _get_weight(const std::string& signal)
     {
         auto calc = signal_parser_t::get_calc(signal);
-        if (calc == "TYPE")
-        {
-            return _type;
-        }
+        if (calc == "TYPE") return _type;
 
-        if (calc == "PXDIFF")
-        {
-            return _pxdiff;
-        }
+        if (calc == "PXDIFF") return _pxdiff;
 
-        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown tv calc {} for signal {}", calc, signal);
+        return nullptr;
     }
 
     /**
-     * tv 窗口满后的聚合函数：TYPE → _sqrt_tv_type；PXDIFF 再按 pwr 选 LINEAR/SQRT/LOG。
+     * tv 窗口满后的聚合函数：TYPE → _sqrt_tv_type；PXDIFF 再按 pwr 选 LINEAR/SQRT/LOG；其余返回空函数。
      */
     tv_pwr_func_t _get_tv_pwr_from_calc(const std::string& signal)
     {
         auto calc = signal_parser_t::get_calc(signal);
-        if (calc == "TYPE")
-        {
-            return _sqrt_tv_type;
-        }
+        if (calc == "TYPE") return _sqrt_tv_type;
 
         if (calc == "PXDIFF")
         {
-	        auto pwr = signal_parser_t::get_pwr(signal);
-            if (pwr == "SQRT")
-	        {
-	            return _sqrt_tv_pxdiff;
-	        }
+            auto pwr = signal_parser_t::get_pwr(signal);
+            if (pwr == "SQRT") return _sqrt_tv_pxdiff;
 
-	        if (pwr == "LOG")
-	        {
-	            return _log_sqrt_tv_pxdiff;
-	        }
+            if (pwr == "LOG") return _log_sqrt_tv_pxdiff;
 
-	        if (pwr == "LINEAR")
-	        {
-	            return _linear_tv_pxdiff;
-	        }
+            if (pwr == "LINEAR") return _linear_tv_pxdiff;
         }
 
-        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown tv pwr/calc for signal {}", signal);
+        return nullptr;
     }
 
     /**
      * 解析 pwr → pwr_func_t（单参数中间量变换）。
-     * rel 忽略配置，固定 _log；bv/bd 配 LOG 时用 _log_sqrt 而非 _log。
+     * rel 忽略配置，固定 _log；bv/bd 配 LOG 时用 _log_sqrt 而非 _log；未知 pwr 返回空函数。
      */
     pwr_func_t _get_pwr(const std::string& signal)
     {
-        if (signal_parser_t::get_var(signal) == "rel")
-        {
-            return _log;
-        }
+        if (signal_parser_t::get_var(signal) == "rel") return _log;
 
         auto pwr = signal_parser_t::get_pwr(signal);
-        if (pwr == "SQRT")
-        {
-            return _sqrt;
-        }
+        if (pwr == "SQRT") return _sqrt;
 
         if (pwr == "LOG")
         {
@@ -344,37 +299,25 @@ namespace
             }
         }
 
-        if (pwr == "LINEAR")
-        {
-            return _linear;
-        }
+        if (pwr == "LINEAR") return _linear;
 
-        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown pwr {} for signal {}", pwr, signal);
+        return nullptr;
     }
 
     /**
      * 解析 mode → post_func_t（SELF / SHIFT / AVG）。
-     * 与 _get_keep_extra 配合：SHIFT 时 keep_extra=1，窗口多留 1 个最旧样本供 _shift 做首尾差分。
+     * 与 _get_keep_extra 配合：SHIFT 时 keep_extra=1，窗口多留 1 个最旧样本供 _shift 做首尾差分；未知 mode 返回空函数。
      */
     post_func_t _get_post(const std::string& signal)
     {
         auto mode = signal_parser_t::get_mode(signal);
-        if (mode == "SELF")
-        {
-            return _self;
-        }
+        if (mode == "SELF") return _self;
 
-        if (mode == "SHIFT")
-        {
-            return _shift;
-        }
+        if (mode == "SHIFT") return _shift;
 
-        if (mode == "AVG")
-        {
-            return _avg;
-        }
+        if (mode == "AVG") return _avg;
 
-        PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown mode {} for signal {}", mode, signal);
+        return nullptr;
     }
     
     /**
@@ -385,134 +328,180 @@ namespace
     {
         return (signal_parser_t::get_mode(signal) == "SHIFT" ? 1 : 0);
     }
+
+    // 逐项检查一个因子的配置：不认识的取值、缺 ticksize / multiplier 都记一条错误日志并判为不支持
+    class config_check_t
+    {
+        public:
+            explicit config_check_t(const std::string& signal)
+              : signal_(signal)
+            {
+            }
+
+            template <typename func_t>
+            func_t func(func_t f, const char* key, const std::string& value)
+            {
+                if (!f) fail(key, value);
+
+                return f;
+            }
+
+            double positive(double v, const char* key)
+            {
+                if (!(std::isfinite(v) && v > 0)) fail(key, std::to_string(v));
+
+                return v;
+            }
+
+            bool ok() const
+            {
+                return ok_;
+            }
+
+            void fail(const char* key, const std::string& value)
+            {
+                ok_ = false;
+                PLOUTUS_LOGE("[signal_factory] signal {} unsupported {} '{}'", signal_, key, value);
+            }
+
+        private:
+            const std::string& signal_;
+            bool ok_ = true;  // 目前为止的配置都认识
+    };
 } // namespace
 
 /**
  * 按 var 分派 12 种因子算法；各分支从 signal_parser_t / symbol_parser_t 取参并注入上节函数对象。
- * 未知 var：PLOUTUS_UNREACHABLE（calc_t 不应收到非法信号名）。
+ * 先把要用的配置都取出来检查，有不认识的取值就返回空，不构造算法。
  */
-std::shared_ptr<algorithm_i> algorithm_factory_t::create(const std::string& signal)
+std::shared_ptr<algorithm_i> algorithm_factory_t::try_create(const std::string& signal)
 {
-    if (signal_parser_t::get_var(signal) == "bv")
+    config_check_t check(signal);
+    const auto var = signal_parser_t::get_var(signal);
+    const auto port = signal_parser_t::get_port(signal);
+    if (var == "bv")
     {
         // 盘口买一/卖一量 + calc/pwr/mode 全可配
-        return std::shared_ptr<algorithm_i>(
-                new bv_t(
-                    _get_calc(signal),
-                    _get_pwr(signal),
-                    _get_post(signal),
-                    _get_keep_extra(signal),
-                    signal_parser_t::get_len(signal),
-                    symbol_parser_t::get_ticksize(signal_parser_t::get_port(signal))));
+        auto calc = check.func(_get_calc(signal), "calc", signal_parser_t::get_calc(signal));
+        auto pwr = check.func(_get_pwr(signal), "pwr", signal_parser_t::get_pwr(signal));
+        auto post = check.func(_get_post(signal), "mode", signal_parser_t::get_mode(signal));
+        const double ticksize = check.positive(symbol_parser_t::get_ticksize(port), "ticksize");
+        if (!check.ok()) return nullptr;
+
+        return std::shared_ptr<algorithm_i>(new bv_t(calc, pwr, post, _get_keep_extra(signal), signal_parser_t::get_len(signal), ticksize));
     }
-    else if (signal_parser_t::get_var(signal) == "rel")
+    else if (var == "rel")
     {
         // 主力 vs dep 相对价差；pwr 固定 log，双合约各 keep_extra=1（在 rel_t 内）
-        return std::shared_ptr<algorithm_i>(
-                new rel_t(
-                    symbol_parser_t::get_contract(signal_parser_t::get_port(signal)),
-                    signal_parser_t::get_beta(signal),
-                    signal_parser_t::get_len(signal),
-                    _get_pwr(signal),
-                    symbol_parser_t::get_ticksize(signal_parser_t::get_port(signal)),
-                    symbol_parser_t::get_ticksize(signal_parser_t::get_dep(signal))));
+        if (!signal_parser_t::has_dep(signal))
+        {
+            check.fail("dep", "");
+            return nullptr;
+        }
+
+        const double port_ticksize = check.positive(symbol_parser_t::get_ticksize(port), "ticksize");
+        const double dep_ticksize = check.positive(symbol_parser_t::get_ticksize(signal_parser_t::get_dep(signal)), "dep ticksize");
+        if (!check.ok()) return nullptr;
+
+        return std::shared_ptr<algorithm_i>(new rel_t(symbol_parser_t::get_contract(port), signal_parser_t::get_beta(signal),
+            signal_parser_t::get_len(signal), _get_pwr(signal), port_ticksize, dep_ticksize));
     }
-    else if (signal_parser_t::get_var(signal) == "return")
+    else if (var == "return")
     {
         // 窗口首尾价格对数收益 ×1000；无 calc/pwr/mode，keep_extra=1 在 ret_t 内
-         return std::shared_ptr<algorithm_i>(
-                new ret_t(
-                    _get_field(signal),
-                    signal_parser_t::get_len(signal)));
+        auto field = check.func(_get_field(signal), "field", signal_parser_t::get_field(signal));
+        if (!check.ok()) return nullptr;
+
+        return std::shared_ptr<algorithm_i>(new ret_t(field, signal_parser_t::get_len(signal)));
     }
-    else if (signal_parser_t::get_var(signal) == "tv")
+    else if (var == "tv")
     {
         // 成交方向 TYPE 或价差累积 PXDIFF；用 multiplier/ticksize，无 mode
-        return std::shared_ptr<algorithm_i>(
-                new tv_t(
-                    _get_weight(signal),
-                    _get_tv_pwr_from_calc(signal),
-                    signal_parser_t::get_len(signal),
-                    symbol_parser_t::get_multiplier(signal_parser_t::get_port(signal)),
-                    symbol_parser_t::get_ticksize(signal_parser_t::get_port(signal))));
+        auto weight = check.func(_get_weight(signal), "calc", signal_parser_t::get_calc(signal));
+        auto tv_pwr = check.func(_get_tv_pwr_from_calc(signal), "calc/pwr", signal_parser_t::get_calc(signal) + "/" + signal_parser_t::get_pwr(signal));
+        const double multiplier = check.positive(symbol_parser_t::get_multiplier(port), "multiplier");
+        const double ticksize = check.positive(symbol_parser_t::get_ticksize(port), "ticksize");
+        if (!check.ok()) return nullptr;
+
+        return std::shared_ptr<algorithm_i>(new tv_t(weight, tv_pwr, signal_parser_t::get_len(signal), multiplier, ticksize));
     }
-    else if (signal_parser_t::get_var(signal) == "vi")
+    else if (var == "vi")
     {
         // 两阶段波动率：std 秒算逐 tick 标准差，len 秒再 mode 聚合
-        return std::shared_ptr<algorithm_i>(
-                new vi_t(
-                    _get_field(signal),
-                    _get_post(signal),
-                    _get_keep_extra(signal),
-                    signal_parser_t::get_len(signal),
-                    signal_parser_t::get_std(signal)));
+        auto field = check.func(_get_field(signal), "field", signal_parser_t::get_field(signal));
+        auto post = check.func(_get_post(signal), "mode", signal_parser_t::get_mode(signal));
+        if (!check.ok()) return nullptr;
+
+        return std::shared_ptr<algorithm_i>(new vi_t(field, post, _get_keep_extra(signal), signal_parser_t::get_len(signal), signal_parser_t::get_std(signal)));
     }
-    else if (signal_parser_t::get_var(signal) == "wd")
+    else if (var == "wd")
     {
         // 现价相对盘口量加权均价的偏离，再 mode 聚合
-        return std::shared_ptr<algorithm_i>(
-                new wd_t(
-                    _get_field(signal),
-                    _get_post(signal),
-                    _get_keep_extra(signal),
-                    signal_parser_t::get_len(signal)));
+        auto field = check.func(_get_field(signal), "field", signal_parser_t::get_field(signal));
+        auto post = check.func(_get_post(signal), "mode", signal_parser_t::get_mode(signal));
+        if (!check.ok()) return nullptr;
+
+        return std::shared_ptr<algorithm_i>(new wd_t(field, post, _get_keep_extra(signal), signal_parser_t::get_len(signal)));
     }
-    else if (signal_parser_t::get_var(signal) == "dv")
+    else if (var == "dv")
     {
         // 短窗 vs 3×len 长窗成交量增量比；keep_extra=1 在 dv_t 内，无 pwr/mode
-        return std::shared_ptr<algorithm_i>(
-                new dv_t(
-                    signal_parser_t::get_len(signal)));
+        return std::shared_ptr<algorithm_i>(new dv_t(signal_parser_t::get_len(signal)));
     }
-    else if (signal_parser_t::get_var(signal) == "ov")
+    else if (var == "ov")
     {
         // 持仓量变化 / 同期成交量变化；双窗 len 秒，keep_extra=1 在 ov_t 内
-        return std::shared_ptr<algorithm_i>(
-                new ov_t(
-                    signal_parser_t::get_len(signal)));
+        return std::shared_ptr<algorithm_i>(new ov_t(signal_parser_t::get_len(signal)));
     }
-    else if (signal_parser_t::get_var(signal) == "do")
+    else if (var == "do")
     {
         // 持仓短长窗差分后经 log_sqrt；pwr 写死 _log_sqrt，不可配置
-        return std::shared_ptr<algorithm_i>(
-                new do_t(
-                    _log_sqrt,
-                    signal_parser_t::get_len(signal)));
+        return std::shared_ptr<algorithm_i>(new do_t(_log_sqrt, signal_parser_t::get_len(signal)));
     }
-    else if (signal_parser_t::get_var(signal) == "ts")
+    else if (var == "ts")
     {
         // 价格动量除以盘口 skew，支持 field/pwr/mode
-        return std::shared_ptr<algorithm_i>(
-                new ts_t(
-                    _get_field(signal),
-                    _get_pwr(signal),
-                    _get_post(signal),
-                    _get_keep_extra(signal),
-                    signal_parser_t::get_len(signal),
-                    symbol_parser_t::get_ticksize(signal_parser_t::get_port(signal))));
+        auto field = check.func(_get_field(signal), "field", signal_parser_t::get_field(signal));
+        auto pwr = check.func(_get_pwr(signal), "pwr", signal_parser_t::get_pwr(signal));
+        auto post = check.func(_get_post(signal), "mode", signal_parser_t::get_mode(signal));
+        const double ticksize = check.positive(symbol_parser_t::get_ticksize(port), "ticksize");
+        if (!check.ok()) return nullptr;
+
+        return std::shared_ptr<algorithm_i>(new ts_t(field, pwr, post, _get_keep_extra(signal), signal_parser_t::get_len(signal), ticksize));
     }
-    else if (signal_parser_t::get_var(signal) == "bd")
+    else if (var == "bd")
     {
         // 买一/卖一量比值的窗口 SHIFT + pwr；post 写死 _shift，keep_extra=1 在 bd_t 内，配置 mode 无效
-        return std::shared_ptr<algorithm_i>(
-                new bd_t(
-                    _get_pwr(signal),
-                    _shift,
-                    signal_parser_t::get_len(signal)));
+        auto pwr = check.func(_get_pwr(signal), "pwr", signal_parser_t::get_pwr(signal));
+        if (!check.ok()) return nullptr;
+
+        return std::shared_ptr<algorithm_i>(new bd_t(pwr, _shift, signal_parser_t::get_len(signal)));
     }
-    else if (signal_parser_t::get_var(signal) == "bo")
+    else if (var == "bo")
     {
         // 买卖价差（tick 归一）的 mode 聚合
-        return std::shared_ptr<algorithm_i>(
-                new bo_t(
-                    _get_post(signal),
-                    _get_keep_extra(signal),
-                    signal_parser_t::get_len(signal),
-                    symbol_parser_t::get_ticksize(signal_parser_t::get_port(signal))));
-    }
-    else
-    {
+        auto post = check.func(_get_post(signal), "mode", signal_parser_t::get_mode(signal));
+        const double ticksize = check.positive(symbol_parser_t::get_ticksize(port), "ticksize");
+        if (!check.ok()) return nullptr;
 
+        return std::shared_ptr<algorithm_i>(new bo_t(post, _get_keep_extra(signal), signal_parser_t::get_len(signal), ticksize));
     }
-    PLOUTUS_UNREACHABLE("algorithm_factory_t: unknown var {} for signal {}", signal_parser_t::get_var(signal), signal);
+
+    check.fail("var", var);
+    return nullptr;
+}
+
+bool algorithm_factory_t::is_supported(const std::string& signal)
+{
+    return try_create(signal) != nullptr;
+}
+
+std::shared_ptr<algorithm_i> algorithm_factory_t::create(const std::string& signal)
+{
+    auto algorithm = try_create(signal);
+    if (!algorithm)
+    {
+        PLOUTUS_UNREACHABLE("algorithm_factory_t: unsupported config for signal {}", signal);
+    }
+    return algorithm;
 }

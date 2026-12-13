@@ -25,10 +25,7 @@ ret_t::ret_t(field_func_t field_func, int64_t seconds)
 /** 每 tick：field_func(last/mid) 入 datum_。 */
 void ret_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
 
     datum_t<>::data_t data = { uint64_t(md.timestamps().exchange()), field_func_(md) };
     datum_.add(data);
@@ -46,10 +43,7 @@ double ret_t::get_val()
     {
         double front_val = datum_.front().val;
         double back_val  = datum_.back().val;
-        if (front_val <= 0.0 || back_val <= 0.0)
-        {
-            return NAN;
-        }
+        if (front_val <= 0.0 || back_val <= 0.0) return NAN;
         return 1000.0 * _log(back_val / front_val);
     }
 }

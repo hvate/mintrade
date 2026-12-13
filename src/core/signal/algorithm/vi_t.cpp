@@ -14,10 +14,7 @@ using namespace ploutus::signal::algorithm;
 /** 每 tick：volume imbalance 与 mid_px 入扩展 datum_。 */
 void vi_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     double ret = 1.0;
     if (!raw_datum_.empty())

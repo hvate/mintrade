@@ -74,10 +74,7 @@ void signal_dumper_t::run()
         }
 
         connect(signal_parser_t::get_port(it), it);
-        if (signal_parser_t::has_dep(it))
-        {
-            connect(signal_parser_t::get_dep(it), it);
-        }
+        if (signal_parser_t::has_dep(it)) connect(signal_parser_t::get_dep(it), it);
         
         PLOUTUS_LOGI("[signal_dumper] subscribe signal {}", it);
         subscribe_signal(it, shared_from_this());
@@ -148,10 +145,7 @@ void signal_dumper_t::update_signals()
     std::string contract;
     for (auto& it : contract2md_)
     {
-        if (clock_range_.is_after(it.second->timestamps.exchange))
-        {
-            continue;
-        }
+        if (clock_range_.is_after(it.second->timestamps.exchange)) continue;
 
         if (it.second->timestamps.exchange > contract2lastupdate_[it.first])
         {
@@ -162,10 +156,7 @@ void signal_dumper_t::update_signals()
         }
     }
 
-    if (contract == "")
-    {
-        return;
-    }
+    if (contract == "") return;
 
     // 落盘的是整条 tick：从共享行情取一致快照，避免各字段来自不同 tick
     const auto& shared_md = *contract2md_[contract];
@@ -180,15 +171,9 @@ void signal_dumper_t::update_signals()
     ptr_md->mutable_timestamps()->set_exchange(md.timestamps.exchange);
     ptr_md->mutable_timestamps()->set_dataserver(md.timestamps.dataserver);
 
-    if (md.max_price > 0)
-    {
-        ptr_md->set_max_price(md.max_price);
-    }
+    if (md.max_price > 0) ptr_md->set_max_price(md.max_price);
 
-    if (md.min_price > 0)
-    {
-        ptr_md->set_min_price(md.min_price);
-    }
+    if (md.min_price > 0) ptr_md->set_min_price(md.min_price);
 
     auto ask = ptr_md->add_ask();
     ask->set_price(md.ask[0].price);
@@ -199,12 +184,15 @@ void signal_dumper_t::update_signals()
     
     for (auto& it : contract2signals_[contract])
     {
+        // value 与时间戳按同一版本读（Ss 在别的行情线程上写）
+        const auto& signal = *signals_[it];
+        const auto snapshot = signal.snapshot();
         auto ptr_signal = market_update.add_signals();
-        ptr_signal->set_name(signals_[it]->name);
-        ptr_signal->set_value(signals_[it]->value);
-        ptr_signal->set_time(signals_[it]->time);
-        ptr_signal->set_local_time(signals_[it]->local_time);
-        ptr_signal->set_contract(signals_[it]->contract);
+        ptr_signal->set_name(signal.name);
+        ptr_signal->set_value(snapshot.value);
+        ptr_signal->set_time(snapshot.time);
+        ptr_signal->set_local_time(snapshot.local_time);
+        ptr_signal->set_contract(signal.contract);
         ptr_signal->set_is_ready(true);
     }
     

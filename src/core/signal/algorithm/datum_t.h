@@ -176,10 +176,7 @@ namespace ploutus
                     */
                     double get_sample_variance() const
                     {
-                        if (get_size() <= 1)
-                        {
-                            return 0.0;
-                        }
+                        if (get_size() <= 1) return 0.0;
 
                         double sum = 0.0;
                         auto mean = get_mean();
@@ -235,10 +232,7 @@ namespace ploutus
                     */
                     void clean_oldest()
                     {
-                        if (datum_.empty() || !is_ready())
-                        {
-                            return;
-                        }
+                        if (datum_.empty() || !is_ready()) return;
 
                         // instant / 无窗口：每 add 后只留最新一条
                         if (nanos_ == 0)
@@ -264,10 +258,7 @@ namespace ploutus
                     {
                         if (is_ready()) return;
 
-                        if ((back().time - front().time) >= nanos_)
-                        {
-                            ready_ = true;
-                        }
+                        if ((back().time - front().time) >= nanos_) ready_ = true;
                     }
 
                 private:

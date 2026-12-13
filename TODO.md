@@ -213,12 +213,12 @@
 - [ ] **FTDC 行情：同一合约几个 receptor 各拷一份原始结构、各转换一次**：同合约的任务本来就进同一个分发线程，可改成一个 tick 一个任务、转换一次再依次推，顺序不变
 - [ ] **FTDC 行情：配置的绑核不校验**：核号 ≥ `CPU_SETSIZE` 或超出机器核数时 `pthread_setaffinity_np` 失败，返回值没看，静默不绑核
 - [ ] **`PLOUTUS_LOGD` 的参数总会求值**：宏展开成函数调用，`nano_to_string` 之类的参数不开 debug 也会算。改成先判级别再求值（宏之后不能再当表达式用）
-- [ ] **Ss 锁序环会死锁（已复现）**：策略 A 交易合约 X、订了合约 Y 上的因子。X 的分发线程：`regression_t::recv(PUB_MKT)` 持 `strategy_mutex_` → 模式里 `unsubscribe_all` → Ss `UNS_SIG` 持 `mutex_` → `del_map_reducers` 要拿 Y 的 `map_reducer` 锁；Y 的分发线程：持 Y 的 `map_reducer` 锁分发 → 批结束 `pinger_t::stop` → `A.recv(PUB_SIG)` 要拿 `strategy_mutex_`。两个分发线程互等，它们上面的所有合约都停推，关停也卡住。复现程序让两边交错时 3 秒内都不返回，不交错时正常。修法：Ss 在 `mutex_` 里只算出要拆的东西，放锁后再调 `map_reducer::del`、`md->send`、`receptor->recv`；`map_reducer` 批结束的 ping 也放到锁外
-- [ ] **Ss 持锁回调订阅者**：`SUB_SYM`（local）持 `mutex_` 调 `md->send`（Md 可能同步回 ACK），`UNS_SIG` 持 `mutex_` 回 `AKU_SIG`，`SUB_SIG` 持锁时 `map_reducer::add` 同步回 ACK → `ACK_SIG`。订阅者在这些回调里再调 Ss 就自己锁死（`std::mutex` 不可重入）。和上一条一起改
-- [ ] **共享因子退订后 batcher 残留**：两个策略订同一个因子，一个 `UNS_SIG` 时 calc 还有人用、不删，它的 `pinger_t` / `merger_t` 留在 `map_reducer` 的 batcher 表里，每个 tick 照样 start / stop，直到另一个也退订；重订会再挂一个。功能不出错，属泄漏加空转
-- [ ] **signals.conf 写错 field / calc / pwr / mode 会让进程退出**：`signal_parser_t::is_valid` 只查 port / dep / var / len，`algorithm_factory_t` 遇到不认识的值走 `PLOUTUS_UNREACHABLE`（`std::terminate`），SUB_SIG 时整个实盘进程退出。应在 `is_valid` 里一并校验，订阅回拒绝
-- [ ] **带依赖合约的因子一边被拒后日志刷屏**：被拒（`kError`）后另一边每个 tick 打一条带整个盘口的 WARN；判断条件 `state_ & kError` 与注释「还没 ACK 就来了行情」的意图不符
-- [ ] **`cacher_t` 因子快照不是一致读**：value / time / local_time 是三个独立原子量，contract 是没保护的 `std::string`，策略可能读到不同 tick 拼起来的值。行情的 `md_cacher_t` 已有 `begin_update` / `end_update`，因子缓冲可照做
+- [x] **Ss 锁序环会死锁**：策略 A 交易合约 X、订了合约 Y 上的因子，X 的分发线程持 `strategy_mutex_` 退订、要拿 Y 的 `map_reducer` 锁，Y 的分发线程持这把锁批结束 ping、要拿 `strategy_mutex_`，两边互等。现在 Ss 的 `mutex_` 只改账本，`md->send`、回给订阅者的 ACK / AKU 都在放锁后做；`map_reducer` 拆成状态锁（叶子锁，订阅表写时复制）和分发锁，`add` / `del` 只拿状态锁，不等分发、不回调；`merger_t::stop` 在锁里把合并好的因子换出来、锁外推。复现场景（本地 / 非本地 × 单线程 / 多线程分发）都放进了 `./ut "[ss][lock]"`
+- [x] **Ss 持锁回调订阅者**：`SUB_SYM` / `UNS_SYM` / `SUB_SIG` / `UNS_SIG` 都是「锁里记账、放锁后调 Md 和回 ACK」，订阅者在 `ACK_SIG` / `ACK_MKT` 回调里再订阅不会自锁；`calc_t` 的 `ACK_SIG` 也放到 calc 锁外。`send()` 改成 switch 分到 `sub_sym` / `uns_sym` / `sub_sig` / `uns_sig`。`./ut "[ss][lock]"`
+- [x] **共享因子退订后 batcher 残留**：退订时按本策略的 `pinger_t` / `merger_t` 从 `map_reducer` 摘掉 batcher，calc 还有别人用就留着 calc；另一个策略照常收因子。`./ut "[ss][lock]"`
+- [x] **signals.conf 写错 field / calc / pwr / mode 会让进程退出**：`algorithm_factory_t` 新增 `is_supported` / `try_create`，各项不认识时返回空、ERROR 日志写明哪一项；`rel` 没 `dep`、`ticksize` / `multiplier` 缺失或非正也算不支持。Ss 订阅前检查，不支持就回拒绝的 `ACK_SIG`。`./ut "[ss][config]"`
+- [x] **带依赖合约的因子一边被拒后日志刷屏**：被拒后只打一条 WARN，之后的行情直接丢；已经出错或全部就绪后迟到的 ACK 不再改状态。出错的 calc / `map_reducer` 下次有人订阅时换新的重试（不再一直挂着拒绝状态）；port 和 dep 是同一合约时按合约名置位，能正常就绪。`./ut "[ss][erred]"`
+- [x] **`cacher_t` 因子快照不是一致读**：`signal_t` 照 `types::market_data_t` 加 seqlock（`begin_update` / `end_update` / `snapshot()`），`cacher_t` 每个 tick 整条写 value / time / local_time；name / contract / is_accept 只在 ACK 时写，contract 是 port 合约。`regression_t`、`model_dumper_t`、`signal_dumper_t` 读快照。`./ut "[ss][cacher]"`
 - [x] **FTDC 交易模板断线时在途查询一直挂着**：断线后柜台不会再回旧会话的查询，登记一直留着、发起方等不到结果。现在 `OnFrontDisconnected` 把还在等应答的查询全部按失败交付，迟到的应答忽略。`./ut "[ftdc][td][query]"`
 - [ ] **USTP FAK 部分成交的订单回报**（实盘只用 CTP，暂缓）：`PartTradedNotQueueing` 把剩余量直接设成 `VolumeTraded`，只在成交回报晚于订单回报时才对；成交回报先到时剩余量算错、订单不结束。应改成和「已撤且有成交」分支一样按已累计的量扣减
 - [ ] **XTP 成交 / 撤单回报记不进 Ts 账本**（股票，不在使用范围，暂不修）：订单事件的 `volume` 填累计成交量（应为本次增量），没填 `filled_volume` / `cancel_volume`，撤单时 `remain_volume` 填的是撤单量；成交回报直接丢弃。账本的累计量检查不过，订单和冻结资金一直挂着

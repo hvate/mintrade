@@ -14,10 +14,7 @@ using namespace ploutus::signal::algorithm;
 /** 每 tick：累积 turnover/volume 方向权重 cum_val1/2。 */
 void tv_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     double mid_px = (md.bid(0).price() + md.ask(0).price()) / 2;
     data_t data =
@@ -81,10 +78,7 @@ void tv_t::process(const market_data_t& md)
 double tv_t::get_val()
 {
     assert(is_ready());
-    if (datum_.empty())
-    {
-        return NAN;
-    }
+    if (datum_.empty()) return NAN;
     double v1 = datum_.back().cum_val1 - datum_.front().cum_val1 + datum_.front().val1;
     double v2 = datum_.back().cum_val2 - datum_.front().cum_val2 + datum_.front().val2;
     return tv_pwr_(v1, v2, ticksize_);

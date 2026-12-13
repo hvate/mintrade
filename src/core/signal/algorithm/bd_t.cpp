@@ -13,10 +13,7 @@ using ploutus::protobuf::market_data_t;
 /** 每 tick：bid/ask 量经 calc/pwr 后 add 至 datum_。 */
 void bd_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data = 
     {

@@ -13,10 +13,7 @@ using ploutus::protobuf::market_data_t;
 /** 每 tick：买卖价差 / ticksize 入 rolling datum_。 */
 void bo_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data = 
     {

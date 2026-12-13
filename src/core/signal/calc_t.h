@@ -5,11 +5,15 @@
  * calc_t — 单因子计算节点：订阅行情与依赖因子，驱动 algorithm_* 输出 PUB_SIG。
  *
  * 在 Signal Server 内：SUB_SYM/SUB_SIG → recv → algorithm::process → 就绪后向下游 receptor 广播。
- * 支持多 receptor 扇出（add/del）；imp_t 管理依赖就绪状态机（kDepReady/kMktReady）。
+ * 支持多 receptor 扇出（add/del）；imp_t 管理就绪状态机（kSrcReady/kDepReady/kError）。
+ *
+ * 锁：imp 的 mutex_ 护状态、算法与下游表。PUB_SIG 在锁里交给下游（merger / cacher 收到只改自己的缓存，
+ * 不再往外调）；ACK_SIG 一律放锁后交付，策略在 ACK 回调里再订阅、退订不会撞上这把锁。
  */
 #ifndef __PLOUTUS_SIGNAL_CALC_T__
 #define __PLOUTUS_SIGNAL_CALC_T__
 
+#include "ack_state_t.h"
 #include "ploutus/interface/receptor_i.h"
 
 #include <set>
@@ -36,11 +40,16 @@ namespace ploutus
                 /** 无下游 receptor 且可安全回收时为 true。 */
                 bool empty();
 
+                /** 行情订阅被拒过（之后不再计算、不再接受订阅者）。 */
+                bool erred();
+
                 /**
-                 * 登记下游并发送 ACK_SIG（若未 kError）。
-                 * 副作用：receptor 列表 +1，可能立即 ACK。
+                 * 登记下游，只改账本、不回调；同一个 receptor 只登记一次。
+                 * @param receptor 下游（merger 或 cacher）
+                 * @return 已就绪 kAccepted、已出错 kRejected：调用方放锁后把 ACK_SIG 交给 receptor；
+                 *         kPending 表示行情 ACK 齐了由本节点统一回
                 */
-                void add(const std::shared_ptr<i::receptor_i>& receptor);
+                ack_state_t add(const std::shared_ptr<i::receptor_i>& receptor);
 
                 /**
                  * 消息入口：ACK_MKT 更新订阅态；PUB_MKT 驱动 algorithm::process，

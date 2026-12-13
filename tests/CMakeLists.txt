@@ -27,6 +27,7 @@ set(_ut_srcs
     trade/td_session_test.cpp
     trade/td_console_test.cpp
     signal/ss_test.cpp
+    signal/ss_lock_test.cpp
     signal/md_cacher_test.cpp
     utils/strategy_parser_test.cpp
     utils/symbol_parser_test.cpp

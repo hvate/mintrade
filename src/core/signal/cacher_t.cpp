@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * cacher_t 实现 — ACK_SIG/ACK_MKT 将 protobuf 转为原生结构体，PUB_* 刷新 value/time 后转发。
+ * cacher_t 实现 — ACK_SIG/ACK_MKT 将 protobuf 转为原生结构体，PUB_* 按 seqlock 刷新 value/time 后转发。
  */
 
 #include "cacher_t.h"
@@ -10,12 +10,16 @@
 #include "protobuf/signal_t.pb.h"
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
+#include "ploutus/utils/signal_parser_t.h"
+#include "ploutus/utils/symbol_parser_t.h"
 
 #include <algorithm>
 
 using namespace ploutus::signal;
 using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
+using ploutus::utils::signal_parser_t;
+using ploutus::utils::symbol_parser_t;
 using ploutus::protobuf::subscription_result_t;
 
 static const char* const k_log_tag = "[signal_cacher]";
@@ -58,31 +62,37 @@ void cacher_t::recv(const msg_t& msg)
     {
         case msg_t::ACK_SIG:
         {
+            // name / contract / is_accept 只在这里写；策略收到 ACK 之后才会去读
             auto& result = *reinterpret_cast<const subscription_result_t*>(msg.buf);
             signal_.name = result.name();
-            signal_.value = NAN;
-            signal_.is_accept = result.is_accept();
-            msg_t ack = { msg_t:: ACK_SIG, &signal_ };
-            if (auto receptor = receptor_.lock())
+            if (signal_parser_t::has_port(signal_.name) && symbol_parser_t::has_contract(signal_parser_t::get_port(signal_.name)))
             {
-                receptor->recv(ack);
+                signal_.contract = symbol_parser_t::get_contract(signal_parser_t::get_port(signal_.name));
             }
+            signal_.begin_update();
+            signal_.value = NAN;
+            signal_.end_update();
+            signal_.is_accept = result.is_accept();
+            msg_t ack = { msg_t::ACK_SIG, &signal_ };
+            if (auto receptor = receptor_.lock()) receptor->recv(ack);
         }
         return;
 
         case msg_t::PUB_SIG:
         {
+            // 一次 PUB_SIG 作为一个版本写入：跨线程读者经 snapshot() 不会读到新值配旧时间戳
             auto& sig = *reinterpret_cast<const protobuf::signal_t*>(msg.buf);
+            signal_.begin_update();
             signal_.time = sig.time();
             signal_.value = sig.value();
-            signal_.contract = sig.contract();
             signal_.local_time = sig.local_time();
+            signal_.end_update();
             pinger_->bingo();
         }
         return;
 
         default:
-            PLOUTUS_LOGW("{} recv unexpected sig type msg", k_log_tag);
+            PLOUTUS_LOGW("{} recv unexpected sig msg type {}", k_log_tag, static_cast<int>(msg.type));
             return;
     }
 }
@@ -107,11 +117,8 @@ void md_cacher_t::recv(const msg_t& msg)
             auto& result = *reinterpret_cast<const subscription_result_t*>(msg.buf);
             md_.contract = result.name();
             md_.is_accept = result.is_accept();
-            msg_t ack = { msg_t:: ACK_MKT, &md_ };
-            if (auto receptor = receptor_.lock())
-            {
-                receptor->recv(ack);
-            }
+            msg_t ack = { msg_t::ACK_MKT, &md_ };
+            if (auto receptor = receptor_.lock()) receptor->recv(ack);
         }
         return;
 
@@ -138,29 +145,20 @@ void md_cacher_t::recv(const msg_t& msg)
             md_.end_update();
 
             msg_t ack = { msg_t::PUB_MKT, nullptr };
-            if (auto receptor = receptor_.lock())
-            {
-                receptor->recv(ack);
-            }
+            if (auto receptor = receptor_.lock()) receptor->recv(ack);
 
-            if (pinger_)
-            {
-                pinger_->bingo();
-            }
+            if (pinger_) pinger_->bingo();
         }
         return;
 
         case msg_t::AKU_MKT:
         {
-            if (auto receptor = receptor_.lock())
-            {
-                receptor->recv(msg);
-            }
+            if (auto receptor = receptor_.lock()) receptor->recv(msg);
         }
         return;
 
         default:
-            PLOUTUS_LOGW("{} recv unexpected mkt type msg", k_log_tag);
+            PLOUTUS_LOGW("{} recv unexpected mkt msg type {}", k_log_tag, static_cast<int>(msg.type));
             return;
     }
 }

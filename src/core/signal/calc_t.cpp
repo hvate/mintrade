@@ -6,19 +6,18 @@
  *
  * 链路：Ss 注册 calc → ACK_MKT 订阅合约 → PUB_MKT → handle_data
  *   → algorithm::process/add → is_ready → get_val → 构造 signal_t → 下游 recv。
- * 依赖因子通过 kDepReady 等待上游 PUB_SIG（merger 批结束一并下发）。
+ * 有 dep 的因子要 port 与 dep 两个合约的 ACK_MKT 都到齐（kSrcReady | kDepReady）才回 ACK_SIG、发 PUB_SIG。
  */
 
 #include "calc_t.h"
 #include "algorithm/bv_t.h"
-#include "ploutus/time/utils.h"
 #include "algorithm_factory_t.h"
 #include "protobuf/signal_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/utils/signal_parser_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 
-#include <list>
+#include <vector>
 #include <algorithm>
 
 using namespace ploutus::signal;
@@ -28,7 +27,6 @@ using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::subscription_result_t;
 
 using ploutus::i::receptor_i;
-using ploutus::time::nano_to_string;
 using ploutus::utils::signal_parser_t;
 using ploutus::utils::symbol_parser_t;
 using ploutus::signal::algorithm::algorithm_i;
@@ -38,8 +36,9 @@ static const char* const k_log_tag = "[signal_calc]";
 class calc_t::imp_t
 {
     public:
-        explicit imp_t(const std::string& signal_name) 
-          : state_(kNotReady), signal_(new signal_t), algorithm_(algorithm_factory_t::create(signal_name))
+        explicit imp_t(const std::string& signal_name)
+          : state_(kNotReady), signal_(new signal_t), algorithm_(algorithm_factory_t::create(signal_name)),
+            port_contract_(symbol_parser_t::get_contract(signal_parser_t::get_port(signal_name)))
         {
             signal_->set_time(0L);
             signal_->set_value(NAN);
@@ -47,7 +46,11 @@ class calc_t::imp_t
             signal_->set_local_time(0L);
             signal_->set_name(signal_name);
 
-            if (!signal_parser_t::has_dep(signal_name))
+            if (signal_parser_t::has_dep(signal_name))
+            {
+                dep_contract_ = symbol_parser_t::get_contract(signal_parser_t::get_dep(signal_name));
+            }
+            else
             {
                 state_ |= kDepReady;
             }
@@ -66,121 +69,105 @@ class calc_t::imp_t
                     break;
 
                 default:
-                    PLOUTUS_LOGW("[signal_calc] recv unexpected type msg {}", k_log_tag);
+                    PLOUTUS_LOGW("{} signal {} recv unexpected msg type {}", k_log_tag, signal_->name(), static_cast<int>(msg.type));
                     break;
             }
         }
 
-        void add(const std::shared_ptr<receptor_i>& receptor)
+        ack_state_t add(const std::shared_ptr<receptor_i>& receptor)
         {
-            subscription_result_t result;
-            result.set_name(signal_->name());
-            msg_t ack = { msg_t::ACK_SIG, &result };
-            std::unique_lock<std::mutex> lock(mutex_);
-            receptors_.push_back(receptor);
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (std::find(receptors_.begin(), receptors_.end(), receptor) == receptors_.end()) receptors_.push_back(receptor);
 
-            if (state_ & kError)
-            {
-                result.set_is_accept(false);
-                receptor->recv(ack);
-                return;
-            }
-            else if(state_ == kAllReady)
-            {
-                result.set_is_accept(true);
-                receptor->recv(ack);
-                return;
-            }
-            return;
+            if (state_ & kError) return ack_state_t::kRejected;
+
+            return state_ == kAllReady ? ack_state_t::kAccepted : ack_state_t::kPending;
         }
 
         void del(const std::set<std::shared_ptr<receptor_i>>& receptors)
         {
-            std::unique_lock<std::mutex> lock(mutex_);
-            for (auto& receptor : receptors)
-            {
-                receptors_.erase(std::remove(receptors_.begin(), receptors_.end(), receptor), receptors_.end());
-            }
+            std::lock_guard<std::mutex> lock(mutex_);
+            receptors_.erase(std::remove_if(receptors_.begin(), receptors_.end(),
+                [&receptors](const std::shared_ptr<receptor_i>& receptor) { return receptors.count(receptor) != 0; }), receptors_.end());
         }
 
         bool empty()
         {
-            std::unique_lock<std::mutex> lock(mutex_);
+            std::lock_guard<std::mutex> lock(mutex_);
             return receptors_.empty();
         }
 
+        bool erred()
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            return (state_ & kError) != 0;
+        }
+
     private:
-        void ack_sig(bool is_accept = true)
+        // 放锁后调：把 ACK_SIG 交给持锁时拷下来的下游
+        void ack_sig(const std::vector<std::shared_ptr<receptor_i>>& receptors, bool is_accept)
         {
             subscription_result_t result;
             result.set_name(signal_->name());
             result.set_is_accept(is_accept);
             msg_t ack = { msg_t::ACK_SIG, &result };
-
-            for (auto& receptor : receptors_)
+            for (const auto& receptor : receptors)
             {
                 receptor->recv(ack);
             }
         }
 
+        // 持 mutex_ 调：下游（merger / cacher）收到 PUB_SIG 只改自己的缓存，不往外调
         void pub_sig()
         {
             msg_t pub = { msg_t::PUB_SIG, signal_.get() };
-            if (state_ == kAllReady)
+            for (const auto& receptor : receptors_)
             {
-                for (auto& receptor : receptors_)
-                {
-                    receptor->recv(pub);
-                }
+                receptor->recv(pub);
             }
         }
 
         void handle_result(const subscription_result_t& result)
         {
-            if (state_ == kAllReady)
+            std::vector<std::shared_ptr<receptor_i>> receptors;
             {
-                return;
-            }
+                std::lock_guard<std::mutex> lock(mutex_);
+                // 已就绪或已出错：结论已经交付过，后来的 ACK_MKT 不再改状态
+                if (state_ == kAllReady || (state_ & kError)) return;
 
-            std::unique_lock<std::mutex> lock(mutex_);
-            if (state_ == kAllReady)
-            {
-                return;
+                if (result.is_accept())
+                {
+                    // port 与 dep 是同一个合约时，一条 ACK 两边都算就绪
+                    state_ |= (result.name() == port_contract_ ? kSrcReady : 0) | (result.name() == dep_contract_ ? kDepReady : 0);
+                    if (state_ != kAllReady) return;
+                }
+                else
+                {
+                    state_ |= kError;
+                    PLOUTUS_LOGW("{} signal {} rejected: md refused contract {}", k_log_tag, signal_->name(), result.name());
+                }
+                receptors = receptors_;
             }
-
-            if (!result.is_accept())
-            {
-                state_ |= kError;
-                ack_sig(false);
-                return;
-            }
-
-            bool is_src = (symbol_parser_t::get_contract(signal_parser_t::get_port(signal_->name())) == result.name());
-            state_ |= is_src ? kSrcReady : kDepReady;
-            if (state_ == kAllReady)
-            {
-                ack_sig();
-            }
+            ack_sig(receptors, result.is_accept());
         }
 
         void handle_data(const market_data_t& md)
         {
+            std::lock_guard<std::mutex> lock(mutex_);
             if (state_ & kError)
             {
-                // the signal is NOT ready but md is comming
-                // normally it is because src/dep is not ready but the other one is comming
-                PLOUTUS_LOGW("{} signal_calc {} recv mkt data before ACK_MKT stat_ {} contract {} " 
-                    "timestamp {} open {} high {} low {} last {} volume {} bid {}@{} ask {}@{}",
-                    k_log_tag, signal_->name(), state_, md.contract(), nano_to_string(md.timestamps().exchange()), 
-                    md.open_price(), md.highest_price(), md.lowest_price(), md.lastprice(), md.volume(), md.bid(0).volume(), 
-                    md.bid(0).price(), md.ask(0).volume(), md.ask(0).price());
+                // 行情订阅被拒的另一条腿还会来 tick：不算了，只提示一次
+                if (!error_logged_)
+                {
+                    error_logged_ = true;
+                    PLOUTUS_LOGW("{} signal {} in error state, ignore mkt data from {}", k_log_tag, signal_->name(), md.contract());
+                }
+                return;
             }
 
-            std::unique_lock<std::mutex> lock(mutex_);
             algorithm_->process(md);
 
-            // state_ != kAllReady means strategy didn't receive ACK_SIG
-            // pub_sig() in this case may cause unexpected result!
+            // 没就绪说明策略还没收到 ACK_SIG，这时不发 PUB_SIG
             if (algorithm_->is_ready() && state_ == kAllReady)
             {
                 signal_->set_contract(md.contract());
@@ -192,7 +179,7 @@ class calc_t::imp_t
         }
 
     private:
-        enum 
+        enum
         {
             kNotReady = 0x0,
             kSrcReady = 0x1,
@@ -202,11 +189,14 @@ class calc_t::imp_t
         };
 
     private:
-        int state_;
-        std::mutex mutex_; 
-        std::shared_ptr<signal_t> signal_;
-        std::shared_ptr<algorithm_i> algorithm_;
-        std::list<std::shared_ptr<receptor_i>> receptors_;
+        int state_;                                            // kSrcReady / kDepReady / kError 位；持 mutex_ 读写
+        bool error_logged_ = false;                            // kError 后的行情只提示一次；持 mutex_ 读写
+        std::mutex mutex_;                                     // 护状态、算法与下游表
+        std::shared_ptr<signal_t> signal_;                     // PUB_SIG 载荷；name 构造后不变
+        std::shared_ptr<algorithm_i> algorithm_;               // 因子算法
+        const std::string port_contract_;                      // 因子本合约
+        std::string dep_contract_;                             // 依赖合约；无 dep 时为空
+        std::vector<std::shared_ptr<receptor_i>> receptors_;   // 下游（merger / cacher），不重复
 };
 
 calc_t::calc_t(const std::string& signal_name)
@@ -223,9 +213,9 @@ void calc_t::recv(const protobuf::msg_t& msg)
     imp_->recv(msg);
 }
 
-void calc_t::add(const std::shared_ptr<receptor_i>& receptor)
+ack_state_t calc_t::add(const std::shared_ptr<receptor_i>& receptor)
 {
-    imp_->add(receptor);
+    return imp_->add(receptor);
 }
 
 void calc_t::del(const std::set<std::shared_ptr<receptor_i>>& receptors)
@@ -236,5 +226,10 @@ void calc_t::del(const std::set<std::shared_ptr<receptor_i>>& receptors)
 bool calc_t::empty()
 {
     return imp_->empty();
+}
+
+bool calc_t::erred()
+{
+    return imp_->erred();
 }
 

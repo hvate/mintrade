@@ -184,7 +184,7 @@ std::shared_ptr<algorithm_i> algorithm_factory_t::create(const std::string & sig
 **注意事项**
 
 - spread 极窄时 `tick` 很小，DIFF/RATIO 会被放大，需自行评估。
-- 非法 calc/pwr/mode 组合在工厂里触发 `PLOUTUS_UNREACHABLE`（`PLOUTUS_LOGE` + `std::terminate`，Debug/Release 均终止）。
+- 不认识的 field/calc/pwr/mode 值在订阅时就被拒：`algorithm_factory_t::is_supported` 返回 false，Ss 回拒绝的 `ACK_SIG`，ERROR 日志写明哪一项（见 [signal/README §12](../README.md)）。
 
 ---
 

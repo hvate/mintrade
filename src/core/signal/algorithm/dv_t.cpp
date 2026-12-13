@@ -16,10 +16,7 @@ using ploutus::protobuf::market_data_t;
 /** 每 tick 向 datum1_/datum2_ 写入 {exchange_time, volume}。 */
 void dv_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data = 
     {

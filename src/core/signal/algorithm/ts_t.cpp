@@ -13,10 +13,7 @@ using ploutus::protobuf::market_data_t;
 /** 每 tick：时间戳差分（turnover/volume 等 field）入 datum_。 */
 void ts_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data = 
     {

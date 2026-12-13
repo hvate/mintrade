@@ -80,7 +80,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`order_ledger_invariant_test.cpp`、`order_recovery_test.cpp`、`order_split_test.cpp`、`risk_config_test.cpp`、`account_guard_test.cpp`、`td_session_test.cpp`、`self_trader_test.cpp`、`td_console_test.cpp`、`td_fake.*`、`scripted_td.h` | TD 抽象、`trade_server_t`、账本随机不变量、订单日志与重启接管、反手拆单、风控配置注入、账户级关卡、柜台连接状态、自成交、控制台；`scripted_td.h` 是回报由测试逐条推送的柜台替身（可带连接状态和查单） |
 | `runtime/` | `actor_test.cpp`、`engine_test.cpp` | 单工作线程执行器（Ts、FAST 模式共用）、`engine_t` 按依赖顺序关停 |
 | `md/` | `md_test.cpp`、`md_merger_test.cpp`、`md_fake.*` | 行情适配、多路主备与 fake |
-| `signal/` | `ss_test.cpp`、`md_cacher_test.cpp`、`bv_test.cpp` | Signal Server、本地行情缓冲（档位变少时清旧档）、BV 因子 |
+| `signal/` | `ss_test.cpp`、`ss_lock_test.cpp`、`md_cacher_test.cpp`、`bv_test.cpp` | Signal Server（含锁与回调、配置校验、出错重试）、本地行情缓冲（档位变少时清旧档）、BV 因子 |
 | `strategy/` | `order_handler_test.cpp`、`losswin_handler_test.cpp`、`position_monitor_test.cpp`、`regression_smoke_test.cpp`、`pricer_mode_golden_test.cpp` + `golden/`、`subscriber_ack_test.cpp`、`callback_forward_test.cpp`、`regression_fixture.h`、`td_fake.*` | 策略执行层、`regression_t` 冒烟、交易模式金标准、订阅者收 ACK 时不改 Ss 缓冲、Python 桥接转发 `TD_SESSION` |
 | `backtest/` | `md_replayer_test.cpp`、`td_pats_test.cpp`、`td_rander_test.cpp`、`bridge_regression_smoke_test.cpp`、`bridge_regression_feed_test.cpp`、`bridge_regressionv3_smoke_test.cpp`、`bridge_t_aggregate_test.cpp` | 对应 `src/core/backtest/`：录播回放、PATS / 随机仿真 Td、`bridge::regression_t` / `regressionv3_t` / `bridge_t` 回测包装与聚合 |
 | `utils/` | `*_parser_test.cpp`、`cstr_copy_test.cpp`、`parse_number_test.cpp` | `symbol` / `signal` / `strategy` JSON 解析（`risk.conf` 见 `[risk_config]`）、定长字符串拷贝、数字解析 |
@@ -124,6 +124,9 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[exchange]` `[td_console]` | `trade/td_console_test.cpp` | 控制台：按合约路由、盘口定价单等行情、一键平仓 / 换仓按真实行情链路触发、发单时不持锁（**12** 例） |
 | `[md_merger]` | `md/md_merger_test.cpp` | 多路行情去重、主备切换、跨交易日 |
 | `[md_cacher]` | `signal/md_cacher_test.cpp` | 本地行情缓冲：档位变少时清旧档 |
+| `[ss][lock]` | `signal/ss_lock_test.cpp` | Ss 锁与回调：策略在 PUB_MKT 里退订不和别的合约的批结束互锁（本地 / 非本地 × 单线程 / 多线程分发）、在 ACK 回调里再订阅、两个策略共用的因子一个退订另一个照常收 |
+| `[ss][config]` `[ss][erred]` `[ss][dep]` | `signal/ss_lock_test.cpp` | 不支持的 `signals.conf` 配置回拒绝而不退出；Md 拒过的合约下次订阅换新重试；port 和 dep 同合约的 `rel` 能就绪 |
+| `[ss][map_reducer]` `[ss][cacher]` | `signal/ss_lock_test.cpp` | `map_reducer_t` 按 batcher 退订、被拒合约不登记后来者、receptor 抛异常不卡分发不乱配对；`signal_t` 快照不拼不同次更新 |
 | `[market_data]` | `core/market_data_test.cpp` | seqlock 一致快照 |
 | `[golden]` | `strategy/pricer_mode_golden_test.cpp` | 各交易模式逐笔下单与 `golden/` 基线比对；行为有意改变时 `PLOUTUS_UPDATE_GOLDEN=1` 重新生成 |
 | `[fast]` `[concurrency]` | `strategy/regression_smoke_test.cpp` | FAST 延时下单；行情 / 回报 / 控制调用串行化 |
@@ -322,8 +325,8 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **331** |
-| 含 `[hide][perf]` 等性能用例 | **334** |
+| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **341** |
+| 含 `[hide][perf]` 等性能用例 | **344** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **22** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **34** |

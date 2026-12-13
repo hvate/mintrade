@@ -13,10 +13,7 @@ using ploutus::protobuf::market_data_t;
 /** 每 tick：open interest 或 volume 窗口统计。 */
 void ov_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data1 = 
     {
