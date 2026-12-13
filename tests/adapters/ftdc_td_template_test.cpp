@@ -28,6 +28,9 @@ using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::query_commission_result;
+using ploutus::protobuf::query_customercapital_t;
+using ploutus::protobuf::query_depth_result;
 using ploutus::protobuf::query_order_t;
 using ploutus::protobuf::query_position_t;
 using ploutus::protobuf::td_session_t;
@@ -197,6 +200,12 @@ namespace
                 complete_query(request_id, last, error_id);
             }
 
+            // 模拟柜台不带行的最后一包应答
+            void last_response(int request_id, int error_id = 0)
+            {
+                complete_query(request_id, true, error_id);
+            }
+
         private:
             std::string id_string(uint64_t ref) const
             {
@@ -323,6 +332,37 @@ namespace
         }
 
         std::vector<query_position_t> results;
+    };
+
+    // 记下每条查询结果的消息类型，以及几种结果的内容
+    struct query_sink_t : receptor_i
+    {
+        void recv(const msg_t& msg) override
+        {
+            types.push_back(msg.type);
+            switch (msg.type)
+            {
+                case msg_t::DEPTH_STS:
+                    depth.push_back(*static_cast<const query_depth_result*>(msg.buf));
+                    break;
+
+                case msg_t::COMIS_STS:
+                    commission.push_back(*static_cast<const query_commission_result*>(msg.buf));
+                    break;
+
+                case msg_t::CUSCAP_STS:
+                    capital.push_back(*static_cast<const query_customercapital_t*>(msg.buf));
+                    break;
+
+                default:
+                    break;
+            }
+        }
+
+        std::vector<int> types;
+        std::vector<query_depth_result> depth;
+        std::vector<query_commission_result> commission;
+        std::vector<query_customercapital_t> capital;
     };
 
     struct session_sink_t : receptor_i
@@ -741,4 +781,48 @@ TEST_CASE("ftdc td: queries still waiting for an answer fail when the front disc
     REQUIRE(receptor->results.size() == 3);
     CHECK(receptor->results[2].succeed());
     CHECK(receptor->results[2].info_size() == 1);
+}
+
+TEST_CASE("ftdc td: each query kind is delivered with its own message type", "[ftdc][td][query]")
+{
+    api_state_t api;
+    fake_td_t td(api);
+    auto sink = std::make_shared<query_sink_t>();
+    auto ask = [&](query_order_t::type_t kind, const std::string& contract)
+    {
+        query_order_t query;
+        query.set_contract(contract);
+        query.set_kind(kind);
+        msg_t msg = { msg_t::QUE_ORD, &query };
+        td.send(msg, sink);
+        return api.queries.back();
+    };
+
+    const int depth = ask(query_order_t::DEPTH, "rb2610");
+    const int instr = ask(query_order_t::INSTR, "");
+    const int commission = ask(query_order_t::COMMISS, "rb2610");
+    const int capital = ask(query_order_t::CUSTOMERCAPITAL, "");
+    REQUIRE(api.queries.size() == 4);
+
+    td.last_response(depth);
+    td.last_response(instr);
+    td.last_response(commission, 90);   // 失败：交付空结果，succeed=false，合约名保留
+    td.last_response(capital);
+
+    CHECK((sink->types == std::vector<int>{ msg_t::DEPTH_STS, msg_t::INSTR_STS, msg_t::COMIS_STS, msg_t::CUSCAP_STS }));
+    REQUIRE(sink->depth.size() == 1);
+    CHECK(sink->depth[0].id() == std::to_string(depth));
+    REQUIRE(sink->commission.size() == 1);
+    CHECK_FALSE(sink->commission[0].succeed());
+    CHECK(sink->commission[0].contract() == "rb2610");
+    REQUIRE(sink->capital.size() == 1);
+    CHECK(sink->capital[0].succeed());
+
+    // 种类不符时取不到缓冲：按持仓结果去写合约查询，什么也写不进、不交付
+    const int other = ask(query_order_t::INSTR, "");
+    td.position_response(other, 1, true);
+    CHECK(sink->types.size() == 4);
+    td.last_response(other);
+    REQUIRE(sink->types.size() == 5);
+    CHECK(sink->types.back() == msg_t::INSTR_STS);
 }
