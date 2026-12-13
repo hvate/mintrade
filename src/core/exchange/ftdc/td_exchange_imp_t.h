@@ -28,6 +28,8 @@
 #include <functional>
 #include <type_traits>
 #include <condition_variable>
+#include <algorithm>
+#include <thread>
 
 template <typename>
 struct function_first_param;
@@ -481,22 +483,28 @@ namespace ploutus
                     {
                         PLOUTUS_LOGI("[ftdc_td] front connected broker={} user={}", login_.BrokerID, login_.UserID);
                         publish_session(ploutus::protobuf::td_session_t::CONNECTED, 0, "front connected");
-                        if (needs_authenticate())
+                        if (!needs_authenticate())
                         {
-                            do_authenticate();
+                            request_login();
+                            return;
                         }
-                        else
+
+                        const int rc = do_authenticate();
+                        if (rc != 0)
                         {
-                            on_front_connected();
+                            PLOUTUS_LOGE("[ftdc_td] authenticate request not sent rc={}", rc);
+                            fail_login(rc, "authenticate request not sent");
                         }
                     }
 
-                    // 断线：推 DISCONNECTED。自带重连的柜台 API 重连后会再走 OnFrontConnected → 登录。
+                    // 断线：推 DISCONNECTED。自带重连的柜台 API（CTP、USTP）重连后会再走 OnFrontConnected → 登录；
+                    // 不会自己重连的（needs_reconnect() 为真：XTP、REM）由模板的重连线程接着重连。
                     // 柜台回调名不同的适配器在自己的 SPI 包装里转到这里。
                     virtual void OnFrontDisconnected(int nReason) override final
                     {
                         PLOUTUS_LOGW("[ftdc_td] front disconnected broker={} user={} reason={}", login_.BrokerID, login_.UserID, nReason);
                         publish_session(ploutus::protobuf::td_session_t::DISCONNECTED, nReason, "front disconnected");
+                        request_reconnect();
                     }
 
                     virtual void OnRspUserLogin(td_loginrsp_field_t* pRspUserLogin, td_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override
@@ -561,6 +569,13 @@ namespace ploutus
                             }
                             throw std::runtime_error("td_exchange_imp_t: login failed");
                         }
+
+                        // 首次登录成功后才接管重连；首次连不上 / 登录失败仍由上面直接报错
+                        lock.unlock();
+                        if (needs_reconnect())
+                        {
+                            reconnect_thread_ = std::thread([this] { reconnect_loop(); });
+                        }
                     }
 
                     td_exchange_imp_t(const std::string& ip, 
@@ -598,8 +613,10 @@ namespace ploutus
                     }
 
                     /**
-                     * 断开柜台：Release 柜台 API（它的回调线程随之退出），之后不再有回报。
-                     * 幂等；不得在柜台回调线程上调用。之后的请求记 ERROR 丢弃，所以要在 Ts 关停之后调。
+                     * 断开柜台：先停重连线程（正在进行的那次重连做完才返回），再 Release 柜台 API
+                     * （它的回调线程随之退出），之后不再有回报。
+                     * 幂等；不得在柜台回调线程或重连线程上调用。之后的请求记 ERROR 丢弃，所以要在 Ts 关停之后调。
+                     * 适配器的析构要先调它：重连线程会调适配器的 do_reconnect。
                      */
                     void shutdown()
                     {
@@ -608,6 +625,7 @@ namespace ploutus
                             return;
                         }
 
+                        stop_reconnect();
                         if (phost_)
                         {
                             phost_->Release();
@@ -1423,10 +1441,24 @@ namespace ploutus
                         return login_rsp_;
                     }
 
-                    virtual void on_front_connected()
+                    // 发登录请求，返回 API 的返回码；API 同步拒绝（请求没发出去）时按登录失败处理，不干等应答
+                    int request_login()
                     {
                         set_loginreq_field(login_);
-                        phost_->ReqUserLogin(&login_, next_request_id());
+                        const int rc = phost_->ReqUserLogin(&login_, next_request_id());
+                        if (rc != 0)
+                        {
+                            PLOUTUS_LOGE("[ftdc_td] login request not sent rc={}", rc);
+                            fail_login(rc, "login request not sent");
+                        }
+                        return rc;
+                    }
+
+                    // 认证 / 登录没成：叫醒还在等首次登录的 run()，推 LOGIN_FAILED
+                    void fail_login(int code, const std::string& message)
+                    {
+                        complete_login_attempt(false);
+                        publish_session(ploutus::protobuf::td_session_t::LOGIN_FAILED, code, message);
                     }
 
                     int next_request_id()
@@ -1454,6 +1486,11 @@ namespace ploutus
                             msg_t msg = { msg_t::TD_SESSION, &session };
                             receptor->recv(msg);
                         }
+
+                        if (state == ploutus::protobuf::td_session_t::LOGGED_IN)
+                        {
+                            wake_reconnect();
+                        }
                     }
 
                     void complete_login_attempt(bool ok)
@@ -1467,6 +1504,21 @@ namespace ploutus
                     virtual int  do_authenticate() { return 0; }
                     virtual bool needs_authenticate() const { return false; }
 
+                    // 柜台 API 断线后不会自己重连的（XTP、REM）覆盖成 true：首次登录成功后模板起重连线程，
+                    // 每次断线后在那个线程上反复调 do_reconnect，直到重新登录成功或 shutdown
+                    virtual bool needs_reconnect() const { return false; }
+
+                    // 重连一次：重新连上前置或重新登录，结果照常经 OnFrontConnected / OnRspUserLogin 推 TD_SESSION。
+                    // 在重连线程上调，不持模板的锁；返回非 0 表示请求没发出去
+                    virtual int do_reconnect(td_api_t*) { return 0; }
+
+                    // 第 attempt 次（从 1 起）重连前等多久：1 秒起翻倍，封顶 30 秒
+                    virtual std::chrono::milliseconds reconnect_delay(int attempt) const
+                    {
+                        const int shift = std::max(0, std::min(attempt - 1, 5));
+                        return std::min(std::chrono::milliseconds(1000 << shift), std::chrono::milliseconds(30000));
+                    }
+
                 protected:
                     td_api_t* phost_;                          // Td API 实例
                     std::atomic<int> request_id_;              // CTP nRequestID；Req* 递增，与 API int 一致
@@ -1474,6 +1526,79 @@ namespace ploutus
                     td_loginrsp_field_t login_rsp_;            // 登录应答缓存
 
                 private:
+                    // 当前是否已登录：重连线程据此决定还要不要再连
+                    bool logged_in()
+                    {
+                        std::unique_lock<std::mutex> lock(session_mutex_);
+                        return session_.has_state() && session_.state() == ploutus::protobuf::td_session_t::LOGGED_IN;
+                    }
+
+                    // 断线后要重连：记下请求并叫醒重连线程（没有重连线程的柜台只记个标志）
+                    void request_reconnect()
+                    {
+                        {
+                            std::lock_guard<std::mutex> lock(reconnect_mutex_);
+                            reconnect_wanted_ = true;
+                        }
+                        reconnect_cv_.notify_all();
+                    }
+
+                    // 登录成功 / shutdown 后叫醒正在等下一次重连的线程；先持一下锁，状态变化才不会漏在它检查完、睡下之前
+                    void wake_reconnect()
+                    {
+                        {
+                            std::lock_guard<std::mutex> lock(reconnect_mutex_);
+                        }
+                        reconnect_cv_.notify_all();
+                    }
+
+                    // 重连线程：每次断线后先等一个间隔再连，没登录上就按 reconnect_delay 拉长间隔再试，直到 LOGGED_IN 或 shutdown。
+                    // 调 do_reconnect 时不持 reconnect_mutex_：登录回调会推 LOGGED_IN 叫醒这里
+                    void reconnect_loop()
+                    {
+                        std::unique_lock<std::mutex> lock(reconnect_mutex_);
+                        while (!shut_down_)
+                        {
+                            reconnect_cv_.wait(lock, [this] { return shut_down_.load() || reconnect_wanted_; });
+                            reconnect_wanted_ = false;
+
+                            int attempt = 0;
+                            while (!shut_down_ && !logged_in())
+                            {
+                                if (reconnect_cv_.wait_for(lock, reconnect_delay(attempt + 1),
+                                        [this] { return shut_down_.load() || logged_in(); }))
+                                {
+                                    break;
+                                }
+
+                                ++attempt;
+                                lock.unlock();
+                                PLOUTUS_LOGW("[ftdc_td] reconnect attempt={} front={}", attempt, ip_.c_str());
+                                const int rc = do_reconnect(phost_);
+                                if (rc != 0)
+                                {
+                                    PLOUTUS_LOGW("[ftdc_td] reconnect request not sent attempt={} rc={}", attempt, rc);
+                                }
+                                lock.lock();
+                            }
+
+                            if (attempt != 0 && logged_in())
+                            {
+                                PLOUTUS_LOGI("[ftdc_td] reconnected attempts={} front={}", attempt, ip_.c_str());
+                            }
+                        }
+                    }
+
+                    // shutdown 时停重连线程（shut_down_ 已置位）
+                    void stop_reconnect()
+                    {
+                        wake_reconnect();
+                        if (reconnect_thread_.joinable())
+                        {
+                            reconnect_thread_.join();
+                        }
+                    }
+
                     std::mutex mutex_;                         // 护模板自己的在途委托、查询登记、登录应答；适配器用自己的锁
                     int resume_;                               // 断线重连后 Resume 计数
                     std::string ip_;                           // 前置地址
@@ -1490,6 +1615,10 @@ namespace ploutus
                     std::mutex session_mutex_;                                         // 只护 session_ / session_receptor_
                     ploutus::protobuf::td_session_t session_;                          // 最近一次连接状态
                     std::weak_ptr<receptor_i> session_receptor_;                       // 连接状态监听者（Ts）
+                    std::mutex reconnect_mutex_;                                       // 只护 reconnect_wanted_，配 reconnect_cv_
+                    std::condition_variable reconnect_cv_;                             // 断线、登录成功、shutdown 时叫醒重连线程
+                    bool reconnect_wanted_ = false;                                    // 还没处理的断线
+                    std::thread reconnect_thread_;                                     // 重连线程（needs_reconnect() 的柜台才有）
                     std::map<int, pending_query_t> pending_queries_;                     // 请求号 → 进行中的查询
                     std::mutex report_mutex_;  // 串行化交易回调与同步失败对订单快照的访问。
                     std::map<std::string, std::shared_ptr<order_result_t>> ord2result_;  // OrderRef → 在途回报快照

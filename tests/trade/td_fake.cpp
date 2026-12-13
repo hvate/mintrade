@@ -83,8 +83,9 @@ namespace
      class api_t
      {
          public:
-             void ReqUserLogin(req_login_t*, int)
+             int ReqUserLogin(req_login_t*, int)
              {
+                 return 0;
              }
 
              void RegisterSpi(spi_t* spi)

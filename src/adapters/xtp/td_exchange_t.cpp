@@ -8,6 +8,7 @@
 #include "xtp_trader_api.h"
 #include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
+#include <atomic>
 #include <math.h>
 #include <sstream>
 
@@ -55,9 +56,13 @@ namespace
     {
         public:
             td_api_t(const std::string& exchange, uint8_t clientid)
-              : market_(exchange == "sh" ? XTP_MKT_SH_A : XTP_MKT_SZ_A),
-                phost_(TraderApi::CreateTraderApi(clientid, ".", XTP_LOG_LEVEL_ERROR)),
-                session_{0}
+              : td_api_t(exchange, TraderApi::CreateTraderApi(clientid, ".", XTP_LOG_LEVEL_ERROR))
+            {
+            }
+
+            // 用给定的柜台 API 实例（单测里的假实现）；析构时照样 Release
+            td_api_t(const std::string& exchange, TraderApi* api)
+              : market_(exchange == "sh" ? XTP_MKT_SH_A : XTP_MKT_SZ_A), phost_(api), session_{0}
             {
             }
 
@@ -150,7 +155,7 @@ namespace
             TraderSpi* spi_;
             std::string ip_;
             int port_;
-            uint64_t session_;
+            std::atomic<uint64_t> session_;   // 登录得到的 session_id：重连线程重新登录时改写，下单线程读
     };
 
     struct loginrsp_field_t
@@ -221,12 +226,14 @@ namespace
         static_cast<td_spi_t*>(spi_)->OnFrontConnected();
     }
 
+    // XTP 的 Login 同步连上并登录，成功返回 session_id（0 为失败）；断线后重新登录也走这里，session_id 随之换新
     int td_api_t::ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
     {
-        session_ = phost_->Login(ip_.c_str(), port_, pReqUserLoginField->UserID, pReqUserLoginField->Password, XTP_PROTOCOL_TCP);
+        const uint64_t session = phost_->Login(ip_.c_str(), port_, pReqUserLoginField->UserID, pReqUserLoginField->Password, XTP_PROTOCOL_TCP);
+        session_ = session;
         static loginrsp_field_t rsp{};
         static XTPRI noError{};
-        XTPRI* error = session_ != 0 ? &noError : phost_->GetApiLastError();
+        XTPRI* error = session != 0 ? &noError : phost_->GetApiLastError();
         static_cast<td_spi_t*>(spi_)->OnRspUserLogin(&rsp, error, 0, true);
         return 0;
     }
@@ -251,12 +258,37 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           id_(0)
       {
       }
+
+      exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, TraderApi* api)
+        : _imp_t(ip, broker, user, password, XTP_TERT_RESUME, [exchange, api]() { return new td_api_t(exchange, api); }, false),
+          id_(0)
+      {
+      }
+
+      // 重连线程会调本类的 do_reconnect：先停掉它再析构
+      ~exchange_imp_t()
+      {
+          shutdown();
+      }
+
       using _imp_t::send;
       using _imp_t::shutdown;
       using _imp_t::run;
       using _imp_t::set_session_receptor;
 
    private:
+      // XTP 的 API 断线后不会自己重连。SDK 文档：断线后由用户重新 Login 并更新 session_id，之后收到的数据和断线前连续
+      virtual bool needs_reconnect() const override final
+      {
+          return true;
+      }
+
+      // 重新 Login 一次：同步登录，结果经 OnRspUserLogin 推 TD_SESSION
+      virtual int do_reconnect(td_api_t*) override final
+      {
+          return request_login();
+      }
+
       static bool xtp_order_done(XTP_ORDER_STATUS_TYPE status)
       {
           switch (status)
@@ -492,6 +524,12 @@ void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange)
   : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, exchange))
+{
+   impl_->run();
+}
+
+td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, XTP::API::TraderApi* api)
+  : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, exchange, api))
 {
    impl_->run();
 }

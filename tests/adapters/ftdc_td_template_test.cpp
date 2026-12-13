@@ -2,6 +2,7 @@
  * FTDC 交易模板（td_exchange_imp_t）的通用约定，不依赖任何柜台 SDK：
  *   - 下单 / 撤单 API 同步返回非 0（请求没发出去）时转成 REJECT / CANCEL_REJECTED 回报；
  *   - 断线（OnFrontDisconnected）由模板推 TD_SESSION DISCONNECTED，重连后再推 CONNECTED / LOGGED_IN；
+ *     柜台 API 不会自己重连的，由模板的重连线程反复重新登录，直到成功或 shutdown；
  *   - local_id 由适配器的单号解析钩子得出，委托离开在途跟踪时通知适配器；
  *   - 查询结果缓冲由模板登记，适配器回调往里追加，最后一包按成功 / 失败交付。
  */
@@ -9,11 +10,15 @@
 #include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
 #include <ploutus/utils/cstr_copy.h>
 
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 #include <catch.hpp>
 
@@ -97,6 +102,10 @@ namespace
         int insert_rc = 0;
         int action_rc = 0;
         int query_rc = 0;
+        int login_rc = 0;                       // ReqUserLogin 同步返回码；非 0 时不回调
+        std::atomic<int> login_failures{ 0 };   // 接下来这么多次登录应答带错误码
+        bool reconnect = false;                 // 像 XTP / REM：API 断线后不会自己重连
+        std::atomic<int> reconnects{ 0 };       // 模板调 do_reconnect 的次数
         int inserts = 0;
         int actions = 0;
         uint64_t last_action_ref = 0;
@@ -111,8 +120,18 @@ namespace
 
             int ReqUserLogin(req_login_t*, int)
             {
+                if (state_.login_rc != 0)
+                {
+                    return state_.login_rc;
+                }
+
                 rsp_login_t rsp_login = {};
                 rsp_t rsp = {};
+                if (state_.login_failures > 0)
+                {
+                    --state_.login_failures;
+                    rsp.ErrorID = 3;
+                }
                 spi_->OnRspUserLogin(&rsp_login, &rsp, 0, true);
                 return 0;
             }
@@ -154,6 +173,12 @@ namespace
                 action_ids_(action_ids), hex_ids_(hex_ids), next_ref_(first_ref)
             {
                 run();
+            }
+
+            // 重连线程会调本类的 do_reconnect：先停掉它再析构
+            ~fake_td_t()
+            {
+                shutdown();
             }
 
             // 模拟柜台的持仓查询应答：追加 rows 行，last 时按 error_id 收尾
@@ -198,6 +223,23 @@ namespace
             {
                 state_.queries.push_back(id);
                 return state_.query_rc;
+            }
+
+            bool needs_reconnect() const override
+            {
+                return state_.reconnect;
+            }
+
+            // 像 XTP：重连就是重新登录一次
+            int do_reconnect(api_t*) override
+            {
+                ++state_.reconnects;
+                return request_login();
+            }
+
+            std::chrono::milliseconds reconnect_delay(int) const override
+            {
+                return std::chrono::milliseconds(1);
             }
 
             std::string do_get_td_trade_id(const trade_t& trade) override { return id_string(trade.Ref); }
@@ -295,6 +337,44 @@ namespace
 
         std::vector<td_session_t> sessions;
     };
+
+    // 重连线程上也会推状态：加锁收集
+    struct locked_session_sink_t : receptor_i
+    {
+        void recv(const msg_t& msg) override
+        {
+            if (msg.type == msg_t::TD_SESSION)
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                states.push_back(static_cast<const td_session_t*>(msg.buf)->state());
+            }
+        }
+
+        std::vector<td_session_t::state_t> snapshot()
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            return states;
+        }
+
+        std::mutex mutex;
+        std::vector<td_session_t::state_t> states;
+    };
+
+    // 等重连线程做到 done() 为真，最多 2 秒
+    template <typename pred_t>
+    bool wait_until(pred_t done)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (!done())
+        {
+            if (std::chrono::steady_clock::now() > deadline)
+            {
+                return false;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return true;
+    }
 
     void place(fake_td_t& td, const std::shared_ptr<receptor_i>& receptor, int64_t volume)
     {
@@ -478,6 +558,66 @@ TEST_CASE("ftdc td: front disconnect publishes DISCONNECTED, reconnect logs in a
     REQUIRE(sink->sessions.size() == 4);
     CHECK(sink->sessions[2].state() == td_session_t::CONNECTED);
     CHECK(sink->sessions[3].state() == td_session_t::LOGGED_IN);
+
+    // API 自己会重连的柜台，模板不插手
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    CHECK(api.reconnects == 0);
+}
+
+TEST_CASE("ftdc td: a login request the API refuses is reported as LOGIN_FAILED", "[ftdc][td]")
+{
+    api_state_t api;
+    fake_td_t td(api);
+    auto sink = std::make_shared<session_sink_t>();
+    td.set_session_receptor(sink);
+
+    api.login_rc = -2;
+    td.OnFrontConnected();
+    REQUIRE(sink->sessions.size() == 3);
+    CHECK(sink->sessions[1].state() == td_session_t::CONNECTED);
+    CHECK(sink->sessions[2].state() == td_session_t::LOGIN_FAILED);
+    CHECK(sink->sessions[2].code() == -2);
+}
+
+TEST_CASE("ftdc td: a counter whose API does not reconnect is logged in again by the template", "[ftdc][td][reconnect]")
+{
+    typedef std::vector<td_session_t::state_t> states_t;
+    api_state_t api;
+    api.reconnect = true;
+    fake_td_t td(api);
+    auto sink = std::make_shared<locked_session_sink_t>();
+    td.set_session_receptor(sink);
+    REQUIRE(sink->snapshot() == (states_t{ td_session_t::LOGGED_IN }));
+
+    // 前两次重新登录被拒，第三次成功；登录成功后不再重连
+    api.login_failures = 2;
+    td.OnFrontDisconnected(4097);
+    REQUIRE(wait_until([&] { return sink->snapshot().size() == 5; }));
+    CHECK(sink->snapshot() == (states_t{ td_session_t::LOGGED_IN, td_session_t::DISCONNECTED,
+        td_session_t::LOGIN_FAILED, td_session_t::LOGIN_FAILED, td_session_t::LOGGED_IN }));
+    CHECK(api.reconnects == 3);
+
+    // 再断一次，照样重连
+    td.OnFrontDisconnected(4097);
+    REQUIRE(wait_until([&] { return sink->snapshot().size() == 7; }));
+    CHECK(sink->snapshot().back() == td_session_t::LOGGED_IN);
+    CHECK(api.reconnects == 4);
+}
+
+TEST_CASE("ftdc td: shutdown stops the reconnect thread", "[ftdc][td][reconnect]")
+{
+    api_state_t api;
+    api.reconnect = true;
+    fake_td_t td(api);
+
+    api.login_failures = 1000000;   // 一直登录不上
+    td.OnFrontDisconnected(4097);
+    REQUIRE(wait_until([&] { return api.reconnects >= 3; }));
+
+    td.shutdown();
+    const int attempts = api.reconnects;
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    CHECK(api.reconnects == attempts);
 }
 
 TEST_CASE("ftdc td: local ids come from the adapter's parser, paired with its order id format", "[ftdc][td]")

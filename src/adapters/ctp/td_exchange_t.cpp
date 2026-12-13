@@ -154,15 +154,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             if (pRspInfo != NULL && pRspInfo->ErrorID == 0)
             {
                 PLOUTUS_LOGI("[ctp][auth] authenticate succeeded");
-                set_loginreq_field(login_);
-                phost_->ReqUserLogin(&login_, next_request_id());
+                request_login();
             }
             else
             {
                 PLOUTUS_LOGE("[ctp][auth] authenticate failed error_id={}", pRspInfo ? pRspInfo->ErrorID : -1);
-                complete_login_attempt(false);
-                publish_session(ploutus::protobuf::td_session_t::LOGIN_FAILED, pRspInfo ? pRspInfo->ErrorID : -1,
-                    "authenticate failed");
+                fail_login(pRspInfo ? pRspInfo->ErrorID : -1, "authenticate failed");
             }
         }
 
