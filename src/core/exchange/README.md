@@ -261,7 +261,7 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 
 **登录与重连**：`OnFrontConnected` 后模板发登录（需要认证的柜台先认证，CTP 认证成功后由适配器调 `request_login()`）；登录请求没发出去（返回非 0）或认证失败时推 `LOGIN_FAILED`。API 自己会重连的柜台（CTP、USTP）重连后照常走 `OnFrontConnected` → 登录。不会自己重连的柜台覆盖 `needs_reconnect()` 返回真并实现 `do_reconnect()`：首次登录成功后模板起一个重连线程，断线后按 `reconnect_delay(attempt)`（默认 1 秒起翻倍、最多 30 秒）的间隔不持锁调 `do_reconnect()`，直到重新登录成功或 `shutdown()`（`shutdown()` 先 join 这个线程再释放 API）。目前接入的是 XTP（重新 `Login` 并换上新 session）；REM 还没有（实盘只用 CTP，暂缓）。
 
-**`QUE_ORD`**：分配 `request_id`，按查询种类建好空结果（`make_query_result`：`query_result_t` 是各种查询结果的 `std::variant`，取对应的一种），连同接收方和原始请求登记进 `pending_queries_`，再调适配器的 `do_query_action_with_id` 发请求。适配器在应答回调里用 `pending_result<结果类型>(request_id)` 取出缓冲追加行，最后一包调 `complete_query`（或 `finish_query` / `fail_query_rsp`）收尾：成功时带 `succeed` 的结果置 true 后交付，失败时丢掉已收的行、交付 `succeed=false` 的空结果。请求没发出去（返回非 0）同样按失败交付。断线（`OnFrontDisconnected`）时还在等应答的查询随旧会话作废，全部按失败交付，发起方据此重试（Ts 的启动持仓 / 挂单快照按失败重试，盘中资金核对等下一轮）。同一查询只交付一次，迟到的应答找不到缓冲直接忽略。应答不带请求号的柜台（REM 的费率 / 合约 / 委托查询）在发请求时记下请求号。
+**`QUE_ORD`**：分配 `request_id`，按查询种类建好空结果（`make_query_result`），连同接收方和原始请求登记进 `pending_queries_`，再调适配器的 `do_query_action_with_id` 发请求。适配器在应答回调里用 `pending_result<结果类型>(request_id)` 取出缓冲追加行，最后一包调 `complete_query`（或 `finish_query` / `fail_query_rsp`）收尾：成功时带 `succeed` 的结果置 true 后交付，失败时丢掉已收的行、交付 `succeed=false` 的空结果。请求没发出去（返回非 0）同样按失败交付。断线（`OnFrontDisconnected`）时还在等应答的查询随旧会话作废，全部按失败交付，发起方据此重试（Ts 的启动持仓 / 挂单快照按失败重试，盘中资金核对等下一轮）。同一查询只交付一次，迟到的应答找不到缓冲直接忽略。应答不带请求号的柜台（REM 的费率 / 合约 / 委托查询）在发请求时记下请求号。
 
 **`handle`（回报）**：按 OrderRef 查内部单；找不到且为 ORDER 类型时按交易所单号走 `ext2receptor_`；`done` 时擦映射。
 

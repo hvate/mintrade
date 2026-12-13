@@ -136,7 +136,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[zmq][middleware]` `[amqp][middleware]` | `middleware/` | 条件编译 |
 | `[fix][market_data]` | `fix/market_data_request_test.cpp` | FIX 行情消息头 |
 | `[ftdc][md]` | `adapters/ftdc_md_template_test.cpp` | FTDC 行情模板：断线前订阅的合约在重新登录后重订阅、不再回 ACK，没应答的订阅重发后只 ACK 一次，断线期间退订的不再订阅（**3** 例，不依赖柜台 SDK） |
-| `[ftdc][td]` | `adapters/ftdc_td_template_test.cpp` | FTDC 交易模板：下单 / 撤单 API 同步返回非 0 转 `REJECT` / `CANCEL_REJECTED`，断线推 `DISCONNECTED`，登录请求发不出去推 `LOGIN_FAILED`，不会自己重连的柜台由重连线程重新登录、关停时停掉重连线程（`[reconnect]` 2 例），本地单号走适配器解析钩子，订单离开跟踪时回调 `do_forget_order`，查询按请求号登记、多包累加、出错 / 发送失败 / 断线时回空结果，各种查询按自己的消息类型交付（**15** 例，不依赖柜台 SDK） |
+| `[ftdc][td]` | `adapters/ftdc_td_template_test.cpp` | FTDC 交易模板：下单 / 撤单 API 同步返回非 0 转 `REJECT` / `CANCEL_REJECTED`，断线推 `DISCONNECTED`，登录请求发不出去推 `LOGIN_FAILED`，不会自己重连的柜台由重连线程重新登录、关停时停掉重连线程（`[reconnect]` 2 例），本地单号走适配器解析钩子，订单离开跟踪时回调 `do_forget_order`，查询按请求号登记、多包累加、出错 / 发送失败 / 断线时回空结果（**14** 例，不依赖柜台 SDK） |
 | `[ctp][td]` | `adapters/ctp_td_exchange_test.cpp` | 假 `CThostFtdcTraderApi` 驱动真实 CTP 交易适配器：登录与 OrderRef、撤单标识、成交去重与均价、他会话回报、外部撤单（含本地号撞号）、查询（手续费 / 持仓 / 资金 / 挂单）、恢复、断线、关停（**18** 例，需 CTP 适配器编入） |
 | `[adapter][ctp][smoke]` `[adapter][rem][smoke]` | `adapters/*_md_mapping_test.cpp` | 适配器 tick 映射（需对应 SDK 已编入） |
 | `[hide][perf]` | `time/`、`utils/` | 性能用例，默认可跳过 |
@@ -322,8 +322,8 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **321** |
-| 含 `[hide][perf]` 等性能用例 | **324** |
+| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **320** |
+| 含 `[hide][perf]` 等性能用例 | **323** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **22** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **34** |

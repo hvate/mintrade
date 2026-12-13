@@ -30,7 +30,6 @@
 #include <condition_variable>
 #include <algorithm>
 #include <thread>
-#include <variant>
 
 template <typename>
 struct function_first_param;
@@ -146,83 +145,96 @@ namespace ploutus
                 uint64_t time = 0;
             };
 
-            /** 进行中查询的结果缓冲：按查询种类是其中一种。发请求前由模板建好，适配器的应答回调往里追加行。 */
-            using query_result_t = std::variant<query_depth_result, query_instrument_result, query_commission_result,
-                                                query_position_t, query_placeorder_t, query_customercapital_t>;
-
-            /** 结果带顶层 succeed 字段（费率、持仓、委托、资金）：建好时为 false，成功收尾时置 true。 */
-            template <typename result_t, typename = void>
-            struct query_has_succeed : std::false_type
+            struct query_result_impt_t
             {
+                std::shared_ptr<query_depth_result> depth;
+                std::shared_ptr<query_instrument_result> instru;
+                std::shared_ptr<query_commission_result> commission;
+                std::shared_ptr<query_position_t> position; 
+                std::shared_ptr<query_placeorder_t> placeorder; 
+                std::shared_ptr<query_customercapital_t> customercapital; 
+                enum { DEPTH, INSTRU, COMMISS, POSITION, PLACEORDER, CUSTOMERCAPITAL } type;
+                std::string id;                  
             };
 
-            template <typename result_t>
-            struct query_has_succeed<result_t, std::void_t<decltype(std::declval<result_t&>().set_succeed(true))>> : std::true_type
+            /** 按查询种类建空结果；不支持的种类返回空。带 succeed 的结果先为 false，成功收尾时置 true。 */
+            inline std::shared_ptr<query_result_impt_t> make_query_result(const query_order_t& query, int request_id)
             {
-            };
-
-            /** 各种查询结果推给发起方时用的消息类型 */
-            using msg_type_t = decltype(msg_t::DEPTH_STS);
-            inline msg_type_t query_result_msg_type(const query_depth_result&) { return msg_t::DEPTH_STS; }
-            inline msg_type_t query_result_msg_type(const query_instrument_result&) { return msg_t::INSTR_STS; }
-            inline msg_type_t query_result_msg_type(const query_commission_result&) { return msg_t::COMIS_STS; }
-            inline msg_type_t query_result_msg_type(const query_position_t&) { return msg_t::POS_STS; }
-            inline msg_type_t query_result_msg_type(const query_placeorder_t&) { return msg_t::PLCORD_STS; }
-            inline msg_type_t query_result_msg_type(const query_customercapital_t&) { return msg_t::CUSCAP_STS; }
-
-            template <typename result_t>
-            std::shared_ptr<query_result_t> empty_query_result()
-            {
-                auto data = std::make_shared<query_result_t>(std::in_place_type<result_t>);
-                if constexpr (query_has_succeed<result_t>::value)
-                {
-                    std::get<result_t>(*data).set_succeed(false);
-                }
-                return data;
-            }
-
-            /** 按查询种类建空结果；不支持的种类返回空。 */
-            inline std::shared_ptr<query_result_t> make_query_result(const query_order_t& query, int request_id)
-            {
+                auto data = std::make_shared<query_result_impt_t>();
+                data->id = std::to_string(request_id);
                 switch (query.kind())
                 {
                     case query_order_t::DEPTH:
-                    {
-                        auto data = empty_query_result<query_depth_result>();
-                        std::get<query_depth_result>(*data).set_id(std::to_string(request_id));
-                        return data;
-                    }
+                        data->type = query_result_impt_t::DEPTH;
+                        data->depth = std::make_shared<query_depth_result>();
+                        data->depth->set_id(data->id);
+                        break;
 
                     case query_order_t::INSTR:
-                        return empty_query_result<query_instrument_result>();
+                        data->type = query_result_impt_t::INSTRU;
+                        data->instru = std::make_shared<query_instrument_result>();
+                        break;
 
                     case query_order_t::COMMISS:
-                    {
-                        auto data = empty_query_result<query_commission_result>();
-                        std::get<query_commission_result>(*data).set_contract(query.contract());
-                        return data;
-                    }
+                        data->type = query_result_impt_t::COMMISS;
+                        data->commission = std::make_shared<query_commission_result>();
+                        data->commission->set_contract(query.contract());
+                        data->commission->set_succeed(false);
+                        break;
 
                     case query_order_t::POSITION:
-                        return empty_query_result<query_position_t>();
+                        data->type = query_result_impt_t::POSITION;
+                        data->position = std::make_shared<query_position_t>();
+                        data->position->set_succeed(false);
+                        break;
 
                     case query_order_t::PLACEORDER:
-                        return empty_query_result<query_placeorder_t>();
+                        data->type = query_result_impt_t::PLACEORDER;
+                        data->placeorder = std::make_shared<query_placeorder_t>();
+                        data->placeorder->set_succeed(false);
+                        break;
 
                     case query_order_t::CUSTOMERCAPITAL:
-                        return empty_query_result<query_customercapital_t>();
+                        data->type = query_result_impt_t::CUSTOMERCAPITAL;
+                        data->customercapital = std::make_shared<query_customercapital_t>();
+                        data->customercapital->set_succeed(false);
+                        break;
 
                     default:
                         return nullptr;
                 }
+                return data;
             }
 
-            /** 取查询结果里某一种的缓冲，与整个结果共享所有权；种类不符时为空。 */
+            /** 取查询结果里某一种的缓冲；种类不符时为空。 */
             template <typename result_t>
-            std::shared_ptr<result_t> query_payload(const std::shared_ptr<query_result_t>& data)
+            std::shared_ptr<result_t> query_payload(const query_result_impt_t& data)
             {
-                result_t* payload = std::get_if<result_t>(data.get());
-                return payload ? std::shared_ptr<result_t>(data, payload) : nullptr;
+                if constexpr (std::is_same_v<result_t, query_depth_result>)
+                {
+                    return data.depth;
+                }
+                else if constexpr (std::is_same_v<result_t, query_instrument_result>)
+                {
+                    return data.instru;
+                }
+                else if constexpr (std::is_same_v<result_t, query_commission_result>)
+                {
+                    return data.commission;
+                }
+                else if constexpr (std::is_same_v<result_t, query_position_t>)
+                {
+                    return data.position;
+                }
+                else if constexpr (std::is_same_v<result_t, query_placeorder_t>)
+                {
+                    return data.placeorder;
+                }
+                else
+                {
+                    static_assert(std::is_same_v<result_t, query_customercapital_t>, "unknown query result type");
+                    return data.customercapital;
+                }
             }
 
             template <
@@ -246,7 +258,7 @@ namespace ploutus
                     {
                         std::shared_ptr<receptor_i> receptor;
                         query_order_t query;
-                        std::shared_ptr<query_result_t> result;
+                        std::shared_ptr<query_result_impt_t> result;
                     };
                     typedef report_handle_t<td_input_order_field_t, td_rsp_field_t, td_trade_field_t, td_order_field_t, td_input_order_action_t> report_t;
 
@@ -1347,21 +1359,53 @@ namespace ploutus
                             PLOUTUS_LOGW("[ftdc_td][query] failed on disconnect kind={} id={} reason={}",
                                          static_cast<int>(item.second.query.kind()), item.first, reason);
                             auto failed = make_query_result(item.second.query, item.first);
-                            deliver_query(item.second.receptor, *failed, item.first);
+                            deliver_query(item.second.receptor, *failed);
                         }
                     }
 
                     // 把查询结果按种类推给发起方（不持锁）
-                    void deliver_query(const std::shared_ptr<receptor_i>& receptor, query_result_t& data, int request_id)
+                    void deliver_query(const std::shared_ptr<receptor_i>& receptor, query_result_impt_t& data)
                     {
-                        const msg_t msg = std::visit([](auto& payload) { return msg_t{ query_result_msg_type(payload), &payload }; }, data);
-                        if (!receptor)
+                        msg_t msg = { msg_t::DEPTH_STS, nullptr };
+                        switch (data.type)
                         {
-                            PLOUTUS_LOGW("[ftdc_td][query] drop result type={:#x} id={}", static_cast<int>(msg.type), request_id);
+                            case query_result_impt_t::DEPTH:
+                                msg.buf = data.depth.get();
+                                break;
+
+                            case query_result_impt_t::INSTRU:
+                                msg.type = msg_t::INSTR_STS;
+                                msg.buf = data.instru.get();
+                                break;
+
+                            case query_result_impt_t::COMMISS:
+                                msg.type = msg_t::COMIS_STS;
+                                msg.buf = data.commission.get();
+                                break;
+
+                            case query_result_impt_t::POSITION:
+                                msg.type = msg_t::POS_STS;
+                                msg.buf = data.position.get();
+                                break;
+
+                            case query_result_impt_t::PLACEORDER:
+                                msg.type = msg_t::PLCORD_STS;
+                                msg.buf = data.placeorder.get();
+                                break;
+
+                            case query_result_impt_t::CUSTOMERCAPITAL:
+                                msg.type = msg_t::CUSCAP_STS;
+                                msg.buf = data.customercapital.get();
+                                break;
+                        }
+
+                        if (!receptor || !msg.buf)
+                        {
+                            PLOUTUS_LOGW("[ftdc_td][query] drop result type={} id={}", static_cast<int>(data.type), data.id);
                             return;
                         }
 
-                        PLOUTUS_LOGD("[ftdc_td][query] done type={:#x} id={}", static_cast<int>(msg.type), request_id);
+                        PLOUTUS_LOGD("[ftdc_td][query] done type={} id={}", static_cast<int>(data.type), data.id);
                         receptor->recv(msg);
                     }
 
@@ -1378,7 +1422,7 @@ namespace ploutus
                     {
                         std::unique_lock<std::mutex> lock(mutex_);
                         auto it = pending_queries_.find(request_id);
-                        return it == pending_queries_.end() ? nullptr : query_payload<result_t>(it->second.result);
+                        return it == pending_queries_.end() ? nullptr : query_payload<result_t>(*it->second.result);
                     }
 
                     // 查询成功收尾：带 succeed 的结果置 true 后交付
@@ -1391,14 +1435,27 @@ namespace ploutus
                             return;
                         }
 
-                        std::visit([](auto& payload)
+                        auto& data = *pending.result;
+                        if (data.commission)
                         {
-                            if constexpr (query_has_succeed<std::decay_t<decltype(payload)>>::value)
-                            {
-                                payload.set_succeed(true);
-                            }
-                        }, *pending.result);
-                        deliver_query(pending.receptor, *pending.result, request_id);
+                            data.commission->set_succeed(true);
+                        }
+
+                        if (data.position)
+                        {
+                            data.position->set_succeed(true);
+                        }
+
+                        if (data.placeorder)
+                        {
+                            data.placeorder->set_succeed(true);
+                        }
+
+                        if (data.customercapital)
+                        {
+                            data.customercapital->set_succeed(true);
+                        }
+                        deliver_query(pending.receptor, data);
                     }
 
                     // 查询失败（请求没发出去，或柜台应答带错误码）：丢掉已收的行，交付该种类的空结果（succeed=false）
@@ -1413,7 +1470,7 @@ namespace ploutus
 
                         PLOUTUS_LOGW("[ftdc_td][query] failed kind={} id={} error={}", static_cast<int>(pending.query.kind()), request_id, error_code);
                         auto failed = make_query_result(pending.query, request_id);
-                        deliver_query(pending.receptor, *failed, request_id);
+                        deliver_query(pending.receptor, *failed);
                     }
 
                     // 回调收尾的常用写法：不是最后一包什么也不做；最后一包带错误码按失败交付，否则按成功交付
