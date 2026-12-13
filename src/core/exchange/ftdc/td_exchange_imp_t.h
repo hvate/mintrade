@@ -500,10 +500,12 @@ namespace ploutus
                     // 断线：推 DISCONNECTED。自带重连的柜台 API（CTP、USTP）重连后会再走 OnFrontConnected → 登录；
                     // 不会自己重连的（needs_reconnect() 为真：XTP、REM）由模板的重连线程接着重连。
                     // 柜台回调名不同的适配器在自己的 SPI 包装里转到这里。
+                    // 还在等应答的查询随旧会话作废（重连后柜台不会补发），按失败交付给发起方。
                     virtual void OnFrontDisconnected(int nReason) override final
                     {
                         PLOUTUS_LOGW("[ftdc_td] front disconnected broker={} user={} reason={}", login_.BrokerID, login_.UserID, nReason);
                         publish_session(ploutus::protobuf::td_session_t::DISCONNECTED, nReason, "front disconnected");
+                        fail_pending_queries(nReason);
                         request_reconnect();
                     }
 
@@ -1304,6 +1306,24 @@ namespace ploutus
                         pending = std::move(it->second);
                         pending_queries_.erase(it);
                         return true;
+                    }
+
+                    /** 断线：取出全部查询登记，逐个交付该种类的空结果（succeed=false）。迟到的应答找不到登记，不再交付。 */
+                    void fail_pending_queries(int reason)
+                    {
+                        std::map<int, pending_query_t> pending;
+                        {
+                            std::unique_lock<std::mutex> lock(mutex_);
+                            pending.swap(pending_queries_);
+                        }
+
+                        for (auto& item : pending)
+                        {
+                            PLOUTUS_LOGW("[ftdc_td][query] failed on disconnect kind={} id={} reason={}",
+                                         static_cast<int>(item.second.query.kind()), item.first, reason);
+                            auto failed = make_query_result(item.second.query, item.first);
+                            deliver_query(item.second.receptor, *failed);
+                        }
                     }
 
                     // 把查询结果按种类推给发起方（不持锁）

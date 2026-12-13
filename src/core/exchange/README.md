@@ -258,7 +258,7 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 
 **连接状态（`TD_SESSION`）**：模板在 `OnFrontConnected` 推 `CONNECTED`，`OnRspUserLogin` 推 `LOGGED_IN` / `LOGIN_FAILED`，`OnFrontDisconnected` 推 `DISCONNECTED`（带断开原因码）。断线回调名不同的柜台在 SPI 包装里转到 `OnFrontDisconnected`：REM `OnDisConnection`、XTP `OnDisconnected`；USTP 本身就是 FTDC 回调。
 
-**`QUE_ORD`**：分配 `request_id`，按查询种类建好空结果（`make_query_result`），连同接收方和原始请求登记进 `pending_queries_`，再调适配器的 `do_query_action_with_id` 发请求。适配器在应答回调里用 `pending_result<结果类型>(request_id)` 取出缓冲追加行，最后一包调 `complete_query`（或 `finish_query` / `fail_query_rsp`）收尾：成功时带 `succeed` 的结果置 true 后交付，失败时丢掉已收的行、交付 `succeed=false` 的空结果。请求没发出去（返回非 0）同样按失败交付。同一查询只交付一次，迟到的应答找不到缓冲直接忽略。应答不带请求号的柜台（REM 的费率 / 合约 / 委托查询）在发请求时记下请求号。
+**`QUE_ORD`**：分配 `request_id`，按查询种类建好空结果（`make_query_result`），连同接收方和原始请求登记进 `pending_queries_`，再调适配器的 `do_query_action_with_id` 发请求。适配器在应答回调里用 `pending_result<结果类型>(request_id)` 取出缓冲追加行，最后一包调 `complete_query`（或 `finish_query` / `fail_query_rsp`）收尾：成功时带 `succeed` 的结果置 true 后交付，失败时丢掉已收的行、交付 `succeed=false` 的空结果。请求没发出去（返回非 0）同样按失败交付。断线（`OnFrontDisconnected`）时还在等应答的查询随旧会话作废，全部按失败交付，发起方据此重试（Ts 的启动持仓 / 挂单快照按失败重试，盘中资金核对等下一轮）。同一查询只交付一次，迟到的应答找不到缓冲直接忽略。应答不带请求号的柜台（REM 的费率 / 合约 / 委托查询）在发请求时记下请求号。
 
 **`handle`（回报）**：按 OrderRef 查内部单；找不到且为 ORDER 类型时按交易所单号走 `ext2receptor_`；`done` 时擦映射。
 

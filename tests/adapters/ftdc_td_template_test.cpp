@@ -706,3 +706,39 @@ TEST_CASE("ftdc td: query rows accumulate until the last packet and are delivere
         CHECK(receptor->results[1].succeed());
     }
 }
+
+TEST_CASE("ftdc td: queries still waiting for an answer fail when the front disconnects", "[ftdc][td][query]")
+{
+    api_state_t api;
+    fake_td_t td(api);
+    auto receptor = std::make_shared<position_sink_t>();
+    query_order_t query;
+    query.set_contract("");
+    query.set_kind(query_order_t::POSITION);
+    msg_t msg = { msg_t::QUE_ORD, &query };
+
+    td.send(msg, receptor);
+    td.send(msg, receptor);
+    REQUIRE(api.queries.size() == 2);
+    td.position_response(api.queries[0], 2, false);   // 第一笔收了一半
+
+    td.OnFrontDisconnected(4097);
+    REQUIRE(receptor->results.size() == 2);
+    CHECK_FALSE(receptor->results[0].succeed());
+    CHECK(receptor->results[0].info_size() == 0);
+    CHECK_FALSE(receptor->results[1].succeed());
+
+    // 旧会话迟到的应答不再交付
+    td.position_response(api.queries[0], 1, true);
+    td.position_response(api.queries[1], 1, true);
+    CHECK(receptor->results.size() == 2);
+
+    // 重连登录后的新查询照常
+    td.OnFrontConnected();
+    td.send(msg, receptor);
+    REQUIRE(api.queries.size() == 3);
+    td.position_response(api.queries[2], 1, true);
+    REQUIRE(receptor->results.size() == 3);
+    CHECK(receptor->results[2].succeed());
+    CHECK(receptor->results[2].info_size() == 1);
+}
