@@ -22,7 +22,12 @@ namespace ploutus
 
             public:
                 calendar_time_t() = default;
+                /**
+                 * "YYYYMMDDTHH:MM:SS[.小数]"，按本地时区换算。规整格式直接按字符解析，当天 0 点的
+                 * mktime 结果每个线程缓存；其余写法交给 get_time，两条路结果逐位一致。
+                 */
                 explicit calendar_time_t(const std::string& str);
+                /** 日期 "YYYYMMDD" + 时间 "HH:MM:SS[.小数]"，同上（行情交易所时间走这里）。 */
                 calendar_time_t(const std::string& date, const std::string& time);
 
                 operator std::string() const;

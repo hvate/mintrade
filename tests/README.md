@@ -74,7 +74,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 |------|---------------------------|------|
 | *(根)* | `main.cpp`、`tsan_suppressions.cpp` | Catch2 入口；TSan 构建内置的误报抑制（见 [CATCH2.md](../docs/CATCH2.md) §3.4） |
 | *(根)* | `config_fake.h`、`fakeit.hpp` | 内存注入 `conf_t`；FakeIt（GCC/Clang） |
-| `time/` | `time_test.cpp`、`clock_range_test.cpp`、`trading_hours_test.cpp`、`utils_test.cpp` | 交易日历、`clock_range_t`、交易时段、时间工具 |
+| `time/` | `time_test.cpp`、`clock_range_test.cpp`、`trading_hours_test.cpp`、`utils_test.cpp` | 交易日历（解析结果与原 `get_time` + `mktime` 算法逐位对比）、`clock_range_t`、交易时段、时间工具 |
 | `core/` | `closure_test.cpp`、`lf_test.cpp`、`logger_test.cpp`、`market_data_test.cpp` | 闭包、无锁队列 / 线程池、`logger_t` 文件 sink、行情一致快照 |
 | `conf/` | `conf_test.cpp` | `conf_t` 配置加载 |
 | `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`order_ledger_invariant_test.cpp`、`order_recovery_test.cpp`、`order_split_test.cpp`、`risk_config_test.cpp`、`account_guard_test.cpp`、`td_session_test.cpp`、`self_trader_test.cpp`、`td_pats_test.cpp`、`td_console_test.cpp`、`td_rander_test.cpp`、`td_fake.*`、`scripted_td.h` | TD 抽象、`trade_server_t`、账本随机不变量、订单日志与重启接管、反手拆单、风控配置注入、账户级关卡、柜台连接状态、自成交、PATS / 控制台 / 随机仿真 Td；`scripted_td.h` 是回报由测试逐条推送的柜台替身（可带连接状态和查单） |
@@ -322,8 +322,8 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **323** |
-| 含 `[hide][perf]` 等性能用例 | **326** |
+| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **324** |
+| 含 `[hide][perf]` 等性能用例 | **327** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **22** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **34** |
