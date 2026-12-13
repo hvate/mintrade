@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <future>
 #include <map>
 #include <mutex>
@@ -278,4 +279,88 @@ TEST_CASE("resolve_worker_count keeps explicit counts and defaults to the core c
     const unsigned cores = std::thread::hardware_concurrency();
     REQUIRE(resolve_worker_count(0) == (cores > 0 ? cores : 1u));
     REQUIRE(resolve_worker_count(0) >= 1);
+}
+
+namespace
+{
+    // 第一个任务停在 handle_task 里，等测试放行；之后的任务按到达顺序记下
+    class gated_pool_t : public dist_thread_pool<std::string>
+    {
+        public:
+            ~gated_pool_t()
+            {
+                release();
+                kill_all();
+            }
+
+            void handle_task(std::string task) override
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                handled_.push_back(task);
+                entered_ = true;
+                cv_.notify_all();
+                cv_.wait(lock, [this] { return released_; });
+            }
+
+            void wait_entered()
+            {
+                std::unique_lock<std::mutex> lock(mutex_);
+                cv_.wait(lock, [this] { return entered_; });
+            }
+
+            void release()
+            {
+                {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    released_ = true;
+                }
+                cv_.notify_all();
+            }
+
+            std::vector<std::string> handled()
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                return handled_;
+            }
+
+        private:
+            std::mutex mutex_;
+            std::condition_variable cv_;
+            bool entered_ = false;
+            bool released_ = false;
+            std::vector<std::string> handled_;
+    };
+}
+
+TEST_CASE("dist_thread_pool try_notify_task returns false on a full queue and keeps the task", "[lf]")
+{
+    gated_pool_t pool;
+    REQUIRE(pool.spawn() == 0);
+    pool.notify_task(0, std::string("first"));
+    pool.wait_entered();
+
+    // worker 停在第一个任务里：队列容量 128，排满之后再投就失败，任务原样留着
+    std::vector<std::string> expected{ "first" };
+    for (int i = 0; i < 128; ++i)
+    {
+        std::string task = "task" + std::to_string(i);
+        REQUIRE(pool.try_notify_task(0, task));
+        expected.push_back("task" + std::to_string(i));
+    }
+
+    std::string extra = "extra";
+    CHECK_FALSE(pool.try_notify_task(0, extra));
+    CHECK(extra == "extra");
+
+    // 放行后照常阻塞投递，顺序不变
+    pool.release();
+    pool.notify_task(0, extra);
+    expected.push_back("extra");
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (pool.handled().size() < expected.size() && std::chrono::steady_clock::now() < deadline)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    CHECK(pool.handled() == expected);
 }

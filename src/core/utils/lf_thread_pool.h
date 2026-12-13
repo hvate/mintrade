@@ -16,6 +16,7 @@
 #include <sched.h>
 #include <algorithm>
 #include <cassert>
+#include <utility>
 #include <boost/circular_buffer.hpp>
 
 namespace ploutus
@@ -25,7 +26,7 @@ namespace ploutus
         // 单池工作线程：mutex + container_monitor 有界阻塞队列（非 lock-free；类名 lf 为历史遗留）。
         //
         // 任务队列 task_：boost::circular_buffer 容量 128，notify_task 从尾部入队、worker 从头部取 → FIFO。
-        // 满时 notify_task 阻塞，空时 worker wait() 阻塞（见 container_monitor.h）。
+        // 满时 notify_task 阻塞（try_notify_task 不阻塞、返回 false），空时 worker wait() 阻塞（见 container_monitor.h）。
         //
         // leader/follower：join()/promote() + has_lead_ 保证同一时刻只有一个 worker 在「取任务」；
         // 取到后先 promote 再 handle_task，所以多个 worker 的 handle_task 会并发执行。
@@ -59,10 +60,24 @@ namespace ploutus
                 {
                 }
 
+                /** 投递任务，队列满时阻塞到有空位。 */
                 void notify_task(task_T task)
                 {
-                    task_t t{ TASK_USER, task };
-                    task_.push_back(t);
+                    task_.push_back(task_t{ TASK_USER, std::move(task) });
+                }
+
+                /**
+                 * 不阻塞地投递：队列满时返回 false，task 原样留给调用方（可改用 notify_task 阻塞投递）。
+                 * @param task 要投递的任务，投递成功时被移走
+                 * @return 投递成功为 true
+                 */
+                bool try_notify_task(task_T& task)
+                {
+                    task_t t{ TASK_USER, std::move(task) };
+                    if (task_.try_push_back(std::move(t))) return true;
+
+                    task = std::move(t.user_);
+                    return false;
                 }
 
                 void kill()
@@ -94,10 +109,17 @@ namespace ploutus
                     }
                 }
 
-                void spawn(cpu_set_t* cpus = nullptr)
+                /**
+                 * 起一个 worker；起线程失败时抛 std::system_error。
+                 * @param cpus 要绑的核，nullptr 不绑
+                 * @return 绑核结果：0 成功或没要求绑核，否则是 pthread_setaffinity_np 的错误码（线程照常运行）
+                 */
+                int spawn(cpu_set_t* cpus = nullptr)
                 {
                     threads_.push_back(std::shared_ptr<std::thread>(new std::thread(&lf_thread_pool::tfunc, this)));
-                    if(cpus) pthread_setaffinity_np(threads_.back()->native_handle(), sizeof(*cpus), cpus);
+                    if (!cpus) return 0;
+
+                    return pthread_setaffinity_np(threads_.back()->native_handle(), sizeof(*cpus), cpus);
                 }
 
                 void kill_all()
@@ -145,7 +167,7 @@ namespace ploutus
 
                             default:
                             promote();
-                            handle_task(t.user_);
+                            handle_task(std::move(t.user_));
                             break;
                         }
                     }

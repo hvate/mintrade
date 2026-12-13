@@ -34,6 +34,8 @@
 #include <condition_variable>
 #include <cstring>
 #include <string_view>
+#include <type_traits>
+#include <unistd.h>
 
 namespace ploutus
 {
@@ -91,6 +93,20 @@ namespace ploutus
             inline std::string ftdc_field_str(const char (&field)[N])
             {
                 return std::string(field, strnlen(field, N));
+            }
+
+            // 合约字段 → string：定长数组按数组长度找结尾；有的包装层给的是 char*，按 '\0' 结尾（空指针为空串）
+            template<typename field_t>
+            inline std::string ftdc_instrument_str(const field_t& field)
+            {
+                if constexpr (std::is_array_v<field_t>)
+                {
+                    return std::string(field, strnlen(field, sizeof(field)));
+                }
+                else
+                {
+                    return field ? std::string(field) : std::string();
+                }
             }
 
             template<typename md_data_field_t>
@@ -207,13 +223,13 @@ namespace ploutus
                     }
             };
 
-            // 分发线程的任务：一条快照、本机收到的时间（纳秒）、推给谁
+            // 分发线程的任务：一条快照、本机收到的时间（纳秒）、按登记顺序推给谁。一个 tick 一个任务，只转换一次
             template<typename md_data_field_t>
             struct md_tick_task_t
             {
                 md_data_field_t raw;
                 uint64_t received_ns;
-                std::shared_ptr<receptor_i> receptor;
+                std::vector<std::shared_ptr<receptor_i>> receptors;
             };
 
             template <
@@ -269,7 +285,7 @@ namespace ploutus
                             return;
                         }
 
-                        const std::string instrument(pSpecificInstrument->InstrumentID);
+                        const std::string instrument = ftdc_instrument_str(pSpecificInstrument->InstrumentID);
                         std::vector<std::shared_ptr<receptor_i>> waiting;
                         {
                             std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -336,34 +352,57 @@ namespace ploutus
 
                         const uint64_t now = calendar_time_t::local_time().nano_since_epoch();
                         raw_data_process(*pDepthMarketData);
-                        const char* instrument = pDepthMarketData->InstrumentID;
-                        const auto receptors = find_receptors(instrument);
-                        if (receptors.empty()) return;
+                        // 合约是定长字段，按字段长度找结尾，柜台填满不带 '\0' 也不越界
+                        const std::string instrument = ftdc_instrument_str(pDepthMarketData->InstrumentID);
+                        tick_task_t task{ *pDepthMarketData, now, find_receptors(instrument) };
+                        if (task.receptors.empty()) return;
 
-                        // 同一合约固定到同一 worker，保证 tick 按到达顺序送给 receptor。
-                        const size_t key = thread_pool_t::key_of(
-                            std::string_view(instrument, strnlen(instrument, sizeof(pDepthMarketData->InstrumentID))));
-                        for (const auto& receptor : receptors)
+                        // 同一合约固定到同一 worker，保证 tick 按到达顺序送给 receptor
+                        const size_t key = thread_pool_t::key_of(instrument);
+                        if (thread_pool_t::try_notify_task(key, task)) return;
+
+                        // 这个 worker 的队列满了：阻塞柜台回调线程等空位，不丢 tick，但这期间所有合约都停推
+                        warn_queue_full(instrument);
+                        const auto blocked_from = std::chrono::steady_clock::now();
+                        thread_pool_t::notify_task(key, std::move(task));
+                        const auto blocked = std::chrono::steady_clock::now() - blocked_from;
+                        if (blocked >= std::chrono::seconds(1))
                         {
-                            thread_pool_t::notify_task(key, tick_task_t{ *pDepthMarketData, now, receptor });
+                            PLOUTUS_LOGW("[ftdc_md] md callback thread was blocked {} ms waiting for the dispatch queue of {}",
+                                std::chrono::duration_cast<std::chrono::milliseconds>(blocked).count(),
+                                instrument);
                         }
                     }
 
-                    // 分发线程上：转成 market_data_t 推给 receptor。market_data 每个分发线程一份，反复用
+                    // 分发线程上：转成 market_data_t，按登记顺序推给这个合约的各 receptor。
+                    // market_data 每个分发线程一份，反复用；某个 receptor 抛异常只记日志，接着推下一个
                     virtual void handle_task(tick_task_t task) override final
                     {
                         static thread_local market_data_t market_data;
-                        md_data_converter_t convert;
-                        convert(market_data, task.raw, task.received_ns);
+                        const std::string instrument = ftdc_instrument_str(task.raw.InstrumentID);
+                        const bool converted = guarded("converting", instrument, [&] {
+                            md_data_converter_t convert;
+                            convert(market_data, task.raw, task.received_ns);
+                        });
+                        if (!converted) return;
 
                         msg_t msg = { msg_t::PUB_MKT, &market_data };
-                        task.receptor->recv(msg);
+                        for (const auto& receptor : task.receptors)
+                        {
+                            guarded("PUB_MKT", instrument, [&] { receptor->recv(msg); });
+                        }
                     }
 
+                    // 连上前置：柜台回调线程绑核（失败只告警），然后登录。日志不带经纪商、用户代码
                     virtual void OnFrontConnected() override final
                     {
-                        pthread_setaffinity_np(pthread_self(), sizeof(host_cpus_), &host_cpus_);
-                        PLOUTUS_LOGI("[ftdc_md] Server is connected - login (broker & user): {} & {}", login_.BrokerID, login_.UserID);
+                        if (CPU_COUNT(&host_cpus_) > 0)
+                        {
+                            const int pinned = pthread_setaffinity_np(pthread_self(), sizeof(host_cpus_), &host_cpus_);
+                            if (pinned != 0) PLOUTUS_LOGW("[ftdc_md] cannot pin the md callback thread to its cores: {}", std::strerror(pinned));
+                        }
+
+                        PLOUTUS_LOGI("[ftdc_md] front connected server={}, login", ip_);
                         const int rc = phost_->ReqUserLogin(&login_, 0);
                         if (rc != 0)
                         {
@@ -410,6 +449,8 @@ namespace ploutus
                         create_phost_func_t create_phost_func = &create_default_api)
                           : ip_(ip)
                     {
+                        if (!create_phost_func) throw std::invalid_argument("md_exchange_imp_t: no function to create the md api");
+
                         host_cpus_ = cpu_set_for(host_affinity, true);
                         cpu_set_t worker_cpus = cpu_set_for(worker_affinity, false);
 
@@ -422,6 +463,12 @@ namespace ploutus
                         }
 
                         phost_ = create_phost_func();
+                        if (!phost_)
+                        {
+                            PLOUTUS_LOGE("[ftdc_md] failed to create the md api server={}", ip_);
+                            throw std::runtime_error("md_exchange_imp_t: failed to create the md api");
+                        }
+
                         phost_->RegisterSpi(this);
                         PLOUTUS_LOGI("[ftdc_md] Connect to MD server={}", ip_);
                         phost_->RegisterFront(const_cast<char*>(ip_.c_str()));
@@ -437,13 +484,29 @@ namespace ploutus
 
                         if (!login_ok_.load()) abort_login("md_exchange_imp_t: login failed");
 
-                        subscribe_thread_running_ = true;
-                        subscribe_thread_ = std::thread(&md_exchange_imp_t::subscribe_thread_loop, this);
-
-                        const size_t worker_count = ploutus::utils::resolve_worker_count(threads);
-                        for (size_t i = 0; i < worker_count; ++i)
+                        // 先起分发线程再起订阅线程：有了订阅才有 tick，tick 到时分发线程已经在了。
+                        // 起线程失败（std::system_error）时构造函数抛出去、不会析构，这里把已起的线程和柜台 API 收掉再抛
+                        try
                         {
-                            thread_pool_t::spawn(&worker_cpus);
+                            const size_t worker_count = ploutus::utils::resolve_worker_count(threads);
+                            cpu_set_t* pin = CPU_COUNT(&worker_cpus) > 0 ? &worker_cpus : nullptr;
+                            int pin_error = 0;
+                            for (size_t i = 0; i < worker_count; ++i)
+                            {
+                                const int rc = thread_pool_t::spawn(pin);
+                                if (rc != 0) pin_error = rc;
+                            }
+
+                            if (pin_error != 0) PLOUTUS_LOGW("[ftdc_md] cannot pin md dispatch threads to their cores: {}", std::strerror(pin_error));
+
+                            subscribe_thread_running_ = true;
+                            subscribe_thread_ = std::thread(&md_exchange_imp_t::subscribe_thread_loop, this);
+                        }
+                        catch (const std::exception& e)
+                        {
+                            PLOUTUS_LOGE("[ftdc_md] cannot start md threads server={}: {}", ip_, e.what());
+                            shutdown();
+                            throw;
                         }
                     }
 
@@ -648,7 +711,8 @@ namespace ploutus
                         {
                             if (!still_acking(instrument, receptor, false)) continue;
 
-                            receptor->recv(msg);
+                            // ACK 里抛异常也照常登记：柜台确实订上了，receptor 被告知的也是订上
+                            guarded("ACK_MKT", instrument, [&] { receptor->recv(msg); });
                             still_acking(instrument, receptor, true);
                         }
                     }
@@ -682,26 +746,88 @@ namespace ploutus
                         msg_t msg = { msg_t::ACK_MKT, &sub_result };
                         for (const auto& receptor : receptors)
                         {
-                            receptor->recv(msg);
+                            guarded("ACK_MKT", instrument, [&] { receptor->recv(msg); });
                         }
                     }
 
-                    // 绑核。配置了就用配置的核；没配就从当前线程可用的核里分：
-                    // 柜台回调线程（host）独占第一个核，分发线程用其余的核；只有一个核时都用它。
+                    /**
+                     * 在柜台回调线程、分发线程上回调 receptor 时用：异常记 ERROR（带合约）后吞掉。
+                     * 这两种线程上没人接异常，漏出去进程直接 terminate，所有策略和柜台连接一起没了。
+                     * @param what 在做什么，写进日志
+                     * @param instrument 合约，写进日志
+                     * @param func 要执行的回调
+                     * @return 没抛异常为 true
+                     */
+                    template <typename func_t>
+                    static bool guarded(const char* what, std::string_view instrument, func_t&& func)
+                    {
+                        try
+                        {
+                            func();
+                            return true;
+                        }
+                        catch (const std::exception& e)
+                        {
+                            PLOUTUS_LOGE("[ftdc_md] {} of {} threw: {}", what, instrument, e.what());
+                        }
+                        catch (...)
+                        {
+                            PLOUTUS_LOGE("[ftdc_md] {} of {} threw a non-std exception", what, instrument);
+                        }
+
+                        return false;
+                    }
+
+                    // 分发队列满、柜台回调线程要阻塞时告警：每秒最多一条，带上次告警以来满了几次
+                    void warn_queue_full(const std::string& instrument)
+                    {
+                        const uint64_t times = queue_full_count_.fetch_add(1) + 1;
+                        const auto now = std::chrono::steady_clock::now().time_since_epoch();
+                        const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
+                        int64_t last_ms = last_queue_full_warn_ms_.load();
+                        if (last_ms != 0 && now_ms - last_ms < 1000) return;
+
+                        if (!last_queue_full_warn_ms_.compare_exchange_strong(last_ms, now_ms)) return;
+
+                        queue_full_count_.fetch_sub(times);
+                        PLOUTUS_LOGW("[ftdc_md] dispatch queue full at {}, md callback thread blocks until a receptor catches up ({} time(s) since the last warning)",
+                            instrument,
+                            times);
+                    }
+
+                    // 绑核。配置了就用配置的核（超出 CPU_SETSIZE 或机器核数的记 ERROR 后跳过）；没配或配的都不能用时，
+                    // 从当前线程可用的核里分：柜台回调线程（host）独占第一个核，分发线程用其余的核；只有一个核时都用它。
+                    // 返回空集表示不绑核
                     static cpu_set_t cpu_set_for(const std::vector<uint32_t>& affinity, bool host)
                     {
+                        const char* who = host ? "callback" : "dispatch";
                         cpu_set_t cpus;
                         CPU_ZERO(&cpus);
-                        if (!affinity.empty())
+                        const long cores = sysconf(_SC_NPROCESSORS_CONF);
+                        for (const auto cpu : affinity)
                         {
-                            for (const auto cpu : affinity)
+                            if (cpu < CPU_SETSIZE && (cores <= 0 || cpu < static_cast<uint64_t>(cores)))
                             {
                                 CPU_SET(cpu, &cpus);
                             }
+                            else
+                            {
+                                PLOUTUS_LOGE("[ftdc_md] {} thread core {} does not exist on this machine (cores={}), ignored", who, cpu, cores);
+                            }
+                        }
+
+                        if (CPU_COUNT(&cpus) > 0) return cpus;
+
+                        if (!affinity.empty()) PLOUTUS_LOGW("[ftdc_md] none of the configured {} thread cores exists, picking cores automatically", who);
+
+                        const int rc = pthread_getaffinity_np(pthread_self(), sizeof(cpus), &cpus);
+                        if (rc != 0)
+                        {
+                            PLOUTUS_LOGW("[ftdc_md] cannot read the cores of this thread, {} thread not pinned: {}", who, std::strerror(rc));
+                            CPU_ZERO(&cpus);
                             return cpus;
                         }
 
-                        pthread_getaffinity_np(pthread_self(), sizeof(cpus), &cpus);
                         if (CPU_COUNT(&cpus) <= 1) return cpus;
 
                         for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu)
@@ -814,7 +940,7 @@ namespace ploutus
                     md_api_t* phost_ = nullptr;                // 柜台行情 API
                     std::string ip_;                           // 前置地址（RegisterFront 要求一直有效）
                     md_loginreq_field_t login_{};              // 登录请求；重连后 OnFrontConnected 再用它登录
-                    cpu_set_t host_cpus_;                      // 柜台回调线程绑的核（OnFrontConnected 里设）
+                    cpu_set_t host_cpus_;                      // 柜台回调线程绑的核（OnFrontConnected 里设）；空集不绑
                     std::recursive_mutex mutex_;               // 订阅状态。回 ACK、调 SubscribeMarketData 时不持锁；可重入是为了 ACK 嵌在别的持锁调用里的情况
                     std::condition_variable_any cv_;           // 登录应答、待订阅攒够一批、关停时叫醒
                     std::atomic<bool> login_ok_{ false };      // 最近一次登录应答是否成功
@@ -822,6 +948,8 @@ namespace ploutus
                     std::atomic<bool> resubscribe_after_login_{ false };  // 断过线：下次登录成功后补订
                     std::atomic<bool> subscribe_thread_running_{ false }; // 持 mutex_ 改
                     std::atomic<bool> shut_down_{ false };     // 见 shutdown()
+                    std::atomic<uint64_t> queue_full_count_{ 0 };      // 上次告警以来分发队列满的次数
+                    std::atomic<int64_t> last_queue_full_warn_ms_{ 0 }; // 上次「分发队列满」告警的时间（steady_clock 毫秒）
                     std::thread subscribe_thread_;             // 订阅线程：发订阅、补订
                     std::set<std::string> subscribed_;         // 已订上的合约
                     std::set<std::string> resubscribe_;        // 断线重连后待补订的合约（订阅线程去发）

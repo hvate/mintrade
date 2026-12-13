@@ -18,6 +18,7 @@
 #include <shared_mutex>
 #include <string_view>
 #include <functional>
+#include <utility>
 
 namespace ploutus
 {
@@ -38,6 +39,7 @@ namespace ploutus
         // notify_task(key, task)：按 key 固定子池，同一 key 的任务在同一线程上按入队顺序执行。
         //   行情等有顺序要求的任务必须用这个（key 取合约哈希，见 key_of）。
         // notify_task(task)：round-robin 选子池，不保证任务之间的顺序，只用于互相独立的任务。
+        // try_notify_task(key, task)：同 notify_task(key, task)，但子池队列满时不阻塞、返回 false。
         // kill/kill_all/spawn/start_all 在 shared_timed_mutex 下操作 threads_ 向量。
         template <typename task_T>
         class dist_thread_pool
@@ -53,7 +55,7 @@ namespace ploutus
 
                         virtual void handle_task(task_T t) final
                         {
-                            pool_->handle_task(t);
+                            pool_->handle_task(std::move(t));
                         }
 
                     private:
@@ -76,7 +78,20 @@ namespace ploutus
                 {
                     std::shared_lock<std::shared_timed_mutex> lock(mutex_);
                     assert(threads_.size());
-                    threads_[key % threads_.size()]->notify_task(task);
+                    threads_[key % threads_.size()]->notify_task(std::move(task));
+                }
+
+                /**
+                 * 按 key 不阻塞地投递：那个子池的队列满了返回 false，task 原样留给调用方。
+                 * @param key 分发 key（同 notify_task）
+                 * @param task 要投递的任务，投递成功时被移走
+                 * @return 投递成功为 true
+                 */
+                bool try_notify_task(size_t key, task_T& task)
+                {
+                    std::shared_lock<std::shared_timed_mutex> lock(mutex_);
+                    assert(threads_.size());
+                    return threads_[key % threads_.size()]->try_notify_task(task);
                 }
 
                 void notify_task(task_T task)
@@ -84,7 +99,7 @@ namespace ploutus
                     std::shared_lock<std::shared_timed_mutex> lock(mutex_);
                     assert(threads_.size());
                     auto i = (++cur_thread_) % threads_.size();
-                    threads_[i]->notify_task(task);
+                    threads_[i]->notify_task(std::move(task));
                 }
 
                 void kill()
@@ -105,12 +120,18 @@ namespace ploutus
                     }
                 }
 
-                void spawn(cpu_set_t* cpus = nullptr)
+                /**
+                 * 加一个单线程子池；起线程失败时抛 std::system_error。
+                 * @param cpus 要绑的核，nullptr 不绑
+                 * @return 绑核结果：0 成功或没要求绑核，否则是 pthread_setaffinity_np 的错误码（线程照常运行）
+                 */
+                int spawn(cpu_set_t* cpus = nullptr)
                 {
                     std::unique_lock<std::shared_timed_mutex> lock(mutex_);
                     auto thread = std::shared_ptr<thread_t>(new thread_t(this));
-                    thread->spawn(cpus);
+                    const int rc = thread->spawn(cpus);
                     threads_.push_back(thread);
+                    return rc;
                 }
 
                 void kill_all()

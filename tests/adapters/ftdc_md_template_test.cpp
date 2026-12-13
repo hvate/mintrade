@@ -8,14 +8,21 @@
  *   - 订阅应答：补订失败的合约不再算「已订上」、有人再订或重新登录时重发；补订还没回音时新来的订阅
  *     跟着应答 ACK；ACK 在锁外回，receptor 在 ACK 里退订就不登记、在拒绝里重订会再发给柜台；
  *     不带合约的错误应答不动「订阅中」；
- *   - 通用转换：毫秒补零、日期字段不带结尾、数组字段的五档。
+ *   - 通用转换：毫秒补零、日期字段不带结尾、数组字段的五档；
+ *   - receptor 在 PUB_MKT / ACK / 拒绝里抛异常只记日志，不影响别的 receptor 和后面的 tick，ACK 里抛的照常登记；
+ *   - 一个 tick 只转换一次、按登记顺序推给各 receptor；慢 receptor 堵满分发队列时柜台回调线程等着，tick 不丢不乱；
+ *   - 配置了不存在的核时忽略、照常收行情；API 工厂为空或返回空指针时构造函数抛异常。
  */
 
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 #include <ploutus/utils/cstr_copy.h>
 
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstring>
+#include <functional>
+#include <stdexcept>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -157,8 +164,16 @@ namespace
 
     struct converter_t
     {
+        // 转换了几次（所有实例合计）
+        static std::atomic<int>& calls()
+        {
+            static std::atomic<int> count{ 0 };
+            return count;
+        }
+
         void operator()(market_data_t& to, const data_t& from, uint64_t)
         {
+            ++calls();
             to.set_contract(from.InstrumentID);
             to.set_lastprice(from.LastPrice);
         }
@@ -171,6 +186,11 @@ namespace
         public:
             explicit fake_md_t(api_state_t& state)
               : imp_t("tcp://fake", "broker", "user", "password", 1, {}, {}, [&state] { return new api_t(state); })
+            {
+            }
+
+            fake_md_t(api_state_t& state, const std::vector<uint32_t>& host_affinity, const std::vector<uint32_t>& worker_affinity)
+              : imp_t("tcp://fake", "broker", "user", "password", 1, host_affinity, worker_affinity, [&state] { return new api_t(state); })
             {
             }
 
@@ -636,4 +656,197 @@ TEST_CASE("ftdc md: generic converters pad milliseconds and map array depth leve
     to_l5_market_data_t<depth_t>{}(md, raw, 43);
     CHECK(md.bid_size() == 5);
     CHECK(md.ask_size() == 5);
+}
+
+namespace
+{
+    // 收到 throw_on 类型的消息时先记下、再抛异常
+    struct thrower_t : sink_t
+    {
+        explicit thrower_t(int throw_on) : throw_on(throw_on) {}
+
+        void recv(const msg_t& msg) override
+        {
+            sink_t::recv(msg);
+            if (msg.type == throw_on) throw std::runtime_error("receptor failed");
+        }
+
+        int throw_on;
+    };
+
+    // 慢 receptor：第一条 tick 进来后停住，等测试放行
+    struct stuck_t : sink_t
+    {
+        void recv(const msg_t& msg) override
+        {
+            sink_t::recv(msg);
+            if (msg.type != msg_t::PUB_MKT) return;
+
+            std::unique_lock<std::mutex> lock(gate_mutex);
+            entered = true;
+            gate_cv.notify_all();
+            gate_cv.wait(lock, [this] { return released; });
+        }
+
+        void wait_entered()
+        {
+            std::unique_lock<std::mutex> lock(gate_mutex);
+            gate_cv.wait(lock, [this] { return entered; });
+        }
+
+        void release()
+        {
+            {
+                std::lock_guard<std::mutex> lock(gate_mutex);
+                released = true;
+            }
+            gate_cv.notify_all();
+        }
+
+        std::mutex gate_mutex;
+        std::condition_variable gate_cv;
+        bool entered = false;
+        bool released = false;
+    };
+
+    std::vector<double> prices_from(double first, int count)
+    {
+        std::vector<double> prices;
+        for (int i = 0; i < count; ++i)
+        {
+            prices.push_back(first + i);
+        }
+        return prices;
+    }
+}
+
+TEST_CASE("ftdc md: a receptor that throws on a tick does not stop the others or later ticks", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto thrower = std::make_shared<thrower_t>(msg_t::PUB_MKT);
+    auto sink = std::make_shared<sink_t>();
+    subscribe(md, thrower, "rb2610");
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return thrower->ack_list().size() == 1 && sink->ack_list().size() == 1; }));
+
+    // 订阅线程可能在两次订阅之间醒来，谁先登记不一定：两边都等收齐
+    md.tick("rb2610", 3500.0);
+    md.tick("rb2610", 3501.0);
+    REQUIRE(wait_until([&] { return thrower->tick_list().size() == 2 && sink->tick_list().size() == 2; }));
+    CHECK(thrower->tick_list() == prices_from(3500.0, 2));
+    CHECK(sink->tick_list() == prices_from(3500.0, 2));
+}
+
+TEST_CASE("ftdc md: a receptor that throws in its ACK is still registered", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto thrower = std::make_shared<thrower_t>(msg_t::ACK_MKT);
+    auto sink = std::make_shared<sink_t>();
+
+    // ACK 在订阅线程上回（API 在 SubscribeMarketData 里同步应答）：异常漏出去进程就 terminate
+    subscribe(md, thrower, "rb2610");
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return thrower->ack_list().size() == 1 && sink->ack_list().size() == 1; }));
+    CHECK(sink->ack_list() == (std::vector<std::string>{ "rb2610:ok" }));
+
+    md.tick("rb2610", 3500.0);
+    REQUIRE(wait_until([&] { return thrower->tick_list().size() == 1 && sink->tick_list().size() == 1; }));
+}
+
+TEST_CASE("ftdc md: a receptor that throws in a rejection does not stop the others", "[ftdc][md]")
+{
+    api_state_t api;
+    reject(api, "rb2610");
+    fake_md_t md(api);
+    auto thrower = std::make_shared<thrower_t>(msg_t::ACK_MKT);
+    auto sink = std::make_shared<sink_t>();
+    subscribe(md, thrower, "rb2610");
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return thrower->ack_list().size() == 1 && sink->ack_list().size() == 1; }));
+    CHECK(thrower->ack_list() == (std::vector<std::string>{ "rb2610:rejected" }));
+    CHECK(sink->ack_list() == (std::vector<std::string>{ "rb2610:rejected" }));
+}
+
+TEST_CASE("ftdc md: one tick is converted once and pushed to every receptor of its contract in order", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto first = std::make_shared<sink_t>();
+    auto second = std::make_shared<sink_t>();
+    subscribe(md, first, "rb2610");
+    subscribe(md, second, "rb2610");
+    REQUIRE(wait_until([&] { return first->ack_list().size() == 1 && second->ack_list().size() == 1; }));
+
+    const int before = converter_t::calls().load();
+    for (int i = 0; i < 50; ++i)
+    {
+        md.tick("rb2610", 3500.0 + i);
+    }
+
+    REQUIRE(wait_until([&] { return first->tick_list().size() == 50 && second->tick_list().size() == 50; }));
+    CHECK(converter_t::calls().load() - before == 50);
+    CHECK(first->tick_list() == prices_from(3500.0, 50));
+    CHECK(second->tick_list() == prices_from(3500.0, 50));
+}
+
+TEST_CASE("ftdc md: a slow receptor blocks the md callback thread without losing or reordering ticks", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto slow = std::make_shared<stuck_t>();
+    subscribe(md, slow, "rb2610");
+    REQUIRE(wait_until([&] { return slow->ack_list().size() == 1; }));
+
+    const int total = 300;
+    std::atomic<int> sent{ 0 };
+    std::thread feeder([&] {
+        for (int i = 0; i < total; ++i)
+        {
+            md.tick("rb2610", i);
+            ++sent;
+        }
+    });
+
+    // 不管下面哪一步失败，都先放行、等喂数据的线程退出
+    struct finish_t
+    {
+        stuck_t& slow;
+        std::thread& feeder;
+        ~finish_t()
+        {
+            slow.release();
+            if (feeder.joinable()) feeder.join();
+        }
+    } finish{ *slow, feeder };
+
+    // 第一条让分发线程停在 receptor 里，随后 128 条排满队列，第 130 条的推送就堵在柜台回调线程上
+    slow->wait_entered();
+    REQUIRE(wait_until([&] { return sent.load() >= 129; }));
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    CHECK(sent.load() == 129);
+
+    slow->release();
+    feeder.join();
+    REQUIRE(wait_until([&] { return static_cast<int>(slow->tick_list().size()) == total; }));
+    CHECK(slow->tick_list() == prices_from(0.0, total));
+}
+
+TEST_CASE("ftdc md: configured cores that do not exist are ignored", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api, { 100000 }, { 100000, 100001 });
+    auto sink = std::make_shared<sink_t>();
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return sink->ack_list().size() == 1; }));
+
+    md.tick("rb2610", 3500.0);
+    REQUIRE(wait_until([&] { return sink->tick_list().size() == 1; }));
+}
+
+TEST_CASE("ftdc md: an api factory that is empty or returns null makes the constructor throw", "[ftdc][md]")
+{
+    CHECK_THROWS_AS(imp_t("tcp://fake", "broker", "user", "password", 1, {}, {}, [] { return static_cast<api_t*>(nullptr); }), const std::runtime_error&);
+    CHECK_THROWS_AS(imp_t("tcp://fake", "broker", "user", "password", 1, {}, {}, std::function<api_t*()>()), const std::invalid_argument&);
 }
