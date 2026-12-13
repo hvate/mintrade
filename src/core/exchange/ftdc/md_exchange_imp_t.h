@@ -264,6 +264,11 @@ namespace ploutus
                                 PLOUTUS_LOGE("[ftdc_md] OnRspSubMarketData: null instrument, fail all pending (ErrorID={} {})",
                                 pRspInfo ? pRspInfo->ErrorID : -1,
                                 pRspInfo ? pRspInfo->ErrorMsg : "");
+                                if (!resubscribing_.empty())
+                                {
+                                    PLOUTUS_LOGE("[ftdc_md] resubscription failed contracts={}", resubscribing_.size());
+                                    resubscribing_.clear();
+                                }
                             }
                             else
                             {
@@ -277,6 +282,7 @@ namespace ploutus
                         sub_result.set_is_accept(true);
                         msg_t msg = { msg_t::ACK_MKT, &sub_result };
                         auto range = subscribing_.equal_range(pSpecificInstrument->InstrumentID);
+                        const bool resubscribed = resubscribing_.erase(pSpecificInstrument->InstrumentID) != 0;
 
                         if (pRspInfo && pRspInfo->ErrorID != 0)
                         {
@@ -284,6 +290,11 @@ namespace ploutus
                             pSpecificInstrument->InstrumentID,
                             pRspInfo->ErrorID,
                             pRspInfo->ErrorMsg);
+                            if (resubscribed && range.first == range.second)
+                            {
+                                PLOUTUS_LOGE("[ftdc_md] Resubscription of {} after reconnect failed, no ticks for it until the next login",
+                                    pSpecificInstrument->InstrumentID);
+                            }
                             sub_result.set_is_accept(false);
 
                             for (auto it = range.first; it != range.second; ++it)
@@ -297,6 +308,11 @@ namespace ploutus
                             {
                                 subscribed_.insert(range.first->first);
                                 PLOUTUS_LOGI("[ftdc_md] Subscription of {} succeeded", pSpecificInstrument->InstrumentID);
+                            }
+                            else if (resubscribed)
+                            {
+                                // 断线前已订上的合约：receptor 早已 ACK 并登记，补订成功只记日志
+                                PLOUTUS_LOGI("[ftdc_md] Resubscription of {} succeeded", pSpecificInstrument->InstrumentID);
                             }
                             else
                             {
@@ -352,7 +368,20 @@ namespace ploutus
                     {
                         pthread_setaffinity_np(pthread_self(), sizeof(host_cpus_), &host_cpus_);
                         PLOUTUS_LOGI("[ftdc_md] Server is connected - login (broker & user): {} & {}", login_.BrokerID, login_.UserID);
-                        phost_->ReqUserLogin(&login_, 0);
+                        const int rc = phost_->ReqUserLogin(&login_, 0);
+                        if (rc != 0)
+                        {
+                            PLOUTUS_LOGE("[ftdc_md] login request not sent rc={}", rc);
+                        }
+                    }
+
+                    // 断线：记日志，并记下重新登录后要补订。自带重连的 API（CTP、USTP）重连后会再走
+                    // OnFrontConnected → 登录，但断线前订上的合约在新连接上不会自己恢复，补订见 OnRspUserLogin。
+                    // 包装层的 SPI 能拿到断线通知的转到这里；拿不到的（组播行情等）不调。
+                    virtual void OnFrontDisconnected(int nReason) override final
+                    {
+                        PLOUTUS_LOGW("[ftdc_md] front disconnected server={} reason={}", ip_.c_str(), nReason);
+                        resubscribe_after_login_.store(true);
                     }
                 
                     virtual void OnRspUserLogin(md_loginrsp_field_t* pRspUserLogin, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
@@ -366,8 +395,12 @@ namespace ploutus
                         {
                             PLOUTUS_LOGE("[ftdc_md] Loggin Failed: Error Code - {}", pRspInfo ? pRspInfo->ErrorID : -1);
                         }
+                        else if (resubscribe_after_login_.exchange(false))
+                        {
+                            queue_resubscribe();
+                        }
 
-                        cmd_cv_.notify_all();
+                        cmd_cv_.notify_all();   // 也叫醒订阅线程去补订
                     }
 
                     md_exchange_imp_t(
@@ -556,7 +589,11 @@ namespace ploutus
 
                         if (!unused_contracts.empty())
                         {
-                            for_each(unused_contracts.begin(), unused_contracts.end(), [this](const std::string& unused) { subscribed_.erase(unused); });
+                            for (const auto& unused : unused_contracts)
+                            {
+                                subscribed_.erase(unused);
+                                resubscribe_.erase(unused);
+                            }
                             size_t i = 0;
                             std::unique_ptr<char *[]> raw_instrs(new char *[unused_contracts.size()]);
                             for (auto& instr : unused_contracts)
@@ -634,6 +671,7 @@ namespace ploutus
                             using std::chrono::seconds;
                             std::unique_lock<std::recursive_mutex> lock(mutex_);
                             cmd_cv_.wait_for(lock, seconds(1));
+                            send_resubscriptions();
                             while (to_subscribe_.size() > 0)
                             {
                                 size_t size = to_subscribe_.size() > 30 ? 30 : to_subscribe_.size();
@@ -649,7 +687,55 @@ namespace ploutus
                                 }
 
                                 PLOUTUS_LOGI("[ftdc_md] Send subscription of instrument size={}", i);
-                                phost_->SubscribeMarketData(raw_instrs.get(), i);
+                                const int rc = phost_->SubscribeMarketData(raw_instrs.get(), i);
+                                if (rc != 0)
+                                {
+                                    // 多半是断线中：这批留在「订阅中」，断线重连、重新登录后补订
+                                    PLOUTUS_LOGE("[ftdc_md] subscription not sent rc={} size={}", rc, i);
+                                }
+                            }
+                        }
+                    }
+
+                    // 断线后重新登录时调（持 mutex_）：断线前已订上的、发出去还没回音的合约都交给订阅线程重发。
+                    // 已订上的补订成功只记日志，不再给 receptor 回 ACK；还在等回音的照常在应答里 ACK。
+                    // 旧连接上还没回音的补订作废，重新算
+                    void queue_resubscribe()
+                    {
+                        resubscribing_.clear();
+                        resubscribe_.insert(subscribed_.begin(), subscribed_.end());
+                        for (const auto& entry : subscribing_)
+                        {
+                            resubscribe_.insert(entry.first);
+                        }
+                        PLOUTUS_LOGW("[ftdc_md] logged in again after disconnect, resubscribe contracts={}", resubscribe_.size());
+                    }
+
+                    // 订阅线程上调（持 mutex_）：待补订的合约每批 30 个重发
+                    void send_resubscriptions()
+                    {
+                        while (!resubscribe_.empty())
+                        {
+                            std::vector<std::string> batch;
+                            while (!resubscribe_.empty() && batch.size() < 30)
+                            {
+                                auto first = resubscribe_.begin();
+                                resubscribing_.insert(*first);   // 有的包装层在 SubscribeMarketData 里就同步回应答
+                                batch.push_back(*first);
+                                resubscribe_.erase(first);
+                            }
+
+                            std::vector<char*> raw_instrs;
+                            for (auto& contract : batch)
+                            {
+                                raw_instrs.push_back(const_cast<char*>(contract.c_str()));
+                            }
+
+                            PLOUTUS_LOGI("[ftdc_md] Send resubscription of instrument size={}", batch.size());
+                            const int rc = phost_->SubscribeMarketData(raw_instrs.data(), static_cast<int>(raw_instrs.size()));
+                            if (rc != 0)
+                            {
+                                PLOUTUS_LOGE("[ftdc_md] resubscription not sent rc={} size={}", rc, batch.size());
                             }
                         }
                     }
@@ -667,6 +753,9 @@ namespace ploutus
                     std::thread subscribe_thread_;             // 批量 SubscribeMarketData 后台线程
                     obj_pool<market_data_t> md_pool_;          // 行情对象池；OnRtnDepthMarketData 复用
                     std::set<std::string> subscribed_;         // 已成功订阅的合约集合
+                    std::set<std::string> resubscribe_;        // 断线重连后待补订的合约（订阅线程去发）
+                    std::set<std::string> resubscribing_;      // 已补订、等应答的合约
+                    std::atomic<bool> resubscribe_after_login_{ false };  // 断过线：下次登录成功后补订
                     std::atomic<bool> subscribe_thread_running_;
                     std::atomic<bool> shut_down_{ false };      // 见 shutdown()
                     std::multimap<std::string, std::shared_ptr<receptor_i>> to_subscribe_, subscribing_;  // 待订阅/订阅中 → receptor

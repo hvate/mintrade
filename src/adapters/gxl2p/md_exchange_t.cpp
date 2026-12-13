@@ -127,6 +127,7 @@ namespace
             _spi_i() {}
             virtual ~_spi_i() {}
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRtnDepthMarketData(CUstpFtdcDepthMarketDataField* pDepthMarketData) = 0;
             virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspSubMarketData(instr_field_t* pSpecificInstrument, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;

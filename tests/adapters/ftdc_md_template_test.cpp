@@ -1,0 +1,314 @@
+/*
+ * FTDC 行情模板（md_exchange_imp_t）断线后的补订，不依赖任何柜台 SDK：
+ *   - 断线（OnFrontDisconnected）后重新登录，断线前订上的合约重新订阅，receptor 不会再收到一次 ACK；
+ *   - 发出去还没回音的订阅重发，应答到了照常 ACK 一次；
+ *   - 没断过线的重复登录应答不补订，断线期间退订的合约不补订。
+ */
+
+#include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
+#include <ploutus/utils/cstr_copy.h>
+
+#include <chrono>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+#include <catch.hpp>
+
+using namespace ploutus::exchange::ftdc;
+using ploutus::i::receptor_i;
+using ploutus::protobuf::market_data_t;
+using ploutus::protobuf::msg_t;
+using ploutus::protobuf::subscription_result_t;
+using ploutus::protobuf::subscription_t;
+using ploutus::protobuf::unsubscription_t;
+
+namespace
+{
+    struct data_t
+    {
+        char InstrumentID[31];
+        double LastPrice;
+    };
+
+    struct instr_t
+    {
+        char InstrumentID[31];
+    };
+
+    struct rsp_t
+    {
+        int ErrorID;
+        char ErrorMsg[81];
+    };
+
+    struct login_req_t
+    {
+        char BrokerID[11];
+        char UserID[16];
+        char Password[41];
+    };
+
+    struct login_rsp_t
+    {
+    };
+
+    class spi_t
+    {
+        public:
+            virtual ~spi_t() {}
+            virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int) = 0;
+            virtual void OnRspUserLogin(login_rsp_t*, rsp_t*, int, bool) = 0;
+            virtual void OnRspSubMarketData(instr_t*, rsp_t*, int, bool) = 0;
+            virtual void OnRtnDepthMarketData(data_t*) = 0;
+    };
+
+    // API 对象由模板 Release，状态放在外面；订阅线程会调 API，读写都加锁
+    struct api_state_t
+    {
+        std::vector<std::vector<std::string>> subscriptions()
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            return subscribes;
+        }
+
+        std::mutex mutex;
+        std::vector<std::vector<std::string>> subscribes;   // 每次 SubscribeMarketData 的合约
+        std::vector<std::string> unsubscribes;
+        bool answer = true;                                 // SubscribeMarketData 里是否同步回应答
+        spi_t* spi = nullptr;
+    };
+
+    class api_t
+    {
+        public:
+            explicit api_t(api_state_t& state) : state_(state) {}
+
+            void RegisterSpi(spi_t* spi) { state_.spi = spi; }
+            void RegisterFront(char*) {}
+            void Release() { delete this; }
+
+            // 像 CTP：连接回调在 API 自己的线程上（模板会把这个线程绑到一个 CPU 上，不能用测试线程）
+            void Init()
+            {
+                std::thread([this] { state_.spi->OnFrontConnected(); }).join();
+            }
+
+            int ReqUserLogin(login_req_t*, int)
+            {
+                login_rsp_t login = {};
+                rsp_t rsp = {};
+                state_.spi->OnRspUserLogin(&login, &rsp, 0, true);
+                return 0;
+            }
+
+            int SubscribeMarketData(char* ids[], int count)
+            {
+                bool answer = false;
+                {
+                    std::lock_guard<std::mutex> lock(state_.mutex);
+                    state_.subscribes.emplace_back(ids, ids + count);
+                    answer = state_.answer;
+                }
+
+                for (int i = 0; answer && i < count; ++i)
+                {
+                    instr_t instr = {};
+                    ploutus::utils::copy_cstr(instr.InstrumentID, ids[i]);
+                    rsp_t rsp = {};
+                    state_.spi->OnRspSubMarketData(&instr, &rsp, 0, i == count - 1);
+                }
+                return 0;
+            }
+
+            int UnSubscribeMarketData(char* ids[], int count)
+            {
+                std::lock_guard<std::mutex> lock(state_.mutex);
+                state_.unsubscribes.insert(state_.unsubscribes.end(), ids, ids + count);
+                return 0;
+            }
+
+        private:
+            api_state_t& state_;
+    };
+
+    struct converter_t
+    {
+        void operator()(market_data_t& to, const data_t& from, uint64_t)
+        {
+            to.set_contract(from.InstrumentID);
+            to.set_lastprice(from.LastPrice);
+        }
+    };
+
+    typedef md_exchange_imp_t<api_t, spi_t, login_req_t, login_rsp_t, instr_t, data_t, rsp_t, converter_t> imp_t;
+
+    class fake_md_t : public imp_t
+    {
+        public:
+            explicit fake_md_t(api_state_t& state)
+              : imp_t("tcp://fake", "broker", "user", "password", 1, {}, {}, [&state] { return new api_t(state); })
+            {
+            }
+
+            // 分发线程会调 handle_task：先停掉再析构
+            ~fake_md_t()
+            {
+                shutdown();
+            }
+
+            // API 自动重连：在 API 线程上回调连上 → 模板重新登录
+            void reconnect()
+            {
+                std::thread([this] { OnFrontConnected(); }).join();
+            }
+
+            void tick(const std::string& contract, double price)
+            {
+                data_t data = {};
+                ploutus::utils::copy_cstr(data.InstrumentID, contract);
+                data.LastPrice = price;
+                OnRtnDepthMarketData(&data);
+            }
+    };
+
+    // ACK 在订阅线程上回，tick 在分发线程上回：加锁收集
+    struct sink_t : receptor_i
+    {
+        void recv(const msg_t& msg) override
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            if (msg.type == msg_t::ACK_MKT)
+            {
+                const auto& result = *static_cast<const subscription_result_t*>(msg.buf);
+                acks.push_back(result.name() + (result.is_accept() ? ":ok" : ":rejected"));
+            }
+            else if (msg.type == msg_t::PUB_MKT)
+            {
+                ticks.push_back(static_cast<const market_data_t*>(msg.buf)->lastprice());
+            }
+        }
+
+        std::vector<std::string> ack_list()
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            return acks;
+        }
+
+        std::vector<double> tick_list()
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            return ticks;
+        }
+
+        std::mutex mutex;
+        std::vector<std::string> acks;
+        std::vector<double> ticks;
+    };
+
+    void subscribe(fake_md_t& md, const std::shared_ptr<receptor_i>& receptor, const std::string& contract)
+    {
+        subscription_t subscription;
+        subscription.set_name(contract);
+        msg_t msg = { msg_t::SUB_MKT, &subscription };
+        md.send(msg, receptor);
+    }
+
+    void unsubscribe(fake_md_t& md, const std::shared_ptr<receptor_i>& receptor)
+    {
+        unsubscription_t unsubscription;
+        msg_t msg = { msg_t::UNS_MKT, &unsubscription };
+        md.send(msg, receptor);
+    }
+
+    // 订阅线程每秒醒一次去发订阅：最多等 3 秒
+    template <typename pred_t>
+    bool wait_until(pred_t done)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        while (!done())
+        {
+            if (std::chrono::steady_clock::now() > deadline)
+            {
+                return false;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return true;
+    }
+
+    typedef std::vector<std::vector<std::string>> batches_t;
+}
+
+TEST_CASE("ftdc md: contracts subscribed before a disconnect are subscribed again after login", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto sink = std::make_shared<sink_t>();
+
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return sink->ack_list().size() == 1; }));
+    CHECK(sink->ack_list() == (std::vector<std::string>{ "rb2610:ok" }));
+
+    // 没断过线的登录应答（有的包装层会多次回调）不补订
+    login_rsp_t login = {};
+    rsp_t ok = {};
+    md.OnRspUserLogin(&login, &ok, 0, true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    CHECK(api.subscriptions().size() == 1);
+
+    md.OnFrontDisconnected(4097);
+    md.reconnect();
+    REQUIRE(wait_until([&] { return api.subscriptions().size() == 2; }));
+    CHECK(api.subscriptions() == (batches_t{ { "rb2610" }, { "rb2610" } }));
+    CHECK(sink->ack_list().size() == 1);   // 策略早已收到 ACK，补订不再回
+
+    md.tick("rb2610", 3500.0);
+    REQUIRE(wait_until([&] { return sink->tick_list().size() == 1; }));
+    CHECK(sink->tick_list()[0] == 3500.0);
+}
+
+TEST_CASE("ftdc md: a subscription unanswered before the disconnect is sent again and acknowledged once", "[ftdc][md]")
+{
+    api_state_t api;
+    api.answer = false;   // 发出去了，断线前没等到应答
+    fake_md_t md(api);
+    auto sink = std::make_shared<sink_t>();
+
+    subscribe(md, sink, "ag2612");
+    REQUIRE(wait_until([&] { return api.subscriptions().size() == 1; }));
+    CHECK(sink->ack_list().empty());
+
+    md.OnFrontDisconnected(4097);
+    {
+        std::lock_guard<std::mutex> lock(api.mutex);
+        api.answer = true;
+    }
+    md.reconnect();
+    REQUIRE(wait_until([&] { return sink->ack_list().size() == 1; }));
+    CHECK(sink->ack_list() == (std::vector<std::string>{ "ag2612:ok" }));
+    CHECK(api.subscriptions() == (batches_t{ { "ag2612" }, { "ag2612" } }));
+}
+
+TEST_CASE("ftdc md: a contract unsubscribed while disconnected is not subscribed again", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto sink = std::make_shared<sink_t>();
+
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return sink->ack_list().size() == 1; }));
+
+    md.OnFrontDisconnected(4097);
+    unsubscribe(md, sink);
+    {
+        std::lock_guard<std::mutex> lock(api.mutex);
+        CHECK(api.unsubscribes == (std::vector<std::string>{ "rb2610" }));
+    }
+
+    md.reconnect();
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    CHECK(api.subscriptions().size() == 1);
+}

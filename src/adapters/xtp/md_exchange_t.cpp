@@ -174,6 +174,7 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRtnDepthMarketData(XTPMD* pDepthMarketData) = 0;
             virtual void OnRspSubMarketData(XTPST* pSpecificInstrument, XTPRI* pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, XTPRI* pRspInfo, int nRequestID, bool bIsLast) = 0;
@@ -191,6 +192,12 @@ namespace
             virtual void OnMarketData(XTPMD* market_data) final
             {
                 OnRtnDepthMarketData(market_data);
+            }
+
+            // XTP 行情 API 断线后不会自己重连（要重新 Login），这里只转给模板记日志
+            virtual void OnDisconnected(int reason) final
+            {
+                OnFrontDisconnected(reason);
             }
     };
 

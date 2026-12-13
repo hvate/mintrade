@@ -73,6 +73,7 @@ namespace
                     int nRequestID,
                     bool bIsLast) = 0;
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRspUserLogin(
                     md_loginrsp_field_t* pRspUserLogin,
                     md_rsp_field_t* pRspInfo,

@@ -116,6 +116,7 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRtnDepthMarketData(EESMarketDepthQuoteData* pDepthMarketData) = 0;
             virtual void OnRspSubMarketData(instr_field_t* pSpecificInstrument, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
@@ -136,6 +137,12 @@ namespace
             virtual void OnEqsConnected() override
             {
                 OnFrontConnected();
+            }
+
+            // 断线通知不带原因码，按 -1 转给模板；再连上时会重新登录，模板据此补订
+            virtual void OnEqsDisconnected() override
+            {
+                OnFrontDisconnected(-1);
             }
 
             virtual void OnLoginResponse(bool bSuccess, const char* pReason) override
