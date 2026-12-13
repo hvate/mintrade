@@ -5,6 +5,7 @@
 #include "md_fake.h"
 
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
+#include "os/string_s.h"     // strcpy_s
 
 using namespace std;
 using namespace fake;

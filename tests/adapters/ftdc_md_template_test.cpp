@@ -11,6 +11,7 @@
  *   - 通用转换：毫秒补零、日期字段不带结尾、数组字段的五档；
  *   - receptor 在 PUB_MKT / ACK / 拒绝里抛异常只记日志，不影响别的 receptor 和后面的 tick，ACK 里抛的照常登记；
  *   - 一个 tick 只转换一次、按登记顺序推给各 receptor；慢 receptor 堵满分发队列时柜台回调线程等着，tick 不丢不乱；
+ *   - 分发线程一直忙等或先忙等再睡时，tick 照样按顺序送到，关停能返回；
  *   - 配置了不存在的核时忽略、照常收行情；API 工厂为空或返回空指针时构造函数抛异常。
  */
 
@@ -191,6 +192,11 @@ namespace
 
             fake_md_t(api_state_t& state, const std::vector<uint32_t>& host_affinity, const std::vector<uint32_t>& worker_affinity)
               : imp_t("tcp://fake", "broker", "user", "password", 1, host_affinity, worker_affinity, [&state] { return new api_t(state); })
+            {
+            }
+
+            fake_md_t(api_state_t& state, const md_dispatch_options_t& dispatch)
+              : imp_t("tcp://fake", "broker", "user", "password", dispatch, [&state] { return new api_t(state); })
             {
             }
 
@@ -799,7 +805,7 @@ TEST_CASE("ftdc md: a slow receptor blocks the md callback thread without losing
     subscribe(md, slow, "rb2610");
     REQUIRE(wait_until([&] { return slow->ack_list().size() == 1; }));
 
-    const int total = 300;
+    const int total = static_cast<int>(kMdDispatchCapacity) + 200;
     std::atomic<int> sent{ 0 };
     std::thread feeder([&] {
         for (int i = 0; i < total; ++i)
@@ -821,16 +827,50 @@ TEST_CASE("ftdc md: a slow receptor blocks the md callback thread without losing
         }
     } finish{ *slow, feeder };
 
-    // 第一条让分发线程停在 receptor 里，随后 128 条排满队列，第 130 条的推送就堵在柜台回调线程上
+    // 第一条让分发线程停在 receptor 里，随后 kMdDispatchCapacity 条排满队列，再下一条的推送就堵在柜台回调线程上
     slow->wait_entered();
-    REQUIRE(wait_until([&] { return sent.load() >= 129; }));
+    const int queued = static_cast<int>(kMdDispatchCapacity) + 1;
+    REQUIRE(wait_until([&] { return sent.load() >= queued; }));
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    CHECK(sent.load() == 129);
+    CHECK(sent.load() == queued);
 
     slow->release();
     feeder.join();
     REQUIRE(wait_until([&] { return static_cast<int>(slow->tick_list().size()) == total; }));
     CHECK(slow->tick_list() == prices_from(0.0, total));
+}
+
+TEST_CASE("ftdc md: busy-spin and spin-then-sleep dispatch deliver every tick in order and shut down", "[ftdc][md]")
+{
+    for (const int64_t spin_us : { int64_t(-1), int64_t(200) })
+    {
+        CAPTURE(spin_us);
+        api_state_t api;
+        md_dispatch_options_t dispatch;
+        dispatch.threads = 2;
+        dispatch.spin_us = spin_us;
+        fake_md_t md(api, dispatch);
+        auto first = std::make_shared<sink_t>();
+        auto second = std::make_shared<sink_t>();
+        subscribe(md, first, "rb2610");
+        subscribe(md, second, "hc2610");
+        REQUIRE(wait_until([&] { return first->ack_list().size() == 1 && second->ack_list().size() == 1; }));
+
+        const int total = 3000;
+        for (int i = 0; i < total; ++i)
+        {
+            md.tick("rb2610", i);
+            md.tick("hc2610", i);
+
+            // 隔一阵停一下，让分发线程空下来、走到忙等或睡下的分支
+            if (i % 500 == 0) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+
+        REQUIRE(wait_until([&] { return static_cast<int>(first->tick_list().size()) == total && static_cast<int>(second->tick_list().size()) == total; }));
+        CHECK(first->tick_list() == prices_from(0.0, total));
+        CHECK(second->tick_list() == prices_from(0.0, total));
+        md.shutdown();
+    }
 }
 
 TEST_CASE("ftdc md: configured cores that do not exist are ignored", "[ftdc][md]")

@@ -75,7 +75,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | *(根)* | `main.cpp`、`tsan_suppressions.cpp` | Catch2 入口；TSan 构建内置的误报抑制（见 [CATCH2.md](../docs/CATCH2.md) §3.4） |
 | *(根)* | `config_fake.h`、`fakeit.hpp` | 内存注入 `conf_t`；FakeIt（GCC/Clang） |
 | `time/` | `time_test.cpp`、`clock_range_test.cpp`、`trading_hours_test.cpp`、`utils_test.cpp` | 交易日历（解析、格式化分别与原 `get_time` + `mktime`、`put_time` 写法逐位对比）、`clock_range_t`、交易时段、时间工具 |
-| `core/` | `closure_test.cpp`、`lf_test.cpp`、`logger_test.cpp`、`market_data_test.cpp` | 闭包、无锁队列 / 线程池、`logger_t` 文件 sink、行情一致快照 |
+| `core/` | `closure_test.cpp`、`lf_test.cpp`、`spsc_dispatch_pool_test.cpp`、`logger_test.cpp`、`market_data_test.cpp` | 闭包、无锁队列 / 线程池、SPSC 行情分发池、`logger_t` 文件 sink、行情一致快照 |
 | `conf/` | `conf_test.cpp` | `conf_t` 配置加载 |
 | `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`order_ledger_invariant_test.cpp`、`order_recovery_test.cpp`、`order_split_test.cpp`、`risk_config_test.cpp`、`account_guard_test.cpp`、`td_session_test.cpp`、`self_trader_test.cpp`、`td_console_test.cpp`、`td_fake.*`、`scripted_td.h` | TD 抽象、`trade_server_t`、账本随机不变量、订单日志与重启接管、反手拆单、风控配置注入、账户级关卡、柜台连接状态、自成交、控制台；`scripted_td.h` 是回报由测试逐条推送的柜台替身（可带连接状态和查单） |
 | `runtime/` | `actor_test.cpp`、`engine_test.cpp` | 单工作线程执行器（Ts、FAST 模式共用）、`engine_t` 按依赖顺序关停 |
@@ -138,7 +138,8 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[strategy_parser]` 等 | `utils/` | 配置解析 |
 | `[zmq][middleware]` `[amqp][middleware]` | `middleware/` | 条件编译 |
 | `[fix][market_data]` | `fix/market_data_request_test.cpp` | FIX 行情消息头 |
-| `[ftdc][md]` | `adapters/ftdc_md_template_test.cpp` | FTDC 行情模板：断线前订阅的合约在重新登录后重订阅、不再回 ACK，没应答的订阅重发后只 ACK 一次，断线期间退订的不再订阅；同一合约几个 receptor 排着时只发一次订阅、都收到 ACK 和 tick；没人订的合约来了 tick 不会在退订时被一并退掉；补订失败的合约有人再订时真的发给柜台、下次登录再补订，补订没回音时新来的订阅跟着应答 ACK；ACK 里退订的不登记，拒绝里重订会再发给柜台；不带合约的错误应答不动「订阅中」；通用转换的毫秒补零、不带结尾的日期字段、数组字段五档；receptor 在 PUB_MKT / ACK / 拒绝里抛异常不影响别的 receptor 和后面的 tick、ACK 里抛的照常登记；一个 tick 只转换一次、按登记顺序推；慢 receptor 堵满分发队列时 tick 不丢不乱；配置了不存在的核照常收行情；API 工厂为空或返回空指针时构造函数抛异常（**19** 例，不依赖柜台 SDK） |
+| `[spsc]` | `core/spsc_dispatch_pool_test.cpp` | SPSC 行情分发池：三种等法（马上睡 / 先忙等再睡 / 一直忙等）下同一 key 保序；每投一条都等它处理完，2 万次不漏叫醒；队列满时 `try_post` 失败、`post` 等空位不丢不乱；睡着或忙等时 `stop` 能返回、可重复调、之后投的丢掉；绑核（**5** 例） |
+| `[ftdc][md]` | `adapters/ftdc_md_template_test.cpp` | FTDC 行情模板：断线前订阅的合约在重新登录后重订阅、不再回 ACK，没应答的订阅重发后只 ACK 一次，断线期间退订的不再订阅；同一合约几个 receptor 排着时只发一次订阅、都收到 ACK 和 tick；没人订的合约来了 tick 不会在退订时被一并退掉；补订失败的合约有人再订时真的发给柜台、下次登录再补订，补订没回音时新来的订阅跟着应答 ACK；ACK 里退订的不登记，拒绝里重订会再发给柜台；不带合约的错误应答不动「订阅中」；通用转换的毫秒补零、不带结尾的日期字段、数组字段五档；receptor 在 PUB_MKT / ACK / 拒绝里抛异常不影响别的 receptor 和后面的 tick、ACK 里抛的照常登记；一个 tick 只转换一次、按登记顺序推；慢 receptor 堵满分发队列时 tick 不丢不乱；分发线程一直忙等 / 先忙等再睡时 tick 照样按顺序送到、关停能返回；配置了不存在的核照常收行情；API 工厂为空或返回空指针时构造函数抛异常（**20** 例，不依赖柜台 SDK） |
 | `[ftdc][td]` | `adapters/ftdc_td_template_test.cpp` | FTDC 交易模板：下单 / 撤单 API 同步返回非 0 转 `REJECT` / `CANCEL_REJECTED`，断线推 `DISCONNECTED`，登录请求发不出去推 `LOGIN_FAILED`，不会自己重连的柜台由重连线程重新登录、关停时停掉重连线程（`[reconnect]` 2 例），本地单号走适配器解析钩子，订单离开跟踪时回调 `do_forget_order`，查询按请求号登记、多包累加、出错 / 发送失败 / 断线时回空结果（**14** 例，不依赖柜台 SDK） |
 | `[ctp][td]` | `adapters/ctp_td_exchange_test.cpp` | 假 `CThostFtdcTraderApi` 驱动真实 CTP 交易适配器：登录与 OrderRef、撤单标识、成交去重与均价、他会话回报、外部撤单（含本地号撞号）、查询（手续费 / 持仓 / 资金 / 挂单）、恢复、断线、关停（**18** 例，需 CTP 适配器编入） |
 | `[adapter][ctp][smoke]` `[adapter][rem][smoke]` | `adapters/*_md_mapping_test.cpp` | 适配器 tick 映射（需对应 SDK 已编入） |
@@ -325,8 +326,8 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **349** |
-| 含 `[hide][perf]` 等性能用例 | **352** |
+| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **355** |
+| 含 `[hide][perf]` 等性能用例 | **358** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **22** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **34** |

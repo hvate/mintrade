@@ -6,6 +6,7 @@ set(_ut_srcs
     time/trading_hours_test.cpp
     time/utils_test.cpp
     core/lf_test.cpp
+    core/spsc_dispatch_pool_test.cpp
     core/closure_test.cpp
     core/logger_test.cpp
     core/market_data_test.cpp

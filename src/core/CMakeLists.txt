@@ -131,6 +131,8 @@ target_include_directories(ploutus_core PUBLIC
     ${CMAKE_CURRENT_BINARY_DIR}
     ${PLOUTUS_PUBLIC_INCLUDE_DIR}
 )
+# 行情分发用的 SPSC 无锁队列（自研，原样放在 thirdparty/spsc，不格式化）：按 SYSTEM 引入，不对它报告警
+target_include_directories(ploutus_core SYSTEM PUBLIC "${PLOUTUS_THIRDPARTY_DIR}/spsc")
 if(PLOUTUS_SPDLOG_HEADER_ONLY)
     target_link_libraries(ploutus_core PUBLIC spdlog::spdlog_header_only)
 else()

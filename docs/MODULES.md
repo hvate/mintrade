@@ -104,7 +104,7 @@
 |------|------------|------|
 | `src/examples/python/` | Python 联调示例 | 非单元测试；见 [examples/README.md](../src/examples/README.md) |
 | `tests/` | C++ 单元测试 | Catch2 目标 `ut`，`ctest -R ploutus_ut`；按模块分子目录（`time/`、`core/`、`conf/`、`runtime/`、`trade/`、`md/`、`signal/`、`strategy/`、`backtest/`、`utils/`、`middleware/`、`adapters/`、`fix/`），**单测说明**见 [tests/README.md](../tests/README.md) |
-| `thirdparty/` | 框架级 vendored 库 | zeromq、rabbitmq-c、protobuf、jsoncpp、spdlog；`fetch-vendor.sh` 拉取固定版本 |
+| `thirdparty/` | 框架级 vendored 库 | zeromq、rabbitmq-c、protobuf、jsoncpp、spdlog：`fetch-vendor.sh` 拉取固定版本；`spsc/spsc_new.h`（自研 SPSC 无锁队列，FTDC 行情分发用）与 `boost-endian` 直接放在仓库里，原样不格式化 |
 
 ---
 

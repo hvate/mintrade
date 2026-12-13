@@ -161,7 +161,8 @@ sequenceDiagram
     Md->>Client: recv(ACK_MKT)
     Md->>Md: register_receptor(instr, receptor)
     CTP-->>Md: OnRtnDepthMarketData
-    Md->>Md: 按合约投到分发线程，转换一次 market_data_t
+    Md->>Md: 按合约哈希推进该分发线程的 SPSC 队列
+    Md->>Md: 分发线程：找这个合约的 receptor，转换一次 market_data_t
     Md->>Client: recv(PUB_MKT)（按登记顺序推给各 receptor）
 ```
 
@@ -172,7 +173,8 @@ sequenceDiagram
 - `md_monitor_t` 被 **`md_replayer_t`**、**`ftdc::md_exchange_imp_t`**、bridge 内 `ss_t` 复用，保证「同一合约多 receptor fan-out」语义一致。
 - **订阅应答**：先在锁里改完订阅状态，再放锁回 `ACK_MKT`；成功的先回 ACK 再登记，receptor 不会先收到 tick。receptor 在 ACK 里退订就不再登记，在拒绝里重订会排进待订阅、再发给柜台。不带合约的错误应答只记日志，「订阅中」的以各自的应答为准。`SubscribeMarketData` 也放锁调，在调用里同步回应答的包装层同样不持锁回 ACK。
 - **断线重订阅**：`OnFrontDisconnected` 记下要重订阅；重新登录成功后，订阅线程把断线前已订阅和还在订阅中的合约按 30 个一批重新订阅，成功只记 INFO、不再回 `ACK_MKT`；失败记 ERROR，该合约不再算已订上：有人再订就真的发给柜台，下次重新登录也会再补订，原来登记的 receptor 一直留着。补订还没回音时新来的订阅跟着补订的应答回 `ACK_MKT`。断线期间退订的合约不再订阅。回调名不同的行情 API 在 SPI 包装里转到 `OnFrontDisconnected`：XTP `OnDisconnected`、REM `OnEqsDisconnected`。XTP / REM 的行情 API 不自动重连，模板也没有行情重连线程，这两种暂时用不上。
-- **tick 分发**：每个 tick 按合约哈希投到固定的分发线程（同一合约保序），一个 tick 一个任务：在分发线程上转换一次 `market_data_t`，再按登记顺序推给这个合约的各 receptor。每个分发线程的队列 128 条，满了柜台回调线程就等空位（不丢 tick，但这期间所有合约都停推），等之前记一条 WARN（每秒最多一条），等了 1 秒以上再记一条带时长的 WARN。
+- **tick 分发**（`utils/spsc_dispatch_pool.h`）：每个分发线程一条 SPSC 无锁队列（`thirdparty/spsc/spsc_new.h`，`kMdDispatchCapacity` = 1024 条），柜台回调线程是唯一的生产者（CTP 行情回调只在一个线程上来，Debug 版有断言）。每个 tick 拷一份原始行情、按合约哈希推进固定分发线程的队列（同一合约保序）；分发线程上找这个合约的 receptor、转换一次 `market_data_t`，再按登记顺序推给各 receptor。在分发线程上找 receptor：退订之后，还排在队列里的 tick 不再推给它（分发线程手上正在推的那一条除外）；ACK 先于登记，receptor 仍不会先收到 tick。队列满了柜台回调线程就等空位（不丢 tick，但这期间所有合约都停推），等之前记一条 WARN（每秒最多一条），等了 1 秒以上再记一条带时长的 WARN。
+- **分发线程怎么等**（`md_dispatch_options_t`，CTP 适配器 `md_exchange_t` 有对应的构造函数）：`threads` 分发线程数（0 = 按 CPU 核数，建议 1～2）；`host_affinity` / `worker_affinity` 柜台回调线程和分发线程绑的核；`spin_us` 没活时先忙等多少微秒再睡，0（默认）马上睡，小于 0 一直忙等（交接最快，但每个分发线程占满一个核，要配隔离核，没配 `worker_affinity` 时记 WARN）。睡下和叫醒按「先置睡眠标志、全屏障、再查队列」/「先推、全屏障、再看标志」配对，不会漏叫醒。`shutdown()` 停分发线程时，队列里没推完的 tick 丢掉。
 - **receptor 抛异常**：在分发线程（`PUB_MKT`）和柜台回调线程 / 订阅线程（`ACK_MKT`、拒绝）上回调时，异常记 ERROR（带合约）后接着推下一个，不让它漏到这些线程上把进程带走；`ACK_MKT` 里抛的照常登记。在调用方自己线程上回的 `AKU_MKT` 不拦，异常回到调用方。
 - **绑核**：配置的核超出 `CPU_SETSIZE` 或机器核数时记 ERROR 跳过，全不能用就按没配置自动分；`pthread_setaffinity_np` 失败记 WARN，线程照常跑。
 - **构造失败**：API 工厂为空抛 `std::invalid_argument`，工厂返回空指针抛 `std::runtime_error`；登录后起分发线程 / 订阅线程失败时先收掉已起的线程、Release API 再抛。登录日志不带经纪商、用户代码。

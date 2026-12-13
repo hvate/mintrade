@@ -4,12 +4,12 @@
  *
  * md_exchange_imp_t — CTP/FTDC 行情 SPI 模板：深度快照 → protobuf market_data_t → md_monitor 分发。
  *
- * md_traits 将 CTP 字段映射为 contract/bid/ask/成交量等；线程池异步 push 至各 SUB_SYM receptor。
+ * md_traits 将 CTP 字段映射为 contract/bid/ask/成交量等。柜台回调线程把每条 tick 按合约交给固定的分发线程
+ * （每个分发线程一条 SPSC 无锁队列，见 spsc_dispatch_pool），分发线程转换后推给各 SUB_SYM receptor。
  */
 #ifndef __PLOUTUS_EXCHANGE_FTDC_MD_EXCHANGE_IMP_T__
 #define __PLOUTUS_EXCHANGE_FTDC_MD_EXCHANGE_IMP_T__
 
-#include "os/string_s.h"
 #include "ploutus/log/logger_t.h"
 #include "ploutus/utils/cstr_copy.h"
 #include "ploutus/protobuf/msg_t.h"
@@ -17,7 +17,9 @@
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/exchange/md_monitor_t.h"
-#include "ploutus/utils/dist_thread_pool.h"
+#include "ploutus/exchange/md_dispatch_options_t.h"
+#include "ploutus/utils/worker_count.h"
+#include "ploutus/utils/spsc_dispatch_pool.h"
 
 #include <map>
 #include <set>
@@ -47,7 +49,8 @@ namespace ploutus
             using ploutus::protobuf::msg_t;
             using ploutus::time::calendar_time_t;
             using ploutus::exchange::md_monitor_t;
-            using ploutus::utils::dist_thread_pool;
+            using ploutus::utils::spsc_dispatch_pool;
+            using ploutus::exchange::md_dispatch_options_t;
             using ploutus::protobuf::market_data_t;
             using ploutus::protobuf::subscription_t;
             using ploutus::protobuf::unsubscription_t;
@@ -95,18 +98,26 @@ namespace ploutus
                 return std::string(field, strnlen(field, N));
             }
 
-            // 合约字段 → string：定长数组按数组长度找结尾；有的包装层给的是 char*，按 '\0' 结尾（空指针为空串）
+            // 合约字段 → string_view：定长数组按数组长度找结尾；有的包装层给的是 char*，按 '\0' 结尾（空指针为空串）。
+            // 指向原字段，字段失效前用完
             template<typename field_t>
-            inline std::string ftdc_instrument_str(const field_t& field)
+            inline std::string_view ftdc_instrument_view(const field_t& field)
             {
                 if constexpr (std::is_array_v<field_t>)
                 {
-                    return std::string(field, strnlen(field, sizeof(field)));
+                    return std::string_view(field, strnlen(field, sizeof(field)));
                 }
                 else
                 {
-                    return field ? std::string(field) : std::string();
+                    return field ? std::string_view(field) : std::string_view();
                 }
+            }
+
+            // 合约字段 → string，规则同 ftdc_instrument_view
+            template<typename field_t>
+            inline std::string ftdc_instrument_str(const field_t& field)
+            {
+                return std::string(ftdc_instrument_view(field));
             }
 
             template<typename md_data_field_t>
@@ -223,14 +234,17 @@ namespace ploutus
                     }
             };
 
-            // 分发线程的任务：一条快照、本机收到的时间（纳秒）、按登记顺序推给谁。一个 tick 一个任务，只转换一次
+            // 分发线程的任务：一条快照和本机收到的时间（纳秒）。整条按字节拷进 SPSC 队列，所以只放可平凡复制的字段；
+            // 推给谁由分发线程处理时再查。一个 tick 一个任务，只转换一次
             template<typename md_data_field_t>
             struct md_tick_task_t
             {
                 md_data_field_t raw;
                 uint64_t received_ns;
-                std::vector<std::shared_ptr<receptor_i>> receptors;
             };
+
+            // 每个分发线程的队列能排多少条 tick。排满时柜台回调线程等空位（不丢 tick），这期间所有合约都停推
+            inline constexpr size_t kMdDispatchCapacity = 1024;
 
             template <
             typename md_api_t,
@@ -244,13 +258,13 @@ namespace ploutus
 
             class md_exchange_imp_t :
                 public md_spi_i,
-                public dist_thread_pool<md_tick_task_t<md_data_field_t>>,
+                public spsc_dispatch_pool<md_tick_task_t<md_data_field_t>, kMdDispatchCapacity>,
                 private md_monitor_t
             {
                 private:
                     typedef std::function<md_api_t*()> create_phost_func_t;
                     typedef md_tick_task_t<md_data_field_t> tick_task_t;
-                    typedef dist_thread_pool<tick_task_t> thread_pool_t;
+                    typedef spsc_dispatch_pool<tick_task_t, kMdDispatchCapacity> dispatch_pool_t;
 
                     static constexpr size_t kSubscribeBatch = 30;   // 一次 SubscribeMarketData 最多带的合约数
 
@@ -342,6 +356,8 @@ namespace ploutus
                         }
                     }
 
+                    // 柜台回调线程上：整条快照拷进这个合约的分发线程的队列就返回，查订阅者、转换、推送都在分发线程上做。
+                    // 分发队列是 SPSC：同一时刻只能有一个线程调这里。CTP 行情 API 只在一个线程上回调，满足这个前提
                     virtual void OnRtnDepthMarketData(md_data_field_t* pDepthMarketData) override final
                     {
                         if (!pDepthMarketData)
@@ -350,21 +366,30 @@ namespace ploutus
                             return;
                         }
 
+#ifndef NDEBUG
+                        // Debug 构建里抓违反单投递线程的调用：两个线程同时进来，SPSC 队列会被写坏
+                        assert(depth_callbacks_.fetch_add(1) == 0 && "OnRtnDepthMarketData called from two threads at once");
+                        struct leave_t
+                        {
+                            std::atomic<int>& count;
+                            ~leave_t() { --count; }
+                        } leave{ depth_callbacks_ };
+#endif
+
                         const uint64_t now = calendar_time_t::local_time().nano_since_epoch();
                         raw_data_process(*pDepthMarketData);
+                        const tick_task_t task{ *pDepthMarketData, now };
+
+                        // 同一合约固定到同一分发线程，保证 tick 按到达顺序送给 receptor。
                         // 合约是定长字段，按字段长度找结尾，柜台填满不带 '\0' 也不越界
-                        const std::string instrument = ftdc_instrument_str(pDepthMarketData->InstrumentID);
-                        tick_task_t task{ *pDepthMarketData, now, find_receptors(instrument) };
-                        if (task.receptors.empty()) return;
+                        const std::string_view instrument = ftdc_instrument_view(pDepthMarketData->InstrumentID);
+                        const size_t key = dispatch_pool_t::key_of(instrument);
+                        if (dispatch_pool_t::try_post(key, task)) return;
 
-                        // 同一合约固定到同一 worker，保证 tick 按到达顺序送给 receptor
-                        const size_t key = thread_pool_t::key_of(instrument);
-                        if (thread_pool_t::try_notify_task(key, task)) return;
-
-                        // 这个 worker 的队列满了：阻塞柜台回调线程等空位，不丢 tick，但这期间所有合约都停推
+                        // 这个分发线程的队列满了：柜台回调线程等空位，不丢 tick，但这期间所有合约都停推
                         warn_queue_full(instrument);
                         const auto blocked_from = std::chrono::steady_clock::now();
-                        thread_pool_t::notify_task(key, std::move(task));
+                        dispatch_pool_t::post(key, task);
                         const auto blocked = std::chrono::steady_clock::now() - blocked_from;
                         if (blocked >= std::chrono::seconds(1))
                         {
@@ -374,12 +399,17 @@ namespace ploutus
                         }
                     }
 
-                    // 分发线程上：转成 market_data_t，按登记顺序推给这个合约的各 receptor。
+                    // 分发线程上：查这个合约现在的订阅者，转成 market_data_t，按登记顺序推给各 receptor。
+                    // 订阅者在这里查而不是在柜台回调线程上查：回调线程只管拷贝入队。先 ACK 后登记，所以 receptor
+                    // 仍不会在 ACK 之前收到 tick；退订之后排在队列里的 tick 也不会再推给它。
                     // market_data 每个分发线程一份，反复用；某个 receptor 抛异常只记日志，接着推下一个
-                    virtual void handle_task(tick_task_t task) override final
+                    virtual void handle_task(tick_task_t& task) override final
                     {
                         static thread_local market_data_t market_data;
                         const std::string instrument = ftdc_instrument_str(task.raw.InstrumentID);
+                        const auto receptors = find_receptors(instrument);
+                        if (receptors.empty()) return;
+
                         const bool converted = guarded("converting", instrument, [&] {
                             md_data_converter_t convert;
                             convert(market_data, task.raw, task.received_ns);
@@ -387,7 +417,7 @@ namespace ploutus
                         if (!converted) return;
 
                         msg_t msg = { msg_t::PUB_MKT, &market_data };
-                        for (const auto& receptor : task.receptors)
+                        for (const auto& receptor : receptors)
                         {
                             guarded("PUB_MKT", instrument, [&] { receptor->recv(msg); });
                         }
@@ -447,12 +477,23 @@ namespace ploutus
                         const std::vector<uint32_t>& host_affinity = {},
                         const std::vector<uint32_t>& worker_affinity = {},
                         create_phost_func_t create_phost_func = &create_default_api)
+                          : md_exchange_imp_t(ip, broker, user, password, md_dispatch_options_t{ threads, host_affinity, worker_affinity, 0 }, std::move(create_phost_func))
+                    {
+                    }
+
+                    md_exchange_imp_t(
+                        const std::string& ip,
+                        const std::string& broker,
+                        const std::string& user,
+                        const std::string& password,
+                        const md_dispatch_options_t& dispatch,
+                        create_phost_func_t create_phost_func = &create_default_api)
                           : ip_(ip)
                     {
                         if (!create_phost_func) throw std::invalid_argument("md_exchange_imp_t: no function to create the md api");
 
-                        host_cpus_ = cpu_set_for(host_affinity, true);
-                        cpu_set_t worker_cpus = cpu_set_for(worker_affinity, false);
+                        host_cpus_ = cpu_set_for(dispatch.host_affinity, true);
+                        cpu_set_t worker_cpus = cpu_set_for(dispatch.worker_affinity, false);
 
                         const bool broker_fits = ploutus::utils::copy_cstr(login_.BrokerID, broker);
                         const bool user_fits = ploutus::utils::copy_cstr(login_.UserID, user);
@@ -488,16 +529,18 @@ namespace ploutus
                         // 起线程失败（std::system_error）时构造函数抛出去、不会析构，这里把已起的线程和柜台 API 收掉再抛
                         try
                         {
-                            const size_t worker_count = ploutus::utils::resolve_worker_count(threads);
-                            cpu_set_t* pin = CPU_COUNT(&worker_cpus) > 0 ? &worker_cpus : nullptr;
-                            int pin_error = 0;
-                            for (size_t i = 0; i < worker_count; ++i)
+                            const size_t worker_count = ploutus::utils::resolve_worker_count(dispatch.threads);
+                            if (dispatch.spin_us < 0 && dispatch.worker_affinity.empty())
                             {
-                                const int rc = thread_pool_t::spawn(pin);
-                                if (rc != 0) pin_error = rc;
+                                PLOUTUS_LOGW("[ftdc_md] md dispatch threads busy-spin but no cores are configured for them: each of the {} threads keeps a core busy",
+                                    worker_count);
                             }
 
+                            const cpu_set_t* pin = CPU_COUNT(&worker_cpus) > 0 ? &worker_cpus : nullptr;
+                            const int pin_error = dispatch_pool_t::start(worker_count, pin, dispatch.spin_us);
                             if (pin_error != 0) PLOUTUS_LOGW("[ftdc_md] cannot pin md dispatch threads to their cores: {}", std::strerror(pin_error));
+
+                            PLOUTUS_LOGI("[ftdc_md] md dispatch threads={} spin_us={} queue={}", worker_count, dispatch.spin_us, kMdDispatchCapacity);
 
                             subscribe_thread_running_ = true;
                             subscribe_thread_ = std::thread(&md_exchange_imp_t::subscribe_thread_loop, this);
@@ -516,7 +559,7 @@ namespace ploutus
                     }
 
                     /**
-                     * 停推行情：停订阅线程，Release 柜台 API（它的回调线程随之退出），再 join 分发线程池。
+                     * 停推行情：停订阅线程，Release 柜台 API（它的回调线程随之退出），再停分发线程，队列里还没推的 tick 丢弃。
                      * 幂等；不得在柜台回调线程或分发线程上调用。之后的订阅请求忽略。
                      */
                     void shutdown()
@@ -538,7 +581,7 @@ namespace ploutus
                             phost_ = nullptr;
                         }
 
-                        thread_pool_t::kill_all();
+                        dispatch_pool_t::stop();
                         PLOUTUS_LOGI("[ftdc_md] shutdown server={}", ip_);
                     }
 
@@ -779,7 +822,7 @@ namespace ploutus
                     }
 
                     // 分发队列满、柜台回调线程要阻塞时告警：每秒最多一条，带上次告警以来满了几次
-                    void warn_queue_full(const std::string& instrument)
+                    void warn_queue_full(std::string_view instrument)
                     {
                         const uint64_t times = queue_full_count_.fetch_add(1) + 1;
                         const auto now = std::chrono::steady_clock::now().time_since_epoch();
@@ -950,6 +993,7 @@ namespace ploutus
                     std::atomic<bool> shut_down_{ false };     // 见 shutdown()
                     std::atomic<uint64_t> queue_full_count_{ 0 };      // 上次告警以来分发队列满的次数
                     std::atomic<int64_t> last_queue_full_warn_ms_{ 0 }; // 上次「分发队列满」告警的时间（steady_clock 毫秒）
+                    std::atomic<int> depth_callbacks_{ 0 };    // 正在 OnRtnDepthMarketData 里的线程数，只在 Debug 构建里检查（应当最多 1 个）
                     std::thread subscribe_thread_;             // 订阅线程：发订阅、补订
                     std::set<std::string> subscribed_;         // 已订上的合约
                     std::set<std::string> resubscribe_;        // 断线重连后待补订的合约（订阅线程去发）

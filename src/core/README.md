@@ -262,7 +262,7 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 | 配置解析 | `conf_parser_t`、`strategy_parser_t`、`signal_parser_t`、`symbol_parser_t`（`risk.conf` 由 `trade/risk_config_t` 解析） |
 | 序列化 | `line_serializer_t`、`date_serializer_t`、`stream_serializer_t` |
 | 数据分析 | `data_analyzer_t`（bridge / 回测统计） |
-| 并发 | `lf_thread_pool.h`（`boost::circular_buffer`）、`dist_thread_pool.h` |
+| 并发 | `lf_thread_pool.h`（`boost::circular_buffer`）、`dist_thread_pool.h`（ZMQ / AMQP 行情）、`spsc_dispatch_pool.h`（FTDC 行情，每个分发线程一条 SPSC 无锁队列）、`worker_count.h` |
 | 字节序 | `endian_t.h`（项目内实现，替代原 compat endian） |
 | 其他 | `csv_t`（内联 tokenizer）、`closure_t`、`obj_pool.h`、`container_monitor.h` |
 

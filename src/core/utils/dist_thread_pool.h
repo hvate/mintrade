@@ -9,6 +9,7 @@
 #define __PLOUTUS_UTILS_DIST_THREAD_POOL_T__
 
 #include "lf_thread_pool.h"
+#include "worker_count.h"
 
 #include <memory>
 #include <vector>
@@ -24,17 +25,6 @@ namespace ploutus
 {
     namespace utils
     {
-        /**
-         * 行情工作线程数：requested > 0 按指定值；0 表示按 CPU 核数（hardware_concurrency，取不到时为 1）。
-         * 行情按合约哈希固定到某个线程，策略逻辑也在这些线程上跑，线程数远超核数只会多切换、不会更快。
-         */
-        inline size_t resolve_worker_count(size_t requested)
-        {
-            if (requested > 0) return requested;
-            const unsigned cores = std::thread::hardware_concurrency();
-            return cores > 0 ? cores : 1;
-        }
-
         // 多个单线程 lf_thread_pool 子池，每个子池 FIFO、有界阻塞（见 lf_thread_pool.h）。
         // notify_task(key, task)：按 key 固定子池，同一 key 的任务在同一线程上按入队顺序执行。
         //   行情等有顺序要求的任务必须用这个（key 取合约哈希，见 key_of）。

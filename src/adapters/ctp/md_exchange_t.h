@@ -10,6 +10,7 @@
 #include "ploutus/log/logger_t.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/lifecycle_i.h"
+#include "ploutus/exchange/md_dispatch_options_t.h"
 
 #include <memory>
 #include <string>
@@ -20,6 +21,13 @@ namespace ctp
     {
         public:
             md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads = 0);
+
+            /**
+             * 指定分发线程：几个线程、柜台回调线程和分发线程绑哪些核、没活时怎么等。
+             * @param dispatch 分发线程配置，见 md_dispatch_options_t
+             */
+            md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password,
+                const ploutus::exchange::md_dispatch_options_t& dispatch);
             md_exchange_t(const md_exchange_t&) = delete;
             md_exchange_t& operator = (const md_exchange_t&) = delete;
             ~md_exchange_t();

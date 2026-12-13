@@ -33,6 +33,15 @@ class md_exchange_t::exchange_imp_t : private _imp_t
     	{
     	}
 
+        exchange_imp_t(const std::string& ip,
+            const std::string& broker,
+            const std::string& user,
+            const std::string& password,
+            const ploutus::exchange::md_dispatch_options_t& dispatch)
+              : _imp_t(ip, broker, user, password, dispatch)
+        {
+        }
+
         using _imp_t::send;
         using _imp_t::shutdown;
 };
@@ -44,6 +53,15 @@ void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
 
 md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const size_t& threads)
   : impl_(new exchange_imp_t(ip, broker, user, password, threads))
+{
+}
+
+md_exchange_t::md_exchange_t(const std::string& ip,
+    const std::string& broker,
+    const std::string& user,
+    const std::string& password,
+    const ploutus::exchange::md_dispatch_options_t& dispatch)
+      : impl_(new exchange_imp_t(ip, broker, user, password, dispatch))
 {
 }
 
