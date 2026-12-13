@@ -112,7 +112,7 @@ jobs:
           g.write_replay(ploutus_env.replay_file(), 40, 3200.0)
           print('OK: wrote', ploutus_env.replay_file())
           "
-          bash scripts/run-ploutus.sh python2 src/examples/python/verify_replay_sample.py
+          bash scripts/run-ploutus.sh python2 src/examples/python/backtest/verify_replay_sample.py
           bash scripts/run-ploutus.sh python2 -c "
           import sys
           sys.path.insert(0, 'src/examples/python')

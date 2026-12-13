@@ -53,20 +53,20 @@ set(_ploutus_cpp_srcs
     pricer/strategy/modes/daily_mode_t.cpp
     pricer/strategy/modes/bartop_mode_t.cpp
     pricer/strategy/modes/intraday_volume_mode_t.cpp
-    bridge/bridge_t.cpp
-    bridge/bridge_marketdata_t.cpp
-    bridge/regression_t.cpp
-    bridge/regression_v3_t.cpp
-    bridge/regression_fast_t.cpp
     interface/serializer_i.cpp
     interface/serializable_i.cpp
-    exchange/td_rander_t.cpp
-    exchange/td_sim_i.cpp
-    exchange/td_market_t.cpp
     console/td_console_t.cpp
-    exchange/td_pats_t.cpp
-    exchange/md_replayer_t.cpp
     exchange/md_merger_t.cpp
+    backtest/exchange/td_sim_i.cpp
+    backtest/exchange/td_market_t.cpp
+    backtest/exchange/td_pats_t.cpp
+    backtest/exchange/td_rander_t.cpp
+    backtest/exchange/md_replayer_t.cpp
+    backtest/bridge/bridge_t.cpp
+    backtest/bridge/bridge_marketdata_t.cpp
+    backtest/bridge/regression_t.cpp
+    backtest/bridge/regression_v3_t.cpp
+    backtest/bridge/regression_fast_t.cpp
     signal/map_reducer_t.cpp
     signal/signal_server_t.cpp
     signal/merger_t.cpp

@@ -132,7 +132,7 @@ src/core/signal/
 | `subscriber_t` | 基类 | 策略侧 `subscribe_signal`（固定 `is_local=true`）（[`subscriber_t.cpp`](../pricer/strategy/subscriber_t.cpp)） |
 | `regression_t` | 策略 | 订阅因子、收 `PUB_SIG`、`update_signal` 线性组合、下单（[`regression_t*.cpp`](../pricer/strategy/regression_t.cpp)） |
 | `md_replayer_t` | 行情 | 录播：读二进制 protobuf tick，发 `PUB_MKT`（[`md_replayer_t.*`](../exchange/md_replayer_t.h)） |
-| `regression_fast_t::ss_t` | bridge 因子源 | 路径 B：从 `market_update` 读预录 `signals[]`，**不**调用 algorithm（[`regression_fast_t.cpp`](../bridge/regression_fast_t.cpp)） |
+| `regression_fast_t::ss_t` | bridge 因子源 | 路径 B：从 `market_update` 读预录 `signals[]`，**不**调用 algorithm（[`regression_fast_t.cpp`](../backtest/bridge/regression_fast_t.cpp)） |
 
 `SUB_SIG` 处理入口在 `signal_server_t::send`（校验通过后）：
 
@@ -509,7 +509,7 @@ conf.add("signal", ploutus_env.config_path("signals.conf"))
 
 由 `algorithm_factory_t::create` 分派；时间窗口均为 **`len` 秒**。12 种 `var` 公式、`calc`/`pwr`/`mode` 变换与配置组合见 **[algorithm/README.md](algorithm/README.md)**（权威）；零基础逐步演算见 [SIGNAL_LEARNING.md](../../../docs/SIGNAL_LEARNING.md)。
 
-**注意**：`DIFF_LINEAR` = `calc=DIFF` + `pwr=LINEAR`（命名惯例，非单独枚举）。**`BAR` 不是** `signals.conf` 的 `mode`——`BAR_INTERVAL`、`VOLUME_BAR` 等是 **`pricer_type` 下单逻辑**（[E2E_PIPELINE §阶段 2](../../../docs/E2E_PIPELINE.md#阶段-2k-线策略侧非-signal-server)），与 Signal Server 因子并行、无 bar-close 触发。配置校验用 [`list_signals_conf.py`](../../examples/python/list_signals_conf.py)。
+**注意**：`DIFF_LINEAR` = `calc=DIFF` + `pwr=LINEAR`（命名惯例，非单独枚举）。**`BAR` 不是** `signals.conf` 的 `mode`——`BAR_INTERVAL`、`VOLUME_BAR` 等是 **`pricer_type` 下单逻辑**（[E2E_PIPELINE §阶段 2](../../../docs/E2E_PIPELINE.md#阶段-2k-线策略侧非-signal-server)），与 Signal Server 因子并行、无 bar-close 触发。配置校验用 [`list_signals_conf.py`](../../examples/python/tools/list_signals_conf.py)。
 
 ---
 
@@ -552,7 +552,7 @@ conf.add("signal", ploutus_env.config_path("signals.conf"))
 
 | 维度 | 路径 A：实时算因子 | 路径 B：预录因子 + bridge |
 |------|-------------------|---------------------------|
-| **入口** | [`run_factor_replay.py`](../../examples/python/run_factor_replay.py) | [`dump_market_update.py`](../../examples/python/dump_market_update.py) → `run_factor_backtest.py` |
+| **入口** | [`run_factor_replay.py`](../../examples/python/backtest/run_factor_replay.py) | [`dump_market_update.py`](../../examples/python/backtest/dump_market_update.py) → `run_factor_backtest.py` |
 | **行情** | `MdReplayer` 读 `.new` tick 文件 | `RegressionFast` 读 `*.market_update` |
 | **因子来源** | `mkt.Ss(md)` → 完整 `signal_server_t` + `calc_t` | `bridge::regression_fast_t::ss_t` 读文件内 `signals[]` |
 | **是否调用 algorithm** | 是 | 否（仅更新 `name2signal_` map） |
@@ -561,7 +561,7 @@ conf.add("signal", ploutus_env.config_path("signals.conf"))
 
 路径 A 组装（与 C++ 等价）：
 
-```57:61:src/examples/python/run_factor_replay.py
+```57:61:src/examples/python/backtest/run_factor_replay.py
     td = mkt.TdRander(pass_rate=PASS_RATE)
     md = mkt.MdReplayer([TICK_FILE])
     ss = mkt.Ss(md, multithread=False)
@@ -571,7 +571,7 @@ conf.add("signal", ploutus_env.config_path("signals.conf"))
 
 Bridge `ss_t` 在读到 `market_update` 时直接赋值预录因子：
 
-```260:270:src/core/bridge/regression_fast_t.cpp
+```260:270:src/core/backtest/bridge/regression_fast_t.cpp
             for (int i = 0; i < update.signals_size(); i++)
             {
                 if (sub_signal_.find(update.signals(i).name())!=sub_signal_.end())
@@ -583,7 +583,7 @@ Bridge `ss_t` 在读到 `market_update` 时直接赋值预录因子：
             }
 ```
 
-**实盘**：`md_exchange`（ZMQ 等）替代 `MdReplayer`，Signal Server 接口不变。完整对比见 [BACKTEST.md](../../../docs/BACKTEST.md)、[bridge/README.md](../bridge/README.md)。
+**实盘**：`md_exchange`（ZMQ 等）替代 `MdReplayer`，Signal Server 接口不变。完整对比见 [BACKTEST.md](../../../docs/BACKTEST.md)、[bridge/README.md](../backtest/bridge/README.md)。
 
 ---
 
@@ -644,9 +644,9 @@ Python：`mkt.Ss(md, multithread=True)`（[`mkt.py`](../../python/scripts/mkt.py
 
 **回放 / 回测建议 `multithread=False`**，避免与 `MdReplayer` 单线程推进竞态，例如：
 
-- `src/examples/python/run_factor_replay.py`
-- `src/examples/python/dump_market_update.py`
-- `src/examples/cpp/demo_live_trading_system.cpp`
+- `src/examples/python/backtest/run_factor_replay.py`
+- `src/examples/python/backtest/dump_market_update.py`
+- `src/examples/cpp/live/demo_live_trading_system.cpp`
 - 本目录 §16 全部 `demo_signal_*`
 
 实盘高并发、多因子同合约时可保持默认 `True`。
@@ -690,22 +690,22 @@ cmake --build build --target cpp_demos -j   # 或单个 demo_* 目标
 
 | 步骤 | 脚本 / 可执行文件 | 说明 |
 |------|-------------------|------|
-| 1 | [`list_signals_conf.py`](../../examples/python/list_signals_conf.py) / [`demo_list_signals_conf`](../../examples/cpp/demo_list_signals_conf.cpp) | 校验 `signals.conf` 与 `symbol_list.conf`，不启动 Signal Server |
-| 2 | [`generate_replay_sample.py`](../../examples/python/generate_replay_sample.py) | 生成 `replayed_futures/rb20161111.new`（与 `signals.conf` 的 `port: rb` 对齐） |
-| 3 | [`demo_signal_single_factor`](../../examples/cpp/demo_signal_single_factor.cpp) | C++：单因子远程 `SUB_SIG`，最小 stdout（`PLOUTUS_SIGNAL_NAME`） |
-| 4 | [`demo_signal_factor_print`](../../examples/cpp/demo_signal_factor_print.cpp) | C++：回放 tick，远程 `SUB_SIG`，stdout 打印 `PUB_SIG`（`merger_t` 链） |
-| 5 | [`demo_signal_local_sub`](../../examples/cpp/demo_signal_local_sub.cpp) | C++：本地 `SUB_SIG` + `pinger_t` 空脉冲，对比 remote 路径 |
-| 6 | [`dump_market_update.py`](../../examples/python/dump_market_update.py) / [`demo_dump_market_update`](../../examples/cpp/demo_dump_market_update.cpp) | tick → Signal Server → `SignalDumper` → `*.market_update` |
-| 7 | [`print_market_update_factors.py`](../../examples/python/print_market_update_factors.py) / [`demo_print_market_update_factors`](../../examples/cpp/demo_print_market_update_factors.cpp) | 只读查看录播文件中的因子字段 |
+| 1 | [`list_signals_conf.py`](../../examples/python/tools/list_signals_conf.py) / [`demo_list_signals_conf`](../../examples/cpp/tools/demo_list_signals_conf.cpp) | 校验 `signals.conf` 与 `symbol_list.conf`，不启动 Signal Server |
+| 2 | [`generate_replay_sample.py`](../../examples/python/backtest/generate_replay_sample.py) | 生成 `replayed_futures/rb20161111.new`（与 `signals.conf` 的 `port: rb` 对齐） |
+| 3 | [`demo_signal_single_factor`](../../examples/cpp/backtest/demo_signal_single_factor.cpp) | C++：单因子远程 `SUB_SIG`，最小 stdout（`PLOUTUS_SIGNAL_NAME`） |
+| 4 | [`demo_signal_factor_print`](../../examples/cpp/backtest/demo_signal_factor_print.cpp) | C++：回放 tick，远程 `SUB_SIG`，stdout 打印 `PUB_SIG`（`merger_t` 链） |
+| 5 | [`demo_signal_local_sub`](../../examples/cpp/backtest/demo_signal_local_sub.cpp) | C++：本地 `SUB_SIG` + `pinger_t` 空脉冲，对比 remote 路径 |
+| 6 | [`dump_market_update.py`](../../examples/python/backtest/dump_market_update.py) / [`demo_dump_market_update`](../../examples/cpp/backtest/demo_dump_market_update.cpp) | tick → Signal Server → `SignalDumper` → `*.market_update` |
+| 7 | [`print_market_update_factors.py`](../../examples/python/backtest/print_market_update_factors.py) / [`demo_print_market_update_factors`](../../examples/cpp/backtest/demo_print_market_update_factors.cpp) | 只读查看录播文件中的因子字段 |
 
-**延伸（Phase 4 pricer）**：[`demo_bar_factor`](../../examples/cpp/demo_bar_factor.cpp) — 同一 tick 流上并行 `update_bar_data` 时间 K 线与 Signal Server 因子（`rb_tv` / `rb_bv`）；见 [examples/cpp/README.md § demo_bar_factor](../../../src/examples/cpp/README.md#demo--k-线--因子demo_bar_factor)。
+**延伸（Phase 4 pricer）**：[`demo_bar_factor`](../../examples/cpp/backtest/demo_bar_factor.cpp) — 同一 tick 流上并行 `update_bar_data` 时间 K 线与 Signal Server 因子（`rb_tv` / `rb_bv`）；见 [examples/cpp/README.md § demo_bar_factor](../../../src/examples/cpp/README.md#demo--k-线--因子demo_bar_factor)。
 
 ```bash
 # 1 — 配置检查（exit 0 = 全部 signal 条目合法）
-bash scripts/run-ploutus.sh python2 src/examples/python/list_signals_conf.py
+bash scripts/run-ploutus.sh python2 src/examples/python/tools/list_signals_conf.py
 
 # 2 — 录播小样（缺文件时 dump / C++ demo 也会尝试生成）
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 
 # 构建 signal 相关 C++ demo
 bash scripts/build-replay.sh
@@ -723,12 +723,12 @@ cmake --build build --target demo_list_signals_conf demo_signal_single_factor \
 ./build/ploutus/demo_signal_local_sub
 
 # 6 — Python 或 C++ 落盘
-bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/dump_market_update.py
 ./build/ploutus/demo_dump_market_update
 
 # 7 — 只读查看因子
-bash scripts/run-ploutus.sh python2 src/examples/python/print_market_update_factors.py
-# 可选：PLOUTUS_PRINT_MAX_ROWS=50 bash scripts/run-ploutus.sh python2 src/examples/python/print_market_update_factors.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/print_market_update_factors.py
+# 可选：PLOUTUS_PRINT_MAX_ROWS=50 bash scripts/run-ploutus.sh python2 src/examples/python/backtest/print_market_update_factors.py
 ./build/ploutus/demo_print_market_update_factors
 
 # 延伸 — K 线 + 因子（可选 PLOUTUS_BAR_SIZE_SEC / PLOUTUS_BAR_SESSION_START）
@@ -756,7 +756,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/print_market_update_fact
 | [LEARNING.md — Phase 4](../../../docs/LEARNING.md#phase-4策略层-pricer--regression) | pricer 层、`demo_bar_factor` |
 | [src/examples/README.md](../../../src/examples/README.md) | Python/C++ 示例总索引 |
 | [src/examples/cpp/README.md](../../../src/examples/cpp/README.md) | **38** 个 `demo_*` 对照表 |
-| [bridge/README.md](../bridge/README.md) | bridge `ss_t` 与本地订阅语义 |
+| [bridge/README.md](../backtest/bridge/README.md) | bridge `ss_t` 与本地订阅语义 |
 | [pricer/strategy/README.md](../pricer/strategy/README.md) | `regression_t`、`subscriber_t` 本地订阅 |
 | [pricer/README.md](../pricer/README.md) | tick/bar、`SignalDumper`、与 Signal Server 连接 |
 | [src/core/README.md](../README.md) | ploutus 核心总览（`signal/` 节） |

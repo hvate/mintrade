@@ -149,7 +149,7 @@ CTP 五档扩展在适配器里完成：
 
 | Demo / 脚本 | 说明 |
 |-------------|------|
-| `src/examples/python/test_ctp.py` | Python CTP 行情 + TickDumper |
+| `src/examples/python/live/test_ctp.py` | Python CTP 行情 + TickDumper |
 | `demo_ctp_live` | C++：`--connect` 连 SimNow，`--strategy` 跑 regression |
 | `zmqsvr.py` / `zmqmd.py` | CTP → ZMQ 发布 / 订阅 |
 | `MdReplayer` + `*.new` | 无柜台联调（与 CTP 后续链路相同） |
@@ -456,15 +456,15 @@ export PLOUTUS_TRADING_DAY=20161111
 
 | 阶段 | 命令 | 说明 |
 |------|------|------|
-| 1 行情 | `bash scripts/run-ploutus.sh python2 src/examples/python/replay.py` | 录播落盘，无策略 |
-| 1 CTP | `bash scripts/run-ploutus.sh python2 src/examples/python/test_ctp.py` | 需 SimNow 账号 |
+| 1 行情 | `bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py` | 录播落盘，无策略 |
+| 1 CTP | `bash scripts/run-ploutus.sh python2 src/examples/python/live/test_ctp.py` | 需 SimNow 账号 |
 | 2 K线+因子 | `./build/ploutus/demo_bar_factor` | 并行 bar + 因子 |
 | 3 因子 | `./build/ploutus/demo_signal_single_factor` | 单因子远程 SUB_SIG |
-| 3→4 全链 | `bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_replay.py` | 路径 A |
+| 3→4 全链 | `bash scripts/run-ploutus.sh python2 src/examples/python/backtest/run_factor_replay.py` | 路径 A |
 | 4 策略 | `./build/ploutus/demo_historical_tick_replay` | regression + TdRander |
 | 4 实盘骨架 | `./build/ploutus/demo_live_trading_system` | Ss+Ts+regression+PnL |
 | 5–7 下单 | `./build/ploutus/demo_pricer_order_handler` | order_handler 专项 |
-| 5–7 Ts | `bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py` | Python 组装并回放 |
+| 5–7 Ts | `bash scripts/run-ploutus.sh python2 src/examples/python/live/trade_server.py` | Python 组装并回放 |
 | 中间件 | `zmqsvr.py` + `zmqmd.py` | 见 [ZMQ.md](ZMQ.md) |
 
 ### 单测（回归关键路径）

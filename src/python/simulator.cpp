@@ -5,9 +5,9 @@
  * simulator.cpp — 仿真 Md/Td 与录播回放 C ABI（TdPats / TdMarket / MdReplayer）。
  */
 #include "export.h"
-#include "ploutus/exchange/td_pats_t.h"
-#include "ploutus/exchange/td_market_t.h"
-#include "ploutus/exchange/md_replayer_t.h"
+#include "ploutus/backtest/exchange/td_pats_t.h"
+#include "ploutus/backtest/exchange/td_market_t.h"
+#include "ploutus/backtest/exchange/md_replayer_t.h"
 
 using namespace ploutus::i;
 using namespace ploutus::exchange;

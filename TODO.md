@@ -45,7 +45,7 @@
 - [x] **`docs/BACKTEST.md`**：带因子回测路径 A/B、C++ demo 对照、§7 四类 conf 字段表与对齐清单
 - [x] **`docs/ZMQ.md`**：ZMQ 双通道、`md_exchange_t` 构造/订阅/收包流程；`MODULES.md` / `cpp/README.md` 交叉链接
 - [x] **Python 示例归位**：脚本在 `src/examples/python/`，示例 conf 在 `config/`
-- [x] **`regression_smoke` / `bridge_regression` 冒烟**：`tests/strategy/regression_smoke_test.cpp`、`bridge/bridge_regression_smoke_test.cpp` 编入 `ploutus_ut`（CI `ctest -R ploutus_ut`）
+- [x] **`regression_smoke` / `bridge_regression` 冒烟**：`tests/strategy/regression_smoke_test.cpp`、`backtest/bridge_regression_smoke_test.cpp` 编入 `ploutus_ut`（CI `ctest -R ploutus_ut`）
 - [x] **`regression` / `bridge` 单测基线**：`regression_fixture.h`、`config_fake::init_conf_zero_risk`；策略（构造 / symbol / 强信号下单 / stop / same_tick / Ts 拒单）与 bridge（构造 / feed tick·信号 / ORD_STS / 强信号 + `spit()`）用例；计数见 [tests/README.md](tests/README.md)
 - [x] **中间件单测（条件编译）**：`tests/middleware/zmq/`、`amqp/`（`msg_t`、路由/分发）；ZMQ/AMQP 开启时链入 `ut`
 - [x] **`ploutus_env.py` 运行时修复**：protobuf 交叉 import、UTF-8 头、从 `examples/` 运行自动补 CTP 等厂商 `LD_LIBRARY_PATH`
@@ -66,7 +66,7 @@
 - [x] **LEARNING.md C++ demo 优先重组**：Phase 0–8（demo 主线 → 源码 → bridge/Python → 单测）；交叉链接见各专篇
 - [x] **ZMQ.md 详版**：架构与双通道、地址与消息流、Python/C++ API、双终端 runbook、ZMQ vs AMQP、排错
 - [x] **已移除 adapter 文档与实现对齐**：[`ADAPTERS.md`](docs/ADAPTERS.md) §「已移除适配器」与 `src/python/mkt.cpp` `fail_md`/`fail_td`；README / VENDOR_SDK 修正 assert 误述
-- [x] **文档重叠整理 + demo 计数同步**：权威 banner（scripts / tests / BACKTEST / ADAPTERS / CONFIG 等）；[`bridge/README.md`](src/core/bridge/README.md)、[`pricer/README.md`](src/core/pricer/README.md)、[`LEARNING.md`](docs/LEARNING.md) Phase 0–8；根 README 精简为索引；README / BACKTEST / scripts / cpp/README demo 计数对齐
+- [x] **文档重叠整理 + demo 计数同步**：权威 banner（scripts / tests / BACKTEST / ADAPTERS / CONFIG 等）；[`bridge/README.md`](src/core/backtest/bridge/README.md)、[`pricer/README.md`](src/core/pricer/README.md)、[`LEARNING.md`](docs/LEARNING.md) Phase 0–8；根 README 精简为索引；README / BACKTEST / scripts / cpp/README demo 计数对齐
 - [x] **C++ demo 体系（`cpp_demos`）**：`src/examples/cpp/` — Signal、Query、bridge、录播/校验、cond_trader/model_dumper、pricer/strategy、中间件（CTP/ZMQ/AMQP 条件编译）、柜台 Md dump（XTP/REM/USTP/OES/L2），共 **38** 个 demo；`demo_ctp_live` 以 `--connect`/`--strategy`/`--full` 分层；`PLOUTUS_BUILD_CPP_EXAMPLES` + `scripts/run-cpp-demos.sh`；索引见 [cpp/README.md](src/examples/cpp/README.md)
 - [x] **Signal 模块示例与文档**：Python `list_signals_conf.py`、`print_market_update_factors.py`；[`signal/README.md`](src/core/signal/README.md) §16 七步链路（含 C++ 对等 demo）已跑通
 - [x] **`container_monitor` / `lf_thread_pool` 注释澄清**：FIFO 队列语义、有界阻塞行为（`container_monitor.h`、`lf_thread_pool.h`）
@@ -122,7 +122,7 @@
 - [x] **Copyright 2026 Hvate**：strategy / trade / bridge 核心 6 组 + `symbol_info_process.py`、`tool.py` 等示例工具头统一
 - [x] **示例文档同步**：[`src/examples/README.md`](src/examples/README.md) 移除 P2 缺口节、**38** 个 C++ demo、Python 显式 `from ploutus import …`；[`cpp/README.md`](src/examples/cpp/README.md)、[`BACKTEST.md`](docs/BACKTEST.md) demo 计数 **38**
 - [x] **RPM 打包进 CI**：`.github/workflows/ci.yml` 步骤「RPM smoke」+ [`scripts/build-rpm-smoke.sh`](scripts/build-rpm-smoke.sh)；见 [`packaging/README.md`](packaging/README.md)
-- [x] **文档断链与过时引用**：移除 `get_contract_query_config.py` 断链（由 [`query_contract.py`](src/examples/python/query_contract.py) 覆盖）；[`E2E_PIPELINE.md`](docs/E2E_PIPELINE.md)、[`ZMQ.md`](docs/ZMQ.md) CTP JSON → `config/ctp_config.example.json`；[`LEARNING.md`](docs/LEARNING.md) RPM 说明改为已落地
+- [x] **文档断链与过时引用**：移除 `get_contract_query_config.py` 断链（由 [`query_contract.py`](src/examples/python/live/query_contract.py) 覆盖）；[`E2E_PIPELINE.md`](docs/E2E_PIPELINE.md)、[`ZMQ.md`](docs/ZMQ.md) CTP JSON → `config/ctp_config.example.json`；[`LEARNING.md`](docs/LEARNING.md) RPM 说明改为已落地
 - [x] **`strategy/*.py` 去 star import**：[`src/python/scripts/strategy/`](src/python/scripts/strategy/) **11** 个文件改显式 `from ploutus import …`（无 `import *`）；见 [`docs/PYTHON_MIGRATION.md`](docs/PYTHON_MIGRATION.md) P0
 - [x] **cpp/README CTP 配置路径**：[`src/examples/cpp/README.md`](src/examples/cpp/README.md) 统一 `config/ctp_config.example.json` / `PLOUTUS_CTP_CONFIG` 说明
 - [x] **CI 增加 C++ demo 烟测**：`.github/workflows/ci.yml` 主构建后增量 `-DPLOUTUS_BUILD_CPP_EXAMPLES=ON` + 3 个 backtest 目标 + `bash scripts/run-cpp-demos.sh backtest`；[`run-cpp-demos.sh`](scripts/run-cpp-demos.sh) bash 4.2 / `config/` 路径修复
@@ -131,11 +131,11 @@
 - [x] **文档滞后修复（query 矩阵 + 单测计数）**：[`VENDOR_SDK.md`](docs/VENDOR_SDK.md) XTP query 矩阵与 ADAPTERS 一致；各文档单测计数与 [`tests/README.md`](tests/README.md) 同步
 - [x] **`time/` 模块修复与单测**：`calendar_time_t` 比较运算符 + `[calendar]` 用例；`set_trading_hours` 重入时清空 day/night/force_flat；Python/C++ 对齐（`in_trading_hour` envelope、`in_force_close`、`nano_in_day`）；`clock_nano_to_string` + `regression_t` 日志格式化；`is_day()` 简化；`clock_range_t` `set_range`/`nano_in_day` 校验与构造一致性；Python `ClockRange` 与 C++ 对齐；envelope 自动扩展覆盖全部 session；新增/扩展 `[trading_hours]`、`[clock_range_t]`、`[utils]` 单测
 - [x] **C++ 头文件规范（版权 + 描述）**：`src/`、`tests/` 业务 `.h`/`.hpp` 统一 `2026 Hvate` + `All rights reserved.` + 类/文件职责描述；`*/` 后**不**空行，紧接 `#ifndef`；脚本 [`scripts/add-header-comments.py`](scripts/add-header-comments.py)、[`scripts/format-header-blank.py`](scripts/format-header-blank.py)
-- [x] **C++ 排版规范固化**：继承冒号 ` : public`、访问说明符缩进、匿名/嵌套 `namespace`（`{` 后无空行、`} // namespace`）、函数/`if` 空行等；规则 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)、[`AGENTS.md`](AGENTS.md)；范本 [`tests/bridge/bridge_regression_smoke_test.cpp`](tests/bridge/bridge_regression_smoke_test.cpp)、[`tests/md/md_fake.h`](tests/md/md_fake.h)
+- [x] **C++ 排版规范固化**：继承冒号 ` : public`、访问说明符缩进、匿名/嵌套 `namespace`（`{` 后无空行、`} // namespace`）、函数/`if` 空行等；规则 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)、[`AGENTS.md`](AGENTS.md)；范本 [`tests/backtest/bridge_regression_smoke_test.cpp`](tests/backtest/bridge_regression_smoke_test.cpp)、[`tests/md/md_fake.h`](tests/md/md_fake.h)
 - [x] **C++ 格式化脚本与 CI**：[`scripts/format-cpp.py`](scripts/format-cpp.py) 批量应用；[`scripts/check-cpp-format.py`](scripts/check-cpp-format.py) / [`scripts/audit-cpp-format.py`](scripts/audit-cpp-format.py) 审计；共享排除 [`scripts/cpp_format_common.py`](scripts/cpp_format_common.py)（**第三方 SDK 不管**：`thirdparty/**`、`adapters/*/v*/include/**`、`sipui_*/**`、`fakeit.hpp`）；CI 增 `check-cpp-format.py` 步骤
 - [x] **格式化脚本缺陷修复**：`format-inherit-colon.py` 误把基类名拆到下一行 → 新增 [`format-fix-inherit-dup.py`](scripts/format-fix-inherit-dup.py) 全库清理；`class`/`struct` 声明行与 `{` 缩进不一致 → [`format-fix-class-brace-indent.py`](scripts/format-fix-class-brace-indent.py)（约 **126** 处）；`tests/strategy/regression_smoke_test.cpp` 等单测对齐范本
 - [x] **`remd` 构建修复**：[`src/adapters/remd/md_exchange_t.cpp`](src/adapters/remd/md_exchange_t.cpp) — `using namespace mds;` 移至 `namespace mds { … }` 块之后，消除命名空间遮蔽
-- [x] **`bridge` 单测扩充**：smoke 之外有 [`bridge_regression_feed_test.cpp`](tests/bridge/bridge_regression_feed_test.cpp)（弱信号/`spit` 消费/链式 `signal.more`/仅行情/ORD_STS）、[`bridge_regressionv3_smoke_test.cpp`](tests/bridge/bridge_regressionv3_smoke_test.cpp)（外接 Ss+`td_sim` 委托）、[`bridge_t_aggregate_test.cpp`](tests/bridge/bridge_t_aggregate_test.cpp)（PnL/lastupdate 聚合）；`[bridge]` 标签共 **14** 例
+- [x] **`bridge` 单测扩充**：smoke 之外有 [`bridge_regression_feed_test.cpp`](tests/backtest/bridge_regression_feed_test.cpp)（弱信号/`spit` 消费/链式 `signal.more`/仅行情/ORD_STS）、[`bridge_regressionv3_smoke_test.cpp`](tests/backtest/bridge_regressionv3_smoke_test.cpp)（外接 Ss+`td_sim` 委托）、[`bridge_t_aggregate_test.cpp`](tests/backtest/bridge_t_aggregate_test.cpp)（PnL/lastupdate 聚合）；`[bridge]` 标签共 **14** 例
 - [x] **Ts 结构**：`trade_server_t` 编排 `rule_chain_t`（准入规则链：价格限制 → 开平方向和可平量 → 持仓上限 → 保证金 → 自成交）+ `order_ledger_t`（唯一权威账本）+ `order_router_t`（回报路由）；行为与契约见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md)，单测 `./ut "[trade_server]"`
 - [x] **`src/core/trade/TODO.md` 合并**：模块内 TODO 并入根 `TODO.md`
 - [x] **凭证 `.gitignore`**：`config/ctp_config.json`、`config/ploutus.json`、`config/template.json` 均已忽略且不再跟踪；模板 [`ctp_config.example.json`](config/ctp_config.example.json) 随仓库提供
@@ -160,6 +160,10 @@
 - [x] **示例默认 conf 目录**：Python `ploutus_env.config_dir()` / `config_path()` 与 C++ `demo_common.hpp::config_dir()` 默认仓库根 `config/`（C++ 相对路径按 cwd → 仓库根解析，从 `build/bin/` 运行也能找到）；C++ `replay_dir()` 不再跟着 conf 目录走，默认 `src/examples/python/replayed_futures`，与 Python 一致；恢复 `demo_model_dumper` 用的 `src/examples/cpp/fixtures/model_dumper/strategy_info.conf`；文档里 `PLOUTUS_CONFIG_DIR=src/examples/python` 的写法全部去掉
 - [x] **注释规范**：[`docs/CPP_STYLE.md`](docs/CPP_STYLE.md) 新增 §注释：一律中文；头文件接口用 `/** */`，实现和函数体内用 `//`，成员变量行尾 `//`；`.cpp` 和单测也写版权块与职责描述；`@param` 名字与形参一致。`src/core/time/` 与 `tests/time/` 已按此改
 - [ ] **其余模块按 §注释 统一**：目前只改了 time 模块；其他模块中英混写、`/** */` 与 `//` 混用、部分 `.cpp` 缺职责描述、`@param` 与形参对不上，按模块逐个改
+- [x] **目录划分第 1 步：实盘 / 回测分开（搬文件）**：录播与仿真 Td（`md_replayer_t`、`td_sim_i`、`td_market_t`、`td_pats_t`、`td_rander_t`）从 `core/exchange/` 移到 [`core/backtest/exchange/`](src/core/backtest/exchange/)，`core/bridge/` 移到 [`core/backtest/bridge/`](src/core/backtest/bridge/)，命名空间不变；仓库内 include 全部改成 `ploutus/backtest/...`，旧路径留转发头；对应单测并入 [`tests/backtest/`](tests/backtest/)；C++ / Python 示例按 `live/`、`backtest/`、`adapters/`、`tools/` 分子目录（共用头、`ploutus_env.py`、录播目录留在根下）；索引见 [`src/core/backtest/README.md`](src/core/backtest/README.md)
+- [ ] **目录划分第 2 步：清理**：`tick_dumper_t`、`query_dumper_t`、`cond_trader_t`、`callback_*` 和 `core/console/` 移到工具目录；`bridge::regression_t` 改名，免得和 `pricer::strategy::regression_t` 同名；`core/fix/` + `pricer/broker_t.*`、`include/ploutus/{ctp,rem,ustp,xtp}/` 旧副本、第 1 步留下的转发头（`core/exchange/` 下 5 个、`core/bridge/` 下 6 个）是否删除——**删除前先确认**
+- [ ] **目录划分第 3 步：拆 CMake 库**：`ploutus_core` 拆成核心 / 实盘（含 adapters）/ 回测三个库，`libploutus.a` 暂留为汇总目标；除 CTP 外的适配器默认 OFF（需本机验证构建命令和 Python 打包）
+- [ ] **目录划分第 4 步：config 拆分**：带账号密码的 `ctp_config.json`、`ploutus.json`、`template.json` 挪到 `config/live/`（仍不进 git），同步改文档和默认路径
 - [ ] **录播样本合约与示例 conf 对不上**：`demo_generate_replay_sample` / `generate_replay_sample.py` / `run-cpp-demos.sh` 默认 rb1705，`config/symbol_list.conf` 把 rb 映射到 rb2610，策略和因子订阅不到样本行情：`demo_model_dumper` 写不出数据（退出码 1），回测类 demo 不下单。生成样本时设 `PLOUTUS_REPLAY_CONTRACT=rb2610` 可绕过。改默认合约会动 CI 回放基线，待定
 - [x] **仓库内明文柜台凭证清理**：`config/ctp_config.json`、`ploutus.json`、`template.json` 已 `git rm --cached` 并加入 `.gitignore`；示例脚本和 [`tool.py`](src/python/scripts/tool.py) 不再写账号，改为 [`ploutus.accounts`](src/python/scripts/accounts.py) 按名字从本地账号文件（权限必须 600，C++ demo 加载也检查）或 `PLOUTUS_ACCOUNT_<名字>_<字段>` 环境变量取；旧账号用 [`scripts/migrate_accounts.py`](scripts/migrate_accounts.py) 从历史提交搬进本地文件；`generate_live_configs.py` 密码不回显、打印遮掉、写 600（见 [`docs/CONFIG.md`](docs/CONFIG.md) §ctp_config.json）。**未做**：git 历史未改写，旧密码仍在历史和远端里，须到柜台改密码
 
@@ -269,7 +273,7 @@
 - **单测**：`ploutus_ut` 默认 **330** 例，加隐藏用例共 **333**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **8**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
-- **示例覆盖率**：12 适配器最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
+- **示例覆盖率**：12 适配器最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/adapters/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
 - **文档入口**：**[docs/README.md](docs/README.md)**（`docs/` 分类索引与阅读顺序）；新人最短路径见该页 §推荐阅读路径；分阶段任务 [LEARNING.md](docs/LEARNING.md)；单测 [tests/README.md](tests/README.md)；排错 [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 - 清单刻意保持简短；细节见 [docs/README.md](docs/README.md) 与各专篇
 
@@ -301,8 +305,8 @@ bash scripts/run-cpp-demos.sh list         # 分组与 demo 名
 PLOUTUS_TRADING_DAY=20161111 ./build/ploutus/demo_generate_replay_sample
 
 # ── Python 示例（需先构建）────────────────────────────────────────────
-bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
-bash scripts/run-ploutus.sh python2 src/examples/python/list_signals_conf.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/tools/list_signals_conf.py
 
 # ── 单测 build-ut（与 CI 一致；CentOS 7 需 devtoolset-10）────────────
 source /opt/rh/devtoolset-10/enable   # 或 scl enable devtoolset-10 bash

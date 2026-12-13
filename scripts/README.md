@@ -76,11 +76,11 @@ ls build/ploutus/*.so    # 含拷贝的厂商库（若 SDK 在树内）
 
 ```bash
 # 运行示例
-bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
 
 # 仅导出环境（当前 shell）
 source scripts/run-ploutus.sh
-python2 src/examples/python/replay.py
+python2 src/examples/python/backtest/replay.py
 
 # 冒烟
 bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"

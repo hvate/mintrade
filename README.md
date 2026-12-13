@@ -83,7 +83,7 @@ CMake 自顶向下：`src/core` → 可选 `middleware/*` → 各 `src/adapters/
 
 **实盘**与回测共用 Protobuf + sender/receptor；差异在 Md/Td 来源（柜台或 ZMQ/AMQP，非 `MdReplayer`）与真实 Td（非 `td_sim_i`）。七阶段业务链、时序图见 **[E2E_PIPELINE.md](docs/E2E_PIPELINE.md)**。
 
-典型组装：`conf.add` 四类 JSON → `mkt.Md` / `mkt.Td`（或 `ZmqMd`）→ `mkt.Ss(md)` + `mkt.Ts(td)` → `prc.Strategy(...)` → `strat.start()` + `md.run()`。骨架：[`trade_server.py`](src/examples/python/trade_server.py)、[`demo_live_trading_system`](src/examples/cpp/demo_live_trading_system.cpp)。配置见 [CONFIG.md](docs/CONFIG.md)、[`ploutus_env.py`](src/examples/python/ploutus_env.py)。
+典型组装：`conf.add` 四类 JSON → `mkt.Md` / `mkt.Td`（或 `ZmqMd`）→ `mkt.Ss(md)` + `mkt.Ts(td)` → `prc.Strategy(...)` → `strat.start()` + `md.run()`。骨架：[`trade_server.py`](src/examples/python/live/trade_server.py)、[`demo_live_trading_system`](src/examples/cpp/live/demo_live_trading_system.cpp)。配置见 [CONFIG.md](docs/CONFIG.md)、[`ploutus_env.py`](src/examples/python/ploutus_env.py)。
 
 **回测**三条路径：
 
@@ -91,7 +91,7 @@ CMake 自顶向下：`src/core` → 可选 `middleware/*` → 各 `src/adapters/
 |------|------|------|------|
 | tick 落盘 | `*.new` | `MdReplayer` → dump，**无策略 PnL** | `replay.py` |
 | **路径 A** 单次回放 | `*.new` | 录播 → Signal Server **实时算因子** → Strategy | [BACKTEST.md](docs/BACKTEST.md)、`run_factor_replay.py` |
-| **路径 B** bridge | `*.market_update` | 预写 tick+因子 → `RegressionFast`（`td_sim_i`） | [BACKTEST.md](docs/BACKTEST.md)、[bridge/README.md](src/core/bridge/README.md) |
+| **路径 B** bridge | `*.market_update` | 预写 tick+因子 → `RegressionFast`（`td_sim_i`） | [BACKTEST.md](docs/BACKTEST.md)、[bridge/README.md](src/core/backtest/bridge/README.md) |
 
 ### 各层索引
 
@@ -102,7 +102,7 @@ CMake 自顶向下：`src/core` → 可选 `middleware/*` → 各 `src/adapters/
 | signal | `src/core/signal/` | [signal/README.md](src/core/signal/README.md) |
 | trade | `src/core/trade/` | [TRADE_SERVER.md](docs/TRADE_SERVER.md) |
 | pricer / 策略 | `src/core/pricer/` | [pricer/strategy/README.md](src/core/pricer/strategy/README.md) |
-| bridge | `src/core/bridge/` | [bridge/README.md](src/core/bridge/README.md) |
+| bridge | `src/core/backtest/bridge/` | [bridge/README.md](src/core/backtest/bridge/README.md) |
 | middleware | `src/middleware/` | [ZMQ.md](docs/ZMQ.md)、[AMQP.md](docs/AMQP.md) |
 | Python 绑定 | `src/python/` | 下文 [Python 用法](#python-用法) |
 | 示例 | `src/examples/` | [examples/README.md](src/examples/README.md)、[cpp/README.md](src/examples/cpp/README.md) |
@@ -127,7 +127,7 @@ mintrade/
     └── examples/           # python/ 联调 + cpp/ demo
 ```
 
-构建产物：**静态库** `libs/`；**运行时** `build/ploutus/`（`libc_mod.so`、Python 包、厂商 `.so`）；**C++ demo** `build/bin/`；**RPM**（可选）`build/dist/`。录播小样在 `src/examples/python/replayed_futures/`；生成：`bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py`。
+构建产物：**静态库** `libs/`；**运行时** `build/ploutus/`（`libc_mod.so`、Python 包、厂商 `.so`）；**C++ demo** `build/bin/`；**RPM**（可选）`build/dist/`。录播小样在 `src/examples/python/replayed_futures/`；生成：`bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py`。
 
 ### 适用场景
 
@@ -202,13 +202,13 @@ pip2 install pyzmq   # bootstrap 已装可跳过
 
 ```bash
 # 录播入门
-bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
 
 # Ts + Ss + Strategy（仿真 Td + 回放）
-bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/trade_server.py
 
 # 带因子回测（路径 A）
-bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/run_factor_replay.py
 
 # C++ demo（build-replay.sh 默认编 demo）
 bash scripts/build-replay.sh
@@ -343,7 +343,7 @@ bash scripts/run-ploutus.sh python2 -c "import ploutus_env; ploutus_env.setup();
 
 ```bash
 bash scripts/build-replay.sh
-bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_replay.py   # 路径 A
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/run_factor_replay.py   # 路径 A
 # 路径 B：dump_market_update.py → run_factor_backtest.py（见 BACKTEST.md）
 ```
 
@@ -389,7 +389,7 @@ GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 CentOS
 | 全链路 / 消息 | [SENDER_RECEPTOR.md](docs/SENDER_RECEPTOR.md)、[E2E_PIPELINE.md](docs/E2E_PIPELINE.md)、[PROTOBUF.md](docs/PROTOBUF.md) |
 | 信号与策略 | [signal/README.md](src/core/signal/README.md)、[SIGNAL_TO_ORDER.md](docs/SIGNAL_TO_ORDER.md)、[CONFIG.md](docs/CONFIG.md)、[TRADE_SERVER.md](docs/TRADE_SERVER.md) |
 | 因子学习（可选） | [SIGNAL_LEARNING.md](docs/SIGNAL_LEARNING.md) |
-| 回测 | [BACKTEST.md](docs/BACKTEST.md)、[bridge/README.md](src/core/bridge/README.md)、[CI_REPLAY.md](docs/CI_REPLAY.md) |
+| 回测 | [BACKTEST.md](docs/BACKTEST.md)、[bridge/README.md](src/core/backtest/bridge/README.md)、[CI_REPLAY.md](docs/CI_REPLAY.md) |
 | 适配器 / SDK | [ADAPTERS.md](docs/ADAPTERS.md)（13 适配器、Md/Td type 0–13/0–4）、[VENDOR_SDK.md](docs/VENDOR_SDK.md)、[ADAPTERS_UPGRADE.md](docs/ADAPTERS_UPGRADE.md) |
 | 中间件 | [ZMQ.md](docs/ZMQ.md)、[AMQP.md](docs/AMQP.md) |
 | 构建 / 贡献 / 单测 | [CONTRIBUTING.md](docs/CONTRIBUTING.md)、[NAMING.md](docs/NAMING.md)、[scripts/README.md](scripts/README.md)、[tests/README.md](tests/README.md) |

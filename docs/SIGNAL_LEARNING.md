@@ -44,7 +44,7 @@
 |------|--------|
 | **第 1 周** | 读 §2 核心概念；打开 [`signals.conf`](../config/signals.conf)；读 [`datum_t.h`](../src/core/signal/algorithm/datum_t.h)、[`ret_t.cpp`](../src/core/signal/algorithm/ret_t.cpp) |
 | **第 2 周** | [`algorithm_factory_t.cpp`](../src/core/signal/algorithm_factory_t.cpp)、[`bv_t.cpp`](../src/core/signal/algorithm/bv_t.cpp)、[`calc_t.cpp`](../src/core/signal/calc_t.cpp)；本文 §11–13 tv 演算 |
-| **第 3 周** | [`vi_t.cpp`](../src/core/signal/algorithm/vi_t.cpp)；[`regression_t_initialization.cpp`](../src/core/pricer/strategy/regression_t_initialization.cpp) 的 `init_signal`；跑 `demo_signal_factor_print` 或 [`run_factor_replay.py`](../src/examples/python/run_factor_replay.py) |
+| **第 3 周** | [`vi_t.cpp`](../src/core/signal/algorithm/vi_t.cpp)；[`regression_t_initialization.cpp`](../src/core/pricer/strategy/regression_t_initialization.cpp) 的 `init_signal`；跑 `demo_signal_factor_print` 或 [`run_factor_replay.py`](../src/examples/python/backtest/run_factor_replay.py) |
 
 与 [LEARNING.md Phase 3](LEARNING.md) 及 [signal/README §16](../src/core/signal/README.md#16-使用示例signal-七步) 一致。
 
@@ -214,13 +214,13 @@ SHIFT 小例（len=1s）：tick 在 t0、t1、t2… 递增，就绪后 deque 形
 
 ```bash
 # 列出 signals.conf 条目
-python2 src/examples/python/list_signals_conf.py
+python2 src/examples/python/tools/list_signals_conf.py
 
 # C++：打印单因子（需已编译 demo_signal_factor_print）
 ./build/ploutus/demo_signal_factor_print
 
 # Python：因子 + 策略回放
-python2 src/examples/python/run_factor_replay.py
+python2 src/examples/python/backtest/run_factor_replay.py
 ```
 
 Signal 七步与更多 demo：[signal/README.md §16](../src/core/signal/README.md#16-使用示例signal-七步)、[examples/cpp/README.md](../src/examples/cpp/README.md)。

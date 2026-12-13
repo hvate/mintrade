@@ -81,8 +81,11 @@ src/core/
 ├── CMakeLists.txt          # ploutus_core 静态库、proto 生成、Python pb2 目标
 ├── interface/              # sender_i、receptor_i、lifecycle_i、serializer 抽象
 ├── protobuf/               # msg_t、.proto、db 序列化辅助
-├── exchange/               # 行情/交易交换层、回放、仿真、FTDC 实现骨架
+├── exchange/               # 实盘侧行情/交易交换层：订阅登记、行情主备、FTDC 实现骨架
 │   └── ftdc/               # md/td exchange 通用实现（适配器可复用）
+├── backtest/               # 只给回测 / 联调用（见 backtest/README.md）
+│   ├── exchange/           # 录播 md_replayer_t、仿真 Td（td_sim_i / td_market_t / td_pats_t）、td_rander_t
+│   └── bridge/             # 回测 bridge（regression / fast / v3）
 ├── signal/                 # Signal Server、因子算法
 │   └── algorithm/          # bv_t、rel_t、ret_t … 各因子实现
 ├── trade/                  # Trade Server、订单/持仓/自成交检查
@@ -93,7 +96,7 @@ src/core/
 │   ├── types/              # fix_types、optional_field、utc_timestamp
 │   ├── component/          # instrument、order_qty_data
 │   └── single_general_order_handling/  # new_order_single_t、execution_report_t
-├── bridge/                 # 回测 bridge（regression / fast / v3）
+├── bridge/                 # 旧路径转发头（已移到 backtest/bridge/）
 ├── db/                     # journal 抽象与 filesys 实现
 ├── time/                   # 日历、交易时段、时钟、duration_t
 ├── conf/                   # 配置加载
@@ -150,7 +153,7 @@ src/core/
 
 ### `exchange/`
 
-行情与交易**交换层**（与具体柜台解耦的 core 逻辑）：录播 `md_replayer_t`、仿真 `td_sim_i`、FTDC SPI 模板 `ftdc/*_imp_t`。**连柜台**的 `md_exchange_t` / `td_exchange_t` 在 `src/adapters/<vendor>/`，通常私有继承 FTDC 模板并转发 `sender_i::send`。
+行情与交易**交换层**（与具体柜台解耦的 core 逻辑）：订阅登记 `md_monitor_t`、行情主备 `md_merger_t`、FTDC SPI 模板 `ftdc/*_imp_t`；录播 `md_replayer_t` 和仿真 `td_sim_i` 在 `backtest/exchange/`（命名空间不变）。**连柜台**的 `md_exchange_t` / `td_exchange_t` 在 `src/adapters/<vendor>/`，通常私有继承 FTDC 模板并转发 `sender_i::send`。
 
 架构、`SUB_MKT`/`PUB_MKT`/`PLC_ORD`/`ORD_STS` 流、仿真 Td 选型与 Python 入口见 **[exchange/README.md](exchange/README.md)**；适配器能力矩阵见 [ADAPTERS.md](../../docs/ADAPTERS.md)（勿重复厂商表）。
 
@@ -210,7 +213,11 @@ Python 侧：`mkt.Ts(td)`；回报路由**唯一机制**是 `send(..., receptor)
 
 Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 
-### `bridge/`
+### `backtest/`
+
+只给回测和联调用的代码，实盘不依赖它：`backtest/exchange/` 是录播 Md 和仿真 Td，`backtest/bridge/` 是回测引擎。索引见 **[backtest/README.md](backtest/README.md)**；旧路径 `exchange/<仿真类>.h`、`bridge/*.h` 暂留转发头。
+
+#### `backtest/bridge/`
 
 在**仿真 TD + 录播行情**上驱动 `regression_t`，用于回测统计（PnL、成交笔数等），区别于仅用 `MdReplayer` 存 tick。
 
@@ -220,7 +227,7 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 | `bridge_marketdata_t` | 行情注入 |
 | `regression_t` / `regression_fast_t` / `regressionv3_t` | 不同回测实现变体 |
 
-架构与消息流见 **[bridge/README.md](bridge/README.md)**。Python：[`src/python/scripts/backtest.py`](../python/scripts/backtest.py)。C++ 单测 **`[bridge]`×14**（smoke/feed/v3/aggregate），见 [tests/README.md](../../tests/README.md#regression--bridge-专节)。
+架构与消息流见 **[bridge/README.md](backtest/bridge/README.md)**。Python：[`src/python/scripts/backtest.py`](../python/scripts/backtest.py)。C++ 单测 **`[bridge]`×14**（smoke/feed/v3/aggregate），见 [tests/README.md](../../tests/README.md#regression--bridge-专节)。
 
 ### `db/`
 
@@ -368,10 +375,10 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 
 | 阶段 | 建议 |
 |------|------|
-| 概念 | [SENDER_RECEPTOR.md](../../docs/SENDER_RECEPTOR.md) → `protobuf/msg_t.h` → `interface/sender_i.h` / `receptor_i.h` → `exchange/md_replayer_t.h` |
+| 概念 | [SENDER_RECEPTOR.md](../../docs/SENDER_RECEPTOR.md) → `protobuf/msg_t.h` → `interface/sender_i.h` / `receptor_i.h` → `backtest/exchange/md_replayer_t.h` |
 | 服务 | `signal/signal_server_t.h` → `trade/trade_server_t.h` |
 | 策略 | [pricer/strategy/README.md](pricer/strategy/README.md) → `regression_t.h` + `utils/*_parser_t.h` |
-| 回测 | `bridge/bridge_t.h` + Python `backtest.py` |
+| 回测 | `backtest/bridge/bridge_t.h` + Python `backtest.py` |
 | 动手 | [`src/examples/README.md`](../examples/README.md)：`replay.py` → `trade_server.py` → `test_pricerx.py` |
 
 命名约定：[`docs/NAMING.md`](../../docs/NAMING.md)（`*_t` 类型、`*_i` 接口、`#include <ploutus/...>`）。

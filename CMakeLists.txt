@@ -36,7 +36,7 @@ include(PloutusRpm)
 
 # --- Adapter build options (PLOUTUS_BUILD_*) ---
 option(PLOUTUS_BUILD_TESTS "Build unit tests (ut)" OFF)
-option(PLOUTUS_BUILD_CPP_EXAMPLES "Build C++ backtest demos under src/examples/cpp" OFF)
+option(PLOUTUS_BUILD_CPP_EXAMPLES "Build C++ demos under src/examples/cpp (live/ backtest/ adapters/ tools/)" OFF)
 option(PLOUTUS_BUILD_ZMQ "Build ZeroMQ market-data server" ON)
 option(PLOUTUS_BUILD_AMQP "Build RabbitMQ market-data server" ON)
 option(PLOUTUS_BUILD_CTP "Build CTP adapter" ON)

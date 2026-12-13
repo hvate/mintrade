@@ -33,19 +33,19 @@ REPO_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file
 
 # 示例脚本里按出现顺序的每个 mkt.Md / mkt.Td 调用 → 账号名（与脚本里 accounts.md / accounts.td 用的名字一致）
 EXAMPLE_ACCOUNTS = [
-    ("src/examples/python/test_ctp.py", ["md_ctp", "td_ctp"]),
-    ("src/examples/python/amqsvr.py", ["md_ctp"]),
-    ("src/examples/python/zmqsvr.py", ["md_ctp_zmq"]),
-    ("src/examples/python/get_position_config.py", ["td_ctp"]),
-    ("src/examples/python/query_contract.py", ["td_ctp"]),
-    ("src/examples/python/query_position_real.py", ["td_CTPSF"]),
-    ("src/examples/python/cancel_order.py", ["td_ustp"]),
-    ("src/examples/python/ustp.py", ["md_ustp"]),
-    ("src/examples/python/ustp_trade.py", ["md_ustp", "td_ustp"]),
-    ("src/examples/python/xtp.py", ["md_xtp"]),
-    ("src/examples/python/xtp_trade.py", ["md_xtp_trade", "td_xtp"]),
-    ("src/examples/python/rem.py", ["md_rem"]),
-    ("src/examples/python/rem_trade.py", ["md_rem_trade", "td_rem"]),
+    ("src/examples/python/live/test_ctp.py", ["md_ctp", "td_ctp"]),
+    ("src/examples/python/live/amqsvr.py", ["md_ctp"]),
+    ("src/examples/python/live/zmqsvr.py", ["md_ctp_zmq"]),
+    ("src/examples/python/live/get_position_config.py", ["td_ctp"]),
+    ("src/examples/python/live/query_contract.py", ["td_ctp"]),
+    ("src/examples/python/live/query_position_real.py", ["td_CTPSF"]),
+    ("src/examples/python/adapters/cancel_order.py", ["td_ustp"]),
+    ("src/examples/python/adapters/ustp.py", ["md_ustp"]),
+    ("src/examples/python/adapters/ustp_trade.py", ["md_ustp", "td_ustp"]),
+    ("src/examples/python/adapters/xtp.py", ["md_xtp"]),
+    ("src/examples/python/adapters/xtp_trade.py", ["md_xtp_trade", "td_xtp"]),
+    ("src/examples/python/adapters/rem.py", ["md_rem"]),
+    ("src/examples/python/adapters/rem_trade.py", ["md_rem_trade", "td_rem"]),
 ]
 # 旧的 config/ploutus.json 里的账号 → 新账号名
 LEGACY_JSON_ACCOUNTS = {"md_ctp": "md_ctp_zmq", "td_ctp1": "td_ctp1"}

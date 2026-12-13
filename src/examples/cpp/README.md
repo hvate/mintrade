@@ -1,6 +1,14 @@
 # C++ 回测 / 实盘骨架 Demo
 
-共 **38** 个可执行 `demo_*`（CMake `cpp_demos`；部分需对应 SDK / 中间件才编入），在仓库根目录运行。
+共 **38** 个可执行 `demo_*`（CMake `cpp_demos`；部分需对应 SDK / 中间件才编入），在仓库根目录运行。可执行文件统一输出到 `build/bin/`，源码按用途分子目录：
+
+| 子目录 | 内容 |
+|--------|------|
+| [`live/`](live/) | CTP 实盘（`demo_ctp_live`、`demo_ctp_signal_live`）、AMQP / ZMQ 行情服务、实盘系统骨架 `demo_live_trading_system`（录播代行情源） |
+| [`backtest/`](backtest/) | 录播回放、因子 / bridge 回测、录播生成与校验、Ss 与策略在录播上的演示 |
+| [`adapters/`](adapters/) | CTP 以外的柜台行情 / 查询 dump（XTP、REM、USTP、OES、L2 通用） |
+| [`tools/`](tools/) | 配置校验、查询落盘、条件单、控制台下单 |
+| 本目录 | 共用头文件 `demo_common.hpp`、`demo_ctp_*.hpp`、`demo_query_mock_td.hpp` 和 `fixtures/` |
 
 `build-replay.sh` 默认构建 **24** 个离线 demo（`core` 分组；无 AMQP / ZMQ / 厂商 SDK）；CTP 另需 `PLOUTUS_BUILD_CTP=ON` 且 SDK 在树内；中间件类另需 `PLOUTUS_BUILD_AMQP` / `PLOUTUS_BUILD_ZMQ`；厂商 Md/Td 见各 `PLOUTUS_BUILD_*=ON`。
 
@@ -158,7 +166,7 @@ build/bin/demo_tick_replay_dump
 ```bash
 # 需 rb<交易日>.new（与 symbol_list.conf 中 rb1705 对齐）
 ./build/bin/demo_generate_replay_sample
-# 或 Python：bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+# 或 Python：bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 build/bin/demo_dump_market_update
 ```
 
@@ -343,7 +351,7 @@ cmake --build build --target demo_zmqsvr demo_zmqmd -j
 
 ```bash
 # 可选：生成 rb20161111.new（合约须与 instrs.txt 一致）
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 
 # 终端 1 — 发布端
 build/bin/demo_zmqsvr
@@ -499,7 +507,7 @@ build/bin/demo_regression_construct
 **链路**：`MdReplayer` → `Ss` → `order_handler_t`（本地 `SUB_SYM`）→ `Ts` → `TdRander`；短回放后 `gfd_limit_order`。
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 cmake --build build --target demo_pricer_order_handler -j
 PLOUTUS_REPLAY_MAX_TICKS=50 build/bin/demo_pricer_order_handler
 ```
@@ -518,7 +526,7 @@ build/bin/demo_strategy_dry_run
 **链路**：`MdReplayer` → 直连 `SUB_MKT` 用 `update_bar_data()` 聚合 OHLCV 时间 bar；并行 `Ss` 远程 `SUB_SIG` 打印 `signals.conf` 中 `rb_tv_TYPE_5s`、`rb_bv_DIFF_LINEAR_SHIFT_1s`。
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 cmake --build build --target demo_bar_factor -j
 build/bin/demo_bar_factor
 ```
@@ -537,7 +545,7 @@ build/bin/demo_historical_tick_replay
 需先有 tick 文件 `rb<交易日>.new`（与 `symbol_list.conf` 中 `rb1705` 一致）：
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 ```
 
 ## Demo — 录播/实盘会话 market_update（`demo_market_update_backtest`）
@@ -546,7 +554,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.p
 
 ```bash
 # 若无 market_update，先录制：
-bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/dump_market_update.py
 build/bin/demo_market_update_backtest
 ```
 

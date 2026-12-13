@@ -71,7 +71,7 @@ Proto：[`order_t.proto`](../src/core/protobuf/order_t.proto)、[`query_t.proto`
 
 ### Python `PricerX.place_order`（直连 Td）
 
-`prc.PricerX`（C++ `callback_pricer_t`）**不经 Trade Server**，直接 `PLC_ORD` 到 Td。实现：[`prc.py`](../src/python/scripts/prc.py) → `cb_place_order`（[`prc.cpp`](../src/python/prc.cpp)）。示例：[`test_ctp.py`](../src/examples/python/test_ctp.py)。经 Ts 的策略下单见 [TRADE_SERVER.md](TRADE_SERVER.md)、[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)。
+`prc.PricerX`（C++ `callback_pricer_t`）**不经 Trade Server**，直接 `PLC_ORD` 到 Td。实现：[`prc.py`](../src/python/scripts/prc.py) → `cb_place_order`（[`prc.cpp`](../src/python/prc.cpp)）。示例：[`test_ctp.py`](../src/examples/python/live/test_ctp.py)。经 Ts 的策略下单见 [TRADE_SERVER.md](TRADE_SERVER.md)、[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)。
 
 ```python
 place_order(contract, price, volume, is_open, is_ioc, is_etf, logical_id=0, direction=5)

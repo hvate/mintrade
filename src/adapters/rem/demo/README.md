@@ -2,7 +2,7 @@
 
 `rem_trade_demo.cpp` 演示直接调用 REM `EesTraderApi`（`EESTraderEvent` 回调、连接与登录），**不**经过 ploutus `libc_mod`，也未纳入主工程 CMake。
 
-与 Python 联调示例 `src/examples/python/rem_trade.py` 互补：后者走 ploutus 绑定；本文件用于对照厂商 C++ API。
+与 Python 联调示例 `src/examples/python/adapters/rem_trade.py` 互补：后者走 ploutus 绑定；本文件用于对照厂商 C++ API。
 
 ## 单独编译（示例）
 

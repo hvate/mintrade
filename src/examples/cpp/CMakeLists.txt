@@ -1,38 +1,42 @@
-# C++ backtest / replay demos — one executable per .cpp in this directory.
+# C++ demos — one executable per .cpp under live/ backtest/ adapters/ tools/;
+# shared demo_*.hpp and fixtures/ stay in this directory.
 # Copyright 2026 Hvate
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
 set(_ploutus_cpp_demos
-    demo_historical_tick_replay
-    demo_market_update_backtest
-    demo_live_trading_system
-    demo_tick_replay_dump
-    demo_dump_market_update
-    demo_signal_factor_print
-    demo_signal_local_sub
-    demo_signal_single_factor
-    demo_bar_factor
-    demo_list_signals_conf
-    demo_print_market_update_factors
-    demo_query_dumper_commission
-    demo_query_dumper_position
-    demo_bridge_marketdata
-    demo_bridge_regression_feed
-    demo_generate_replay_sample
-    demo_cond_trader
-    demo_model_dumper
-    demo_verify_replay_sample
-    demo_pricerx_callback
-    demo_td_console_orders
-    demo_regression_construct
-    demo_pricer_order_handler
-    demo_strategy_dry_run
+    live/demo_live_trading_system
+    backtest/demo_historical_tick_replay
+    backtest/demo_market_update_backtest
+    backtest/demo_tick_replay_dump
+    backtest/demo_dump_market_update
+    backtest/demo_signal_factor_print
+    backtest/demo_signal_local_sub
+    backtest/demo_signal_single_factor
+    backtest/demo_bar_factor
+    backtest/demo_print_market_update_factors
+    backtest/demo_bridge_marketdata
+    backtest/demo_bridge_regression_feed
+    backtest/demo_generate_replay_sample
+    backtest/demo_model_dumper
+    backtest/demo_verify_replay_sample
+    backtest/demo_pricerx_callback
+    backtest/demo_regression_construct
+    backtest/demo_pricer_order_handler
+    backtest/demo_strategy_dry_run
+    tools/demo_list_signals_conf
+    tools/demo_query_dumper_commission
+    tools/demo_query_dumper_position
+    tools/demo_cond_trader
+    tools/demo_td_console_orders
 )
 
-foreach(_demo IN LISTS _ploutus_cpp_demos)
-    add_executable(${_demo} ${_demo}.cpp)
+set(_ploutus_cpp_demo_targets)
+foreach(_demo_src IN LISTS _ploutus_cpp_demos)
+    get_filename_component(_demo ${_demo_src} NAME)
+    list(APPEND _ploutus_cpp_demo_targets ${_demo})
+    add_executable(${_demo} ${_demo_src}.cpp)
     ploutus_apply_common_compile_options(${_demo})
     target_include_directories(${_demo} PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -44,11 +48,11 @@ foreach(_demo IN LISTS _ploutus_cpp_demos)
     ploutus_set_cpp_demo_output(${_demo})
 endforeach()
 
-add_custom_target(cpp_demos DEPENDS ${_ploutus_cpp_demos})
+add_custom_target(cpp_demos DEPENDS ${_ploutus_cpp_demo_targets})
 
 # Live CTP demos — require vendor SDK (src/adapters/ctp/v6.3.15/lib/)
 if(TARGET ctp)
-    add_executable(demo_ctp_live demo_ctp_live.cpp)
+    add_executable(demo_ctp_live live/demo_ctp_live.cpp)
     ploutus_apply_common_compile_options(demo_ctp_live)
     target_include_directories(demo_ctp_live PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -72,7 +76,7 @@ if(TARGET ctp)
     add_dependencies(cpp_demos demo_ctp_live)
 
     # CTP Md -> Signal Server -> text PUB_SIG log (no Td / strategy)
-    add_executable(demo_ctp_signal_live demo_ctp_signal_live.cpp)
+    add_executable(demo_ctp_signal_live live/demo_ctp_signal_live.cpp)
     ploutus_apply_common_compile_options(demo_ctp_signal_live)
     target_include_directories(demo_ctp_signal_live PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -98,7 +102,7 @@ endif()
 
 # Live XTP MD dump — requires vendor SDK (src/adapters/xtp/v1.1.12.7/lib/)
 if(TARGET xtp)
-    add_executable(demo_xtp_md_dump demo_xtp_md_dump.cpp)
+    add_executable(demo_xtp_md_dump adapters/demo_xtp_md_dump.cpp)
     ploutus_apply_common_compile_options(demo_xtp_md_dump)
     target_include_directories(demo_xtp_md_dump PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -123,7 +127,7 @@ endif()
 
 # Live REM MD dump — requires vendor SDK (src/adapters/rem/v2.0.3.51/lib/)
 if(TARGET rem)
-    add_executable(demo_rem_md_dump demo_rem_md_dump.cpp)
+    add_executable(demo_rem_md_dump adapters/demo_rem_md_dump.cpp)
     ploutus_apply_common_compile_options(demo_rem_md_dump)
     target_include_directories(demo_rem_md_dump PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -145,7 +149,7 @@ if(TARGET rem)
     endif()
     add_dependencies(cpp_demos demo_rem_md_dump)
 
-    add_executable(demo_rem_td_query demo_rem_td_query.cpp)
+    add_executable(demo_rem_td_query adapters/demo_rem_td_query.cpp)
     ploutus_apply_common_compile_options(demo_rem_td_query)
     target_include_directories(demo_rem_td_query PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -170,7 +174,7 @@ endif()
 
 # Live USTP MD dump — requires vendor SDK (src/adapters/ustp/v2.00-P01/lib/)
 if(TARGET ustp)
-    add_executable(demo_ustp_md_dump demo_ustp_md_dump.cpp)
+    add_executable(demo_ustp_md_dump adapters/demo_ustp_md_dump.cpp)
     ploutus_apply_common_compile_options(demo_ustp_md_dump)
     target_include_directories(demo_ustp_md_dump PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -195,7 +199,7 @@ endif()
 
 # Live OES MD dump — requires vendor SDK (src/adapters/oes/v0.15.5.4-20180222/lib/)
 if(TARGET oes)
-    add_executable(demo_oes_md_dump demo_oes_md_dump.cpp)
+    add_executable(demo_oes_md_dump adapters/demo_oes_md_dump.cpp)
     ploutus_apply_common_compile_options(demo_oes_md_dump)
     target_include_directories(demo_oes_md_dump PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -227,7 +231,7 @@ foreach(_l2_a IN LISTS _ploutus_l2_md_adapters)
     endif()
 endforeach()
 if(_l2_demo_libs)
-    add_executable(demo_md_l2_dump demo_md_l2_dump.cpp)
+    add_executable(demo_md_l2_dump adapters/demo_md_l2_dump.cpp)
     ploutus_apply_common_compile_options(demo_md_l2_dump)
     target_compile_definitions(demo_md_l2_dump PRIVATE ${_l2_demo_defs})
     target_include_directories(demo_md_l2_dump PRIVATE
@@ -274,7 +278,7 @@ endif()
 
 # AMQP market-data server/client — requires RabbitMQ (see demo_amqsvr.cpp / demo_amqmd.cpp)
 if(TARGET amqp_svr)
-    add_executable(demo_amqsvr demo_amqsvr.cpp)
+    add_executable(demo_amqsvr live/demo_amqsvr.cpp)
     ploutus_apply_common_compile_options(demo_amqsvr)
     target_include_directories(demo_amqsvr PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -287,7 +291,7 @@ if(TARGET amqp_svr)
     ploutus_link_boost_filesystem(demo_amqsvr PRIVATE)
     ploutus_set_cpp_demo_output(demo_amqsvr)
 
-    add_executable(demo_amqmd demo_amqmd.cpp)
+    add_executable(demo_amqmd live/demo_amqmd.cpp)
     ploutus_apply_common_compile_options(demo_amqmd)
     target_include_directories(demo_amqmd PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -304,7 +308,7 @@ endif()
 
 # CTP Md -> AMQP publisher (production amqsvr.py path; see demo_amqsvr for MdReplayer)
 if(TARGET amqp_svr AND TARGET ctp)
-    add_executable(demo_amqsvr_ctp demo_amqsvr_ctp.cpp)
+    add_executable(demo_amqsvr_ctp live/demo_amqsvr_ctp.cpp)
     ploutus_apply_common_compile_options(demo_amqsvr_ctp)
     target_include_directories(demo_amqsvr_ctp PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -332,7 +336,7 @@ endif()
 
 # ZeroMQ market-data server/client — see demo_zmqsvr.cpp / demo_zmqmd.cpp
 if(TARGET zmq_svr)
-    add_executable(demo_zmqsvr demo_zmqsvr.cpp)
+    add_executable(demo_zmqsvr live/demo_zmqsvr.cpp)
     ploutus_apply_common_compile_options(demo_zmqsvr)
     target_include_directories(demo_zmqsvr PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -345,7 +349,7 @@ if(TARGET zmq_svr)
     ploutus_link_boost_filesystem(demo_zmqsvr PRIVATE)
     ploutus_set_cpp_demo_output(demo_zmqsvr)
 
-    add_executable(demo_zmqmd demo_zmqmd.cpp)
+    add_executable(demo_zmqmd live/demo_zmqmd.cpp)
     ploutus_apply_common_compile_options(demo_zmqmd)
     target_include_directories(demo_zmqmd PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -362,7 +366,7 @@ endif()
 
 # CTP Md -> ZMQ publisher (production zmqsvr.py path; see demo_zmqsvr for MdReplayer)
 if(TARGET zmq_svr AND TARGET ctp)
-    add_executable(demo_zmqsvr_ctp demo_zmqsvr_ctp.cpp)
+    add_executable(demo_zmqsvr_ctp live/demo_zmqsvr_ctp.cpp)
     ploutus_apply_common_compile_options(demo_zmqsvr_ctp)
     target_include_directories(demo_zmqsvr_ctp PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}

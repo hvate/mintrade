@@ -6,9 +6,9 @@
  */
 #include "export.h"
 #include "ploutus/utils/data_analyzer_t.h"
-#include "ploutus/bridge/regression_v3_t.h"
-#include "ploutus/bridge/regression_fast_t.h"
-#include "ploutus/bridge/bridge_marketdata_t.h"
+#include "ploutus/backtest/bridge/regression_v3_t.h"
+#include "ploutus/backtest/bridge/regression_fast_t.h"
+#include "ploutus/backtest/bridge/bridge_marketdata_t.h"
 
 using namespace ploutus::i;
 using namespace ploutus::utils;

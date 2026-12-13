@@ -104,32 +104,32 @@
 **目标**：不连实盘也能跑通「回放 → 落盘」或「回放 → 策略骨架」。
 
 1. 读 [`src/examples/README.md`](../src/examples/README.md) 的环境变量：`PLOUTUS_HOME`、`PLOUTUS_REPLAY_DIR`、`PLOUTUS_REPLAY_FILE`、`PLOUTUS_CONFIG_DIR`；四类 conf 字段见 [CONFIG.md](CONFIG.md)。
-2. 录播数据：`replayed_futures/` 含 **`20161111.new` 等小样**（见 [CI_REPLAY.md](CI_REPLAY.md)）；缺失时用 [`generate_replay_sample.py`](../src/examples/python/generate_replay_sample.py) 生成，或设 `PLOUTUS_REPLAY_*` 指向自备 tick 文件。
+2. 录播数据：`replayed_futures/` 含 **`20161111.new` 等小样**（见 [CI_REPLAY.md](CI_REPLAY.md)）；缺失时用 [`generate_replay_sample.py`](../src/examples/python/backtest/generate_replay_sample.py) 生成，或设 `PLOUTUS_REPLAY_*` 指向自备 tick 文件。
 3. **一律用 `run-ploutus.sh` 启动**（`LD_LIBRARY_PATH` + devtoolset `libstdc++`）：
    ```bash
    cd /path/to/mintrade
-   bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+   bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
    ```
-   对应脚本：[`replay.py`](../src/examples/python/replay.py)（`MdReplayer` + `TickDumper` + `FileSysDb`）。
+   对应脚本：[`replay.py`](../src/examples/python/backtest/replay.py)（`MdReplayer` + `TickDumper` + `FileSysDb`）。
 4. **策略骨架（模拟 TD）**：
    ```bash
-   bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py
+   bash scripts/run-ploutus.sh python2 src/examples/python/live/trade_server.py
    ```
-   [`trade_server.py`](../src/examples/python/trade_server.py)：`TdRander` + `MdReplayer` + Trade Server / Signal Server + `prc.Strategy(...)`，然后 `strat.start()` + `md.run()`。示例 conf 见 [CONFIG.md](CONFIG.md)（`signals.conf`、`symbol_list.conf`、`strategy.conf`、`risk.conf`）。
-5. **稍深**：[`test_pricerx.py`](../src/examples/python/test_pricerx.py)（`PricerX` 订阅/下单）。
-6. 所有示例在 import `ploutus` 前调用 [`ploutus_env.setup()`](../src/examples/python/ploutus_env.py)。Python 侧 API 已统一 **`snake_case`**（如 [`query_contract.py`](../src/examples/python/query_contract.py) 中的 `QueryDumper` 方法），勿沿用旧 camelCase 名。
-7. **中间件（可选）**：[`amqsvr.py`](../src/examples/python/amqsvr.py) / [`amqmd.py`](../src/examples/python/amqmd.py)（CTP → RabbitMQ，见 [AMQP.md](AMQP.md)）；[`zmqsvr.py`](../src/examples/python/zmqsvr.py) / [`zmqmd.py`](../src/examples/python/zmqmd.py)（CTP → ZMQ）。需全量或 `build-minimal.sh` 构建；纯回放/回测可用 [`build-replay.sh`](../scripts/build-replay.sh) 跳过中间件。
-8. **带因子回测（可选）**：[`run_factor_replay.py`](../src/examples/python/run_factor_replay.py)（路径 A）；或 [`dump_market_update.py`](../src/examples/python/dump_market_update.py) → [`run_factor_backtest.py`](../src/examples/python/run_factor_backtest.py)（路径 B，见 [BACKTEST.md](BACKTEST.md)）。
+   [`trade_server.py`](../src/examples/python/live/trade_server.py)：`TdRander` + `MdReplayer` + Trade Server / Signal Server + `prc.Strategy(...)`，然后 `strat.start()` + `md.run()`。示例 conf 见 [CONFIG.md](CONFIG.md)（`signals.conf`、`symbol_list.conf`、`strategy.conf`、`risk.conf`）。
+5. **稍深**：[`test_pricerx.py`](../src/examples/python/backtest/test_pricerx.py)（`PricerX` 订阅/下单）。
+6. 所有示例在 import `ploutus` 前调用 [`ploutus_env.setup()`](../src/examples/python/ploutus_env.py)。Python 侧 API 已统一 **`snake_case`**（如 [`query_contract.py`](../src/examples/python/live/query_contract.py) 中的 `QueryDumper` 方法），勿沿用旧 camelCase 名。
+7. **中间件（可选）**：[`amqsvr.py`](../src/examples/python/live/amqsvr.py) / [`amqmd.py`](../src/examples/python/live/amqmd.py)（CTP → RabbitMQ，见 [AMQP.md](AMQP.md)）；[`zmqsvr.py`](../src/examples/python/live/zmqsvr.py) / [`zmqmd.py`](../src/examples/python/live/zmqmd.py)（CTP → ZMQ）。需全量或 `build-minimal.sh` 构建；纯回放/回测可用 [`build-replay.sh`](../scripts/build-replay.sh) 跳过中间件。
+8. **带因子回测（可选）**：[`run_factor_replay.py`](../src/examples/python/backtest/run_factor_replay.py)（路径 A）；或 [`dump_market_update.py`](../src/examples/python/backtest/dump_market_update.py) → [`run_factor_backtest.py`](../src/examples/python/backtest/run_factor_backtest.py)（路径 B，见 [BACKTEST.md](BACKTEST.md)）。
 9. **Signal Server 专项（可选，由浅入深）** — 与 Phase 2 §4 呼应，见 [signal/README.md](../src/core/signal/README.md) §16；算法细节见 [algorithm/README.md](../src/core/signal/algorithm/README.md)：
 
    | 步骤 | 命令 | 说明 |
    |------|------|------|
    | 1 | `list_signals_conf.py` 或 `./build/ploutus/demo_list_signals_conf` | 校验 `signals.conf` / `symbol_list.conf`，不启动 Signal Server |
-   | 2 | `bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py` | 若无 `rb20161111.new`，生成 rb1705 小样 tick |
+   | 2 | `bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py` | 若无 `rb20161111.new`，生成 rb1705 小样 tick |
    | 3 | `./build/ploutus/demo_signal_single_factor` | C++：单因子远程 `SUB_SIG`，最小 stdout |
    | 4 | `./build/ploutus/demo_signal_factor_print` | C++：独立 Signal Server，远程 `SUB_SIG`，stdout 打印 `PUB_SIG` |
    | 5 | `./build/ploutus/demo_signal_local_sub` | C++：本地 `SUB_SIG` + pinger 空脉冲 |
-   | 6 | `bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py` | Python：tick → `mkt.Ss` → `SignalDumper` → `*.market_update` |
+   | 6 | `bash scripts/run-ploutus.sh python2 src/examples/python/backtest/dump_market_update.py` | Python：tick → `mkt.Ss` → `SignalDumper` → `*.market_update` |
    | 7 | `print_market_update_factors.py` 或 `./build/ploutus/demo_print_market_update_factors` | 只读查看录播文件中的因子字段 |
 
    完整 Trade Server + Strategy 链路见步骤 8 路径 A/B；C++ demo 索引见 [examples/cpp/README.md](../src/examples/cpp/README.md)。
@@ -162,7 +162,7 @@
    strat.start()
    md.run()
    ```
-   四参顺序为 **策略名、交易日、Trade Server、Signal Server**；C++ 实现主体在 `pricer/strategy/regression_t.cpp`（与 `bridge/regression_t` 是不同命名空间，见 Phase 5）。
+   四参顺序为 **策略名、交易日、Trade Server、Signal Server**；C++ 实现主体在 `pricer/strategy/regression_t.cpp`（与 `backtest/bridge/regression_t` 是不同命名空间，见 Phase 5）。
 
 6. **C++ Strategy 专项 demo**（由浅入深，见 [pricer/strategy/README.md](../src/core/pricer/strategy/README.md) §10）：
 
@@ -194,13 +194,13 @@
 
 #### 推荐阅读顺序（C++ → Python）
 
-1. **[`bridge_t.h` / `bridge_t.cpp`](../src/core/bridge/bridge_t.h)** — 抽象：`add_strategy()`、`run()`、`get_total_pnl()` 等；持有 `td_sim_i` 与策略列表。
-2. **[`bridge_marketdata_t`](../src/core/bridge/bridge_marketdata_t.h)** — 从录播文件向 bridge 注入行情；构造需 `inputfile`、`tradingday`、`td_sim`。
-3. **[`bridge/regression_t`](../src/core/bridge/regression_t.h)** — 回测用 **薄包装**（内置 fake td/ss，`feed`/`get_pnl`）；与下面 pricer 层同名类不同 namespace。
-4. **[`regression_fast_t`](../src/core/bridge/regression_fast_t.h) / [`regressionv3_t`](../src/core/bridge/regression_v3_t.h)** — 更快或 v3 变体（源文件名为 `regression_v3_t.*`）；Python 对应 `backtest.RegressionFast` 等。
+1. **[`bridge_t.h` / `bridge_t.cpp`](../src/core/backtest/bridge/bridge_t.h)** — 抽象：`add_strategy()`、`run()`、`get_total_pnl()` 等；持有 `td_sim_i` 与策略列表。
+2. **[`bridge_marketdata_t`](../src/core/backtest/bridge/bridge_marketdata_t.h)** — 从录播文件向 bridge 注入行情；构造需 `inputfile`、`tradingday`、`td_sim`。
+3. **[`backtest/bridge/regression_t`](../src/core/backtest/bridge/regression_t.h)** — 回测用 **薄包装**（内置 fake td/ss，`feed`/`get_pnl`）；与下面 pricer 层同名类不同 namespace。
+4. **[`regression_fast_t`](../src/core/backtest/bridge/regression_fast_t.h) / [`regressionv3_t`](../src/core/backtest/bridge/regression_v3_t.h)** — 更快或 v3 变体（源文件名为 `regression_v3_t.*`）；Python 对应 `backtest.RegressionFast` 等。
 5. **[`pricer/strategy/regression_t`](../src/core/pricer/strategy/regression_t.h)** — **策略核心**（订单、持仓、信号订阅）；bridge 与实盘 Trade Server / Signal Server 最终都驱动这一层。
 6. **[`backtest.py`](../src/python/scripts/backtest.py)** — `DataAnalyzer`（滑点/统计）、`Bridge` / `BridgeMarketdata`、`RegressionFast`、`Regression` 的 ctypes 封装；`from ploutus import backtest`。
-7. **[`exchange/td_sim_i.h`](../src/core/exchange/td_sim_i.h)** — 仿真成交接口；bridge 依赖它而非真实柜台 `Td`。
+7. **[`backtest/exchange/td_sim_i.h`](../src/core/backtest/exchange/td_sim_i.h)** — 仿真成交接口；bridge 依赖它而非真实柜台 `Td`。
 
 模块总览与类型表见 **[`src/core/README.md` — `bridge/` 节](../src/core/README.md#bridge)**。
 
@@ -208,11 +208,11 @@
 
 | 步骤 | 命令 / 文件 | 说明 |
 |------|-------------|------|
-| 1 | `bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py` | 生成/刷新 `replayed_futures/20161111.new` |
-| 2 | `bash scripts/run-ploutus.sh python2 src/examples/python/replay.py` | 确认录播可读（Phase 3 复习） |
-| 3 | `bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py` | 回放 + `Strategy`（`start` + `md.run`）+ 示例 conf |
+| 1 | `bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py` | 生成/刷新 `replayed_futures/20161111.new` |
+| 2 | `bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py` | 确认录播可读（Phase 3 复习） |
+| 3 | `bash scripts/run-ploutus.sh python2 src/examples/python/live/trade_server.py` | 回放 + `Strategy`（`start` + `md.run`）+ 示例 conf |
 | 4 | Python REPL：`from ploutus import backtest, mkt` | 确认 `backtest` 子模块可 import（需已构建 `libc_mod.so`） |
-| 5 | `cd build-ut/ploutus && ./ut "[bridge]"` 或 `ctest … -R ploutus_ut` | C++：[`tests/bridge/`](../tests/bridge/)（**14** 例：smoke/feed/v3/aggregate）；全量用例清单见 [tests/README.md](../tests/README.md) |
+| 5 | `cd build-ut/ploutus && ./ut "[bridge]"` 或 `ctest … -R ploutus_ut` | C++：[`tests/backtest/`](../tests/backtest/)（**14** 例：smoke/feed/v3/aggregate）；全量用例清单见 [tests/README.md](../tests/README.md) |
 
 `trade_server.py` 走 **Trade Server + Signal Server + Strategy** 实盘/仿真服务链；bridge 走 **录播文件 + td_sim** 统计链，二者不要混为同一 API。
 
@@ -231,7 +231,7 @@
 
 - [ ] 能口述 replay 落盘 vs bridge 回测的数据流差异
 - [ ] 能指出 `bridge_t`、`bridge_marketdata_t`、`td_sim_i` 各负责什么
-- [ ] 区分 `bridge/regression_t` 与 `pricer/strategy/regression_t`
+- [ ] 区分 `backtest/bridge/regression_t` 与 `pricer/strategy/regression_t`
 - [ ] 本地跑通 `generate_replay_sample`（或已有 `20161111.new`）+ `replay.py`
 - [ ] `from ploutus import backtest` 无 ImportError
 - [ ] （可选）`ploutus_ut` 中 bridge smoke 通过
@@ -277,7 +277,7 @@
 4. 共享 fixture：`config_fake.h`（`init_conf()` / **`init_conf_zero_risk()`**）、[`strategy/regression_fixture.h`](../tests/strategy/regression_fixture.h)（假 Signal Server、录播 tick 填充）；行为对照 [TRADE_SERVER.md](TRADE_SERVER.md)、[BACKTEST.md](BACKTEST.md) §13。
 5. 现有测试样例（按子目录，勿在 `tests/` 根目录找 `*_test.cpp`）：
    - `tests/time/`、`core/`、`trade/`（含 **`trade_server_test.cpp`**）、`md/`、`signal/`
-   - `tests/strategy/`（**`regression_smoke_test.cpp`** + `order_handler` 等）、`tests/bridge/`（smoke/feed/v3/aggregate 共 **14** 例）
+   - `tests/strategy/`（**`regression_smoke_test.cpp`** + `order_handler` 等）、`tests/backtest/`（smoke/feed/v3/aggregate 共 **14** 例）
    - `tests/utils/*_parser_test.cpp`、`middleware/amqp/*`、`middleware/zmq/*`（中间件目标启用时）
 6. **新增适配器**：[ADAPTERS.md](ADAPTERS.md) + `src/adapters/<vendor>/` + `cmake/PloutusAdapter.cmake` + `PLOUTUS_BUILD_*`；SDK 放置 [VENDOR_SDK.md](VENDOR_SDK.md)，升级 [ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md)。
 7. **录播 CI 冒烟**（非 ut）：[CI_REPLAY.md](CI_REPLAY.md)（`generate_replay_sample` → `MdReplayer`）。
@@ -305,8 +305,8 @@
 | `src/python/scripts/mkt.py` | Python：`Md`/`Td`/`Ss`/`Ts` 工厂 |
 | `src/python/scripts/prc.py` | Python：`Strategy` / `PricerX` |
 | `src/examples/python/ploutus_env.py` | 示例统一环境：`PLOUTUS_HOME`、回放路径 |
-| `src/examples/python/replay.py` | 最小可跑示例：回放 + tick dump |
-| `src/examples/python/trade_server.py` | Ts + Ss + Strategy：`start()` + 回放 |
+| `src/examples/python/backtest/replay.py` | 最小可跑示例：回放 + tick dump |
+| `src/examples/python/live/trade_server.py` | Ts + Ss + Strategy：`start()` + 回放 |
 | `cmake/PloutusAdapter.cmake` | 适配器 SDK 检测、跳过、拷贝到运行时目录 |
 
 ---

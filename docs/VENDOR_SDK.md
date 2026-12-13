@@ -194,9 +194,9 @@ SDK 缺失时 CMake **跳过整适配器**，对应 `type` 在 `switch` 中走 `
 
 | 脚本 | 作用 |
 |------|------|
-| [`query_contract.py`](../src/examples/python/query_contract.py) | 按 `instrs.txt` 批量查 **COMMISS**，落盘 `output_contract` |
-| [`query_position_real.py`](../src/examples/python/query_position_real.py) | 查 **POSITION**（`QueryDumper.query_position()`） |
-| [`get_position_config.py`](../src/examples/python/get_position_config.py) | 单合约 COMMISS + 全量 POSITION |
+| [`query_contract.py`](../src/examples/python/live/query_contract.py) | 按 `instrs.txt` 批量查 **COMMISS**，落盘 `output_contract` |
+| [`query_position_real.py`](../src/examples/python/live/query_position_real.py) | 查 **POSITION**（`QueryDumper.query_position()`） |
+| [`get_position_config.py`](../src/examples/python/live/get_position_config.py) | 单合约 COMMISS + 全量 POSITION |
 
 最小用法（**CTP 已构建且 SDK 在树内**）：
 
@@ -215,7 +215,7 @@ qd.query_comission("rb1705")   # kind=COMMISS，需 CTP/REM
 # qd.query_position()          # kind=POSITION
 ```
 
-运行：`bash scripts/run-ploutus.sh python2 src/examples/python/query_contract.py`（账号 `td_ctp`，见 [CONFIG.md § ctp_config.json](CONFIG.md#ctp_configjson)）。
+运行：`bash scripts/run-ploutus.sh python2 src/examples/python/live/query_contract.py`（账号 `td_ctp`，见 [CONFIG.md § ctp_config.json](CONFIG.md#ctp_configjson)）。
 
 ### 常见问题
 
@@ -252,4 +252,4 @@ qd.query_comission("rb1705")   # kind=COMMISS，需 CTP/REM
 | **排错（skip / nullptr）** | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 | **文档总索引** | [docs/README.md](README.md) |
 
-CMake 权威：`cmake/PloutusAdapter.cmake`、`src/adapters/*/CMakeLists.txt`（`*VER`、`VENDOR_LIBS`）。QUERY 示例：[query_contract.py](../src/examples/python/query_contract.py)、[query_position_real.py](../src/examples/python/query_position_real.py)。
+CMake 权威：`cmake/PloutusAdapter.cmake`、`src/adapters/*/CMakeLists.txt`（`*VER`、`VENDOR_LIBS`）。QUERY 示例：[query_contract.py](../src/examples/python/live/query_contract.py)、[query_position_real.py](../src/examples/python/live/query_position_real.py)。

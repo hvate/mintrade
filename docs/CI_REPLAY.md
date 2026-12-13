@@ -11,9 +11,9 @@
 | 项 | 说明 |
 |----|------|
 | 文件布局 | **4 字节小端长度 + `market_data_t` protobuf** |
-| 生成 | [`generate_replay_sample.py`](../src/examples/python/generate_replay_sample.py) |
-| 校验 | [`verify_replay_sample.py`](../src/examples/python/verify_replay_sample.py) |
-| 消费 | [`replay.py`](../src/examples/python/replay.py)（`MdReplayer` + `TickDumper`）、因子回测见 [BACKTEST.md](BACKTEST.md) |
+| 生成 | [`generate_replay_sample.py`](../src/examples/python/backtest/generate_replay_sample.py) |
+| 校验 | [`verify_replay_sample.py`](../src/examples/python/backtest/verify_replay_sample.py) |
+| 消费 | [`replay.py`](../src/examples/python/backtest/replay.py)（`MdReplayer` + `TickDumper`）、因子回测见 [BACKTEST.md](BACKTEST.md) |
 
 默认路径：`src/examples/python/replayed_futures/20161111.new`（`ploutus_env.replay_file()`）。
 
@@ -45,13 +45,13 @@ print('wrote', ploutus_env.replay_file())
 或短命令（默认脚本内 `CONTRACT=rb1701`，**因子路径请先改 contract**）：
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 ```
 
 ### 2. 校验文件
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/verify_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/verify_replay_sample.py
 ```
 
 应打印 `tick_count` > 0 及首尾 tick 字段。
@@ -76,7 +76,7 @@ print('OK: MdReplayer finished')
 **完整**（与入门示例一致，写 journal）：
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
 ```
 
 C++ 等价：`bash scripts/run-cpp-demos.sh`（内部会生成 `rb20161111.new` 并跑 `demo_*`）。

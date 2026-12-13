@@ -175,7 +175,7 @@ ensure_market_update() {
         if [[ -x "${DEMO_DIR}/demo_dump_market_update" ]]; then
             (cd "${ROOT}" && "${DEMO_DIR}/demo_dump_market_update")
         else
-            bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py
+            bash scripts/run-ploutus.sh python2 src/examples/python/backtest/dump_market_update.py
         fi
     fi
 }

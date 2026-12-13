@@ -630,7 +630,7 @@ sample = field(md) − VWAP
 | `beta` | `rel` | 对冲系数 |
 | `std` | `vi` | 波动估计子窗口（秒） |
 
-信号名惯例：`{port}_{var}_..._{len}s`，**仅便于阅读**；改 JSON 才生效。完整校验见 [`list_signals_conf.py`](../../../examples/python/list_signals_conf.py)。
+信号名惯例：`{port}_{var}_..._{len}s`，**仅便于阅读**；改 JSON 才生效。完整校验见 [`list_signals_conf.py`](../../../examples/python/tools/list_signals_conf.py)。
 
 示例 conf：
 

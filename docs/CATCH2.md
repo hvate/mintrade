@@ -262,7 +262,7 @@ cd build-ut/ploutus && ./ut "[my_module]"
 | 2 | [`tests/utils/symbol_parser_test.cpp`](../tests/utils/symbol_parser_test.cpp) | 解析器、多 `SECTION`、配置字符串 |
 | 3 | [`tests/trade/trade_server_test.cpp`](../tests/trade/trade_server_test.cpp) | `config_fake` + 内联 `recording_td_t` + 标签 `[trade_server]` |
 | 4 | [`tests/strategy/regression_smoke_test.cpp`](../tests/strategy/regression_smoke_test.cpp) | `regression_fixture`、驱动 tick、`fake_td_t::dequeue` |
-| 5 | [`tests/bridge/`](../tests/bridge/) | bridge 与 strategy 两套 `regression_t` 的区别（**14** 例） |
+| 5 | [`tests/backtest/`](../tests/backtest/) | bridge 与 strategy 两套 `regression_t` 的区别（**14** 例） |
 
 **两套 regression 勿混淆**：
 

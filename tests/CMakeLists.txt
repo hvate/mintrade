@@ -14,7 +14,6 @@ set(_ut_srcs
     md/md_fake.cpp
     trade/td_test.cpp
     md/md_test.cpp
-    md/md_replayer_test.cpp
     md/md_merger_test.cpp
     trade/self_trader_test.cpp
     trade/trade_server_test.cpp
@@ -27,8 +26,6 @@ set(_ut_srcs
     trade/account_guard_test.cpp
     trade/td_session_test.cpp
     trade/td_console_test.cpp
-    trade/td_pats_test.cpp
-    trade/td_rander_test.cpp
     signal/ss_test.cpp
     signal/md_cacher_test.cpp
     utils/strategy_parser_test.cpp
@@ -48,10 +45,13 @@ set(_ut_srcs
     adapters/td_query_mapping_test.cpp
     adapters/ftdc_md_template_test.cpp
     adapters/ftdc_td_template_test.cpp
-    bridge/bridge_regression_smoke_test.cpp
-    bridge/bridge_regression_feed_test.cpp
-    bridge/bridge_regressionv3_smoke_test.cpp
-    bridge/bridge_t_aggregate_test.cpp
+    backtest/md_replayer_test.cpp
+    backtest/td_pats_test.cpp
+    backtest/td_rander_test.cpp
+    backtest/bridge_regression_smoke_test.cpp
+    backtest/bridge_regression_feed_test.cpp
+    backtest/bridge_regressionv3_smoke_test.cpp
+    backtest/bridge_t_aggregate_test.cpp
     fix/market_data_request_test.cpp
 )
 

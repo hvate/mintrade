@@ -6,10 +6,10 @@
 
 | 目录 | 内容 |
 |------|------|
-| [`python/`](python/) | **Python 2.7 + ploutus** 联调示例：柜台连接、回放、Ts/Ss/prc、ZMQ/AMQP、conf 与录播工具 |
+| [`python/`](python/) | **Python 2.7 + ploutus** 联调示例：柜台连接、回放、Ts/Ss/prc、ZMQ/AMQP、conf 与录播工具（按用途分 `live/`、`backtest/`、`adapters/`、`tools/`） |
 | [`cpp/`](cpp/) | **C++** 回测 demo（共 **38** 个 `demo_*` 源文件，产出 `build/bin/demo_*`；见 [cpp/README.md](cpp/README.md)） |
 
-Python 脚本与默认录播目录（`replayed_futures/`）在 **`src/examples/python/`**，示例 conf 在仓库根 **`config/`**，脚本和 C++ demo 默认就读这里；换一套 conf 时设 `PLOUTUS_CONFIG_DIR`。
+Python 脚本在 **`src/examples/python/`** 下按用途分子目录：`live/`（CTP 实盘、AMQP / ZMQ、CTP 查询、Ts 骨架）、`backtest/`（录播回放、因子回测、录播工具）、`adapters/`（CTP 以外的柜台）、`tools/`（conf 工具、控制台、TCP 转发）；`ploutus_env.py` 和默认录播目录 `replayed_futures/` 留在 `python/` 根下，各脚本把上一级目录加进 `sys.path` 后 `import ploutus_env`。示例 conf 在仓库根 **`config/`**，脚本和 C++ demo 默认就读这里；换一套 conf 时设 `PLOUTUS_CONFIG_DIR`。
 
 上述示例**不是**完整自动化测试（C++ 单测在 [`tests/`](../../tests/)，见 [tests/README.md](../../tests/README.md)），也**不能**替代 [LEARNING.md](../../docs/LEARNING.md)、[MODULES.md](../../docs/MODULES.md) 与根目录 README。
 
@@ -29,7 +29,7 @@ Python 脚本与默认录播目录（`replayed_futures/`）在 **`src/examples/p
 
 ```bash
 cd /path/to/mintrade
-bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
 ```
 
 ### `ploutus_env.py`
@@ -50,7 +50,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
 
 ```bash
 export LD_LIBRARY_PATH="$(pwd)/build/ploutus:${LD_LIBRARY_PATH}"
-python2 src/examples/python/replay.py
+python2 src/examples/python/backtest/replay.py
 ```
 
 也可：`cd build && python2 setup.py install --force`（见根目录 README）。
@@ -65,7 +65,7 @@ python2 src/examples/python/replay.py
 
 | 类型 | 路径 |
 |------|------|
-| Python 脚本 | `*.py`（见下表） |
+| Python 脚本 | `live/`、`backtest/`、`adapters/`、`tools/` 下的 `*.py`（见下表）；根下只有 `ploutus_env.py` |
 | 配置 / 模板 | 仓库根 `config/`：`all_vars_list.conf`、`*.example.*`；账号文件 `ctp_config.json` 只在本地 |
 | 合约列表 | `instrs.txt` |
 | ZMQ 地址 | `zmqaddr.py` |
@@ -101,36 +101,36 @@ python2 src/examples/python/replay.py
 | 脚本 | 用途 |
 |------|------|
 | `ploutus_env.py` | 解析 `PLOUTUS_HOME`、录播路径、`LD_LIBRARY_PATH`，`setup()` 供其他示例 import 前调用 |
-| `replay.py` | **入门推荐**：`MdReplayer` + `TickDumper` + `FileSysDb`，回放默认 `20161111.new` |
-| `generate_replay_sample.py` | 生成符合 `MdReplayer` 的长度前缀 protobuf 小样（`20161111.new`） |
-| `run_factor_replay.py` | **路径 A 因子回测**：`MdReplayer` → `Ss` → `Ts` → `Strategy`；实时算因子 + PnL（见 [BACKTEST.md](../../docs/BACKTEST.md)） |
-| `dump_market_update.py` | **路径 B 阶段 1**：tick → `Ss` → `SignalDumper` → `*.market_update` |
-| `run_factor_backtest.py` | **路径 B 阶段 2**：`backtest.RegressionFast` 读 `*.market_update` + tick 定价；PnL/成交统计 |
-| `list_signals_conf.py` | 列出 `signals.conf` 条目并校验 `port`/`dep` 与 `symbol_list.conf`（不启动 Ss） |
-| `print_market_update_factors.py` | 只读打印 `*.market_update` 中每条记录的因子名与数值 |
-| `verify_replay_sample.py` | 校验录播文件记录格式与字段 |
-| `mddata.py` | 只读打印录播 tick 的合约、价、时间戳；`--full` 打印完整 `market_data_t` |
-| `legacy2mddata.py` | 将旧版 `legacy_market_data_t` 录播转换为现行 `market_data_t` 格式 |
-| `test_ctp.py` | CTP `Md`+`Td` + 自定义 `PricerX` 报单/回报（账号 `md_ctp` / `td_ctp`） |
-| `xtp.py` | XTP 行情 + `TickDumper`，合约来自 `instrs.txt` |
-| `rem.py` | REM 期货 L5 五档（`mkt.Md.REM`；勿对 Td 发 `query_depth`） |
-| `ustp.py` | USTP 行情 + `TickDumper` |
-| `oes.py` | OES L2 行情 + `TickDumper`（`PLOUTUS_OES_MD_*` 环境变量） |
-| `sipui.py` | SIPUI L2 行情 + `TickDumper` |
-| `remd.py` | REMD 证券深度 + `TickDumper` |
-| `gxmd.py` / `gxl2p.py` / `dcel2.py` / `oescap.py` / `ustpl2.py` | 各 L2 柜台最小落盘（`adapter_md_dump.py`） |
-| `adapter_md_dump.py` | 各柜台 Md dump 共享 helper（非直接运行） |
-| `amqsvr.py` | `AmqSvr`：上游 CTP `Md` → RabbitMQ（见 [AMQP.md](../../docs/AMQP.md)） |
-| `amqmd.py` | `AmqMd` 订阅 + `TickDumper` 写入 `amq_futures/` |
-| `zmqsvr.py` | CTP `Md` → `ZmqSvr`（地址见 `zmqaddr.py`） |
-| `zmqmd.py` | `ZmqMd` 客户端 + `TickDumper` |
-| `zmqaddr.py` | ZMQ `PUB_ADDR` / `SVR_ADDR` 常量（默认 `ipc://zmq_pub`、`ipc://zmq_svr`） |
-| `cancel_order.py` | USTP `Tcon` 下单并提示撤单用法 |
-| `rem_trade.py` | REM `Md`+`Td` + `Tcon` 报单 |
-| `xtp_trade.py` | XTP `Md`+`Td` + `CondTrader` 条件单 |
-| `ustp_trade.py` | USTP `CondTrader` |
-| `td_rand.py` | `TdRander` 随机成交率模拟 + `Tcon` 多笔 IOC |
-| `test_pricerx.py` | `PricerX`：回放订阅 + `place_order` |
+| `backtest/replay.py` | **入门推荐**：`MdReplayer` + `TickDumper` + `FileSysDb`，回放默认 `20161111.new` |
+| `backtest/generate_replay_sample.py` | 生成符合 `MdReplayer` 的长度前缀 protobuf 小样（`20161111.new`） |
+| `backtest/run_factor_replay.py` | **路径 A 因子回测**：`MdReplayer` → `Ss` → `Ts` → `Strategy`；实时算因子 + PnL（见 [BACKTEST.md](../../docs/BACKTEST.md)） |
+| `backtest/dump_market_update.py` | **路径 B 阶段 1**：tick → `Ss` → `SignalDumper` → `*.market_update` |
+| `backtest/run_factor_backtest.py` | **路径 B 阶段 2**：`backtest.RegressionFast` 读 `*.market_update` + tick 定价；PnL/成交统计 |
+| `tools/list_signals_conf.py` | 列出 `signals.conf` 条目并校验 `port`/`dep` 与 `symbol_list.conf`（不启动 Ss） |
+| `backtest/print_market_update_factors.py` | 只读打印 `*.market_update` 中每条记录的因子名与数值 |
+| `backtest/verify_replay_sample.py` | 校验录播文件记录格式与字段 |
+| `backtest/mddata.py` | 只读打印录播 tick 的合约、价、时间戳；`--full` 打印完整 `market_data_t` |
+| `backtest/legacy2mddata.py` | 将旧版 `legacy_market_data_t` 录播转换为现行 `market_data_t` 格式 |
+| `live/test_ctp.py` | CTP `Md`+`Td` + 自定义 `PricerX` 报单/回报（账号 `md_ctp` / `td_ctp`） |
+| `adapters/xtp.py` | XTP 行情 + `TickDumper`，合约来自 `instrs.txt` |
+| `adapters/rem.py` | REM 期货 L5 五档（`mkt.Md.REM`；勿对 Td 发 `query_depth`） |
+| `adapters/ustp.py` | USTP 行情 + `TickDumper` |
+| `adapters/oes.py` | OES L2 行情 + `TickDumper`（`PLOUTUS_OES_MD_*` 环境变量） |
+| `adapters/sipui.py` | SIPUI L2 行情 + `TickDumper` |
+| `adapters/remd.py` | REMD 证券深度 + `TickDumper` |
+| `adapters/gxmd.py` / `adapters/gxl2p.py` / `adapters/dcel2.py` / `adapters/oescap.py` / `adapters/ustpl2.py` | 各 L2 柜台最小落盘（`adapter_md_dump.py`） |
+| `adapters/adapter_md_dump.py` | 各柜台 Md dump 共享 helper（非直接运行） |
+| `live/amqsvr.py` | `AmqSvr`：上游 CTP `Md` → RabbitMQ（见 [AMQP.md](../../docs/AMQP.md)） |
+| `live/amqmd.py` | `AmqMd` 订阅 + `TickDumper` 写入 `amq_futures/` |
+| `live/zmqsvr.py` | CTP `Md` → `ZmqSvr`（地址见 `zmqaddr.py`） |
+| `live/zmqmd.py` | `ZmqMd` 客户端 + `TickDumper` |
+| `live/zmqaddr.py` | ZMQ `PUB_ADDR` / `SVR_ADDR` 常量（默认 `ipc://zmq_pub`、`ipc://zmq_svr`） |
+| `adapters/cancel_order.py` | USTP `Tcon` 下单并提示撤单用法 |
+| `adapters/rem_trade.py` | REM `Md`+`Td` + `Tcon` 报单 |
+| `adapters/xtp_trade.py` | XTP `Md`+`Td` + `CondTrader` 条件单 |
+| `adapters/ustp_trade.py` | USTP `CondTrader` |
+| `tools/td_rand.py` | `TdRander` 随机成交率模拟 + `Tcon` 多笔 IOC |
+| `backtest/test_pricerx.py` | `PricerX`：回放订阅 + `place_order` |
 | `cpp/demo_historical_tick_replay` | **C++** 历史 tick 回放：`MdReplayer` → `Ss` → `Ts` → `regression`（同 `run_factor_replay.py`） |
 | `cpp/demo_regression_construct` | **C++** 仅构造 `regression_t`（smoke，不 replay） |
 | `cpp/demo_pricer_order_handler` | **C++** `order_handler_t` 本地订阅 + 短回放 + 报单 |
@@ -149,12 +149,12 @@ python2 src/examples/python/replay.py
 | `cpp/demo_rem_td_query` | **C++** REM `Td` Pos·Instr·Comm 查询（同 `query_*.py` + `mkt.Td.REM`；`PLOUTUS_BUILD_REM=ON`） |
 | `cpp/demo_oes_md_dump` | **C++** OES L2 → `TickDumper`（同 `oes.py`；`PLOUTUS_BUILD_OES=ON`） |
 | `cpp/demo_md_l2_dump` | **C++** 统一 L2/深度落盘（同 `md_l2_template.py` / `sipui.py` 等） |
-| `trade_server.py` | `TdRander` + `MdReplayer` + `Ts`/`Ss` + `Strategy`：`start()` 后回放默认 `20161111.new` |
-| `query_contract.py` | CTP `QueryDumper` 按 `instrs.txt` 批量 `query_commission` dump |
-| `query_position_real.py` | CTP 持仓查询 dump（`QueryDumper.query_position()`） |
-| `get_position_config.py` | 合约+持仓查询并生成「昨仓」配置 JSON |
-| `test_conf.py` | `conf.add` / `conf.dump` 演示（`all_vars_list.conf` → `new.conf`） |
-| `python_server.py` | TCP 端口转发子进程 stdin/stdout（远程 REPL 用） |
+| `live/trade_server.py` | `TdRander` + `MdReplayer` + `Ts`/`Ss` + `Strategy`：`start()` 后回放默认 `20161111.new` |
+| `live/query_contract.py` | CTP `QueryDumper` 按 `instrs.txt` 批量 `query_commission` dump |
+| `live/query_position_real.py` | CTP 持仓查询 dump（`QueryDumper.query_position()`） |
+| `live/get_position_config.py` | 合约+持仓查询并生成「昨仓」配置 JSON |
+| `tools/test_conf.py` | `conf.add` / `conf.dump` 演示（`all_vars_list.conf` → `new.conf`） |
+| `tools/python_server.py` | TCP 端口转发子进程 stdin/stdout（远程 REPL 用） |
 | `instrs.txt` | `TickDumper` / AMQP-ZMQ 客户端用的合约列表 |
 | `all_vars_list.conf` | `test_conf.py` 使用的变量列表示例 |
 
@@ -165,9 +165,9 @@ python2 src/examples/python/replay.py
 ### 回放 + 落盘（无需实盘）
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py   # 可选：重新生成小样
-bash scripts/run-ploutus.sh python2 src/examples/python/verify_replay_sample.py
-bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py   # 可选：重新生成小样
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/verify_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
 ```
 
 录播目录：`replayed_futures/`（或 `PLOUTUS_REPLAY_DIR`）。仓库可含 `20161111.new`；完整日文件需自行准备。
@@ -177,20 +177,20 @@ bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
 由浅入深，与 [signal/README.md](../core/signal/README.md) §16、[algorithm/README.md](../core/signal/algorithm/README.md)、[LEARNING.md](../../docs/LEARNING.md) Phase 3 §9 一致：
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/list_signals_conf.py
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py   # rb20161111.new
+bash scripts/run-ploutus.sh python2 src/examples/python/tools/list_signals_conf.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py   # rb20161111.new
 cmake --build build --target demo_signal_single_factor demo_signal_factor_print demo_signal_local_sub -j
 ./build/bin/demo_signal_single_factor
 ./build/bin/demo_signal_factor_print
 ./build/bin/demo_signal_local_sub
-bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py
-bash scripts/run-ploutus.sh python2 src/examples/python/print_market_update_factors.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/dump_market_update.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/print_market_update_factors.py
 ```
 
 ### Trade Server 骨架
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/trade_server.py
 ```
 
 `TdRander` → `mkt.Ts` / `mkt.Ss` → `prc.Strategy(name, tradingday, ts, ss)` → `strat.start()` → `md.run()`。四类 conf 见 [CONFIG.md](../../docs/CONFIG.md)；完整因子回测见 [BACKTEST.md](../../docs/BACKTEST.md) 路径 A（`run_factor_replay.py`）。
@@ -201,10 +201,10 @@ bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py
 
 ```bash
 # 终端 1：CTP → AMQP
-bash scripts/run-ploutus.sh python2 src/examples/python/amqsvr.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/amqsvr.py
 
 # 终端 2：AMQP → 本地 FileSysDb
-bash scripts/run-ploutus.sh python2 src/examples/python/amqmd.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/amqmd.py
 ```
 
 `amqsvr.py` 若 segfault：用 `run-ploutus.sh`、避免系统旧版 `site-packages/ploutus`、确认 CTP 已编入 `libc_mod`。
@@ -216,8 +216,8 @@ bash scripts/run-ploutus.sh python2 src/examples/python/amqmd.py
 **Python**（CTP 上游；终端 1 须先启动）：
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/zmqsvr.py   # 终端 1
-bash scripts/run-ploutus.sh python2 src/examples/python/zmqmd.py    # 终端 2 → zmq_futures/<day>/
+bash scripts/run-ploutus.sh python2 src/examples/python/live/zmqsvr.py   # 终端 1
+bash scripts/run-ploutus.sh python2 src/examples/python/live/zmqmd.py    # 终端 2 → zmq_futures/<day>/
 ```
 
 **C++ 录播 / CTP 联调**（无需 CTP 时用 `demo_zmqsvr` + `demo_zmqmd`；CTP 上游用 `demo_zmqsvr_ctp`）：构建、环境变量与 `build/bin/` 运行方式见 [cpp/README.md](cpp/README.md) § ZeroMQ。
@@ -228,14 +228,14 @@ bash scripts/run-ploutus.sh python2 src/examples/python/zmqmd.py    # 终端 2 �
 
 ```bash
 # CTP 下单/回报
-bash scripts/run-ploutus.sh python2 src/examples/python/test_ctp.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/test_ctp.py
 
 # 仅行情落盘
-bash scripts/run-ploutus.sh python2 src/examples/python/xtp.py    # 账号 md_xtp
-bash scripts/run-ploutus.sh python2 src/examples/python/rem.py    # REM L5 深度（Md 订阅）
-bash scripts/run-ploutus.sh python2 src/examples/python/ustp.py
+bash scripts/run-ploutus.sh python2 src/examples/python/adapters/xtp.py    # 账号 md_xtp
+bash scripts/run-ploutus.sh python2 src/examples/python/adapters/rem.py    # REM L5 深度（Md 订阅）
+bash scripts/run-ploutus.sh python2 src/examples/python/adapters/ustp.py
 export PLOUTUS_OES_MD_IP=tcp://host:port PLOUTUS_OES_MD_USER=... PLOUTUS_OES_MD_PASSWORD=...
-bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
+bash scripts/run-ploutus.sh python2 src/examples/python/adapters/oes.py
 ```
 
 ---
@@ -259,7 +259,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 | `src/core/fix` | FIX 消息类型（WIP） | **未覆盖**（`broker_t` 未编入默认构建） |
 | `src/core/trade` | 交易服务 (Ts) | **部分**（`trade_server.py` + `prc.Strategy`） |
 | `src/core/signal` | 信号服务 (Ss) | **已覆盖**（`list_signals_conf.py`、`dump_market_update.py`、`print_market_update_factors.py`；C++ `demo_signal_*`、`demo_bar_factor`、`demo_list_signals_conf`；架构见 [signal/README.md](../core/signal/README.md)） |
-| `src/core/bridge` | 回测桥接层 | **部分**（`run_factor_backtest.py` + `backtest.RegressionFast`；C++ 见 `demo_*` 与 [BACKTEST.md](../../docs/BACKTEST.md)） |
+| `src/core/backtest/bridge` | 回测桥接层 | **部分**（`run_factor_backtest.py` + `backtest.RegressionFast`；C++ 见 `demo_*` 与 [BACKTEST.md](../../docs/BACKTEST.md)） |
 | `src/python/scripts/strategy/` | 纯 Python 策略子包 | **无** |
 | `src/python/scripts/symbol_info_process.py` | 合约信息运维 | **无** |
 | `src/python/scripts/simulator.py` | 仿真 Md/Td | **无** |
@@ -275,7 +275,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 |---------------------------|------|----------------|
 | CTP 行情 Md / 交易 Td | 已覆盖 | `test_ctp.py`, 查询类 |
 | XTP / REM / USTP / OES 接入 | 已覆盖 | `xtp.py`, `rem.py`, … |
-| 其他适配器（SIPUI / GXMD 等） | 已覆盖 | 各 `*.py` + [`md_l2_template.py`](python/md_l2_template.py) + C++ `demo_md_l2_dump` |
+| 其他适配器（SIPUI / GXMD 等） | 已覆盖 | 各 `*.py` + [`md_l2_template.py`](python/adapters/md_l2_template.py) + C++ `demo_md_l2_dump` |
 | 回放 `MdReplayer`（exchange） | 已覆盖 | `replay.py` |
 | 仿真 `SimMd` / `SimTd` | 未覆盖 | 见 `simulator.py` |
 | 模拟成交 `TdRander` | 已覆盖 | `td_rand.py`, `trade_server.py` |
@@ -305,7 +305,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/oes.py
 | 交易服务 Ts + 策略层 prc 公开 API | **~50%**（缺 Signal/Model/Delay/PlaceOrder 与 SimMd） |
 | Ts + Ss + regression 端到端 | **~45%**（`run_factor_replay.py` + `trade_server.py` + conf） |
 | `src/python/scripts/` 运维与策略子包 | **~15%** |
-| `src/core/bridge` 回测 | **~25%**（路径 B + `RegressionFast`；无 `DataAnalyzer` 示例） |
+| `src/core/backtest/bridge` 回测 | **~25%**（路径 B + `RegressionFast`；无 `DataAnalyzer` 示例） |
 | **整体（对全仓库可演示能力）** | **约 40–45%** |
 
 examples 的价值在于 **联调路径与最小可运行片段**；深度行为以 `tests/` 与阅读 `src/core/` 为准。

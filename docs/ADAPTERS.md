@@ -119,7 +119,7 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 | **XTP** | `XTP` (4) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | Comm/Instr/Depth 无 Td API（Instr 用 `Md.XTP` QueryAllTickers；Depth 用 Md 订阅） |
 | **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交 |
 
-**示例脚本**（需可用 TD + 账号）：[`query_position_real.py`](../src/examples/python/query_position_real.py)（Pos）、[`query_contract.py`](../src/examples/python/query_contract.py)（Comm）、[`get_position_config.py`](../src/examples/python/get_position_config.py)（Comm + Pos）。**REM 专用**：C++ [`demo_rem_td_query`](../src/examples/cpp/demo_rem_td_query.cpp)（Pos·Instr·Comm 落盘/打印；`PLOUTUS_BUILD_REM=ON`）；Python [`rem_trade.py`](../src/examples/python/rem_trade.py) 为 Md+Td 报单示例（非 query）。调用链、流控与 `nullptr` 行为见 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
+**示例脚本**（需可用 TD + 账号）：[`query_position_real.py`](../src/examples/python/live/query_position_real.py)（Pos）、[`query_contract.py`](../src/examples/python/live/query_contract.py)（Comm）、[`get_position_config.py`](../src/examples/python/live/get_position_config.py)（Comm + Pos）。**REM 专用**：C++ [`demo_rem_td_query`](../src/examples/cpp/adapters/demo_rem_td_query.cpp)（Pos·Instr·Comm 落盘/打印；`PLOUTUS_BUILD_REM=ON`）；Python [`rem_trade.py`](../src/examples/python/adapters/rem_trade.py) 为 Md+Td 报单示例（非 query）。调用链、流控与 `nullptr` 行为见 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
 ### CTP Td 行为要点（`ctp/td_exchange_t.cpp`）
 
@@ -162,9 +162,9 @@ Signal Server 因子（`signals.conf`）当前以 **L1/五档** 为主；使用 
 
 | | Python | C++ |
 |--|--------|-----|
-| 标准行情 / L5 深度落盘 | [`rem.py`](../src/examples/python/rem.py) | [`demo_rem_md_dump`](../src/examples/cpp/demo_rem_md_dump.cpp) |
-| Td 查询（Pos·Cap·Comm·Instr·Ord） | 通用 `query_*.py`（`mkt.Td.REM`） | [`demo_rem_td_query`](../src/examples/cpp/demo_rem_td_query.cpp)（Pos·Instr·Comm） |
-| 报单 | [`rem_trade.py`](../src/examples/python/rem_trade.py) | — |
+| 标准行情 / L5 深度落盘 | [`rem.py`](../src/examples/python/adapters/rem.py) | [`demo_rem_md_dump`](../src/examples/cpp/adapters/demo_rem_md_dump.cpp) |
+| Td 查询（Pos·Cap·Comm·Instr·Ord） | 通用 `query_*.py`（`mkt.Td.REM`） | [`demo_rem_td_query`](../src/examples/cpp/adapters/demo_rem_td_query.cpp)（Pos·Instr·Comm） |
+| 报单 | [`rem_trade.py`](../src/examples/python/adapters/rem_trade.py) | — |
 
 勿对 REM Td 发 `query_depth()`；期货五档请订阅 `mkt.Md.REM`。
 
@@ -172,7 +172,7 @@ Signal Server 因子（`signals.conf`）当前以 **L1/五档** 为主；使用 
 
 ## 最小 Md + TickDumper 模板（L2 / 深度）
 
-仓库内 **无** 各 L2 柜台专用示例时，可复制 [`md_l2_template.py`](../src/examples/python/md_l2_template.py) 或按下述改写（替换 `type` 与连接参数）：
+仓库内 **无** 各 L2 柜台专用示例时，可复制 [`md_l2_template.py`](../src/examples/python/adapters/md_l2_template.py) 或按下述改写（替换 `type` 与连接参数）：
 
 ```python
 #!/usr/bin/env python2
@@ -208,14 +208,14 @@ md.run()
 运行：
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/md_l2_template.py
+bash scripts/run-ploutus.sh python2 src/examples/python/adapters/md_l2_template.py
 ```
 
 **检查 L2 是否落盘**：用 `mddata.py --full` 或解析 journal，查看 `HasField('l2_order')` 等（OES/REMD 类适配器）。
 
 ### Python 各柜台环境变量
 
-除 `md_l2_template.py` 外，各柜台有独立脚本（共享 [`adapter_md_dump.py`](../src/examples/python/adapter_md_dump.py)）：
+除 `md_l2_template.py` 外，各柜台有独立脚本（共享 [`adapter_md_dump.py`](../src/examples/python/adapters/adapter_md_dump.py)）：
 
 | 脚本 | 必填环境变量 | 可选 |
 |------|-------------|------|
@@ -232,7 +232,7 @@ C++ 对等：`demo_oes_md_dump`、统一 `demo_md_l2_dump`（`PLOUTUS_MD_L2_VEND
 # 1. 放置 SDK：src/adapters/remd/v1.0/{include,lib/libremd_api.so}
 bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON
 # 2. 编辑 md_l2_template.py 中 IP/USER/PASSWORD/instrs.txt
-bash scripts/run-ploutus.sh python2 src/examples/python/md_l2_template.py
+bash scripts/run-ploutus.sh python2 src/examples/python/adapters/md_l2_template.py
 ```
 
 **gxl2p / oescap**：另需 `bash scripts/check-libpcap.sh --fix`（见 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)）。
@@ -257,6 +257,6 @@ bash scripts/run-ploutus.sh python2 src/examples/python/md_l2_template.py
 | **SDK 升级** | [ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md) |
 | **中间件 Md** | [ZMQ.md](ZMQ.md)、[AMQP.md](AMQP.md) |
 | **示例覆盖度** | [src/examples/README.md](../src/examples/README.md) |
-| **L2 模板** | [md_l2_template.py](../src/examples/python/md_l2_template.py) |
+| **L2 模板** | [md_l2_template.py](../src/examples/python/adapters/md_l2_template.py) |
 | **新增适配器** | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | **文档总索引** | [docs/README.md](README.md) |

@@ -2,7 +2,7 @@
 
 **Strategy 执行层** 是 ploutus 实盘与回放链路中的 C++ 策略实现：消费 Signal Server（Ss）本地缓存的行情与因子，经 `order_handler_t` 向 Trade Server（Ts）发单，并维护持仓、PnL 与止盈止损。团队主策略为 **`regression_t`**，按 `strategy.conf` 中 `pricer_type` 分派到多份子逻辑（`*_logic.cpp` / `*_init.cpp`）。
 
-Python 入口为 `prc.Strategy(name, day, ts, ss)`，对应 C++ `regression_t::new_strategy`。完整回测（仿真 TD + 录播行情 + PnL 统计）见 [bridge/README.md](../../bridge/README.md) 与 [BACKTEST.md](../../../../docs/BACKTEST.md)；本页描述 **策略执行架构** 与配置语义。
+Python 入口为 `prc.Strategy(name, day, ts, ss)`，对应 C++ `regression_t::new_strategy`。完整回测（仿真 TD + 录播行情 + PnL 统计）见 [bridge/README.md](../../backtest/bridge/README.md) 与 [BACKTEST.md](../../../../docs/BACKTEST.md)；本页描述 **策略执行架构** 与配置语义。
 
 ---
 
@@ -159,7 +159,7 @@ strat.set_trade_size(1)
 
 `Strategy` 继承 `Pricer`（`receptor_i` 包装）；Ts 没有策略名表，回报路由由 `send(..., receptor)` 按单建立，无需任何注册步骤。策略账由本地 `position_monitor_t` 独立维护（PLC_ORD 预扣 + ORD_STS 增量），**不回头查询 Ts**。
 
-示例：[`src/examples/python/trade_server.py`](../../../examples/python/trade_server.py)、[`run_factor_replay.py`](../../../examples/python/run_factor_replay.py)。
+示例：[`src/examples/python/live/trade_server.py`](../../../examples/python/live/trade_server.py)、[`run_factor_replay.py`](../../../examples/python/backtest/run_factor_replay.py)。
 
 ---
 
@@ -205,7 +205,7 @@ src/core/pricer/strategy/
 
 | 维度 | **本目录 `regression_t`** | **`bridge::regression_t`** | **Python `strategy/` 包** |
 |------|---------------------------|----------------------------|---------------------------|
-| 路径 | `pricer/strategy/regression_t` | `bridge/regression_t` | `src/python/scripts/strategy/` |
+| 路径 | `pricer/strategy/regression_t` | `backtest/bridge/regression_t` | `src/python/scripts/strategy/` |
 | 运行环境 | 实盘 / 回放 + 真实或仿真 Ts | 录播 + **仿真 TD**，无真实 Ts | 纯 Python，`PricerX` 回调 |
 | 通信 | `msg_t` + Ts/Ss `sender_i` | 内存 `feed(type, buffer)` 注入 protobuf | Python `Listener` + Ts/Md 回调 |
 | 策略覆盖 | **全部** `pricer_type` | 包装同一 `core_t`，供回测统计 | 仅 `INTRADAY_VOLUME`（`IntradayBreakout`）等实验 |
@@ -274,7 +274,7 @@ JSON 对象：**顶层键 = 策略名**（与 `prc.Strategy` 第一个参数一�
 | `position_monitor_test.cpp` | PnL、滑点、commission 计算 |
 | `td_fake.h` / `td_fake.cpp` | 策略测试用假 TD |
 
-Bridge 层：**[`tests/bridge/`](../../../../tests/bridge/)**（**`[bridge]`×14**：smoke 4 + feed 5 + v3 2 + aggregate 3；其中 9 例带 `[regression]`）。
+Bridge 层：**[`tests/backtest/`](../../../../tests/backtest/)**（**`[bridge]`×14**：smoke 4 + feed 5 + v3 2 + aggregate 3；其中 9 例带 `[regression]`）。
 
 `trade_server_t` 用例在 [`trade/trade_server_test.cpp`](../../../../tests/trade/trade_server_test.cpp)（**54** 例：`[trade_server]`×43、`[self_trade]`×8、`[margin]`×8，另有 `[trade][position]`×2、`[trade][reconciliation]`×2）；策略侧下单/拒单回滚见 [`order_handler_test.cpp`](../../../../tests/strategy/order_handler_test.cpp)（`[order_handler]`×5），本地仓位账见 [`position_monitor_test.cpp`](../../../../tests/strategy/position_monitor_test.cpp)（`[strat_position]`×1）。
 
@@ -303,9 +303,9 @@ ctest -R ploutus_ut -V
 
 | 可执行文件 | 说明 |
 |------------|------|
-| [`demo_regression_construct`](../../../examples/cpp/demo_regression_construct.cpp) | 加载 conf，经 Ts+Ss 构造 `regression_t`，打印合约/参数/风控；**不** `start()`、**不** replay |
-| [`demo_pricer_order_handler`](../../../examples/cpp/demo_pricer_order_handler.cpp) | `order_handler_t` 本地 `SUB_SYM` + 短回放 + `gfd_limit_order`（无 CTP、无完整 regression 逻辑） |
-| [`demo_strategy_dry_run`](../../../examples/cpp/demo_strategy_dry_run.cpp) | MdReplayer → Ss → Ts → `regression_t`；Td 为 dry-run（只打 `PLC_ORD` 日志并 REJECT） |
+| [`demo_regression_construct`](../../../examples/cpp/backtest/demo_regression_construct.cpp) | 加载 conf，经 Ts+Ss 构造 `regression_t`，打印合约/参数/风控；**不** `start()`、**不** replay |
+| [`demo_pricer_order_handler`](../../../examples/cpp/backtest/demo_pricer_order_handler.cpp) | `order_handler_t` 本地 `SUB_SYM` + 短回放 + `gfd_limit_order`（无 CTP、无完整 regression 逻辑） |
+| [`demo_strategy_dry_run`](../../../examples/cpp/backtest/demo_strategy_dry_run.cpp) | MdReplayer → Ss → Ts → `regression_t`；Td 为 dry-run（只打 `PLC_ORD` 日志并 REJECT） |
 
 ```bash
 # 1 — 构造 smoke（无需 tick 文件）
@@ -313,7 +313,7 @@ cmake --build build --target demo_regression_construct -j
 ./build/ploutus/demo_regression_construct
 
 # 2 — order_handler + 订阅（需 rb20161111.new）
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 cmake --build build --target demo_pricer_order_handler -j
 PLOUTUS_REPLAY_MAX_TICKS=50 ./build/ploutus/demo_pricer_order_handler
 
@@ -337,5 +337,5 @@ Pricer 层总览与其它工具类 demo → [pricer/README.md](../README.md) §7
 | [signal/algorithm/README.md](../../signal/algorithm/README.md) | 因子 `var` 算法与 `signals.conf` 字段 |
 | [BACKTEST.md](../../../../docs/BACKTEST.md) | 录播、bridge 回测、`market_update` |
 | [NAMING.md](../../../../docs/NAMING.md) | `*_t` / `*_i` 命名与 include 规范 |
-| [src/examples/python/trade_server.py](../../../examples/python/trade_server.py) | `prc.Strategy` 最小可跑示例（`start` + `md.run`） |
+| [src/examples/python/live/trade_server.py](../../../examples/python/live/trade_server.py) | `prc.Strategy` 最小可跑示例（`start` + `md.run`） |
 | [src/python/scripts/prc.py](../../../python/scripts/prc.py) | Python API 列表 |

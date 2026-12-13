@@ -55,7 +55,7 @@ flowchart LR
 
 ### 默认地址（`zmqaddr.py`）
 
-[`src/examples/python/zmqaddr.py`](../src/examples/python/zmqaddr.py) 定义两个常量，C++ demo 与 Python 示例共用同一命名：
+[`src/examples/python/live/zmqaddr.py`](../src/examples/python/live/zmqaddr.py) 定义两个常量，C++ demo 与 Python 示例共用同一命名：
 
 | 常量 | 默认 | 环境变量 | 说明 |
 |------|------|----------|------|
@@ -112,14 +112,14 @@ SUB 端通过 `filter(MARKET_DATA)` 设置 `ZMQ_SUBSCRIBE` 前缀过滤，只接
 
 ### 1. 发布端启动
 
-**Python**（[`zmqsvr.py`](../src/examples/python/zmqsvr.py)）：
+**Python**（[`zmqsvr.py`](../src/examples/python/live/zmqsvr.py)）：
 
 ```python
 md = mkt.Md(ip=..., broker=..., user=..., password=..., type=mkt.Md.CTP)
 svr = mkt.ZmqSvr(md, SVR_ADDR, PUB_ADDR)  # bind PULL + PUB
 ```
 
-**C++ 录播**（[`demo_zmqsvr.cpp`](../src/examples/cpp/demo_zmqsvr.cpp)）：
+**C++ 录播**（[`demo_zmqsvr.cpp`](../src/examples/cpp/live/demo_zmqsvr.cpp)）：
 
 ```cpp
 auto md = std::make_shared<md_replayer_t>(replay_files(...));
@@ -133,14 +133,14 @@ auto server = std::make_unique<zmq::md_server_t>(svr_addr, pub_addr, md);
 
 ### 2. 订阅端建连
 
-**Python**（[`zmqmd.py`](../src/examples/python/zmqmd.py)）：
+**Python**（[`zmqmd.py`](../src/examples/python/live/zmqmd.py)）：
 
 ```python
 md = mkt.ZmqMd(PUB_ADDR, SVR_ADDR)
 time.sleep(1)  # 等待 bind 方就绪，等价于 PLOUTUS_ZMQ_CONNECT_DELAY
 ```
 
-**C++**（[`demo_zmqmd.cpp`](../src/examples/cpp/demo_zmqmd.cpp)）：
+**C++**（[`demo_zmqmd.cpp`](../src/examples/cpp/live/demo_zmqmd.cpp)）：
 
 ```cpp
 auto md = std::make_shared<zmq::md_exchange_t>(pub_addr, svr_addr);
@@ -364,13 +364,13 @@ cmake --build build --target demo_zmqsvr demo_zmqmd -j
 
 ```bash
 # 终端 1 — 发布：CTP Md → ZmqSvr
-bash scripts/run-ploutus.sh python2 src/examples/python/zmqsvr.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/zmqsvr.py
 
 # 终端 2 — 订阅：ZmqMd → TickDumper → zmq_futures/<day>/
-bash scripts/run-ploutus.sh python2 src/examples/python/zmqmd.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/zmqmd.py
 ```
 
-修改连接地址：编辑 [`zmqaddr.py`](../src/examples/python/zmqaddr.py) 或导出 `PLOUTUS_ZMQ_PUB_ADDR` / `PLOUTUS_ZMQ_SVR_ADDR`。  
+修改连接地址：编辑 [`zmqaddr.py`](../src/examples/python/live/zmqaddr.py) 或导出 `PLOUTUS_ZMQ_PUB_ADDR` / `PLOUTUS_ZMQ_SVR_ADDR`。  
 修改 CTP 参数：编辑 `zmqsvr.py` 中 `mkt.Md(...)`（勿提交真实密码）。
 
 ### C++（录播上游，无需 CTP）
@@ -379,7 +379,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/zmqmd.py
 
 ```bash
 # 可选：生成录播小样
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 
 # 终端 1
 build/ploutus/demo_zmqsvr

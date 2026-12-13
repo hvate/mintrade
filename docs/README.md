@@ -81,7 +81,7 @@
 | 序 | 文档 | 说明 |
 |----|------|------|
 | 13 | [BACKTEST.md](BACKTEST.md) | **带因子回测权威**：路径 A（单次回放）/ 路径 B（bridge）、C++ demo 对照 |
-| — | [src/core/bridge/README.md](../src/core/bridge/README.md) | Bridge C++ 内部：`regression_fast_t`、`td_sim_i`、PnL 统计 |
+| — | [src/core/backtest/bridge/README.md](../src/core/backtest/bridge/README.md) | Bridge C++ 内部：`regression_fast_t`、`td_sim_i`、PnL 统计 |
 | 14 | [CI_REPLAY.md](CI_REPLAY.md) | **录播冒烟**：生成小样、`MdReplayer`、与 GitHub Actions CI 对齐 |
 
 ---

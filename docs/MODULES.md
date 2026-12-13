@@ -23,13 +23,13 @@
 
 | 目录名 | 推荐中文名 | 职责 | Python / C++ 入口 |
 |--------|------------|------|-------------------|
-| `exchange/` | 交易所接入层 | Md/Td exchange、回放、仿真、FTDC 模板 | `mkt.Md`, `mkt.Td`, `MdReplayer`；详见 [exchange/README.md](../src/core/exchange/README.md) |
+| `exchange/` | 交易所接入层 | 实盘侧 Md/Td：订阅登记、行情主备、FTDC 模板 | `mkt.Md`, `mkt.Td`；详见 [exchange/README.md](../src/core/exchange/README.md) |
+| `backtest/` | 回测与仿真 | `exchange/`：录播 Md、仿真 Td、`td_rander_t`；`bridge/`：回测引擎 | `MdReplayer`、`simulator.TdMarket`、`backtest.py`；详见 [backtest/README.md](../src/core/backtest/README.md) |
 | `signal/` | 信号服务 | 行情→因子 | `mkt.Ss`, `signal_server_t`；详见 [signal/README.md](../src/core/signal/README.md)、[algorithm/README.md](../src/core/signal/algorithm/README.md) |
 | `trade/` | 交易服务 | 下单/撤单/查询/策略挂载 | `mkt.Ts`, `trade_server_t`；详见 [TRADE_SERVER.md](TRADE_SERVER.md) |
 | `runtime/` | 运行时层 | 单线程执行器、组件统一关停 | `actor_t`、`engine_t` / `mkt.Engine`；详见 [runtime/README.md](../src/core/runtime/README.md) |
 | `pricer/` | 策略与 Research 层 | regression、Pricer 回调、dump、条件单 | `prc.py`（`Strategy`, `PricerX`, `TickDumper`…）；执行层详见 [pricer/strategy/README.md](../src/core/pricer/strategy/README.md) |
 | `fix/` | FIX 消息类型（WIP） | `new_order_single_t`、`execution_report_t` 等头文件；供 `broker_t`（未编入默认构建） | —（内部 `#include "fix/..."`） |
-| `bridge/` | 回测桥接层 | 历史驱动策略回测 | [`bridge/README.md`](../src/core/bridge/README.md), `backtest.py` |
 | `db/` | 存储抽象 | journal、文件库 | `db.FileSysDb`, `src/core/db/filesys/` |
 | `protobuf/` | 消息与协议 | `msg_t`、业务 payload | `ploutus.protobuf.*_pb2` |
 | `interface/` | 收发抽象 | send + receptor 回调、关停接口 | `sender_i.h`, `receptor_i.h`, `lifecycle_i.h`；详见 [SENDER_RECEPTOR.md](SENDER_RECEPTOR.md) |
@@ -71,7 +71,7 @@
 | **Ss** | Signal Server | 信号服务 | `signal_server_t` | `mkt.Ss` |
 | **Ts** | Trade Server | 交易服务 | `trade_server_t` | `mkt.Ts` |
 
-典型组装（实盘或回放）：`Md` + `Td` → `Ss(md)` + `Ts(td)` → `prc.Strategy(...)`。行情可 **直连柜台** `mkt.Md(type=…)`，或经 **ZMQ / AMQP 中继** `ZmqMd` / `AmqMd`（见根 [README §数据流（实盘）](../README.md#数据流实盘)）。示例见 [`trade_server.py`](../src/examples/python/trade_server.py)。
+典型组装（实盘或回放）：`Md` + `Td` → `Ss(md)` + `Ts(td)` → `prc.Strategy(...)`。行情可 **直连柜台** `mkt.Md(type=…)`，或经 **ZMQ / AMQP 中继** `ZmqMd` / `AmqMd`（见根 [README §数据流（实盘）](../README.md#数据流实盘)）。示例见 [`trade_server.py`](../src/examples/python/live/trade_server.py)。
 
 ---
 
@@ -103,7 +103,7 @@
 | 路径 | 推荐中文名 | 说明 |
 |------|------------|------|
 | `src/examples/python/` | Python 联调示例 | 非单元测试；见 [examples/README.md](../src/examples/README.md) |
-| `tests/` | C++ 单元测试 | Catch2 目标 `ut`，`ctest -R ploutus_ut`；按模块分子目录（`time/`、`core/`、`conf/`、`runtime/`、`trade/`、`md/`、`signal/`、`strategy/`、`bridge/`、`utils/`、`middleware/`、`adapters/`、`fix/`），**单测说明**见 [tests/README.md](../tests/README.md) |
+| `tests/` | C++ 单元测试 | Catch2 目标 `ut`，`ctest -R ploutus_ut`；按模块分子目录（`time/`、`core/`、`conf/`、`runtime/`、`trade/`、`md/`、`signal/`、`strategy/`、`backtest/`、`utils/`、`middleware/`、`adapters/`、`fix/`），**单测说明**见 [tests/README.md](../tests/README.md) |
 | `thirdparty/` | 框架级 vendored 库 | zeromq、rabbitmq-c、protobuf、jsoncpp、spdlog；`fetch-vendor.sh` 拉取固定版本 |
 
 ---

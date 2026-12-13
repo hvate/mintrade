@@ -1,18 +1,18 @@
 # 交易所接入层（`src/core/exchange/`）
 
-**Exchange 层**提供行情与交易的 **core 侧实现**：录播回放、仿真撮合、订阅登记表，以及接近 CTP FTDC 语义的 **SPI 模板**。与具体厂商 SDK 解耦——**连柜台**的薄包装在 `src/adapters/<vendor>/` 的 `md_exchange_t` / `td_exchange_t` 中，通常私有继承 `exchange/ftdc/*_imp_t` 并转发 `sender_i::send`。
+**Exchange 层**提供行情与交易的 **core 侧实现**：订阅登记表、多路行情主备合并，以及接近 CTP FTDC 语义的 **SPI 模板**。录播回放和仿真撮合（`md_replayer_t`、`td_sim_i` 及其子类、`td_rander_t`）只用于回测和联调，代码在 [`src/core/backtest/exchange/`](../backtest/exchange/)；它们的命名空间仍是 `ploutus::exchange`，消息流和本目录的实盘组件一样，所以继续在本文件里说明。与具体厂商 SDK 解耦——**连柜台**的薄包装在 `src/adapters/<vendor>/` 的 `md_exchange_t` / `td_exchange_t` 中，通常私有继承 `exchange/ftdc/*_imp_t` 并转发 `sender_i::send`。
 
-| 使用场景 | 典型入口 | 本目录类型 |
-|----------|----------|------------|
+| 使用场景 | 典型入口 | 类型（所在目录） |
+|----------|----------|------------------|
 | 实盘 / 联调 | `mkt.Md(type=…)`、`mkt.Td(type=…)` | 适配器包装 `ftdc/*_imp_t`（见 [ADAPTERS.md](../../../docs/ADAPTERS.md)） |
-| 录播 / 路径 A | `mkt.MdReplayer([*.new])`、`run_factor_replay.py` | **`md_replayer_t`** |
-| 带因子回测 / bridge | `simulator.TdMarket` / `TdPats` + `RegressionFast` | **`td_sim_i`** 子类 |
-| Ts 拒单压测 | `mkt.TdRander(pass_rate=…, reject_rate=…)` + `mkt.Ts` | **`td_rander_t`**（非 bridge 撮合） |
+| 录播 / 路径 A | `mkt.MdReplayer([*.new])`、`run_factor_replay.py` | **`md_replayer_t`**（`backtest/exchange/`） |
+| 带因子回测 / bridge | `simulator.TdMarket` / `TdPats` + `RegressionFast` | **`td_sim_i`** 子类（`backtest/exchange/`） |
+| Ts 拒单压测 | `mkt.TdRander(pass_rate=…, reject_rate=…)` + `mkt.Ts` | **`td_rander_t`**（`backtest/exchange/`；非 bridge 撮合） |
 | 手工控制台下单 | C++ `td_console_t::new_console` | 已移至 [`core/console/`](../console/)（`ploutus::console`） |
 
-统一消息模型：`protobuf::msg_t` + `sender_i::send` / `receptor_i::recv`，详见 [SENDER_RECEPTOR.md](../../../docs/SENDER_RECEPTOR.md)。全链路七阶段见 [E2E_PIPELINE.md](../../../docs/E2E_PIPELINE.md)；回测路径 A/B 见 [BACKTEST.md](../../../docs/BACKTEST.md) 与 [bridge/README.md](../bridge/README.md)。
+统一消息模型：`protobuf::msg_t` + `sender_i::send` / `receptor_i::recv`，详见 [SENDER_RECEPTOR.md](../../../docs/SENDER_RECEPTOR.md)。全链路七阶段见 [E2E_PIPELINE.md](../../../docs/E2E_PIPELINE.md)；回测路径 A/B 见 [BACKTEST.md](../../../docs/BACKTEST.md) 与 [bridge/README.md](../backtest/bridge/README.md)。
 
-命名空间：`ploutus::exchange`。头文件通过 [`include/ploutus/exchange/`](../../../include/ploutus/exchange/) symlink 发布（`bash scripts/create-include-symlinks.sh`）。
+命名空间：`ploutus::exchange`。头文件通过 [`include/ploutus/exchange/`](../../../include/ploutus/exchange/) symlink 发布（`bash scripts/create-include-symlinks.sh`）；录播与仿真 Td 的头文件在 `ploutus/backtest/exchange/`，旧路径 `ploutus/exchange/<名字>.h` 暂留转发头。
 
 ---
 
@@ -27,10 +27,12 @@ src/adapters/<vendor>/
 src/core/exchange/ftdc/
     md_exchange_imp_t / td_exchange_imp_t   ← FTDC SPI 模板（登录、订阅、回调转 protobuf）
 
-src/core/exchange/（本目录，无厂商 SDK）
-    md_replayer_t          ← 离线 Md，替代实盘
+src/core/exchange/（本目录，实盘侧，无厂商 SDK）
     md_monitor_t           ← 合约 → receptor 登记表
     md_merger_t            ← 多路行情主备合并：先到先用、去重保序（见 docs/MD_FAILOVER.md）
+
+src/core/backtest/exchange/（回测 / 联调用，命名空间同为 ploutus::exchange）
+    md_replayer_t          ← 离线 Md，替代实盘
     td_sim_i + td_market_t / td_pats_t   ← bridge 仿真 Td
     td_rander_t            ← 即时 synthetic 回报（压测）
 ```
@@ -45,8 +47,11 @@ flowchart TB
     subgraph CoreEx["src/core/exchange/"]
         FtdcMd["ftdc::md_exchange_imp_t"]
         FtdcTd["ftdc::td_exchange_imp_t"]
-        Replay["md_replayer_t"]
         Monitor["md_monitor_t"]
+    end
+
+    subgraph BtEx["src/core/backtest/exchange/"]
+        Replay["md_replayer_t"]
         SimTd["td_sim_i → td_market_t / td_pats_t"]
     end
 
@@ -73,9 +78,9 @@ flowchart TB
     SimTd -->|"ORD_STS"| Ts
 ```
 
-| 对比 | `src/core/exchange/` | `src/adapters/<vendor>/` |
+| 对比 | `src/core/exchange/` + `src/core/backtest/exchange/` | `src/adapters/<vendor>/` |
 |------|------------------------|---------------------------|
-| 职责 | 协议无关逻辑、录播、仿真、FTDC 通用 SPI | 绑定厂商 API、编译进 `libctp.a` 等 |
+| 职责 | 协议无关逻辑、FTDC 通用 SPI；录播、仿真在 `backtest/exchange/` | 绑定厂商 API、编译进 `libctp.a` 等 |
 | 依赖 | 仅 core + protobuf | 厂商 SDK 头文件 / `.so` |
 | Python | `MdReplayer`、`TdMarket`、`TdPats`、`TdRander` | `mkt.Md`、`mkt.Td`（type 0 起，见 ADAPTERS） |
 | 构建 | 编入 **`ploutus_core`** | 可选 `PLOUTUS_BUILD_*`，链入 `libc_mod.so` |
@@ -88,15 +93,19 @@ flowchart TB
 
 ```
 src/core/exchange/
-├── md_replayer_t.*       # 录播 Md：SUB_MKT → PUB_MKT
 ├── md_monitor_t.*        # 合约订阅登记表（instr → receptors）
-├── td_sim_i.*            # 仿真 Td 抽象：SUB_SYM、统计、process_orders 钩子
-├── td_market_t.*         # 即时全成 + slippage（回测默认）
-├── td_pats_t.*           # PATS 风格撮合（细粒度排队模型）
-├── td_rander_t.*         # 随机拒单/撤单装饰（Ts 压测）
+├── md_merger_t.*         # 多路行情主备合并
+├── <名字>.h              # md_replayer_t 等 5 个旧路径转发头（新代码直接包含 backtest/exchange/）
 └── ftdc/
     ├── md_exchange_imp_t.h   # FTDC 行情 SPI 模板（header-only）
     └── td_exchange_imp_t.h   # FTDC 交易 SPI 模板（header-only）
+
+src/core/backtest/exchange/
+├── md_replayer_t.*       # 录播 Md：SUB_MKT → PUB_MKT
+├── td_sim_i.*            # 仿真 Td 抽象：SUB_SYM、统计、process_orders 钩子
+├── td_market_t.*         # 即时全成 + slippage（回测默认）
+├── td_pats_t.*           # PATS 风格撮合（细粒度排队模型）
+└── td_rander_t.*         # 随机拒单/撤单装饰（Ts 压测）
 ```
 
 | 录播格式 | 使用方 | 说明 |
@@ -203,7 +212,7 @@ sequenceDiagram
     Ts->>Strat: recv(ORD_STS)
 ```
 
-bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，与实盘「tick 驱动撮合」时序对齐；详见 [bridge/README.md §4.1](../bridge/README.md#41-regression_fast_t典型批量回测)。
+bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，与实盘「tick 驱动撮合」时序对齐；详见 [bridge/README.md §4.1](../backtest/bridge/README.md#41-regression_fast_t典型批量回测)。
 
 ### 4.3 相关 `msg_t` 速查（本目录）
 
@@ -315,15 +324,16 @@ ctypes 绑定：`src/python/mkt.cpp`（Md/Td 工厂）、`src/python/simulator.c
 
 ## 7. 构建
 
-本目录 `.cpp` 均编入 **`ploutus_core`**（[`src/core/CMakeLists.txt`](../CMakeLists.txt)）：
+本目录和 `backtest/exchange/` 的 `.cpp` 均编入 **`ploutus_core`**（[`src/core/CMakeLists.txt`](../CMakeLists.txt)）：
 
 ```
 exchange/md_monitor_t.cpp
-exchange/md_replayer_t.cpp
-exchange/td_sim_i.cpp
-exchange/td_market_t.cpp
-exchange/td_pats_t.cpp
-exchange/td_rander_t.cpp
+exchange/md_merger_t.cpp
+backtest/exchange/md_replayer_t.cpp
+backtest/exchange/td_sim_i.cpp
+backtest/exchange/td_market_t.cpp
+backtest/exchange/td_pats_t.cpp
+backtest/exchange/td_rander_t.cpp
 ```
 
 `ftdc/*.h` 为模板头文件，随适配器 TU 实例化；**不**单独编目标。
@@ -338,7 +348,7 @@ exchange/td_rander_t.cpp
 | [SENDER_RECEPTOR.md](../../../docs/SENDER_RECEPTOR.md) | `sender_i`/`receptor_i`、本地订阅、`MdReplayer` 角色 |
 | [E2E_PIPELINE.md](../../../docs/E2E_PIPELINE.md) | 七阶段全链路；阶段 1 Md、阶段 5 下单 |
 | [BACKTEST.md](../../../docs/BACKTEST.md) | 路径 A/B、`MdReplayer` vs bridge、`td_sim_i` 选型 |
-| [bridge/README.md](../bridge/README.md) | `td_sim_i` 在回测中的 `process_orders` 时序 |
+| [bridge/README.md](../backtest/bridge/README.md) | `td_sim_i` 在回测中的 `process_orders` 时序 |
 | [signal/README.md](../signal/README.md) | Ss 向 Md 发 `SUB_MKT` |
 | [TRADE_SERVER.md](../../../docs/TRADE_SERVER.md) | Ts 转发 `PLC_ORD`、映射 `ORD_STS` |
 | [CI_REPLAY.md](../../../docs/CI_REPLAY.md) | 录播小样与 `MdReplayer` 冒烟 |

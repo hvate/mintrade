@@ -130,9 +130,9 @@ C++ demo 通过 [`demo_common.hpp`](../../examples/cpp/demo_common.hpp) 的 `loa
 
 | 可执行文件 | 说明 |
 |------------|------|
-| [`demo_regression_construct`](../../examples/cpp/demo_regression_construct.cpp) | 仅构造 `regression_t`（smoke，不跑 Md） |
-| [`demo_pricer_order_handler`](../../examples/cpp/demo_pricer_order_handler.cpp) | `order_handler_t` 本地订阅 + 短回放 + 报单 |
-| [`demo_strategy_dry_run`](../../examples/cpp/demo_strategy_dry_run.cpp) | 全链路回放，Td dry-run（只打日志、拒单） |
+| [`demo_regression_construct`](../../examples/cpp/backtest/demo_regression_construct.cpp) | 仅构造 `regression_t`（smoke，不跑 Md） |
+| [`demo_pricer_order_handler`](../../examples/cpp/backtest/demo_pricer_order_handler.cpp) | `order_handler_t` 本地订阅 + 短回放 + 报单 |
+| [`demo_strategy_dry_run`](../../examples/cpp/backtest/demo_strategy_dry_run.cpp) | 全链路回放，Td dry-run（只打日志、拒单） |
 | `demo_historical_tick_replay` | 完整回放 + TdRander 成交 |
 | `demo_live_trading_system` | 同上 + 监控输出 / `TdMarket` 选项 |
 | `demo_pricerx_callback` | `callback_pricer_t`（非 regression） |
@@ -145,7 +145,7 @@ C++ demo 通过 [`demo_common.hpp`](../../examples/cpp/demo_common.hpp) 的 `loa
 |------|------|
 | `trade_server.py`、`run_factor_replay.py` | [BACKTEST.md](../../../docs/BACKTEST.md) |
 | `dump_market_update.py` → `run_factor_backtest.py` | 路径 B（`SignalDumper` + bridge） |
-| bridge 回测 | [bridge/README.md](../bridge/README.md) |
+| bridge 回测 | [bridge/README.md](../backtest/bridge/README.md) |
 
 ### 单测
 

@@ -34,7 +34,7 @@
 
 ## 用法
 
-C++（见 [`demo_live_trading_system.cpp`](../../examples/cpp/demo_live_trading_system.cpp)）：
+C++（见 [`demo_live_trading_system.cpp`](../../examples/cpp/live/demo_live_trading_system.cpp)）：
 
 ```cpp
 engine_t engine;   // 先于组件声明：提前 return 时析构兜底关停
@@ -50,7 +50,7 @@ ts->wait_idle();   // 排队的单和回报处理完，汇总才完整
 engine.shutdown();
 ```
 
-Python（见 [`run_factor_replay.py`](../../examples/python/run_factor_replay.py)）：
+Python（见 [`run_factor_replay.py`](../../examples/python/backtest/run_factor_replay.py)）：
 
 ```python
 engine = mkt.Engine()

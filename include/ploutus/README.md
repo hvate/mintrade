@@ -45,7 +45,8 @@ bash scripts/create-include-symlinks.sh
 | `runtime/` | 单线程执行器 `actor_t`、组件统一关停 `engine_t` | `#include <ploutus/runtime/engine_t.h>` |
 | `utils/` | Parsers, serializers | `#include <ploutus/utils/strategy_parser_t.h>` |
 | `pricer/` | 策略与 Research 层（Strategy / pricer；非仅定价） | `#include <ploutus/pricer/strategy/regression_t.h>` |
-| `bridge/` | Backtest bridge headers | `#include <ploutus/bridge/...>` |
+| `backtest/` | 回测与仿真：`exchange/`（录播 Md、仿真 Td、`td_rander_t`）、`bridge/`（回测引擎） | `#include <ploutus/backtest/bridge/regression_fast_t.h>` |
+| `bridge/` | 旧路径转发头，已移到 `backtest/bridge/`（`exchange/` 下的 5 个仿真头同理） | 新代码请用 `ploutus/backtest/...` |
 | `conf/` | Configuration helpers | `#include <ploutus/conf/...>` |
 
 ## API policy

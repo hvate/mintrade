@@ -123,9 +123,9 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 `libc_mod.so` 由 **devtoolset-10** 的 GCC 链接，运行时需要 devtoolset 的 `libstdc++.so.6`。推荐：
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
 # 或先 source 再手动运行：
-# source scripts/run-ploutus.sh && python2 src/examples/python/replay.py
+# source scripts/run-ploutus.sh && python2 src/examples/python/backtest/replay.py
 ```
 
 `run-ploutus.sh` 会启用 devtoolset-10（若已安装）、将 `build/ploutus`（或 `PLOUTUS_HOME`）与 devtoolset 的 lib 目录加入 `LD_LIBRARY_PATH`。勿仅用 `export PYTHONPATH=build/ploutus` 而忽略动态库路径。
@@ -174,7 +174,7 @@ export PYTHONPATH="$(pwd)/build/ploutus:${PYTHONPATH}"
 完整步骤见 [CI_REPLAY.md](CI_REPLAY.md)。快速：
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 # 或设置 PLOUTUS_REPLAY_DIR / PLOUTUS_REPLAY_FILE
 ```
 

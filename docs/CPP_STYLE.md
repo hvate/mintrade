@@ -124,7 +124,7 @@ python3 scripts/apply-unused-usings.py src tests
 
 | 场景 | 路径 |
 |------|------|
-| 单测结构 | `tests/bridge/bridge_regression_smoke_test.cpp` |
+| 单测结构 | `tests/backtest/bridge_regression_smoke_test.cpp` |
 | 成员函数空行 | `tests/md/md_test.cpp` |
 | fake 类 | `tests/md/md_fake.h` |
 | 头文件链路注释 | `src/core/signal/algorithm/datum_t.h` |

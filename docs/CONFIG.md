@@ -88,7 +88,7 @@ C++ demo 默认同样是仓库根 `config/`（见 [`demo_common.hpp`](../src/exa
 | `risk` | `risk.conf` | `risk_config_t::parse` | Ts：`order_ledger_t`（账本 / 规则链）、`account_guard_t`（账户关卡） |
 | `vars` | `all_vars_list.conf` | 通用 `conf_t` | 仅 `test_conf.py` 演示 `conf.dump` |
 
-`conf.merge(name, path)` 可叠加同名校验块；`conf.dump(name, path)` 导出合并结果（见 [`test_conf.py`](../src/examples/python/test_conf.py)）。
+`conf.merge(name, path)` 可叠加同名校验块；`conf.dump(name, path)` 导出合并结果（见 [`test_conf.py`](../src/examples/python/tools/test_conf.py)）。
 
 ### 四类 conf 与 CTP / 其它文件的关系
 
@@ -710,7 +710,7 @@ python3 scripts/migrate_accounts.py      # python2 也可
 
 ## all_vars_list.conf
 
-**TSV**（制表符分隔）：`因子名\t{JSON}`。供 [`test_conf.py`](../src/examples/python/test_conf.py) 演示：
+**TSV**（制表符分隔）：`因子名\t{JSON}`。供 [`test_conf.py`](../src/examples/python/tools/test_conf.py) 演示：
 
 ```python
 conf.add("vars", ploutus_env.config_path("all_vars_list.conf"))
@@ -727,9 +727,9 @@ conf.dump("vars", ploutus_env.config_path("new.conf"))  # 导出合并结果
 
 | 消费者 | 用法 |
 |--------|------|
-| [`zmqmd.py`](../src/examples/python/zmqmd.py) | ZMQ 行情订阅列表 |
-| [`amqmd.py`](../src/examples/python/amqmd.py) | AMQP 行情订阅 |
-| [`rem.py`](../src/examples/python/rem.py)、[`xtp.py`](../src/examples/python/xtp.py) 等 | 各柜台 Md 示例 |
+| [`zmqmd.py`](../src/examples/python/live/zmqmd.py) | ZMQ 行情订阅列表 |
+| [`amqmd.py`](../src/examples/python/live/amqmd.py) | AMQP 行情订阅 |
+| [`rem.py`](../src/examples/python/adapters/rem.py)、[`xtp.py`](../src/examples/python/adapters/xtp.py) 等 | 各柜台 Md 示例 |
 | C++ `demo_zmqmd` 等 | `PLOUTUS_INSTRS_FILE` 或默认 `PLOUTUS_CONFIG_DIR/instrs.txt` |
 
 与 `symbol_list.conf` 的 **`contract`** 应对同一套标的，但文件格式与加载路径独立。
