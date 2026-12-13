@@ -125,7 +125,7 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 
 | 主题 | 行为 |
 |------|------|
-| **单笔下单** | FTDC 模板在 `plc_mutex_` 内：生成 OrderRef（右对齐、空格补足 12 位的十进制序号，`format_order_ref` 与 `do_get_local_id` 成对）→ 登记 `ord2result_`/`ord2receptor_` → 同步推 `ORD_STS NEW` → `ReqOrderInsert` |
+| **单笔下单** | FTDC 模板在 `plc_mutex_` 内：生成 OrderRef（右对齐、空格补足 12 位的十进制序号，`format_order_ref` 与 `do_get_local_id` 成对）→ 登记进在途委托表 `tracked_orders_` → 同步推 `ORD_STS NEW` → `ReqOrderInsert` |
 | **发送失败** | `ReqOrderInsert` / `ReqOrderAction` 同步返回非 0（如流控 -2 / -3）时，FTDC 模板直接回 `REJECT` / `CANCEL_REJECTED`；REM / USTP / XTP 同样适用（XTP 的返回值在 API 包装里换算） |
 | **断线** | `OnFrontDisconnected` 由 FTDC 模板推 `TD_SESSION DISCONNECTED`，日志 `[ftdc_td] front disconnected`。REM / USTP / XTP 的对外类也实现了 `td_session_source_i`，Ts 同样能收到。CTP API 自动重连，模板在 `OnFrontConnected` 里重新登录；断线时还在等应答的查询按失败交付。XTP 由模板的重连线程重新登录，REM 还不会重连 |
 | **批量下单** | `BAT_PLC_ORD`：FTDC 模板把每一笔按 `PLC_ORD` 逐笔发，各自回报（所有 FTDC 柜台都一样） |

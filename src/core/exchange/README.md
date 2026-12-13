@@ -241,15 +241,15 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 **`PLC_ORD`（`plc_mutex_` 临界区）**
 
 1. `do_proto2td_order` 生成柜台单号（CTP 为 OrderRef）  
-2. `do_add_order_and_result` 用适配器的 `do_get_local_id` 把柜台单号解析成 `local_id`，再写入 `ord2result_` / `ord2receptor_` / `id2ord_`。单号格式和解析由适配器成对提供：默认按十进制解析（CTP、REM、XTP），USTP 的本地报单号是 16 进制串，自己按 16 进制解析  
+2. `track_order` 用适配器的 `do_get_local_id` 把柜台单号解析成 `local_id`，再登记进在途委托表 `tracked_orders_`（快照、接收者、成交去重键同在一项）和 `order_ids_`（local_id → 柜台单号）。单号格式和解析由适配器成对提供：默认按十进制解析（CTP、REM、XTP），USTP 的本地报单号是 16 进制串，自己按 16 进制解析  
 3. 通过逐单接收者发送 `ORD_STS/NEW`。接收者已携带系统订单号，Ts 用回报中的 Td 单号建立双向映射。
 4. `do_submit_order` → `ReqOrderInsert`。API 同步返回非 0（请求没发出去，如 CTP 流控 -2 / -3）时，模板按报单失败回 `REJECT` 并移出在途表
 
 **`BAT_PLC_ORD`**：没有柜台实现批量报单接口，模板把批量里的每一笔按 `PLC_ORD` 逐笔发，每笔各自登记、各自回报。
 
-**`ABT_ORD`**：`do_find_result(local_id)` 取 `exchange_id` → `abt_mutex_` 下 `do_submit_cancel` → `ReqOrderAction`；同步返回非 0 时回 `CANCEL_REJECTED`，订单仍在途。失败回报按发撤单前查到的柜台单号投递，不依赖适配器能否从撤单结构里取出单号（REM / XTP 取不出）。
+**`ABT_ORD`**：`find_tracked(local_id)` 取柜台单号和 `exchange_id`（只复制这几个字段，不复制整条快照）→ `abt_mutex_` 下 `do_submit_cancel` → `ReqOrderAction`；同步返回非 0 时回 `CANCEL_REJECTED`，订单仍在途。失败回报按发撤单前查到的柜台单号投递，不依赖适配器能否从撤单结构里取出单号（REM / XTP 取不出）。
 
-**`EXT_ABT`**：要求非空 `exchange_id`；已知单重绑 local_id，未知单写入 `ext2receptor_`；再 `do_submit_cancel`。同步返回非 0 时按撤单被拒处理：已知单回给原订单的接收者，未知单回给发起方（需要适配器实现 `do_get_action_exch_id`）。
+**`EXT_ABT`**：要求非空 `exchange_id`；`find_tracked_by_exch_id` 按交易所单号找在途委托（逐个比对），已知单重绑 local_id，未知单写入 `ext2receptor_`；再 `do_submit_cancel`。同步返回非 0 时按撤单被拒处理：已知单回给原订单的接收者，未知单回给发起方（需要适配器实现 `do_get_action_exch_id`）。
 
 **`MONEY_TRANS_ORD`**：没有柜台实现银证转账，收到记 ERROR，不静默丢弃。
 
@@ -267,11 +267,11 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 
 | 锁 / 表 | 用途 |
 |---------|------|
-| `mutex_` | 模板私有：映射表、成交去重表、登录 CV、登录应答、查询登记。适配器用自己的锁，登录应答经 `login_response()` 取副本（`login_rsp_`、请求号也是模板私有） |
+| `mutex_` | 模板私有：在途委托表、外部撤单表、登录 CV、登录应答、查询登记。适配器用自己的锁，登录应答经 `login_response()` 取副本（`login_rsp_`、请求号也是模板私有） |
 | `plc_mutex_` | 单笔下单串行（含 NEW 回调） |
-| `report_mutex_` | 回报处理（更新在途快照）与撤单前取在途快照串行 |
+| `report_mutex_` | 回报更新在途快照，与撤单前读快照里的交易所单号串行 |
 | `abt_mutex_` | 撤单 API 串行 |
-| `id2ord_` / `ord2result_` / `ord2receptor_` | 数字 local_id ↔ 柜台单号 ↔ 在途结果 / receptor |
+| `tracked_orders_` / `order_ids_` | 柜台单号 → 在途委托（快照、接收者、成交去重键）；local_id → 柜台单号。都是 `unordered_map`，回报不再分别查三张表 |
 | `ext2receptor_` | 外部撤单（未知内部单）回报路由 |
 | `pending_queries_` | 请求号 → 接收方、原始请求、结果缓冲 |
 
