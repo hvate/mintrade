@@ -1,5 +1,8 @@
 /*
- * Unit tests for ploutus::time::trading_hours_t.
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * trading_hours_test — trading_hours_t 单测：日夜盘归类、整体起止放宽、强平窗口。
  */
 
 #include <ploutus/time/trading_hours_t.h>
@@ -41,6 +44,15 @@ TEST_CASE("trading_hours day/night session classification", "[trading_hours]")
 
         REQUIRE(hours.is_day_session(at("20170304T08:59:30")) == false);
         REQUIRE(hours.is_day_session(at("20170304T15:00:30")) == true);
+    }
+
+    SECTION("single-digit hours are read as hours, not as two characters")
+    {
+        hours.set_trading_hours({"9:00-10:15", "21:00-1:00"}, "9:00", "15:00");
+
+        REQUIRE(hours.is_day_session(at("20170304T09:30:00")) == true);
+        REQUIRE(hours.is_day_session(at("20170304T22:00:00")) == false);
+        REQUIRE(hours.is_trading_hour(at("20170305T00:30:00")) == true);
     }
 
     SECTION("night session 21:00 overnight")

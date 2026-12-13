@@ -1,11 +1,15 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * trading_hours_t 实现 — 时段分日夜盘、整体起止自动放宽、强平窗口；判定都按钟点（nano_in_day）比较。
  */
 
 #include "utils.h"
 #include "trading_hours_t.h"
 #include "ploutus/log/logger_t.h"
+
+#include <algorithm>
 
 using namespace ploutus::time;
 using ploutus::time::str2nano;
@@ -16,18 +20,18 @@ using ploutus::time::clock_nano_to_string;
 
 static const char* const k_log_tag = "[trading_hours]";
 
-// Classify a config session "HH:MM-HH:MM" into day vs night buckets (logging / is_day_session only).
-// Day: start_hour >= 9 && end_hour <= 15. Overnight spans (start_hour > end_hour) are night.
-static inline int hour_from_hhmm(const std::string& hhmm)
+// "HH:MM[:SS]" 的小时（"9:00" 这种一位数也认）
+static inline int hour_of(const std::string& hhmm)
 {
-    return (hhmm[0] - '0') * 10 + (hhmm[1] - '0');
+    return std::stoi(hhmm.substr(0, hhmm.find(':')));
 }
 
+// 时段 "HH:MM-HH:MM" 归日盘还是夜盘（只用于 is_day_session 和日志）：起止都在 9～15 点之间是日盘，跨零点的是夜盘
 static inline bool is_day(const std::string& start_end)
 {
     const auto dash = start_end.find("-");
-    const int start_hour = hour_from_hhmm(start_end.substr(0, dash));
-    const int end_hour = hour_from_hhmm(start_end.substr(dash + 1));
+    const int start_hour = hour_of(start_end.substr(0, dash));
+    const int end_hour = hour_of(start_end.substr(dash + 1));
     if (start_hour > end_hour)
     {
         return false;
@@ -35,6 +39,7 @@ static inline bool is_day(const std::string& start_end)
     return start_hour >= 9 && end_hour <= 15;
 }
 
+// 整体起止取 stime / etime，不够覆盖各时段的就放宽到覆盖
 static void expand_trading_hours_envelope(clock_range_t& envelope,
     const std::vector<clock_range_t>& day_session,
     const std::vector<clock_range_t>& night_session,
@@ -45,16 +50,13 @@ static void expand_trading_hours_envelope(clock_range_t& envelope,
     const uint64_t orig_start = env_start;
     const uint64_t orig_end   = env_end;
 
-    for (const auto& range : day_session)
+    for (const auto* sessions : {&day_session, &night_session})
     {
-        env_start = std::min(env_start, nano_in_day(range.get_start()));
-        env_end   = std::max(env_end,   nano_in_day(range.get_end()));
-    }
-
-    for (const auto& range : night_session)
-    {
-        env_start = std::min(env_start, nano_in_day(range.get_start()));
-        env_end   = std::max(env_end,   nano_in_day(range.get_end()));
+        for (const auto& range : *sessions)
+        {
+            env_start = std::min(env_start, nano_in_day(range.get_start()));
+            env_end   = std::max(env_end,   nano_in_day(range.get_end()));
+        }
     }
 
     if (env_start != orig_start || env_end != orig_end)
@@ -72,30 +74,45 @@ trading_hours_t::trading_hours_t()
 {
 }
 
-void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string& stime, const std::string& etime, std::vector<std::string> force_flat_time, uint64_t force_flat_seconds)
+void trading_hours_t::set_trading_hours(const std::vector<std::string>& trading_hours, const std::string& stime, const std::string& etime,
+    const std::vector<std::string>& force_flat_time, uint64_t force_flat_seconds)
 {
-    current_time_ = 0L;
-    force_flat_nanos_ = force_flat_seconds * 1000000000;
+    std::vector<uint64_t> flat_times;
+    for (const auto& flat_time : force_flat_time)
+    {
+        flat_times.push_back(str2nano(flat_time));
+    }
+    reset(trading_hours, stime, etime, std::move(flat_times), force_flat_seconds);
+}
 
+void trading_hours_t::set_trading_hours(const std::vector<std::string>& trading_hours, const std::string& stime, const std::string& etime, uint64_t force_flat_seconds)
+{
+    // 每段的收盘就是强平时刻
+    std::vector<uint64_t> flat_times;
+    for (const auto& start_end : trading_hours)
+    {
+        flat_times.push_back(str2nano(start_end.substr(start_end.find("-") + 1)));
+    }
+    reset(trading_hours, stime, etime, std::move(flat_times), force_flat_seconds);
+}
+
+void trading_hours_t::set_trading_hours(const std::vector<std::string>& trading_hours, const std::string& stime, const std::string& etime)
+{
+    reset(trading_hours, stime, etime, {}, 0);
+}
+
+void trading_hours_t::reset(const std::vector<std::string>& trading_hours, const std::string& stime, const std::string& etime,
+    std::vector<uint64_t> force_flat_time, uint64_t force_flat_seconds)
+{
+    force_flat_nanos_ = force_flat_seconds * sec_to_nano;
+    force_flat_time_ = std::move(force_flat_time);
     day_session_.clear();
     night_session_.clear();
-    force_flat_time_.clear();    // force close time
 
-    for (std::string start_end : trading_hours)
+    for (const auto& start_end : trading_hours)
     {
-        if (is_day(start_end))
-        {
-            day_session_.push_back(clock_range_t(start_end));
-        }
-        else
-        {
-            night_session_.push_back(clock_range_t(start_end));
-        }
-    }
-
-    for (std::string flat_time : force_flat_time)
-    {
-        force_flat_time_.push_back(str2nano(flat_time));
+        auto& sessions = is_day(start_end) ? day_session_ : night_session_;
+        sessions.push_back(clock_range_t(start_end));
     }
 
     build_force_close_windows();
@@ -103,62 +120,7 @@ void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, 
     log();
 }
 
-void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string& stime, const std::string& etime, uint64_t force_flat_seconds)
-{
-    current_time_ = 0L;
-    force_flat_nanos_ = force_flat_seconds * 1000000000;
-
-    day_session_.clear();
-    night_session_.clear();
-    force_flat_time_.clear();    // force close time
-
-    for (std::string start_end : trading_hours)
-    {
-        if (is_day(start_end))
-        {
-            day_session_.push_back(clock_range_t(start_end));
-        }
-        else
-        {
-            night_session_.push_back(clock_range_t(start_end));
-        }
-        // use close time as force close time
-        force_flat_time_.push_back(str2nano(start_end.substr(start_end.find("-")+1)));
-    }
-
-    build_force_close_windows();
-    expand_trading_hours_envelope(trading_hours_, day_session_, night_session_, stime, etime);
-    log();
-}
-
-void trading_hours_t::set_trading_hours(std::vector<std::string> trading_hours, const std::string& stime, const std::string& etime)
-{
-    current_time_ = 0L;
-    force_flat_nanos_ = 0L;
-
-    day_session_.clear();
-    night_session_.clear();
-    force_flat_time_.clear();    // force close time
-
-    //no force close
-    for (auto start_end : trading_hours)
-    {
-        if (is_day(start_end))
-        {
-            day_session_.push_back(clock_range_t(start_end));
-        }
-        else
-        {
-            night_session_.push_back(clock_range_t(start_end));
-        }
-    }
-
-    build_force_close_windows();
-    expand_trading_hours_envelope(trading_hours_, day_session_, night_session_, stime, etime);
-    log();
-}
-
-bool trading_hours_t::is_trading_hour(uint64_t nano)
+bool trading_hours_t::is_trading_hour(uint64_t nano) const
 {
     if (!trading_hours_.is_within(nano))
     {
@@ -166,19 +128,14 @@ bool trading_hours_t::is_trading_hour(uint64_t nano)
         return false;
     }
 
-    for (auto range : day_session_)
+    for (const auto* sessions : {&day_session_, &night_session_})
     {
-        if (range.is_within(nano))
+        for (const auto& range : *sessions)
         {
-            return true;
-        }
-    }
-
-    for (auto range : night_session_)
-    {
-        if (range.is_within(nano))
-        {
-            return true;
+            if (range.is_within(nano))
+            {
+                return true;
+            }
         }
     }
 
@@ -186,10 +143,8 @@ bool trading_hours_t::is_trading_hour(uint64_t nano)
     return false;
 }
 
-/*
- * 强平区间 = [强平时刻 − force_flat_seconds, 强平时刻所在交易时段的收盘]。
- * 强平时刻落在两个相接时段的分界上（如 10:15）时取收盘较早的那段。
- */
+// 强平窗口 = [强平时刻 − force_flat_seconds, 强平时刻所在时段的收盘]。
+// 强平时刻落在两个相接时段的分界上（如 10:15）时取收盘较早的那段
 void trading_hours_t::build_force_close_windows()
 {
     force_close_windows_.clear();
@@ -220,7 +175,7 @@ void trading_hours_t::build_force_close_windows()
     }
 }
 
-bool trading_hours_t::is_force_close(uint64_t nano)
+bool trading_hours_t::is_force_close(uint64_t nano) const
 {
     const uint64_t now = nano_in_day(nano);
     for (const auto& [start, end] : force_close_windows_)
@@ -233,9 +188,9 @@ bool trading_hours_t::is_force_close(uint64_t nano)
     return false;
 }
 
-bool trading_hours_t::is_day_session(uint64_t nano)
+bool trading_hours_t::is_day_session(uint64_t nano) const
 {
-    for (auto range : day_session_)
+    for (const auto& range : day_session_)
     {
         if (range.is_within(nano))
         {
@@ -245,25 +200,25 @@ bool trading_hours_t::is_day_session(uint64_t nano)
     return false;
 }
 
-uint64_t trading_hours_t::get_stime()
+uint64_t trading_hours_t::get_stime() const
 {
     return trading_hours_.get_start();
 }
 
-uint64_t trading_hours_t::get_etime()
+uint64_t trading_hours_t::get_etime() const
 {
     return trading_hours_.get_end();
 }
 
-void trading_hours_t::log()
+void trading_hours_t::log() const
 {
     PLOUTUS_LOGI("{} stime {} etime {}", k_log_tag, clock_nano_to_string(trading_hours_.get_start()), clock_nano_to_string(trading_hours_.get_end()));
-    for (auto range : day_session_)
+    for (const auto& range : day_session_)
     {
         PLOUTUS_LOGI("{} day_session {}-{}", k_log_tag, clock_nano_to_string(range.get_start()), clock_nano_to_string(range.get_end()));
     }
 
-    for (auto range : night_session_)
+    for (const auto& range : night_session_)
     {
         PLOUTUS_LOGI("{} night_session {}-{}", k_log_tag, clock_nano_to_string(range.get_start()), clock_nano_to_string(range.get_end()));
     }
@@ -274,4 +229,3 @@ void trading_hours_t::log()
             clock_nano_to_string(force_close_windows_[i].first), clock_nano_to_string(force_close_windows_[i].second));
     }
 }
-

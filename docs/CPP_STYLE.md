@@ -36,6 +36,47 @@
 
 - 所有业务 `.h` / `.hpp` 必须有版权块 + 职责描述。
 - `*/` 后**不要空行**。
+- 业务 `.cpp` 与单测也写版权块，描述写成「`类名` 实现 — 要点」或「`xxx_test` — 测什么」。
+
+## 注释
+
+一律中文；标识符、命令、格式串（如 `"HH:MM:SS"`）照原样写。按位置分三种，不混用：
+
+| 位置 | 写法 |
+|------|------|
+| 头文件里的类、公开函数、对外类型（接口注释） | `/** ... */` |
+| `.cpp`、函数体内、私有辅助函数、匿名 namespace（实现注释） | `//`，写在代码上一行 |
+| 成员变量、枚举值的简短说明 | 行尾 `//`，同一类里对齐 |
+
+```cpp
+// ✅
+/** 时刻落在某个强平窗口里。 */
+bool is_force_close(uint64_t nano_time) const;
+
+/**
+ * 设时段，按给定的强平时刻建强平窗口。
+ * @param force_flat_time    强平时刻 "HH:MM[:SS]"
+ * @param force_flat_seconds 强平时刻之前提前多少秒
+ */
+void set_trading_hours(...);
+
+uint64_t start_;  // 起点钟点（纳秒）
+
+// 强平时刻落在两个相接时段的分界上时取收盘较早的那段
+for (...)
+
+// ❌
+/* 函数体里的块注释 */
+// Classify a config session into day vs night buckets   ← 英文
+/**
+ * @param hours  ← 形参已改名为 trading_hours，注释没跟上
+*/                ← 收尾的 */ 要和上面的 * 对齐
+```
+
+- 一句话的接口注释写成单行 `/** ... */`；多行时首尾各占一行，中间每行以 ` * ` 开头。
+- `@param` 的名字必须和形参一致，只给需要解释的参数写；有返回值约定时用 `@return`。
+- 写「是什么 / 为什么 / 有什么约束」，不复述代码；不留注释掉的代码，改了行为要同步改注释。
+- 除文件头外不用 `/* */` 块注释。范本：`src/core/time/`。
 
 ## 构造函数成员初始化列表
 
@@ -87,6 +128,7 @@ python3 scripts/apply-unused-usings.py src tests
 | 成员函数空行 | `tests/md/md_test.cpp` |
 | fake 类 | `tests/md/md_fake.h` |
 | 头文件链路注释 | `src/core/signal/algorithm/datum_t.h` |
+| 注释写法 | `src/core/time/trading_hours_t.h`、`src/core/time/trading_hours_t.cpp` |
 | 策略类 | `src/core/pricer/strategy/regression_t.h` |
 
 ## CI

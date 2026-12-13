@@ -2,19 +2,18 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * time_duration — 本头文件类型与接口声明。
+ * duration_t — 时长（微秒精度）和年 / 月 / 周 / 日 / 时 / 分 / 秒 / 微秒的构造辅助，接口沿用 boost::posix_time::time_duration。
  */
 #ifndef __PLOUTUS_TIME_DURATION_T__
 #define __PLOUTUS_TIME_DURATION_T__
 
-#include <string>
-#include <sstream>
 #include <stdint.h>
 
 namespace ploutus
 {
     namespace time
     {
+        /** 时长，内部按微秒计数（ticks）。 */
         class time_duration
         {
             public:
@@ -102,12 +101,13 @@ namespace ploutus
                         + static_cast<long long>(fractional_seconds);
                 }
 
-                long long ticks_;
+                long long ticks_;  // 微秒数
                 static const long long kTicksPerSecond = 1000000;
                 static const long long kTicksPerMinute = 60 * kTicksPerSecond;
                 static const long long kTicksPerHour = 60 * kTicksPerMinute;
         };
 
+        /** n 年（按 365 天算），可隐式转成 time_duration；下面几个同理。 */
         struct years_t
         {
             long n;
@@ -115,6 +115,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, 0, n * 365 * 86400); }
         };
 
+        /** n 月（按 30 天算）。 */
         struct months_t
         {
             long n;
@@ -122,6 +123,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, 0, n * 30 * 86400); }
         };
 
+        /** n 周。 */
         struct weeks_t
         {
             long n;
@@ -129,6 +131,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, 0, n * 7 * 86400); }
         };
 
+        /** n 天。 */
         struct days_t
         {
             long n;
@@ -136,6 +139,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, 0, n * 86400); }
         };
 
+        /** n 小时。 */
         struct hours_t
         {
             long n;
@@ -143,6 +147,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(n, 0, 0); }
         };
 
+        /** n 分钟（bar 周期用）。 */
         struct minutes_t
         {
             long n;
@@ -150,6 +155,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, n, 0); }
         };
 
+        /** n 秒。 */
         struct seconds_t
         {
             long n;
@@ -157,62 +163,13 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, 0, n); }
         };
 
+        /** n 微秒。 */
         struct microseconds_t
         {
             long n;
             explicit microseconds_t(long n_) : n(n_) {}
             operator time_duration() const { return time_duration(0, 0, 0, n); }
         };
-
-        inline time_duration duration_from_string(const std::string& str)
-        {
-            char dot = 0;
-            long hour = 0;
-            long frac = 0;
-            long minute = 0;
-            long second = 0;
-            char colon1 = 0;
-            char colon2 = 0;
-
-            std::istringstream iss(str);
-            iss >> hour >> colon1 >> minute >> colon2 >> second;
-
-            if (iss >> dot >> frac) 
-            {
-                for (int scale = 100000; frac < 100000 && scale > 1; scale /= 10) 
-                {
-                    frac *= 10;
-                }
-            }
-
-            return time_duration(hour, minute, second, frac);
-        }
-
-        inline std::string to_simple_string(const time_duration& d)
-        {
-            std::ostringstream oss;
-            oss << d.hours() << ':';
-            if (d.minutes() < 10) 
-            {
-                oss << '0';
-            }
-            oss << d.minutes() << ':';
-
-            if (d.seconds() < 10) 
-            {
-                oss << '0';
-            }
-
-            oss << d.seconds();
-
-            const auto frac = d.fractional_seconds();
-            if (frac != 0) 
-            {
-                oss << '.' << frac;
-            }
-
-            return oss.str();
-        }
 
         typedef microseconds_t micros_t;
         typedef time_duration duration_t;

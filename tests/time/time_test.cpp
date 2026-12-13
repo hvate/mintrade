@@ -1,5 +1,8 @@
 /*
- * Unit tests for ploutus::time::calendar_time_t.
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * time_test — calendar_time_t 单测：构造、格式化、比较，解析 / 格式化与 get_time / put_time 逐位一致，性能（隐藏）。
  */
 
 #include "db/entry_i.h"
@@ -196,6 +199,32 @@ namespace
     {
         return std::string(1, static_cast<char>('0' + v / 10)) + static_cast<char>('0' + v % 10);
     }
+
+    // 格式化的参照：原点起的纳秒数按 UTC 拆成年月日时分秒（和 calendar_time_t 的「本地原点起算」同一套拆法），
+    // 再用原来的 put_time + 6 位微秒写出来
+    std::string reference_format(uint64_t ns, const char* fmt, bool with_micros)
+    {
+        const time_t secs = static_cast<time_t>(ns / 1000000000ULL);
+        std::tm tm = {};
+        gmtime_r(&secs, &tm);
+        std::ostringstream oss;
+        oss << std::put_time(&tm, fmt);
+        if (with_micros)
+        {
+            oss << "." << std::setw(6) << std::setfill('0') << (ns % 1000000000ULL) / 1000;
+        }
+        return oss.str();
+    }
+
+    void check_format(uint64_t ns)
+    {
+        const auto t = calendar_time_t::from_nano_since_epoch(ns);
+        INFO("ns=" << ns);
+        REQUIRE(std::string(t) == reference_format(ns, "%Y%m%dT%H:%M:%S", true));
+        REQUIRE(t.date_str() == reference_format(ns, "%Y%m%d", false));
+        REQUIRE(t.time_str() == reference_format(ns, "%H:%M:%S", true));
+        REQUIRE(t.nano_in_day() == ns % (86400ULL * 1000000000ULL));
+    }
 } // namespace
 
 TEST_CASE("calendar_time_t parsing matches get_time + mktime bit for bit", "[calendar]")
@@ -254,6 +283,41 @@ TEST_CASE("calendar_time_t parsing matches get_time + mktime bit for bit", "[cal
         {
             check_same_as_reference(c.first, c.second);
         }
+    }
+}
+
+TEST_CASE("calendar_time_t formatting matches put_time bit for bit", "[calendar]")
+{
+    SECTION("random instants from 1970 to 2100")
+    {
+        std::mt19937_64 rng(20261213);
+        std::uniform_int_distribution<uint64_t> instant(0, 4102444800ULL * 1000000000ULL);
+        for (int i = 0; i < 20000; ++i)
+        {
+            check_format(instant(rng));
+        }
+    }
+
+    SECTION("edges of a second, a day and the epoch")
+    {
+        const uint64_t day = 86400ULL * 1000000000ULL;
+        const std::vector<uint64_t> cases = {
+            0, 1, 999, 1000, 999999999, 1000000000,
+            day - 1, day, day + 1,
+            17000 * day + 15 * 3600ULL * 1000000000ULL + 999999999,   // 下午：当天纳秒数超过 32 位
+            4102444799ULL * 1000000000ULL + 999999999,
+        };
+        for (const auto ns : cases)
+        {
+            check_format(ns);
+        }
+    }
+
+    SECTION("parsed instant formats back to the same text")
+    {
+        const calendar_time_t t("20170302T23:40:00.456789");
+        REQUIRE(std::string(t) == "20170302T23:40:00.456789");
+        REQUIRE(t.nano_in_day() == (23 * 3600ULL + 40 * 60) * 1000000000ULL + 456789000ULL);
     }
 }
 

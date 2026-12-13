@@ -236,7 +236,7 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 
 ### `time/`
 
-交易日历、交易时段、时钟与区间：`clock_time_t`、`calendar_time_t`、`trading_hours_t`、`duration_t` 等。回测、策略初始化与「是否交易时段」判断依赖此模块。
+交易日历、交易时段、时钟与区间：`calendar_time_t`（日历时刻）、`trading_hours_t`（交易时段）、`clock_range_t`（钟点区间）、`duration_t`（时长）、`utils.h`（钟点换算）。回测、策略初始化与「是否交易时段」判断依赖此模块。
 
 ### `conf/`
 

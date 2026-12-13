@@ -1,10 +1,14 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * calendar_time_t 实现 — 规整格式手写解析 / 格式化，其余写法回落到 get_time / put_time，两条路逐位一致。
  */
 
 #include "calendar_time_t.h"
 #include <ctime>
+#include <tuple>
+#include <limits>
 #include <iomanip>
 #include <sstream>
 #include <string_view>
@@ -13,14 +17,15 @@ using namespace std;
 using namespace std::chrono;
 using namespace ploutus::time;
 
-namespace 
+namespace
 {
+    // 1970-01-01 起的天数 → (年, 月, 日)，Howard Hinnant 的 civil_from_days
     std::tuple<uint32_t, uint32_t, uint32_t> civil_from_days(uint32_t z) noexcept
     {
         static_assert(std::numeric_limits<uint32_t>::digits >= 20, "This algorithm has not been ported to a 16 bit signed integer");
         static_assert(std::numeric_limits<uint32_t>::digits >= 18, "This algorithm has not been ported to a 16 bit uint32_t integer");
         z += 719468;
-        const uint32_t era = z / 146097;  // z 为无符号，仅支持 1970 年以后
+        const uint32_t era = z / 146097;                                       // z 为无符号，只支持 1970 年以后
         const uint32_t doe = static_cast<uint32_t>(z - era * 146097);          // [0, 146096]
         const uint32_t yoe = (doe - doe/1460 + doe/36524 - doe/146096) / 365;  // [0, 399]
         const uint32_t y   = static_cast<uint32_t>(yoe) + era * 400;
@@ -197,9 +202,8 @@ static inline time_point<high_resolution_clock> _str2time(const std::string& dat
         return tp;
     }
 
-    // Must match _str2time(str) format "%Y%m%dT%H:%M:%S" (T, not space).
-    // CTP Md uses calendar_time_t(ActionDay, UpdateTime.ms); a space made exchange
-    // time always midnight → datum_t windows never reached is_ready (PUB_SIG=0).
+    // 拼成和 _str2time(str) 一样的 "%Y%m%dT%H:%M:%S"（中间是 T 不是空格）。CTP 行情走 calendar_time_t(ActionDay, UpdateTime.ms)，
+    // 以前拼的是空格，交易所时间全成了当天 0 点，datum_t 窗口永远不就绪（PUB_SIG 一条都没有）
     return parse_with_stream(date + "T" + time);
 }
 
@@ -218,62 +222,131 @@ calendar_time_t::calendar_time_t(const tp_t& tp)
 {
 }
 
-static inline void _days2tm(const days& d, std::tm& tm)
+namespace
 {
-    uint32_t year, month, day;
-    std::tie(year, month, day) = civil_from_days(d.count());
-    tm.tm_year = year - 1900;
-    tm.tm_mon = month - 1;
-    tm.tm_mday = day;
-}
+    constexpr int64_t kNanoPerDay = 24LL * 60 * 60 * static_cast<int64_t>(kNanoPerSec);
+    constexpr size_t kDateLen = sizeof("YYYYMMDD") - 1;
+    constexpr size_t kTimeLen = sizeof("HH:MM:SS.ffffff") - 1;
 
-static inline void _time2tm(time_point<high_resolution_clock>::duration t, std::tm& tm)
-{
-    tm.tm_hour = duration_cast<hours>(t).count();
-    t -= hours(tm.tm_hour);
-    tm.tm_min = duration_cast<minutes>(t).count();
-    t -= minutes(tm.tm_min);
-    tm.tm_sec = duration_cast<seconds>(t).count();
-}
+    // 通用写法：put_time 加 6 位微秒。早于原点的时刻（负数）走这里，其余走下面的 write_*，两条路逐位一致
+    void days2tm(const days& d, std::tm& tm)
+    {
+        uint32_t year, month, day;
+        std::tie(year, month, day) = civil_from_days(d.count());
+        tm.tm_year = year - 1900;
+        tm.tm_mon = month - 1;
+        tm.tm_mday = day;
+    }
+
+    void time2tm(nanoseconds t, std::tm& tm)
+    {
+        tm.tm_hour = duration_cast<hours>(t).count();
+        t -= hours(tm.tm_hour);
+        tm.tm_min = duration_cast<minutes>(t).count();
+        t -= minutes(tm.tm_min);
+        tm.tm_sec = duration_cast<seconds>(t).count();
+    }
+
+    std::string format_with_stream(nanoseconds since_epoch, bool with_date, bool with_time)
+    {
+        auto t = since_epoch;
+        const auto d = duration_cast<days>(t);
+        t -= d;
+        std::tm tm = {};
+        days2tm(d, tm);
+        time2tm(t, tm);
+        std::ostringstream oss;
+        oss << std::put_time(&tm, with_date && with_time ? "%Y%m%dT%H:%M:%S" : (with_date ? "%Y%m%d" : "%H:%M:%S"));
+        if (with_time)
+        {
+            oss << "." << setw(6) << setfill('0') << (static_cast<uint64_t>(since_epoch.count()) % kNanoPerSec) / 1000;
+        }
+        return oss.str();
+    }
+
+    char* write_2digits(char* p, uint32_t v)
+    {
+        p[0] = static_cast<char>('0' + v / 10);
+        p[1] = static_cast<char>('0' + v % 10);
+        return p + 2;
+    }
+
+    // "YYYYMMDD"：days_since_epoch 是原点起的天数（>= 0，所以年份 >= 1970，四位）
+    char* write_date(char* p, int64_t days_since_epoch)
+    {
+        uint32_t year, month, day;
+        std::tie(year, month, day) = civil_from_days(static_cast<uint32_t>(days_since_epoch));
+        p[0] = static_cast<char>('0' + year / 1000 % 10);
+        p[1] = static_cast<char>('0' + year / 100 % 10);
+        p = write_2digits(p + 2, year % 100);
+        p = write_2digits(p, month);
+        return write_2digits(p, day);
+    }
+
+    // "HH:MM:SS.ffffff"：nanos 是当天 0 点起的纳秒（[0, 一天)），小数截到微秒
+    char* write_time(char* p, uint64_t nanos)
+    {
+        const uint64_t secs = nanos / kNanoPerSec;
+        uint32_t micros = static_cast<uint32_t>(nanos % kNanoPerSec / 1000);
+        p = write_2digits(p, static_cast<uint32_t>(secs / 3600));
+        *p++ = ':';
+        p = write_2digits(p, static_cast<uint32_t>(secs / 60 % 60));
+        *p++ = ':';
+        p = write_2digits(p, static_cast<uint32_t>(secs % 60));
+        *p++ = '.';
+        for (int i = 5; i >= 0; --i)
+        {
+            p[i] = static_cast<char>('0' + micros % 10);
+            micros /= 10;
+        }
+        return p + 6;
+    }
+
+    // 时刻原点：本地时区的 1970-01-01 0 点。放函数里，别的编译单元在静态初始化时用到也已经算好
+    const time_point<high_resolution_clock>& epoch()
+    {
+        static const time_point<high_resolution_clock> tp = _str2time("19700101T00:00:00");
+        return tp;
+    }
+} // namespace
 
 calendar_time_t::operator std::string() const
 {
-    auto t = duration_since_epoch();
-    auto d = duration_cast<days>(t);
-    t -= d;
-    std::tm tm = {};
-    _days2tm(d, tm);
-    _time2tm(t, tm);
-    std::ostringstream oss;
-    oss << std::put_time(&tm, "%Y%m%dT%H:%M:%S")
-        << "."
-        << setw(6) << setfill('0')
-        << (nano_since_epoch() % kNanoPerSec) / 1000;
-    return oss.str();
+    const auto t = duration_since_epoch();
+    if (t.count() < 0)
+    {
+        return format_with_stream(t, true, true);
+    }
+
+    char buf[kDateLen + 1 + kTimeLen];
+    char* p = write_date(buf, t.count() / kNanoPerDay);
+    *p++ = 'T';
+    p = write_time(p, static_cast<uint64_t>(t.count() % kNanoPerDay));
+    return std::string(buf, p);
 }
 
 std::string calendar_time_t::date_str() const
 {
-    auto d = duration_cast<days>(duration_since_epoch());
-    std::tm tm = {};
-    _days2tm(d, tm);
-    std::ostringstream oss;
-    oss << std::put_time(&tm, "%Y%m%d");
-    return oss.str();
+    const auto t = duration_since_epoch();
+    if (t.count() < 0)
+    {
+        return format_with_stream(t, true, false);
+    }
+
+    char buf[kDateLen];
+    return std::string(buf, write_date(buf, t.count() / kNanoPerDay));
 }
 
 std::string calendar_time_t::time_str() const
 {
-    auto t = duration_since_epoch();
-    t -= duration_cast<days>(t);
-    std::tm tm = {};
-    _time2tm(t, tm);
-    std::ostringstream oss;
-    oss << std::put_time(&tm, "%H:%M:%S")
-        << "."
-        << setw(6) << setfill('0')
-        << (nano_since_epoch() % kNanoPerSec) / 1000;
-    return oss.str();
+    const auto t = duration_since_epoch();
+    if (t.count() < 0)
+    {
+        return format_with_stream(t, false, true);
+    }
+
+    char buf[kTimeLen];
+    return std::string(buf, write_time(buf, static_cast<uint64_t>(t.count() % kNanoPerDay)));
 }
 
 calendar_time_t calendar_time_t::local_time()
@@ -286,24 +359,22 @@ uint64_t calendar_time_t::sec2nano(uint64_t sec)
     return sec * kNanoPerSec;
 }
 
-static calendar_time_t _epoch("19700101T00:00:00");
-
 uint64_t calendar_time_t::nano_since_epoch() const
 {
-    return (tp_ - _epoch.tp_).count();
+    return (tp_ - epoch()).count();
 }
 
-uint32_t calendar_time_t::nano_in_day() const
+uint64_t calendar_time_t::nano_in_day() const
 {
-    return nano_since_epoch() % (24ULL * 60 * 60 * 1000000000);
+    return nano_since_epoch() % kNanoPerDay;
 }
 
 nanoseconds calendar_time_t::duration_since_epoch() const
 {
-    return (tp_ - _epoch.tp_);
+    return (tp_ - epoch());
 }
 
 calendar_time_t calendar_time_t::from_nano_since_epoch(uint64_t nano)
 {
-    return calendar_time_t(_epoch.tp_ + nanoseconds(nano));
+    return calendar_time_t(epoch() + nanoseconds(nano));
 }

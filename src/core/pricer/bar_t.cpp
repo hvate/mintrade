@@ -69,9 +69,7 @@ void oibar_t::do_absorb(deserializer_i& drlz)
 
 bar_type_t::bar_type_t(const ploutus::time::minutes_t& inter)
 {
-    std::ostringstream oss;
-    oss << ploutus::time::duration_t(inter).minutes() << "m";
-    tag_ = oss.str();
+    tag_ = std::to_string(ploutus::time::duration_t(inter).minutes()) + "m";
 }
 
 std::string bar_type_t::tag() const

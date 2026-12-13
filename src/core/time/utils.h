@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * utils — 本头文件类型与接口声明。
+ * utils — 时间小工具：钟点（当天纳秒）换算、日盘 / 夜盘判断、"HH:MM[:SS]" 解析、时刻转字符串。
  */
 #ifndef __PLOUTUS_TIME_UTILS__
 #define __PLOUTUS_TIME_UTILS__
@@ -10,39 +10,45 @@
 #include "calendar_time_t.h"
 
 #include <cstdio>
+#include <string>
+#include <cstdint>
 
 namespace ploutus
 {
     namespace time
     {
-        static const uint64_t sec_to_nano = 1000000000;
-        static const uint64_t nano_at_6am  =  6ULL * 60 * 60 * sec_to_nano;
-        static const uint64_t nano_per_day = 24ULL * 60 * 60 * sec_to_nano;
-        
-        // for overnight session such as "21:00-01:00"
-        // we consider it as "21:00-25:00"
-        // add 24 hours for all timestamps before 6AM
+        inline constexpr uint64_t sec_to_nano = 1000000000;
+        inline constexpr uint64_t nano_at_6am = 6ULL * 60 * 60 * sec_to_nano;
+        inline constexpr uint64_t nano_per_day = 24ULL * 60 * 60 * sec_to_nano;
+
+        /**
+         * 时刻（或钟点）→ 当天钟点的纳秒数，6 点之前的加 24 小时。
+         * 跨零点的夜盘 "21:00-01:00" 因此成了 "21:00-25:00"，可以直接比大小。
+         */
         static inline uint64_t nano_in_day(uint64_t nanos)
         {
-            uint64_t nanos_ = nanos % nano_per_day;
-            return (nanos_ > nano_at_6am) ? nanos_ : nanos_ + nano_per_day;
+            const uint64_t in_day = nanos % nano_per_day;
+            return (in_day > nano_at_6am) ? in_day : in_day + nano_per_day;
         }
 
+        /** 6 点到 16 点之间（日盘）。 */
         static inline bool nano_is_day(uint64_t nanos)
         {
-            uint64_t nanos_ = nano_in_day(nanos);
-            return (nanos_ > nano_at_6am && nanos_ < 16ULL * 60 * 60 * sec_to_nano);
+            const uint64_t in_day = nano_in_day(nanos);
+            return (in_day > nano_at_6am && in_day < 16ULL * 60 * 60 * sec_to_nano);
         }
 
+        /** 21 点到次日 3 点之间（夜盘）。 */
         static inline bool nano_is_nite(uint64_t nanos)
         {
-            uint64_t nanos_ = nanos % nano_per_day;
-            return (nanos_ >= 21ULL * 60 * 60 * sec_to_nano || nanos_ < 3ULL * 60 * 60 * sec_to_nano);
+            const uint64_t in_day = nanos % nano_per_day;
+            return (in_day >= 21ULL * 60 * 60 * sec_to_nano || in_day < 3ULL * 60 * 60 * sec_to_nano);
         }
-        
-        // str format could be "HH:MM" or "HH:MM:SS"
-        // timestamps before 6AM will be adjusted by 24 hours
-        // ie., 1AM will be considered as 25:00
+
+        /**
+         * "HH:MM" 或 "HH:MM:SS" → 钟点纳秒数（6 点之前的加 24 小时，即 1 点记作 25:00）；空串返回 0。
+         * 格式不对时 std::stoull 抛异常（配置解析期调用）。
+         */
         static inline uint64_t str2nano(const std::string& str)
         {
             if (str.empty())
@@ -71,12 +77,13 @@ namespace ploutus
             return nano_in_day(((hours * 60 + mins) * 60 + secs) * sec_to_nano);
         }
 
+        /** 时刻（nano_since_epoch）→ "YYYYMMDDTHH:MM:SS.ffffff"。 */
         static inline std::string nano_to_string(uint64_t nanos)
         {
             return std::string(calendar_time_t::from_nano_since_epoch(nanos));
         }
 
-        // format intraday clock offset (from str2nano / clock_range_t), not epoch time
+        /** 钟点（str2nano / clock_range_t 的取值，不是时刻）→ "H:MM:SS"，有小数时加 ".ffffff"；6 点前的显示成 24 点以后。 */
         static inline std::string clock_nano_to_string(uint64_t nanos)
         {
             const uint64_t n = nano_in_day(nanos);

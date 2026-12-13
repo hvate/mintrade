@@ -1,5 +1,4 @@
 set(_ploutus_cpp_srcs
-    time/clock_time_t.cpp
     time/clock_range_t.cpp
     time/calendar_time_t.cpp
     time/trading_hours_t.cpp

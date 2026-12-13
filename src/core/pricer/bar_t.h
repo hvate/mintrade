@@ -9,7 +9,7 @@
 
 #include "db/entry_i.h"
 #include "db/etype_i.h"
-#include "ploutus/time/time_t.h"
+#include "ploutus/time/duration_t.h"
 
 namespace ploutus
 {
