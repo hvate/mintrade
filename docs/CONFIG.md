@@ -18,6 +18,7 @@
 | [`strategy.example.conf`](../config/strategy.example.conf) | `strategy.conf` | 最小 Ts 骨架 stub（`rb.1`） |
 | [`risk.example.conf`](../config/risk.example.conf) | `risk.conf` | Trade Server 风控与保证金 |
 | [`ctp_config.example.json`](../config/ctp_config.example.json) | `config/ctp_config.json`（`chmod 600`，不进 git） | 柜台账号文件：C++ CTP demo 与 Python [`ploutus.accounts`](#ctp_configjson) 共用；见 [ctp_config.json](#ctp_configjson) |
+| [`ctp_config.multi.example.json`](../config/ctp_config.multi.example.json) | 同上 | 多个交易账户的写法（`run.accounts`），见 [多个交易账户](#多个交易账户c-demo_ctp_live) |
 | [`instrs.example.txt`](../config/instrs.example.txt) | `instrs.txt` | 中间件 Md 订阅合约列表（每行一个合约代码） |
 
 ```bash
@@ -664,6 +665,7 @@ C++ demo 可选覆盖 exchange 键名：`PLOUTUS_CTP_MD_KEY`、`PLOUTUS_CTP_TD_K
 | `password` | 是 | 是 | 登录密码 |
 | `appid` | 否 | 是* | 穿透式监管 appid（SimNow：`simnow_client_test`） |
 | `authcode` | 否 | 是* | 穿透式 authcode |
+| `flow_path` | 否 | 否 | C++ CTP 交易流文件目录（私有流断点续传位置）；不写 = `ctp_flow/td_<broker>_<user>/`（相对当前目录），每个账户一个，不存在就建 |
 | `location` / `product` / `auth` / `investor` | 否 | 否 | 非 CTP 柜台的附加参数，原样传给 `mkt.Md` / `mkt.Td`（Md 只用 `location`） |
 
 ### 账号命名（Python）
@@ -677,7 +679,24 @@ C++ demo 可选覆盖 exchange 键名：`PLOUTUS_CTP_MD_KEY`、`PLOUTUS_CTP_TD_K
 | 字段 | 说明 |
 |------|------|
 | `md_exchange` | `exchanges` 中的 Md 键名（默认回退 `md_ctp`） |
-| `td_exchange` | `exchanges` 中的 Td 键名（默认回退 `td_ctp`） |
+| `td_exchange` | `exchanges` 中的 Td 键名（默认回退 `td_ctp`）；有 `accounts` 时不用 |
+| `accounts` | 多个交易账户，见下节；没有时只有 `td_exchange` 一个账户 |
+
+### 多个交易账户（C++ `demo_ctp_live`）
+
+`run.accounts` 每项一个账户，模板见 [`ctp_config.multi.example.json`](../config/ctp_config.multi.example.json)：
+
+| 字段 | 必填 | 说明 |
+|------|:----:|------|
+| `td_exchange` | 是 | `exchanges` 里这个账户的 Td 条目名 |
+| `strategies` | 多账户时是 | 这个账户跑的策略（`strategy_info.conf` 里的名字）；策略只往本账户下单 |
+| `risk_conf` | 多账户时是 | 这个账户的风控文件（格式同 `risk.conf`，含限额和启动持仓）；相对路径相对配置目录（`demo_ctp_live` 为 `/shared/`） |
+
+- 每个账户一套 Td + Ts + 订单流水（`journal/orders_<账户>_<交易日>.log`），行情 Md 和信号 Ss 共用。
+- 启动时拒绝：同一 Td 条目写两次、两个条目是同一经纪商 + 账户、两个账户 `flow_path` 相同、两个账户共用一份风控文件、同一策略写在两个账户下；不止一个账户时缺 `strategies` 或 `risk_conf`。报错只带条目名，不带账户号。
+- 同一套策略参数要跑两个账户：在 `strategy_info.conf` 里复制一份换个名字。
+- 自成交检查和账户级风控都按账户算，不跨账户合并。
+- 设了 `PLOUTUS_CTP_TD_KEY` 时只用它指的那一个账户（忽略 `accounts`）；`demo_ctp_live` 启动时清掉这个变量。
 
 ### 使用方式
 

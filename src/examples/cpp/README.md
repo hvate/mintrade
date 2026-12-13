@@ -19,7 +19,7 @@
 | `demo_historical_tick_replay` | `run_factor_replay.py` | tick → Ss → Ts → regression |
 | `demo_market_update_backtest` | `run_factor_backtest.py` | `*.market_update` → RegressionFast |
 | `demo_live_trading_system` | `trade_server.py` | tick → Ss → Ts → regression（监控输出） |
-| `demo_ctp_live` | `test_ctp.py` / 实盘 | 统一 CTP 实盘 demo：`--connect`（仅 Md/Td）、`--strategy`、`--full`（见下文） |
+| `demo_ctp_live` | `test_ctp.py` / 实盘 | CTP 实盘：Md → Ss → 策略 → Ts → Td，支持多个交易账户（见下文） |
 | `demo_ctp_signal_live` | — | **CTP Md 实时行情** → Ss → 单因子 `PUB_SIG` 写入文本 log（无 Td） |
 | `demo_tick_replay_dump` | `replay.py` | tick → TickDumper → FileSysDb |
 | `demo_dump_market_update` | `dump_market_update.py` | tick → Ss → SignalDumper → `*.market_update` |
@@ -55,7 +55,7 @@
 | `demo_oes_md_dump` | `oes.py` | **证券 L2** OES `Md` → `TickDumper`（统一 L2 亦可用 `demo_md_l2_dump` + `oes`） |
 | `demo_md_l2_dump` | `md_l2_template.py` / `sipui.py` / `remd.py` 等 | **期货或证券 L2**（`PLOUTUS_MD_L2_VENDOR`；至少一种 L2 适配器编入） |
 
-未提供 C++ 对等示例：CTP 连通见 `demo_ctp_live --connect`。
+未提供 C++ 对等示例：CTP 实盘见 `demo_ctp_live`（真实下单，没有只连通的模式）。
 
 ## 构建（CMake）
 
@@ -144,7 +144,7 @@ bash scripts/run-cpp-demos.sh middleware   # ZMQ / AMQP 有界冒烟（需对应
 | `bridge` | 2 | bridge 回测包装 |
 | `pricer` | 7 | cond_trader、model_dumper、order_handler、dry-run 等 |
 | `middleware` | ≤4 | `demo_amqsvr`+`demo_amqmd`、`demo_zmqsvr`+`demo_zmqmd`（有界 timeout） |
-| `ctp` | 1 | `demo_ctp_live --strategy` + `PLOUTUS_DEMO_DRY_RUN=1`（需 CTP 配置） |
+| `ctp` | 0 | 始终跳过：`demo_ctp_live` 只做实盘、会真实下单，脚本从不启动它 |
 | `all` | — | `core` + middleware + ctp（缺则 SKIP） |
 
 其余 **14** 个 demo 为 CTP / 中间件 / 厂商 SDK 条件编译目标，见下文各节单独构建与运行。
@@ -696,13 +696,9 @@ bash scripts/run-ploutus.sh build/bin/demo_ctp_signal_live
 
 ## Demo — CTP 实盘（`demo_ctp_live`）
 
-`demo_ctp_live` 是单一可执行文件，通过 CLI 或 `PLOUTUS_CTP_MODE` 选择层级：
+**目的**：完整实盘管线——**CTP 行情 → 因子计算 → 信号 → 策略 → CTP 报单**，单进程直连柜台，订单真实发出。实现见 [`live/demo_ctp_live.cpp`](live/demo_ctp_live.cpp)、[`demo_ctp_config.hpp`](demo_ctp_config.hpp)。
 
-| 模式 | CLI / env | 作用 |
-|------|-----------|------|
-| **connect** | `--connect`（默认） | CTP Md+Td 登录、合约订阅（`SUB_MKT`）、可选持仓/资金查询；**无** Signal Server / regression |
-| **strategy** | `--strategy` | Md → Ss → `regression_t` → Ts → Td；支持 `PLOUTUS_DEMO_DRY_RUN=1` |
-| **full** | `--full` | 与 strategy 相同管线，额外打印中文全链路警告与说明 |
+**警告**：连的是**真实 CTP**（SimNow 或生产），务必先用仿真账户；本入口强制关掉 dry-run（`PLOUTUS_DEMO_DRY_RUN` 被覆盖为 0）。建议设 `PLOUTUS_RUN_SECONDS` 限制运行时长。退出时不撤单、不平仓。
 
 **构建**（需 `PLOUTUS_BUILD_CTP=ON`，且 `src/adapters/ctp/v6.3.15/lib/` 下有厂商 SDK）：
 
@@ -715,95 +711,71 @@ cmake -B build \
 cmake --build build --target demo_ctp_live -j
 ```
 
-**配置**（勿将真实口令提交 Git）：复制 `config/ctp_config.example.json` 为 `config/ctp_config.json` 填入 SimNow/券商参数并 `chmod 600`，或设置 `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*`（见 `demo_ctp_config.hpp`）。
+**固定路径**（写死在代码里，部署时不用 export 配置路径）：
 
-**运行示例**：
+| 内容 | 路径 |
+|------|------|
+| 柜台账号文件 | `/shared/ctp_config.json`（权限 600，格式见 [CONFIG.md § ctp_config.json](../../../docs/CONFIG.md#ctp_configjson)） |
+| 策略 / 因子 / 风控配置 | `/shared/`：`signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`risk.conf`，多账户时还有各账户的风控文件 |
+| 日志 | `/shared/log/trade_YYYYMMDDHHMM.log` |
+| 订单流水 | `journal/orders_<账户>_<交易日>.log`（`PLOUTUS_ORDER_JOURNAL_DIR` 可改目录） |
+| CTP 交易流文件 | `ctp_flow/td_<经纪商>_<账户>/`（账号文件 td 条目的 `flow_path` 可改），每个账户一个目录 |
 
 ```bash
-export PLOUTUS_CTP_CONFIG=$PWD/config/ctp_config.json   # 权限 600，已被 .gitignore 忽略
-
-# 1) 仅验证 Md/Td 连通（默认 300s，每 30s 打印 tick 计数）
-build/bin/demo_ctp_live --connect
-
-# 2) 策略骨架（首次建议 dry-run）
-export PLOUTUS_DEMO_DRY_RUN=1
-export PLOUTUS_RUN_SECONDS=300
-build/bin/demo_ctp_live --strategy
-
-# 3) 全链路说明模式（与 --strategy 相同逻辑）
-build/bin/demo_ctp_live --full
+build/bin/demo_ctp_live
+# 或处理 libstdc++ 路径：bash scripts/run-ploutus.sh build/bin/demo_ctp_live
 ```
 
-也可用 `bash scripts/run-ploutus.sh build/bin/demo_ctp_live --connect` 处理 `libstdc++` 路径。
+### 单账户与多账户
 
-### strategy / full 管线说明
-
-**目的**：演示完整实盘管线——**CTP 行情 → 因子计算 → 信号 → 小策略 → CTP 报单**，单进程直连 SimNow/券商柜台。实现见 `demo_ctp_common.hpp` + `demo_ctp_live.cpp`。
-
-**警告**：
-
-- 默认连接**真实 CTP**（SimNow 或生产）。务必使用**仿真账户**，勿将生产口令写入 Git。
-- **首次联调**请设 `PLOUTUS_DEMO_DRY_RUN=1`（只收行情、打印报单、不登录交易 front）。
-- 建议设 `PLOUTUS_RUN_SECONDS` 限制运行时长。
+- **单账户**（账号文件的 `run` 里只有 `td_exchange`）：一个 Td + 一个 Ts，跑 `PLOUTUS_STRATEGY`（默认 `regression.smoke`）一个策略，风控用全局 `risk.conf`。
+- **多账户**（`run.accounts`，模板见 [`config/ctp_config.multi.example.json`](../../../config/ctp_config.multi.example.json)）：每个账户一套 Td + Ts + 订单流水，行情 Md 和信号 Ss 共用；每个账户写自己跑哪些策略（`strategies`）和风控文件（`risk_conf`，相对路径相对 `/shared/`），策略只往自己账户的 Ts 下单。启动时先检查各账户的风控文件能读、是 JSON 对象，有错直接退出。
+- 账号文件里账户之间冲突（同一 td 条目、同一经纪商 + 账户、同一流文件目录、共用风控文件、同一策略写在两个账户下），或多账户时有账户缺 `strategies` / `risk_conf`，启动时报错退出。
+- 自成交检查和账户级风控（限额、报撤单笔数、当日亏损熔断）都是**按账户**算的，不跨账户合并。
 
 ### 架构
-
-```
-  ┌─────────────────┐     tick 回调      ┌──────────────────┐
-  │ ctp::md_exchange│ ─────────────────► │ signal_server_t  │
-  │     _t (CTP Md) │                    │  (signals.conf)  │
-  └─────────────────┘                    └────────┬─────────┘
-                                                  │ 因子更新
-                                                  ▼
-  ┌─────────────────┐     报单/撤单        ┌──────────────────┐
-  │ ctp::td_exchange│ ◄───────────────── │  trade_server_t  │
-  │     _t (CTP Td) │                    │      (OMS)       │
-  └────────┬────────┘                    └────────▲─────────┘
-           │ 成交回报                              │
-           └──────────────────────────────────────┤
-                                                  │
-                                         ┌────────┴─────────┐
-                                         │   regression_t   │
-                                         │ (strategy_info)  │
-                                         └──────────────────┘
-```
-
-dry-run 模式下 `ctp::td_exchange_t` 替换为进程内 `td_dry_run_t`：打印 `PLC_ORD` 并返回 `REJECT`，策略不会挂起等待成交。
-
-Mermaid 版本：
 
 ```mermaid
 flowchart LR
   CTP_MD[ctp::md_exchange_t]
   SS[signal_server_t]
-  TS[trade_server_t]
-  CTP_TD[ctp::td_exchange_t]
-  STRAT[regression_t]
+  subgraph A[账户 A]
+    STRAT_A[regression_t × N]
+    TS_A[trade_server_t]
+    TD_A[ctp::td_exchange_t]
+  end
+  subgraph B[账户 B]
+    STRAT_B[regression_t × M]
+    TS_B[trade_server_t]
+    TD_B[ctp::td_exchange_t]
+  end
   CTP_MD --> SS
-  SS --> STRAT
-  STRAT --> TS
-  TS --> CTP_TD
-  CTP_MD -.行情回调.-> SS
-  CTP_TD -.回报.-> TS
+  SS --> STRAT_A
+  SS --> STRAT_B
+  STRAT_A --> TS_A --> TD_A
+  STRAT_B --> TS_B --> TD_B
+  TD_A -.回报.-> TS_A
+  TD_B -.回报.-> TS_B
 ```
 
-### 代码 walkthrough（`demo_ctp_live` strategy/full）
+单账户时只有一组。
+
+### 代码 walkthrough
 
 | 步骤 | 代码块 | 作用 |
 |------|--------|------|
-| 1 | `init_logging()` + `print_banner()` | 初始化日志，打印策略名 / 交易日 / 配置目录 |
-| 2 | `print_live_trading_warning()` | 打印实盘风险警告；dry-run 时提示只收行情 |
-| 3 | `load_ctp_config()` | 从 `PLOUTUS_CTP_CONFIG` JSON 或 `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*` 读取 Md/Td 连接参数（**无硬编码口令**） |
-| 4 | `load_backtest_configs()` | 加载 `signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`risk.conf` |
-| 5 | `md_exchange_t(...)` | 连接 CTP 行情 front，订阅 `symbol_list.conf` 中合约，tick 经回调送入 Ss |
-| 6 | `make_ctp_td()` 或 `td_dry_run_t` | 真实 CTP 交易 front，或 dry-run 模拟拒单 |
-| 7 | `signal_server_t::new_signal_server(md, false)` | 按 `signals.conf` 实时算因子；`multithread=false` 与录播 demo 一致，避免竞态 |
-| 8 | `trade_server_t::new_trade_server(td)` | 订单路由：策略 `PLC_ORD` → Td → 柜台 |
-| 9 | `regression_t::new_strategy(...)` | 默认 `regression.smoke`，`pricer_type=NEXT_TICK_MR`（见 `strategy_info.conf`） |
-| 10 | `strat->start()` + 主循环 `sleep` | CTP 异步回调驱动；`PLOUTUS_RUN_SECONDS` 超时调用 `stop()` |
-| 11 | `show_status` / `show_position` / `show_pnl` | 退出前打印策略状态、持仓与 PnL 明细 |
+| 1 | `init_live_logging()` | 日志写到 `/shared/log/` |
+| 2 | `load_ctp_config_from_json("/shared/ctp_config.json")` | 读 Md 和各账户的 Td 参数（**无硬编码口令**），检查账户之间不冲突 |
+| 3 | `load_backtest_configs()` | 加载 `signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`risk.conf` |
+| 4 | `resolve_risk_conf()` | 多账户时先检查各账户的风控文件 |
+| 5 | `md_exchange_t(...)` + `signal_server_t::new_signal_server(md, false)` | 共用的行情和因子 |
+| 6 | 每个账户：`make_ctp_td()` → `trade_server_t::new_trade_server(_with_config)` → `open_journal()` → `init_query()` | Td、Ts（多账户时风控来自 `risk_config_t::from_file`）、订单流水、启动查询 |
+| 7 | 每个策略：`regression_t::new_strategy(name, day, ts, ss)` | 绑定到所属账户的 Ts |
+| 8 | `start()` + 主循环 | CTP 异步回调驱动；全部策略停下或 `PLOUTUS_RUN_SECONDS` 到时 `stop()` |
+| 9 | 各 Ts `wait_idle()` → `engine.shutdown()` | 处理完在途命令后按 策略 → Md → Ss → Ts → Td 关停 |
+| 10 | `show_status` / `show_position` / `show_pnl` | 每个策略打印状态、持仓与 PnL 明细 |
 
-**策略与 pricer**：默认 `PLOUTUS_STRATEGY=regression.smoke`，对应 `strategy_info.conf` 中：
+**策略与 pricer**：单账户默认 `PLOUTUS_STRATEGY=regression.smoke`，对应 `strategy_info.conf` 中：
 
 ```json
 "regression.smoke": {
@@ -817,59 +789,38 @@ flowchart LR
 }
 ```
 
-因子定义在 `signals.conf`；合约映射在 `symbol_list.conf`（示例 `rb` → `rb1705`）。实盘时请按当前主力合约修改 `symbol_list.conf` 与 CTP 订阅。
-
-### 配置文件
-
-| 文件 | 路径 | 说明 |
-|------|------|------|
-| CTP 连接 | `PLOUTUS_CTP_CONFIG` | 复制 `ctp_config.example.json` 并填入 SimNow/券商 Md+Td |
-| `signals.conf` | `$PLOUTUS_CONFIG_DIR/signals.conf` | 因子定义（如 `rb_bv_DIFF_LINEAR_SHIFT_1s`） |
-| `strategy_info.conf` | `.../strategy_info.conf` | 策略参数、`pricer_type`、信号权重 |
-| `symbol_list.conf` | `.../symbol_list.conf` | 品种 → 合约、ticksize、乘数 |
-| `risk.conf` | `.../risk.conf` | 保证金与 max_size 风控 |
-
-SimNow 与生产：JSON 中 front 地址不同（SimNow 见 `ctp_config.example.json` 注释地址）；生产环境需券商提供的 Md/Td front、穿透 `appid`/`authcode`。
+因子定义在 `signals.conf`；合约映射在 `symbol_list.conf`（示例 `rb` → `rb1705`）。实盘时请按当前主力合约修改 `symbol_list.conf` 与 CTP 订阅。同一套策略参数要跑两个账户时，在 `strategy_info.conf` 里复制一份换个名字。
 
 ### 预期输出
 
-启动后大致可见：
-
 ```
-=== C++ demo: CTP 全链路实盘（Md → Ss → Strategy → Ts → Td） ===
-strategy     : regression.smoke
-...
-╔══════════════════════════════════════════════════════════════╗
-║  警告：本程序连接 CTP 柜台，策略可能自动报单与成交。          ║
-...
---- pipeline ---
-1. CTP Md (md_exchange_t)     : 接收实盘 tick
-2. Signal Server (Ss)         : signals.conf 定义因子，tick 驱动更新
+--- account td_account_a ---
+risk conf      : /shared/risk_account_a.conf
+order journal  : journal/orders_<账户>_<交易日>.log
+flow path      : ctp_flow/td_<经纪商>_<账户>/
+strategy       : <策略名> (trade contract rb1705)
 ...
 --- run (strat.start; CTP callbacks drive the loop) ---
-[INFO] [Strategy regression.smoke] subscribe market data rb1705 successfully
 ...
 --- status (60s) ---
+[td_account_a] <策略名>
 strategy ticks : 1234
 total pnl      : 0.00
-pos_signal     : ...
 ```
 
-dry-run 下若策略触发报单，会出现 `[dry-run] PLC_ORD contract=rb1705 ...`。退出时打印 `show_position()` / `show_pnl()` 明细。
+退出时每个策略打印 `show_status()` / `show_position()` / `show_pnl()` 明细。
 
 ### `demo_ctp_live` 环境变量
 
+配置路径固定（见上表），只保留运行参数：
+
 | 变量 | 默认 | 说明 |
 |------|------|------|
-| `PLOUTUS_CONFIG_DIR` | `config` | 策略与因子 conf 目录 |
-| `PLOUTUS_STRATEGY` | `regression.smoke` | `strategy_info.conf` 中的策略名 |
-| `PLOUTUS_TRADING_DAY` | `20161111` | 传给 `regression_t::new_strategy` |
-| `PLOUTUS_CTP_CONFIG` | — | CTP JSON（Md/Td） |
-| `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*` | — | 无 JSON 时的 front/经纪/用户/密码 |
-| `PLOUTUS_CTP_APPID` / `PLOUTUS_CTP_AUTHCODE` | — | 穿透认证（SimNow 见 example JSON） |
-| `PLOUTUS_DEMO_DRY_RUN` | — | `1`：不连 CTP Td，订单只打印 |
-| `PLOUTUS_RUN_SECONDS` | `0` | >0 时到时 `strat.stop()` |
-| `PLOUTUS_STATUS_INTERVAL` | `60` | 周期性打印 tick 数 / PnL / 信号 |
+| `PLOUTUS_STRATEGY` | `regression.smoke` | 单账户、没写 `strategies` 时跑的策略 |
+| `PLOUTUS_TRADING_DAY` | 当天 | 传给 `regression_t::new_strategy`，也用于订单流水文件名 |
+| `PLOUTUS_RUN_SECONDS` | `0` | >0 时到时 `stop()` 全部策略 |
+| `PLOUTUS_STATUS_INTERVAL` | `60` | 周期性打印各策略 tick 数 / PnL / 信号 |
+| `PLOUTUS_ORDER_JOURNAL_DIR` | `journal` | 订单流水目录 |
 
 ## 环境变量
 
@@ -892,16 +843,12 @@ dry-run 下若策略触发报单，会出现 `[dry-run] PLC_ORD contract=rb1705 
 | `PLOUTUS_TD_PASS_RATE` | `1.0`（`demo_historical_tick_replay` / `demo_live_trading_system` / `demo_pricer_order_handler`，`TdRander` 成交率） |
 | `PLOUTUS_TD_SIM` | `rander`（`demo_live_trading_system`：`rander` 或 `market`） |
 | `PLOUTUS_SLIPPAGE` | `0.0`（`demo_market_update_backtest` / `demo_live_trading_system` `TdMarket` 滑点，单位 tick） |
-| `PLOUTUS_CTP_MODE` | `connect`（`connect` / `strategy` / `full`；与 CLI 二选一） |
-| `PLOUTUS_CTP_CONFIG` | —（CTP JSON；见 `ctp_config.example.json`） |
+| `PLOUTUS_CTP_CONFIG` | —（CTP JSON；见 `ctp_config.example.json`；`demo_ctp_live` 不用它，固定读 `/shared/ctp_config.json`） |
 | `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*` | —（无 JSON 时的 front/经纪/用户/密码） |
 | `PLOUTUS_CTP_APPID` / `PLOUTUS_CTP_AUTHCODE` | —（CTP 穿透认证） |
-| `PLOUTUS_SUB_CONTRACT` | —（`--connect`：单合约订阅；默认 `instrs.txt` 或 `PLOUTUS_DUMP_CONTRACT`） |
-| `PLOUTUS_CONNECT_QUERY_DELAY` | `5`（`--connect`：登录后多少秒查询持仓/资金） |
-| `PLOUTUS_CONNECT_SKIP_QUERY` | —（`--connect`：`1` 跳过 Td 查询） |
-| `PLOUTUS_RUN_SECONDS` | `300`（connect）/ `0`（strategy：>0 时 `strat.stop()`） |
-| `PLOUTUS_STATUS_INTERVAL` | `30`（connect）/ `60`（strategy / 中间件 demo） |
-| `PLOUTUS_DEMO_DRY_RUN` | —（strategy/full：`1` 时只收行情、日志拒单，不连 Td） |
+| `PLOUTUS_CTP_TD_FLOW_PATH` | —（无 JSON 时 CTP 交易流文件目录；空 = `ctp_flow/td_<经纪商>_<账户>/`） |
+| `PLOUTUS_RUN_SECONDS` | `0`（`demo_ctp_live`：>0 时到时 `stop()`；中间件 demo 见各节） |
+| `PLOUTUS_STATUS_INTERVAL` | `60`（`demo_ctp_live` / 中间件 demo） |
 | `PLOUTUS_INSTRS_FILE` | `<config>/instrs.txt`（`demo_amqsvr` / `demo_amqsvr_ctp` / `demo_amqmd` / `demo_zmqsvr` / `demo_zmqsvr_ctp` / `demo_zmqmd`） |
 | `PLOUTUS_REPLAY_PASSES` | `0`（服务端 demo：默认循环 tick 文件 10000 次） |
 | `PLOUTUS_AMQP_HOST` / `PORT` / `USER` / `PASSWORD` | `localhost` / `5672` / `guest` / `guest` |

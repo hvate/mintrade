@@ -8,8 +8,12 @@
 #include "ThostFtdcTraderApi.h"
 #include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
+#include <boost/filesystem.hpp>
+
+#include <cctype>
 #include <map>
 #include <optional>
+#include <stdexcept>
 
 using namespace ctp;
 using namespace ploutus::exchange::ftdc;
@@ -28,25 +32,58 @@ namespace
         CThostFtdcRspInfoField> _imp_t;
 } // namespace
 
+std::string ctp::td_flow_path(const std::string& broker, const std::string& user, const std::string& flow_dir)
+{
+    // 账户字段只留安全字符，拼出来的目录不会跑到别处
+    const auto safe = [](std::string text) {
+        for (auto& c : text)
+        {
+            const auto uc = static_cast<unsigned char>(c);
+            if (!std::isalnum(uc) && c != '-' && c != '_' && c != '.') c = '_';
+        }
+        return text;
+    };
+
+    auto path = flow_dir.empty() ? "ctp_flow/td_" + safe(broker) + "_" + safe(user) : flow_dir;
+    if (path.back() != '/') path += '/';
+    return path;
+}
+
+std::string ctp::make_td_flow_dir(const std::string& broker, const std::string& user, const std::string& flow_dir)
+{
+    const auto path = td_flow_path(broker, user, flow_dir);
+    // 去掉结尾的 '/' 再建：有的 Boost 版本对带结尾分隔符的路径报错；只剩 "/" 时是根目录，不用建
+    const auto dir = path.substr(0, path.size() - 1);
+    if (dir.empty()) return path;
+
+    boost::system::error_code ec;
+    boost::filesystem::create_directories(dir, ec);
+    if (ec) throw std::runtime_error("cannot create ctp flow dir " + path + ": " + ec.message());
+    return path;
+}
+
 class td_exchange_t::exchange_imp_t : private _imp_t
 {
     private:
-        CThostFtdcTraderApi* create_trader_api()
+        // 先建好流文件目录再建 API：CTP 拿这个目录直接拼文件名，目录不在就记不下续传位置
+        static CThostFtdcTraderApi* create_trader_api(const std::string& broker, const std::string& user, const std::string& flow_dir)
         {
-            return CThostFtdcTraderApi::CreateFtdcTraderApi();
+            const auto path = make_td_flow_dir(broker, user, flow_dir);
+            return CThostFtdcTraderApi::CreateFtdcTraderApi(path.c_str());
         }
 
     public:
-        exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password)
-          : exchange_imp_t(ip, broker, user, password, CThostFtdcTraderApi::CreateFtdcTraderApi())
+        exchange_imp_t(const std::string& ip,
+            const std::string& broker,
+            const std::string& user,
+            const std::string& password,
+            const std::string& appid,
+            const std::string& authcode,
+            const std::string& flow_dir)
+              : exchange_imp_t(ip, broker, user, password, create_trader_api(broker, user, flow_dir))
         {
-        }
-
-        exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& appid, const std::string& authcode)
-          : exchange_imp_t(ip, broker, user, password, create_trader_api())
-        {
-                appid_ = appid;
-                authcode_ = authcode;
+            appid_ = appid;
+            authcode_ = authcode;
         }
 
         using _imp_t::run;
@@ -898,13 +935,23 @@ void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password)
-  : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password))
+  : td_exchange_t(ip, broker, user, password, std::string(), std::string(), std::string())
 {
-    impl_->run();
 }
 
 td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& appid, const std::string& authcode)
-  : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, appid, authcode))
+  : td_exchange_t(ip, broker, user, password, appid, authcode, std::string())
+{
+}
+
+td_exchange_t::td_exchange_t(const std::string& ip,
+    const std::string& broker,
+    const std::string& user,
+    const std::string& password,
+    const std::string& appid,
+    const std::string& authcode,
+    const std::string& flow_dir)
+      : impl_(std::make_unique<exchange_imp_t>(ip, broker, user, password, appid, authcode, flow_dir))
 {
     impl_->run();
 }

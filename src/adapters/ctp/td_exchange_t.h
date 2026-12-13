@@ -22,12 +22,42 @@ class CThostFtdcTraderApi;
 
 namespace ctp
 {
+    /**
+     * CTP 交易流文件目录（私有流断点续传的位置等，Private.con 一类文件）：flow_dir 为空时取
+     * "ctp_flow/td_<经纪商>_<账户>/"（相对当前目录），每个账户一个；结尾补 "/"（CTP 直接拿它拼文件名）。
+     * 经纪商、账户里除字母、数字、'-'、'_'、'.' 以外的字符换成 '_'。
+     * @param broker 经纪商代码
+     * @param user 账户
+     * @param flow_dir 指定的目录，空 = 按账户取默认
+     * @return 以 "/" 结尾的目录
+     */
+    std::string td_flow_path(const std::string& broker, const std::string& user, const std::string& flow_dir);
+
+    /**
+     * 取 td_flow_path 的目录并建好（已有就直接用）。
+     * @param broker 经纪商代码
+     * @param user 账户
+     * @param flow_dir 指定的目录，空 = 按账户取默认
+     * @return 以 "/" 结尾的目录
+     * @throws std::runtime_error 目录建不了（比如同名的是个文件）
+     */
+    std::string make_td_flow_dir(const std::string& broker, const std::string& user, const std::string& flow_dir);
+
     class td_exchange_t final : public ploutus::i::sender_i, public ploutus::i::lifecycle_i, public ploutus::i::order_recovery_i,
         public ploutus::i::external_order_source_i, public ploutus::i::td_session_source_i
     {
         public:
+            // 流文件放在按账户分的默认目录（见 td_flow_path），同一进程里开几个账户互不覆盖
             td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password);
             td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& appid, const std::string& authcode);
+            /**
+             * 指定流文件目录。
+             * @param appid 看穿式认证的 AppID，空 = 不认证
+             * @param authcode 看穿式认证的认证码
+             * @param flow_dir 流文件目录，空 = 按账户取默认；不存在就建，建不了抛 std::runtime_error
+             */
+            td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& appid,
+                const std::string& authcode, const std::string& flow_dir);
             // 用给定的柜台 API 实例（单测里的假实现）代替新建的 CTP API；本对象接管它，shutdown 时 Release
             td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, CThostFtdcTraderApi* api);
 

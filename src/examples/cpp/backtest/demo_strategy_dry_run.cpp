@@ -6,7 +6,7 @@
  *
  * MdReplayer -> Ss -> regression_t -> Ts -> td_dry_run_t（打印 PLC_ORD 并 REJECT）。
  * 与 demo_historical_tick_replay（TdRander 真实仿真成交）对照；
- * 与 demo_ctp_live --strategy + PLOUTUS_DEMO_DRY_RUN 的录播版等价思路。
+ * 相当于 demo_ctp_live 的链路换成录播行情、Td 只打印不下单（demo_ctp_live 本身只做实盘）。
  */
 
 #include "demo_common.hpp"

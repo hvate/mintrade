@@ -55,6 +55,8 @@ dist/
 
 # --- Logs / temp ---
 *.log
+# CTP 交易流文件（按账户分目录，见 ctp::td_flow_path）
+ctp_flow/
 /tmp/
 
 # --- 柜台账号（含密码）只放本地，权限 600；从 config/ctp_config.example.json 复制 ---

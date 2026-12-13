@@ -1,7 +1,7 @@
 /*
  * CTP 交易适配器（ctp::td_exchange_t）：用假柜台 API 驱动真实适配器，不连前置。
  * 覆盖登录、报单字段、撤单标识、成交去重、跨会话回报、外部撤单、持仓 / 资金查询、
- * 在途单恢复查询和断线推送。
+ * 在途单恢复查询和断线推送；流文件目录按账户分开。
  */
 
 #include "ctp_stub_trader_api.h"
@@ -12,8 +12,12 @@
 #include <protobuf/order_t.pb.h>
 #include <protobuf/query_t.pb.h>
 
+#include <boost/filesystem.hpp>
+
 #include <cstring>
+#include <fstream>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -695,4 +699,34 @@ TEST_CASE("ctp td: shutdown releases the counter API", "[ctp][td]")
     auto f = std::make_unique<fixture_t>();
     f->td->shutdown();
     CHECK(f->counter.released);
+}
+
+TEST_CASE("ctp td: each account gets its own flow dir unless one is given", "[ctp][td]")
+{
+    CHECK(ctp::td_flow_path("9999", "u1", "") == "ctp_flow/td_9999_u1/");
+    CHECK(ctp::td_flow_path("9999", "u2", "") != ctp::td_flow_path("9999", "u1", ""));
+    CHECK(ctp::td_flow_path("rh_9999", "u1", "") == "ctp_flow/td_rh_9999_u1/");
+    // 账户字段里的路径字符换掉，目录不会跑到别处
+    CHECK(ctp::td_flow_path("../x", "a/b c", "") == "ctp_flow/td_.._x_a_b_c/");
+    CHECK(ctp::td_flow_path("9999", "u1", "flow/acct1") == "flow/acct1/");
+    CHECK(ctp::td_flow_path("9999", "u1", "flow/acct1/") == "flow/acct1/");
+}
+
+TEST_CASE("ctp td: the flow dir is created, and a file in its place throws", "[ctp][td]")
+{
+    namespace fs = boost::filesystem;
+    const auto root = fs::temp_directory_path() / fs::unique_path("ctp_flow_test-%%%%-%%%%");
+    const auto dir = (root / "a" / "b").string();
+
+    const auto path = ctp::make_td_flow_dir("9999", "u1", dir);
+    CHECK(path == dir + "/");
+    CHECK(fs::is_directory(dir));
+    CHECK(ctp::make_td_flow_dir("9999", "u1", dir) == path);   // 已有的目录直接用
+
+    const auto file = (root / "file").string();
+    std::ofstream(file) << "x";
+    CHECK_THROWS_AS(ctp::make_td_flow_dir("9999", "u1", file), const std::runtime_error&);
+
+    boost::system::error_code ec;
+    fs::remove_all(root, ec);
 }

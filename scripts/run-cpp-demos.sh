@@ -14,8 +14,8 @@
 #   bridge    — bridge_marketdata + bridge regression feed
 #   pricer    — cond_trader, model_dumper, order_handler, dry-run, …
 #   middleware — demo_amqsvr + demo_amqmd and/or demo_zmqsvr + demo_zmqmd (if built)
-#   ctp       — demo_ctp_live --strategy with PLOUTUS_DEMO_DRY_RUN=1 (if built + config)
-#   all       — core + middleware (skip missing) + ctp dry-run (skip if no config)
+#   ctp       — always SKIP: demo_ctp_live is live-only (real orders, fixed /shared config, no dry-run)
+#   all       — core + middleware (skip missing) + ctp (SKIP)
 #   list      — print groups and demo names
 #
 # See src/examples/cpp/README.md for per-demo env vars.
@@ -117,7 +117,7 @@ Groups:
   bridge      bridge backtest helpers
   pricer      cond_trader, order_handler, dry-run, …
   middleware  AMQP / ZMQ server+client pairs (when built)
-  ctp         demo_ctp_live dry-run strategy (when built + config)
+  ctp         SKIP (demo_ctp_live trades live; run it by hand)
   all         core + middleware + ctp (best effort)
   list        print demo names per group
 
@@ -136,7 +136,7 @@ list_groups() {
     done
     echo ""
     echo "  middleware (conditional): demo_amqsvr demo_amqmd demo_zmqsvr demo_zmqmd"
-    echo "  ctp (conditional): demo_ctp_live --strategy (PLOUTUS_DEMO_DRY_RUN=1)"
+    echo "  ctp: SKIP (demo_ctp_live trades live; run it by hand)"
 }
 
 ensure_build() {
@@ -283,26 +283,11 @@ run_middleware() {
 }
 
 run_ctp_dry_run() {
-    if ! demo_exists demo_ctp_live; then
-        echo ">>> SKIP demo_ctp_live (rebuild with PLOUTUS_BUILD_CTP=ON)"
-        return 0
-    fi
+    # demo_ctp_live 只做实盘：不认 --strategy 等参数、强制关掉 PLOUTUS_DEMO_DRY_RUN、
+    # 固定读 /shared/ctp_config.json。冒烟跑它会用那份账号真实下单，所以这里从不启动它。
     echo ""
-    echo ">>> demo_ctp_live --strategy (PLOUTUS_DEMO_DRY_RUN=1)"
-    set +e
-    timeout 30 env PLOUTUS_DEMO_DRY_RUN=1 PLOUTUS_RUN_SECONDS=10 \
-        "${DEMO_DIR}/demo_ctp_live" --strategy
-    local rc=$?
-    set -e
-    if [[ "${rc}" -eq 1 ]]; then
-        echo ">>> SKIP demo_ctp_live (CTP config missing; set PLOUTUS_CTP_CONFIG)"
-        return 0
-    fi
-    if [[ "${rc}" -eq 124 ]]; then
-        echo ">>> demo_ctp_live stopped after timeout (expected for smoke)"
-        return 0
-    fi
-    return "${rc}"
+    echo ">>> SKIP demo_ctp_live (live trading only, never started by this script; run it by hand)"
+    return 0
 }
 
 case "${GROUP}" in

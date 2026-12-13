@@ -11,6 +11,7 @@ set(_ut_srcs
     core/logger_test.cpp
     core/market_data_test.cpp
     conf/conf_test.cpp
+    conf/ctp_config_test.cpp
     trade/td_fake.cpp
     md/md_fake.cpp
     trade/td_test.cpp

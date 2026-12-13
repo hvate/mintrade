@@ -204,13 +204,7 @@ namespace ploutus
 
     inline std::shared_ptr<sender_i> make_ctp_td(const ctp_endpoint_t& ep)
     {
-        if (!ep.appid.empty() || !ep.authcode.empty())
-        {
-            return std::make_shared<td_exchange_t>(
-                ep.ip, ep.broker, ep.user, ep.password, ep.appid, ep.authcode);
-        }
-
-        return std::make_shared<td_exchange_t>(ep.ip, ep.broker, ep.user, ep.password);
+        return std::make_shared<td_exchange_t>(ep.ip, ep.broker, ep.user, ep.password, ep.appid, ep.authcode, ep.flow_path);
     }
 
     inline void print_signal_summary(const std::shared_ptr<regression_t>& strat)
