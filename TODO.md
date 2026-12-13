@@ -191,7 +191,10 @@
 - [ ] **多账户同时下单的缺口**：一个 Td + 一个 Ts 对应一个账户已经能跑（账本、风控、关卡、会话、订单流水都按 Ts 分开），但：① `CreateFtdcTraderApi()` 没给 flow 目录，多个 CTP 账户共用当前目录的流文件；② Python `mkt.Ts` 只能用全局 `risk.conf`（C++ 可用 `new_trade_server_with_config`），`total_margin` / `max_daily_loss` / 启动持仓是按账户的；③ `ctp_config.json` 的 `run` 只选一个 td，没有多账户入口；④ 没有跨账户视图，自成交检查只在一个 Ts 内（同一实控人的多个账户有合规问题）
 - [ ] **`include/ploutus/{ctp,rem,ustp,xtp}/` 下的柜台头文件是旧副本**：和 `src/adapters/` 里的早已不同步（本次只给它们补了 `shutdown()`），应改成符号链接或删除
 - [ ] **`demo_ctp_common.hpp` 没有 demo 引用**：connect / full / dry-run 分支已由各自独立的 demo 取代，确认后删除
-- [ ] **其他柜台的连接状态**：FTDC 模板（`td_exchange_imp_t`）已在连上 / 登录时推 `TD_SESSION`，REM / USTP / XTP 的对外类还没实现 `td_session_source_i`，断线回调也没接
+- [ ] **其他柜台的连接状态**：FTDC 模板（`td_exchange_imp_t`）在连上 / 登录 / 断线时都推 `TD_SESSION`，REM / XTP 的断线回调已转到模板；但 REM / USTP / XTP 的对外类还没实现 `td_session_source_i`，Ts 收不到
+- [x] **FTDC 模板：断线状态和同步发送失败**：`OnFrontDisconnected` 推 `DISCONNECTED` 从 CTP 适配器移进模板（REM `OnDisConnection`、XTP `OnDisconnected` 在 SPI 包装里转过去）；`do_submit_order` / `do_submit_cancel` 默认返回 API 的同步返回码，非 0 转成 `REJECT` / `CANCEL_REJECTED`，外部撤单（`EXT_ABT`）也一样。之前只有 CTP 这样做，REM / USTP / XTP 发单失败时订单一直挂在在途表。XTP 成功返回订单号，在 API 包装里换算成 0。`./ut "[ftdc]"`
+- [ ] **XTP 拒单事件取错误信息写反了**：`td_spi_t::OnOrderEvent` 里 `if (!error_info) { error = *error_info; }` 在 `error_info` 为空时解引用空指针、不为空时用未初始化的 `error`；后面 `error.ErrorID != 0` 时改成 -1 也像是写反了
+- [ ] **REM / XTP 同步撤单失败找不到原订单**：两者没实现 `do_get_td_order_id(撤单结构)`，模板按 OrderRef 找不到在途单，又没有 `do_get_action_exch_id`，只记 WARN、不回 `CANCEL_REJECTED`
 - [x] **删除 `utils/risk_parser_t`**：Ts 改用 `risk_config_t` 后仓库内无引用，RPM 不带头文件，Python 未绑定；连同 `tests/utils/risk_parser_test.cpp` 删除（同样的解析由 `[risk_config]` 覆盖）
 
 - [x] **zmq 帧头长度**：帧头统一为 `frame_head_t`（`uint32_t`）一处定义，`channel_t::_construct_filvec` 预留和写入的长度都取它；空前缀不对空指针 `memcpy`；接收端丢弃短于 4 字节的帧并 WARN（避免 `size - 4` 下溢）。见 `tests/middleware/zmq/channel_send_test.cpp`
@@ -232,7 +235,7 @@
 - **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
 - **C++ demo**：`src/examples/cpp/` **38** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/OES/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
-- **单测**：`ploutus_ut` 默认 **285** 例，加隐藏用例共 **288**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **8**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
+- **单测**：`ploutus_ut` 默认 **290** 例，加隐藏用例共 **293**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **8**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 - **示例覆盖率**：12 适配器最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)

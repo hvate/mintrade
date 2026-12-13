@@ -79,6 +79,7 @@ namespace
              }
 
              virtual void OnFrontConnected() = 0;
+             virtual void OnFrontDisconnected(int) = 0;
              virtual void OnRspUserLogin(
                      rsp_login_t* pRspUserLogin,
                      rsp_t* pRspInfo,
@@ -122,16 +123,18 @@ namespace
              {
              }
 
-             void ReqOrderInsert(order_t* order, int)
+             int ReqOrderInsert(order_t* order, int)
              {
                  rsp_t rsp = {};
                  spi_->OnRspOrderInsert(order, &rsp, 0, false);
+                 return 0;
              }
 
-             void ReqOrderAction(action_t* act, int)
+             int ReqOrderAction(action_t* act, int)
              {
                  rsp_t rsp = {};
                  spi_->OnRspOrderAction(act, &rsp, 0, false);
+                 return 0;
              }
 
              void Init()

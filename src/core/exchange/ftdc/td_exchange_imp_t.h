@@ -394,6 +394,14 @@ namespace ploutus
                         }
                     }
 
+                    // 断线：推 DISCONNECTED。自带重连的柜台 API 重连后会再走 OnFrontConnected → 登录。
+                    // 柜台回调名不同的适配器在自己的 SPI 包装里转到这里。
+                    virtual void OnFrontDisconnected(int nReason) override final
+                    {
+                        PLOUTUS_LOGW("[ftdc_td] front disconnected broker={} user={} reason={}", login_.BrokerID, login_.UserID, nReason);
+                        publish_session(ploutus::protobuf::td_session_t::DISCONNECTED, nReason, "front disconnected");
+                    }
+
                     virtual void OnRspUserLogin(td_loginrsp_field_t* pRspUserLogin, td_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override
                     {
                         const bool ok = (pRspInfo) && (pRspInfo->ErrorID == 0);
@@ -742,10 +750,20 @@ namespace ploutus
                                 do_add_external_receptor(exch_id, receptor);
                             }
 
+                            int submit_error = 0;
                             {
                                 std::unique_lock<std::mutex> lock(abt_mutex_);
                                 do_proto2td_action(login_rsp_, cancel_order, action);
-                                phost_->ReqOrderAction(&action, next_request_id());
+                                submit_error = do_submit_cancel(action, next_request_id());
+                            }
+
+                            if (submit_error != 0)
+                            {
+                                td_rsp_field_t error{};
+                                error.ErrorID = submit_error;
+                                PLOUTUS_LOGW("[ftdc_td][external_cancel] request failed exch_id={} error={}", exch_id, submit_error);
+                                handle(report_t(action, error, calendar_time_t::local_time().nano_since_epoch()));
+                                return;
                             }
                             PLOUTUS_LOGD("[ftdc_td][external_cancel] cancel placed exch_id={}", exch_id);
                         }
@@ -889,17 +907,17 @@ namespace ploutus
                         return;
                     }
 
-                    // 柜台可覆盖提交接口，将同步失败转换为订单回报。
+                    // 返回柜台 API 的同步返回码：0 表示请求已发出；非 0 表示没发出去，
+                    // send() 把它转成拒单（REJECT）或撤单被拒（CANCEL_REJECTED）回报。
+                    // 返回值约定不同的柜台（如成功时返回订单号）在自己的 API 包装里换算成这个约定。
                     virtual int do_submit_order(td_input_order_field_t& order, int request_id)
                     {
-                        phost_->ReqOrderInsert(&order, request_id);
-                        return 0;
+                        return phost_->ReqOrderInsert(&order, request_id);
                     }
 
                     virtual int do_submit_cancel(td_input_order_action_t& action, int request_id)
                     {
-                        phost_->ReqOrderAction(&action, request_id);
-                        return 0;
+                        return phost_->ReqOrderAction(&action, request_id);
                     }
 
                     virtual int do_query_action_with_id(query_order_t& from, td_api_t* to, int id)

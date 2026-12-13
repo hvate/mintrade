@@ -82,15 +82,16 @@ namespace
                 phost_->SubscribePublicTopic(tert);
             }
 
+            // XTP 下单 / 撤单成功时返回 XTP 编号、失败时返回 0；换成 FTDC 约定：0 表示已发出，非 0 为错误码
             int ReqOrderInsert(struct XTPOrderInsertInfo* pInsertOrderData, int)
             {
                 pInsertOrderData->market = market_;
-                return phost_->InsertOrder(pInsertOrderData, session_);
+                return phost_->InsertOrder(pInsertOrderData, session_) != 0 ? 0 : last_error();
             }
 
             int ReqOrderAction(struct XTPOrderCancelInfo* pCancelOrderData, int)
             {
-                return phost_->CancelOrder(pCancelOrderData->order_xtp_id, session_);
+                return phost_->CancelOrder(pCancelOrderData->order_xtp_id, session_) != 0 ? 0 : last_error();
             }
 
             void Release()
@@ -140,6 +141,12 @@ namespace
             }
 
         private:
+            int last_error()
+            {
+                const XTPRI* error = phost_->GetApiLastError();
+                return (error && error->ErrorID != 0) ? error->ErrorID : -1;
+            }
+
             XTP_MARKET_TYPE market_;
             TraderApi* phost_;
             TraderSpi* spi_;
@@ -156,6 +163,7 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRtnOrder(XTPOrderInfo* pOrder) = 0;
             virtual void OnRtnTrade(XTPTradeReport* pTrade) = 0;
             virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, XTPRI* pRspInfo, int nRequestID, bool bIsLast) = 0;
@@ -201,6 +209,11 @@ namespace
             virtual void OnTradeEvent(XTPTradeReport* trade_info)
             {
                 OnRtnTrade(trade_info);
+            }
+
+            virtual void OnDisconnected(uint64_t session_id, int reason) final
+            {
+                OnFrontDisconnected(reason);
             }
     };
 

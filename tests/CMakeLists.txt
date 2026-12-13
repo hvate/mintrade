@@ -46,6 +46,7 @@ set(_ut_srcs
     strategy/callback_forward_test.cpp
     strategy/td_fake.cpp
     adapters/td_query_mapping_test.cpp
+    adapters/ftdc_td_template_test.cpp
     bridge/bridge_regression_smoke_test.cpp
     bridge/bridge_regression_feed_test.cpp
     bridge/bridge_regressionv3_smoke_test.cpp

@@ -166,12 +166,6 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             }
         }
 
-        virtual void OnFrontDisconnected(int nReason) override final
-        {
-            PLOUTUS_LOGW("[ctp] front disconnected broker={} user={} reason={}", login_.BrokerID, login_.UserID, nReason);
-            publish_session(ploutus::protobuf::td_session_t::DISCONNECTED, nReason, "front disconnected");
-        }
-
         virtual void OnHeartBeatWarning(int nTimeLapse) override final
         {
             PLOUTUS_LOGW("[ctp] heartbeat timeout broker={} user={} time_lapse={}", login_.BrokerID, login_.UserID, nTimeLapse);
@@ -797,16 +791,6 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
                 PLOUTUS_LOGW("[ctp] unknown order in this session local_id={} exch_id={}", from.local_id(), from.exchange_id());
             }
-        }
-
-        int do_submit_order(CThostFtdcInputOrderField& order, int request_id) override final
-        {
-            return phost_->ReqOrderInsert(&order, request_id);
-        }
-
-        int do_submit_cancel(CThostFtdcInputOrderActionField& action, int request_id) override final
-        {
-            return phost_->ReqOrderAction(&action, request_id);
         }
 
         virtual std::string do_proto2td_order(const place_order_t& from, CThostFtdcInputOrderField& to) override final

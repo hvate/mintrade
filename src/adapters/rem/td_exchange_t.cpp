@@ -252,6 +252,7 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRtnTrade(trade_t* pTrade) = 0;
             virtual void OnRtnOrder(EES_OrderMarketRejectField* pOrder) = 0;
             virtual void OnRspOrderInsert(order_ex_t* pInputAction, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
@@ -393,6 +394,11 @@ namespace
             virtual void OnConnection(ERR_NO errNo, const char* pErrStr )
             {
                 OnFrontConnected();
+            }
+
+            virtual void OnDisConnection(ERR_NO errNo, const char* pErrStr)
+            {
+                OnFrontDisconnected(errNo);
             }
 
             virtual void OnUserLogon(EES_LogonResponse* pLogon)

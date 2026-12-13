@@ -283,12 +283,12 @@ ts.reset_margin(0)
 
 ## 柜台连接状态
 
-柜台实现 `td_session_source_i`（[`td_session_source_i.h`](../src/core/interface/td_session_source_i.h)，目前 CTP）时，连上前置、登录成功 / 失败、断线时推一条 `TD_SESSION`（`td_session_t`：`DISCONNECTED` / `CONNECTED` / `LOGGED_IN` / `LOGIN_FAILED`）。Ts 登记时柜台已有状态的，立即推一次当前状态。柜台不实现这个接口时 Ts 一直按已登录处理，和以前一样。
+柜台实现 `td_session_source_i`（[`td_session_source_i.h`](../src/core/interface/td_session_source_i.h)，目前只有 CTP 的对外类实现）时，连上前置、登录成功 / 失败、断线时推一条 `TD_SESSION`（`td_session_t`：`DISCONNECTED` / `CONNECTED` / `LOGGED_IN` / `LOGIN_FAILED`）。这几条都由 FTDC 交易模板（`td_exchange_imp_t`）推送；CTP 看穿式认证失败由适配器报给模板。Ts 登记时柜台已有状态的，立即推一次当前状态。柜台不实现这个接口时 Ts 一直按已登录处理，和以前一样。
 
 | 状态变化 | Ts 的处理 |
 |----------|-----------|
 | 变成非 `LOGGED_IN` | ERROR `[trade_server] Td not logged in, new orders rejected until login state=… code=…`。新单拒 `TD_DISCONNECTED`（规则链之后、账户关卡之前）。撤单照常发给柜台，发送失败的走上面「发送异常后的对账」 |
-| 重新 `LOGGED_IN` | WARN `[trade_server] Td logged in, new orders accepted again`。CTP 私有流按 QUICK 订阅，断线期间的回报不补推，所以在挂的单（接管的旧单除外）都进待核对表（`pending_requests()` 里是 `place`），每 3 秒一笔向柜台查一遍，柜台应答的回报到了就离开。启动资金查询有过应答的，再查一次资金（对账和亏损熔断都看它） |
+| 重新 `LOGGED_IN` | WARN `[trade_server] Td logged in, new orders accepted again`。CTP 私有流按断点续传（RESUME）订阅，断线期间的回报重连后会补推；Ts 仍把在挂的单（接管的旧单除外）都放进待核对表兜底（`pending_requests()` 里是 `place`），每 3 秒一笔向柜台查一遍，柜台应答的回报到了就离开。启动资金查询有过应答的，再查一次资金（对账和亏损熔断都看它） |
 
 同一状态重复推送只处理一次。状态变化转发给下过单或认领过旧单的策略接收方。
 
@@ -296,7 +296,7 @@ ts.reset_margin(0)
 - Python 桥接（`callback_trader_t` / `callback_pricer_t`）把 `TD_SESSION`（`0x1012`）序列化后交给 Python，`CallbackTrader` / `PricerX` 的 `recv` 收到 `td_session_t`。经 Ts 下过单的才会收到；Python 策略要自己决定断线期间是否暂停下单，不暂停的话新单会被拒 `TD_DISCONNECTED`。
 - `td_console_t` 把状态打一条 WARN。
 
-`td_session_state()` 返回 Ts 当前记录的状态（Python `mkt.Ts.td_session_state()` 返回 `Ts.TD_DISCONNECTED` / `TD_CONNECTED` / `TD_LOGGED_IN` / `TD_LOGIN_FAILED`，即 0～3）。单测：[`td_session_test.cpp`](../tests/trade/td_session_test.cpp) — `./ut "[td_session]"`；策略侧 `./ut "[order_handler][td_session]"`；Python 桥接 `./ut "[callback][td_session]"`。
+`td_session_state()` 返回 Ts 当前记录的状态（Python `mkt.Ts.td_session_state()` 返回 `Ts.TD_DISCONNECTED` / `TD_CONNECTED` / `TD_LOGGED_IN` / `TD_LOGIN_FAILED`，即 0～3）。单测：[`td_session_test.cpp`](../tests/trade/td_session_test.cpp) — `./ut "[td_session]"`；模板的断线推送 `./ut "[ftdc]"`；策略侧 `./ut "[order_handler][td_session]"`；Python 桥接 `./ut "[callback][td_session]"`。
 
 ---
 

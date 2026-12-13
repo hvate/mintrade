@@ -126,6 +126,8 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 | 主题 | 行为 |
 |------|------|
 | **单笔下单** | FTDC 模板在 `plc_mutex_` 内：生成 OrderRef → 登记 `ord2result_`/`ord2receptor_` → 同步推 `ORD_STS NEW` → `ReqOrderInsert` |
+| **发送失败** | `ReqOrderInsert` / `ReqOrderAction` 同步返回非 0（如流控 -2 / -3）时，FTDC 模板直接回 `REJECT` / `CANCEL_REJECTED`；REM / USTP / XTP 同样适用（XTP 的返回值在 API 包装里换算） |
+| **断线** | `OnFrontDisconnected` 由 FTDC 模板推 `TD_SESSION DISCONNECTED`，日志 `[ftdc_td] front disconnected` |
 | **批量下单** | `BAT_PLC_ORD`：`msg_t.h` 标注仅 WIND；模板默认 `do_batch_place_order_action` 为空，**本仓库无实现插入** |
 | **查询收尾** | SPI 流式 `find_pending_*` 累加；`bIsLast` 时 **`take_pending_*` 一次** 再 `OnRtnQueryResult`；失败走 `fail_query_rsp` |
 | **撤单** | `ABT_ORD`：`exchange_id` = OrderSysID；交易所代码来自适配器 `id_jys[local_id]`（非 proto 独立字段） |

@@ -242,13 +242,17 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 1. `do_proto2td_order` 生成柜台 OrderRef  
 2. `do_add_order_and_result` 写入 `ord2result_` / `ord2receptor_` / `id2ord_`  
 3. 通过逐单接收者发送 `ORD_STS/NEW`。接收者已携带系统订单号，Ts 用回报中的 Td 单号建立双向映射。
-4. `ReqOrderInsert`
+4. `do_submit_order` → `ReqOrderInsert`。API 同步返回非 0（请求没发出去，如 CTP 流控 -2 / -3）时，模板按报单失败回 `REJECT` 并移出在途表
 
 **`BAT_PLC_ORD`**：同样登记并推 NEW；`ReqOrderInsert` 在模板中注释掉，改为 `do_batch_place_order_action`——**默认空实现**。`msg_t.h` 写明仅 WIND；本仓库无 WIND 适配器。
 
-**`ABT_ORD`**：`do_find_result(local_id)` 取 `exchange_id` → `abt_mutex_` 下 `ReqOrderAction`。
+**`ABT_ORD`**：`do_find_result(local_id)` 取 `exchange_id` → `abt_mutex_` 下 `do_submit_cancel` → `ReqOrderAction`；同步返回非 0 时回 `CANCEL_REJECTED`，订单仍在途。
 
-**`EXT_ABT`**：要求非空 `exchange_id`；已知单重绑 local_id，未知单写入 `ext2receptor_`；再 `ReqOrderAction`。
+**`EXT_ABT`**：要求非空 `exchange_id`；已知单重绑 local_id，未知单写入 `ext2receptor_`；再 `do_submit_cancel`。同步返回非 0 时按撤单被拒处理：已知单回给原订单的接收者，未知单回给发起方（需要适配器实现 `do_get_action_exch_id`）。
+
+**同步返回码约定**：`ReqOrderInsert` / `ReqOrderAction` 返回 0 表示请求已发出，非 0 为错误码。返回值约定不同的柜台在自己的 API 包装里换算，例如 XTP 成功时返回订单号、失败时返回 0，包装里换成 0 / `GetApiLastError()`。
+
+**连接状态（`TD_SESSION`）**：模板在 `OnFrontConnected` 推 `CONNECTED`，`OnRspUserLogin` 推 `LOGGED_IN` / `LOGIN_FAILED`，`OnFrontDisconnected` 推 `DISCONNECTED`（带断开原因码）。断线回调名不同的柜台在 SPI 包装里转到 `OnFrontDisconnected`：REM `OnDisConnection`、XTP `OnDisconnected`；USTP 本身就是 FTDC 回调。
 
 **`QUE_ORD`**：分配 `request_id`，记入 `que2receptor_` / `que2result_` / `que2query_`；`do_query_action_with_id` 非 0 则 `fail_query_send`（清 pending + 失败 `*_STS`）。
 
