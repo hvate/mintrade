@@ -3,6 +3,9 @@
  * All rights reserved.
  */
 
+// simdjson 要在 OES SDK 之前包含：SDK 的 sutil/types.h 把 BOOL 定义成宏，会破坏 simdjson 的枚举
+#include <ploutus/json/json.h>
+
 #include <ploutus/utils/cstr_copy.h>
 #include "md_exchange_t.h"
 #include "mds_ini.h"
@@ -12,12 +15,10 @@
 
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 
-#include <json/json.h>
-#include <json/reader.h>
-
 #include <boost/filesystem.hpp>
 #include "ini_file.hpp"
 
+#include <cstring>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -27,6 +28,7 @@
 using namespace oes;
 using namespace ploutus::exchange::ftdc;
 using ploutus::protobuf::msg_t;
+namespace json = ploutus::json;
 
 namespace mds
 {
@@ -492,14 +494,14 @@ namespace
                 }
             }
            
-            int32 ProcessL1MarketData(const Json::Value& root)
+            int32 ProcessL1MarketData(const json::element_t& root)
             {
-                std::string instr = root["head"]["mdProductType"].asInt() != 1 ? "i" : "";
-                instr += root["body"]["SecurityID"].asString();
-                instr += root["head"]["exchId"].asInt() == 1 ? ".SH" : ".SZ";
-                int64_t total_volume = root["body"]["TotalVolumeTraded"].asInt();
+                std::string instr = json::as_int(root["head"]["mdProductType"]) != 1 ? "i" : "";
+                instr += json::as_string(root["body"]["SecurityID"]);
+                instr += json::as_int(root["head"]["exchId"]) == 1 ? ".SH" : ".SZ";
+                int64_t total_volume = json::as_int(root["body"]["TotalVolumeTraded"]);
                 int64_t volume = 0;
-                int64_t total_value = root["body"]["TotalValueTraded"].asInt64();
+                int64_t total_value = json::as_int64(root["body"]["TotalValueTraded"]);
                 int64_t turnover = 0;
                 
                 double RATIO = 10000.0;
@@ -507,8 +509,8 @@ namespace
                 md.DataType = MDS_L1_SNAPSHOT;
                 ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
-                md.SnapShot.LastPrice = root["body"]["TradePx"].asInt64() / RATIO;
-                md.SnapShot.PrevClosePx = root["body"]["PrevClosePx"].asInt64() / RATIO;
+                md.SnapShot.LastPrice = json::as_int64(root["body"]["TradePx"]) / RATIO;
+                md.SnapShot.PrevClosePx = json::as_int64(root["body"]["PrevClosePx"]) / RATIO;
                 md.SnapShot.TotalVolume = total_volume;
                 md.SnapShot.TotalTurnover = total_value / RATIO;
                 std::string sub_instr = instr + ".10";
@@ -518,18 +520,18 @@ namespace
 
                 for (int i=0; i<=4; ++i)
                 {
-                    md.SnapShot.BidPrice[i] = root["body"]["buySidePrices"][i].asInt64() / RATIO;
-                    md.SnapShot.BidOrderQty[i] = root["body"]["buySideVolumes"][i].asInt64();
-                    md.SnapShot.OfferPrice[i] = root["body"]["sellSidePrices"][i].asInt64() / RATIO;
-                    md.SnapShot.OfferOrderQty[i] = root["body"]["sellSideVolumes"][i].asInt64();
+                    md.SnapShot.BidPrice[i] = json::as_int64(root["body"]["buySidePrices"].at(i)) / RATIO;
+                    md.SnapShot.BidOrderQty[i] = json::as_int64(root["body"]["buySideVolumes"].at(i));
+                    md.SnapShot.OfferPrice[i] = json::as_int64(root["body"]["sellSidePrices"].at(i)) / RATIO;
+                    md.SnapShot.OfferOrderQty[i] = json::as_int64(root["body"]["sellSideVolumes"].at(i));
                 }
 
-                auto day = root["head"]["tradeDate"].asInt();
+                auto day = json::as_int(root["head"]["tradeDate"]);
 
                 assert(day < 99999999);
                 ftdc_write_yyyymmdd(md.TradingDay, day);
                 ftdc_write_yyyymmdd(md.ActionDay, day);
-                auto time = root["head"]["updateTime"].asInt();
+                auto time = json::as_int(root["head"]["updateTime"]);
                 auto hour = time / 10000000;
                 time = time % 10000000;
                 auto min = time / 100000;
@@ -560,26 +562,26 @@ namespace
                 return 0;
             }
             
-            int32 ProcessIndexData(const Json::Value& root)
+            int32 ProcessIndexData(const json::element_t& root)
             {
-                std::string instr = root["head"]["mdProductType"].asInt() != 1 ? "i" : "";
-                instr += root["body"]["SecurityID"].asString();
-                instr += root["head"]["exchId"].asInt() == 1 ? ".SH" : ".SZ";
-                int64_t total_volume = root["body"]["TotalVolumeTraded"].asInt64();
+                std::string instr = json::as_int(root["head"]["mdProductType"]) != 1 ? "i" : "";
+                instr += json::as_string(root["body"]["SecurityID"]);
+                instr += json::as_int(root["head"]["exchId"]) == 1 ? ".SH" : ".SZ";
+                int64_t total_volume = json::as_int64(root["body"]["TotalVolumeTraded"]);
                 double RATIO = 10000.0;
                 mds_data_t md;
                 ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
-                md.SnapShot.LastPrice = root["body"]["LastIdx"].asInt64() / RATIO;
+                md.SnapShot.LastPrice = json::as_int64(root["body"]["LastIdx"]) / RATIO;
                 md.SnapShot.TotalVolume = total_volume;
-                md.SnapShot.TotalTurnover = root["body"]["TotalValueTraded"].asInt64() / RATIO;
-                md.SnapShot.PrevClosePx = root["body"]["PrevClosePx"].asInt64() / RATIO;
+                md.SnapShot.TotalTurnover = json::as_int64(root["body"]["TotalValueTraded"]) / RATIO;
+                md.SnapShot.PrevClosePx = json::as_int64(root["body"]["PrevClosePx"]) / RATIO;
 
-                auto day = root["head"]["tradeDate"].asInt();
+                auto day = json::as_int(root["head"]["tradeDate"]);
                 assert(day < 99999999);
                 ftdc_write_yyyymmdd(md.TradingDay, day);
                 ftdc_write_yyyymmdd(md.ActionDay, day);
-                auto time = root["head"]["updateTime"].asInt();
+                auto time = json::as_int(root["head"]["updateTime"]);
                 auto hour = time / 10000000;
                 time = time % 10000000;
                 auto min = time / 100000;
@@ -604,21 +606,21 @@ namespace
                 return 0;
             }
             
-            int32 ProcessL2MarketData(const Json::Value& root)
+            int32 ProcessL2MarketData(const json::element_t& root)
             {
-                std::string instr = root["body"]["SecurityID"].asString();
-                instr += root["head"]["exchId"].asInt() == 1 ? ".SH" : ".SZ";
-                int64_t total_volume = root["body"]["TotalVolumeTraded"].asInt();
+                std::string instr = json::as_string(root["body"]["SecurityID"]);
+                instr += json::as_int(root["head"]["exchId"]) == 1 ? ".SH" : ".SZ";
+                int64_t total_volume = json::as_int(root["body"]["TotalVolumeTraded"]);
                 int64_t volume = 0;
-                int64_t total_value = root["body"]["TotalValueTraded"].asInt64();
+                int64_t total_value = json::as_int64(root["body"]["TotalValueTraded"]);
                 int64_t turnover = 0;
                 double RATIO = 10000.0;
                 mds_data_t md;
                 md.DataType = MDS_L2_SNAPSHOT;
                 ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
-                md.SnapShot.LastPrice = root["body"]["TradePx"].asInt64() / RATIO;
-                md.SnapShot.PrevClosePx = root["body"]["PrevClosePx"].asInt64() / RATIO;
+                md.SnapShot.LastPrice = json::as_int64(root["body"]["TradePx"]) / RATIO;
+                md.SnapShot.PrevClosePx = json::as_int64(root["body"]["PrevClosePx"]) / RATIO;
                 md.SnapShot.TotalVolume = total_volume;
                 md.SnapShot.TotalTurnover = total_value / RATIO;
                 std::string sub_instr = instr + ".20";
@@ -626,27 +628,27 @@ namespace
 
                 if (value_process(sub_instr, total_value, turnover)) md.SnapShot.Turnover = turnover / RATIO;
                 
-                md.L2SnapShot.TotalBidQty = root["body"]["TotalBidQty"].asInt64();
-                md.L2SnapShot.TotalOfferQty = root["body"]["TotalOfferQty"].asInt64();
-                md.L2SnapShot.WeightedAvgBidPrice = root["body"]["WeightedAvgBidPx"].asInt64();
-                md.L2SnapShot.WeightedAvgOfferPrice = root["body"]["WeightedAvgOfferPx"].asInt64();
-                md.L2SnapShot.BidPriceLevel = root["body"]["BidPriceLevel"].asInt64();
-                md.L2SnapShot.OfferPriceLevel = root["body"]["OfferPriceLevel"].asInt64();
+                md.L2SnapShot.TotalBidQty = json::as_int64(root["body"]["TotalBidQty"]);
+                md.L2SnapShot.TotalOfferQty = json::as_int64(root["body"]["TotalOfferQty"]);
+                md.L2SnapShot.WeightedAvgBidPrice = json::as_int64(root["body"]["WeightedAvgBidPx"]);
+                md.L2SnapShot.WeightedAvgOfferPrice = json::as_int64(root["body"]["WeightedAvgOfferPx"]);
+                md.L2SnapShot.BidPriceLevel = json::as_int64(root["body"]["BidPriceLevel"]);
+                md.L2SnapShot.OfferPriceLevel = json::as_int64(root["body"]["OfferPriceLevel"]);
                 for (int i=0; i<10; ++i)
                 {
-                    md.SnapShot.BidPrice[i] = root["body"]["bidPrice"][i].asInt64() / RATIO;
-                    md.SnapShot.BidNumberOfOrders[i] = root["body"]["bidNumberOfOrders"][i].asInt64();
-                    md.SnapShot.BidOrderQty[i] = root["body"]["bidOrderQty"][i].asInt64();
-                    md.SnapShot.OfferPrice[i] = root["body"]["offerPrice"][i].asInt64() / RATIO;
-                    md.SnapShot.OfferNumberOfOrders[i] = root["body"]["offerNumberOfOrders"][i].asInt64();
-                    md.SnapShot.OfferOrderQty[i] = root["body"]["offerOrderQty"][i].asInt64();
+                    md.SnapShot.BidPrice[i] = json::as_int64(root["body"]["bidPrice"].at(i)) / RATIO;
+                    md.SnapShot.BidNumberOfOrders[i] = json::as_int64(root["body"]["bidNumberOfOrders"].at(i));
+                    md.SnapShot.BidOrderQty[i] = json::as_int64(root["body"]["bidOrderQty"].at(i));
+                    md.SnapShot.OfferPrice[i] = json::as_int64(root["body"]["offerPrice"].at(i)) / RATIO;
+                    md.SnapShot.OfferNumberOfOrders[i] = json::as_int64(root["body"]["offerNumberOfOrders"].at(i));
+                    md.SnapShot.OfferOrderQty[i] = json::as_int64(root["body"]["offerOrderQty"].at(i));
                 }
 
-                auto day = root["head"]["tradeDate"].asInt();
+                auto day = json::as_int(root["head"]["tradeDate"]);
                 assert(day < 99999999);
                 ftdc_write_yyyymmdd(md.TradingDay, day);
                 ftdc_write_yyyymmdd(md.ActionDay, day);
-                auto time = root["head"]["updateTime"].asInt();
+                auto time = json::as_int(root["head"]["updateTime"]);
                 auto hour = time / 10000000;
                 time = time % 10000000;
                 auto min = time / 100000;
@@ -677,31 +679,31 @@ namespace
                 return 0;
             }
             
-            int32 ProcessL2BestOrderMarketData(const Json::Value& root)
+            int32 ProcessL2BestOrderMarketData(const json::element_t& root)
             {
-                std::string instr = root["body"]["SecurityID"].asString();
-                instr += root["head"]["exchId"].asInt() == 1 ? ".SH" : ".SZ";
+                std::string instr = json::as_string(root["body"]["SecurityID"]);
+                instr += json::as_int(root["head"]["exchId"]) == 1 ? ".SH" : ".SZ";
                 double RATIO = 10000.0;
                 mds_data_t md;
                 md.DataType = MDS_L2_BEST_ORDER;
                 ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
-                md.L2BestOrder.BestBidPrice = root["body"]["BestBidPrice"].asInt64() / RATIO;
-                md.L2BestOrder.BestOfferPrice = root["body"]["BestOfferPrice"].asInt64() / RATIO;
-                md.L2BestOrder.NoBidOrders = root["body"]["NoBidOrders"].asInt64();
-                md.L2BestOrder.NoOfferOrders = root["body"]["NoOfferOrders"].asInt64();
+                md.L2BestOrder.BestBidPrice = json::as_int64(root["body"]["BestBidPrice"]) / RATIO;
+                md.L2BestOrder.BestOfferPrice = json::as_int64(root["body"]["BestOfferPrice"]) / RATIO;
+                md.L2BestOrder.NoBidOrders = json::as_int64(root["body"]["NoBidOrders"]);
+                md.L2BestOrder.NoOfferOrders = json::as_int64(root["body"]["NoOfferOrders"]);
                 for (int i=0; i<50; ++i)
                 {
-                    md.L2BestOrder.BidOrderQty[i] = root["body"]["BestBidOrders"][i].asInt64();
-                    md.L2BestOrder.OfferOrderQty[i] = root["body"]["BestOfferOrders"][i].asInt64();
+                    md.L2BestOrder.BidOrderQty[i] = json::as_int64(root["body"]["BestBidOrders"].at(i));
+                    md.L2BestOrder.OfferOrderQty[i] = json::as_int64(root["body"]["BestOfferOrders"].at(i));
                 }
 
-                auto day = root["head"]["tradeDate"].asInt();
+                auto day = json::as_int(root["head"]["tradeDate"]);
 
                 assert(day < 99999999);
                 ftdc_write_yyyymmdd(md.TradingDay, day);
                 ftdc_write_yyyymmdd(md.ActionDay, day);
-                auto time = root["head"]["updateTime"].asInt();
+                auto time = json::as_int(root["head"]["updateTime"]);
                 auto hour = time / 10000000;
                 time = time % 10000000;
                 auto min = time / 100000;
@@ -722,32 +724,32 @@ namespace
                 return 0;
             }
 
-            int32 ProcessL2OrderMarketData(const Json::Value& root)
+            int32 ProcessL2OrderMarketData(const json::element_t& root)
             {
-                std::string instr = root["SecurityID"].asString();
-                instr += root["exchId"].asInt() == 1 ? ".SH" : ".SZ";
+                std::string instr = json::as_string(root["SecurityID"]);
+                instr += json::as_int(root["exchId"]) == 1 ? ".SH" : ".SZ";
                 mds_data_t md;
                 md.DataType = MDS_L2_ORDER;
                 ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
                 
-                std::string side = root["Side"].asString();
+                std::string side = json::as_string(root["Side"]);
                 ploutus::utils::copy_cstr(md.L2Order.Side, side);
                 assert(side.size() < sizeof(md.L2Order.Side));
                 
-                std::string orderType = root["OrderType"].asString();
+                std::string orderType = json::as_string(root["OrderType"]);
                 ploutus::utils::copy_cstr(md.L2Order.OrderType, orderType);
                 assert(orderType.size() < sizeof(md.L2Order.OrderType));
-                md.L2Order.SeqNum = root["ApplSeqNum"].asInt64();
+                md.L2Order.SeqNum = json::as_int64(root["ApplSeqNum"]);
 
                 double RATIO = 10000.0;
-                md.L2Order.Price = root["Price"].asInt64() / RATIO;
-                md.L2Order.OrderQty = root["OrderQty"].asInt64();
-                auto day = root["tradeDate"].asInt();
+                md.L2Order.Price = json::as_int64(root["Price"]) / RATIO;
+                md.L2Order.OrderQty = json::as_int64(root["OrderQty"]);
+                auto day = json::as_int(root["tradeDate"]);
                 assert(day < 99999999);
                 ftdc_write_yyyymmdd(md.TradingDay, day);
                 ftdc_write_yyyymmdd(md.ActionDay, day);
-                auto time = root["TransactTime"].asInt();
+                auto time = json::as_int(root["TransactTime"]);
                 auto hour = time / 10000000;
                 time = time % 10000000;
                 auto min = time / 100000;
@@ -768,32 +770,32 @@ namespace
                 return 0;
             }
 
-            int32 ProcessL2TradeMarketData(const Json::Value& root)
+            int32 ProcessL2TradeMarketData(const json::element_t& root)
             {
-                std::string instr = root["SecurityID"].asString();
-                instr += root["exchId"].asInt() == 1 ? ".SH" : ".SZ";
+                std::string instr = json::as_string(root["SecurityID"]);
+                instr += json::as_int(root["exchId"]) == 1 ? ".SH" : ".SZ";
                 mds_data_t md;
                 md.DataType = MDS_L2_TRADE;
                 ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 assert(instr.size() < sizeof(md.InstrumentID));
                 
-                std::string execType = root["ExecType"].asString();
+                std::string execType = json::as_string(root["ExecType"]);
                 ploutus::utils::copy_cstr(md.L2Trade.ExecType, execType);
                 assert(execType.size() < sizeof(md.L2Trade.ExecType));
                 
                 double RATIO = 10000.0;
-                md.L2Trade.TradePrice = root["TradePrice"].asInt64() / RATIO;
-                md.L2Trade.TradeQty = root["TradeQty"].asInt64();
-                md.L2Trade.TradeMoney = root["TradeMoney"].asInt64() / RATIO;
-                md.L2Trade.SeqNum = root["ApplSeqNum"].asInt64();
-                md.L2Trade.BidSeqNum = root["BidApplSeqNum"].asInt64();
-                md.L2Trade.OfferSeqNum = root["OfferApplSeqNum"].asInt64();
+                md.L2Trade.TradePrice = json::as_int64(root["TradePrice"]) / RATIO;
+                md.L2Trade.TradeQty = json::as_int64(root["TradeQty"]);
+                md.L2Trade.TradeMoney = json::as_int64(root["TradeMoney"]) / RATIO;
+                md.L2Trade.SeqNum = json::as_int64(root["ApplSeqNum"]);
+                md.L2Trade.BidSeqNum = json::as_int64(root["BidApplSeqNum"]);
+                md.L2Trade.OfferSeqNum = json::as_int64(root["OfferApplSeqNum"]);
                 
-                auto day = root["tradeDate"].asInt();
+                auto day = json::as_int(root["tradeDate"]);
                 assert(day < 99999999);
                 ftdc_write_yyyymmdd(md.TradingDay, day);
                 ftdc_write_yyyymmdd(md.ActionDay, day);
-                auto time = root["TransactTime"].asInt();
+                auto time = json::as_int(root["TransactTime"]);
                 auto hour = time / 10000000;
                 time = time % 10000000;
                 auto min = time / 100000;
@@ -843,12 +845,12 @@ namespace
                         return EBADMSG;
                     }
 
-                    std::string jsonStr(pStrMsg);
-                    PLOUTUS_LOGD("[oes] stock msg={}", jsonStr);
-                    Json::Value root;
-                    Json::Reader reader;
-                    auto result = reader.parse(jsonStr.c_str(), root);
-                    if (!result)
+                    const size_t length = std::strlen(pStrMsg);
+                    PLOUTUS_LOGD("[oes] stock msg={}", pStrMsg);
+                    // 每个线程一个解析器，复用内部缓冲；文本按需拷到带填充的缓冲里再解析
+                    static thread_local simdjson::dom::parser parser;
+                    json::element_t root;
+                    if (parser.parse(pStrMsg, length).get(root))
                     {
                         PLOUTUS_LOGE("[oes] cannot parse the received data");
                         //logger_t::print("", logger_t::level_t::NONE);

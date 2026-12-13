@@ -11,6 +11,7 @@
 #include <catch.hpp>
 
 using namespace ploutus::conf;
+namespace json = ploutus::json;
 namespace fs = boost::filesystem;
 
 namespace
@@ -44,11 +45,11 @@ TEST_CASE("conf reset and get", "[conf]")
     const std::wstring file = write_tmp_conf(R"({"a": 1, "b": {"x": 10}})");
 
     REQUIRE(conf_t::reset(name, file) == false);
-    REQUIRE(conf_t::get(name)["a"].asInt() == 1);
-    REQUIRE(conf_t::get(name)["b"]["x"].asInt() == 10);
+    REQUIRE(json::as_int(conf_t::get(name)["a"]) == 1);
+    REQUIRE(json::as_int(conf_t::get(name)["b"]["x"]) == 10);
 
     REQUIRE(conf_t::reset(name, file) == true);
-    REQUIRE(conf_t::get(name)["a"].asInt() == 1);
+    REQUIRE(json::as_int(conf_t::get(name)["a"]) == 1);
 
     remove_tmp(file);
 }
@@ -59,8 +60,8 @@ TEST_CASE("conf merge inserts when missing", "[conf]")
     const std::wstring file = write_tmp_conf(R"({"foo": 1, "nested": {"k": 2}})");
 
     REQUIRE(conf_t::merge(name, file));
-    REQUIRE(conf_t::get(name)["foo"].asInt() == 1);
-    REQUIRE(conf_t::get(name)["nested"]["k"].asInt() == 2);
+    REQUIRE(json::as_int(conf_t::get(name)["foo"]) == 1);
+    REQUIRE(json::as_int(conf_t::get(name)["nested"]["k"]) == 2);
 
     remove_tmp(file);
 }
@@ -75,10 +76,10 @@ TEST_CASE("conf merge deep merges when exists", "[conf]")
     REQUIRE(conf_t::merge(name, overlay));
 
     const auto& conf = conf_t::get(name);
-    REQUIRE(conf["a"].asInt() == 1);
-    REQUIRE(conf["b"]["x"].asInt() == 1);
-    REQUIRE(conf["b"]["y"].asInt() == 2);
-    REQUIRE(conf["c"].asInt() == 3);
+    REQUIRE(json::as_int(conf["a"]) == 1);
+    REQUIRE(json::as_int(conf["b"]["x"]) == 1);
+    REQUIRE(json::as_int(conf["b"]["y"]) == 2);
+    REQUIRE(json::as_int(conf["c"]) == 3);
 
     remove_tmp(base);
     remove_tmp(overlay);
@@ -123,20 +124,20 @@ TEST_CASE("conf references stay valid and unchanged after reset and merge", "[co
 
     REQUIRE(conf_t::reset(name, first) == false);
     const conf_t& old_conf = conf_t::get(name);
-    const Json::Value& old_nested = old_conf["nested"];
+    const json::result_t old_nested = old_conf["nested"];
 
     // reset 替换登记项：旧引用仍可读、内容不变；新 get 看到新值
     REQUIRE(conf_t::reset(name, second) == true);
-    REQUIRE(old_conf["v"].asInt() == 1);
-    REQUIRE(old_nested["k"].asString() == "old");
-    REQUIRE(conf_t::get(name)["v"].asInt() == 2);
+    REQUIRE(json::as_int(old_conf["v"]) == 1);
+    REQUIRE(json::as_string(old_nested["k"]) == "old");
+    REQUIRE(json::as_int(conf_t::get(name)["v"]) == 2);
 
     // merge 在副本上合并：之前取到的引用不被原地修改
     const conf_t& before_merge = conf_t::get(name);
     REQUIRE(conf_t::merge(name, overlay));
-    REQUIRE(before_merge["nested"].isNull());
-    REQUIRE(conf_t::get(name)["nested"]["k"].asString() == "new");
-    REQUIRE(conf_t::get(name)["v"].asInt() == 2);
+    REQUIRE(json::is_null(before_merge["nested"]));
+    REQUIRE(json::as_string(conf_t::get(name)["nested"]["k"]) == "new");
+    REQUIRE(json::as_int(conf_t::get(name)["v"]) == 2);
 
     remove_tmp(first);
     remove_tmp(second);

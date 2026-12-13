@@ -6,6 +6,7 @@
 #include "scripted_td.h"
 
 #include <ploutus/trade/account_guard_t.h>
+#include <ploutus/json/json.h>
 #include <ploutus/trade/risk_config_t.h>
 #include <ploutus/trade/trade_server_t.h>
 
@@ -26,12 +27,12 @@ using ts_test::scripted_td_t;
 
 namespace
 {
-    Json::Value parse_json(const string& text)
+    // 返回的文档是临时对象，活到所在完整表达式结束，够 risk_config_t::parse 用
+    ploutus::json::document_t parse_json(const string& text)
     {
-        Json::Value value;
-        Json::Reader reader;
-        REQUIRE(reader.parse(text, value));
-        return value;
+        ploutus::json::document_t doc;
+        REQUIRE(doc.parse_string(text));
+        return doc;
     }
 
     // 保证金预算足够；extra 拼进 risk.conf
@@ -39,8 +40,8 @@ namespace
     {
         return risk_config_t::parse(parse_json(R"({
             "total_margin": 10000000, "default_max_size": 100, "default_max_net_size": 100,
-            "margin": { "rb": 0.14 })" + extra + "}"),
-            parse_json(R"({ "rb": { "contract": "rb1705", "multiplier": 10 } })"));
+            "margin": { "rb": 0.14 })" + extra + "}").root(),
+            parse_json(R"({ "rb": { "contract": "rb1705", "multiplier": 10 } })").root());
     }
 
     query_customercapital_t capital_with_pnl(const double close_profit, const double position_profit, const double commission)

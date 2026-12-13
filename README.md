@@ -150,24 +150,26 @@ mintrade/
 
 框架级第三方库（解析见 [`cmake/PloutusThirdparty.cmake`](cmake/PloutusThirdparty.cmake)）。**厂商 SDK 不在此列**，须按 [VENDOR_SDK.md](docs/VENDOR_SDK.md) 放入 `src/adapters/*`。
 
-**默认 CMake**：`PLOUTUS_USE_SYSTEM_LIBS=OFF`、`PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_PROTOBUF=OFF`、`PLOUTUS_USE_BUNDLED_JSONCPP=ON`。
+**默认 CMake**：`PLOUTUS_USE_SYSTEM_LIBS=OFF`、`PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_PROTOBUF=OFF`。spdlog、simdjson 不论哪种方式都用仓库拉下来的固定版本。
 
 | 库 | 版本 | 用途 | 来源（默认） |
 |----|------|------|--------------|
 | spdlog | 1.15.0 | 异步日志 | **始终 bundled** |
-| jsoncpp | 1.9.5 | JSON 配置 | vendored（可改系统） |
+| simdjson | 5.4.1 | JSON 配置与报文（`ploutus/json/json.h` 封装） | **始终 bundled**（单头文件 `simdjson.h` + `simdjson.cpp`，下载时校验 SHA-256） |
 | protobuf | 2.6.1 | `msg_t` 线协议 | vendored（可改系统） |
 | libzmq | 4.1.6 | ZMQ 中间件 | vendored |
 | rabbitmq-c | 0.14.0 | AMQP 中间件 | vendored |
 | Boost.Filesystem | 系统 ≥1.53 | 路径/配置 IO | **仅系统** |
 | Catch2 | 1.12.2 | 单测头文件 | 仅测试（`fetch-vendor.sh --catch-only`） |
 
-**离线拉取**（新克隆必做 spdlog）：
+**离线拉取**（新克隆必做 spdlog + simdjson）：
 
 ```bash
-bash thirdparty/fetch-vendor.sh --spdlog-only          # 最小
+bash thirdparty/fetch-vendor.sh --required             # 最小：spdlog + simdjson
 bash thirdparty/fetch-vendor.sh --vendored-only        # 全量 vendored
 ```
+
+simdjson 运行时按 CPU 自动选实现（haswell / icelake 等），不需要 `-march`；要求 GCC ≥ 7.4（推荐的 devtoolset-10 满足）。
 
 参数表与系统包覆盖见 [`thirdparty/fetch-vendor.sh`](thirdparty/fetch-vendor.sh) `--help`；系统 `-devel` 包列表见 `scripts/bootstrap-centos7.sh`（[scripts/README.md](scripts/README.md)）。
 
@@ -264,7 +266,6 @@ cmake --build . --target cpp_demos -j$(nproc)   # 需 -DPLOUTUS_BUILD_CPP_EXAMPL
 |------|------|------|
 | `PLOUTUS_USE_SYSTEM_LIBS` | OFF | OFF → vendored；ON → 系统包 |
 | `PLOUTUS_USE_THIRDPARTY` | ON | 在 `thirdparty/` 编译；须 `PLOUTUS_USE_SYSTEM_LIBS=OFF` |
-| `PLOUTUS_USE_BUNDLED_JSONCPP` | ON | bundled jsoncpp 1.9.5 |
 | `PLOUTUS_USE_SYSTEM_PROTOBUF` | OFF | OFF → vendored protobuf 2.6.1 |
 | `PLOUTUS_BUILD_PYTHON` | ON | 构建 `libc_mod.so` |
 | `PLOUTUS_COPY_PYTHON_SCRIPTS` | ON | 复制 Python 脚本到运行时目录 |
@@ -414,5 +415,6 @@ GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 CentOS
 ## 历史说明
 
 - 日志用仓库自带的 **spdlog 1.15.0**（异步），不需要系统 `spdlog-devel`。
+- JSON 原来用 jsoncpp，已换成仓库自带的 **simdjson 5.4.1**（`src/core/json/` 封装，取值规则沿用 jsoncpp），不再需要 `jsoncpp-devel`。
 - 系统包链接：`-DPLOUTUS_USE_SYSTEM_LIBS=ON -DPLOUTUS_USE_THIRDPARTY=OFF`。
 - `src/core/fix/` 已恢复 FIX 消息类型头，供 `broker_t` WIP；**未编入 `ploutus_core`**。主链路仍走 Protobuf + Signal/Trade Server。

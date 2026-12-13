@@ -5,6 +5,7 @@
 #include "config_fake.h"
 #include "scripted_td.h"
 
+#include <ploutus/json/json.h>
 #include <ploutus/trade/risk_config_t.h>
 #include <ploutus/trade/trade_server_t.h>
 
@@ -27,12 +28,12 @@ using ts_test::scripted_td_t;
 
 namespace
 {
-    Json::Value parse_json(const string& text)
+    // 返回的文档是临时对象，活到所在完整表达式结束，够 risk_config_t::parse 用
+    ploutus::json::document_t parse_json(const string& text)
     {
-        Json::Value value;
-        Json::Reader reader;
-        REQUIRE(reader.parse(text, value));
-        return value;
+        ploutus::json::document_t doc;
+        REQUIRE(doc.parse_string(text));
+        return doc;
     }
 
     const char* const k_symbol = R"({
@@ -46,7 +47,7 @@ namespace
         return risk_config_t::parse(parse_json(R"({
             "total_margin": 10000000, "default_max_size": 100, "default_max_net_size": 100,
             "max_size": { "rb": )" + to_string(max_size) + R"( }, "margin": { "rb": 0.14 }
-        })"), parse_json(k_symbol));
+        })").root(), parse_json(k_symbol).root());
     }
 
     order_result_t::reject_reason_t first_reason(const collector_t& strategy)
@@ -65,7 +66,7 @@ TEST_CASE("risk_config_t maps ports to contracts and keeps contract keyed positi
         "max_size": { "rb": 30 }, "max_net_size": { "hc": 10 },
         "margin": { "rb": 0.1, "hc": 0.12 }, "close_order": { "rb": 2 },
         "long_yesterday": { "rb1705": 3 }, "short_today": { "hc1705": -2 }
-    })"), parse_json(k_symbol));
+    })").root(), parse_json(k_symbol).root());
 
     CHECK(config.total_margin == Approx(500000.0));
     CHECK(config.default_max_size == 60);
@@ -84,7 +85,7 @@ TEST_CASE("risk_config_t maps ports to contracts and keeps contract keyed positi
     CHECK(config.has_conf_positions());
 
     // 缺的项取默认值
-    const auto empty = risk_config_t::parse(parse_json("{}"), parse_json(k_symbol));
+    const auto empty = risk_config_t::parse(parse_json("{}").root(), parse_json(k_symbol).root());
     CHECK(empty.total_margin == 0.0);
     CHECK(empty.max_size.empty());
     CHECK_FALSE(empty.has_conf_positions());

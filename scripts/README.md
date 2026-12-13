@@ -12,7 +12,7 @@
 
 | 脚本 | 权限 | 作用 |
 |------|------|------|
-| [`bootstrap-centos7.sh`](bootstrap-centos7.sh) | **root** | `yum` 安装 devtoolset-10、编译工具、Python2、libpcap；**默认 vendored 构建**仍需要 openssl/boost 等；`jsoncpp-devel` / `zeromq-devel` / `librabbitmq-devel` / `protobuf-devel` 供 **系统库覆盖**（`-DPLOUTUS_USE_SYSTEM_LIBS=ON`，含 CI `build-ut/`）；pip 安装 cmake；调用 `fix-libpcap-soname.sh` |
+| [`bootstrap-centos7.sh`](bootstrap-centos7.sh) | **root** | `yum` 安装 devtoolset-10、编译工具、Python2、libpcap；**默认 vendored 构建**仍需要 openssl/boost 等；`zeromq-devel` / `librabbitmq-devel` / `protobuf-devel` 供 **系统库覆盖**（`-DPLOUTUS_USE_SYSTEM_LIBS=ON`，含 CI `build-ut/`）；pip 安装 cmake；调用 `fix-libpcap-soname.sh` |
 
 ```bash
 sudo bash scripts/bootstrap-centos7.sh

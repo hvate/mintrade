@@ -20,6 +20,8 @@
 
 # --- Fetched third-party sources (see thirdparty/fetch-vendor.sh) ---
 /thirdparty/.fetch/
+/thirdparty/simdjson-*/
+# jsoncpp 已换成 simdjson；旧检出里可能还留着下载的源码树
 /thirdparty/jsoncpp-*/
 /thirdparty/zeromq-*/
 /thirdparty/protobuf-*/

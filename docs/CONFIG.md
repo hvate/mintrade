@@ -91,6 +91,22 @@ C++ demo 默认同样是仓库根 `config/`（见 [`demo_common.hpp`](../src/exa
 
 `conf.merge(name, path)` 可叠加同名校验块；`conf.dump(name, path)` 导出合并结果（见 [`test_conf.py`](../src/examples/python/tools/test_conf.py)）。
 
+### JSON 解析规则
+
+C++ 侧所有 conf 与 CTP JSON 都经 `ploutus::json`（仓库自带 simdjson 5.4.1，见 [`src/core/json/json.h`](../src/core/json/json.h)）读入。为兼容原 jsoncpp 的写法，读入时：
+
+| 写法 | 处理 |
+|------|------|
+| UTF-8 BOM | 去掉 |
+| `//` 行注释、`/* */` 块注释 | 当作空白 |
+| 对象/数组末尾多余的逗号 | 去掉 |
+| 同一对象里重复的键 | **后出现的覆盖前面的**，并打 WARN（带键路径），便于找出写重的地方 |
+| 根值之后还有别的内容（如两个对象首尾相接） | **解析失败**（jsoncpp 会忽略后面的内容，现在更严格） |
+
+解析失败时 `conf_t` 打 WARN `Failed to load configuration file=... error=...`，按空对象处理（取值全部落到默认值）；CTP demo 读 `ctp_config.json` 失败会直接报错退出。
+
+取值沿用 jsoncpp 规则：缺键或 `null` 给默认值；实数转整数截断、超出范围抛异常；bool 与数值互转；数值转字符串用最短的往返表示。字符串转数值、对象/数组转标量会抛 `std::runtime_error`，日志里能看到出错的键。`conf.dump` 按键名排序输出（3 空格缩进）。
+
 ### 四类 conf 与 CTP / 其它文件的关系
 
 ```mermaid

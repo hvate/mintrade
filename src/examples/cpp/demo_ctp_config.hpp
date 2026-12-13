@@ -17,12 +17,11 @@
 
 #include "demo_common.hpp"
 
-#include <json/json.h>
+#include <ploutus/json/json.h>
 
 #include <sys/stat.h>
 
 #include <cstdio>
-#include <fstream>
 #include <set>
 #include <sstream>
 #include <string>
@@ -80,48 +79,41 @@ namespace ploutus
         return true;
     }
 
-    inline bool read_json_file(const std::string& path, Json::Value& root, std::string& err)
+    inline bool read_json_file(const std::string& path, ploutus::json::document_t& doc, std::string& err)
     {
         if (!check_private_file(path, err)) return false;
 
-        std::ifstream ifs(path.c_str());
-        if (!ifs)
+        if (!doc.parse_file(path))
         {
-            err = "cannot open config file: " + path;
-            return false;
-        }
-        Json::CharReaderBuilder builder;
-        std::string parse_err;
-        if (!Json::parseFromStream(builder, ifs, &root, &parse_err))
-        {
-            err = "JSON parse error in " + path + ": " + parse_err;
+            err = "cannot read config file " + path + ": " + doc.error();
             return false;
         }
         return true;
     }
 
-    inline bool fill_endpoint_from_json(const Json::Value& node, ctp_endpoint_t& ep, std::string& err)
+    inline bool fill_endpoint_from_json(const ploutus::json::result_t& node, ctp_endpoint_t& ep, std::string& err)
     {
-        if (!node.isObject())
+        namespace json = ploutus::json;
+        if (!json::is_object(node))
         {
             err = "exchange entry is not an object";
             return false;
         }
 
-        const auto type = node.get("type", "").asString();
+        const auto type = json::as_string(node["type"]);
         if (!type.empty() && type != "ctp")
         {
             err = "exchange type is not ctp: " + type;
             return false;
         }
 
-        ep.ip = node.get("ip", "").asString();
-        ep.broker = node.get("broker", "").asString();
-        ep.user = node.get("user", "").asString();
-        ep.password = node.get("password", "").asString();
-        ep.appid = node.get("appid", "").asString();
-        ep.authcode = node.get("authcode", "").asString();
-        ep.flow_path = node.get("flow_path", "").asString();
+        ep.ip = json::as_string(node["ip"]);
+        ep.broker = json::as_string(node["broker"]);
+        ep.user = json::as_string(node["user"]);
+        ep.password = json::as_string(node["password"]);
+        ep.appid = json::as_string(node["appid"]);
+        ep.authcode = json::as_string(node["authcode"]);
+        ep.flow_path = json::as_string(node["flow_path"]);
         if (ep.ip.empty() || ep.broker.empty() || ep.user.empty() || ep.password.empty())
         {
             err = "exchange entry missing ip/broker/user/password";
@@ -198,16 +190,17 @@ namespace ploutus
     }
 
     /** 读 run.accounts 里的一项：td_exchange（必填）、strategies（字符串数组）、risk_conf（字符串）。 */
-    inline bool parse_ctp_account(const Json::Value& node, const Json::Value& exchanges, ctp_account_t& account, std::string& err)
+    inline bool parse_ctp_account(const ploutus::json::element_t& node, const ploutus::json::element_t& exchanges, ctp_account_t& account, std::string& err)
     {
-        if (!node.isObject() || !node.isMember("td_exchange") || !node["td_exchange"].isString() || node["td_exchange"].asString().empty())
+        namespace json = ploutus::json;
+        if (!json::is_object(node) || !json::is_string(node["td_exchange"]) || json::as_string(node["td_exchange"]).empty())
         {
             err = "each run.accounts entry needs a \"td_exchange\" name";
             return false;
         }
 
-        account.name = node["td_exchange"].asString();
-        if (!exchanges.isMember(account.name))
+        account.name = json::as_string(node["td_exchange"]);
+        if (!json::has(exchanges, account.name))
         {
             err = "exchanges." + account.name + " not found";
             return false;
@@ -219,44 +212,46 @@ namespace ploutus
             return false;
         }
 
-        if (node.isMember("strategies"))
+        if (json::has(node, "strategies"))
         {
-            const auto& list = node["strategies"];
-            if (!list.isArray())
+            const json::result_t list = node["strategies"];
+            if (!json::is_array(list))
             {
                 err = "account " + account.name + ": \"strategies\" is not an array";
                 return false;
             }
 
-            for (const auto& item : list)
+            for (const auto& item : json::items(list))
             {
-                if (!item.isString() || item.asString().empty())
+                if (!json::is_string(item) || json::as_string(item).empty())
                 {
                     err = "account " + account.name + ": \"strategies\" holds an empty or non-string name";
                     return false;
                 }
-                account.strategies.push_back(item.asString());
+                account.strategies.push_back(json::as_string(item));
             }
         }
 
-        if (node.isMember("risk_conf"))
+        if (json::has(node, "risk_conf"))
         {
-            if (!node["risk_conf"].isString())
+            if (!json::is_string(node["risk_conf"]))
             {
                 err = "account " + account.name + ": \"risk_conf\" is not a string";
                 return false;
             }
-            account.risk_conf = node["risk_conf"].asString();
+            account.risk_conf = json::as_string(node["risk_conf"]);
         }
         return true;
     }
 
     inline bool load_ctp_config_from_json(const std::string& path, ctp_runtime_config_t& out, std::string& err)
     {
-        Json::Value root;
-        if (!read_json_file(path, root, err)) return false;
+        namespace json = ploutus::json;
+        json::document_t doc;
+        if (!read_json_file(path, doc, err)) return false;
 
-        if (!root.isMember("exchanges") || !root["exchanges"].isObject())
+        const json::element_t root = doc.root();
+        if (!json::is_object(root["exchanges"]))
         {
             err = "config missing top-level \"exchanges\" object";
             return false;
@@ -266,25 +261,30 @@ namespace ploutus
         const auto td_key = getenv_or("PLOUTUS_CTP_TD_KEY", "");
         std::string md_name = md_key;
         std::string td_name = td_key;
-        const Json::Value* accounts = nullptr;
+        bool use_accounts = false;
+        json::result_t accounts;
 
-        if (root.isMember("run") && root["run"].isObject())
+        const json::result_t run = root["run"];
+        if (json::is_object(run))
         {
-            const auto& run = root["run"];
-            if (md_name.empty() && run.isMember("md_exchange")) md_name = run["md_exchange"].asString();
+            if (md_name.empty() && json::has(run, "md_exchange")) md_name = json::as_string(run["md_exchange"]);
 
-            if (td_name.empty() && run.isMember("td_exchange")) td_name = run["td_exchange"].asString();
+            if (td_name.empty() && json::has(run, "td_exchange")) td_name = json::as_string(run["td_exchange"]);
 
             // PLOUTUS_CTP_TD_KEY 设了就只用它这一个账户
-            if (td_key.empty() && run.isMember("accounts")) accounts = &run["accounts"];
+            if (td_key.empty() && json::has(run, "accounts"))
+            {
+                use_accounts = true;
+                accounts = run["accounts"];
+            }
         }
 
         if (md_name.empty()) md_name = "md_ctp";
 
         if (td_name.empty()) td_name = "td_ctp";
 
-        const auto& exchanges = root["exchanges"];
-        if (!exchanges.isMember(md_name))
+        const json::element_t exchanges = root["exchanges"].value_unsafe();   // 上面已确认是对象
+        if (!json::has(exchanges, md_name))
         {
             err = "exchanges." + md_name + " not found";
             return false;
@@ -297,15 +297,15 @@ namespace ploutus
         }
 
         out.accounts.clear();
-        if (accounts)
+        if (use_accounts)
         {
-            if (!accounts->isArray() || accounts->empty())
+            if (!json::is_array(accounts) || json::size(accounts) == 0)
             {
                 err = "run.accounts must be a non-empty array";
                 return false;
             }
 
-            for (const auto& node : *accounts)
+            for (const auto& node : json::items(accounts))
             {
                 ctp_account_t account;
                 if (!parse_ctp_account(node, exchanges, account, err)) return false;
@@ -315,7 +315,7 @@ namespace ploutus
         }
         else
         {
-            if (!exchanges.isMember(td_name))
+            if (!json::has(exchanges, td_name))
             {
                 err = "exchanges." + td_name + " not found";
                 return false;
@@ -380,10 +380,12 @@ namespace ploutus
 
     inline bool load_ctp_md_config_from_json(const std::string& path, ctp_endpoint_t& out, std::string& err)
     {
-        Json::Value root;
-        if (!read_json_file(path, root, err)) return false;
+        namespace json = ploutus::json;
+        json::document_t doc;
+        if (!read_json_file(path, doc, err)) return false;
 
-        if (!root.isMember("exchanges") || !root["exchanges"].isObject())
+        const json::element_t root = doc.root();
+        if (!json::is_object(root["exchanges"]))
         {
             err = "config missing top-level \"exchanges\" object";
             return false;
@@ -391,16 +393,13 @@ namespace ploutus
 
         const auto md_key = getenv_or("PLOUTUS_CTP_MD_KEY", "");
         std::string md_name = md_key;
-        if (root.isMember("run") && root["run"].isObject())
-        {
-            const auto& run = root["run"];
-            if (md_name.empty() && run.isMember("md_exchange")) md_name = run["md_exchange"].asString();
-        }
+        const json::result_t run = root["run"];
+        if (md_name.empty() && json::is_object(run) && json::has(run, "md_exchange")) md_name = json::as_string(run["md_exchange"]);
 
         if (md_name.empty()) md_name = "md_ctp";
 
-        const auto& exchanges = root["exchanges"];
-        if (!exchanges.isMember(md_name))
+        const json::element_t exchanges = root["exchanges"].value_unsafe();   // 上面已确认是对象
+        if (!json::has(exchanges, md_name))
         {
             err = "exchanges." + md_name + " not found";
             return false;

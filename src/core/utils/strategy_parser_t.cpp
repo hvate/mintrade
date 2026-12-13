@@ -7,49 +7,71 @@
 #include "strategy_parser_t.h"
 #include "ploutus/log/logger_t.h"
 
-#include <vector>
-#include <iterator>
-#include <algorithm>
+#include <cmath>
 #include <stdexcept>
+#include <vector>
 
 using ploutus::conf::conf_t;
 using namespace ploutus::utils;
+namespace json = ploutus::json;
 
-static const conf_t::json_t& _get_strategy_json(const std::string& strategy)
+static json::result_t _get_strategy_json(const std::string& strategy)
 {
     return conf_t::get("strategy")[strategy];
 }
 
+static std::vector<std::string> _groups_of(const std::string& strategy)
+{
+    std::vector<std::string> result;
+    const json::result_t self = _get_strategy_json(strategy);
+    if (!json::has(self, "group")) return result;
+
+    for (const auto& group : json::items(self["group"])) result.push_back(json::as_string(group));
+    return result;
+}
+
+// 先找策略自身，再按 group 的顺序找；自身没有时打 WARN。找到时 value 指向该参数
+static bool _find_param(const std::string& strategy, const std::string& param, json::result_t& value)
+{
+    const json::result_t self = _get_strategy_json(strategy);
+    if (json::has(self, param))
+    {
+        value = self[param];
+        return true;
+    }
+
+    PLOUTUS_LOGW("[strategy_parser] cannot find {} in {}", param, strategy);
+    for (const auto& group : _groups_of(strategy))
+    {
+        const json::result_t inherited = _get_strategy_json(group);
+        if (!json::has(inherited, param)) continue;
+
+        value = inherited[param];
+        return true;
+    }
+    return false;
+}
+
 std::vector<std::string> strategy_parser_t::get_all_strategy()
 {
-    auto root = conf_t::json_t(conf_t::get("strategy"));
-    return root.getMemberNames();
+    return json::member_names(conf_t::json_t(conf_t::get("strategy")));
 }
 
 bool strategy_parser_t::has_param(const std::string& strategy, const std::string& param)
 {
-    return _get_strategy_json(strategy).isMember(param);
+    return json::has(_get_strategy_json(strategy), param);
 }
 
 std::vector<std::string> strategy_parser_t::_get_groups(const std::string& strategy)
 {
-    std::vector<std::string> result;
-    const auto& json = _get_strategy_json(strategy);
-    if (!json.isMember("group")) return result;
-
-    const auto& groups = json["group"];
-    result.reserve(groups.size());
-    std::transform(groups.begin(), groups.end(), std::back_inserter(result),
-        [](const auto& val) { return val.asString(); });
-    return result;
+    return _groups_of(strategy);
 }
 
 bool strategy_parser_t::_has_inherited(const std::string& strategy, const std::string& param)
 {
-    const auto& groups = _get_groups(strategy);
-    for (const auto& group : groups)
+    for (const auto& group : _get_groups(strategy))
     {
-        if (_get_strategy_json(group).isMember(param)) return true;
+        if (json::has(_get_strategy_json(group), param)) return true;
     }
     return false;
 }
@@ -64,14 +86,8 @@ void strategy_parser_t::require_param(const std::string& strategy, const std::st
 
 double strategy_parser_t::get_double_param(const std::string& strategy, const std::string& param)
 {
-    if (_get_strategy_json(strategy).isMember(param)) return _get_strategy_json(strategy)[param].asDouble();
-
-    PLOUTUS_LOGW("[strategy_parser] cannot find {} in {}", param, strategy);
-    const auto groups = _get_groups(strategy);
-    for (const auto& it : groups)
-    {
-        if (_get_strategy_json(it).isMember(param)) return _get_strategy_json(it)[param].asDouble();
-    }
+    json::result_t value;
+    if (_find_param(strategy, param, value)) return json::as_double(value);
 
     PLOUTUS_LOGE("[strategy_parser] CANNOT find {} in {}", param, strategy);
     return NAN;
@@ -79,14 +95,8 @@ double strategy_parser_t::get_double_param(const std::string& strategy, const st
 
 int strategy_parser_t::get_int_param(const std::string& strategy, const std::string& param)
 {
-    if (_get_strategy_json(strategy).isMember(param)) return _get_strategy_json(strategy)[param].asInt();
-
-    PLOUTUS_LOGW("[strategy_parser] cannot find {} in {}", param, strategy);
-    const auto groups = _get_groups(strategy);
-    for (const auto& it : groups)
-    {
-        if (_get_strategy_json(it).isMember(param)) return _get_strategy_json(it)[param].asInt();
-    }
+    json::result_t value;
+    if (_find_param(strategy, param, value)) return json::as_int(value);
 
     PLOUTUS_LOGE("[strategy_parser] CANNOT find {} in {}", param, strategy);
     return 0;
@@ -94,14 +104,8 @@ int strategy_parser_t::get_int_param(const std::string& strategy, const std::str
 
 uint64_t strategy_parser_t::get_uint64_param(const std::string& strategy, const std::string& param)
 {
-    if (_get_strategy_json(strategy).isMember(param)) return _get_strategy_json(strategy)[param].asUInt64();
-
-    PLOUTUS_LOGW("[strategy_parser] cannot find {} in {}", param, strategy);
-    const auto groups = _get_groups(strategy);
-    for (const auto& it : groups)
-    {
-        if (_get_strategy_json(it).isMember(param)) return _get_strategy_json(it)[param].asUInt64();
-    }
+    json::result_t value;
+    if (_find_param(strategy, param, value)) return json::as_uint64(value);
 
     PLOUTUS_LOGE("[strategy_parser] CANNOT find {} in {}", param, strategy);
     return 0L;
@@ -109,14 +113,8 @@ uint64_t strategy_parser_t::get_uint64_param(const std::string& strategy, const 
 
 std::string strategy_parser_t::get_string_param(const std::string& strategy, const std::string& param)
 {
-    if (_get_strategy_json(strategy).isMember(param)) return _get_strategy_json(strategy)[param].asString();
-
-    PLOUTUS_LOGW("[strategy_parser] cannot find {} in {}", param, strategy);
-    const auto groups = _get_groups(strategy);
-    for (const auto& it : groups)
-    {
-        if (_get_strategy_json(it).isMember(param)) return _get_strategy_json(it)[param].asString();
-    }
+    json::result_t value;
+    if (_find_param(strategy, param, value)) return json::as_string(value);
 
     PLOUTUS_LOGE("[strategy_parser] CANNOT find {} in {}", param, strategy);
     return "";
@@ -125,122 +123,39 @@ std::string strategy_parser_t::get_string_param(const std::string& strategy, con
 std::vector<int64_t> strategy_parser_t::get_int_vec_param(const std::string& strategy, const std::string& param)
 {
     std::vector<int64_t> result;
-    if (_get_strategy_json(strategy).isMember(param))
-    {
-        auto& json = _get_strategy_json(strategy)[param];
-        result.reserve(result.size() + json.size());
-        std::transform(json.begin(), json.end(), std::back_inserter(result), 
-            [](const auto& val) { return val.asInt(); });
+    json::result_t value;
+    if (!_find_param(strategy, param, value)) return result;
 
-        return result;
-    }
-
-    PLOUTUS_LOGW("[strategy_parser] cannot find {} in {}", param, strategy);
-    const auto groups = _get_groups(strategy);
-    for (const auto& it : groups)
-    {
-        if (_get_strategy_json(it).isMember(param))
-        {
-            auto& json = _get_strategy_json(it)[param];
-            result.reserve(result.size() + json.size());
-            std::transform(json.begin(), json.end(), std::back_inserter(result),
-                [](const auto& val) { return val.asInt(); });
-
-            return result;
-        }
-    }
+    for (const auto& item : json::items(value)) result.push_back(json::as_int(item));
     return result;
 }
 
 std::vector<double> strategy_parser_t::get_double_vec_param(const std::string& strategy, const std::string& param)
 {
     std::vector<double> result;
-    if (_get_strategy_json(strategy).isMember(param))
-    {
-        auto& json = _get_strategy_json(strategy)[param];
-        result.reserve(result.size() + json.size());
-        std::transform(json.begin(), json.end(), std::back_inserter(result),
-            [](const auto& val) { return val.asDouble(); });
+    json::result_t value;
+    if (!_find_param(strategy, param, value)) return result;
 
-        return result;
-    }
-
-    PLOUTUS_LOGW("[strategy_parser] cannot find {} in {}", param, strategy);
-    const auto groups = _get_groups(strategy);
-    for (const auto& it : groups)
-    {
-        if (_get_strategy_json(it).isMember(param))
-        {
-            auto& json = _get_strategy_json(it)[param];
-            result.reserve(result.size() + json.size());
-            std::transform(json.begin(), json.end(), std::back_inserter(result),
-                [](const auto& val) { return val.asDouble(); });
-
-            return result;
-        }
-    }
+    for (const auto& item : json::items(value)) result.push_back(json::as_double(item));
     return result;
 }
 
 std::vector<std::string> strategy_parser_t::get_str_vec_param(const std::string& strategy, const std::string& param)
 {
     std::vector<std::string> result;
-    if (_get_strategy_json(strategy).isMember(param))
-    {
-        auto& json = _get_strategy_json(strategy)[param];
-        result.reserve(result.size() + json.size());
-        std::transform(json.begin(), json.end(), std::back_inserter(result),
-            [](const auto& val) { return val.asString(); });
+    json::result_t value;
+    if (!_find_param(strategy, param, value)) return result;
 
-        return result;
-    }
-
-    PLOUTUS_LOGW("[strategy_parser] cannot find {} in {}", param, strategy);
-    const auto groups = _get_groups(strategy);
-    for (const auto& it : groups)
-    {
-        if (_get_strategy_json(it).isMember(param))
-        {
-            auto& json = _get_strategy_json(it)[param];
-            result.reserve(result.size() + json.size());
-            std::transform(json.begin(), json.end(), std::back_inserter(result),
-                [](const auto& val) { return val.asString(); });
-
-            return result;
-        }
-    }
+    for (const auto& item : json::items(value)) result.push_back(json::as_string(item));
     return result;
 }
 
 std::map<std::string, double> strategy_parser_t::get_map_param(const std::string& strategy, const std::string& param)
 {
     std::map<std::string, double> result;
-    if (_get_strategy_json(strategy).isMember(param))
-    {
-        auto& json = _get_strategy_json(strategy)[param];
-        auto members = json.getMemberNames();
-        for (auto iter = members.begin(); iter != members.end(); ++iter)
-        {
-            result[*iter] = json[*iter].asDouble();
-        }
-        return result;
-    }
+    json::result_t value;
+    if (!_find_param(strategy, param, value)) return result;
 
-    PLOUTUS_LOGW("[strategy_parser] cannot find {} in {}", param, strategy);
-    const auto groups = _get_groups(strategy);
-    for (const auto& it : groups)
-    {
-        if (_get_strategy_json(it).isMember(param))
-        {
-            auto& json = _get_strategy_json(it)[param];
-            auto members = json.getMemberNames();
-            for (auto iter = members.begin(); iter != members.end(); ++iter)
-            {
-                result[*iter] = json[*iter].asDouble();
-            }
-            return result;
-        }
-    }
+    for (const auto& name : json::member_names(value)) result[name] = json::as_double(value[name]);
     return result;
 }
-

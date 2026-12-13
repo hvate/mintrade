@@ -59,9 +59,9 @@ bash scripts/build-centos7.sh
 
 若仅有 devtoolset-7，脚本会警告且可能 C++17 编译失败。
 
-### 找不到 jsoncpp / zeromq 等系统库
+### 找不到 simdjson / zeromq 等库
 
-**jsoncpp** 默认 bundled：运行 `bash thirdparty/fetch-vendor.sh --jsoncpp-only` 后重新配置；或 `-DPLOUTUS_USE_BUNDLED_JSONCPP=OFF` 改用系统 `jsoncpp-devel`。
+**simdjson** 始终 bundled（不用系统包）：CMake 报 `thirdparty/simdjson-5.4.1/simdjson.h` 缺失时，运行 `bash thirdparty/fetch-vendor.sh --simdjson-only`（或 `--required`，连同 spdlog 一起拉）后重新配置。不再需要 `jsoncpp-devel`。
 
 **zeromq / rabbitmq-c** 默认 vendored：`bash scripts/build-centos7.sh` 会自动 `fetch-vendor` 缺失树；若改回系统包，安装对应 `-devel` 并 `-DPLOUTUS_USE_SYSTEM_LIBS=ON -DPLOUTUS_USE_THIRDPARTY=OFF`。
 

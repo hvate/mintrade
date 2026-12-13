@@ -10,6 +10,7 @@
 #include <fstream>
 
 using namespace ploutus::conf;
+namespace json = ploutus::json;
 namespace fs = boost::filesystem;
 
 std::mutex conf_t::mutex_;
@@ -56,10 +57,14 @@ bool conf_t::merge(const std::string& name, const std::wstring& file)
         return true;
     }
 
-    // 在副本上合并后整体替换，不原地修改正在被读取的对象
+    // 合并成新文档后整体替换，不修改正在被读取的对象
     std::shared_ptr<conf_t> merged(new conf_t());
-    merged->root_ = it->second->root_;
-    merged->merge(*overlay);
+    const std::string text = json::merged_json(it->second->doc_.root(), overlay->doc_.root());
+    if (!merged->doc_.parse_string(text, name))
+    {
+        PLOUTUS_LOGW("[conf] Failed to merge configuration of {} with file={} error={}", name, fs::path(file).string(), merged->doc_.error());
+        return false;
+    }
     install(name, std::move(merged));
     return true;
 }
@@ -84,31 +89,9 @@ const conf_t& conf_t::get(const std::string& name)
     return *(it->second);
 }
 
-static inline void _merge(Json::Value& a, const Json::Value& b)
+json::result_t conf_t::operator [] (const std::string& key) const
 {
-    if (!a.isObject() || !b.isObject()) return;
-
-    for (const auto& key : b.getMemberNames())
-    {
-        if (a[key].type() == Json::objectValue && b[key].type() == Json::objectValue)
-        {
-            _merge(a[key], b[key]);
-        }
-        else
-        {
-            a[key] = b[key];
-        }
-    }
-}
-
-void conf_t::merge(const conf_t& conf)
-{
-    _merge(root_, conf.root_);
-}
-
-const Json::Value& conf_t::operator [] (const std::string& key) const
-{
-    return root_[key];
+    return doc_.root()[key];
 }
 
 conf_t::~conf_t()
@@ -123,19 +106,10 @@ conf_t::conf_t()
 conf_t::conf_t(const std::wstring& file)
   : loaded_ok_(false)
 {
-    Json::Reader reader;
     const std::string path = fs::path(file).string();
-    std::ifstream ifs(path, std::ifstream::in);
-    if (!ifs.is_open())
+    if (!doc_.parse_file(path))
     {
-        PLOUTUS_LOGW("[conf] Failed to open configuration file={}", path);
-        return;
-    }
-
-    if (!reader.parse(ifs, root_))
-    {
-        PLOUTUS_LOGW("[conf] Failed to parse configuration file={}", path);
-        root_ = Json::Value(Json::objectValue);
+        PLOUTUS_LOGW("[conf] Failed to load configuration file={} error={}", path, doc_.error());
         return;
     }
     loaded_ok_ = true;
@@ -143,7 +117,6 @@ conf_t::conf_t(const std::wstring& file)
 
 void conf_t::dump(const std::wstring& file) const
 {
-    Json::StyledWriter writer;
     std::ofstream ofs(fs::path(file).string(), std::ofstream::out | std::ofstream::trunc);
-    ofs << writer.write(root_);
+    ofs << json::to_json(doc_.root(), true);
 }

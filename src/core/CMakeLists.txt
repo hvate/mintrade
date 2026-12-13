@@ -23,6 +23,7 @@ set(_ploutus_cpp_srcs
     protobuf/order_result_ops.cpp
     log/logger_t.cpp
     conf/conf_t.cpp
+    json/json.cpp
     os/timer_i.cpp
     os/string_s.cpp
     pricer/bar_t.cpp
@@ -141,10 +142,8 @@ endif()
 target_link_libraries(ploutus_core PUBLIC
     Threads::Threads
     protobuf::libprotobuf
+    simdjson::simdjson
 )
-if(TARGET jsoncpp::jsoncpp)
-    target_link_libraries(ploutus_core PUBLIC jsoncpp::jsoncpp)
-endif()
 ploutus_link_boost_filesystem(ploutus_core PUBLIC)
 # Python protobuf: --python_out=${CMAKE_BINARY_DIR} + package ploutus.protobuf -> build/ploutus/protobuf/
 set(_py_proto_out "${CMAKE_BINARY_DIR}")

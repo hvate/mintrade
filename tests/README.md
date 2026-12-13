@@ -76,7 +76,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | *(根)* | `config_fake.h`、`fakeit.hpp` | 内存注入 `conf_t`；FakeIt（GCC/Clang） |
 | `time/` | `time_test.cpp`、`clock_range_test.cpp`、`trading_hours_test.cpp`、`utils_test.cpp` | 交易日历（解析、格式化分别与原 `get_time` + `mktime`、`put_time` 写法逐位对比）、`clock_range_t`、交易时段、时间工具 |
 | `core/` | `closure_test.cpp`、`lf_test.cpp`、`spsc_dispatch_pool_test.cpp`、`logger_test.cpp`、`market_data_test.cpp` | 闭包、无锁队列 / 线程池、SPSC 行情分发池、`logger_t` 文件 sink、行情一致快照 |
-| `conf/` | `conf_test.cpp`、`ctp_config_test.cpp` | `conf_t` 配置加载；`demo_ctp_live` 的 CTP 账号文件（单账户 / 多账户、账户冲突检查） |
+| `conf/` | `conf_test.cpp`、`json_test.cpp`、`ctp_config_test.cpp` | `conf_t` 配置加载；`ploutus::json`（simdjson 封装）的取值转换、重复键、注释 / 末尾逗号 / BOM、解析失败、写出与合并；`demo_ctp_live` 的 CTP 账号文件（单账户 / 多账户、账户冲突检查） |
 | `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`order_ledger_invariant_test.cpp`、`order_recovery_test.cpp`、`order_split_test.cpp`、`risk_config_test.cpp`、`account_guard_test.cpp`、`td_session_test.cpp`、`self_trader_test.cpp`、`td_console_test.cpp`、`td_fake.*`、`scripted_td.h` | TD 抽象、`trade_server_t`、账本随机不变量、订单日志与重启接管、反手拆单、风控配置注入、账户级关卡、柜台连接状态、自成交、控制台；`scripted_td.h` 是回报由测试逐条推送的柜台替身（可带连接状态和查单） |
 | `runtime/` | `actor_test.cpp`、`engine_test.cpp` | 单工作线程执行器（Ts、FAST 模式共用）、`engine_t` 按依赖顺序关停 |
 | `md/` | `md_test.cpp`、`md_merger_test.cpp`、`md_fake.*` | 行情适配、多路主备与 fake |
@@ -112,7 +112,8 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[risk_config]` | `trade/risk_config_test.cpp` | `risk.conf` 解析（品种 → 合约、缺省值）、`from_file`、同一进程两个 Ts 各用各的配置、无参 `reload_config` 重新取配置（**4** 例） |
 | `[actor]` | `runtime/actor_test.cpp` | `actor_t`：单线程按序执行、`call`、命名定时任务按到期先后 / 覆盖 / 取消、`stop` 清队列丢定时任务、线程持有 owner 到退出（**4** 例） |
 | `[engine]` | `runtime/engine_test.cpp` | `engine_t`：按 策略 → Md → Ss → Ts → Td 关停、同一角色按登记反序、只执行一次（含多线程同时调用）、某个组件抛异常不影响其余、析构兜底、关停后登记抛异常、关停后才放掉引用（**9** 例） |
-| `[shutdown]` | `trade/trade_server_test.cpp`、`strategy/regression_smoke_test.cpp`、`backtest/md_replayer_test.cpp`、`signal/ss_test.cpp` | 各组件的 `shutdown()`：Ts 处理完已排队的单再 join、之后的新单丢弃、不能在自己的工作线程上关；策略关停后不处理行情不下单、FAST 排着的单作废且不等 late_exec；回放在回调里 / 别的线程关停；Ss 关停后因子不再更新、新订阅不受理（**7** 例） |
+| `[shutdown]` | `trade/trade_server_test.cpp`、`strategy/regression_smoke_test.cpp`、`backtest/md_replayer_test.cpp`、`signal/ss_test.cpp` | 各组件的 `shutdown()`：Ts 处理完已排队的单再 join、之后的新单丢弃（用例让柜台替身挡住第一笔单，等 Ts 空闲后才放行，保证关停时队列里确实排着单；原先靠时序，偶发失败）、不能在自己的工作线程上关；策略关停后不处理行情不下单、FAST 排着的单作废且不等 late_exec；回放在回调里 / 别的线程关停；Ss 关停后因子不再更新、新订阅不受理（**7** 例） |
+| `[json]` | `conf/json_test.cpp` | `ploutus::json`：缺键 / null 给默认值、数值 / bool / 字符串转换与抛异常、键名排序、重复键取后者、BOM / 注释 / 末尾逗号、根值后多余内容报错、解析失败保留原文档、移动后元素仍有效、`writer_t` 转义与回读、`merged_json` 合并规则（**8** 例） |
 | `[account_guard]` | `trade/account_guard_test.cpp` | 按合约报单 / 撤单笔数（拆单按段数）、亏损熔断只触发一次、停止交易撤全部挂单只放行平仓、资金回报触发熔断、计数经订单流水在重启后接着算（**6** 例，1 例也带 `[journal]`） |
 | `[td_session]` | `trade/td_session_test.cpp`、`strategy/order_handler_test.cpp` | 柜台未登录时 Ts 拒新单并通知策略、重新登录后逐笔查挂单并再查资金、登记时柜台还在登录；`order_handler_t` 断线期间丢弃新单；`callback_trader_t` / `callback_pricer_t` 把状态转给 Python 回调（**7** 例，2 例也带 `[callback]`） |
 | `[selftrade]` | `trade/self_trader_test.cpp` | `self_trader_t` 本地/Ts 边界 |
@@ -327,8 +328,8 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **361** |
-| 含 `[hide][perf]` 等性能用例 | **364** |
+| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **369** |
+| 含 `[hide][perf]` 等性能用例 | **372** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **22** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **34** |
@@ -339,6 +340,7 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 | `./ut "[actor]"` | **4** |
 | `./ut "[engine]"` | **9** |
 | `./ut "[shutdown]"` | **7** |
+| `./ut "[json]"` | **8** |
 | `./ut "[account_guard]"` | **6** |
 | `./ut "[td_session]"` | **7** |
 | `./ut "[capital_check]"` | **2** |

@@ -249,6 +249,10 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 
 `conf_t`：加载与访问运行配置（与 `utils/conf_parser_t` 等配合）。示例配置见仓库根 `config/`（`*.example.*`）。
 
+### `json/`
+
+`ploutus::json`（`<ploutus/json/json.h>`）：对仓库自带 **simdjson 5.4.1** 的封装。`document_t` 读文件/字符串，读入时兼容注释、末尾逗号和 UTF-8 BOM，重复键取后者并打 WARN；`as_int` / `as_double` / `as_string` / `as_bool` 等取值沿用原 jsoncpp 规则（缺键或 null 给默认值，类型不对抛 `std::runtime_error`）；`to_json` 按键名排序输出，`merged_json` 实现 `conf.merge` 的合并规则；`writer_t` 按插入顺序拼 JSON。规则详见 [docs/CONFIG.md](../../docs/CONFIG.md#json-解析规则)。
+
 ### `log/`
 
 `logger_t`：对 **spdlog 1.15** 的封装（异步线程池 + `spdlog/fmt` 格式化，含枚举 formatter）。Python `ploutus.log` 对应 C++ 侧绑定。
@@ -365,7 +369,7 @@ ls -la libs/libploutus.a build/ploutus/libc_mod.so
 bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 ```
 
-`ploutus_core` 依赖：Threads、protobuf、spdlog、Boost.Filesystem、可选 jsoncpp。
+`ploutus_core` 依赖：Threads、protobuf、spdlog、simdjson、Boost.Filesystem。
 
 ---
 

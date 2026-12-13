@@ -34,6 +34,7 @@
 | `protobuf/` | 消息与协议 | `msg_t`、业务 payload | `ploutus.protobuf.*_pb2` |
 | `interface/` | 收发抽象 | send + receptor 回调、关停接口 | `sender_i.h`, `receptor_i.h`, `lifecycle_i.h`；详见 [SENDER_RECEPTOR.md](SENDER_RECEPTOR.md) |
 | `conf/` | 配置 | 变量与 conf 文件 | `conf.py` |
+| `json/` | JSON 读写 | simdjson 封装：读 conf、取值、合并、输出 | `<ploutus/json/json.h>` |
 | `log/` | 日志 | C++/Python 日志级别 | `log.py` |
 | `time/` | 交易日历与时间 | 时段、时钟 | `<ploutus/time/...>` |
 | `utils/` | 解析与工具 | 策略/信号/风控解析 | `strategy_parser_t` 等 |
@@ -104,7 +105,7 @@
 |------|------------|------|
 | `src/examples/python/` | Python 联调示例 | 非单元测试；见 [examples/README.md](../src/examples/README.md) |
 | `tests/` | C++ 单元测试 | Catch2 目标 `ut`，`ctest -R ploutus_ut`；按模块分子目录（`time/`、`core/`、`conf/`、`runtime/`、`trade/`、`md/`、`signal/`、`strategy/`、`backtest/`、`utils/`、`middleware/`、`adapters/`、`fix/`），**单测说明**见 [tests/README.md](../tests/README.md) |
-| `thirdparty/` | 框架级 vendored 库 | zeromq、rabbitmq-c、protobuf、jsoncpp、spdlog：`fetch-vendor.sh` 拉取固定版本；`spsc/spsc_new.h`（自研 SPSC 无锁队列，FTDC 行情分发用）与 `boost-endian` 直接放在仓库里，原样不格式化 |
+| `thirdparty/` | 框架级 vendored 库 | zeromq、rabbitmq-c、protobuf、spdlog、simdjson：`fetch-vendor.sh` 拉取固定版本；`spsc/spsc_new.h`（自研 SPSC 无锁队列，FTDC 行情分发用）与 `boost-endian` 直接放在仓库里，原样不格式化 |
 
 ---
 

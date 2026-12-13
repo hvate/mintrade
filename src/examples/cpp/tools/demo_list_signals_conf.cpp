@@ -41,11 +41,7 @@ namespace
     std::set<std::string> symbol_ports()
     {
         std::set<std::string> ports;
-        const auto root = conf_t::json_t(conf_t::get("symbol"));
-        for (const auto& name : root.getMemberNames())
-        {
-            ports.insert(name);
-        }
+        for (const auto& name : json::member_names(conf_t::json_t(conf_t::get("symbol")))) ports.insert(name);
         return ports;
     }
 
@@ -86,21 +82,20 @@ int main(int argc, char** argv)
     load_signal_configs();
     const auto ports = symbol_ports();
     const auto root = conf_t::json_t(conf_t::get("signal"));
-    if (!root.isObject())
+    if (!json::is_object(root))
     {
         std::cerr << "ERROR: signals.conf must be a JSON object\n";
         return 1;
     }
 
-    std::vector<std::string> keys = root.getMemberNames();
-    std::sort(keys.begin(), keys.end());
+    const std::vector<std::string> keys = json::member_names(root);   // 已按键名排序
 
     int ok = 0;
     int bad = 0;
     for (const auto& key : keys)
     {
-        const auto& spec = root[key];
-        if (!spec.isObject())
+        const json::result_t spec = root[key];
+        if (!json::is_object(spec))
         {
             std::cout << "[INVALID] " << key << " — entry is not an object\n";
             ++bad;
@@ -108,13 +103,13 @@ int main(int argc, char** argv)
         }
 
         std::vector<std::string> problems;
-        if (!spec.isMember("port")) problems.push_back("missing field: port");
+        if (!json::has(spec, "port")) problems.push_back("missing field: port");
 
-        if (!spec.isMember("var")) problems.push_back("missing field: var");
+        if (!json::has(spec, "var")) problems.push_back("missing field: var");
 
-        const std::string var = spec.get("var", "").asString();
-        const std::string port = spec.get("port", "").asString();
-        const std::string dep = spec.get("dep", "").asString();
+        const std::string var = json::as_string(spec["var"]);
+        const std::string port = json::as_string(spec["port"]);
+        const std::string dep = json::as_string(spec["dep"]);
 
         if (!var.empty() && !is_supported_var(var)) problems.push_back("unknown var=" + var);
 
@@ -133,11 +128,11 @@ int main(int argc, char** argv)
         const std::string dep_contract = dep.empty() ? "" : contract_for_port(dep);
 
         std::vector<std::string> extra;
-        if (spec.isMember("len")) extra.push_back("len=" + std::to_string(spec["len"].asInt()) + "s");
+        if (json::has(spec, "len")) extra.push_back("len=" + std::to_string(json::as_int(spec["len"])) + "s");
 
-        if (spec.isMember("calc") && spec["calc"].isString()) extra.push_back("calc=" + spec["calc"].asString());
+        if (json::is_string(spec["calc"])) extra.push_back("calc=" + json::as_string(spec["calc"]));
 
-        if (spec.isMember("mode") && spec["mode"].isString()) extra.push_back("mode=" + spec["mode"].asString());
+        if (json::is_string(spec["mode"])) extra.push_back("mode=" + json::as_string(spec["mode"]));
 
         const bool parser_ok = problems.empty() && signal_parser_t::is_valid(key);
         if (problems.empty() && !parser_ok) problems.push_back("signal_parser_t::is_valid failed");

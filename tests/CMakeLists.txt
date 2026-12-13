@@ -12,6 +12,7 @@ set(_ut_srcs
     core/market_data_test.cpp
     conf/conf_test.cpp
     conf/ctp_config_test.cpp
+    conf/json_test.cpp
     trade/td_fake.cpp
     md/md_fake.cpp
     trade/td_test.cpp
@@ -148,7 +149,6 @@ if(TARGET rem)
     target_include_directories(ut SYSTEM PRIVATE ${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/include)
 endif()
 
-ploutus_link_jsoncpp(ut)
 if(FFI_LIBRARY)
     target_link_libraries(ut PRIVATE ${FFI_LIBRARY})
 endif()

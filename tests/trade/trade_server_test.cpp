@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <fstream>
 #include <functional>
+#include <future>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -91,10 +92,15 @@ namespace
             // Ts 工作线程里发查询、测试线程里读，用原子计数
             int capital_queries() const { return capital_queries_.load(); }
 
+            // 每笔报单进柜台前调用（在 Ts 工作线程上）；测试用它把工作线程卡在某一步。发单前设置
+            function<void()> before_place;
+
             void send(msg_t& req, shared_ptr<receptor_i> receptor) override
             {
                 if (req.type == msg_t::PLC_ORD)
                 {
+                    if (before_place) before_place();
+
                     auto& place = *static_cast<place_order_t*>(req.buf);
                     last_td_local_id_ = ++next_td_id_;
                     recipients[last_td_local_id_] = receptor;
@@ -2966,12 +2972,23 @@ TEST_CASE("trade_server shutdown drains queued orders then drops new ones", "[tr
     ts->wait_idle();
     REQUIRE(strat->results().size() == 3);
 
-    // 不等就关停：已排队的单照样发到柜台，关停期间到达的回报不再处理
+    // 不等就关停：已排队的单照样发到柜台，关停期间到达的回报不再处理。
+    // 柜台先卡住这两笔单，等 shutdown 置了停止标志（wait_idle 这时才返回）再放行，
+    // 不依赖工作线程比测试线程慢
+    promise<void> release;
+    const shared_future<void> released = release.get_future().share();
+    td->before_place = [released] { released.wait(); };
     for (int i = 0; i < 2; ++i)
     {
         REQUIRE(ts->submit_order(make_order("rb1705", 1, 110.0 + i), strat) != 0);
     }
+    thread releaser([&ts, &release]
+    {
+        ts->wait_idle();
+        release.set_value();
+    });
     ts->shutdown();
+    releaser.join();
     REQUIRE(td->last_td_local_id() == 1005);
     REQUIRE(strat->results().size() == 3);
 

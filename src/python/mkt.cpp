@@ -57,6 +57,7 @@
 #endif
 
 #include "export.h"
+#include "ploutus/json/json.h"
 #include "ploutus/log/logger_t.h"
 #include "ploutus/exchange/md_merger_t.h"
 #include "ploutus/backtest/exchange/td_rander_t.h"
@@ -335,14 +336,15 @@ extern "C"
     {
         try
         {
-            Json::Value orders(Json::objectValue);
+            ploutus::json::writer_t orders;
+            orders.begin_object();
             for (const auto& pending : trade_server_from_handle(ts).pending_requests())
             {
-                orders[std::to_string(pending.first)] = pending.second == trade_server_t::pending_request_t::place
-                    ? "place" : "cancel";
+                orders.field(std::to_string(pending.first), pending.second == trade_server_t::pending_request_t::place ? "place" : "cancel");
             }
+            orders.end_object();
             thread_local std::string response;
-            response = Json::FastWriter().write(orders);
+            response = orders.str();
             return response.c_str();
         }
         catch (const std::exception& error)
@@ -377,21 +379,31 @@ extern "C"
         try
         {
             const auto status = trade_server_from_handle(ts).account_status();
-            Json::Value result(Json::objectValue);
-            result["halted"] = status.halted;
-            result["halt_reason"] = status.halt_reason;
-            result["daily_pnl"] = status.daily_pnl ? Json::Value(*status.daily_pnl) : Json::Value(Json::nullValue);
-            Json::Value counters(Json::objectValue);
+            ploutus::json::writer_t result;
+            result.begin_object();
+            result.field("halted", status.halted);
+            result.field("halt_reason", status.halt_reason);
+            result.key("daily_pnl");
+            if (status.daily_pnl)
+            {
+                result.value(*status.daily_pnl);
+            }
+            else
+            {
+                result.null();
+            }
+            result.key("counters").begin_object();
             for (const auto& item : status.counters)
             {
-                Json::Value counter(Json::objectValue);
-                counter["orders"] = Json::Int64(item.second.orders);
-                counter["cancels"] = Json::Int64(item.second.cancels);
-                counters[item.first] = counter;
+                result.key(item.first).begin_object();
+                result.field("orders", static_cast<int64_t>(item.second.orders));
+                result.field("cancels", static_cast<int64_t>(item.second.cancels));
+                result.end_object();
             }
-            result["counters"] = counters;
+            result.end_object();
+            result.end_object();
             thread_local std::string response;
-            response = Json::FastWriter().write(result);
+            response = result.str();
             return response.c_str();
         }
         catch (const std::exception& error)
@@ -502,23 +514,25 @@ extern "C"
             return nullptr;
         }
 
-        Json::Value result(Json::arrayValue);
+        ploutus::json::writer_t result;
+        result.begin_array();
         for (const auto& item : md->stats())
         {
-            Json::Value source(Json::objectValue);
-            source["name"] = item.name;
-            source["first"] = Json::UInt64(item.first);
-            source["duplicate"] = Json::UInt64(item.duplicate);
-            source["stale"] = Json::UInt64(item.stale);
-            source["rejected"] = Json::UInt64(item.rejected);
-            source["avg_lag_ms"] = item.avg_lag_ms;
-            source["silent"] = item.silent;
-            source["last_tick_age_ms"] = Json::Int64(item.last_tick_age_ms);
-            result.append(source);
+            result.begin_object();
+            result.field("name", item.name);
+            result.field("first", static_cast<uint64_t>(item.first));
+            result.field("duplicate", static_cast<uint64_t>(item.duplicate));
+            result.field("stale", static_cast<uint64_t>(item.stale));
+            result.field("rejected", static_cast<uint64_t>(item.rejected));
+            result.field("avg_lag_ms", static_cast<double>(item.avg_lag_ms));
+            result.field("silent", static_cast<bool>(item.silent));
+            result.field("last_tick_age_ms", static_cast<int64_t>(item.last_tick_age_ms));
+            result.end_object();
         }
+        result.end_array();
 
         thread_local std::string response;
-        response = Json::FastWriter().write(result);
+        response = result.str();
         return response.c_str();
     }
 

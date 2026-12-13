@@ -52,7 +52,6 @@
 #include <thread>
 #include <vector>
 #include <cstdlib>
-#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
@@ -121,18 +120,16 @@ namespace
     bool resolve_risk_conf(const std::string& risk_conf, std::string& path, std::string& err)
     {
         path = risk_conf.front() == '/' ? risk_conf : std::string(CONFIG_DIR) + risk_conf;
-        std::ifstream input(path);
-        Json::Value root;
-        Json::Reader reader;
-        if (!input.is_open())
+        ploutus::json::document_t doc;
+        if (!doc.parse_file(path))
         {
-            err = "cannot open risk conf " + path;
+            err = "cannot read risk conf " + path + ": " + doc.error();
             return false;
         }
 
-        if (!reader.parse(input, root) || !root.isObject())
+        if (!ploutus::json::is_object(doc.root()))
         {
-            err = "risk conf " + path + " is not a JSON object: " + reader.getFormattedErrorMessages();
+            err = "risk conf " + path + " is not a JSON object";
             return false;
         }
         return true;

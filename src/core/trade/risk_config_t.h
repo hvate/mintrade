@@ -8,12 +8,19 @@
 #ifndef __PLOUTUS_OMS_RISK_CONFIG_T__
 #define __PLOUTUS_OMS_RISK_CONFIG_T__
 
-#include <json/json.h>
-
 #include <map>
 #include <string>
 #include <cstdint>
 #include <functional>
+
+// 只在接口里用到引用，前置声明即可，不让每个包含本头的文件都展开 simdjson.h
+namespace simdjson
+{
+    namespace dom
+    {
+        class element;
+    }
+}
 
 namespace ploutus
 {
@@ -58,7 +65,7 @@ namespace ploutus
             bool has_conf_positions() const;
 
             /** 由 risk.conf 和 symbol 配置的 JSON 解析；缺的项取默认值。 */
-            static risk_config_t parse(const Json::Value& risk, const Json::Value& symbol);
+            static risk_config_t parse(const simdjson::dom::element& risk, const simdjson::dom::element& symbol);
             /** 全局配置里的 "risk" 和 "symbol"（单账户进程的默认来源）。 */
             static risk_config_t from_conf();
             /** 读一份 risk.conf 文件，symbol 用全局配置；打不开或解析失败时返回空配置并打 ERROR。 */

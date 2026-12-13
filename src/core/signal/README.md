@@ -728,7 +728,7 @@ bash scripts/build-replay.sh          # 核心 + CTP，默认 OFF ZMQ/AMQP；开
 cmake --build build --target cpp_demos -j   # 或单个 demo_* 目标
 ```
 
-依赖与仓库默认一致：**vendored thirdparty**（protobuf 2.6.1、jsoncpp 1.9.5 等；`build-centos7.sh` 自动 `fetch-vendor` 缺失树，见根 [README.md](../../../README.md) § 依赖说明）。C++ demo 链接 `ploutus_core` + `protobuf::libprotobuf`。
+依赖与仓库默认一致：**vendored thirdparty**（protobuf 2.6.1、simdjson 5.4.1 等；`build-centos7.sh` 自动 `fetch-vendor` 缺失树，见根 [README.md](../../../README.md) § 依赖说明）。C++ demo 链接 `ploutus_core` + `protobuf::libprotobuf`。
 
 单测库：`bash scripts/build-ut.sh` → `build-ut/ploutus/ut`（见 [tests/README.md](../../../tests/README.md)）。
 

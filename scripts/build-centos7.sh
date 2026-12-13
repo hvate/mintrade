@@ -45,7 +45,7 @@ if [[ -n "${PLOUTUS_TOOLSET_ROOT:-}" ]]; then
     fi
 fi
 
-# Vendored thirdparty by default (jsoncpp, zeromq, rabbitmq-c, protobuf); spdlog always bundled
+# Vendored thirdparty by default (zeromq, rabbitmq-c, protobuf); spdlog and simdjson always bundled
 # Vendor adapters whose prebuilt .so need GLIBCXX_3.4.21+ are OFF on CentOS 7 (enable with -DPLOUTUS_BUILD_*=ON)
 CMAKE_EXTRA=(
     -DPLOUTUS_USE_SYSTEM_LIBS=OFF
@@ -87,6 +87,10 @@ if [[ ! -d "${ROOT}/thirdparty/spdlog-1.15.0" ]] && [[ ! -L "${ROOT}/thirdparty/
     echo "==> Bundled spdlog missing; running fetch-vendor.sh --spdlog-only ..."
     bash "${ROOT}/thirdparty/fetch-vendor.sh" --spdlog-only
 fi
+if [[ ! -f "${ROOT}/thirdparty/simdjson-5.4.1/simdjson.cpp" ]]; then
+    echo "==> Bundled simdjson missing; running fetch-vendor.sh --simdjson-only ..."
+    bash "${ROOT}/thirdparty/fetch-vendor.sh" --simdjson-only
+fi
 
 if [[ "${_build_tests}" -eq 1 ]]; then
     if [[ ! -f "${ROOT}/thirdparty/catch-1.12.2/catch.hpp" ]]; then
@@ -104,7 +108,6 @@ if [[ "${_vendored}" -eq 1 ]]; then
             bash "${_fetch_vendor}" "${flag}"
         fi
     }
-    _ensure_vendor "jsoncpp-1.9.5" --jsoncpp-only
     _ensure_vendor "zeromq-4.1.6" --zeromq-only
     _ensure_vendor "protobuf-2.6.1" --protobuf-only
     _ensure_vendor "rabbitmq-c-0.14.0" --rabbitmq-only
