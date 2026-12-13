@@ -161,7 +161,8 @@ sequenceDiagram
 要点：
 
 - `md_monitor_t` 被 **`md_replayer_t`**、**`ftdc::md_exchange_imp_t`**、bridge 内 `ss_t` 复用，保证「同一合约多 receptor fan-out」语义一致。
-- **断线重订阅**：`OnFrontDisconnected` 记下要重订阅；重新登录成功后，订阅线程把断线前已订阅和还在订阅中的合约按 30 个一批重新订阅，成功只记 INFO、不再回 `ACK_MKT`，失败记 ERROR（该合约到下次登录前没有 tick）。断线期间退订的合约不再订阅。回调名不同的行情 API 在 SPI 包装里转到 `OnFrontDisconnected`：XTP `OnDisconnected`、REM `OnEqsDisconnected`。XTP / REM 的行情 API 不自动重连，模板也没有行情重连线程，这两种暂时用不上。
+- **订阅应答**：先在锁里改完订阅状态，再放锁回 `ACK_MKT`；成功的先回 ACK 再登记，receptor 不会先收到 tick。receptor 在 ACK 里退订就不再登记，在拒绝里重订会排进待订阅、再发给柜台。不带合约的错误应答只记日志，「订阅中」的以各自的应答为准。`SubscribeMarketData` 也放锁调，在调用里同步回应答的包装层同样不持锁回 ACK。
+- **断线重订阅**：`OnFrontDisconnected` 记下要重订阅；重新登录成功后，订阅线程把断线前已订阅和还在订阅中的合约按 30 个一批重新订阅，成功只记 INFO、不再回 `ACK_MKT`；失败记 ERROR，该合约不再算已订上：有人再订就真的发给柜台，下次重新登录也会再补订，原来登记的 receptor 一直留着。补订还没回音时新来的订阅跟着补订的应答回 `ACK_MKT`。断线期间退订的合约不再订阅。回调名不同的行情 API 在 SPI 包装里转到 `OnFrontDisconnected`：XTP `OnDisconnected`、REM `OnEqsDisconnected`。XTP / REM 的行情 API 不自动重连，模板也没有行情重连线程，这两种暂时用不上。
 - Signal Server 向 Md 发 **`SUB_MKT`**；策略本地行情缓存走 Ss 的 **`SUB_SYM`**（`is_local=true`），不直连 Md——见 [SENDER_RECEPTOR.md §本地 vs 远程](../../../docs/SENDER_RECEPTOR.md#本地-vs-远程订阅)。
 
 ### 4.2 交易：`PLC_ORD` → `ORD_STS`

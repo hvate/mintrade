@@ -5,6 +5,9 @@
  *   - 没断过线的重复登录应答不补订，断线期间退订的合约不补订；
  *   - 同一合约几个 receptor 排着时只发一次订阅，都收到 ACK 和 tick；
  *   - 没人订的合约来了 tick，之后退订时不会被一并退掉；
+ *   - 订阅应答：补订失败的合约不再算「已订上」、有人再订或重新登录时重发；补订还没回音时新来的订阅
+ *     跟着应答 ACK；ACK 在锁外回，receptor 在 ACK 里退订就不登记、在拒绝里重订会再发给柜台；
+ *     不带合约的错误应答不动「订阅中」；
  *   - 通用转换：毫秒补零、日期字段不带结尾、数组字段的五档。
  */
 
@@ -15,6 +18,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -78,10 +82,18 @@ namespace
             return subscribes;
         }
 
+        size_t answers()
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            return answered;
+        }
+
         std::mutex mutex;
         std::vector<std::vector<std::string>> subscribes;   // 每次 SubscribeMarketData 的合约
         std::vector<std::string> unsubscribes;
         bool answer = true;                                 // SubscribeMarketData 里是否同步回应答
+        std::set<std::string> reject;                       // 同步应答时回失败的合约
+        size_t answered = 0;                                // 已回完的逐合约应答
         spi_t* spi = nullptr;
     };
 
@@ -111,10 +123,12 @@ namespace
             int SubscribeMarketData(char* ids[], int count)
             {
                 bool answer = false;
+                std::set<std::string> reject;
                 {
                     std::lock_guard<std::mutex> lock(state_.mutex);
                     state_.subscribes.emplace_back(ids, ids + count);
                     answer = state_.answer;
+                    reject = state_.reject;
                 }
 
                 for (int i = 0; answer && i < count; ++i)
@@ -122,7 +136,10 @@ namespace
                     instr_t instr = {};
                     ploutus::utils::copy_cstr(instr.InstrumentID, ids[i]);
                     rsp_t rsp = {};
+                    rsp.ErrorID = reject.count(ids[i]) != 0 ? 1 : 0;
                     state_.spi->OnRspSubMarketData(&instr, &rsp, 0, i == count - 1);
+                    std::lock_guard<std::mutex> lock(state_.mutex);
+                    ++state_.answered;
                 }
                 return 0;
             }
@@ -352,6 +369,210 @@ TEST_CASE("ftdc md: ticks for contracts nobody subscribed are not unsubscribed l
     unsubscribe(md, sink);
     std::lock_guard<std::mutex> lock(api.mutex);
     CHECK(api.unsubscribes == (std::vector<std::string>{ "rb2610" }));
+}
+
+namespace
+{
+    void answer(fake_md_t& md, const std::string& contract, int error)
+    {
+        instr_t instr = {};
+        ploutus::utils::copy_cstr(instr.InstrumentID, contract);
+        rsp_t rsp = {};
+        rsp.ErrorID = error;
+        md.OnRspSubMarketData(&instr, &rsp, 0, true);
+    }
+
+    void reject(api_state_t& api, const std::string& contract)
+    {
+        std::lock_guard<std::mutex> lock(api.mutex);
+        if (contract.empty())
+        {
+            api.reject.clear();
+        }
+        else
+        {
+            api.reject.insert(contract);
+        }
+    }
+
+    // 订阅成功的 ACK 里就退订
+    struct quitter_t : sink_t, std::enable_shared_from_this<quitter_t>
+    {
+        explicit quitter_t(fake_md_t& md) : md(md) {}
+
+        void recv(const msg_t& msg) override
+        {
+            sink_t::recv(msg);
+            if (msg.type == msg_t::ACK_MKT && static_cast<const subscription_result_t*>(msg.buf)->is_accept())
+            {
+                unsubscribe(md, shared_from_this());
+            }
+            else if (msg.type == msg_t::AKU_MKT)
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                complete.push_back(static_cast<const ploutus::protobuf::unsubscription_result_t*>(msg.buf)->is_complete());
+            }
+        }
+
+        fake_md_t& md;
+        std::vector<bool> complete;
+    };
+
+    // 订阅被拒的 ACK 里马上重订一次
+    struct retrier_t : sink_t, std::enable_shared_from_this<retrier_t>
+    {
+        explicit retrier_t(fake_md_t& md) : md(md) {}
+
+        void recv(const msg_t& msg) override
+        {
+            sink_t::recv(msg);
+            if (msg.type != msg_t::ACK_MKT)
+            {
+                return;
+            }
+
+            const auto& result = *static_cast<const subscription_result_t*>(msg.buf);
+            if (!result.is_accept() && retries_left > 0)
+            {
+                --retries_left;
+                subscribe(md, shared_from_this(), result.name());
+            }
+        }
+
+        fake_md_t& md;
+        int retries_left = 1;   // 只在 ACK 里读写，ACK 一个接一个回
+    };
+}
+
+TEST_CASE("ftdc md: a contract whose resubscription failed is sent again when someone subscribes it", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto first = std::make_shared<sink_t>();
+    subscribe(md, first, "rb2610");
+    REQUIRE(wait_until([&] { return first->ack_list().size() == 1; }));
+
+    reject(api, "rb2610");
+    md.OnFrontDisconnected(4097);
+    md.reconnect();
+    REQUIRE(wait_until([&] { return api.answers() == 2; }));   // 补订发出去、被拒
+    reject(api, "");
+
+    // 不再当成「已订上」直接 ACK：真的发给柜台，应答到了才 ACK
+    auto second = std::make_shared<sink_t>();
+    subscribe(md, second, "rb2610");
+    REQUIRE(wait_until([&] { return second->ack_list().size() == 1; }));
+    CHECK(second->ack_list() == (std::vector<std::string>{ "rb2610:ok" }));
+    CHECK(api.subscriptions() == (batches_t{ { "rb2610" }, { "rb2610" }, { "rb2610" } }));
+    CHECK(first->ack_list().size() == 1);
+
+    // 原来登记的 receptor 还在，重新订上后照常收 tick
+    md.tick("rb2610", 3500.0);
+    REQUIRE(wait_until([&] { return first->tick_list().size() == 1 && second->tick_list().size() == 1; }));
+}
+
+TEST_CASE("ftdc md: a contract whose resubscription failed is resubscribed at the next login", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto sink = std::make_shared<sink_t>();
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return sink->ack_list().size() == 1; }));
+
+    reject(api, "rb2610");
+    md.OnFrontDisconnected(4097);
+    md.reconnect();
+    REQUIRE(wait_until([&] { return api.answers() == 2; }));
+    reject(api, "");
+
+    md.OnFrontDisconnected(4097);
+    md.reconnect();
+    REQUIRE(wait_until([&] { return api.answers() == 3; }));
+    CHECK(api.subscriptions() == (batches_t{ { "rb2610" }, { "rb2610" }, { "rb2610" } }));
+    CHECK(sink->ack_list().size() == 1);
+
+    md.tick("rb2610", 3500.0);
+    REQUIRE(wait_until([&] { return sink->tick_list().size() == 1; }));
+}
+
+TEST_CASE("ftdc md: a subscription made while the resubscription is unanswered waits for that answer", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto first = std::make_shared<sink_t>();
+    subscribe(md, first, "rb2610");
+    REQUIRE(wait_until([&] { return first->ack_list().size() == 1; }));
+
+    {
+        std::lock_guard<std::mutex> lock(api.mutex);
+        api.answer = false;
+    }
+    md.OnFrontDisconnected(4097);
+    md.reconnect();
+    REQUIRE(wait_until([&] { return api.subscriptions().size() == 2; }));
+
+    auto second = std::make_shared<sink_t>();
+    subscribe(md, second, "rb2610");
+    CHECK(second->ack_list().empty());   // 补订可能失败，不能先回成功
+
+    answer(md, "rb2610", 1);
+    CHECK(second->ack_list() == (std::vector<std::string>{ "rb2610:rejected" }));
+}
+
+TEST_CASE("ftdc md: a receptor that unsubscribes inside its ACK is not registered", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto quitter = std::make_shared<quitter_t>(md);
+    auto watcher = std::make_shared<sink_t>();
+
+    subscribe(md, quitter, "rb2610");
+    subscribe(md, watcher, "ag2612");
+    REQUIRE(wait_until([&] { return watcher->ack_list().size() == 1; }));
+    REQUIRE(wait_until([&] { std::lock_guard<std::mutex> lock(quitter->mutex); return quitter->complete.size() == 1; }));
+    CHECK(quitter->complete[0]);
+    CHECK(quitter->ack_list() == (std::vector<std::string>{ "rb2610:ok" }));
+    {
+        std::lock_guard<std::mutex> lock(api.mutex);
+        CHECK(api.unsubscribes == (std::vector<std::string>{ "rb2610" }));
+    }
+
+    // 只有一个分发线程，按顺序处理：watcher 收到后面那条，前面那条已经处理完
+    md.tick("rb2610", 3500.0);
+    md.tick("ag2612", 6000.0);
+    REQUIRE(wait_until([&] { return watcher->tick_list().size() == 1; }));
+    CHECK(quitter->tick_list().empty());
+}
+
+TEST_CASE("ftdc md: a receptor that subscribes again inside a rejection is sent to the counter again", "[ftdc][md]")
+{
+    api_state_t api;
+    reject(api, "rb2610");
+    fake_md_t md(api);
+    auto retrier = std::make_shared<retrier_t>(md);
+
+    subscribe(md, retrier, "rb2610");
+    REQUIRE(wait_until([&] { return retrier->ack_list().size() == 2; }));
+    CHECK(retrier->ack_list() == (std::vector<std::string>{ "rb2610:rejected", "rb2610:rejected" }));
+    CHECK(api.subscriptions() == (batches_t{ { "rb2610" }, { "rb2610" } }));
+}
+
+TEST_CASE("ftdc md: an error response without an instrument leaves pending subscriptions waiting", "[ftdc][md]")
+{
+    api_state_t api;
+    api.answer = false;
+    fake_md_t md(api);
+    auto sink = std::make_shared<sink_t>();
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return api.subscriptions().size() == 1; }));
+
+    rsp_t error = {};
+    error.ErrorID = 1;
+    md.OnRspSubMarketData(nullptr, &error, 0, true);
+    CHECK(sink->ack_list().empty());
+
+    answer(md, "rb2610", 0);
+    CHECK(sink->ack_list() == (std::vector<std::string>{ "rb2610:ok" }));
 }
 
 namespace

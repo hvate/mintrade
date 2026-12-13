@@ -253,90 +253,86 @@ namespace ploutus
                     }
 
                 public:
+                    // 订阅应答。先在锁里把这个合约「订阅中」的 receptor 摘出来、改完状态，再放锁回 ACK：
+                    // receptor 在 ACK 里再订阅 / 退订看到的是改完的状态，也不会和 receptor 自己的锁互等。
                     virtual void OnRspSubMarketData(md_instr_field_t* pSpecificInstrument, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
                     {
-                        PLOUTUS_LOGI("[ftdc_md] OnRspSubMarketData isLast {} requestID {}", bIsLast, nRequestID);
-                        std::unique_lock<std::recursive_mutex> lock(mutex_);
+                        PLOUTUS_LOGD("[ftdc_md] OnRspSubMarketData isLast {} requestID {}", bIsLast, nRequestID);
+                        const bool failed = pRspInfo && pRspInfo->ErrorID != 0;
                         if (!pSpecificInstrument)
                         {
-                            if (!pRspInfo || pRspInfo->ErrorID == 0)
+                            // 不知道是哪个合约。CTP 的订阅应答 nRequestID 都是 0，分不出是哪一批，
+                            // 「订阅中」的不动，以之后逐个合约的应答为准；一直没应答的，重新登录后补订
+                            std::lock_guard<std::recursive_mutex> lock(mutex_);
+                            if (failed)
+                            {
+                                PLOUTUS_LOGE("[ftdc_md] OnRspSubMarketData: error without instrument (ErrorID={} {}), pending={} wait for their own responses",
+                                    pRspInfo->ErrorID,
+                                    pRspInfo->ErrorMsg,
+                                    subscribing_.size());
+                            }
+                            else
                             {
                                 PLOUTUS_LOGW("[ftdc_md] OnRspSubMarketData: null instrument, requestID={}", nRequestID);
-                                return;
-                            }
-
-                            // 不知道是哪个合约失败：订阅中的全按失败回
-                            PLOUTUS_LOGE("[ftdc_md] OnRspSubMarketData: null instrument, fail all pending (ErrorID={} {})",
-                                pRspInfo->ErrorID,
-                                pRspInfo->ErrorMsg);
-                            subscription_result_t sub_result;
-                            sub_result.set_is_accept(false);
-                            msg_t msg = { msg_t::ACK_MKT, &sub_result };
-                            for (auto it = subscribing_.begin(); it != subscribing_.end(); )
-                            {
-                                sub_result.set_name(it->first);
-                                it->second->recv(msg);
-                                it = subscribing_.erase(it);
-                            }
-
-                            if (!resubscribing_.empty())
-                            {
-                                PLOUTUS_LOGE("[ftdc_md] resubscription failed contracts={}", resubscribing_.size());
-                                resubscribing_.clear();
                             }
                             return;
                         }
 
-                        subscription_result_t sub_result;
-                        sub_result.set_name(pSpecificInstrument->InstrumentID);
-                        sub_result.set_is_accept(true);
-                        msg_t msg = { msg_t::ACK_MKT, &sub_result };
-                        auto range = subscribing_.equal_range(pSpecificInstrument->InstrumentID);
-                        const bool resubscribed = resubscribing_.erase(pSpecificInstrument->InstrumentID) != 0;
-
-                        if (pRspInfo && pRspInfo->ErrorID != 0)
+                        const std::string instrument(pSpecificInstrument->InstrumentID);
+                        std::vector<std::shared_ptr<receptor_i>> waiting;
                         {
-                            PLOUTUS_LOGE("[ftdc_md] Subscription of {} failed: Error Code - {} Error Message - {}",
-                                pSpecificInstrument->InstrumentID,
-                                pRspInfo->ErrorID,
-                                pRspInfo->ErrorMsg);
-                            if (resubscribed && range.first == range.second)
-                            {
-                                PLOUTUS_LOGE("[ftdc_md] Resubscription of {} after reconnect failed, no ticks for it until the next login",
-                                    pSpecificInstrument->InstrumentID);
-                            }
-                            sub_result.set_is_accept(false);
-
+                            std::lock_guard<std::recursive_mutex> lock(mutex_);
+                            const auto range = subscribing_.equal_range(instrument);
                             for (auto it = range.first; it != range.second; ++it)
                             {
-                                it->second->recv(msg);
+                                waiting.push_back(it->second);
                             }
-                        }
-                        else
-                        {
-                            if (range.first != range.second)
+                            subscribing_.erase(range.first, range.second);
+                            const bool resubscribed = resubscribing_.erase(instrument) != 0;
+
+                            if (failed)
                             {
-                                subscribed_.insert(range.first->first);
-                                PLOUTUS_LOGI("[ftdc_md] Subscription of {} succeeded", pSpecificInstrument->InstrumentID);
+                                PLOUTUS_LOGE("[ftdc_md] Subscription of {} failed: Error Code - {} Error Message - {}",
+                                    instrument,
+                                    pRspInfo->ErrorID,
+                                    pRspInfo->ErrorMsg);
+                                // 断线前订上的合约补订失败：不再算「已订上」，新来的订阅照常发给柜台；
+                                // 已登记的 receptor 留着，下次重新登录时再补订
+                                if (resubscribed && subscribed_.erase(instrument) != 0)
+                                {
+                                    resubscribe_failed_.insert(instrument);
+                                    PLOUTUS_LOGE("[ftdc_md] Resubscription of {} after reconnect failed, no ticks for it until it is subscribed again",
+                                        instrument);
+                                }
                             }
-                            else if (resubscribed)
+                            else if (!waiting.empty() || resubscribed)
                             {
-                                // 断线前已订上的合约：receptor 早已 ACK 并登记，补订成功只记日志
-                                PLOUTUS_LOGI("[ftdc_md] Resubscription of {} succeeded", pSpecificInstrument->InstrumentID);
+                                subscribed_.insert(instrument);
+                                resubscribe_failed_.erase(instrument);
+                                for (const auto& receptor : waiting)
+                                {
+                                    acking_.emplace(instrument, receptor);
+                                }
+                                PLOUTUS_LOGI("[ftdc_md] {} of {} succeeded receptors={}",
+                                    resubscribed ? "Resubscription" : "Subscription",
+                                    instrument,
+                                    waiting.size());
                             }
                             else
                             {
-                                PLOUTUS_LOGW("[ftdc_md] Subscription of {} duplicated and discarded", pSpecificInstrument->InstrumentID);
-                            }
-
-                            for (auto it = range.first; it != range.second; ++it)
-                            {
-                                it->second->recv(msg);
-                                register_receptor(it->first, it->second);
+                                // 重复的应答，或者发出去之后没人要了（已退订）
+                                PLOUTUS_LOGW("[ftdc_md] Subscription of {} answered with no one waiting, ignored", instrument);
                             }
                         }
 
-                        subscribing_.erase(range.first, range.second);
+                        if (failed)
+                        {
+                            reject_subscriptions(instrument, waiting);
+                        }
+                        else
+                        {
+                            accept_subscriptions(instrument, waiting);
+                        }
                     }
 
                     virtual void OnRtnDepthMarketData(md_data_field_t* pDepthMarketData) override final
@@ -555,21 +551,19 @@ namespace ploutus
                         PLOUTUS_LOGD("[ftdc_md] subscribe contract {}", instrmt);
 
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
-                        if (subscribed_.find(instrmt) != subscribed_.end())
+                        // 补订还没回音的合约不算「已订上」：补订可能失败，跟着应答一起 ACK
+                        const bool resubscribe_pending = resubscribe_.count(instrmt) != 0 || resubscribing_.count(instrmt) != 0;
+                        if (subscribed_.count(instrmt) != 0 && !resubscribe_pending)
                         {
-                            // 已订上：直接 ACK 并登记
-                            subscription_result_t sub_result;
-                            sub_result.set_name(instrmt);
-                            sub_result.set_is_accept(true);
-                            msg_t msg = { msg_t::ACK_MKT, &sub_result };
-                            receptor->recv(msg);
-                            register_receptor(instrmt, receptor);
+                            acking_.emplace(instrmt, receptor);
+                            lock.unlock();
+                            accept_subscriptions(instrmt, { receptor });
                             return;
                         }
 
-                        if (subscribing_.find(instrmt) != subscribing_.end())
+                        if (subscribing_.count(instrmt) != 0 || resubscribe_pending)
                         {
-                            // 已发出、在等应答：应答到了一起 ACK
+                            // 已发出（或待补订）、在等应答：应答到了一起 ACK
                             subscribing_.emplace(instrmt, receptor);
                             return;
                         }
@@ -584,19 +578,87 @@ namespace ploutus
 
                     void unsubscribe(const unsubscription_t&, const std::shared_ptr<receptor_i>& receptor)
                     {
-                        std::unique_lock<std::recursive_mutex> lock(mutex_);
-                        std::set<std::string> unused_contracts;
-                        unregister_receptor(receptor, unused_contracts);
-
-                        // 在等订阅应答的合约先不退；这个 receptor 自己也在等的话，就退不干净
                         bool complete = true;
-                        for (const auto& entry : subscribing_)
                         {
-                            if (entry.second == receptor)
+                            std::lock_guard<std::recursive_mutex> lock(mutex_);
+                            std::set<std::string> unused_contracts;
+                            unregister_receptor(receptor, unused_contracts);
+
+                            // 应答已到、正在回 ACK 还没登记的（在 ACK 里退订）：不再登记，没别人要的合约也退掉
+                            std::set<std::string> dropped;
+                            for (auto it = acking_.begin(); it != acking_.end(); )
                             {
-                                complete = false;
+                                if (it->second == receptor)
+                                {
+                                    dropped.insert(it->first);
+                                    it = acking_.erase(it);
+                                }
+                                else
+                                {
+                                    ++it;
+                                }
                             }
-                            unused_contracts.erase(entry.first);
+
+                            for (const auto& contract : dropped)
+                            {
+                                if (find_receptors(contract).empty())
+                                {
+                                    unused_contracts.insert(contract);
+                                }
+                            }
+
+                            // 别人还在等 ACK、等应答或排着的合约不退；这个 receptor 自己还在等应答的，就退不干净
+                            for (const auto& entry : acking_)
+                            {
+                                unused_contracts.erase(entry.first);
+                            }
+
+                            for (const auto& entry : subscribing_)
+                            {
+                                if (entry.second == receptor)
+                                {
+                                    complete = false;
+                                }
+                                unused_contracts.erase(entry.first);
+                            }
+
+                            for (auto it = to_subscribe_.begin(); it != to_subscribe_.end(); )
+                            {
+                                if (it->second == receptor)
+                                {
+                                    it = to_subscribe_.erase(it);
+                                }
+                                else
+                                {
+                                    unused_contracts.erase(it->first);
+                                    ++it;
+                                }
+                            }
+
+                            if (!unused_contracts.empty())
+                            {
+                                std::vector<char*> raw_instrs;
+                                raw_instrs.reserve(unused_contracts.size());
+                                for (const auto& instr : unused_contracts)
+                                {
+                                    subscribed_.erase(instr);
+                                    resubscribe_.erase(instr);
+                                    resubscribing_.erase(instr);
+                                    resubscribe_failed_.erase(instr);
+                                    PLOUTUS_LOGI("[ftdc_md] Send unsubscription of instrument={}", instr);
+                                    raw_instrs.push_back(const_cast<char*>(instr.c_str()));
+                                }
+
+                                // 持锁调：shutdown 拿到锁后就 Release，已经 shutdown 的不发
+                                if (!shut_down_)
+                                {
+                                    const int rc = phost_->UnSubscribeMarketData(raw_instrs.data(), static_cast<int>(raw_instrs.size()));
+                                    if (rc != 0)
+                                    {
+                                        PLOUTUS_LOGE("[ftdc_md] unsubscription not sent rc={} size={}", rc, raw_instrs.size());
+                                    }
+                                }
+                            }
                         }
 
                         if (!complete)
@@ -604,47 +666,63 @@ namespace ploutus
                             PLOUTUS_LOGW("[ftdc_md] The receptor cannot be fully unsubscribed because it is waiting for some subscription response");
                         }
 
-                        // 还没发出去的：这个 receptor 的直接撤掉；别人还排着的合约不退
-                        for (auto it = to_subscribe_.begin(); it != to_subscribe_.end(); )
-                        {
-                            if (it->second == receptor)
-                            {
-                                it = to_subscribe_.erase(it);
-                            }
-                            else
-                            {
-                                unused_contracts.erase(it->first);
-                                ++it;
-                            }
-                        }
-
-                        if (!unused_contracts.empty())
-                        {
-                            std::vector<char*> raw_instrs;
-                            raw_instrs.reserve(unused_contracts.size());
-                            for (const auto& instr : unused_contracts)
-                            {
-                                subscribed_.erase(instr);
-                                resubscribe_.erase(instr);
-                                PLOUTUS_LOGI("[ftdc_md] Send unsubscription of instrument={}", instr);
-                                raw_instrs.push_back(const_cast<char*>(instr.c_str()));
-                            }
-
-                            // 已经 shutdown（API 可能正在 Release）就不发了
-                            if (!shut_down_)
-                            {
-                                const int rc = phost_->UnSubscribeMarketData(raw_instrs.data(), static_cast<int>(raw_instrs.size()));
-                                if (rc != 0)
-                                {
-                                    PLOUTUS_LOGE("[ftdc_md] unsubscription not sent rc={} size={}", rc, raw_instrs.size());
-                                }
-                            }
-                        }
-
                         unsubscription_result_t result;
                         result.set_is_complete(complete);
                         msg_t msg = { msg_t::AKU_MKT, &result };
                         receptor->recv(msg);
+                    }
+
+                    // 订阅成功：逐个回 ACK 再登记（先 ACK 后登记，receptor 不会在 ACK 之前收到 tick）。
+                    // 调用前已在锁里把 (合约, receptor) 放进 acking_；ACK 前后在锁里核对，期间退订了的不回、不登记
+                    void accept_subscriptions(const std::string& instrument, const std::vector<std::shared_ptr<receptor_i>>& receptors)
+                    {
+                        subscription_result_t sub_result;
+                        sub_result.set_name(instrument);
+                        sub_result.set_is_accept(true);
+                        msg_t msg = { msg_t::ACK_MKT, &sub_result };
+                        for (const auto& receptor : receptors)
+                        {
+                            if (!still_acking(instrument, receptor, false))
+                            {
+                                continue;
+                            }
+
+                            receptor->recv(msg);
+                            still_acking(instrument, receptor, true);
+                        }
+                    }
+
+                    // acking_ 里还有这一条时返回 true；take 为真时顺手摘掉并登记
+                    bool still_acking(const std::string& instrument, const std::shared_ptr<receptor_i>& receptor, bool take)
+                    {
+                        std::lock_guard<std::recursive_mutex> lock(mutex_);
+                        const auto range = acking_.equal_range(instrument);
+                        for (auto it = range.first; it != range.second; ++it)
+                        {
+                            if (it->second == receptor)
+                            {
+                                if (take)
+                                {
+                                    acking_.erase(it);
+                                    register_receptor(instrument, receptor);
+                                }
+                                return true;
+                            }
+                        }
+                        return false;
+                    }
+
+                    // 订阅失败：逐个回拒绝。不持锁，receptor 在 ACK 里重订会排进「待订阅」，下一轮发给柜台
+                    void reject_subscriptions(const std::string& instrument, const std::vector<std::shared_ptr<receptor_i>>& receptors)
+                    {
+                        subscription_result_t sub_result;
+                        sub_result.set_name(instrument);
+                        sub_result.set_is_accept(false);
+                        msg_t msg = { msg_t::ACK_MKT, &sub_result };
+                        for (const auto& receptor : receptors)
+                        {
+                            receptor->recv(msg);
+                        }
                     }
 
                     // 绑核。配置了就用配置的核；没配就从当前线程可用的核里分：
@@ -701,16 +779,16 @@ namespace ploutus
                                 break;
                             }
 
-                            send_resubscriptions();
-                            send_subscriptions();
+                            send_resubscriptions(lock);
+                            send_subscriptions(lock);
                         }
                     }
 
                     // 订阅线程上调（持 mutex_）：待订阅的合约每批最多 kSubscribeBatch 个发出去，转入「订阅中」。
                     // 同一合约排了几个 receptor 只发一次，应答到了一起 ACK
-                    void send_subscriptions()
+                    void send_subscriptions(std::unique_lock<std::recursive_mutex>& lock)
                     {
-                        while (!to_subscribe_.empty())
+                        while (subscribe_thread_running_ && !to_subscribe_.empty())
                         {
                             std::vector<std::string> batch;
                             while (!to_subscribe_.empty() && batch.size() < kSubscribeBatch)
@@ -721,17 +799,18 @@ namespace ploutus
                                 to_subscribe_.erase(range.first, range.second);
                             }
 
-                            subscribe_batch(batch, "subscription");
+                            subscribe_batch(lock, batch, "subscription");
                         }
                     }
 
-                    // 断线后重新登录时调（持 mutex_）：断线前已订上的、发出去还没回音的合约都交给订阅线程重发。
-                    // 已订上的补订成功只记日志，不再给 receptor 回 ACK；还在等回音的照常在应答里 ACK。
+                    // 断线后重新登录时调（持 mutex_）：断线前已订上的、发出去还没回音的、上次补订失败的合约
+                    // 都交给订阅线程重发。已订上的补订成功只记日志，不再给 receptor 回 ACK；还在等回音的照常在应答里 ACK。
                     // 旧连接上还没回音的补订作废，重新算
                     void queue_resubscribe()
                     {
                         resubscribing_.clear();
                         resubscribe_.insert(subscribed_.begin(), subscribed_.end());
+                        resubscribe_.insert(resubscribe_failed_.begin(), resubscribe_failed_.end());
                         for (const auto& entry : subscribing_)
                         {
                             resubscribe_.insert(entry.first);
@@ -740,26 +819,26 @@ namespace ploutus
                     }
 
                     // 订阅线程上调（持 mutex_）：待补订的合约每批最多 kSubscribeBatch 个重发
-                    void send_resubscriptions()
+                    void send_resubscriptions(std::unique_lock<std::recursive_mutex>& lock)
                     {
-                        while (!resubscribe_.empty())
+                        while (subscribe_thread_running_ && !resubscribe_.empty())
                         {
                             std::vector<std::string> batch;
                             while (!resubscribe_.empty() && batch.size() < kSubscribeBatch)
                             {
                                 auto first = resubscribe_.begin();
-                                resubscribing_.insert(*first);   // 先记下：应答可能在 SubscribeMarketData 里就同步回来
+                                resubscribing_.insert(*first);
                                 batch.push_back(*first);
                                 resubscribe_.erase(first);
                             }
 
-                            subscribe_batch(batch, "resubscription");
+                            subscribe_batch(lock, batch, "resubscription");
                         }
                     }
 
-                    // 发一批订阅（持 mutex_）。交给柜台的是 batch 里的拷贝：有的包装层在 SubscribeMarketData
-                    // 里就同步回应答，应答会删「订阅中」的条目，不能把指向它们的指针交出去
-                    void subscribe_batch(const std::vector<std::string>& batch, const char* what)
+                    // 发一批订阅。状态在调用前已改好，放锁调柜台：有的包装层在 SubscribeMarketData 里就同步回应答，
+                    // 应答回 ACK 时不该还持着锁。交给柜台的是 batch 里的拷贝，应答删「订阅中」的条目不影响它
+                    void subscribe_batch(std::unique_lock<std::recursive_mutex>& lock, const std::vector<std::string>& batch, const char* what)
                     {
                         std::vector<char*> raw_instrs;
                         raw_instrs.reserve(batch.size());
@@ -769,10 +848,12 @@ namespace ploutus
                         }
 
                         PLOUTUS_LOGI("[ftdc_md] Send {} of instrument size={}", what, batch.size());
+                        lock.unlock();
                         const int rc = phost_->SubscribeMarketData(raw_instrs.data(), static_cast<int>(raw_instrs.size()));
+                        lock.lock();
                         if (rc != 0)
                         {
-                            // 多半是断线中：这批留在「订阅中」，重新登录后补订
+                            // 多半是断线中：这批留在「订阅中」/「补订中」，重新登录后补订
                             PLOUTUS_LOGE("[ftdc_md] {} not sent rc={} size={}", what, rc, batch.size());
                         }
                     }
@@ -782,7 +863,7 @@ namespace ploutus
                     std::string ip_;                           // 前置地址（RegisterFront 要求一直有效）
                     md_loginreq_field_t login_{};              // 登录请求；重连后 OnFrontConnected 再用它登录
                     cpu_set_t host_cpus_;                      // 柜台回调线程绑的核（OnFrontConnected 里设）
-                    std::recursive_mutex mutex_;               // 订阅状态。可重入：receptor 收 ACK 时可能再订阅，包装层可能在 Subscribe 里同步回应答
+                    std::recursive_mutex mutex_;               // 订阅状态。回 ACK、调 SubscribeMarketData 时不持锁；可重入是为了 ACK 嵌在别的持锁调用里的情况
                     std::condition_variable_any cv_;           // 登录应答、待订阅攒够一批、关停时叫醒
                     std::atomic<bool> login_ok_{ false };      // 最近一次登录应答是否成功
                     std::atomic<bool> login_done_{ false };    // 收到过登录应答（构造函数等它）
@@ -793,8 +874,10 @@ namespace ploutus
                     std::set<std::string> subscribed_;         // 已订上的合约
                     std::set<std::string> resubscribe_;        // 断线重连后待补订的合约（订阅线程去发）
                     std::set<std::string> resubscribing_;      // 已补订、等应答的合约
+                    std::set<std::string> resubscribe_failed_; // 补订失败的合约：receptor 还登记着、柜台没订上；有人再订或重新登录时重发
                     std::multimap<std::string, std::shared_ptr<receptor_i>> to_subscribe_;  // 待订阅：合约 → receptor（订阅线程去发）
                     std::multimap<std::string, std::shared_ptr<receptor_i>> subscribing_;   // 已发出、等应答：合约 → receptor
+                    std::multimap<std::string, std::shared_ptr<receptor_i>> acking_;        // 已订上、正在回 ACK、回完再登记：合约 → receptor
             };
         }
     }

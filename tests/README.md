@@ -86,7 +86,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `utils/` | `*_parser_test.cpp`、`cstr_copy_test.cpp`、`parse_number_test.cpp` | `symbol` / `signal` / `strategy` JSON 解析（`risk.conf` 见 `[risk_config]`）、定长字符串拷贝、数字解析 |
 | `middleware/` | `amqp/*`、`zmq/*`（条件编入） | 仅当对应 `amqp_svr` / `zmq_svr` 目标存在时链接 |
 | `fix/` | `market_data_request_test.cpp` | FIX `market_data/*` 头 accessor 冒烟（`[fix][market_data]`） |
-| `adapters/` | `td_query_mapping_test.cpp`、`ftdc_md_template_test.cpp`、`ftdc_td_template_test.cpp`；`ctp_md_mapping_test.cpp`、`ctp_order_report_test.cpp`、`ctp_td_exchange_test.cpp`、`rem_md_mapping_test.cpp`（条件编入） | 柜台查询结果映射；FTDC 行情模板（断线重新登录后重订阅、同一合约只发一次订阅、通用转换）；FTDC 交易模板（同步发送失败转拒单、断线推送、单号解析钩子、订单离开跟踪钩子、查询登记与缓冲、断线时在途查询按失败交付、登录请求失败、重连线程）；CTP/REM 录播 tick → `market_data_t` 映射、CTP 回报归属（会话、OrderRef）；假 CTP API 驱动真实 CTP 交易适配器（`ctp_stub_trader_api.h` 由 `scripts/gen-ctp-stub-trader-api.py` 生成） |
+| `adapters/` | `td_query_mapping_test.cpp`、`ftdc_md_template_test.cpp`、`ftdc_td_template_test.cpp`；`ctp_md_mapping_test.cpp`、`ctp_order_report_test.cpp`、`ctp_td_exchange_test.cpp`、`rem_md_mapping_test.cpp`（条件编入） | 柜台查询结果映射；FTDC 行情模板（断线重新登录后重订阅、同一合约只发一次订阅、订阅应答、通用转换）；FTDC 交易模板（同步发送失败转拒单、断线推送、单号解析钩子、订单离开跟踪钩子、查询登记与缓冲、断线时在途查询按失败交付、登录请求失败、重连线程）；CTP/REM 录播 tick → `market_data_t` 映射、CTP 回报归属（会话、OrderRef）；假 CTP API 驱动真实 CTP 交易适配器（`ctp_stub_trader_api.h` 由 `scripts/gen-ctp-stub-trader-api.py` 生成） |
 
 中间件用例：**configure 时** `PLOUTUS_BUILD_ZMQ=ON` / `PLOUTUS_BUILD_AMQP=ON` 才会编入 `ut`（CI 默认开启，见下节）。
 
@@ -135,7 +135,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[strategy_parser]` 等 | `utils/` | 配置解析 |
 | `[zmq][middleware]` `[amqp][middleware]` | `middleware/` | 条件编译 |
 | `[fix][market_data]` | `fix/market_data_request_test.cpp` | FIX 行情消息头 |
-| `[ftdc][md]` | `adapters/ftdc_md_template_test.cpp` | FTDC 行情模板：断线前订阅的合约在重新登录后重订阅、不再回 ACK，没应答的订阅重发后只 ACK 一次，断线期间退订的不再订阅；同一合约几个 receptor 排着时只发一次订阅、都收到 ACK 和 tick；没人订的合约来了 tick 不会在退订时被一并退掉；通用转换的毫秒补零、不带结尾的日期字段、数组字段五档（**6** 例，不依赖柜台 SDK） |
+| `[ftdc][md]` | `adapters/ftdc_md_template_test.cpp` | FTDC 行情模板：断线前订阅的合约在重新登录后重订阅、不再回 ACK，没应答的订阅重发后只 ACK 一次，断线期间退订的不再订阅；同一合约几个 receptor 排着时只发一次订阅、都收到 ACK 和 tick；没人订的合约来了 tick 不会在退订时被一并退掉；补订失败的合约有人再订时真的发给柜台、下次登录再补订，补订没回音时新来的订阅跟着应答 ACK；ACK 里退订的不登记，拒绝里重订会再发给柜台；不带合约的错误应答不动「订阅中」；通用转换的毫秒补零、不带结尾的日期字段、数组字段五档（**12** 例，不依赖柜台 SDK） |
 | `[ftdc][td]` | `adapters/ftdc_td_template_test.cpp` | FTDC 交易模板：下单 / 撤单 API 同步返回非 0 转 `REJECT` / `CANCEL_REJECTED`，断线推 `DISCONNECTED`，登录请求发不出去推 `LOGIN_FAILED`，不会自己重连的柜台由重连线程重新登录、关停时停掉重连线程（`[reconnect]` 2 例），本地单号走适配器解析钩子，订单离开跟踪时回调 `do_forget_order`，查询按请求号登记、多包累加、出错 / 发送失败 / 断线时回空结果（**14** 例，不依赖柜台 SDK） |
 | `[ctp][td]` | `adapters/ctp_td_exchange_test.cpp` | 假 `CThostFtdcTraderApi` 驱动真实 CTP 交易适配器：登录与 OrderRef、撤单标识、成交去重与均价、他会话回报、外部撤单（含本地号撞号）、查询（手续费 / 持仓 / 资金 / 挂单）、恢复、断线、关停（**18** 例，需 CTP 适配器编入） |
 | `[adapter][ctp][smoke]` `[adapter][rem][smoke]` | `adapters/*_md_mapping_test.cpp` | 适配器 tick 映射（需对应 SDK 已编入） |
@@ -322,8 +322,8 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **324** |
-| 含 `[hide][perf]` 等性能用例 | **327** |
+| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **330** |
+| 含 `[hide][perf]` 等性能用例 | **333** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **22** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **34** |
