@@ -13,8 +13,6 @@
 using namespace ustp;
 using namespace ploutus::exchange::ftdc;
 
-static const char* const _ustpTDLOG = "[ustpTD]: ";
-
 namespace
 {
    typedef td_exchange_imp_t<
@@ -39,12 +37,19 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       using _imp_t::send;
       using _imp_t::shutdown;
       using _imp_t::run;
+      using _imp_t::set_session_receptor;
 
-   private:
       virtual void OnRspQryInvestorPosition(CUstpFtdcRspInvestorPositionField* pInv, CUstpFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
       {
-          PLOUTUS_LOGD("[ustp] OnRspQryInvestorPosition back {} {}",nRequestID, bIsLast);
-          if(pInv)
+          PLOUTUS_LOGD("[ustp] OnRspQryInvestorPosition request_id={} is_last={}", nRequestID, bIsLast);
+          auto position = pending_result<query_position_t>(nRequestID);
+          if (!position)
+          {
+              PLOUTUS_LOGW("[ustp][query] QryInvestorPosition unknown request_id={}", nRequestID);
+              return;
+          }
+
+          if (pInv)
           {
               int flag = 1;
               if(pInv->Direction == '1')
@@ -52,7 +57,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                   flag = -1;
               }
 
-              auto bid = position_data->add_info();
+              auto bid = position->add_info();
               bid->set_contract(pInv->InstrumentID);
               bid->set_ydposition(flag * pInv->YdPosition);
               bid->set_positioncost(pInv->PositionCost);
@@ -60,44 +65,52 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               bid->set_todayposition(flag * pInv->Position);
           }
 
-          if(bIsLast)
+          const int error_id = pRspInfo ? pRspInfo->ErrorID : 0;
+          if (bIsLast && error_id != 0)
           {
-              std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-              q->type = query_result_impt_t::POSITION;
-              q->position = position_data;
-              q->id = "USTPPOSITION";
-              OnRtnQueryResult(q);
-          }   
+              PLOUTUS_LOGW("[ustp][query] QryInvestorPosition failed error_id={} error_msg={}", error_id, pRspInfo->ErrorMsg);
+          }
+          complete_query(nRequestID, bIsLast, error_id);
       }
 
-      virtual std::string do_query_action(query_order_t& query, CUstpFtdcTraderApi* api) override final
+      // 只支持持仓查询；结果缓冲由模板按请求号建好，应答按请求号追加
+      virtual int do_query_action_with_id(query_order_t& query, CUstpFtdcTraderApi* api, int id) override final
       {
-          if(query.kind() == query_order_t::POSITION){
-              position_data.reset(new query_position_t);
-              CUstpFtdcQryInvestorPositionField order = {};
-              memset(&order, 0, sizeof(order)); 
-              ploutus::utils::copy_field(order.InstrumentID, query.contract(), "InstrumentID");
-              ploutus::utils::copy_cstr(order.InvestorID, user_);
-              ploutus::utils::copy_cstr(order.BrokerID, broker_);
-              api->ReqQryInvestorPosition(&order, 0);
-              return "USTPPOSITION";
-          }
-          else
+          if (query.kind() != query_order_t::POSITION)
           {
-              PLOUTUS_UNREACHABLE("{}: unknown query kind {}", _ustpTDLOG, static_cast<int>(query.kind()));
+              PLOUTUS_LOGW("[ustp][query] unsupported kind={} id={}", static_cast<int>(query.kind()), id);
+              return -1;
           }
+
+          CUstpFtdcQryInvestorPositionField order = {};
+          ploutus::utils::copy_field(order.InstrumentID, query.contract(), "InstrumentID");
+          ploutus::utils::copy_cstr(order.InvestorID, user_);
+          ploutus::utils::copy_cstr(order.BrokerID, broker_);
+          return api->ReqQryInvestorPosition(&order, id);
+      }
+
+      // 本地报单号：纳秒时间戳的 16 进制，左补 0 到字段宽度。与 do_get_local_id 成对
+      static std::string format_local_id(uint64_t id)
+      {
+          std::ostringstream oss;
+          oss << std::hex
+              << std::setfill('0')
+              << std::setw(sizeof(TUstpFtdcUserOrderLocalIDType) - 1)
+              << id;
+          return oss.str();
+      }
+
+      // UserOrderLocalID → local_id：按 16 进制解析（按 10 进制会把不同单号解析成同一个数）
+      virtual uint64_t do_get_local_id(const std::string& td_order_id) override final
+      {
+          return std::strtoull(td_order_id.c_str(), nullptr, 16);
       }
 
       virtual void do_proto2td_action(const CUstpFtdcRspUserLoginField&, const cancel_order_t& from, CUstpFtdcOrderActionField& to) override final
       {
           if (from.local_id())
           {
-              std::ostringstream oss;
-              oss << std::hex
-                  << std::setfill('0')
-                  << std::setw(sizeof(TUstpFtdcUserOrderLocalIDType) - 1)
-                  << from.local_id();
-              ploutus::utils::copy_cstr(to.UserOrderLocalID, oss.str());
+              ploutus::utils::copy_cstr(to.UserOrderLocalID, format_local_id(from.local_id()));
           }
           to.ActionFlag = USTP_FTDC_AF_Delete;
           ploutus::utils::copy_field(to.OrderSysID, from.exchange_id(), "OrderSysID");
@@ -112,14 +125,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               ploutus::utils::copy_cstr(to.InvestorID, investor_);
 	      }
 
-          {
-              std::ostringstream oss;
-              oss << std::hex
-                  << std::setfill('0')
-                  << std::setw(sizeof(TUstpFtdcUserOrderLocalIDType) - 1)
-                  << calendar_time_t::local_time().nano_since_epoch();
-              ploutus::utils::copy_cstr(to.UserOrderActionLocalID, oss.str());
-          }
+          ploutus::utils::copy_cstr(to.UserOrderActionLocalID, format_local_id(calendar_time_t::local_time().nano_since_epoch()));
 
           PLOUTUS_LOGD(
                   "[ustp] Send CUstpFtdcOrderActionField: ("
@@ -163,14 +169,10 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           to.ForceCloseReason = USTP_FTDC_FCR_NotForceClose;
           to.IsAutoSuspend = 0;
 
-          std::ostringstream oss;
-          oss << std::hex
-              << std::setfill('0')
-              << std::setw(sizeof(TUstpFtdcUserOrderLocalIDType) - 1)
-              << calendar_time_t::local_time().nano_since_epoch();
-          ploutus::utils::copy_cstr(to.UserOrderLocalID, oss.str());
+          const std::string local_id = format_local_id(calendar_time_t::local_time().nano_since_epoch());
+          ploutus::utils::copy_cstr(to.UserOrderLocalID, local_id);
           ploutus::utils::copy_cstr(to.ExchangeID, exchange_);
-          return oss.str();
+          return local_id;
       }
 
       virtual bool do_handle_action() override final
@@ -398,7 +400,6 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       std::string investor_;
       std::string user_;
       std::string broker_;
-      std::shared_ptr<query_position_t> position_data;
 };
 
 void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
@@ -419,4 +420,9 @@ td_exchange_t::~td_exchange_t()
 void td_exchange_t::shutdown()
 {
     impl_->shutdown();
+}
+
+void td_exchange_t::set_session_receptor(const std::shared_ptr<receptor_i>& receptor)
+{
+    impl_->set_session_receptor(receptor);
 }

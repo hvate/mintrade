@@ -142,9 +142,10 @@ src/adapters/ctp/v6.3.15/
 ```
 Python prc.QueryDumper.query_*()
     → td.send(QUE_ORD, query_order_t)
-    → td_exchange_imp_t::send（ftdc 模板）
+    → td_exchange_imp_t::send（ftdc 模板：按种类建空结果，按请求号登记）
     → 各适配器 do_query_action_with_id → 厂商 ReqQry*
-    → 回调组装 query_*_t → receptor.recv(DEPTH_STS / POS_STS / …)
+    → 应答回调 pending_result<query_*_t>(请求号) 追加行
+    → 最后一包 complete_query → 模板交付 receptor.recv(DEPTH_STS / POS_STS / …)
 
 mkt.Ts(real Td) 构造时
     → trade_server_init_query() / trade_server_t::init_query()
@@ -158,11 +159,11 @@ C++ 落盘示例：[`query_dumper_t`](../src/core/pricer/query_dumper_t.cpp)（�
 
 ### 各 TD 适配器：`query_order_t.kind` 支持矩阵
 
-实现位置：各 `src/adapters/*/td_exchange_t.cpp` 中的 `do_query_action` / `do_query_action_with_id`。未重写则继承 ftdc 模板默认 `do_query_action_with_id`（返回 **-1**）→ `fail_query_send` → 对应 `*_STS`（`succeed=false`），**不是**静默无响应。
+实现位置：各 `src/adapters/*/td_exchange_t.cpp` 中的 `do_query_action_with_id`。未重写或不支持的种类返回 **-1**，模板按失败交付对应 `*_STS`（`succeed=false`），**不是**静默无响应。
 
 | TD 适配器 | Python `mkt.Td.*` | `POSITION` | `CUSTOMERCAPITAL` | `COMMISS` | `DEPTH` | `INSTR` | `PLACEORDER` | 备注 |
 |-----------|-------------------|------------|-------------------|-----------|---------|---------|--------------|------|
-| **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；查询 `bIsLast` 时 `take_pending` 一次；登录后 `ReqSettlementInfoConfirm` + `MaxOrderRef` 种子；撤单靠 `OrderSysID` + `id_jys`（ExchangeID） |
+| **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；查询 `bIsLast` 时交付一次；登录后 `ReqSettlementInfoConfirm` + `MaxOrderRef` 种子；撤单靠 `OrderSysID` + 适配器记下的交易所代码 |
 | **USTP** | `USTP` (1) | ✅（可按 `contract` 过滤） | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 `POSITION` |
 | **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `DEPTH` 不支持（用 `Md.REM`）；未实现 kind 返回 -1 并打 WARN |
 | **XTP** | `XTP` (4) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | Comm/Instr/Depth 无 Td API（Instr 用 `Md.XTP` QueryAllTickers；Depth 用 Md 订阅） |
@@ -226,7 +227,7 @@ qd.query_comission("rb1705")   # kind=COMMISS，需 CTP/REM
 | `QueryDumper` 无资金文件 | `recv` 未处理 `CUSCAP_STS` | 用 callback 类或扩展 dumper；或读 TD 日志 |
 | Python 示例 segfault | `Td` 为 `nullptr` 仍继续用 | 构建 CTP；或改用 `TdRander` 仅测下单 |
 
-扩展新柜台 query：在对应 `td_exchange_t.cpp` 重写 `do_query_action_with_id`，按 kind 调用厂商 `ReqQry*`，在 SPI 回调里填充 `query_*_t` 并 `receptor->recv(DEPTH_STS|POS_STS|…)`（参考 **CTP** / **REM**）。
+扩展新柜台 query：在对应 `td_exchange_t.cpp` 重写 `do_query_action_with_id`，按 kind 调用厂商 `ReqQry*`；SPI 回调里用 `pending_result<query_*_t>(请求号)` 取模板建好的缓冲填行，最后一包调 `complete_query(请求号, 是否最后一包, 错误码)`，模板负责交付和失败结果（参考 **CTP**；应答不带请求号的柜台参考 **REM**）。
 
 ---
 

@@ -109,13 +109,13 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 
 ### 各 Td 适配器支持矩阵
 
-实现于各 `src/adapters/*/td_exchange_t.cpp` 的 `do_query_action` / `do_query_action_with_id`；未重写则继承 ftdc 默认实现（返回 **-1** → `fail_query_send` → `*_STS` 且 `succeed=false`）。
+实现于各 `src/adapters/*/td_exchange_t.cpp` 的 `do_query_action_with_id`；未重写或不支持的种类返回 **-1**，FTDC 模板按查询失败交付 `*_STS`（`succeed=false`）。结果缓冲由模板按请求号登记，适配器回调只往里追加，见 [exchange/README.md §5](../src/core/exchange/README.md#5-ftdc-模板exchangeftdc) `QUE_ORD`。
 
 | Td 适配器 | `mkt.Td.*` | 持仓 Pos | 资金 Cap | 手续费 Comm | 深度 Depth | 合约 Instr | 在途 Ord | 备注 |
 |-----------|------------|:--------:|:--------:|:-----------:|:----------:|:----------:|:--------:|------|
 | **CTP** | `CTP` (0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 最全；见下方 CTP Td 要点与 `ctp/td_exchange_t.cpp` |
-| **USTP** | `USTP` (1) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 Pos；可按 `contract` 过滤 |
-| **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `DEPTH` 不支持（用 `Md.REM`）；未实现 kind 返回 -1 并打 WARN |
+| **USTP** | `USTP` (1) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅 Pos；可按 `contract` 过滤。本地报单号是 16 进制串，适配器按 16 进制解析成 `local_id` |
+| **REM** | `REM` (3) | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | `DEPTH` 不支持（用 `Md.REM`）；未实现 kind 返回 -1 并打 WARN；费率应答里没有所查合约时按失败交付 |
 | **XTP** | `XTP` (4) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | Comm/Instr/Depth 无 Td API（Instr 用 `Md.XTP` QueryAllTickers；Depth 用 Md 订阅） |
 | **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交 |
 
@@ -125,13 +125,13 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 
 | 主题 | 行为 |
 |------|------|
-| **单笔下单** | FTDC 模板在 `plc_mutex_` 内：生成 OrderRef → 登记 `ord2result_`/`ord2receptor_` → 同步推 `ORD_STS NEW` → `ReqOrderInsert` |
+| **单笔下单** | FTDC 模板在 `plc_mutex_` 内：生成 OrderRef（右对齐、空格补足 12 位的十进制序号，`format_order_ref` 与 `do_get_local_id` 成对）→ 登记 `ord2result_`/`ord2receptor_` → 同步推 `ORD_STS NEW` → `ReqOrderInsert` |
 | **发送失败** | `ReqOrderInsert` / `ReqOrderAction` 同步返回非 0（如流控 -2 / -3）时，FTDC 模板直接回 `REJECT` / `CANCEL_REJECTED`；REM / USTP / XTP 同样适用（XTP 的返回值在 API 包装里换算） |
-| **断线** | `OnFrontDisconnected` 由 FTDC 模板推 `TD_SESSION DISCONNECTED`，日志 `[ftdc_td] front disconnected` |
-| **批量下单** | `BAT_PLC_ORD`：`msg_t.h` 标注仅 WIND；模板默认 `do_batch_place_order_action` 为空，**本仓库无实现插入** |
-| **查询收尾** | SPI 流式 `find_pending_*` 累加；`bIsLast` 时 **`take_pending_*` 一次** 再 `OnRtnQueryResult`；失败走 `fail_query_rsp` |
-| **撤单** | `ABT_ORD`：`exchange_id` = OrderSysID；交易所代码来自适配器 `id_jys[local_id]`（非 proto 独立字段） |
-| **登录** | `OnRspUserLogin`：`id_ = atoi(MaxOrderRef)`；发 `ReqSettlementInfoConfirm` 后基类置 `login_finished_`（不等待结算确认回调） |
+| **断线** | `OnFrontDisconnected` 由 FTDC 模板推 `TD_SESSION DISCONNECTED`，日志 `[ftdc_td] front disconnected`。REM / USTP / XTP 的对外类也实现了 `td_session_source_i`，Ts 同样能收到 |
+| **批量下单** | `BAT_PLC_ORD`：FTDC 模板把每一笔按 `PLC_ORD` 逐笔发，各自回报（所有 FTDC 柜台都一样） |
+| **查询收尾** | 应答回调用 `pending_result<…>(nRequestID)` 取模板建好的缓冲累加；`bIsLast` 时 `complete_query` 交付一次，末包带错误码按失败交付（WARN 带柜台错误信息）。费率查询只回一包空应答（柜台没有该合约费率）时按失败交付 |
+| **撤单** | `ABT_ORD`：`exchange_id` = OrderSysID；交易所代码来自适配器记下的本会话在途委托（按 local_id，且 OrderSysID 须对得上），委托离开在途跟踪时清掉。`EXT_ABT` 撤其他会话 / 上次运行的委托时按 OrderSysID 找交易所代码（来自外部委托回报和委托查询），清空 OrderRef；这类委托终结后不再能按编号撤 |
+| **登录** | `OnRspUserLogin`：下一个 OrderRef 取 `MaxOrderRef + 1`，重连后只增不减；发 `ReqSettlementInfoConfirm` 后基类置 `login_finished_`（不等待结算确认回调） |
 
 FTDC 映射表与锁见 [exchange/README.md §5](../src/core/exchange/README.md#5-ftdc-模板exchangeftdc)。
 

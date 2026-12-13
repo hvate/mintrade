@@ -86,7 +86,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `utils/` | `*_parser_test.cpp`、`cstr_copy_test.cpp`、`parse_number_test.cpp` | `symbol` / `signal` / `strategy` JSON 解析（`risk.conf` 见 `[risk_config]`）、定长字符串拷贝、数字解析 |
 | `middleware/` | `amqp/*`、`zmq/*`（条件编入） | 仅当对应 `amqp_svr` / `zmq_svr` 目标存在时链接 |
 | `fix/` | `market_data_request_test.cpp` | FIX `market_data/*` 头 accessor 冒烟（`[fix][market_data]`） |
-| `adapters/` | `td_query_mapping_test.cpp`、`ftdc_td_template_test.cpp`；`ctp_md_mapping_test.cpp`、`ctp_order_report_test.cpp`、`rem_md_mapping_test.cpp`（条件编入） | 柜台查询结果映射；FTDC 交易模板（同步发送失败转拒单、断线推送）；CTP/REM 录播 tick → `market_data_t` 映射、CTP 回报归属（会话、OrderRef） |
+| `adapters/` | `td_query_mapping_test.cpp`、`ftdc_td_template_test.cpp`；`ctp_md_mapping_test.cpp`、`ctp_order_report_test.cpp`、`ctp_td_exchange_test.cpp`、`rem_md_mapping_test.cpp`（条件编入） | 柜台查询结果映射；FTDC 交易模板（同步发送失败转拒单、断线推送、单号解析钩子、订单离开跟踪钩子、查询登记与缓冲）；CTP/REM 录播 tick → `market_data_t` 映射、CTP 回报归属（会话、OrderRef）；假 CTP API 驱动真实 CTP 交易适配器（`ctp_stub_trader_api.h` 由 `scripts/gen-ctp-stub-trader-api.py` 生成） |
 
 中间件用例：**configure 时** `PLOUTUS_BUILD_ZMQ=ON` / `PLOUTUS_BUILD_AMQP=ON` 才会编入 `ut`（CI 默认开启，见下节）。
 
@@ -135,7 +135,8 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[strategy_parser]` 等 | `utils/` | 配置解析 |
 | `[zmq][middleware]` `[amqp][middleware]` | `middleware/` | 条件编译 |
 | `[fix][market_data]` | `fix/market_data_request_test.cpp` | FIX 行情消息头 |
-| `[ftdc]` | `adapters/ftdc_td_template_test.cpp` | FTDC 交易模板：下单 / 撤单 API 同步返回非 0 转 `REJECT` / `CANCEL_REJECTED`，断线推 `DISCONNECTED`（**5** 例，不依赖柜台 SDK） |
+| `[ftdc]` | `adapters/ftdc_td_template_test.cpp` | FTDC 交易模板：下单 / 撤单 API 同步返回非 0 转 `REJECT` / `CANCEL_REJECTED`，断线推 `DISCONNECTED`，本地单号走适配器解析钩子，订单离开跟踪时回调 `do_forget_order`，查询按请求号登记、多包累加、出错 / 发送失败回空结果（**10** 例，不依赖柜台 SDK） |
+| `[ctp][td]` | `adapters/ctp_td_exchange_test.cpp` | 假 `CThostFtdcTraderApi` 驱动真实 CTP 交易适配器：登录与 OrderRef、撤单标识、成交去重与均价、他会话回报、外部撤单（含本地号撞号）、查询（手续费 / 持仓 / 资金 / 挂单）、恢复、断线、关停（**18** 例，需 CTP 适配器编入） |
 | `[adapter][ctp][smoke]` `[adapter][rem][smoke]` | `adapters/*_md_mapping_test.cpp` | 适配器 tick 映射（需对应 SDK 已编入） |
 | `[hide][perf]` | `time/`、`utils/` | 性能用例，默认可跳过 |
 
@@ -320,8 +321,8 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **290** |
-| 含 `[hide][perf]` 等性能用例 | **293** |
+| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **313** |
+| 含 `[hide][perf]` 等性能用例 | **316** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **22** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **34** |

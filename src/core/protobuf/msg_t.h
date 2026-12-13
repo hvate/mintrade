@@ -30,7 +30,7 @@ namespace ploutus
 
                 // ── 交易 TD（0x1000–0x1fff）────────────────────────────
                 PLC_ORD = 0x1000,     /// 下单（place_order_t）
-                BAT_PLC_ORD = 0x1100, /// 批量下单（仅 WIND td 支持）
+                BAT_PLC_ORD = 0x1100, /// 批量下单（batch_place_order_t；FTDC 柜台逐笔按 PLC_ORD 发）
                 ABT_ORD = 0x1001,     /// 按策略 local_id 撤单
                 EXT_ABT = 0x1002,     /// 按柜台 exch_id 撤单
                 ORD_STS = 0x1003,     /// 委托回报（order_result_t）

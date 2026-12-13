@@ -1,14 +1,18 @@
 /*
  * FTDC 交易模板（td_exchange_imp_t）的通用约定，不依赖任何柜台 SDK：
  *   - 下单 / 撤单 API 同步返回非 0（请求没发出去）时转成 REJECT / CANCEL_REJECTED 回报；
- *   - 断线（OnFrontDisconnected）由模板推 TD_SESSION DISCONNECTED，重连后再推 CONNECTED / LOGGED_IN。
+ *   - 断线（OnFrontDisconnected）由模板推 TD_SESSION DISCONNECTED，重连后再推 CONNECTED / LOGGED_IN；
+ *   - local_id 由适配器的单号解析钩子得出，委托离开在途跟踪时通知适配器；
+ *   - 查询结果缓冲由模板登记，适配器回调往里追加，最后一包按成功 / 失败交付。
  */
 
 #include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
 #include <ploutus/utils/cstr_copy.h>
 
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 #include <catch.hpp>
@@ -19,6 +23,8 @@ using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::query_order_t;
+using ploutus::protobuf::query_position_t;
 using ploutus::protobuf::td_session_t;
 
 namespace
@@ -90,8 +96,12 @@ namespace
     {
         int insert_rc = 0;
         int action_rc = 0;
+        int query_rc = 0;
         int inserts = 0;
         int actions = 0;
+        uint64_t last_action_ref = 0;
+        std::vector<int> queries;          // 发出的查询请求号
+        std::vector<uint64_t> forgotten;   // 模板通知离开跟踪的 local_id
     };
 
     class api_t
@@ -120,9 +130,10 @@ namespace
                 return state_.insert_rc;
             }
 
-            int ReqOrderAction(action_t*, int)
+            int ReqOrderAction(action_t* action, int)
             {
                 ++state_.actions;
+                state_.last_action_ref = action->Ref;
                 return state_.action_rc;
             }
 
@@ -133,27 +144,81 @@ namespace
 
     typedef td_exchange_imp_t<api_t, spi_t, req_login_t, rsp_login_t, order_t, action_t, order_status_t, trade_t, rsp_t> imp_t;
 
+    // action_ids = false 时像 REM / XTP：撤单结构里取不到订单号和交易所编号。
+    // hex_ids = true 时像 USTP：柜台单号是 16 进制串，local_id 要按 16 进制解析。
     class fake_td_t : public imp_t
     {
         public:
-            explicit fake_td_t(api_state_t& state)
-              : imp_t("tcp://fake", "broker", "user", "password", 0, new api_t(state), false)
+            explicit fake_td_t(api_state_t& state, bool action_ids = true, bool hex_ids = false, uint64_t first_ref = 1)
+              : imp_t("tcp://fake", "broker", "user", "password", 0, new api_t(state), false), state_(state),
+                action_ids_(action_ids), hex_ids_(hex_ids), next_ref_(first_ref)
             {
                 run();
             }
 
+            // 模拟柜台的持仓查询应答：追加 rows 行，last 时按 error_id 收尾
+            void position_response(int request_id, int rows, bool last, int error_id = 0)
+            {
+                auto position = pending_result<query_position_t>(request_id);
+                if (!position)
+                {
+                    return;
+                }
+
+                for (int i = 0; i < rows; ++i)
+                {
+                    position->add_info()->set_contract("rb2610");
+                }
+                complete_query(request_id, last, error_id);
+            }
+
         private:
-            std::string do_get_td_trade_id(const trade_t& trade) override { return std::to_string(trade.Ref); }
-            std::string do_get_td_order_id(const order_status_t& order) override { return std::to_string(order.Ref); }
-            std::string do_get_td_order_id(const action_t& action) override { return std::to_string(action.Ref); }
+            std::string id_string(uint64_t ref) const
+            {
+                if (!hex_ids_)
+                {
+                    return std::to_string(ref);
+                }
+                std::ostringstream oss;
+                oss << std::hex << ref;
+                return oss.str();
+            }
+
+            uint64_t do_get_local_id(const std::string& td_order_id) override
+            {
+                return hex_ids_ ? std::strtoull(td_order_id.c_str(), nullptr, 16) : parse_order_ref_id(td_order_id);
+            }
+
+            void do_forget_order(uint64_t local_id) override
+            {
+                state_.forgotten.push_back(local_id);
+            }
+
+            int do_query_action_with_id(query_order_t&, api_t*, int id) override
+            {
+                state_.queries.push_back(id);
+                return state_.query_rc;
+            }
+
+            std::string do_get_td_trade_id(const trade_t& trade) override { return id_string(trade.Ref); }
+            std::string do_get_td_order_id(const order_status_t& order) override { return id_string(order.Ref); }
             std::string do_get_exch_order_id(const order_status_t& order) override { return order.SysID; }
-            std::string do_get_td_place_id(const order_t& order) override { return std::to_string(order.Ref); }
-            std::string do_get_action_exch_id(const action_t& action) override { return action.SysID; }
+            std::string do_get_td_place_id(const order_t& order) override { return id_string(order.Ref); }
+
+            std::string do_get_td_order_id(const action_t& action) override
+            {
+                return action_ids_ ? id_string(action.Ref) : std::string();
+            }
+
+            std::string do_get_action_exch_id(const action_t& action) override
+            {
+                return action_ids_ ? std::string(action.SysID) : std::string();
+            }
 
             std::string do_proto2td_order(const place_order_t&, order_t& to) override
             {
                 to.Ref = next_ref_++;
-                return std::to_string(to.Ref);
+                return id_string(to.Ref);
             }
 
             void do_proto2td_action(const rsp_login_t&, const cancel_order_t& from, action_t& to) override
@@ -171,6 +236,10 @@ namespace
 
             bool do_td2proto_result(const order_status_t& order, order_result_t& result) override
             {
+                if (order.SysID[0])
+                {
+                    result.set_exchange_id(order.SysID);
+                }
                 result.set_status(static_cast<order_result_t::status_t>(order.Status));
                 result.set_done(order.Done);
                 return true;
@@ -182,7 +251,10 @@ namespace
                 return resp.ErrorID != 0;
             }
 
-            uint64_t next_ref_ = 1;
+            api_state_t& state_;
+            bool action_ids_;
+            bool hex_ids_;
+            uint64_t next_ref_;
     };
 
     struct order_sink_t : receptor_i
@@ -196,6 +268,19 @@ namespace
         }
 
         std::vector<order_result_t> reports;
+    };
+
+    struct position_sink_t : receptor_i
+    {
+        void recv(const msg_t& msg) override
+        {
+            if (msg.type == msg_t::POS_STS)
+            {
+                results.push_back(*static_cast<const query_position_t*>(msg.buf));
+            }
+        }
+
+        std::vector<query_position_t> results;
     };
 
     struct session_sink_t : receptor_i
@@ -277,8 +362,11 @@ TEST_CASE("ftdc td: order insert the API accepts stays working", "[ftdc][td]")
 
 TEST_CASE("ftdc td: cancel the API refuses becomes CANCEL_REJECTED and the order stays working", "[ftdc][td]")
 {
+    bool action_ids = true;
+    SECTION("adapter maps cancel ids, like CTP / USTP") { action_ids = true; }
+    SECTION("adapter cannot map cancel ids, like REM / XTP") { action_ids = false; }
     api_state_t api;
-    fake_td_t td(api);
+    fake_td_t td(api, action_ids);
     auto sink = std::make_shared<order_sink_t>();
     place(td, sink, 2);
     REQUIRE(sink->reports.size() == 1);
@@ -301,9 +389,12 @@ TEST_CASE("ftdc td: cancel the API refuses becomes CANCEL_REJECTED and the order
 
 TEST_CASE("ftdc td: external cancel the API refuses is reported back to its requester", "[ftdc][td]")
 {
+    bool action_ids = true;
+    SECTION("adapter maps cancel ids, like CTP / USTP") { action_ids = true; }
+    SECTION("adapter cannot map cancel ids, like REM / XTP") { action_ids = false; }
     api_state_t api;
     api.action_rc = -1;
-    fake_td_t td(api);
+    fake_td_t td(api, action_ids);
     auto requester = std::make_shared<order_sink_t>();
 
     cancel(td, requester, true, 0, "X9");
@@ -313,6 +404,59 @@ TEST_CASE("ftdc td: external cancel the API refuses is reported back to its requ
     CHECK(requester->reports[0].exchange_id() == "X9");
     CHECK(requester->reports[0].status() == order_result_t::CANCEL_REJECTED);
     CHECK_FALSE(requester->reports[0].done());
+}
+
+TEST_CASE("ftdc td: external cancel of a working order the API refuses goes to the order's receptor", "[ftdc][td]")
+{
+    bool action_ids = true;
+    SECTION("adapter maps cancel ids, like CTP / USTP") { action_ids = true; }
+    SECTION("adapter cannot map cancel ids, like REM / XTP") { action_ids = false; }
+    api_state_t api;
+    fake_td_t td(api, action_ids);
+    auto owner = std::make_shared<order_sink_t>();
+    place(td, owner, 1);
+    REQUIRE(owner->reports.size() == 1);
+    const uint64_t local_id = owner->reports[0].local_id();
+    order_status_t accepted = { local_id, "S7", order_result_t::ACCEPT, false };
+    td.OnRtnOrder(&accepted);
+    REQUIRE(owner->reports.size() == 2);
+
+    api.action_rc = -1;
+    auto requester = std::make_shared<order_sink_t>();
+    cancel(td, requester, true, 0, "S7");
+
+    CHECK(requester->reports.empty());
+    REQUIRE(owner->reports.size() == 3);
+    CHECK(owner->reports[2].local_id() == local_id);
+    CHECK(owner->reports[2].status() == order_result_t::CANCEL_REJECTED);
+}
+
+TEST_CASE("ftdc td: batch order is sent as single orders", "[ftdc][td]")
+{
+    api_state_t api;
+    fake_td_t td(api);
+    auto sink = std::make_shared<order_sink_t>();
+
+    ploutus::protobuf::batch_place_order_t batch;
+    batch.set_order_count(2);
+    for (int64_t volume : { 1, -2 })
+    {
+        auto* order = batch.add_order_list();
+        order->set_timestamp(0);
+        order->set_contract("rb2610");
+        order->set_price(3500.0);
+        order->set_volume(volume);
+    }
+    msg_t msg = { msg_t::BAT_PLC_ORD, &batch };
+    td.send(msg, sink);
+
+    CHECK(api.inserts == 2);
+    REQUIRE(sink->reports.size() == 2);
+    CHECK(sink->reports[0].status() == order_result_t::NEW);
+    CHECK(sink->reports[0].target_vo() == 1);
+    CHECK(sink->reports[1].status() == order_result_t::NEW);
+    CHECK(sink->reports[1].target_vo() == -2);
+    CHECK(sink->reports[0].local_id() != sink->reports[1].local_id());
 }
 
 TEST_CASE("ftdc td: front disconnect publishes DISCONNECTED, reconnect logs in again", "[ftdc][td]")
@@ -334,4 +478,91 @@ TEST_CASE("ftdc td: front disconnect publishes DISCONNECTED, reconnect logs in a
     REQUIRE(sink->sessions.size() == 4);
     CHECK(sink->sessions[2].state() == td_session_t::CONNECTED);
     CHECK(sink->sessions[3].state() == td_session_t::LOGGED_IN);
+}
+
+TEST_CASE("ftdc td: local ids come from the adapter's parser, paired with its order id format", "[ftdc][td]")
+{
+    // 0x1a、0x1b：按十进制解析都会得到 1，两笔单撞成同一个 local_id
+    api_state_t api;
+    fake_td_t td(api, true, true, 0x1a);
+    auto receptor = std::make_shared<order_sink_t>();
+    place(td, receptor, 1);
+    place(td, receptor, 2);
+
+    REQUIRE(receptor->reports.size() == 2);
+    CHECK(receptor->reports[0].local_id() == 0x1a);
+    CHECK(receptor->reports[1].local_id() == 0x1b);
+
+    cancel(td, receptor, false, 0x1a);
+    CHECK(api.actions == 1);
+    CHECK(api.last_action_ref == 0x1a);
+}
+
+TEST_CASE("ftdc td: an order leaving tracking is reported to the adapter", "[ftdc][td]")
+{
+    api_state_t api;
+    fake_td_t td(api);
+    auto receptor = std::make_shared<order_sink_t>();
+
+    place(td, receptor, 1);
+    CHECK(api.forgotten.empty());
+    order_status_t done = { 1, "S1", order_result_t::FILLED, true };
+    td.OnRtnOrder(&done);
+    CHECK((api.forgotten == std::vector<uint64_t>{ 1 }));
+
+    api.insert_rc = -1;   // 同步发单失败转拒单，同样离开跟踪
+    place(td, receptor, 1);
+    CHECK((api.forgotten == std::vector<uint64_t>{ 1, 2 }));
+}
+
+TEST_CASE("ftdc td: query rows accumulate until the last packet and are delivered once", "[ftdc][td][query]")
+{
+    api_state_t api;
+    fake_td_t td(api);
+    auto receptor = std::make_shared<position_sink_t>();
+    query_order_t query;
+    query.set_contract("");
+    query.set_kind(query_order_t::POSITION);
+    msg_t msg = { msg_t::QUE_ORD, &query };
+
+    td.send(msg, receptor);
+    REQUIRE(api.queries.size() == 1);
+    const int first = api.queries[0];
+
+    SECTION("success")
+    {
+        td.position_response(first, 2, false);
+        CHECK(receptor->results.empty());
+        td.position_response(first, 1, true);
+        REQUIRE(receptor->results.size() == 1);
+        CHECK(receptor->results[0].succeed());
+        CHECK(receptor->results[0].info_size() == 3);
+
+        // 已收尾：迟到的应答不再交付
+        td.position_response(first, 1, true);
+        CHECK(receptor->results.size() == 1);
+    }
+
+    SECTION("error on the last packet drops the rows")
+    {
+        td.position_response(first, 2, false);
+        td.position_response(first, 0, true, 90);
+        REQUIRE(receptor->results.size() == 1);
+        CHECK_FALSE(receptor->results[0].succeed());
+        CHECK(receptor->results[0].info_size() == 0);
+    }
+
+    SECTION("request the API refuses to send")
+    {
+        api.query_rc = -3;
+        td.send(msg, receptor);
+        REQUIRE(api.queries.size() == 2);
+        REQUIRE(receptor->results.size() == 1);
+        CHECK_FALSE(receptor->results[0].succeed());
+
+        // 第一笔仍在等应答，互不影响
+        td.position_response(first, 1, true);
+        REQUIRE(receptor->results.size() == 2);
+        CHECK(receptor->results[1].succeed());
+    }
 }

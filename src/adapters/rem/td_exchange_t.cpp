@@ -424,7 +424,7 @@ namespace
 
     int td_api_t::ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
     {
-        PLOUTUS_LOGI("[rem] ReqUserLogin {}, appid {}, authcode {}", pReqUserLoginField->UserID, appid_, authcode_);
+        PLOUTUS_LOGI("[rem] ReqUserLogin user={} appid={}", pReqUserLoginField->UserID, appid_);
         return phost_->UserLogon(pReqUserLoginField->UserID, pReqUserLoginField->Password, appid_, authcode_);
     }
 
@@ -448,10 +448,18 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       using _imp_t::send;
       using _imp_t::shutdown;
       using _imp_t::run;
+      using _imp_t::set_session_receptor;
 
    private:
       virtual void OnQueryAccountPosition(const char* pAccount, EES_AccountPosition* pInv, int nReqId, bool bFinish)
       {
+          auto position = pending_result<query_position_t>(nReqId);
+          if (!position)
+          {
+              PLOUTUS_LOGW("[rem] OnQueryAccountPosition unknown request_id={}", nReqId);
+              return;
+          }
+
           if(pInv && std::string(pInv->m_Symbol) != "")
           {
               int flag = 1;
@@ -460,7 +468,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                   flag = -1;
               }
 
-              auto bid = position_data->add_info();
+              auto bid = position->add_info();
               bid->set_contract(pInv->m_Symbol);
               bid->set_ydposition(flag * int(pInv->m_OvnQty));
               bid->set_todayposition(flag * int(pInv->m_TodayQty));
@@ -468,18 +476,20 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               bid->set_opencost(pInv->m_PositionCost);
           } 
 
-          if(bFinish)
-          {
-              std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-              q->type = query_result_impt_t::POSITION;
-              q->position = position_data;
-              q->id = std::to_string(nReqId);
-              OnRtnQueryResult(q);
-          }
+          complete_query(nReqId, bFinish, 0);
       }  
 
+      // 柜台的费率应答不带请求号：按发查询时记下的请求号找缓冲，只取查询的那个合约
       virtual void OnQueryAccountTradeFee(const char* pAccount, EES_AccountFee* pInv, bool bFinish) override final
       {
+        const int request_id = commiss_query_id_;
+        auto commission = pending_result<query_commission_result>(request_id);
+        if (!commission)
+        {
+            PLOUTUS_LOGW("[rem] OnQueryAccountTradeFee without pending COMMISS query");
+            return;
+        }
+
         if(pInv)
         {
             PLOUTUS_LOGD("[rem] OnQueryAccountTradeFee sectype {} symbol {} exchangeid {} " 
@@ -490,50 +500,57 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 pInv->m_CloseYesterdayRatioByVolume, pInv->m_CloseTodayRatioByMoney,
                 pInv->m_CloseTodayRatioByVolume, pInv->m_PositionDir);
 
-            if (!bFinish && std::string(pInv->m_symbol) == commiss_data.first)
+            if (!bFinish && std::string(pInv->m_symbol) == commission->contract())
             {
-                commiss_data.second->set_contract(pInv->m_symbol);
-                commiss_data.second->set_openratiobymoney(pInv->m_OpenRatioByMoney);
-                commiss_data.second->set_openratiobyvolume(pInv->m_OpenRatioByVolume);
-                commiss_data.second->set_closeratiobymoney(pInv->m_CloseYesterdayRatioByMoney);
-                commiss_data.second->set_closeratiobyvolume(pInv->m_CloseYesterdayRatioByVolume);
-                commiss_data.second->set_closetodayratiobymoney(pInv->m_CloseTodayRatioByMoney);
-                commiss_data.second->set_closetodayratiobyvolume(pInv->m_CloseTodayRatioByVolume);
-                commiss_data.second->set_succeed(false);
+                commission->set_openratiobymoney(pInv->m_OpenRatioByMoney);
+                commission->set_openratiobyvolume(pInv->m_OpenRatioByVolume);
+                commission->set_closeratiobymoney(pInv->m_CloseYesterdayRatioByMoney);
+                commission->set_closeratiobyvolume(pInv->m_CloseYesterdayRatioByVolume);
+                commission->set_closetodayratiobymoney(pInv->m_CloseTodayRatioByMoney);
+                commission->set_closetodayratiobyvolume(pInv->m_CloseTodayRatioByVolume);
             }
         }
 
-        if (bFinish)
+        if (!bFinish)
         {
-            std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-            q->type = query_result_impt_t::COMMISS;
-            q->commission = commiss_data.second;
-            q->id = std::to_string(commiss_query_id_);
-            q->commission->set_succeed(true);
-            OnRtnQueryResult(q);
+            return;
         }
+
+        // 没有这个合约的费率：按查询失败交付（succeed=false），不交一份全 0 的费率
+        if (!commission->has_openratiobymoney())
+        {
+            PLOUTUS_LOGW("[rem] OnQueryAccountTradeFee no fee for contract={}", commission->contract());
+            fail_query_rsp(request_id, -1);
+            return;
+        }
+        finish_query(request_id);
       }
 
       virtual void OnQueryAccountBP(const char* pAccount, EES_AccountBP* pInv, int nReqId) override final
       {
+          auto capital = pending_result<query_customercapital_t>(nReqId);
+          if (!capital)
+          {
+              PLOUTUS_LOGW("[rem] OnQueryAccountBP unknown request_id={}", nReqId);
+              return;
+          }
+
           if (pInv)
           {
-              auto data = customercapital_data->add_info();
+              auto data = capital->add_info();
               data->set_availablecapital(pInv->m_AvailableBp);
               data->set_frozoncapital(0);
               data->set_marketvalue(0);
           }
-
-          std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-          q->type = query_result_impt_t::CUSTOMERCAPITAL;
-          q->customercapital = customercapital_data;
-          q->id = std::to_string(nReqId);
-          OnRtnQueryResult(q);
+          finish_query(nReqId);
       }
 
+      // 合约应答不带请求号：按发查询时记下的请求号找缓冲
       virtual void OnQuerySymbol(EES_SymbolField* pSymbol, bool bFinish) override final
       {
-          if (!instr_data_)
+          const int request_id = instr_query_id_;
+          auto instruments = pending_result<query_instrument_result>(request_id);
+          if (!instruments)
           {
               PLOUTUS_LOGW("[rem] OnQuerySymbol without pending INSTR query");
               return;
@@ -541,7 +558,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
           if (pSymbol && std::string(pSymbol->m_symbol) != "")
           {
-              auto data = instr_data_->add_data();
+              auto data = instruments->add_data();
               data->set_contract(pSymbol->m_symbol);
               data->set_volumemultiple(pSymbol->m_VolumeMultiple);
               data->set_pricetick(pSymbol->m_PriceTick);
@@ -550,19 +567,15 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               data->set_startdelivdate(rem_uint_date(pSymbol->m_StartDelivDate));
           }
 
-          if (bFinish)
-          {
-              std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-              q->type = query_result_impt_t::INSTRU;
-              q->instru = instr_data_;
-              q->id = std::to_string(instr_query_id_);
-              OnRtnQueryResult(q);
-          }
+          complete_query(request_id, bFinish, 0);
       }
 
+      // 委托应答不带请求号：按发查询时记下的请求号找缓冲
       virtual void OnQueryTradeOrder(const char* pAccount, EES_QueryAccountOrder* pQueryOrder, bool bFinish) override final
       {
-          if (!placeorder_data_)
+          const int request_id = placeorder_query_id_;
+          auto orders = pending_result<query_placeorder_t>(request_id);
+          if (!orders)
           {
               PLOUTUS_LOGW("[rem] OnQueryTradeOrder without pending PLACEORDER query");
               return;
@@ -586,7 +599,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                   remain = qty > filled ? qty - filled : 0;
               }
 
-              auto data = placeorder_data_->add_info();
+              auto data = orders->add_info();
               data->set_contract(pQueryOrder->m_symbol);
               data->set_target_px(pQueryOrder->m_Price);
               data->set_target_vo(sign * static_cast<int64_t>(qty));
@@ -598,48 +611,36 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               data->set_done(closed);
           }
 
-          if (bFinish)
-          {
-              std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-              q->type = query_result_impt_t::PLACEORDER;
-              q->placeorder = placeorder_data_;
-              q->id = std::to_string(placeorder_query_id_);
-              OnRtnQueryResult(q);
-          }
+          complete_query(request_id, bFinish, 0);
       }
 
+      // 结果缓冲由模板按请求号建好；应答不带请求号的几种查询在这里记下请求号
       virtual int do_query_action_with_id(query_order_t& query, td_api_t* api, int id) override final
       {
           if(query.kind() == query_order_t::POSITION)
           {
-              position_data.reset(new query_position_t);
               return api->QueryAccountPosition(account_.c_str(), id);
           }
 
           if (query.kind() == query_order_t::COMMISS)
           {
-              commiss_data.first = query.contract();
-              commiss_data.second.reset(new query_commission_result);
               commiss_query_id_ = id;
               return api->QueryAccountTradeFee(account_.c_str());
           }
 
           if (query.kind() == query_order_t::CUSTOMERCAPITAL)
           {
-              customercapital_data.reset(new query_customercapital_t);
               return api->QueryAccountBP(account_.c_str(), id);
           }
 
           if (query.kind() == query_order_t::INSTR)
           {
-              instr_data_.reset(new query_instrument_result);
               instr_query_id_ = id;
               return api->QuerySymbolList();
           }
 
           if (query.kind() == query_order_t::PLACEORDER)
           {
-              placeorder_data_.reset(new query_placeorder_t);
               placeorder_query_id_ = id;
               return api->QueryAccountOrder(account_.c_str());
           }
@@ -808,15 +809,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       std::mutex mutex_;
       EES_ClientToken id_;
       std::string account_;
-      int instr_query_id_ = 0;
-      int placeorder_query_id_ = 0;
-      int commiss_query_id_ = 0;
-      std::shared_ptr<query_position_t> position_data;
-      std::shared_ptr<query_instrument_result> instr_data_;
-      std::shared_ptr<query_placeorder_t> placeorder_data_;
+      // 应答不带请求号的查询：发查询时记下请求号（发送线程写、回调线程读）
+      std::atomic<int> instr_query_id_{ -1 };
+      std::atomic<int> placeorder_query_id_{ -1 };
+      std::atomic<int> commiss_query_id_{ -1 };
       std::map<EES_ClientToken, EES_MarketToken> client2market_;
-      std::shared_ptr<query_customercapital_t> customercapital_data;
-      std::pair<std::string, std::shared_ptr<query_commission_result>> commiss_data;
 };
 
 void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
@@ -837,4 +834,9 @@ td_exchange_t::~td_exchange_t()
 void td_exchange_t::shutdown()
 {
     impl_->shutdown();
+}
+
+void td_exchange_t::set_session_receptor(const std::shared_ptr<receptor_i>& receptor)
+{
+    impl_->set_session_receptor(receptor);
 }

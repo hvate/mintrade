@@ -8,8 +8,6 @@
 #include "xtp_trader_api.h"
 #include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
 
-#include <map>
-#include <mutex>
 #include <math.h>
 #include <sstream>
 
@@ -189,13 +187,14 @@ namespace
                 }
                 else
                 {
-                    XTPRI error;
-                    if (!error_info)
+                    XTPRI error{};
+                    if (error_info)
                     {
                         error = *error_info;
                     }
 
-                    if (order_info->order_status == XTP_ORDER_STATUS_REJECTED && error.ErrorID != 0)
+                    // 被拒却没带错误码时补一个，模板才会按拒单处理
+                    if (order_info->order_status == XTP_ORDER_STATUS_REJECTED && error.ErrorID == 0)
                     {
                         error.ErrorID = -1;
                     }
@@ -255,6 +254,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       using _imp_t::send;
       using _imp_t::shutdown;
       using _imp_t::run;
+      using _imp_t::set_session_receptor;
 
    private:
       static bool xtp_order_done(XTP_ORDER_STATUS_TYPE status)
@@ -273,14 +273,10 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
       virtual void OnQueryPosition(XTPQueryStkPositionRsp* position, XTPRI* error_info, int request_id, bool is_last) override final
       {
-          auto position_data = find_pending_position(request_id);
+          auto position_data = pending_result<query_position_t>(request_id);
           if (!position_data)
           {
               PLOUTUS_LOGW("[xtp] QueryPosition unknown request_id={}", request_id);
-              if (is_last && error_info && error_info->ErrorID != 0)
-              {
-                  fail_query_rsp(request_id, error_info->ErrorID);
-              }
               return;
           }
 
@@ -296,37 +292,15 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               p->set_positionprofit(position->unrealized_pnl);
           }
 
-          if (!is_last)
-          {
-              return;
-          }
-
-          position_data = take_pending_position(request_id);
-          if (error_info && error_info->ErrorID != 0)
-          {
-              PLOUTUS_LOGW("[xtp] QueryPosition ErrorID={} {}", error_info->ErrorID, error_info->ErrorMsg);
-              fail_query_rsp(request_id, error_info->ErrorID);
-              return;
-          }
-
-          position_data->set_succeed(true);
-          std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-          q->type = query_result_impt_t::POSITION;
-          q->position = position_data;
-          q->id = std::to_string(request_id);
-          OnRtnQueryResult(q);
+          complete_xtp_query("QueryPosition", request_id, error_info, is_last);
       }
 
       virtual void OnQueryAsset(XTPQueryAssetRsp* asset, XTPRI* error_info, int request_id, bool is_last) override final
       {
-          auto customercapital_data = find_pending_customercapital(request_id);
+          auto customercapital_data = pending_result<query_customercapital_t>(request_id);
           if (!customercapital_data)
           {
               PLOUTUS_LOGW("[xtp] QueryAsset unknown request_id={}", request_id);
-              if (is_last && error_info && error_info->ErrorID != 0)
-              {
-                  fail_query_rsp(request_id, error_info->ErrorID);
-              }
               return;
           }
 
@@ -337,37 +311,15 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               data->set_marketvalue(asset->total_asset);
           }
 
-          if (!is_last)
-          {
-              return;
-          }
-
-          customercapital_data = take_pending_customercapital(request_id);
-          if (error_info && error_info->ErrorID != 0)
-          {
-              PLOUTUS_LOGW("[xtp] QueryAsset ErrorID={} {}", error_info->ErrorID, error_info->ErrorMsg);
-              fail_query_rsp(request_id, error_info->ErrorID);
-              return;
-          }
-
-          customercapital_data->set_succeed(true);
-          std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-          q->type = query_result_impt_t::CUSTOMERCAPITAL;
-          q->customercapital = customercapital_data;
-          q->id = std::to_string(request_id);
-          OnRtnQueryResult(q);
+          complete_xtp_query("QueryAsset", request_id, error_info, is_last);
       }
 
       virtual void OnQueryOrder(XTPQueryOrderRsp* order_info, XTPRI* error_info, int request_id, bool is_last) override final
       {
-          auto placeorder_data = find_pending_placeorder(request_id);
+          auto placeorder_data = pending_result<query_placeorder_t>(request_id);
           if (!placeorder_data)
           {
               PLOUTUS_LOGW("[xtp] QueryOrder unknown request_id={}", request_id);
-              if (is_last && error_info && error_info->ErrorID != 0)
-              {
-                  fail_query_rsp(request_id, error_info->ErrorID);
-              }
               return;
           }
 
@@ -386,44 +338,35 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               data->set_done(xtp_order_done(order_info->order_status));
           }
 
-          if (!is_last)
-          {
-              return;
-          }
+          complete_xtp_query("QueryOrder", request_id, error_info, is_last);
+      }
 
-          placeorder_data = take_pending_placeorder(request_id);
-          if (error_info && error_info->ErrorID != 0)
+      // 查询应答收尾：最后一包带错误码时记下柜台的错误信息，再交给模板交付
+      void complete_xtp_query(const char* name, int request_id, const XTPRI* error_info, bool is_last)
+      {
+          const int error_id = error_info ? error_info->ErrorID : 0;
+          if (is_last && error_id != 0)
           {
-              PLOUTUS_LOGW("[xtp] QueryOrder ErrorID={} {}", error_info->ErrorID, error_info->ErrorMsg);
-              fail_query_rsp(request_id, error_info->ErrorID);
-              return;
+              PLOUTUS_LOGW("[xtp] {} ErrorID={} {}", name, error_id, error_info->ErrorMsg);
           }
-
-          std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-          q->type = query_result_impt_t::PLACEORDER;
-          q->placeorder = placeorder_data;
-          q->id = std::to_string(request_id);
-          OnRtnQueryResult(q);
+          complete_query(request_id, is_last, error_id);
       }
 
       virtual int do_query_action_with_id(query_order_t& query, td_api_t* api, int id) override final
       {
           if (query.kind() == query_order_t::POSITION)
           {
-              put_pending_position(id, std::make_shared<query_position_t>());
               const std::string& contract = query.contract();
               return api->QueryPosition(contract.empty() ? "" : contract.c_str(), id);
           }
 
           if (query.kind() == query_order_t::CUSTOMERCAPITAL)
           {
-              put_pending_customercapital(id, std::make_shared<query_customercapital_t>());
               return api->QueryAsset(id);
           }
 
           if (query.kind() == query_order_t::PLACEORDER)
           {
-              put_pending_placeorder(id, std::make_shared<query_placeorder_t>());
               XTPQueryOrderReq req{};
               const std::string& contract = query.contract();
               if (!contract.empty())
@@ -454,11 +397,6 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
           PLOUTUS_LOGW("[xtp] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
           return -1;
-      }
-
-      virtual void clear_pending_query_context(int request_id) override
-      {
-          erase_pending_query(request_id);
       }
 
       virtual void do_proto2td_action(const loginrsp_field_t&, const cancel_order_t& from, XTPOrderCancelInfo& to) override final
@@ -544,97 +482,6 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           return true;
       }
 
-      std::map<int, std::shared_ptr<query_position_t>> pending_position_;
-      std::map<int, std::shared_ptr<query_placeorder_t>> pending_placeorder_;
-      std::map<int, std::shared_ptr<query_customercapital_t>> pending_customercapital_;
-
-      void erase_pending_query(int id)
-      {
-          std::unique_lock<std::mutex> lock(mutex_);
-          pending_position_.erase(id);
-          pending_placeorder_.erase(id);
-          pending_customercapital_.erase(id);
-      }
-
-      void put_pending_position(int id, std::shared_ptr<query_position_t> buf)
-      {
-          std::unique_lock<std::mutex> lock(mutex_);
-          pending_position_[id] = std::move(buf);
-      }
-
-      void put_pending_placeorder(int id, std::shared_ptr<query_placeorder_t> buf)
-      {
-          std::unique_lock<std::mutex> lock(mutex_);
-          pending_placeorder_[id] = std::move(buf);
-      }
-
-      void put_pending_customercapital(int id, std::shared_ptr<query_customercapital_t> buf)
-      {
-          std::unique_lock<std::mutex> lock(mutex_);
-          pending_customercapital_[id] = std::move(buf);
-      }
-
-      std::shared_ptr<query_position_t> find_pending_position(int id)
-      {
-          std::unique_lock<std::mutex> lock(mutex_);
-          auto it = pending_position_.find(id);
-          return it == pending_position_.end() ? nullptr : it->second;
-      }
-
-      std::shared_ptr<query_placeorder_t> find_pending_placeorder(int id)
-      {
-          std::unique_lock<std::mutex> lock(mutex_);
-          auto it = pending_placeorder_.find(id);
-          return it == pending_placeorder_.end() ? nullptr : it->second;
-      }
-
-      std::shared_ptr<query_customercapital_t> find_pending_customercapital(int id)
-      {
-          std::unique_lock<std::mutex> lock(mutex_);
-          auto it = pending_customercapital_.find(id);
-          return it == pending_customercapital_.end() ? nullptr : it->second;
-      }
-
-      std::shared_ptr<query_position_t> take_pending_position(int id)
-      {
-          std::unique_lock<std::mutex> lock(mutex_);
-          auto it = pending_position_.find(id);
-          if (it == pending_position_.end())
-          {
-              return nullptr;
-          }
-          auto buf = it->second;
-          pending_position_.erase(it);
-          return buf;
-      }
-
-      std::shared_ptr<query_placeorder_t> take_pending_placeorder(int id)
-      {
-          std::unique_lock<std::mutex> lock(mutex_);
-          auto it = pending_placeorder_.find(id);
-          if (it == pending_placeorder_.end())
-          {
-              return nullptr;
-          }
-          auto buf = it->second;
-          pending_placeorder_.erase(it);
-          return buf;
-      }
-
-      std::shared_ptr<query_customercapital_t> take_pending_customercapital(int id)
-      {
-          std::unique_lock<std::mutex> lock(mutex_);
-          auto it = pending_customercapital_.find(id);
-          if (it == pending_customercapital_.end())
-          {
-              return nullptr;
-          }
-          auto buf = it->second;
-          pending_customercapital_.erase(it);
-          return buf;
-      }
-
-      std::mutex mutex_;
       std::atomic<uint32_t> id_;
 };
 
@@ -656,4 +503,9 @@ td_exchange_t::~td_exchange_t()
 void td_exchange_t::shutdown()
 {
     impl_->shutdown();
+}
+
+void td_exchange_t::set_session_receptor(const std::shared_ptr<receptor_i>& receptor)
+{
+    impl_->set_session_receptor(receptor);
 }

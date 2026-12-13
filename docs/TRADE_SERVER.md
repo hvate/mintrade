@@ -283,7 +283,7 @@ ts.reset_margin(0)
 
 ## 柜台连接状态
 
-柜台实现 `td_session_source_i`（[`td_session_source_i.h`](../src/core/interface/td_session_source_i.h)，目前只有 CTP 的对外类实现）时，连上前置、登录成功 / 失败、断线时推一条 `TD_SESSION`（`td_session_t`：`DISCONNECTED` / `CONNECTED` / `LOGGED_IN` / `LOGIN_FAILED`）。这几条都由 FTDC 交易模板（`td_exchange_imp_t`）推送；CTP 看穿式认证失败由适配器报给模板。Ts 登记时柜台已有状态的，立即推一次当前状态。柜台不实现这个接口时 Ts 一直按已登录处理，和以前一样。
+柜台实现 `td_session_source_i`（[`td_session_source_i.h`](../src/core/interface/td_session_source_i.h)，CTP、REM、USTP、XTP 的对外类都实现了）时，连上前置、登录成功 / 失败、断线时推一条 `TD_SESSION`（`td_session_t`：`DISCONNECTED` / `CONNECTED` / `LOGGED_IN` / `LOGIN_FAILED`）。这几条都由 FTDC 交易模板（`td_exchange_imp_t`）推送；CTP 看穿式认证失败由适配器报给模板。CTP / USTP 的 API 断线后自动重连并重新登录；XTP 的 API 不自动重连（SDK 文档明确），REM 适配器也没有重新登录，这两种柜台断线后 Ts 会一直拒新单，需要重启。Ts 登记时柜台已有状态的，立即推一次当前状态。柜台不实现这个接口时 Ts 一直按已登录处理，和以前一样。
 
 | 状态变化 | Ts 的处理 |
 |----------|-----------|
@@ -470,7 +470,7 @@ grep '\[capital_check\]' trade.log # Ts 账本：盘中定时查资金，与柜�
 | **`SUB_STR` / `ACK_STR`** | [`msg_t.h`](../src/core/protobuf/msg_t.h) 已预留 `0x300x`，Ts **未**实现字符串通道 |
 | **FIX `broker_t`** | 并行 WIP 路径，默认构建未编入 `ploutus_core` |
 | **Python 绑定** | `unresolved_orders` / `force_complete_order` 只有 C++ |
-| **其他柜台的连接状态** | 只有 CTP 实现 `td_session_source_i`；FTDC 模板已能推状态，其他柜台的对外类还没接 |
+| **XTP / REM 断线重连** | 断线后适配器不重新登录，Ts 一直按断线处理、拒新单，需要重启进程 |
 
 ---
 

@@ -212,7 +212,7 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 | `0x0002` | `PUB_MKT` | Md → | tick；`market_data_t` |
 | `0x2002` | `SUB_SYM` | td_sim → Md/Ss | 仿真 Td 订行情（`is_local=true`） |
 | `0x1000` | `PLC_ORD` | Ts → Td | 下单 |
-| `0x1100` | `BAT_PLC_ORD` | Ts → Td | 批量下单（本仓库 FTDC 默认不插入，见下） |
+| `0x1100` | `BAT_PLC_ORD` | Ts → Td | 批量下单（FTDC 模板逐笔按 `PLC_ORD` 发，见下） |
 | `0x1001` | `ABT_ORD` | Ts → Td | 按 local_id 撤单 |
 | `0x1002` | `EXT_ABT` | → Td | 按 exchange_id 外部撤单 |
 | `0x1003` | `ORD_STS` | Td → Ts | 回报；`order_result_t` |
@@ -239,35 +239,39 @@ bridge 在每个 tick 广播 `PUB_MKT` 后调用 **`td_->process_orders()`**，�
 
 **`PLC_ORD`（`plc_mutex_` 临界区）**
 
-1. `do_proto2td_order` 生成柜台 OrderRef  
-2. `do_add_order_and_result` 写入 `ord2result_` / `ord2receptor_` / `id2ord_`  
+1. `do_proto2td_order` 生成柜台单号（CTP 为 OrderRef）  
+2. `do_add_order_and_result` 用适配器的 `do_get_local_id` 把柜台单号解析成 `local_id`，再写入 `ord2result_` / `ord2receptor_` / `id2ord_`。单号格式和解析由适配器成对提供：默认按十进制解析（CTP、REM、XTP），USTP 的本地报单号是 16 进制串，自己按 16 进制解析  
 3. 通过逐单接收者发送 `ORD_STS/NEW`。接收者已携带系统订单号，Ts 用回报中的 Td 单号建立双向映射。
 4. `do_submit_order` → `ReqOrderInsert`。API 同步返回非 0（请求没发出去，如 CTP 流控 -2 / -3）时，模板按报单失败回 `REJECT` 并移出在途表
 
-**`BAT_PLC_ORD`**：同样登记并推 NEW；`ReqOrderInsert` 在模板中注释掉，改为 `do_batch_place_order_action`——**默认空实现**。`msg_t.h` 写明仅 WIND；本仓库无 WIND 适配器。
+**`BAT_PLC_ORD`**：没有柜台实现批量报单接口，模板把批量里的每一笔按 `PLC_ORD` 逐笔发，每笔各自登记、各自回报。
 
-**`ABT_ORD`**：`do_find_result(local_id)` 取 `exchange_id` → `abt_mutex_` 下 `do_submit_cancel` → `ReqOrderAction`；同步返回非 0 时回 `CANCEL_REJECTED`，订单仍在途。
+**`ABT_ORD`**：`do_find_result(local_id)` 取 `exchange_id` → `abt_mutex_` 下 `do_submit_cancel` → `ReqOrderAction`；同步返回非 0 时回 `CANCEL_REJECTED`，订单仍在途。失败回报按发撤单前查到的柜台单号投递，不依赖适配器能否从撤单结构里取出单号（REM / XTP 取不出）。
 
 **`EXT_ABT`**：要求非空 `exchange_id`；已知单重绑 local_id，未知单写入 `ext2receptor_`；再 `do_submit_cancel`。同步返回非 0 时按撤单被拒处理：已知单回给原订单的接收者，未知单回给发起方（需要适配器实现 `do_get_action_exch_id`）。
+
+**`MONEY_TRANS_ORD`**：没有柜台实现银证转账，收到记 ERROR，不静默丢弃。
+
+**委托离开在途跟踪**：终态（或接收方已失效）时模板从映射表删掉委托，然后不持锁调适配器的 `do_forget_order(local_id)`，适配器借此清掉按委托记下的撤单标识等。
 
 **同步返回码约定**：`ReqOrderInsert` / `ReqOrderAction` 返回 0 表示请求已发出，非 0 为错误码。返回值约定不同的柜台在自己的 API 包装里换算，例如 XTP 成功时返回订单号、失败时返回 0，包装里换成 0 / `GetApiLastError()`。
 
 **连接状态（`TD_SESSION`）**：模板在 `OnFrontConnected` 推 `CONNECTED`，`OnRspUserLogin` 推 `LOGGED_IN` / `LOGIN_FAILED`，`OnFrontDisconnected` 推 `DISCONNECTED`（带断开原因码）。断线回调名不同的柜台在 SPI 包装里转到 `OnFrontDisconnected`：REM `OnDisConnection`、XTP `OnDisconnected`；USTP 本身就是 FTDC 回调。
 
-**`QUE_ORD`**：分配 `request_id`，记入 `que2receptor_` / `que2result_` / `que2query_`；`do_query_action_with_id` 非 0 则 `fail_query_send`（清 pending + 失败 `*_STS`）。
+**`QUE_ORD`**：分配 `request_id`，按查询种类建好空结果（`make_query_result`），连同接收方和原始请求登记进 `pending_queries_`，再调适配器的 `do_query_action_with_id` 发请求。适配器在应答回调里用 `pending_result<结果类型>(request_id)` 取出缓冲追加行，最后一包调 `complete_query`（或 `finish_query` / `fail_query_rsp`）收尾：成功时带 `succeed` 的结果置 true 后交付，失败时丢掉已收的行、交付 `succeed=false` 的空结果。请求没发出去（返回非 0）同样按失败交付。同一查询只交付一次，迟到的应答找不到缓冲直接忽略。应答不带请求号的柜台（REM 的费率 / 合约 / 委托查询）在发请求时记下请求号。
 
 **`handle`（回报）**：按 OrderRef 查内部单；找不到且为 ORDER 类型时按交易所单号走 `ext2receptor_`；`done` 时擦映射。
 
 | 锁 / 表 | 用途 |
 |---------|------|
-| `mutex_` | 映射表、登录 CV、查询表 |
-| `plc_mutex_` | 单笔/批量下单串行（含 NEW 回调） |
+| `mutex_` | 模板私有：映射表、登录 CV、登录应答、查询登记。适配器用自己的锁，登录应答经 `login_response()` 取副本 |
+| `plc_mutex_` | 单笔下单串行（含 NEW 回调） |
 | `abt_mutex_` | 撤单 API 串行 |
-| `id2ord_` / `ord2result_` / `ord2receptor_` | 数字 local_id ↔ OrderRef ↔ 在途结果 / receptor |
+| `id2ord_` / `ord2result_` / `ord2receptor_` | 数字 local_id ↔ 柜台单号 ↔ 在途结果 / receptor |
 | `ext2receptor_` | 外部撤单（未知内部单）回报路由 |
-| `que2*` | 查询请求 ↔ receptor / 结果 |
+| `pending_queries_` | 请求号 → 接收方、原始请求、结果缓冲 |
 
-CTP 适配器补充：`id_jys`（local_id → ExchangeID）、查询 `take_pending` 一次、登录 `MaxOrderRef` + 结算确认。详见 [ADAPTERS.md § CTP Td](../../../docs/ADAPTERS.md#ctp-td-行为要点ctptd_exchange_tcpp)。
+CTP 适配器补充：撤单标识两张表（本会话在途委托按 local_id 记交易所代码和 OrderSysID，委托离开跟踪时清掉；其他会话 / 上次运行的在途委托按 OrderSysID 记交易所代码，供 `EXT_ABT`，终态时清掉）、登录 `MaxOrderRef` + 结算确认。详见 [ADAPTERS.md § CTP Td](../../../docs/ADAPTERS.md#ctp-td-行为要点ctptd_exchange_tcpp)。
 
 非 FTDC 厂商（如部分 L2 适配器）可**不**使用本模板，自行实现 `sender_i` 并填充 `market_data_t`（仍建议复用 `md_monitor_t` 若需多订阅者 fan-out）。
 

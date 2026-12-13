@@ -18,6 +18,8 @@
 #include <memory>
 #include <string>
 
+class CThostFtdcTraderApi;
+
 namespace ctp
 {
     class td_exchange_t final : public ploutus::i::sender_i, public ploutus::i::lifecycle_i, public ploutus::i::order_recovery_i,
@@ -26,6 +28,8 @@ namespace ctp
         public:
             td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password);
             td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& appid, const std::string& authcode);
+            // 用给定的柜台 API 实例（单测里的假实现）代替新建的 CTP API；本对象接管它，shutdown 时 Release
+            td_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, CThostFtdcTraderApi* api);
 
             td_exchange_t(const td_exchange_t&) = delete;
             td_exchange_t& operator = (const td_exchange_t&) = delete;

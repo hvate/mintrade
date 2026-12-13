@@ -71,6 +71,7 @@ if(TARGET ctp)
     list(APPEND _ut_srcs
         adapters/ctp_md_mapping_test.cpp
         adapters/ctp_order_report_test.cpp
+        adapters/ctp_td_exchange_test.cpp
     )
 endif()
 if(TARGET rem)
@@ -127,6 +128,14 @@ if(TARGET ctp)
         ${PLOUTUS_ADAPTERS_DIR}/ctp
     )
     target_include_directories(ut SYSTEM PRIVATE ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/include)
+    # ctp_td_exchange_test 用假柜台 API 驱动 ctp::td_exchange_t
+    target_link_libraries(ut PRIVATE ctp)
+    foreach(_ctp_so
+        ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/thosttraderapi_se.so
+        ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/thostmduserapi_se.so
+        ${PLOUTUS_ADAPTERS_DIR}/ctp/v6.3.15/lib/LinuxDataCollect.so)
+        ploutus_link_vendor_so(ut "${_ctp_so}")
+    endforeach()
 endif()
 if(TARGET rem)
     target_include_directories(ut PRIVATE
