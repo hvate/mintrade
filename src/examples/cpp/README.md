@@ -573,6 +573,8 @@ export PLOUTUS_SLIPPAGE=0.0
 build/bin/demo_live_trading_system
 ```
 
+策略事件线程和告警文件的开关与 `demo_ctp_live` 相同（`PLOUTUS_STRATEGY_THREAD` / `PLOUTUS_STRATEGY_WAIT` / `PLOUTUS_STRATEGY_CPU`、`PLOUTUS_ALERT_FILE`，见下文 § `demo_ctp_live` 环境变量）。
+
 实盘替换说明见 [BACKTEST.md](../../../docs/BACKTEST.md) §「C++ 实盘骨架 Demo」。
 
 ## Demo — REM 行情与 Td 查询
@@ -754,7 +756,7 @@ flowchart LR
   TD_B -.回报.-> TS_B
 ```
 
-单账户时只有一组。
+单账户时只有一组。每个 `regression_t` 有自己的事件线程（`PLOUTUS_STRATEGY_THREAD`），Ss 的行情 / 因子和 Ts 的回报都排进同一个队列，按到达顺序处理；每个 Ts 是该账户唯一改账户状态的线程。分层和线程见 [docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md)。
 
 ### 代码 walkthrough
 
@@ -804,6 +806,8 @@ strategy ticks : 1234
 total pnl      : 0.00
 ```
 
+每次状态输出和退出前还按账户打印账户状态视图（`trade_server_t::account_state()`：Td 连接、交易开关、在途单数、各合约持仓、保证金、对账是否有异常），见 [TRADE_SERVER.md § 账户状态视图](../../../docs/TRADE_SERVER.md#账户状态视图)。
+
 退出时每个策略打印 `show_status()` / `show_position()` / `show_pnl()` 明细。
 
 ### `demo_ctp_live` 环境变量
@@ -818,6 +822,10 @@ total pnl      : 0.00
 | `PLOUTUS_RUN_SECONDS` | `0` | >0 时到时 `stop()` 全部策略 |
 | `PLOUTUS_STATUS_INTERVAL` | `60` | 周期性打印各策略 tick 数 / PnL / 信号 |
 | `PLOUTUS_ORDER_JOURNAL_DIR` | `journal` | 订单流水目录 |
+| `PLOUTUS_STRATEGY_THREAD` | `1` | 每个策略一个事件线程（Strategy Engine）；`0` 不开，行情 / 回报在 Ss / Ts 线程上直接处理 |
+| `PLOUTUS_STRATEGY_WAIT` | `blocking` | 事件线程空闲时怎么等：`blocking` / `phased` / `yielding` / `busy_spin`（后两个空闲也占满一个核） |
+| `PLOUTUS_STRATEGY_CPU` | 不绑 | 第一个策略事件线程绑的核，后面的策略依次加 1（跨账户编号） |
+| `PLOUTUS_ALERT_FILE` | 不写 | 告警另外按行追加到这个 JSONL 文件，给外部监控 `tail`；告警总会写日志。见 [monitor/README.md](../../core/monitor/README.md) |
 
 ## 环境变量
 
@@ -846,6 +854,8 @@ total pnl      : 0.00
 | `PLOUTUS_CTP_TD_FLOW_PATH` | —（无 JSON 时 CTP 交易流文件目录；空 = `ctp_flow/td_<经纪商>_<账户>/`） |
 | `PLOUTUS_RUN_SECONDS` | `0`（`demo_ctp_live`：>0 时到时 `stop()`；中间件 demo 见各节） |
 | `PLOUTUS_STATUS_INTERVAL` | `60`（`demo_ctp_live` / 中间件 demo） |
+| `PLOUTUS_STRATEGY_THREAD` / `PLOUTUS_STRATEGY_WAIT` / `PLOUTUS_STRATEGY_CPU` | `1` / `blocking` / 不绑（`demo_ctp_live` / `demo_live_trading_system`：策略事件线程） |
+| `PLOUTUS_ALERT_FILE` | 不写（`demo_ctp_live` / `demo_live_trading_system`：告警 JSONL 文件） |
 | `PLOUTUS_INSTRS_FILE` | `<config>/instrs.txt`（`demo_amqsvr` / `demo_amqsvr_ctp` / `demo_amqmd` / `demo_zmqsvr` / `demo_zmqsvr_ctp` / `demo_zmqmd`） |
 | `PLOUTUS_REPLAY_PASSES` | `0`（服务端 demo：默认循环 tick 文件 10000 次） |
 | `PLOUTUS_AMQP_HOST` / `PORT` / `USER` / `PASSWORD` | `localhost` / `5672` / `guest` / `guest` |

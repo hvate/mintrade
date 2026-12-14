@@ -83,7 +83,7 @@ void bar_interval_mode_t::bar_interval_md_logic()
         if (position.current_position == 0 && position.theo_position == 0)
         {
             PLOUTUS_LOGI("{} md_timestamp {} unsubscribed", tag_, nano_to_string(md_time));
-            unsubscribe_all(shared_from_this());
+            unsubscribe_all(feed_receptor());
         }
         return;
     }

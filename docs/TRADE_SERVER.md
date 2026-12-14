@@ -1,6 +1,6 @@
 # Trade Server（`trade_server_t` / `mkt.Ts`）
 
-> **权威范围**：Trade Server 下单/撤单链、`local_id` 映射、风控与查询。全链路阶段见 [E2E_PIPELINE.md](E2E_PIPELINE.md)；因子→发单细节见 [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)。
+> **权威范围**：Trade Server 下单/撤单链、`local_id` 映射、风控与查询。全链路阶段见 [E2E_PIPELINE.md](E2E_PIPELINE.md)；因子→发单细节见 [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)；Ts 在整个系统里的位置（账户交易核心）见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 **Trade Server（Ts）** 是策略与 **Trader（Td）** 之间的中间层：分配策略 **local_id**、执行风控规则链、维护唯一账本、路由回报、转发查询。C++：[`trade_server_t.cpp`](../src/core/trade/trade_server_t.cpp)；Python：`mkt.Ts(td)`。
 
@@ -27,22 +27,25 @@ flowchart LR
 |------|------|------|
 | `rule_chain_t` | `order_rules_t.*` | 准入规则链：价格限制 → 开平方向和可平量 → 持仓上限 → 保证金 → 自成交 |
 | `account_guard_t` | `account_guard_t.*` | 账户级关卡：按合约的报单 / 撤单笔数、当日亏损熔断、停止交易，见 [§账户级关卡](#账户级关卡) |
-| `order_ledger_t` | `order_ledger_t.*` | **唯一权威账本**：在途单、总仓/保证金、按 owner 的策略持仓、id 双向映射 |
+| `order_ledger_t` | `order_ledger_t.*` | **唯一权威账本**（Order Manager）：在途单、Td 单号映射、下单方编号、外部挂单簿、限额与涨跌停；对外一把锁，持仓和保证金交给下面两块 |
+| `position_book_t` | `position_book_t.*` | 持仓（Position Manager）：今昨仓、在途开平、按 owner 的策略持仓、柜台持仓汇总、盘中持仓对账。不带锁，在账本锁里调用 |
+| `margin_book_t` | `margin_book_t.*` | 保证金（Margin Manager）：预算、保证金率、合约 / 账户占用计算、资金快照、盘中资金对账。不带锁，在账本锁里调用 |
 | `order_router_t` | `order_router_t.*` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
 | `split_order_t` | `split_order_t.*` | 反手拆单的父单：各段子单的回报合成一笔父单回报 |
 | `order_journal_t` | `order_journal_t.*` | 订单流水：重启接管旧单，恢复本交易日的报单 / 撤单笔数 |
-| `runtime::actor_t` | [`runtime/actor_t.*`](../src/core/runtime/actor_t.h) | 单工作线程执行器：命令队列 + 命名定时任务（持仓快照重查、盘中资金对账、待核对查单）；FAST 模式的延迟下单也用它 |
+| `runtime::actor_t` | [`runtime/actor_t.*`](../src/core/runtime/actor_t.h) | 单工作线程执行器：命令队列（双缓冲批处理）+ 命名定时任务（持仓快照重查、盘中资金 / 持仓对账、待核对查单）；FAST 模式的延迟下单也用它 |
+| `monitor::alert_center_t` | [`monitor/alert_center_t.*`](../src/core/monitor/alert_center_t.h) | 告警出口：断线、停止交易、对账不一致等报到这里，见 [§告警](#告警) |
 
 `trade_server_t` 自身按职责分文件：
 
 | 文件 | 内容 |
 |------|------|
 | `trade_server_t.cpp` | 构造、下单撤单、回报处理、准入（规则链 → 柜台连接 → 账户关卡） |
-| `trade_server_snapshot.cpp` | 启动持仓 / 资金 / 挂单快照，盘中资金对账 |
+| `trade_server_snapshot.cpp` | 启动持仓 / 资金 / 挂单快照，盘中资金 / 持仓对账，账户状态视图 |
 | `trade_server_recovery.cpp` | 订单流水、重启接管旧单 |
 | `trade_server_split.cpp` | 反手拆单的下单、撤单、回报合成 |
 | `trade_server_reconcile.cpp` | 发单结果未知、终态回报对不上的订单的核对，人工结单 |
-| `trade_server_guard.cpp` | 停止 / 恢复交易、撤全部挂单 |
+| `trade_server_guard.cpp` | 停止 / 恢复交易、撤全部挂单，告警出口（`set_alert_source` / `alert`） |
 | `trade_server_session.cpp` | 柜台连接状态 |
 
 构造按上述顺序注册 5 条规则。`allow_close_today` 传入账本，决定平今是否计入可用持仓。
@@ -218,20 +221,29 @@ CTP 使用下单交易日、前置号、会话号、合约和 OrderRef 匹配委
 
 ### 盘中定时查资金对账
 
-`risk.conf` 配了 `capital_check_seconds`（秒，大于 0）时，启动资金查询有应答之后，Ts 每隔这么久再发一次 `QUE_ORD` kind=`CUSTOMERCAPITAL`，应答交给 `order_ledger_t::check_capital` 与柜台对账。只打日志，不改预算、不拦单。
+`risk.conf` 配了 `capital_check_seconds`（秒，大于 0）时，启动资金查询有应答之后，Ts 每隔这么久再发一次 `QUE_ORD` kind=`CUSTOMERCAPITAL`，应答交给 `order_ledger_t::check_capital`（`margin_book_t`）与柜台对账。只打日志和告警，不改预算、不拦单。
 
 | 对账项 | 账本 | 柜台 | 超差时 |
 |--------|------|------|--------|
 | 占用保证金 | 持仓占用 + 在途开仓预占（`ledger_margin`） | `CurrMargin + FrozenMargin`（`ctp_margin`） | `margin_diff = ledger_margin − ctp_margin`；为负说明账本少算，Ts 可能放行柜台会拒的开仓 |
 | 余量 | 预算 − 账本占用（`ledger_headroom`） | 可用资金（`available`） | 账本余量比柜台可用多，Ts 可能放行柜台会因资金不足拒掉的开仓 |
 
-容差为 `capital_check_tolerance`（相对值，默认 0.05）× 对比金额，至少 1 元。成交回报和查询时点错开会造成一次性差额，所以**连续两次**超差才打 WARN，持续超差每次都打。
+容差为 `capital_check_tolerance`（相对值，默认 0.05）× 对比金额，至少 1 元。成交回报和查询时点错开会造成一次性差额，所以**连续两次**超差才打 WARN，持续超差每次都打。同时报一次告警 `margin_mismatch` / `headroom_shortfall`（warning），持续超差期间不再重复报，恢复后报 `margin_mismatch_cleared` / `headroom_shortfall_cleared`（info）。
 
 - 账本的保证金率来自 `risk.conf` 的 `margin`，CTP 按期货公司实际费率、昨仓按昨结算价算，费率不一致时会有稳定差额，先对照启动时的 `[margin] position … ctp_rate_by_money=…` 日志调整 `margin`。
 - 同一账户里有不经过本 Ts 的交易（手工下单、其他程序）时，柜台占用会比账本多。
 - 只有 CTP 柜台填 `CurrMargin`，其他柜台跳过保证金一项，只比余量。
 - 查询失败（如撞上柜台查询流控）只打一条 WARN，等下一轮。启动资金查询失败时，第一次成功的定时查询会当作启动快照应用。
 - 运行中 `reload_config()` 改了间隔立即按新值重排，改成 0 停止。
+
+### 盘中定时查持仓对账
+
+`risk.conf` 配了 `position_check_seconds`（秒，大于 0）时，启动持仓快照用上之后，Ts 每隔这么久再发一次 `QUE_ORD` kind=`POSITION`。第一次多等半个间隔，和紧跟在持仓快照后面的资金查询错开（CTP 查询每秒一笔的流控）。应答交给 `order_ledger_t::check_positions`（`position_book_t::check`），按合约比数量，只打日志和告警，不改账本：
+
+- 比的是每个合约的**多头**（今 + 昨）和**空头**（今 + 昨）手数，账本或柜台任一方有持仓的合约都比。每个合约打一行 INFO `[order_ledger][position_check] contract=… ledger_long=… ledger_short=… counter_long=… counter_short=… match=…`。
+- 成交回报还没到、查询已经算进去时会有一次性差额，所以同一合约**连续两次**对不上才算不一致：打 WARN，报一次告警 `position_mismatch`（critical，列出对不上的合约），之后全部对上时报 `position_mismatch_cleared`（info）。
+- 对不上的常见原因：同一账户里有不经过本 Ts 的交易（手工下单、其他程序）、`risk.conf` 配了启动持仓（数量来自配置）、成交回报丢失。账本不会自动改成柜台的数量，确认后用 `reload_position()` 或重启接管。
+- 查询失败打一条 WARN，等下一轮。`reload_config()` 改了间隔按新值重排，改成 0 停止。
 
 CTP 持仓回报的 `UseMargin` 按合约和多空方向汇总为持仓保证金期初值。开仓委托按委托价预占，成交部分将对应预占转入持仓保证金，撤销的余量释放预占。平仓成交按同侧持仓的平均每手保证金释放金额。每个合约取多空合并金额较大的一侧。持仓查询未返回已有仓位的有效保证金金额，或查询数量与配置持仓不匹配时，风控拒绝新增开仓。
 
@@ -307,6 +319,31 @@ ts.reset_margin(0)
 
 ---
 
+## 账户状态视图
+
+`account_state()`（C++）在 Ts 工作线程上把账户状态取齐后返回一份副本 [`account_state_t`](../src/core/trade/trade_server_t.h)，取的时候只占工作线程一个任务的时间：
+
+| 字段 | 内容 |
+|------|------|
+| `source` / `trading_day` / `td_state` | 告警来源名、柜台交易日、柜台连接状态 |
+| `guard` | 停止交易与原因、当日盈亏、各合约报单 / 撤单笔数（同 `account_status()`） |
+| `ledger` | `ledger_state_t`：有持仓 / 在途 / 占用的合约（数量、在途、保证金）、预算、占用合计、在途订单数、外部挂单数 |
+| `live_orders` / `pending_requests` / `unresolved_orders` / `adopted_orders` | Ts 在管的订单、结果未知的请求、待核对订单、接管的旧单 |
+| `position_snapshot_ready` / `capital_snapshot_ready` | 启动快照是否已用上 |
+| `margin_mismatch` / `headroom_shortfall` / `position_mismatch` | 对账告警当前是否在报警 |
+
+不得在工作线程调用（抛 `std::logic_error`）。`demo_ctp_live` 每次打状态和退出前打印各账户的这份视图。
+
+---
+
+## 告警
+
+Ts 把需要人处理的事件报到 [`monitor::alert_center_t`](../src/core/monitor/alert_center_t.h)，来源名默认 `ts`，`set_alert_source("ts:<账户名>")` 改掉（`open_daily_journal` 没设过时自动用 `ts:<account>`）。告警码：`td_disconnected` / `td_logged_in`、`trading_halted` / `trading_resumed`、`request_outcome_unknown`、`order_report_inconsistent` / `order_unresolved`、`margin_mismatch` / `headroom_shortfall` / `position_mismatch`（各带 `_cleared`）、`recovery_mismatch`、`journal_open_failed`。级别、触发条件和出口见 [src/core/monitor/README.md](../src/core/monitor/README.md)。
+
+告警只在状态变化时报（断线那一刻、对账从对上变成对不上那一次），不在每笔单上报，不影响下单延迟。
+
+---
+
 ## Python API（`mkt.Ts`）
 
 | 方法 | C++ | 说明 |
@@ -344,6 +381,8 @@ Ts **没有**按策略名的 receptor 名表——唯一路由机制是 `send(ms
 
 `trade_server_t` 当前是 **Actor / 单写者**：所有 public 入口只把「命令」投递到 `actor_t` 后立即返回；唯一工作线程串行执行命令和到期的定时任务（到期定时任务先于排队命令），状态只在单线程内修改。因此无业务锁、无锁内回调、无 ABBA。
 
+命令队列是两个 `vector` 双缓冲：投递方持锁 `push_back`，工作线程一次加锁把整批换出来、放锁后逐个执行；只在工作线程睡着时唤醒它。稳态下队列本身不分配内存，工作线程忙时投递不发系统调用。
+
 | 方向 | 调用方 | 说明 |
 |------|--------|------|
 | 上行 | 策略 `send(PLC_ORD / ABT_ORD / …)` | 拷贝 payload 后 post，工作线程内完成 `view → rules.check → ledger.place → router.add → td_->send` |
@@ -351,7 +390,11 @@ Ts **没有**按策略名的 receptor 名表——唯一路由机制是 `send(ms
 
 实盘中策略线程和柜台回调线程都可以投递消息，串行点在工作线程。Td 可同步或异步回调逐单接收者。策略在回报回调里再次发单时，新请求进入同一个队列。
 
-注意：已确认回报由 **Ts 工作线程**直接调用策略的 `recv(ORD_STS)`（`order_router_t::route` 解锁后回调），与 Ss 行情线程送来的 `PUB_MKT` 是两个线程。`regression_t` 用策略锁 `strategy_mutex_` 把两路入口串行化；接入 Ts 的其他接收者也要自行处理这一点，且在回调里不得同步等待 Ts（如 `wait_idle()`），否则会自锁。
+注意：已确认回报由 **Ts 工作线程**直接调用下单方接收者的 `recv(ORD_STS)`（`order_router_t::route` 解锁后回调）。
+
+- `regression_t` 开了策略事件线程（默认，见 [ARCHITECTURE.md § 策略事件线程](ARCHITECTURE.md#策略事件线程)）时，登记给 Ts 的接收者是策略事件队列的回报口：Ts 线程上只做一次入队（拷贝回报），策略在自己的线程上处理，不拖住 Ts。
+- 关掉事件线程时回报直接在 Ts 线程上进策略，和 Ss 行情线程送来的 `PUB_MKT` 是两个线程，`regression_t` 用策略锁 `strategy_mutex_` 串行化。
+- 接入 Ts 的其他接收者要自行处理跨线程，且在回调里不得同步等待 Ts（如 `wait_idle()`），否则会自锁。
 
 ### 同步等待（测试 / 关停）
 
@@ -476,7 +519,7 @@ grep '\[capital_check\]' trade.log # Ts 账本：盘中定时查资金，与柜�
 |----|------|
 | **`SUB_STR` / `ACK_STR`** | [`msg_t.h`](../src/core/protobuf/msg_t.h) 已预留 `0x300x`，Ts **未**实现字符串通道 |
 | **FIX `broker_t`** | 并行 WIP 路径，默认构建未编入 `ploutus_core` |
-| **Python 绑定** | `unresolved_orders` / `force_complete_order` 只有 C++ |
+| **Python 绑定** | `unresolved_orders` / `force_complete_order` / `account_state` / `set_alert_source` 只有 C++ |
 | **REM 断线重连** | 断线后适配器不重新登录，Ts 一直按断线处理、拒新单，需要重启进程（实盘只用 CTP，暂缓） |
 
 ---
@@ -485,6 +528,8 @@ grep '\[capital_check\]' trade.log # Ts 账本：盘中定时查资金，与柜�
 
 | 主题 | 文档 |
 |------|------|
+| **系统架构（线程、队列、组件对照）** | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| **监控与告警** | [src/core/monitor/README.md](../src/core/monitor/README.md) |
 | **因子 → 发单细节** | [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md) |
 | **全链路阶段 5–6** | [E2E_PIPELINE.md](E2E_PIPELINE.md) |
 | **Protobuf 消息** | [PROTOBUF.md](PROTOBUF.md) |

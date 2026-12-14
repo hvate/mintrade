@@ -128,6 +128,13 @@ namespace ploutus
             market_snapshot_t snapshot() const noexcept
             {
                 market_snapshot_t out;
+                snapshot(out);
+                return out;
+            }
+
+            /* 同上，直接写进调用方的缓冲（如策略引擎的队列格子），省一次整条 tick 的拷贝。 */
+            void snapshot(market_snapshot_t& out) const noexcept
+            {
                 for (;;)
                 {
                     const uint64_t before = seq.load();
@@ -157,7 +164,7 @@ namespace ploutus
                     out.highest_price = highest_price.load();
 
                     // 读到的任一字段若来自之后的写，seq 必已变化（seq_cst 全序保证）
-                    if (seq.load() == before) return out;
+                    if (seq.load() == before) return;
                 }
             }
 

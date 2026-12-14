@@ -2,13 +2,20 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * order_ledger_t.h — Ts 唯一账本：持仓快照、在途订单与原子清算。
+ * order_ledger_t.h — Ts 唯一账本：在途订单与原子清算，对外一把锁。
+ * 内部分三块：
+ *   - 订单（本类）：在途订单、Td 单号映射、下单方编号、外部挂单簿（自成交检查）、限额与涨跌停；
+ *   - 持仓 position_book_t（Position Manager）：今昨仓、在途开平、策略持仓、盘中持仓对账；
+ *   - 保证金 margin_book_t（Margin Manager）：预算、保证金率、占用计算、资金快照与盘中资金对账。
+ * 两块子账本不带锁，都在本类的锁里调用；一笔回报的校验、落仓、算保证金在同一次加锁里完成。
  */
 #ifndef __PLOUTUS_OMS_ORDER_LEDGER_T__
 #define __PLOUTUS_OMS_ORDER_LEDGER_T__
 
 #include "order_types_t.h"
 #include "risk_config_t.h"
+#include "margin_book_t.h"
+#include "position_book_t.h"
 
 #include "protobuf/msg_t.h"
 #include "protobuf/order_t.pb.h"
@@ -42,12 +49,6 @@ namespace ploutus
 
     // ---------------- 唯一账本 ----------------
 
-    struct strategy_position_state_t
-    {
-        int64_t volume = 0;
-        double  avg_filled_price = NAN;
-    };
-
     struct inflight_order_t
     {
         uint64_t ts_id = 0;    // 本地单号
@@ -59,6 +60,25 @@ namespace ploutus
         double  last_known_avg_px = 0.0; // 上次已知成交均价
         place_order_t place_order;       // 下单请求的完整副本
         order_result_t result;           // 当前最新的订单状态（filled/cancel/done）
+    };
+
+    /* 账本当前状态（Account State 视图的账本部分），一次加锁取的副本。 */
+    struct ledger_state_t
+    {
+        struct contract_t
+        {
+            std::string contract;               // 合约
+            position_snapshot_t position;       // 数量、在途、保证金金额与占用
+            double margin_rate = -1.0;          // risk.conf 保证金率；没配为 -1
+        };
+
+        std::vector<contract_t> contracts;      // 有持仓、在途或保证金占用的合约
+        double margin_budget = 0.0;             // 保证金预算
+        double total_margin = 0.0;              // 账本保证金占用合计
+        bool budget_from_conf = false;          // 预算来自 risk.conf
+        bool positions_from_conf = false;       // 持仓数量来自 risk.conf
+        std::size_t inflight_orders = 0;        // 在途订单数
+        std::size_t live_external_orders = 0;   // 仍在盘口的外部挂单数
     };
 
     class order_ledger_t final
@@ -100,15 +120,26 @@ namespace ploutus
 
             void apply_capital_snapshot(const query_customercapital_t& capital);
 
-            /*
-             * 盘中定时资金查询的应答：与柜台对账，只打日志，不改预算。
-             * 比两项：账本占用保证金 vs 柜台 CurrMargin + FrozenMargin；本地余量（预算 − 账本占用）vs 柜台可用资金。
-             * 超出容差连续两次才打 WARN，避开成交回报与查询时点错开造成的一次性差额。
-             */
-            void check_capital(const query_customercapital_t& capital);
+            using capital_check_t = margin_book_t::capital_check_t;
+            using position_check_t = position_book_t::check_t;
+
+            /* 盘中定时资金查询的应答：与柜台对账（见 margin_book_t::check_capital），只打日志，不改预算。 */
+            capital_check_t check_capital(const query_customercapital_t& capital);
 
             /* risk.conf capital_check_seconds：盘中查资金的间隔（秒），0 表示不查。 */
             int capital_check_seconds() const;
+
+            /*
+             * 盘中定时持仓查询的应答：多头、空头数量各自与柜台比（见 position_book_t::check），只打日志，不改账本。
+             * 查询失败或没有行时返回 checked=false。
+             */
+            position_check_t check_positions(const query_position_t& position);
+
+            /* risk.conf position_check_seconds：盘中查持仓的间隔（秒），0 表示不查。 */
+            int position_check_seconds() const;
+
+            /* 账本当前状态的副本（Account State 视图的账本部分）。 */
+            ledger_state_t state() const;
 
             /* 绑定 Td 单号与 Ts 单号；任一方已绑定到别的单号时返回 false。 */
             bool bind_ids(uint64_t td_id, uint64_t ts_id);
@@ -159,17 +190,14 @@ namespace ploutus
 
             using position_t = position_snapshot_t;
 
+            /* 订单准入用的限额（保证金预算和保证金率在 margin_book_t）。 */
             struct risk_limits_t
             {
-                // 本系统允许使用的总保证金预算，不是柜台 Available，也不是当前闲置资金。
-                double margin_budget = 0;
-                int capital_check_seconds = 0;
-                double capital_check_tolerance = 0;
                 int default_max_size = 0;
                 int default_max_net_size = 0;
+                int position_check_seconds = 0;
                 std::map<std::string, int>    max_position_by_contract;
                 std::map<std::string, int>    max_net_position_by_contract;
-                std::map<std::string, double> margin_rate_by_contract;
                 std::map<std::string, int>    close_policy_by_contract;
                 std::map<std::string, risk_config_t::price_limit_t> price_limit_by_contract;  // 配置里的涨跌停
             };
@@ -192,23 +220,16 @@ namespace ploutus
 
             self_trade_view_t build_self_trade_view(const std::string& contract) const;
 
-            double total_margin_cost() const;
+            double total_margin_cost() const { return margin_book_t::total(positions_.positions()); }
 
             void erase_order_no_lock(uint64_t ts_id);
 
-            double margin_rate(const std::string& contract) const;
+            /* 按当前数量重算合约保证金占用。 */
+            void refresh_margin_cost(const std::string& contract, position_t& position) const;
 
-            double calc_margin_cost(const std::string& contract, const position_t& position) const;
-
-            /* CTP 持仓查询给的保证金率（同一合约多行取大）；没给时为 0。 */
-            struct ctp_margin_rate_t
-            {
-                double by_money = 0.0;
-                double by_volume = 0.0;
-            };
             /* 持仓快照应用后：打账本与 CTP 的对照（数量、UseMargin、保证金率），对不上或保证金未知时 WARN。 */
-            void log_position_against_snapshot(const std::string& contract, const position_t& current, const position_t& reported,
-                                               const ctp_margin_rate_t& ctp_rate) const;
+            void log_position_against_snapshot(const std::string& contract, const position_t& current,
+                                               const position_book_t::reported_t& reported) const;
 
             /* 登记在途单（place / adopt_order 共用）：写订单记录，按 reserve_volume 预占仓位；返回该合约持仓。 */
             position_t& track_order_no_lock(uint64_t id, uint64_t owner, place_order_t::direction_t direction,
@@ -223,19 +244,13 @@ namespace ploutus
             std::map<std::string, risk_config_t::price_limit_t> market_price_limits_;  // 行情给的当日涨跌停，优先于配置
             uint64_t next_owner_id_   = 1;
             bool allow_close_today_   = true;
-            bool capital_from_conf_   = false;
             bool limits_loaded_       = false;
-            // 盘中资金对账（check_capital）：上次柜台手续费、连续超差次数
-            double last_ctp_commission_ = NAN;
-            int margin_mismatch_streak_ = 0;
-            int headroom_shortfall_streak_ = 0;
-            bool positions_from_conf_ = false;
+            position_book_t positions_;   // 持仓（Position Manager）
+            margin_book_t margin_;        // 保证金（Margin Manager）
             // Td 单号 → Ts 单号，只用来挡同一个 Td 单号绑到两笔单上；反方向就是在途记录里的 td_id
             std::map<uint64_t, uint64_t> ts_ids_by_td_id_;
-            std::map<std::string, position_t> positions_;
             std::map<const receptor_i*, order_owner_t> order_owners_;
             std::map<uint64_t, inflight_order_t> inflight_orders_;
-            std::map<uint64_t, std::map<std::string, strategy_position_state_t>> strategy_positions_;
 
             struct external_order_t
             {

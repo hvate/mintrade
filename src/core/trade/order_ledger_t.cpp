@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * order_ledger_t.cpp — 唯一账本实现
+ * order_ledger_t.cpp — 唯一账本实现：在途订单与原子清算，持仓和保证金分别交给 position_book_t / margin_book_t。
  */
 
 #include "order_ledger_t.h"
@@ -13,34 +13,14 @@
 #include <cmath>
 #include <set>
 
-namespace
-{
-    const char* const k_log_tag = "[order_ledger]";
-
-    void release_position_margin(int64_t previous, int64_t remaining, double& margin, bool& known)
-    {
-        if (remaining == 0)
-        {
-            margin = 0.0;
-            known = true;
-        }
-        else if (previous != 0 && (previous > 0) == (remaining > 0))
-        {
-            margin *= static_cast<double>(remaining) / static_cast<double>(previous);
-        }
-        else
-        {
-            known = false;
-        }
-    }
-} // namespace
-
 namespace ploutus
 {
     namespace trade
     {
     namespace
     {
+        const char* const k_log_tag = "[order_ledger]";
+
         template <typename T>
         T find_or(const std::map<std::string, T>& values, const std::string& key, const T fallback)
         {
@@ -48,39 +28,8 @@ namespace ploutus
             return it == values.end() ? fallback : it->second;
         }
 
-        // 盘中资金对账：risk.conf 没配 capital_check_tolerance 时的相对容差；容差至少 1 元，避开取整误差
-        constexpr double k_default_capital_check_tolerance = 0.05;
-        constexpr double k_min_capital_check_tolerance = 1.0;
-
         // risk.conf 没配 close_order 的合约用这个平仓顺序
         constexpr int k_default_close_order = static_cast<int>(close_policy_t::margin_short_yesterday_first);
-
-        // 策略持仓按成交增量更新均价：同向加仓加权平均，反向减仓均价不变，穿过 0 时按成交价重新开始
-        void apply_strategy_fill(strategy_position_state_t& strategy, const int64_t delta, const double price)
-        {
-            if (strategy.volume == 0)
-            {
-                strategy.volume = delta;
-                strategy.avg_filled_price = price;
-            }
-            else if ((delta > 0 && strategy.volume > 0) || (delta < 0 && strategy.volume < 0))
-            {
-                strategy.avg_filled_price = (strategy.avg_filled_price * strategy.volume + price * delta) / (strategy.volume + delta);
-                strategy.volume += delta;
-            }
-            else
-            {
-                strategy.volume += delta;
-                if (strategy.volume == 0)
-                {
-                    strategy.avg_filled_price = NAN;
-                }
-                else if ((strategy.volume > 0 && delta > 0) || (strategy.volume < 0 && delta < 0))
-                {
-                    strategy.avg_filled_price = price;
-                }
-            }
-        }
     } // namespace
 
         order_ledger_t::order_ledger_t(const bool allow_close_today, const risk_config_t& config)
@@ -94,37 +43,23 @@ namespace ploutus
         {
             std::unique_lock<std::mutex> lock(mutex_);
             const risk_limits_t previous = risk_limits_;
-            risk_limits_.margin_budget = config.total_margin;
-            capital_from_conf_ = risk_limits_.margin_budget > 0;
             risk_limits_.default_max_size = config.default_max_size;
             risk_limits_.default_max_net_size = config.default_max_net_size;
-            risk_limits_.capital_check_seconds = std::max(0, config.capital_check_seconds);
-            risk_limits_.capital_check_tolerance = config.capital_check_tolerance > 0.0
-                ? config.capital_check_tolerance : k_default_capital_check_tolerance;
+            risk_limits_.position_check_seconds = std::max(0, config.position_check_seconds);
 
             // 整表替换：从 risk.conf 删掉的条目，重载后回到默认值
-            risk_limits_.margin_rate_by_contract = config.margin_rate;
             risk_limits_.max_position_by_contract = config.max_size;
             risk_limits_.max_net_position_by_contract = config.max_net_size;
             risk_limits_.close_policy_by_contract = config.close_order;
-
             risk_limits_.price_limit_by_contract = config.price_limits;
 
-            for (auto& [contract, position] : positions_)
+            margin_.reload(config);
+            for (auto& [contract, position] : positions_.positions())
             {
-                position.margin_cost = calc_margin_cost(contract, position);
+                refresh_margin_cost(contract, position);
             }
 
-            PLOUTUS_LOGI("{}[margin] budget source={} total_margin={:.2f}", k_log_tag,
-                capital_from_conf_ ? "risk.conf" : "ctp_capital_snapshot", risk_limits_.margin_budget);
-            for (const auto& [contract, rate] : risk_limits_.margin_rate_by_contract)
-            {
-                PLOUTUS_LOGI("{}[margin] rate contract={} rate={} multiplier={}", k_log_tag, contract, rate,
-                    symbol_parser_t::get_multiplier(contract));
-            }
-
-            PLOUTUS_LOGI("{}[capital_check] config interval_seconds={} tolerance={}", k_log_tag,
-                risk_limits_.capital_check_seconds, risk_limits_.capital_check_tolerance);
+            PLOUTUS_LOGI("{}[position_check] config interval_seconds={}", k_log_tag, risk_limits_.position_check_seconds);
             log_limits_no_lock(limits_loaded_ ? &previous : nullptr);
             limits_loaded_ = true;
         }
@@ -176,7 +111,7 @@ namespace ploutus
             collect(current);
             if (previous) collect(*previous);
 
-            for (const auto& entry : positions_)
+            for (const auto& entry : positions_.positions())
             {
                 contracts.insert(entry.first);
             }
@@ -227,55 +162,10 @@ namespace ploutus
         void order_ledger_t::reload_position(const risk_config_t& config)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto restore = [this](const char* key, const std::map<std::string, int64_t>& values,
-                                        int64_t position_t::*quantity, bool position_t::*margin_known)
+            positions_.restore_from_conf(config);
+            for (auto& [contract, position] : positions_.positions())
             {
-                // 多头 ≥ 0、空头 ≤ 0；空头写成正数会和 CTP 永远对不上，该合约保证金未知，开仓全被拒
-                const bool is_short = quantity == &position_t::shorten || quantity == &position_t::shorten_yesterday;
-                for (const auto& [contract, restored] : values)
-                {
-                    auto& position = positions_[contract];
-                    if (is_short ? restored > 0 : restored < 0)
-                    {
-                        PLOUTUS_LOGW("{} risk.conf {} {} = {}: {} positions must be {} 0 (e.g. {}); "
-                            "this position will never match CTP and opening orders on {} will be rejected (EXCEED_MARGIN)",
-                            k_log_tag, key, contract, restored, is_short ? "short" : "long", is_short ? "<=" : ">=",
-                            -restored, contract);
-                    }
-
-                    if (position.*quantity != restored)
-                    {
-                        position.*quantity = restored;
-                        position.*margin_known = false;
-                    }
-                }
-            };
-            restore("short_today", config.short_today, &position_t::shorten, &position_t::short_margin_known);
-            restore("long_today", config.long_today, &position_t::bought, &position_t::long_margin_known);
-            restore("long_yesterday", config.long_yesterday, &position_t::bought_yesterday, &position_t::long_margin_known);
-            restore("short_yesterday", config.short_yesterday, &position_t::shorten_yesterday, &position_t::short_margin_known);
-
-            positions_from_conf_ = config.has_conf_positions();
-            if (positions_from_conf_)
-            {
-                PLOUTUS_LOGI("{} position quantities come from risk.conf; the CTP position snapshot will not override them", k_log_tag);
-            }
-
-            for (auto& [contract, position] : positions_)
-            {
-                if (position.bought == 0 && position.bought_yesterday == 0)
-                {
-                    position.long_margin = 0.0;
-                    position.long_margin_known = true;
-                }
-
-                if (position.shorten == 0 && position.shorten_yesterday == 0)
-                {
-                    position.short_margin = 0.0;
-                    position.short_margin_known = true;
-                }
-
-                position.margin_cost = calc_margin_cost(contract, position);
+                refresh_margin_cost(contract, position);
             }
         }
 
@@ -283,8 +173,7 @@ namespace ploutus
         void order_ledger_t::reset_margin(const long diff)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            risk_limits_.margin_budget += diff;
-            PLOUTUS_LOGI("{}[margin] budget adjusted diff={} budget={:.2f}", k_log_tag, diff, risk_limits_.margin_budget);
+            margin_.adjust_budget(diff);
         }
 
 
@@ -310,12 +199,11 @@ namespace ploutus
         {
             ledger_view_t result;
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto it = positions_.find(contract);
-            if (it != positions_.end()) result.pos = it->second;
-            result.margin_budget = risk_limits_.margin_budget;
+            if (const auto* position = positions_.find(contract)) result.pos = *position;
+            result.margin_budget = margin_.budget();
             result.total_margin_cost = total_margin_cost();
 
-            result.margin_rate = margin_rate(contract);
+            result.margin_rate = margin_.rate(contract);
             result.multiplier = symbol_parser_t::get_multiplier(contract);
 
             const auto limits = effective_limits(risk_limits_, contract);
@@ -364,13 +252,7 @@ namespace ploutus
         strategy_position_state_t order_ledger_t::strategy_position(const uint64_t owner, const std::string& contract) const
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto owner_it = strategy_positions_.find(owner);
-            if (owner_it == strategy_positions_.end())
-            {
-                return strategy_position_state_t{};
-            }
-            const auto contract_it = owner_it->second.find(contract);
-            return contract_it == owner_it->second.end() ? strategy_position_state_t{} : contract_it->second;
+            return positions_.strategy_position(owner, contract);
         }
 
 
@@ -392,21 +274,21 @@ namespace ploutus
             const uint64_t owner)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            const double contract_before = positions_[order.contract()].margin_cost;
+            const double contract_before = positions_.at(order.contract()).margin_cost;
             const double total_before = total_margin_cost();
             const auto& position = track_order_no_lock(id, owner, decision.direction(), order, initial_result, order.volume());
 
             // 平仓单不占保证金，只记开仓单；同一合约多空取大，这笔的保证金不一定全部加到合约占用上
             if (decision.direction() == place_order_t::OPEN)
             {
-                const double rate = margin_rate(order.contract());
+                const double rate = margin_.rate(order.contract());
                 const double multiplier = symbol_parser_t::get_multiplier(order.contract());
                 PLOUTUS_LOGI("{}[margin] reserve ts_id={} contract={} volume={} price={} rate={} multiplier={} "
                     "order_margin={:.2f} contract_margin={:.2f}->{:.2f} total_margin={:.2f}->{:.2f} budget={:.2f}",
                     k_log_tag, id, order.contract(), order.volume(), order.price(), rate, multiplier,
                     std::abs(static_cast<double>(order.volume())) * order.price() * rate * multiplier,
                     contract_before, position.margin_cost, total_before, total_before - contract_before + position.margin_cost,
-                    risk_limits_.margin_budget);
+                    margin_.budget());
             }
         }
 
@@ -469,63 +351,15 @@ namespace ploutus
             const int64_t canceled_volume_delta = canceled - record.result.cancel_volume();
             result.set_volume(filled_volume_delta);
             result.set_cancel(canceled_volume_delta);
-            auto& position = positions_[record.contract];
-            const position_t before = position;
-            const auto previous_long = before.bought + before.bought_yesterday;
-            const auto previous_short = before.shorten + before.shorten_yesterday;
+            const position_t before = positions_.at(record.contract);
             const double total_before = total_margin_cost();
-            const int64_t completed_volume_delta = filled_volume_delta + canceled_volume_delta;
             const bool buy = original > 0;   // 买单；平仓时对应买入平空
-            switch (record.direction)
-            {
-                case place_order_t::OPEN:
-                {
-                    const double released_open_notional = static_cast<double>(completed_volume_delta) * record.place_order.price();
-                    // 成交沿用该笔委托的预占口径，撤销的数量只从在途占用扣除。
-                    const double rate = margin_rate(record.contract);
-                    const double multiplier = symbol_parser_t::get_multiplier(record.contract);
-                    const bool can_value = std::isfinite(rate) && rate >= 0.0
-                        && std::isfinite(multiplier) && multiplier > 0.0;
-                    const double filled_margin = can_value
-                        ? std::abs(static_cast<double>(filled_volume_delta)) * record.place_order.price() * rate * multiplier : 0.0;
-                    auto& pending = buy ? position.buying : position.shorting;
-                    auto& pending_value = buy ? position.buying_value : position.shorting_value;
-                    (buy ? position.bought : position.shorten) += filled_volume_delta;
-                    (buy ? position.long_margin : position.short_margin) += filled_margin;
-                    (buy ? position.long_margin_known : position.short_margin_known) &= filled_volume_delta == 0 || can_value;
-                    pending -= completed_volume_delta;
-                    pending_value = pending == 0 ? 0.0 : pending_value - (buy ? released_open_notional : -released_open_notional);
-                    break;
-                }
-
-                case place_order_t::CLOSE_TODAY:
-                    (buy ? position.shorten : position.bought) += filled_volume_delta;
-                    (buy ? position.covering : position.selling) -= completed_volume_delta;
-                    break;
-
-                case place_order_t::CLOSE_YESTERDAY:
-                    (buy ? position.shorten_yesterday : position.bought_yesterday) += filled_volume_delta;
-                    (buy ? position.covering_yesterday : position.selling_yesterday) -= completed_volume_delta;
-                    break;
-
-                default:
-                    // 规则链已把 CLOSE 落成 CLOSE_TODAY / CLOSE_YESTERDAY
-                    break;
-            }
-
-            if (record.direction != place_order_t::OPEN && filled_volume_delta != 0)
-            {
-                const auto remaining_long = position.bought + position.bought_yesterday;
-                const auto remaining_short = position.shorten + position.shorten_yesterday;
-                if (remaining_long != previous_long) release_position_margin(previous_long, remaining_long, position.long_margin, position.long_margin_known);
-
-                if (remaining_short != previous_short)
-                {
-                    release_position_margin(previous_short, remaining_short, position.short_margin, position.short_margin_known);
-                }
-            }
-
-            position.margin_cost = calc_margin_cost(record.contract, position);
+            bool valued = true;
+            const double fill_margin = record.direction == place_order_t::OPEN
+                ? margin_.fill_margin(record.contract, filled_volume_delta, record.place_order.price(), valued) : 0.0;
+            auto& position = positions_.apply_fill(record.contract, record.direction, buy, filled_volume_delta,
+                filled_volume_delta + canceled_volume_delta, fill_margin, valued, record.place_order.price());
+            refresh_margin_cost(record.contract, position);
 
             const double fill_price = result.price() > 0.0 ? result.price() : result.avg_filled_px();
             if (filled_volume_delta != 0 || canceled_volume_delta != 0)
@@ -538,12 +372,12 @@ namespace ploutus
                     filled_volume_delta, canceled_volume_delta, record.place_order.price(), fill_price,
                     before.long_margin, position.long_margin, before.short_margin, position.short_margin,
                     before.margin_cost, position.margin_cost, total_before, total_before - before.margin_cost + position.margin_cost,
-                    risk_limits_.margin_budget, position.long_margin_known && position.short_margin_known);
+                    margin_.budget(), position.long_margin_known && position.short_margin_known);
             }
 
             if (filled_volume_delta != 0 && record.owner_id != 0)
             {
-                apply_strategy_fill(strategy_positions_[record.owner_id][record.contract], filled_volume_delta, fill_price);
+                positions_.apply_strategy_fill(record.owner_id, record.contract, filled_volume_delta, fill_price);
             }
 
             if (result.filled_volume() != 0) record.last_known_avg_px = result.avg_filled_px();
@@ -555,79 +389,38 @@ namespace ploutus
         void order_ledger_t::apply_position_snapshot(const query_position_t& position)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            std::map<std::string, position_t> snapshot;
-            std::map<std::string, ctp_margin_rate_t> ctp_rates;
-            for (int i = 0; i < position.info_size(); ++i)
+            const auto reported = position_book_t::aggregate(position);
+            positions_.apply_snapshot(reported);
+
+            static const position_book_t::reported_t k_empty;
+            for (auto& [contract, current] : positions_.positions())
             {
-                const auto& info = position.info(i);
-                if (info.contract().empty()) continue;
-
-                auto& rate = ctp_rates[info.contract()];
-                rate.by_money = std::max(rate.by_money, info.marginratebymoney());
-                rate.by_volume = std::max(rate.by_volume, info.marginratebyvolume());
-                auto& reported = snapshot[info.contract()];
-                const auto today = info.todayposition();
-                const auto yesterday = info.has_position() ? info.position() - today : info.ydposition();
-                reported.bought_yesterday += std::max<int64_t>(0, yesterday);
-                reported.shorten_yesterday += std::min<int64_t>(0, yesterday);
-                reported.bought += std::max<int64_t>(0, today);
-                reported.shorten += std::min<int64_t>(0, today);
-                const bool known = info.has_usemargin() && std::isfinite(info.usemargin()) && info.usemargin() >= 0.0;
-                if (today + yesterday > 0)
-                {
-                    reported.long_margin_known &= known;
-                    reported.long_margin += known ? info.usemargin() : 0.0;
-                }
-                else if (today + yesterday < 0)
-                {
-                    reported.short_margin_known &= known;
-                    reported.short_margin += known ? info.usemargin() : 0.0;
-                }
-                positions_.try_emplace(info.contract());
-            }
-
-            for (auto& [contract, current] : positions_)
-            {
-                const auto& reported = snapshot[contract];
-                if (!positions_from_conf_)
-                {
-                    current.bought_yesterday = reported.bought_yesterday;
-                    current.shorten_yesterday = reported.shorten_yesterday;
-                    current.bought = reported.bought;
-                    current.shorten = reported.shorten;
-                }
-
-                current.long_margin = reported.long_margin;
-                current.short_margin = reported.short_margin;
-                current.long_margin_known = reported.long_margin_known
-                    && current.bought + current.bought_yesterday == reported.bought + reported.bought_yesterday;
-                current.short_margin_known = reported.short_margin_known
-                    && current.shorten + current.shorten_yesterday == reported.shorten + reported.shorten_yesterday;
-                current.margin_cost = calc_margin_cost(contract, current);
-                log_position_against_snapshot(contract, current, reported, ctp_rates[contract]);
+                refresh_margin_cost(contract, current);
+                const auto it = reported.find(contract);
+                log_position_against_snapshot(contract, current, it == reported.end() ? k_empty : it->second);
             }
             PLOUTUS_LOGI("{}[margin] position snapshot applied rows={} quantities_from={} total_margin={:.2f} budget={:.2f}",
-                k_log_tag, position.info_size(), positions_from_conf_ ? "risk.conf" : "CTP", total_margin_cost(),
-                risk_limits_.margin_budget);
+                k_log_tag, position.info_size(), positions_.from_conf() ? "risk.conf" : "CTP", total_margin_cost(), margin_.budget());
         }
 
 
         // 账本与 CTP 持仓对照：有持仓的合约打一行；对不上、保证金未知、保证金率比 CTP 低时 WARN
         void order_ledger_t::log_position_against_snapshot(const std::string& contract, const position_t& current,
-                                                           const position_t& reported, const ctp_margin_rate_t& ctp_rate) const
+                                                           const position_book_t::reported_t& counter) const
         {
+            const auto& reported = counter.position;
             const bool long_match = current.bought + current.bought_yesterday == reported.bought + reported.bought_yesterday;
             const bool short_match = current.shorten + current.shorten_yesterday == reported.shorten + reported.shorten_yesterday;
             const bool flat = current.bought == 0 && current.bought_yesterday == 0 && current.shorten == 0 && current.shorten_yesterday == 0
                 && reported.bought == 0 && reported.bought_yesterday == 0 && reported.shorten == 0 && reported.shorten_yesterday == 0;
             if (flat) return;
 
-            const double rate = margin_rate(contract);
+            const double rate = margin_.rate(contract);
             PLOUTUS_LOGI("{}[margin] position contract={} ledger long_yd/td={}/{} short_yd/td={}/{} ctp long_yd/td={}/{} short_yd/td={}/{} "
                 "ctp_use_margin long={:.2f} short={:.2f} contract_margin={:.2f} rate={} ctp_rate_by_money={} ctp_rate_by_volume={}",
                 k_log_tag, contract, current.bought_yesterday, current.bought, current.shorten_yesterday, current.shorten,
                 reported.bought_yesterday, reported.bought, reported.shorten_yesterday, reported.shorten,
-                current.long_margin, current.short_margin, current.margin_cost, rate, ctp_rate.by_money, ctp_rate.by_volume);
+                current.long_margin, current.short_margin, current.margin_cost, rate, counter.rate_by_money, counter.rate_by_volume);
 
             if (!long_match || !short_match)
             {
@@ -647,92 +440,72 @@ namespace ploutus
                 PLOUTUS_LOGW("{}[margin] no margin rate for {} in risk.conf: opening orders on it will be rejected (EXCEED_MARGIN)",
                     k_log_tag, contract);
             }
-            else if (ctp_rate.by_money > 0.0 && rate < ctp_rate.by_money - 1e-9)
+            else if (counter.rate_by_money > 0.0 && rate < counter.rate_by_money - 1e-9)
             {
                 PLOUTUS_LOGW("{}[margin] risk.conf rate={} for {} is below CTP rate_by_money={}: "
-                    "the ledger underestimates the margin of new opens", k_log_tag, rate, contract, ctp_rate.by_money);
+                    "the ledger underestimates the margin of new opens", k_log_tag, rate, contract, counter.rate_by_money);
             }
         }
 
 
         void order_ledger_t::apply_capital_snapshot(const query_customercapital_t& capital)
         {
-            if (capital.info_size() == 0) return;
-
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto& info = capital.info(0);
-            const double occupied = total_margin_cost();
-            const double available = info.availablecapital();
-            const double budget = available + occupied;
-            if (!capital_from_conf_ && std::isfinite(budget)) risk_limits_.margin_budget = budget;
-
-            PLOUTUS_LOGI("{}[margin] capital snapshot available={:.2f} ctp_curr_margin={:.2f} ctp_frozen_margin={:.2f} "
-                "ctp_commission={:.2f} ctp_frozen_commission={:.2f} ledger_margin={:.2f} budget={:.2f} budget_source={}",
-                k_log_tag, available, info.has_currmargin() ? info.currmargin() : NAN, info.frozonmargin(),
-                info.has_commission() ? info.commission() : NAN, info.frozoncommission(), occupied,
-                risk_limits_.margin_budget, capital_from_conf_ ? "risk.conf" : "CTP");
-            if (capital_from_conf_ && std::isfinite(budget) && risk_limits_.margin_budget > budget)
-            {
-                PLOUTUS_LOGW("{}[margin] risk.conf total_margin={:.2f} exceeds ctp_available_plus_margin={:.2f}: "
-                    "Ts may accept opens that CTP rejects for insufficient funds", k_log_tag, risk_limits_.margin_budget, budget);
-            }
+            margin_.apply_capital_snapshot(capital, total_margin_cost());
         }
 
 
-        void order_ledger_t::check_capital(const query_customercapital_t& capital)
+        order_ledger_t::capital_check_t order_ledger_t::check_capital(const query_customercapital_t& capital)
         {
-            if (capital.info_size() == 0)
-            {
-                PLOUTUS_LOGW("{}[capital_check] capital report has no rows", k_log_tag);
-                return;
-            }
-
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto& info = capital.info(0);
-            const double available = info.has_availablecapital() ? info.availablecapital() : NAN;
-            const double ledger_margin = total_margin_cost();
-            const double budget = risk_limits_.margin_budget;
-            const double headroom = budget - ledger_margin;
-            // 柜台占用 + 冻结（在途开仓单）对应账本的持仓占用 + 在途预占；不是 CTP 的柜台没有 CurrMargin，跳过这项
-            const double ctp_margin = info.has_currmargin() ? info.currmargin() + info.frozonmargin() : NAN;
-            const double margin_diff = ledger_margin - ctp_margin;
-            const double commission = info.has_commission() ? info.commission() : NAN;
-            const double commission_delta = commission - last_ctp_commission_;
-            last_ctp_commission_ = commission;
-
-            PLOUTUS_LOGI("{}[capital_check] available={:.2f} ctp_margin={:.2f} ctp_curr_margin={:.2f} ctp_frozen_margin={:.2f} "
-                "ledger_margin={:.2f} margin_diff={:.2f} budget={:.2f} ledger_headroom={:.2f} ctp_commission={:.2f} "
-                "ctp_commission_delta={:.2f}", k_log_tag, available, ctp_margin, info.has_currmargin() ? info.currmargin() : NAN,
-                info.frozonmargin(), ledger_margin, margin_diff, budget, headroom, commission, commission_delta);
-
-            const double ratio = risk_limits_.capital_check_tolerance;
-            const double margin_tolerance = std::max(k_min_capital_check_tolerance,
-                ratio * std::max(std::abs(ctp_margin), std::abs(ledger_margin)));
-            const bool margin_mismatch = std::isfinite(margin_diff) && std::abs(margin_diff) > margin_tolerance;
-            margin_mismatch_streak_ = margin_mismatch ? margin_mismatch_streak_ + 1 : 0;
-            if (margin_mismatch_streak_ >= 2)
-            {
-                PLOUTUS_LOGW("{}[capital_check] ledger margin differs from ctp ledger_margin={:.2f} ctp_margin={:.2f} "
-                    "diff={:.2f} tolerance={:.2f} checks={}", k_log_tag, ledger_margin, ctp_margin, margin_diff,
-                    margin_tolerance, margin_mismatch_streak_);
-            }
-
-            const double headroom_tolerance = std::max(k_min_capital_check_tolerance, ratio * std::abs(budget));
-            const bool headroom_shortfall = std::isfinite(available) && headroom > available + headroom_tolerance;
-            headroom_shortfall_streak_ = headroom_shortfall ? headroom_shortfall_streak_ + 1 : 0;
-            if (headroom_shortfall_streak_ >= 2)
-            {
-                PLOUTUS_LOGW("{}[capital_check] ledger headroom exceeds ctp available ledger_headroom={:.2f} available={:.2f} "
-                    "tolerance={:.2f} checks={}: Ts may accept opens that CTP rejects for insufficient funds", k_log_tag,
-                    headroom, available, headroom_tolerance, headroom_shortfall_streak_);
-            }
+            return margin_.check_capital(capital, total_margin_cost());
         }
 
 
         int order_ledger_t::capital_check_seconds() const
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            return risk_limits_.capital_check_seconds;
+            return margin_.capital_check_seconds();
+        }
+
+
+        order_ledger_t::position_check_t order_ledger_t::check_positions(const query_position_t& position)
+        {
+            if (position.has_succeed() && !position.succeed()) return position_check_t{};
+
+            std::unique_lock<std::mutex> lock(mutex_);
+            return positions_.check(position_book_t::aggregate(position));
+        }
+
+
+        int order_ledger_t::position_check_seconds() const
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            return risk_limits_.position_check_seconds;
+        }
+
+
+        ledger_state_t order_ledger_t::state() const
+        {
+            ledger_state_t result;
+            std::unique_lock<std::mutex> lock(mutex_);
+            for (const auto& [contract, position] : positions_.positions())
+            {
+                const bool idle = position.bought == 0 && position.bought_yesterday == 0 && position.shorten == 0 && position.shorten_yesterday == 0
+                    && position.buying == 0 && position.shorting == 0 && position.selling == 0 && position.selling_yesterday == 0
+                    && position.covering == 0 && position.covering_yesterday == 0 && position.margin_cost == 0.0;
+                if (idle) continue;
+
+                result.contracts.push_back(ledger_state_t::contract_t{ contract, position, margin_.rate(contract) });
+            }
+            result.margin_budget = margin_.budget();
+            result.total_margin = total_margin_cost();
+            result.budget_from_conf = margin_.budget_from_conf();
+            result.positions_from_conf = positions_.from_conf();
+            result.inflight_orders = inflight_orders_.size();
+            result.live_external_orders = static_cast<std::size_t>(std::count_if(external_orders_.begin(), external_orders_.end(),
+                [](const auto& entry) { return entry.second.live; }));
+            return result;
         }
 
 
@@ -868,7 +641,7 @@ namespace ploutus
         void order_ledger_t::set_strategy_position(const uint64_t owner, const std::string& contract, const strategy_position_state_t& state)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            strategy_positions_[owner][contract] = state;
+            positions_.set_strategy_position(owner, contract, state);
         }
 
 
@@ -912,25 +685,9 @@ namespace ploutus
         }
 
 
-        double order_ledger_t::total_margin_cost() const
+        void order_ledger_t::refresh_margin_cost(const std::string& contract, position_t& position) const
         {
-            double total = 0;
-            for (const auto& entry : positions_)
-            {
-                total += entry.second.margin_cost;
-            }
-            return total;
-        }
-
-
-        double order_ledger_t::margin_rate(const std::string& contract) const
-        {
-            return find_or(risk_limits_.margin_rate_by_contract, contract, -1.0);
-        }
-
-        double order_ledger_t::calc_margin_cost(const std::string& contract, const position_t& position) const
-        {
-            return contract_margin_cost(position, margin_rate(contract), symbol_parser_t::get_multiplier(contract));
+            position.margin_cost = margin_.contract_cost(contract, position);
         }
 
 
@@ -947,10 +704,10 @@ namespace ploutus
             record.place_order = order;
             record.result = result;
 
-            auto& position = positions_[order.contract()];
+            auto& position = positions_.at(order.contract());
             reserve_order(position, direction, order.price(), reserve_volume);
             if (direction == place_order_t::OPEN) position.already_open = true;
-            position.margin_cost = calc_margin_cost(order.contract(), position);
+            refresh_margin_cost(order.contract(), position);
             return position;
         }
     } // namespace trade

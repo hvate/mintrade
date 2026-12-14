@@ -83,7 +83,8 @@ namespace ploutus
                     void stop();
                     bool is_ready();
                     void update_bigsig(bigsig_param_t& bigsig_param, const signal_stat_t& signal);
-                    std::shared_ptr<regression_t> shared_from_this();
+                    /* 退订时交给 Ss 的接收者，与订阅时相同（见 regression_t::feed_receptor）。 */
+                    std::shared_ptr<ploutus::i::receptor_i> feed_receptor();
                     void unsubscribe_all(std::shared_ptr<ploutus::i::receptor_i> receptor);
                     void unsubscribe_signal(std::shared_ptr<ploutus::i::receptor_i> receptor);
                     void print_signal_param(const signal_param_t& param);

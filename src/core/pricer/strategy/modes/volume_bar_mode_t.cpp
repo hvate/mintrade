@@ -81,7 +81,7 @@ void volume_bar_mode_t::volume_bar_md_logic()
         if (position.current_position == 0 && position.theo_position == 0)
         {
             PLOUTUS_LOGI("{} md_timestamp {} unsubscribed", tag_, nano_to_string(md_time));
-            unsubscribe_all(shared_from_this());
+            unsubscribe_all(feed_receptor());
         }
         return;
     }

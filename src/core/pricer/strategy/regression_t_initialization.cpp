@@ -100,7 +100,7 @@ void regression_t::init_trade_symbol(const std::string& strategy, symbol_info_t&
     symbol.hard_alert = strategy_parser_t::get_double_param(strategy, "hard_alert") * symbol.ticksize;
     
     //调用: subscriber_t::subscribe_symbol
-    subscribe_symbol(symbol_.symbol, shared_from_this());
+    subscribe_symbol(symbol_.symbol, feed_receptor());
 }
 
 // 将 conf 中的止损额度换算为货币单位（tick × multiplier × size）。
@@ -202,7 +202,7 @@ void regression_t::init_signal(const std::string& strategy)
 
     for (auto it : sig2coeff_)
     {
-        subscribe_signal(it.first, shared_from_this());
+        subscribe_signal(it.first, feed_receptor());
         if (signal_parser_t::has_port(it.first))
         {
             if (std::find(related.begin(), related.end(), signal_parser_t::get_port(it.first)) == related.end())

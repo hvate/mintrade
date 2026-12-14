@@ -32,7 +32,7 @@ void pats_mode_t::pats_md_logic()
         if (stat_.trading_status == regression_stat_t::STOPPED && position.current_position == 0 && !order_handler_->has_order())
         {
             PLOUTUS_LOGW("{} unsubscribe all timestamp {}", tag_, nano_to_string(md_time));
-            unsubscribe_all(shared_from_this());
+            unsubscribe_all(feed_receptor());
         }
 
         if (order_handler_->has_order()) order_handler_->cancel_all_orders();

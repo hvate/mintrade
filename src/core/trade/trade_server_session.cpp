@@ -40,12 +40,16 @@ void trade_server_t::on_session_report(const td_session_t& session)
     {
         PLOUTUS_LOGW("{} Td logged in, new orders accepted again previous={} live_orders={}", k_log_tag,
             td_session_t::state_t_Name(previous), orders_.size());
+        alert(monitor::severity_t::info, "td_logged_in", fmt::format("Td logged in, new orders accepted again previous={} live_orders={}",
+            td_session_t::state_t_Name(previous), orders_.size()));
         reconcile_after_login();
     }
     else
     {
         PLOUTUS_LOGE("{} Td not logged in, new orders rejected until login state={} code={} live_orders={} message={}",
             k_log_tag, td_session_t::state_t_Name(td_state_), session.code(), orders_.size(), session.message());
+        alert(monitor::severity_t::critical, "td_disconnected", fmt::format("Td not logged in, new orders rejected state={} code={} "
+            "live_orders={} message={}", td_session_t::state_t_Name(td_state_), session.code(), orders_.size(), session.message()));
     }
     notify_session_listeners(session);
 }

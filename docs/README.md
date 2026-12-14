@@ -19,7 +19,7 @@
 
 | 阶段 | 顺序 | 文档 |
 |------|------|------|
-| **入门** | 1 → 2 → 3 | [MODULES](MODULES.md) → [src/core/README](../src/core/README.md) → [LEARNING](LEARNING.md) |
+| **入门** | 1 → 2 → 3 | [MODULES](MODULES.md) → [ARCHITECTURE](ARCHITECTURE.md)（分层与线程）→ [src/core/README](../src/core/README.md) → [LEARNING](LEARNING.md) |
 | **通信与全链路** | 4 → 5 → 6 | [SENDER_RECEPTOR](SENDER_RECEPTOR.md) → [E2E_PIPELINE](E2E_PIPELINE.md) → [PROTOBUF](PROTOBUF.md)（查字段时） |
 | **因子与策略** | 7 → 8 → 9 → 10 | [signal/README](../src/core/signal/README.md) → [algorithm/README](../src/core/signal/algorithm/README.md) → [SIGNAL_LEARNING](SIGNAL_LEARNING.md)（可选）→ [SIGNAL_TO_ORDER](SIGNAL_TO_ORDER.md) |
 | **配置与交易服务** | 11 → 12 | [CONFIG](CONFIG.md) → [TRADE_SERVER](TRADE_SERVER.md) |
@@ -35,6 +35,7 @@
 | 序 | 文档 | 说明 |
 |----|------|------|
 | 1 | [MODULES.md](MODULES.md) | **模块术语表**：目录名 ↔ 中文名、Md/Td/Ss/Ts、Python 包；新人首读 |
+| — | [ARCHITECTURE.md](ARCHITECTURE.md) | **运行时架构**：行情 → 因子 → 策略事件线程 → 交易命令队列 → 每账户一个交易核心；线程、队列、顺序保证、对账与告警 |
 | 2 | [LEARNING.md](LEARNING.md) | **从零学习路径**（Phase 0–8）：构建 → 目录 → 全链路 → 示例 → 回测 → 单测 |
 | — | [src/core/README.md](../src/core/README.md) | `src/core/` 子模块总览（exchange / signal / trade / pricer / bridge） |
 | — | [src/core/exchange/README.md](../src/core/exchange/README.md) | **Exchange 层**：录播、仿真 Td、FTDC 模板 vs 适配器 |
@@ -73,6 +74,7 @@
 | — | [src/core/pricer/README.md](../src/core/pricer/README.md) | Pricer 层：TickDumper、CondTrader 等工具类 |
 | 11 | [CONFIG.md](CONFIG.md) | **四类 JSON 配置**：`signals` / `symbol` / `strategy` / `risk` 字段与交叉引用 |
 | 12 | [TRADE_SERVER.md](TRADE_SERVER.md) | **Trade Server**：下单/撤单、local_id 映射、风控、`init_query` |
+| — | [src/core/monitor/README.md](../src/core/monitor/README.md) | **监控与告警**：`alert_center_t`、限流、JSONL 出口、全部告警码 |
 
 ---
 

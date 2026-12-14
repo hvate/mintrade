@@ -192,6 +192,21 @@ bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay
 | `TRADING_HALTED` | 人工 `halt_trading` 或当日亏损熔断：`grep 'trading halted' trade.log` 看 `reason=`；恢复见 [TRADE_SERVER.md § 账户级关卡](TRADE_SERVER.md#账户级关卡) |
 | `EXCEED_ORDER_LIMIT` / `EXCEED_CANCEL_LIMIT` | 该合约本交易日报单 / 撤单笔数到了 `risk.conf` 的上限：`grep 'rejected by account guard' trade.log` 看 `orders=` `cancels=`。计数按订单流水在重启后接着算，换交易日（新流水文件）才清零 |
 
+### 日志里出现 `[alert]` / 告警文件有新行
+
+每条告警一行：`[alert] <级别> source=<来源> code=<告警码> suppressed=<被压掉的次数> <说明>`；设了 `PLOUTUS_ALERT_FILE` 时同一条也按 JSON 追加到该文件。全部告警码和处理办法见 [monitor/README.md](../src/core/monitor/README.md)，常见的：
+
+| code | 查什么 |
+|------|--------|
+| `td_disconnected` / `trading_halted` | 同上表 `TD_DISCONNECTED` / `TRADING_HALTED` |
+| `position_mismatch` | 盘中查持仓连续两次和 Ts 账本对不上：说明里列了合约和双方多空手数。先看是否有别的程序在同一账户下单（Ts 不知道的成交），再看 `[position_check]` 日志；确认柜台为准后可 `reload_position()` |
+| `margin_mismatch` / `headroom_shortfall` | 资金对账：本地算的占用保证金和柜台差太多，或本地余量比柜台可用资金还多；查 `risk.conf` 保证金率和 `total_margin` |
+| `order_unresolved` | 有单结果不明（发单 / 撤单后柜台没回、查不到），Ts 一直在查；用 `unresolved_orders()` 看是哪些，必要时 `force_complete_order` |
+| `md_source_silent` / `md_disconnected` | 行情源没数据或断线；主备切换见 [exchange/README.md](../src/core/exchange/README.md) |
+| `strategy_queue_full` | 策略事件线程处理不过来，Ts / Ss 在等它腾格子：看策略是否卡住、必要时加大 `strategy_engine_config_t::capacity`（默认 4096 格） |
+
+同一来源同一告警码 5 秒内只送一次，`suppressed` 是这段时间被压掉的次数。
+
 ### `Strategy` / conf 加载失败
 
 确认四 conf 已通过 `conf.add("signal"|"symbol"|"strategy"|"risk", ...)` 注册；路径用 `ploutus_env.config_path(...)`。
@@ -244,7 +259,7 @@ cmake --build . --target ut
 ctest --output-on-failure -R ploutus_ut
 ```
 
-默认选项 **378** 个用例（开 ZMQ/AMQP 与 CTP，不含 `[hide]` 性能项；另开 `-DPLOUTUS_BUILD_REM=ON` 再多 2 个，共 380）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（34）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（53，`trade_server_test.cpp` 共 61 例）、`./ut "[split]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（11）、`./ut "[ftdc]"`（34）、`./ut "[spsc]"`（5）、`./ut "[ctp][td]"`（21）、`./ut "[ctp_config]"`（4）、`./ut "[risk_config]"`（5）、`./ut "[actor]"`（4）、`./ut "[engine]"`（9）、`./ut "[shutdown]"`（7）、`./ut "[capital_check]"`（2）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（10）、`./ut "[strat_position]"`（3）。
+默认选项 **400** 个用例（开 ZMQ/AMQP 与 CTP，不含 `[hide]` 性能项；另开 `-DPLOUTUS_BUILD_REM=ON` 再多 2 个，共 402）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（34）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（56，`trade_server_test.cpp` 共 64 例）、`./ut "[split]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（11）、`./ut "[ftdc]"`（34）、`./ut "[spsc]"`（5）、`./ut "[ctp][td]"`（21）、`./ut "[ctp_config]"`（4）、`./ut "[risk_config]"`（5）、`./ut "[actor]"`（7）、`./ut "[engine]"`（9）、`./ut "[shutdown]"`（7）、`./ut "[capital_check]"`（3）、`./ut "[position_check]"`（2）、`./ut "[alert]"`（4）、`./ut "[strategy_engine]"`（6）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（10）、`./ut "[strat_position]"`（3）。
 
 完整说明（`regression_fixture.h`、`config_fake::init_conf_zero_risk`、目录布局）：[tests/README.md](../tests/README.md)。
 

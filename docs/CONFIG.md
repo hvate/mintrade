@@ -608,6 +608,7 @@ JSON **对象**；由 [`risk_config_t::parse`](../src/core/trade/risk_config_t.c
 | `close_order` | 否 | map | **port → 平仓顺序类型**（见下表） |
 | `capital_check_seconds` | 否 | int | 盘中定时查资金、与柜台对账的间隔（秒）；缺省 **0** 不查。实盘建议 30–60，太短会撞柜台查询流控。见 [TRADE_SERVER.md § 盘中定时查资金对账](TRADE_SERVER.md#盘中定时查资金对账) |
 | `capital_check_tolerance` | 否 | number | 对账容差（相对值）；缺省 **0.05** |
+| `position_check_seconds` | 否 | int | 盘中定时查持仓、与 Ts 账本比多头 / 空头手数的间隔（秒）；缺省 **0** 不查。连续两次对不上报告警 `position_mismatch`。第一次多等半个间隔，和资金查询错开。见 [TRADE_SERVER.md § 盘中定时查持仓对账](TRADE_SERVER.md#盘中定时查持仓对账) |
 | `default_max_orders` | 否 | int | 每个合约本交易日 Ts 报单笔数上限（反手拆单每段算一笔）；缺省 **0** 不限。超了拒 `EXCEED_ORDER_LIMIT` |
 | `max_orders` | 否 | map | **port → 报单笔数上限**，覆盖 `default_max_orders` |
 | `default_max_cancels` | 否 | int | 每个合约本交易日 Ts 撤单笔数上限；缺省 **0** 不限。到了上限拒新单 `EXCEED_CANCEL_LIMIT`，撤单本身不拦 |

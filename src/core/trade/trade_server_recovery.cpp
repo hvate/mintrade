@@ -117,6 +117,8 @@ std::string trade_server_t::open_daily_journal(const std::string& dir, const std
         {
             if (td_trading_day_.empty()) return std::nullopt;
 
+            if (!alert_source_set_) alert_source_ = "ts:" + account;
+
             const auto path = daily_journal_path(dir, account, td_trading_day_);
             if (!load_journal(path, true)) return std::string();
 
@@ -130,6 +132,11 @@ std::string trade_server_t::open_daily_journal(const std::string& dir, const std
         {
             PLOUTUS_LOGE("{} no trading day from Td within {} ms, order journal not opened dir={} account={}", k_log_tag,
                 wait.count(), dir, account);
+            post([this, waited = wait.count(), account]
+            {
+                alert(monitor::severity_t::critical, "journal_open_failed", fmt::format("no trading day from Td within {} ms, "
+                    "order journal not opened, restart recovery unavailable account={}", waited, account));
+            });
             return std::string();
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
@@ -157,6 +164,7 @@ void trade_server_t::on_trading_day(const std::string& day)
         if (load_journal(path, false)) return;
 
         PLOUTUS_LOGE("{} cannot open order journal of the new trading day, still writing the old one path={}", k_log_tag, path);
+        alert(monitor::severity_t::critical, "journal_open_failed", "cannot open order journal of the new trading day, still writing the old one path=" + path);
     }
     guard_.start_trading_day({});
 }
@@ -164,7 +172,11 @@ void trade_server_t::on_trading_day(const std::string& day)
 bool trade_server_t::load_journal(const std::string& path, const bool recover)
 {
     auto journal = std::make_unique<order_journal_t>();
-    if (!journal->open(path)) return false;
+    if (!journal->open(path))
+    {
+        if (recover) alert(monitor::severity_t::critical, "journal_open_failed", "cannot open order journal path=" + path);
+        return false;
+    }
 
     seed_order_ids(journal->max_ts_id() + 1);
     recovered_positions_.clear();
@@ -250,6 +262,8 @@ void trade_server_t::recover_from_snapshot(const query_placeorder_t* orders)
     {
         PLOUTUS_LOGE("{} cannot verify {} unfinished orders from last run without open orders snapshot, "
             "they are not adopted", k_log_tag, recovery_candidates_.size());
+        alert(monitor::severity_t::critical, "recovery_mismatch", fmt::format("cannot verify {} unfinished orders from last run "
+            "without open orders snapshot, they are not adopted; check the counter by hand", recovery_candidates_.size()));
     }
     else
     {
@@ -324,6 +338,8 @@ void trade_server_t::adopt_recovered_order(const journal_order_t& entry, const q
     {
         PLOUTUS_LOGE("{} order from last run does not match counter, not adopted ts_id={} volume={} counter_volume={}",
             k_log_tag, entry.ts_id, entry.volume, row.target_vo());
+        alert(monitor::severity_t::critical, "recovery_mismatch", fmt::format("order from last run does not match counter, not adopted "
+            "ts_id={} contract={} volume={} counter_volume={}", entry.ts_id, entry.contract, entry.volume, row.target_vo()));
         return;
     }
 

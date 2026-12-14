@@ -129,3 +129,93 @@ TEST_CASE("actor keeps its owner alive until the worker thread exits", "[actor]"
     actor.stop();
     CHECK(eventually([&] { return watch.expired(); }));
 }
+
+TEST_CASE("actor keeps per-producer order across threads and jobs posted from the worker", "[actor]")
+{
+    actor_t actor("[actor_test]");
+    actor.start(nullptr);
+    constexpr int kProducers = 4;
+    constexpr int kJobs = 5000;
+    vector<vector<int>> seen(kProducers);   // 只在工作线程上写
+    int nested = 0;
+    vector<thread> producers;
+    for (int p = 0; p < kProducers; ++p)
+    {
+        producers.emplace_back([&, p]
+        {
+            for (int i = 0; i < kJobs; ++i)
+            {
+                actor.post([&, p, i]
+                {
+                    seen[p].push_back(i);
+                    // 工作线程上投递的任务排到后面的批次，不在当前批里插队
+                    if (i % 1000 == 0) actor.post([&] { ++nested; });
+                });
+            }
+        });
+    }
+    for (auto& t : producers)
+    {
+        t.join();
+    }
+    actor.wait_idle();
+    for (int p = 0; p < kProducers; ++p)
+    {
+        REQUIRE(seen[p].size() == static_cast<size_t>(kJobs));
+        bool ordered = true;
+        for (int i = 0; i < kJobs; ++i)
+        {
+            if (seen[p][i] != i) ordered = false;
+        }
+        CHECK(ordered);
+    }
+    CHECK(nested == kProducers * (kJobs / 1000));
+    actor.stop();
+}
+
+TEST_CASE("actor runs due timers before the queued jobs of the same batch", "[actor]")
+{
+    actor_t actor("[actor_test]");
+    actor.start(nullptr);
+    vector<string> fired;   // 只在工作线程上写
+    // 先让工作线程忙着，期间定时任务到期、mailbox 里也排上任务
+    actor.post([] { this_thread::sleep_for(30ms); });
+    actor.schedule("timer", actor_t::clock_t::now() + 5ms, [&] { fired.push_back("timer"); });
+    this_thread::sleep_for(10ms);
+    actor.post([&] { fired.push_back("job"); });
+    actor.wait_idle();
+    REQUIRE(eventually([&] { return actor.call([&] { return fired.size(); }) == 2u; }));
+    CHECK((actor.call([&] { return fired; }) == vector<string>{ "timer", "job" }));
+    actor.stop();
+}
+
+TEST_CASE("actor wait_idle returns for several waiters and job exceptions do not stop the worker", "[actor]")
+{
+    actor_t actor("[actor_test]");
+    actor.start(nullptr);
+    atomic<int> ran{ 0 };
+    actor.post([] { throw runtime_error("boom"); });
+    for (int i = 0; i < 1000; ++i)
+    {
+        actor.post([&] { ++ran; });
+    }
+    vector<thread> waiters;
+    atomic<int> returned{ 0 };
+    for (int i = 0; i < 3; ++i)
+    {
+        waiters.emplace_back([&]
+        {
+            actor.wait_idle();
+            ++returned;
+        });
+    }
+    for (auto& t : waiters)
+    {
+        t.join();
+    }
+    CHECK(returned == 3);
+    CHECK(ran == 1000);
+    // 空闲时再 wait_idle 立即返回
+    actor.wait_idle();
+    actor.stop();
+}

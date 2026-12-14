@@ -24,8 +24,10 @@ set(_ut_srcs
     trade/order_recovery_test.cpp
     trade/order_split_test.cpp
     trade/risk_config_test.cpp
+    trade/position_margin_book_test.cpp
     runtime/actor_test.cpp
     runtime/engine_test.cpp
+    monitor/alert_center_test.cpp
     trade/account_guard_test.cpp
     trade/td_session_test.cpp
     trade/td_console_test.cpp
@@ -45,6 +47,7 @@ set(_ut_srcs
     strategy/pricer_mode_golden_test.cpp
     strategy/subscriber_ack_test.cpp
     strategy/callback_forward_test.cpp
+    strategy/strategy_engine_test.cpp
     strategy/td_fake.cpp
     adapters/td_query_mapping_test.cpp
     adapters/ftdc_md_template_test.cpp

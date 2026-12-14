@@ -28,6 +28,8 @@
 
 术语（Md/Td/Ss/Ts）见 [MODULES.md](docs/MODULES.md)；`src/core/` 子目录见 [src/core/README.md](src/core/README.md)。
 
+运行时的分层和线程（行情 → 因子 → 策略事件线程 → 交易命令队列 → 每账户一个交易核心，对账、恢复、告警）见 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。下图是代码目录的分层。
+
 ### 架构分层
 
 ```mermaid
@@ -156,6 +158,7 @@ mintrade/
 |----|------|------|--------------|
 | spdlog | 1.15.0 | 异步日志 | **始终 bundled** |
 | simdjson | 5.4.1 | JSON 配置与报文（`ploutus/json/json.h` 封装） | **始终 bundled**（单头文件 `simdjson.h` + `simdjson.cpp`，下载时校验 SHA-256） |
+| Disruptor-cpp | commit 7d5b3c2 | 策略事件队列（多生产者环形缓冲，`strategy_engine_t`） | **始终 bundled**（随仓库携带，Apache-2.0；去掉了 Boost 依赖，改动见 [`thirdparty/disruptor-cpp/PLOUTUS.md`](thirdparty/disruptor-cpp/PLOUTUS.md)） |
 | protobuf | 2.6.1 | `msg_t` 线协议 | vendored（可改系统） |
 | libzmq | 4.1.6 | ZMQ 中间件 | vendored |
 | rabbitmq-c | 0.14.0 | AMQP 中间件 | vendored |
@@ -386,7 +389,7 @@ GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 CentOS
 
 | 分类 | 入口 |
 |------|------|
-| 入门 / 架构 | [MODULES.md](docs/MODULES.md)、[LEARNING.md](docs/LEARNING.md)、[core/README.md](src/core/README.md) |
+| 入门 / 架构 | [MODULES.md](docs/MODULES.md)、[ARCHITECTURE.md](docs/ARCHITECTURE.md)、[LEARNING.md](docs/LEARNING.md)、[core/README.md](src/core/README.md) |
 | 全链路 / 消息 | [SENDER_RECEPTOR.md](docs/SENDER_RECEPTOR.md)、[E2E_PIPELINE.md](docs/E2E_PIPELINE.md)、[PROTOBUF.md](docs/PROTOBUF.md) |
 | 信号与策略 | [signal/README.md](src/core/signal/README.md)、[SIGNAL_TO_ORDER.md](docs/SIGNAL_TO_ORDER.md)、[CONFIG.md](docs/CONFIG.md)、[TRADE_SERVER.md](docs/TRADE_SERVER.md) |
 | 因子学习（可选） | [SIGNAL_LEARNING.md](docs/SIGNAL_LEARNING.md) |

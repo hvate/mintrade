@@ -4,10 +4,10 @@
  *
  * regression_t 核心实现 — recv 消息分发、exec_mode 路由、订单链、风控与 trading_status 状态机。
  *
- * 线程：recv 会被多个线程调用——PUB_MKT / PUB_SIG 来自 Ss 行情线程，ORD_STS 来自 Ts 工作线程（经
- * order_handler / losswin 责任链），start/stop/freeze 等来自控制线程。recv 与所有公开接口都先拿
- * strategy_mutex_，策略逻辑因此串行执行；FAST 后台线程例外，见 modes/fast_mode_t.cpp。
- * 初始化（new_strategy → init）不持锁：此时策略尚未对外可见，且订阅会进入 Ss 的锁。
+ * 线程：有策略引擎时（实盘）行情 / 因子 / 回报都在引擎的事件线程上经 on_*_event 进来；没有时 recv 在 Ss 行情线程
+ * （PUB_MKT / PUB_SIG）和 Ts 工作线程（ORD_STS，经 order_handler / losswin 责任链）上直接执行。start/stop/freeze 等来自
+ * 控制线程。事件处理与所有公开接口都先拿 strategy_mutex_，策略逻辑因此串行执行；FAST 后台线程例外，见 modes/fast_mode_t.cpp。
+ * 初始化（new_strategy → init）不持锁：此时策略尚未对外可见，且订阅会进入 Ss 的锁；有引擎时期间到达的消息先排队。
  * 详见 regression_t.h 类注释与 docs/SIGNAL_TO_ORDER.md。
  *
  * 链路：PUB_MKT → update_time/mkt_status → mode_->on_market（pricer_type 对应的 pricer_mode_t 子类）
@@ -21,6 +21,7 @@
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
+#include "ploutus/monitor/alert_center_t.h"
 
 using namespace ploutus::pricer::strategy;
 
@@ -170,37 +171,89 @@ void regression_t::setup_order_chain()
     }
 }
 
-// 工厂：init → setup_order_chain。ORD 回报路由由每次 send 传入的 receptor 决定。
-std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
+// 工厂：（建策略引擎）→ init → setup_order_chain → 认领旧单 →（起事件线程）。ORD 回报路由由每次 send 传入的 receptor 决定。
+std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<sender_i> trade_server,
+    std::shared_ptr<sender_i> signal_server, const strategy_engine_config_t& engine_config)
 {
     auto strategy = std::shared_ptr<regression_t>(new regression_t(strategy_name, trade_server, signal_server));
+    if (engine_config.threaded)
+    {
+        // 订阅前建好：init 里 SUB_SYM / SUB_SIG 交给 Ss 的就是引擎的行情口；Ts 回报和认领回调也改走引擎
+        strategy->engine_ = strategy_engine_t::create(strategy_name, engine_config, strategy.get());
+        strategy->order_handler_->use_strategy_engine(strategy->engine_->report_port(), strategy->engine_->poster());
+    }
+
     strategy->init(strategy_name, tradingday);
     // 订单链已装好：向 Ts 认领上次运行的持仓与挂单（Ts 未打开订单流水时立即完成）
     strategy->order_handler_->recover_orders();
+    // 起事件线程：初始化期间排队的 ACK、认领结果、行情按到达顺序处理
+    if (strategy->engine_) strategy->engine_->start();
 
-    PLOUTUS_LOGI("[regression] new_strategy name={} tradingday={}", strategy_name, tradingday);
+    PLOUTUS_LOGI("[regression] new_strategy name={} tradingday={} engine={}", strategy_name, tradingday,
+        engine_config.threaded ? strategy_engine_config_t::wait_name(engine_config.wait) : "caller_thread");
     return strategy;
 }
 
 regression_t::~regression_t()
 {
+    // 先停事件线程：引擎回调里用的是 this
+    if (engine_) engine_->stop();
+
     // 没经 shutdown 就析构时，先停掉模式自己的后台任务（FAST 的延迟单），免得它在析构期间还发单
     if (mode_) mode_->shutdown();
 }
 
-// 消息分发中枢：ACK_SIG/PUB_SIG 更新 last_signal 后交 mode_->on_signal；PUB_MKT 更新公共状态后交 mode_->on_market；
-// ORD_STS 进入 order_handler 链后交 mode_->on_result。
+std::shared_ptr<ploutus::i::receptor_i> regression_t::feed_receptor()
+{
+    if (engine_) return engine_->feed_port();
+
+    return shared_from_this();
+}
+
+// 调用方线程模式的入口：Ss 直接送来的行情 / 因子 / ACK，以及订单责任链末端转来的 ORD_STS。
 void regression_t::recv(const msg_t& msg)
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
     if (shut_down_) return;
 
+    dispatch(msg, nullptr);
+}
+
+void regression_t::on_feed_event(const msg_t& msg, const strategy_feed_frame_t& frame)
+{
+    std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
+    if (shut_down_) return;
+
+    dispatch(msg, &frame);
+}
+
+void regression_t::on_report_event(const msg_t& msg)
+{
+    std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
+    if (shut_down_) return;
+
+    // 从链头进：order_handler 更新挂单表和持仓后，按需经 losswin 转回 recv（同线程，递归锁）
+    order_handler_->recv(msg);
+}
+
+void regression_t::on_job_event(const std::function<void()>& job)
+{
+    std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
+    if (shut_down_) return;
+
+    job();
+}
+
+// 消息分发中枢（持策略锁）：ACK_SIG/PUB_SIG 更新 last_signal 后交 mode_->on_signal；PUB_MKT 更新公共状态后交 mode_->on_market；
+// ORD_STS 由 order_handler 链转来，交 mode_->on_result。
+void regression_t::dispatch(const msg_t& msg, const strategy_feed_frame_t* frame)
+{
     switch (msg.type)
     {
         case msg_t::ACK_SIG:  on_ack_sig(msg);  return;
         case msg_t::ACK_MKT:  on_ack_mkt(msg);  return;
-        case msg_t::PUB_MKT:  on_pub_mkt(msg);  return;
-        case msg_t::PUB_SIG:  on_pub_sig(msg);  return;
+        case msg_t::PUB_MKT:  on_pub_mkt(frame ? frame->tick : nullptr);  return;
+        case msg_t::PUB_SIG:  on_pub_sig(frame);  return;
         case msg_t::ORD_STS:  on_ord_sts(msg);  return;
         case msg_t::AKU_MKT:  PLOUTUS_LOGI("{} unsubscribe_market_data", tag_); return;
         case msg_t::AKU_SIG:  PLOUTUS_LOGI("{} unsubscribe_signals", tag_);     return;
@@ -247,11 +300,32 @@ void regression_t::on_ack_mkt(const msg_t& msg)
     // （转发给订单链的 order_handler_t / losswin_handler_t 读的也是该缓冲）
     market_copy_.timestamps.exchange = 0L;
     market_data_ = &market_copy_;
-    forward_to_order_chain(msg);
+    if (engine_)
+    {
+        // 有策略引擎时订单链也读私有副本：和策略看到同一条 tick，也不去读 md 线程正在写的缓存行。
+        // 副本只在策略线程上写；FAST 后台线程经 order_handler 读到的是逐字段原子 / seqlock 一致的值
+        forward_to_order_chain(msg_t{ msg_t::ACK_MKT, &market_copy_ });
+    }
+    else
+    {
+        forward_to_order_chain(msg);
+    }
     update_trading_status();
 }
  
-void regression_t::on_pub_mkt(const msg_t& msg)
+void regression_t::refresh_market(const ploutus::types::market_snapshot_t* tick)
+{
+    if (tick)
+    {
+        market_copy_.assign(*tick);
+    }
+    else
+    {
+        market_copy_.copy_from(*shared_market_data_);
+    }
+}
+
+void regression_t::on_pub_mkt(const ploutus::types::market_snapshot_t* tick)
 {
     stat_.count += 1;
 
@@ -260,13 +334,13 @@ void regression_t::on_pub_mkt(const msg_t& msg)
         PLOUTUS_LOGW("[regression] market_data_ is null, skipping PUB_MKT");
         return;
     }
-    market_copy_.copy_from(*shared_market_data_);
+    refresh_market(tick);
 
     const uint64_t md_time = uint64_t(market_data_->timestamps.exchange);
     PLOUTUS_LOGD("{} recv PUB_MKT msg contract {} timestamp {}", tag_, market_data_->contract, nano_to_string(md_time));
 
     print_md();
-    forward_to_order_chain(msg);
+    forward_to_order_chain(msg_t{ msg_t::PUB_MKT, nullptr });
     update_trading_status();
 
     if (exch_time_ != md_time)
@@ -287,20 +361,20 @@ void regression_t::on_pub_mkt(const msg_t& msg)
     mode_->on_market();
 }
 
-void regression_t::on_pub_sig(const msg_t& msg)
+void regression_t::on_pub_sig(const strategy_feed_frame_t* frame)
 {
     if (!market_data_)
     {
         PLOUTUS_LOGW("[regression] market_data_ is null, skipping PUB_SIG");
         return;
     }
-    market_copy_.copy_from(*shared_market_data_);
+    refresh_market(frame ? frame->tick : nullptr);
 
     bool updated = false;
     const uint64_t md_time = uint64_t(market_data_->timestamps.exchange);
     PLOUTUS_LOGD("{} recv PUB_SIG msg contract {} timestamp {}", tag_, market_data_->contract, nano_to_string(md_time));
 
-    const uint64_t lastupdate = update_signal(param_.signal_param, updated);
+    const uint64_t lastupdate = update_signal(param_.signal_param, updated, frame);
     if (exch_time_ != lastupdate)
     {
         exch_time_ = lastupdate;
@@ -445,11 +519,17 @@ void regression_t::check_loss_limits()
     if (max_loss)
     {
         PLOUTUS_LOGW("{} HIT MAX_LOSS! STOPPED at timestamp {}", tag_, nano_to_string(exch_time_));
+        ploutus::monitor::raise_alert(ploutus::monitor::severity_t::critical, "strategy:" + stat_.strategy_name, "strategy_max_loss",
+            fmt::format("strategy stopped by max_loss theo_pnl={:.2f} max_loss={:.2f} position={} exch_time={}", position.get_total_theo_pnl(),
+            risk_.max_loss, position.current_position, nano_to_string(exch_time_)));
         update_status(regression_stat_t::STOPPED);
     }
     else
     {
         PLOUTUS_LOGW("{} HIT UNREALIZED_MAX_LOSS! at timestamp {}", tag_, nano_to_string(exch_time_));
+        ploutus::monitor::raise_alert(ploutus::monitor::severity_t::warning, "strategy:" + stat_.strategy_name, "strategy_unrealized_max_loss",
+            fmt::format("strategy paused by unrealized_max_loss theo_u_pnl={:.2f} unrealized_max_loss={:.2f} position={} exch_time={}",
+            position.theo_u_pnl, risk_.unrealized_max_loss, position.current_position, nano_to_string(exch_time_)));
         update_status(regression_stat_t::PSEUDO_TRADING);
     }
 
@@ -480,7 +560,7 @@ void regression_t::close_all_position()
 
 // 聚合所有已订阅因子，维护 last_signal（最新快照）与 cmpl_signal（确认快照），
 // 返回最新交易所信号时间。
-uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated)
+uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated, const strategy_feed_frame_t* frame)
 {
     updated = false;
 
@@ -507,8 +587,9 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
     std::string all_signals;
     std::string updated_signals;
 
-    for (auto& it : signals_)
+    for (std::size_t index = 0; index < signals_.size(); ++index)
     {
+        const signal_t* it = signals_[index];
         if (!it) continue;
 
         auto coeff_it = sig2coeff_.find(it->name);
@@ -519,8 +600,9 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
             continue;
         }
 
-        // value 与时间戳按同一版本读（Ss 在别的行情线程上写）
-        const auto snapshot = it->snapshot();
+        // 有策略引擎时用入队时拍下的值；否则现读，value 与时间戳按同一版本读（Ss 在别的行情线程上写）
+        const ploutus::signal::signal_snapshot_t* queued = frame ? frame->find(it, index) : nullptr;
+        const auto snapshot = queued ? *queued : it->snapshot();
         const double raw = snapshot.value;
         if (!std::isfinite(raw))
         {
@@ -761,6 +843,9 @@ void regression_t::unfreeze()
 // STOPPED；模式要求时（TOP / BAR_INTERVAL 由 losswin 自行收尾，不要求）cancel_all + close_all_position。
 void regression_t::shutdown()
 {
+    // 先停事件线程，不持策略锁：它可能正在等这把锁。之后排队中的事件不再处理
+    if (engine_) engine_->stop();
+
     {
         std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
         if (shut_down_) return;

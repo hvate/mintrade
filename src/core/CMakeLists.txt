@@ -42,6 +42,7 @@ set(_ploutus_core_srcs
     tools/callback_trader_t.cpp
     pricer/tick_t.cpp
     pricer/strategy/regression_t.cpp
+    pricer/strategy/strategy_engine_t.cpp
     pricer/strategy/signal_dumper_t.cpp
     pricer/strategy/model_dumper_t.cpp
     pricer/strategy/position_monitor_t.cpp
@@ -86,10 +87,13 @@ set(_ploutus_core_srcs
     signal/algorithm/bd_t.cpp
     runtime/actor_t.cpp
     runtime/engine_t.cpp
+    monitor/alert_center_t.cpp
     trade/order_types_t.cpp
     trade/risk_config_t.cpp
     trade/order_rules_t.cpp
     trade/order_ledger_t.cpp
+    trade/position_book_t.cpp
+    trade/margin_book_t.cpp
     trade/order_journal_t.cpp
     trade/order_router_t.cpp
     trade/trade_server_t.cpp
@@ -159,6 +163,7 @@ target_link_libraries(ploutus_core_objs PUBLIC
     Threads::Threads
     protobuf::libprotobuf
     simdjson::simdjson
+    disruptor::disruptor
 )
 ploutus_link_boost_filesystem(ploutus_core_objs PUBLIC)
 

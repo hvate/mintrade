@@ -11,6 +11,7 @@
 #define __PLOUTUS_EXCHANGE_FTDC_MD_EXCHANGE_IMP_T__
 
 #include "ploutus/log/logger_t.h"
+#include "ploutus/monitor/alert_center_t.h"
 #include "ploutus/utils/cstr_copy.h"
 #include "ploutus/protobuf/msg_t.h"
 #include "protobuf/market_data_t.pb.h"
@@ -328,6 +329,9 @@ namespace ploutus
                                     resubscribe_failed_.insert(instrument);
                                     PLOUTUS_LOGE("[ftdc_md] Resubscription of {} after reconnect failed, no ticks for it until it is subscribed again",
                                         instrument);
+                                    monitor::raise_alert(monitor::severity_t::critical, "md:" + ip_, "md_resubscribe_failed", fmt::format(
+                                        "resubscription after reconnect failed, no ticks until subscribed again contract={} error={}", instrument,
+                                        pRspInfo->ErrorID));
                                 }
                             }
                             else if (!waiting.empty() || resubscribed)
@@ -451,6 +455,8 @@ namespace ploutus
                     {
                         PLOUTUS_LOGW("[ftdc_md] front disconnected server={} reason={}", ip_, nReason);
                         resubscribe_after_login_.store(true);
+                        monitor::raise_alert(monitor::severity_t::warning, "md:" + ip_, "md_disconnected",
+                            fmt::format("market data front disconnected, waiting for reconnect reason={}", nReason));
                     }
 
                     virtual void OnRspUserLogin(md_loginrsp_field_t* pRspUserLogin, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
@@ -463,10 +469,13 @@ namespace ploutus
                         if (!ok)
                         {
                             PLOUTUS_LOGE("[ftdc_md] Login failed: Error Code - {}", pRspInfo ? pRspInfo->ErrorID : -1);
+                            monitor::raise_alert(monitor::severity_t::critical, "md:" + ip_, "md_login_failed",
+                                fmt::format("market data login failed error={}", pRspInfo ? pRspInfo->ErrorID : -1));
                         }
                         else if (resubscribe_after_login_.exchange(false))
                         {
                             queue_resubscribe();
+                            monitor::raise_alert(monitor::severity_t::info, "md:" + ip_, "md_reconnected", "market data logged in again, resubscribing");
                         }
 
                         cv_.notify_all();   // 叫醒构造函数；断线后也叫醒订阅线程去补订

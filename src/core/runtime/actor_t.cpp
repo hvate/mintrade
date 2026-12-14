@@ -35,10 +35,13 @@ namespace ploutus
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (stopping_) return;
+
                 stopping_ = true;
                 timers_.clear();
             }
-            cv_.notify_all();
+            work_cv_.notify_all();
+            idle_cv_.notify_all();
+
             if (!worker_.joinable()) return;
 
             if (on_worker())
@@ -53,23 +56,31 @@ namespace ploutus
 
         bool actor_t::post(job_t job)
         {
+            bool wake = false;
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (stopping_) return false;
+
                 mailbox_.push_back(std::move(job));
+                wake = worker_waiting_;
             }
-            cv_.notify_all();
+            // 工作线程忙时它会自己回来取，不用唤醒
+            if (wake) work_cv_.notify_one();
             return true;
         }
 
         void actor_t::schedule(const std::string& name, const clock_t::time_point when, job_t job)
         {
+            bool wake = false;
             {
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (stopping_) return;
+
                 timers_[name] = timer_t{ when, std::move(job) };
+                wake = worker_waiting_;
             }
-            cv_.notify_all();
+            // 睡着的工作线程按旧的最早到期时间定了闹钟，叫醒它重新算
+            if (wake) work_cv_.notify_one();
         }
 
         void actor_t::cancel(const std::string& name)
@@ -89,7 +100,9 @@ namespace ploutus
             if (on_worker()) throw std::logic_error(tag_ + " wait_idle must not be called from the worker thread");
 
             std::unique_lock<std::mutex> lock(mutex_);
-            cv_.wait(lock, [this] { return stopping_ || (mailbox_.empty() && active_jobs_ == 0); });
+            ++idle_waiters_;
+            idle_cv_.wait(lock, [this] { return stopping_ || (mailbox_.empty() && !busy_); });
+            --idle_waiters_;
         }
 
         bool actor_t::on_worker() const
@@ -97,73 +110,115 @@ namespace ploutus
             return worker_.get_id() == std::this_thread::get_id();
         }
 
-        bool actor_t::next_job(std::unique_lock<std::mutex>& lock, job_t& job)
+        bool actor_t::next_batch(std::unique_lock<std::mutex>& lock, std::vector<job_t>& batch)
         {
             for (;;)
             {
+                // 到期的定时任务按到期先后排在最前（定时任务只有几个，线性找）
+                clock_t::time_point earliest = clock_t::time_point::max();
                 if (!timers_.empty())
                 {
-                    const auto due = std::min_element(timers_.begin(), timers_.end(),
-                        [](const auto& a, const auto& b) { return a.second.when < b.second.when; });
-                    if (due->second.when <= clock_t::now())
+                    const auto now = clock_t::now();
+                    for (;;)
                     {
-                        job = std::move(due->second.job);
+                        auto due = timers_.end();
+                        for (auto it = timers_.begin(); it != timers_.end(); ++it)
+                        {
+                            if (it->second.when <= now && (due == timers_.end() || it->second.when < due->second.when)) due = it;
+                        }
+
+                        if (due == timers_.end()) break;
+
+                        batch.push_back(std::move(due->second.job));
                         timers_.erase(due);
-                        return true;
+                    }
+
+                    for (const auto& entry : timers_)
+                    {
+                        earliest = std::min(earliest, entry.second.when);
                     }
                 }
 
                 if (!mailbox_.empty())
                 {
-                    job = std::move(mailbox_.front());
-                    mailbox_.pop_front();
-                    return true;
+                    if (batch.empty())
+                    {
+                        // 常见情况：整批换出，两个 vector 的容量都留着
+                        batch.swap(mailbox_);
+                    }
+                    else
+                    {
+                        for (auto& job : mailbox_)
+                        {
+                            batch.push_back(std::move(job));
+                        }
+                        mailbox_.clear();
+                    }
                 }
+
+                if (!batch.empty()) return true;
 
                 if (stopping_) return false;
 
-                if (timers_.empty())
+                worker_waiting_ = true;
+                if (earliest == clock_t::time_point::max())
                 {
-                    cv_.wait(lock);
+                    work_cv_.wait(lock);
                 }
                 else
                 {
-                    const auto earliest = std::min_element(timers_.begin(), timers_.end(),
-                        [](const auto& a, const auto& b) { return a.second.when < b.second.when; });
-                    cv_.wait_until(lock, earliest->second.when);
+                    work_cv_.wait_until(lock, earliest);
                 }
+                worker_waiting_ = false;
+            }
+        }
+
+        void actor_t::run_job(job_t& job) noexcept
+        {
+            try
+            {
+                job();
+            }
+            catch (const std::exception& error)
+            {
+                PLOUTUS_LOGE("{} exception in worker command error={}", tag_, error.what());
+            }
+            catch (...)
+            {
+                PLOUTUS_LOGE("{} unknown exception in worker command", tag_);
+            }
+
+            try
+            {
+                // 跑完就放掉捕获的对象（和逐个取任务时一样早），不等整批结束
+                job = nullptr;
+            }
+            catch (...)
+            {
+                PLOUTUS_LOGE("{} exception while releasing a worker command", tag_);
             }
         }
 
         void actor_t::run()
         {
+            std::vector<job_t> batch;
             for (;;)
             {
-                job_t job;
                 {
                     std::unique_lock<std::mutex> lock(mutex_);
-                    if (!next_job(lock, job)) return;
-                    ++active_jobs_;
+                    busy_ = false;
+                    if (idle_waiters_ != 0 && mailbox_.empty()) idle_cv_.notify_all();
+
+                    if (!next_batch(lock, batch)) return;
+
+                    busy_ = true;
                 }
 
-                try
+                for (auto& job : batch)
                 {
-                    job();
+                    run_job(job);
                 }
-                catch (const std::exception& error)
-                {
-                    PLOUTUS_LOGE("{} exception in worker command error={}", tag_, error.what());
-                }
-                catch (...)
-                {
-                    PLOUTUS_LOGE("{} unknown exception in worker command", tag_);
-                }
-
-                {
-                    std::lock_guard<std::mutex> lock(mutex_);
-                    --active_jobs_;
-                }
-                cv_.notify_all();
+                batch.clear();
             }
         }
     } // namespace runtime

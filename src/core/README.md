@@ -88,8 +88,9 @@ src/core/
 │   └── bridge/             # 回测 bridge（regression / fast / v3）
 ├── signal/                 # Signal Server、因子算法
 │   └── algorithm/          # bv_t、rel_t、ret_t … 各因子实现
-├── trade/                  # Trade Server、订单/持仓/自成交检查
+├── trade/                  # Trade Server（每账户一个交易核心）、账本（持仓 / 保证金）、对账、自成交检查
 ├── runtime/                # actor_t 单线程执行器、engine_t 组件统一关停
+├── monitor/                # alert_center_t 告警中心（限流、日志 / JSONL 出口）
 ├── pricer/                 # 策略层：regression_t、下单链、信号 / 模型 dump
 │   └── strategy/           # regression_t 及子逻辑、order_handler_t 等（见 strategy/README.md）
 ├── tools/                  # 工具：tick / 查询落盘、条件单、Python 回调桥接、交易控制台 Tcon
@@ -186,9 +187,12 @@ Python 侧：`mkt.Ss(md)` 封装对应 C++ 对象。
 |------|------|
 | `trade_server_t` | 同时实现 `sender_i` 与 `receptor_i`；编排规则链、账本、路由；单测 [`tests/trade/trade_server_test.cpp`](../../tests/trade/trade_server_test.cpp) |
 | `order_rules_t` | 5 条准入规则链：价格限制 → 手数上限 → 开平方向 → 保证金 → 自成交 |
-| `order_ledger_t` | 唯一权威账本：在途单、总仓/保证金、id 双向映射、按 owner 策略持仓 |
+| `order_ledger_t` | 唯一权威账本（门面，一把锁）：在途单、id 双向映射、外部单、限额；持仓和保证金交给下面两块 |
+| `position_book_t` | 账本里的持仓：各合约多空、按策略持仓、柜台快照、盘中持仓对账（连续两次不一致才算） |
+| `margin_book_t` | 账本里的保证金：预算、保证金率、按成交计保证金、资金对账 |
 | `order_router_t` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
 | `self_trader_t` | 自成交压测：**本地 waiting 不经 Ts 风控**；转发 Ts 后走完整规则链（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §self_trader_t） |
+| `account_state_t` | 账户状态视图：`trade_server_t::account_state()` 在工作线程上拍下的一份只读快照（Td 连接、交易开关、在途单、持仓、保证金、各对账告警是否在报） |
 
 Python 侧：`mkt.Ts(td)`；回报路由**唯一机制**是 `send(..., receptor)` 登记的按单 receptor（无策略名表）。**线程**：Ts 是 Actor / 单写者——所有 public 入口只把命令投进 mailbox 后返回，唯一工作线程（`runtime::actor_t`）串行执行，状态只在该线程内修改（见 [TRADE_SERVER.md §线程与并发](../../docs/TRADE_SERVER.md#线程与并发)）。进程退出前由 `runtime::engine_t` 关停，见下节。
 
@@ -198,8 +202,12 @@ Python 侧：`mkt.Ts(td)`；回报路由**唯一机制**是 `send(..., receptor)
 
 | 组件 | 说明 |
 |------|------|
-| `actor_t` | 单工作线程执行器：命令队列 + 命名定时任务；Ts 和 FAST 模式的延迟下单各用一个 |
+| `actor_t` | 单工作线程执行器：命令队列（双缓冲批处理，只在线程睡着时唤醒）+ 命名定时任务；Ts 和 FAST 模式的延迟下单各用一个 |
 | `engine_t` | 登记 Md / Td / Ss / Ts / 策略，`shutdown()` 按 策略 → Md → Ss → Ts → Td 关停并 join 线程；Python `mkt.Engine` |
+
+### `monitor/`
+
+监控与告警，见 **[monitor/README.md](monitor/README.md)**。进程里唯一的 `alert_center_t` 收各组件的告警（来源 + 告警码 + 级别），同一来源同一告警码 5 秒内只送一次并记被压掉的次数，送到登记的出口：默认写日志，实盘 demo 设 `PLOUTUS_ALERT_FILE` 时另写 JSONL 文件。
 
 ### `pricer/`
 
@@ -211,6 +219,7 @@ Python 侧：`mkt.Ts(td)`；回报路由**唯一机制**是 `send(..., receptor)
 | `broker_t` | 经纪通道辅助（FIX `NewOrderSingle` / `ExecutionReport`；**源码在树内，未编入 `ploutus_core`**） |
 | `pricer/strategy/regression_t` | 团队主策略：多子逻辑文件（`*_logic.cpp`、`*_init.cpp`）；架构见 **[strategy/README.md](pricer/strategy/README.md)** |
 | `order_handler_t` / `position_monitor_t` / `losswin_handler_t` | 下单、持仓监控、止盈止损链 |
+| `strategy_engine_t` | 策略事件线程：Disruptor 环形缓冲，行情 / 因子 / 回报按到达顺序在一个线程上处理；实盘 demo 默认开 |
 | `signal_dumper_t` / `model_dumper_t` | 信号与模型 dump |
 
 Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。

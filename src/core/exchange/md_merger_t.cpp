@@ -13,6 +13,7 @@
 
 #include "md_merger_t.h"
 #include "ploutus/log/logger_t.h"
+#include "ploutus/monitor/alert_center_t.h"
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
 
@@ -564,6 +565,8 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             if (reject_now)
             {
                 PLOUTUS_LOGE("{} all sources rejected name={}", k_log_tag, feed.sub.name());
+                monitor::raise_alert(monitor::severity_t::critical, "md_merger", "md_subscribe_rejected",
+                    fmt::format("all market data sources rejected the subscription name={}", feed.sub.name()));
             }
 
             if (accept_now || reject_now)
@@ -597,6 +600,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             if (me.silent.exchange(false))
             {
                 PLOUTUS_LOGW("{} source recovered source={}", k_log_tag, me.name);
+                monitor::raise_alert(monitor::severity_t::info, "md_merger", "md_source_recovered", fmt::format("market data source recovered source={}", me.name));
             }
 
             if (silence_ns <= 0) return;
@@ -611,6 +615,8 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
                 if (now - since >= silence_ns && !other.silent.exchange(true))
                 {
                     PLOUTUS_LOGE("{} source silent source={} silent_ms={} active_source={}", k_log_tag, other.name, (now - since) / 1000000, me.name);
+                    monitor::raise_alert(monitor::severity_t::warning, "md_merger", "md_source_silent", fmt::format("market data source silent, "
+                        "served by the others source={} silent_ms={} active_source={}", other.name, (now - since) / 1000000, me.name));
                 }
             }
         }

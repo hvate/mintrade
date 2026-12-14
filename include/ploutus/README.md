@@ -43,6 +43,7 @@ bash scripts/create-include-symlinks.sh
 | `signal/` | Signal Server 与信号类型 | `#include <ploutus/signal/signal_server_t.h>` |
 | `trade/` | Trade server, order handlers | `#include <ploutus/trade/trade_server_t.h>` |
 | `runtime/` | 单线程执行器 `actor_t`、组件统一关停 `engine_t` | `#include <ploutus/runtime/engine_t.h>` |
+| `monitor/` | 监控与告警：`alert_center_t`（节流、日志 / JSONL 出口） | `#include <ploutus/monitor/alert_center_t.h>` |
 | `utils/` | Parsers, serializers | `#include <ploutus/utils/strategy_parser_t.h>` |
 | `pricer/` | 策略与 Research 层（Strategy / pricer；非仅定价） | `#include <ploutus/pricer/strategy/regression_t.h>` |
 | `backtest/` | 回测与仿真：`exchange/`（录播 Md、仿真 Td、`td_rander_t`）、`bridge/`（回测引擎） | `#include <ploutus/backtest/bridge/regression_fast_t.h>` |

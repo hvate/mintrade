@@ -14,6 +14,7 @@
 #include <ploutus/backtest/exchange/td_rander_t.h>
 #include <ploutus/pricer/strategy/order_handler_t.h>
 #include <ploutus/log/logger_t.h>
+#include <ploutus/monitor/alert_center_t.h>
 
 #include <atomic>
 #include <chrono>
@@ -91,6 +92,7 @@ namespace
             const vector<query_order_t::type_t>& query_kinds() const { return query_kinds_; }
             // Ts 工作线程里发查询、测试线程里读，用原子计数
             int capital_queries() const { return capital_queries_.load(); }
+            int position_queries() const { return position_queries_.load(); }
 
             // 每笔报单进柜台前调用（在 Ts 工作线程上）；测试用它把工作线程卡在某一步。发单前设置
             function<void()> before_place;
@@ -147,6 +149,8 @@ namespace
                     last_query_receptor_ = receptor;
                     query_kinds_.push_back(static_cast<query_order_t*>(req.buf)->kind());
                     if (query_kinds_.back() == query_order_t::CUSTOMERCAPITAL) ++capital_queries_;
+
+                    if (query_kinds_.back() == query_order_t::POSITION) ++position_queries_;
                     return;
                 }
             }
@@ -164,6 +168,7 @@ namespace
             shared_ptr<receptor_i> last_query_receptor_;
             vector<query_order_t::type_t> query_kinds_;
             std::atomic<int> capital_queries_{0};
+            std::atomic<int> position_queries_{0};
     };
 
     static place_order_t make_order(const string& contract, int64_t volume, double price)
@@ -3049,4 +3054,195 @@ TEST_CASE("trade_server shutdown refuses to run on its own worker thread", "[tra
     ts->wait_idle();
     REQUIRE(td->last_td_local_id() == 1002);
     ts->shutdown();
+}
+
+namespace
+{
+    // 收下 Ts 报的告警（只留指定来源的）
+    class source_alert_sink_t final : public monitor::alert_sink_i
+    {
+        public:
+            explicit source_alert_sink_t(string source) : source_(std::move(source)) {}
+
+            void on_alert(const monitor::alert_t& alert) override
+            {
+                if (alert.source != source_) return;
+
+                lock_guard<mutex> guard(lock_);
+                alerts_.push_back(alert);
+            }
+
+            vector<monitor::alert_t> alerts() const
+            {
+                lock_guard<mutex> guard(lock_);
+                return alerts_;
+            }
+
+        private:
+            string source_;
+            mutable mutex lock_;
+            vector<monitor::alert_t> alerts_;
+    };
+
+    void report_position(const shared_ptr<trade_server_t>& ts, int64_t long_today, int64_t short_today)
+    {
+        query_position_t position;
+        position.set_succeed(true);
+        if (long_today != 0)
+        {
+            auto* info = position.add_info();
+            info->set_contract("rb1705");
+            info->set_todayposition(long_today);
+            info->set_ydposition(0);
+        }
+
+        if (short_today != 0)
+        {
+            auto* info = position.add_info();
+            info->set_contract("rb1705");
+            info->set_todayposition(short_today);
+            info->set_ydposition(0);
+        }
+        ts->recv(msg_t{msg_t::POS_STS, &position});
+        ts->wait_idle();
+    }
+
+    // 告警中心是进程单例：登记一个只收本测试来源的出口，测试结束时去掉
+    struct alert_capture_t
+    {
+        explicit alert_capture_t(const string& source) : sink(make_shared<source_alert_sink_t>(source))
+        {
+            monitor::alert_center_t::instance().reset();
+            monitor::alert_center_t::instance().add_sink(sink);
+        }
+
+        ~alert_capture_t() { monitor::alert_center_t::instance().remove_sink(sink); }
+
+        size_t count(const string& code) const
+        {
+            size_t n = 0;
+            for (const auto& alert : sink->alerts())
+            {
+                if (alert.code == code) ++n;
+            }
+            return n;
+        }
+
+        shared_ptr<source_alert_sink_t> sink;
+    };
+}
+
+// 启动持仓快照之后的持仓应答按盘中对账处理：连续两次对不上报一次 critical，对上后报 cleared
+TEST_CASE("trade_server alerts on consecutive position mismatches and reports account state", "[trade][trade_server][position_check]")
+{
+    config_t::init_conf();
+    config_t::_load_conf("risk", R"({"total_margin": 2800, "default_max_size": 100, "default_max_net_size": 100,
+        "margin": {"rb": 0.14}})");
+    alert_capture_t capture("ts:position_check_test");
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    ts->set_alert_source("ts:position_check_test");
+
+    auto state = ts->account_state();
+    CHECK(state.source == "ts:position_check_test");
+    CHECK_FALSE(state.position_snapshot_ready);
+    CHECK_FALSE(state.position_mismatch);
+
+    report_position(ts, 3, -1);   // 启动快照
+    state = ts->account_state();
+    CHECK(state.position_snapshot_ready);
+    REQUIRE(state.ledger.contracts.size() == 1u);
+    CHECK(state.ledger.contracts[0].contract == "rb1705");
+    CHECK(state.ledger.contracts[0].position.bought == 3);
+    CHECK(state.ledger.contracts[0].position.shorten == -1);
+    CHECK(state.ledger.contracts[0].margin_rate == Approx(0.14));
+    CHECK(state.ledger.margin_budget == Approx(2800.0));
+    CHECK(state.ledger.budget_from_conf);
+    CHECK(state.live_orders == 0u);
+
+    report_position(ts, 3, -1);   // 一致
+    report_position(ts, 2, -1);   // 第一次对不上：不报
+    CHECK(capture.count("position_mismatch") == 0u);
+    CHECK_FALSE(ts->account_state().position_mismatch);
+
+    report_position(ts, 2, -1);   // 连续第二次：报
+    REQUIRE(capture.count("position_mismatch") == 1u);
+    const auto alerts = capture.sink->alerts();
+    CHECK(alerts.back().severity == monitor::severity_t::critical);
+    CHECK(alerts.back().message.find("rb1705 ledger_long=3 ledger_short=-1 counter_long=2 counter_short=-1") != string::npos);
+    CHECK(ts->account_state().position_mismatch);
+
+    report_position(ts, 2, -1);   // 还在告警中：不重复报
+    CHECK(capture.count("position_mismatch") == 1u);
+
+    report_position(ts, 3, -1);   // 对上了
+    CHECK(capture.count("position_mismatch_cleared") == 1u);
+    CHECK_FALSE(ts->account_state().position_mismatch);
+
+    // 账本本身不被盘中查询改掉
+    CHECK(ts->account_state().ledger.contracts[0].position.bought == 3);
+}
+
+TEST_CASE("trade_server queries position every position_check_seconds after the snapshot", "[trade][trade_server][position_check]")
+{
+    config_t::init_conf();
+    config_t::_load_conf("risk", R"({"total_margin": 2800, "default_max_size": 100, "default_max_net_size": 100,
+        "margin": {"rb": 0.14}, "position_check_seconds": 1})");
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    // 启动快照之前不查
+    this_thread::sleep_for(chrono::milliseconds(300));
+    REQUIRE(td->position_queries() == 0);
+
+    report_position(ts, 1, 0);
+    // 第一次多等半个间隔（1.5 秒），之后每秒一次
+    const auto deadline = chrono::steady_clock::now() + chrono::seconds(5);
+    while (td->position_queries() < 2 && chrono::steady_clock::now() < deadline)
+    {
+        this_thread::sleep_for(chrono::milliseconds(20));
+    }
+    REQUIRE(td->position_queries() >= 2);
+
+    // 改成 0 后不再查
+    config_t::_load_conf("risk", R"({"total_margin": 2800, "default_max_size": 100, "default_max_net_size": 100,
+        "margin": {"rb": 0.14}, "position_check_seconds": 0})");
+    ts->reload_config();
+    ts->wait_idle();
+    const int queries = td->position_queries();
+    this_thread::sleep_for(chrono::milliseconds(1500));
+    REQUIRE(td->position_queries() == queries);
+}
+
+// 资金对账的两项各自在连续两次超差时报 warning，恢复后报 cleared
+TEST_CASE("trade_server raises margin and headroom alerts from capital checks", "[trade][trade_server][capital_check]")
+{
+    config_t::init_conf();
+    config_t::_load_conf("risk", R"({"total_margin": 2800, "default_max_size": 100, "default_max_net_size": 100,
+        "margin": {"rb": 0.14}, "capital_check_tolerance": 0.01})");
+    alert_capture_t capture("ts:capital_check_test");
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    ts->set_alert_source("ts:capital_check_test");
+    report_capital(ts, 10000.0, 0.0, 0.0);   // 启动资金快照
+
+    // 账本没占用，柜台占用 500：保证金对不上；可用 100 < 余量 2800：余量不足
+    report_capital(ts, 100.0, 500.0, 0.0);
+    CHECK(capture.count("margin_mismatch") == 0u);
+    report_capital(ts, 100.0, 500.0, 0.0);
+    CHECK(capture.count("margin_mismatch") == 1u);
+    CHECK(capture.count("headroom_shortfall") == 1u);
+    auto state = ts->account_state();
+    CHECK(state.capital_snapshot_ready);
+    CHECK(state.margin_mismatch);
+    CHECK(state.headroom_shortfall);
+
+    report_capital(ts, 100.0, 500.0, 0.0);   // 告警中不重复报
+    CHECK(capture.count("margin_mismatch") == 1u);
+
+    report_capital(ts, 10000.0, 0.0, 0.0);
+    CHECK(capture.count("margin_mismatch_cleared") == 1u);
+    CHECK(capture.count("headroom_shortfall_cleared") == 1u);
+    state = ts->account_state();
+    CHECK_FALSE(state.margin_mismatch);
+    CHECK_FALSE(state.headroom_shortfall);
 }

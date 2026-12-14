@@ -68,6 +68,7 @@ order_handler_t::order_handler_t(
     std::shared_ptr<sender_i> signal_server)
       : ticksize_(ticksize),
         tag_("[order_handler:" + strat_name + "]"),
+        price_log_prefix_(tag_ + " [update_trading_status]: "),
         contract_(contract),
         strategy_name_(strat_name),
         signal_server_(signal_server),
@@ -138,8 +139,8 @@ void order_handler_t::send_to_signal_server(msg_t& msg, std::shared_ptr<i::recep
 }
 
 // 重启恢复：向 Ts 认领本策略在本合约上当日已成交的持仓和仍在柜台挂着的旧单。
-// 回调在 Ts 工作线程执行（与 ORD_STS 同一线程）：先采纳持仓，再按旧单登记理论持仓，
-// 随后 Ts 推送的 ACCEPT 把旧单放回挂单表，之后的成交 / 撤单照常处理。
+// 回调和 ORD_STS 在同一线程按序执行（无策略引擎时是 Ts 工作线程，有引擎时是策略线程）：先采纳持仓，
+// 再按旧单登记理论持仓，随后 Ts 推送的 ACCEPT 把旧单放回挂单表，之后的成交 / 撤单照常处理。
 void order_handler_t::recover_orders()
 {
     if (orders_recovered_.exchange(true)) return;
@@ -149,8 +150,7 @@ void order_handler_t::recover_orders()
 
     recovery_done_ = false;
     std::weak_ptr<order_handler_t> weak = shared_from_this();
-    trade_server->claim_orders(strategy_name_, contract_, shared_from_this(),
-        [weak](const trade::recovered_owner_state_t& state)
+    auto adopt = [weak](const trade::recovered_owner_state_t& state)
         {
             auto self = weak.lock();
             if (!self) return;
@@ -175,7 +175,33 @@ void order_handler_t::recover_orders()
                 PLOUTUS_LOGI("{}[recover] recovered from last run position={} avg_px={} live_orders={}", tag,
                     state.volume, state.avg_filled_price, state.live_orders.size());
             }
+        };
+
+    if (!post_job_)
+    {
+        trade_server->claim_orders(strategy_name_, contract_, report_receptor(), adopt);
+        return;
+    }
+
+    // 策略引擎模式：Ts 线程只把认领结果投进策略回报队列，排在随后旧单的 ACCEPT 之前，由策略线程采纳
+    trade_server->claim_orders(strategy_name_, contract_, report_receptor(),
+        [post = post_job_, adopt, tag = tag_](const trade::recovered_owner_state_t& state)
+        {
+            if (!post([adopt, state] { adopt(state); })) PLOUTUS_LOGW("{}[recover] strategy engine stopped, recovered state dropped", tag);
         });
+}
+
+void order_handler_t::use_strategy_engine(std::shared_ptr<receptor_i> report_receptor, std::function<bool(std::function<void()>)> post)
+{
+    report_receptor_ = std::move(report_receptor);
+    post_job_ = std::move(post);
+}
+
+std::shared_ptr<receptor_i> order_handler_t::report_receptor()
+{
+    if (report_receptor_) return report_receptor_;
+
+    return shared_from_this();
 }
 
 void order_handler_t::unsubscribe()
@@ -247,7 +273,7 @@ void order_handler_t::recv(const msg_t& msg)
                 return;
             }
             position_monitor_->on_price_updated(get_mid_px(market_data_->snapshot()));
-            position_monitor_->log(tag_ + " [update_trading_status]: ");
+            position_monitor_->log(price_log_prefix_);
             return;
 
         case msg_t::TD_SESSION:
@@ -652,7 +678,7 @@ void order_handler_t::cancel_limit_order(uint64_t local_id)
     cancel.set_local_id(local_id);
     cancel.set_exchange_id(exchange_id);
     msg_t msg = { msg_t::ABT_ORD, &cancel };
-    trade_server_->send(msg, shared_from_this());
+    trade_server_->send(msg, report_receptor());
 }
 
 std::string order_handler_t::get_tag()
@@ -921,7 +947,7 @@ bool order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, doub
 
     PLOUTUS_LOGI("{} send msg=PLC_ORD orderNum={} contract={} volume={} price={} time_condition={} logical_id={}",
         tag_, order_number_, contract_, volume, price, static_cast<int>(time_cond), logical_id);
-    trade_server_->send(msg, shared_from_this());
+    trade_server_->send(msg, report_receptor());
     return true;
 }
     

@@ -136,7 +136,7 @@ void top_mode_t::top_md_logic()
         if (position.current_position == 0 && position.theo_position == 0)
         {
             PLOUTUS_LOGI("{} md_timestamp {} unsubscribed", tag_, nano_to_string(md_time));
-            unsubscribe_all(shared_from_this());
+            unsubscribe_all(feed_receptor());
         }
         return;
     }
@@ -211,7 +211,7 @@ void top_mode_t::top_md_logic()
         param.done = true;
         param.base_volume = market_data_->volume - param.start_volume;
         PLOUTUS_LOGW("{}[open_logic] timestamps {} start_volume {} current_volume {} base_volume {}", tag_, nano_to_string(md_time), param.start_volume, market_data_->volume, param.base_volume);
-        unsubscribe_signal(shared_from_this());
+        unsubscribe_signal(feed_receptor());
     }
 
     //checkpoint logic

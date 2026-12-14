@@ -86,9 +86,9 @@ void pricer_mode_t::update_bigsig(bigsig_param_t& bigsig_param, const signal_sta
     strategy_.update_bigsig(bigsig_param, signal);
 }
 
-std::shared_ptr<regression_t> pricer_mode_t::shared_from_this()
+std::shared_ptr<ploutus::i::receptor_i> pricer_mode_t::feed_receptor()
 {
-    return strategy_.shared_from_this();
+    return strategy_.feed_receptor();
 }
 
 void pricer_mode_t::unsubscribe_all(std::shared_ptr<ploutus::i::receptor_i> receptor)

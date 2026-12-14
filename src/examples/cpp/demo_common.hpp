@@ -9,6 +9,8 @@
 
 #include <ploutus/conf/conf_t.h>
 #include <ploutus/log/logger_t.h>
+#include <ploutus/monitor/alert_center_t.h>
+#include <ploutus/pricer/strategy/strategy_engine_t.h>
 
 #include <boost/filesystem.hpp>
 
@@ -307,6 +309,46 @@ namespace ploutus
         std::cout << "strategy     : " << strategy_name() << "\n";
         std::cout << "trading day  : " << trading_day() << "\n";
         std::cout << "config dir   : " << config_dir() << "\n";
+    }
+
+    /**
+     * 实盘类入口的策略引擎配置：默认每个策略一个事件线程（见 strategy_engine_t）。环境变量：
+     *   PLOUTUS_STRATEGY_THREAD  1（默认）开引擎；0 不开，消息在 Ss / Ts 线程上直接处理
+     *   PLOUTUS_STRATEGY_WAIT    blocking（默认）/ phased / yielding / busy_spin
+     *   PLOUTUS_STRATEGY_CPU     第一个策略事件线程绑的核，第 index 个策略绑 CPU+index；不设不绑
+     * @param index 本进程里第几个策略（从 0 起），只用来错开绑核
+     */
+    inline pricer::strategy::strategy_engine_config_t strategy_engine_from_env(const int index)
+    {
+        pricer::strategy::strategy_engine_config_t config;
+        config.threaded = getenv_or("PLOUTUS_STRATEGY_THREAD", "1") != "0";
+        config.wait = pricer::strategy::strategy_engine_config_t::wait_from_string(getenv_or("PLOUTUS_STRATEGY_WAIT", ""));
+        const auto cpu = getenv_or("PLOUTUS_STRATEGY_CPU", "");
+        if (!cpu.empty()) config.cpu = std::stoi(cpu) + index;
+
+        return config;
+    }
+
+    /**
+     * 实盘类入口的告警出口：默认只写日志（alert_center_t 自带）；设了 PLOUTUS_ALERT_FILE 时再把每条告警追加一行 JSON
+     * 到该文件，给外部监控程序 tail。打不开时打印原因并返回 false（告警仍写日志）。
+     */
+    inline bool install_alert_file_from_env()
+    {
+        const auto path = getenv_or("PLOUTUS_ALERT_FILE", "");
+        if (path.empty()) return true;
+
+        try
+        {
+            monitor::alert_center_t::instance().add_sink(std::make_shared<monitor::jsonl_alert_sink_t>(path));
+            std::cout << "alert file     : " << path << "\n";
+            return true;
+        }
+        catch (const std::exception& e)
+        {
+            std::cerr << "alert file not used: " << e.what() << "\n";
+            return false;
+        }
     }
 
     } // namespace examples

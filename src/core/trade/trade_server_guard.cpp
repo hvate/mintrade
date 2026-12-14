@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * trade_server_guard.cpp — Ts 账户级关卡的入口：停止 / 恢复交易、撤全部挂单、撤单计数。
+ * trade_server_guard.cpp — Ts 账户级关卡的入口：停止 / 恢复交易、撤全部挂单、撤单计数；Ts 的告警出口。
  * 准入检查在 admit_order（规则链之后），亏损熔断在资金回报 on_capital_report 里，判断逻辑都在 account_guard_t。
  */
 #include "trade_server_t.h"
@@ -41,6 +41,7 @@ void trade_server_t::resume_trading()
         if (guard_.resume())
         {
             PLOUTUS_LOGW("{} trading resumed halt_reason={}", k_log_tag, reason);
+            alert(monitor::severity_t::info, "trading_resumed", "trading resumed, halt_reason=" + reason);
             return;
         }
         PLOUTUS_LOGI("{} resume_trading ignored, trading is not halted", k_log_tag);
@@ -85,6 +86,22 @@ void trade_server_t::on_trading_halted()
 
     PLOUTUS_LOGE("{} trading halted, only close orders are accepted until resume_trading cancels_sent={} "
         "cancels_deferred={} reason={}", k_log_tag, sent, deferred, guard_.halt_reason());
+    alert(monitor::severity_t::critical, "trading_halted", fmt::format("trading halted, only close orders accepted reason={} "
+        "cancels_sent={} cancels_deferred={}", guard_.halt_reason(), sent, deferred));
+}
+
+void trade_server_t::set_alert_source(const std::string& source)
+{
+    post([this, source]
+    {
+        alert_source_ = source.empty() ? std::string("ts") : source;
+        alert_source_set_ = true;
+    });
+}
+
+void trade_server_t::alert(const monitor::severity_t severity, const char* code, std::string message)
+{
+    monitor::raise_alert(severity, alert_source_, code, std::move(message));
 }
 
 void trade_server_t::note_cancel_sent(const uint64_t ts_id, const std::string& contract)

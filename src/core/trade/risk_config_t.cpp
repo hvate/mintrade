@@ -62,6 +62,7 @@ namespace ploutus
             config.default_max_net_size = json::as_int(risk["default_max_net_size"]);
             config.capital_check_seconds = json::as_int(risk["capital_check_seconds"]);
             config.capital_check_tolerance = json::as_double(risk["capital_check_tolerance"]);
+            config.position_check_seconds = json::as_int(risk["position_check_seconds"]);
             config.default_max_orders = json::as_int(risk["default_max_orders"]);
             config.default_max_cancels = json::as_int(risk["default_max_cancels"]);
             config.max_daily_loss = json::as_double(risk["max_daily_loss"]);

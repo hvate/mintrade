@@ -41,6 +41,8 @@ namespace ploutus
             // 盘中定时查资金对账：间隔（秒，0 不查）和相对容差（≤ 0 用账本默认值）
             int capital_check_seconds = 0;
             double capital_check_tolerance = 0.0;
+            // 盘中定时查持仓、与账本对账的间隔（秒，0 不查）
+            int position_check_seconds = 0;
             // 账户级关卡（account_guard_t）：按合约本交易日报单 / 撤单笔数上限（0 不限），当日亏损熔断额（0 不查）
             int default_max_orders = 0;
             int default_max_cancels = 0;

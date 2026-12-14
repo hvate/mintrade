@@ -87,6 +87,9 @@ void trade_server_t::reconcile_next_order()
                 "contract={} seconds={:.0f} attempts={} reconcile={} known_filled={} original={}",
                 k_log_tag, *next, info.contract, info.seconds_unresolved, entry.attempts,
                 recovery ? "query" : "unsupported", info.known_filled, info.original);
+            alert(monitor::severity_t::critical, "order_unresolved", fmt::format("order still unresolved, check the counter and "
+                "force_complete_order ts_id={} contract={} seconds={:.0f} attempts={}", *next, info.contract, info.seconds_unresolved,
+                entry.attempts));
         }
     }
 
@@ -233,4 +236,10 @@ void trade_server_t::on_rejected_report(const uint64_t ts_id, const order_result
         k_log_tag, ts_id, known.contract(), static_cast<int>(td_report.status()), td_report.filled_volume(),
         td_report.cancel_volume(), td_report.remain_volume(), known.filled_volume(), known.cancel_volume(),
         known.target_vo(), can_query ? "query" : "unsupported");
+    if (inserted)
+    {
+        alert(monitor::severity_t::warning, "order_report_inconsistent", fmt::format("terminal report inconsistent with ledger, order "
+            "kept until reconciled ts_id={} contract={} filled={} known_filled={} original={}", ts_id, known.contract(),
+            td_report.filled_volume(), known.filled_volume(), known.target_vo()));
+    }
 }

@@ -352,6 +352,7 @@ void trade_server_t::apply_risk_config(const risk_config_t& config)
     guard_.reload(config);
     ledger_->reload_config(config);
     schedule_capital_check();
+    schedule_position_check(true);
 }
 
 void trade_server_t::reload_position()
@@ -475,10 +476,14 @@ void trade_server_t::send_to_td(uint64_t ts_id, msg_t& request, const order_stat
     catch (const std::exception& error)
     {
         PLOUTUS_LOGE("{} Td request outcome unknown ts_id={} type={} error={}", k_log_tag, ts_id, request.type, error.what());
+        alert(monitor::severity_t::warning, "request_outcome_unknown", fmt::format("Td request outcome unknown, reconcile by query "
+            "ts_id={} type={} error={}", ts_id, static_cast<int>(request.type), error.what()));
     }
     catch (...)
     {
         PLOUTUS_LOGE("{} Td request outcome unknown ts_id={} type={}", k_log_tag, ts_id, request.type);
+        alert(monitor::severity_t::warning, "request_outcome_unknown", fmt::format("Td request outcome unknown, reconcile by query "
+            "ts_id={} type={}", ts_id, static_cast<int>(request.type)));
     }
     pending_requests_[ts_id] = request.type == msg_t::PLC_ORD ? pending_request_t::place : pending_request_t::cancel;
     arm_reconciliation(std::max(std::chrono::steady_clock::now(), next_reconciliation_));

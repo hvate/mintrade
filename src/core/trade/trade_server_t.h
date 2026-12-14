@@ -17,6 +17,7 @@
 
 
 #include "ploutus/runtime/actor_t.h"
+#include "ploutus/monitor/alert_center_t.h"
 #include "account_guard_t.h"
 #include "order_types_t.h"
 #include "order_rules_t.h"
@@ -78,6 +79,25 @@ namespace ploutus
             int64_t volume = 0;
             double  avg_filled_price = NAN;
             std::vector<live_order_t> live_orders;
+        };
+
+        /* 账户状态视图（Account State）：Ts 工作线程上一次取齐的副本，供运维查看、监控和测试，取的时候不打断交易。 */
+        struct account_state_t
+        {
+            std::string source;                         // 告警来源名（"ts:<账户>"）
+            std::string trading_day;                    // 柜台交易日；还没登录或柜台不给时为空
+            td_session_t::state_t td_state = td_session_t::LOGGED_IN;   // 柜台连接状态
+            account_guard_t::status_t guard;            // 停止交易、当日盈亏、各合约报撤单笔数
+            ledger_state_t ledger;                      // 持仓、保证金、在途订单数
+            std::size_t live_orders = 0;                // Ts 在管的订单（含接管的旧单）
+            std::size_t pending_requests = 0;           // 发送结果未知、等查单核对的请求
+            std::size_t unresolved_orders = 0;          // 终态回报对不上、待核对的订单
+            std::size_t adopted_orders = 0;             // 重启接管、仍在挂的旧单
+            bool position_snapshot_ready = false;       // 启动持仓快照已用上
+            bool capital_snapshot_ready = false;        // 启动资金快照已用上
+            bool margin_mismatch = false;               // 资金对账：保证金对不上（告警中）
+            bool headroom_shortfall = false;            // 资金对账：本地余量超过柜台可用（告警中）
+            bool position_mismatch = false;             // 持仓对账：数量对不上（告警中）
         };
 
         class trade_server_t : public i::sender_i, public i::receptor_i, public i::lifecycle_i
@@ -210,6 +230,18 @@ namespace ploutus
                 /* 柜台最近一次登录给的交易日 YYYYMMDD；还没登录或柜台不给时为空 */
                 std::string td_trading_day();
 
+                /*
+                 * 告警来源名，报到 monitor::alert_center_t 的告警都带上它（source 字段）。默认 "ts"；
+                 * open_daily_journal 没设过时自动设成 "ts:<账户>"。一个进程跑多个账户时各 Ts 用不同的名字。
+                 * 告警码：td_disconnected / td_logged_in、trading_halted / trading_resumed、request_outcome_unknown、
+                 * order_report_inconsistent / order_unresolved、margin_mismatch / headroom_shortfall（及对应 _cleared）、
+                 * position_mismatch / position_mismatch_cleared、recovery_mismatch、journal_open_failed。
+                 */
+                void set_alert_source(const std::string& source);
+
+                /* 账户状态视图：在工作线程上取齐后返回副本。不得在工作线程调用。 */
+                account_state_t account_state();
+
             private:
                 class td_receptor_t;
 
@@ -290,6 +322,16 @@ namespace ploutus
                 unresolved_order_t describe_unresolved(uint64_t ts_id) const;
                 void on_position_report(const query_position_t& position);
                 void on_capital_report(const query_customercapital_t& capital);
+                /* 资金对账结果转成告警：超差连续两次报 warning，恢复报 info */
+                void on_capital_checked(const order_ledger_t::capital_check_t& check);
+                /*
+                 * 按 risk.conf position_check_seconds 布置下一次盘中持仓查询；为 0 或启动持仓快照还没用上时不布置。
+                 * first 为真（启动快照刚用上、改了配置）时多等半个间隔，和紧跟在持仓快照后面的资金查询错开，避开柜台查询流控。
+                 */
+                void schedule_position_check(bool first = false);
+                void run_position_check();
+                /* 持仓对账结果转成告警：有合约连续两次对不上报 critical，全部对上后报 info */
+                void on_position_checked(const order_ledger_t::position_check_t& check);
                 void on_session_report(const td_session_t& session);
                 /* 登录推来的交易日：和上次不同时换交易日（笔数重算，按交易日开的流水换文件） */
                 void on_trading_day(const std::string& day);
@@ -325,6 +367,8 @@ namespace ploutus
                 void note_cancel_sent(uint64_t ts_id, const std::string& contract);
                 /* 停止交易后撤掉所有挂单 */
                 void on_trading_halted();
+                /* 以本 Ts 的来源名报一条告警（工作线程上调用） */
+                void alert(monitor::severity_t severity, const char* code, std::string message);
 
             private:
                 std::shared_ptr<i::sender_i> td_adapter_;
@@ -368,6 +412,14 @@ namespace ploutus
                 int  open_orders_attempts_ = 0;
                 // 盘中定时查资金对账（actor 定时任务 capital_check）：启动资金查询有了应答之后开始
                 bool capital_reported_ = false;
+                // 资金对账告警是否在报警状态（恢复时报一条 _cleared）
+                bool margin_alert_active_ = false;
+                bool headroom_alert_active_ = false;
+                bool position_alert_active_ = false;    // 持仓对账告警中
+
+                // 告警来源名（只在工作线程触碰）；alert_source_set_ 为真表示调用方设过，open_daily_journal 不再改
+                std::string alert_source_ = "ts";
+                bool alert_source_set_ = false;
 
                 // 订单流水与重启恢复（只在工作线程触碰）
                 std::unique_ptr<order_journal_t> journal_;

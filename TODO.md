@@ -32,6 +32,9 @@
 
 ### P2（架构 / 完善）
 
+- [ ] **新架构的 Python 端**（按要求先只做 C++）：`mkt.Ts` 没有 `account_state()` / `set_alert_source()`，Python 拿不到告警中心（登记出口、查 `recent()`）；`prc.Strategy` 不开策略事件线程，消息仍在 Ss / Ts 线程上直接进策略
+- [ ] **告警只有日志和 JSONL 文件两个出口**：要推到短信 / IM / 监控平台，需要外部程序 `tail` JSONL，或实现 `alert_sink_i` 登记进去（出口在报告警的线程上同步调用，慢出口要自己排队）
+- [ ] **策略事件线程停下时丢掉排队中的事件**：`stop()` 后队列里没处理的行情 / 回报不再交给策略；目前只在关停时调用，影响的是关停那一刻的最后几条
 - [ ] **`SUB_STR` / `ACK_STR` 字符串通道**：见下方「长期 / 按需」同名项
 - [ ] **`broker_t.cpp` FIX 实验收尾**：见下方「长期 / 按需」同名项
 
@@ -59,7 +62,7 @@
 - **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
 - **C++ demo**：`src/examples/cpp/` **37** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
-- **单测**：`ploutus_ut` 默认选项 **378** 例（另开 REM 为 380），加隐藏用例再多 3 个（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **10**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
+- **单测**：`ploutus_ut` 默认选项 **400** 例（另开 REM 为 402），加隐藏用例再多 3 个（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **64** 例（`[trade_server]` **52**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**、`[actor]` **7**、`[alert]` **4**、`[strategy_engine]` **6**；`[order_handler]` **10**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 - **示例覆盖率**：10 个适配器的最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/adapters/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)

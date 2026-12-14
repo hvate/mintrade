@@ -26,8 +26,9 @@
 | `exchange/` | 交易所接入层 | 实盘侧 Md/Td：订阅登记、行情主备、FTDC 模板 | `mkt.Md`, `mkt.Td`；详见 [exchange/README.md](../src/core/exchange/README.md) |
 | `backtest/` | 回测与仿真 | `exchange/`：录播 Md、仿真 Td、`td_rander_t`；`bridge/`：回测引擎 | `MdReplayer`、`simulator.TdMarket`、`backtest.py`；详见 [backtest/README.md](../src/core/backtest/README.md) |
 | `signal/` | 信号服务 | 行情→因子 | `mkt.Ss`, `signal_server_t`；详见 [signal/README.md](../src/core/signal/README.md)、[algorithm/README.md](../src/core/signal/algorithm/README.md) |
-| `trade/` | 交易服务 | 下单/撤单/查询/策略挂载 | `mkt.Ts`, `trade_server_t`；详见 [TRADE_SERVER.md](TRADE_SERVER.md) |
+| `trade/` | 交易服务 | 每账户一个交易核心：下单/撤单/查询、风控、账本（持仓 / 保证金）、对账、恢复 | `mkt.Ts`, `trade_server_t`；详见 [TRADE_SERVER.md](TRADE_SERVER.md)、[ARCHITECTURE.md](ARCHITECTURE.md) |
 | `runtime/` | 运行时层 | 单线程执行器、组件统一关停 | `actor_t`、`engine_t` / `mkt.Engine`；详见 [runtime/README.md](../src/core/runtime/README.md) |
+| `monitor/` | 监控与告警 | 柜台 / Ts / 行情 / 策略的告警汇总、限流、出口（日志、JSONL） | `alert_center_t`、`raise_alert`；详见 [monitor/README.md](../src/core/monitor/README.md) |
 | `pricer/` | 策略与 Research 层 | regression、Pricer 回调、dump、条件单 | `prc.py`（`Strategy`, `PricerX`, `TickDumper`…）；执行层详见 [pricer/strategy/README.md](../src/core/pricer/strategy/README.md) |
 | `fix/` | FIX 消息类型（WIP） | `new_order_single_t`、`execution_report_t` 等头文件；供 `broker_t`（未编入默认构建） | —（内部 `#include "fix/..."`） |
 | `db/` | 存储抽象 | journal、文件库 | `db.FileSysDb`, `src/core/db/filesys/` |

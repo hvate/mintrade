@@ -4,8 +4,8 @@
  *
  * Demo 3 — live-style trading loop (实盘交易系统骨架).
  *
- * End-to-end pipeline (replay drives Ss and the strategy on the main thread,
- * Ts handles orders on its own worker thread):
+ * End-to-end pipeline (replay drives Ss on the main thread, the strategy runs on its own
+ * event thread like in live trading, Ts handles orders on its own worker thread):
  *   Market data -> Signal Server (Ss) -> Trade Server (Ts) -> regression strategy
  *   -> position monitor + PnL.
  *
@@ -17,6 +17,10 @@
  * via PLOUTUS_TD_SIM=market. Live production uses mkt.Td(...) to the broker.
  *
  * Same conf and tick sample as run_factor_replay.py (rb1705, rb20161111.new).
+ *
+ * Strategy event thread: PLOUTUS_STRATEGY_THREAD / PLOUTUS_STRATEGY_WAIT / PLOUTUS_STRATEGY_CPU,
+ * see strategy_engine_from_env in demo_common.hpp (0 = process on the replay / Ts threads).
+ * Alerts: always logged; PLOUTUS_ALERT_FILE adds a JSONL file (install_alert_file_from_env).
  *
  * Shutdown: every component is registered with runtime::engine_t; engine.shutdown()
  * stops them in dependency order and joins the Ts worker before main returns
@@ -125,12 +129,13 @@ int main(int argc, char** argv)
         std::cout << "td pass rate   : " << pass_rate << " (TdRander)\n";
     }
     engine.add(engine_t::role_t::td, td, td_mode);
+    install_alert_file_from_env();
 
     // Ss multithread=false: same as run_factor_replay.py (avoid replay races).
     auto ss = engine.add(engine_t::role_t::signal, signal_server_t::new_signal_server(md, false), "ss");
     auto ts = engine.add(engine_t::role_t::trade, trade_server_t::new_trade_server(td), "ts");
     auto strat = engine.add(engine_t::role_t::strategy,
-        regression_t::new_strategy(strategy_name(), trading_day(), ts, ss), strategy_name());
+        regression_t::new_strategy(strategy_name(), trading_day(), ts, ss, strategy_engine_from_env(0)), strategy_name());
 
     std::cout << "\n--- pipeline ---\n";
     std::cout << "1. Signal Server (Ss)  : factors from signals.conf\n";
@@ -142,7 +147,14 @@ int main(int argc, char** argv)
     std::cout << "--- run (strat.start + md.run) ---\n";
     strat->start();
     const size_t ticks = md->run(0);
-    // 回放在本线程同步推送，Ts 在自己的线程上处理订单：等它处理完排队的单和回报，汇总才完整
+    // 回放推完时策略线程和 Ts 线程之间可能还有往返中的单和回报：轮流排空，直到策略队列不再有新事件，汇总才完整
+    const auto strategy_engine = strat->engine();
+    for (uint64_t seen = ~uint64_t(0); strategy_engine && seen != strategy_engine->published();)
+    {
+        seen = strategy_engine->published();
+        strategy_engine->wait_idle(std::chrono::seconds(10));
+        ts->wait_idle();
+    }
     ts->wait_idle();
 
     std::cout << "\n--- session summary ---\n";

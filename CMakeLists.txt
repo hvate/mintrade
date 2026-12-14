@@ -64,6 +64,7 @@ find_package(Threads REQUIRED)
 
 ploutus_add_bundled_spdlog()
 ploutus_add_bundled_simdjson()
+ploutus_add_bundled_disruptor()
 
 if(PLOUTUS_USE_THIRDPARTY AND NOT PLOUTUS_USE_SYSTEM_LIBS)
     if(NOT EXISTS "${PLOUTUS_THIRDPARTY_DIR}/CMakeLists.txt")

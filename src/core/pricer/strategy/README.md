@@ -64,6 +64,30 @@ sequenceDiagram
     OH-->>Strat: recv(ORD_STS) via receptor 链
 ```
 
+### 2.1 策略事件线程（Strategy Engine）
+
+实盘入口（`demo_ctp_live`、`demo_live_trading_system`）给每个策略建一个 [`strategy_engine_t`](strategy_engine_t.h)，对应架构图里的 Strategy Engine 和“策略回报队列”（全图见 [docs/ARCHITECTURE.md](../../../../docs/ARCHITECTURE.md)）：
+
+| 生产者 | 入口 | 送什么 |
+|--------|------|--------|
+| Ss 行情 / 因子线程 | `feed_port()` | `ACK_MKT` / `PUB_MKT` / `ACK_SIG` / `PUB_SIG` / `AKU_*` |
+| Ts 工作线程 | `report_port()`（策略回报队列） | `ORD_STS` / `TD_SESSION` |
+| 任意线程 | `post()` | 任务（如 Ts 认领旧单后的回调） |
+
+- **一个线程、一个顺序**：三类事件进同一个队列，策略只在事件线程上处理，`regression_t` 的状态不再被 Ss 线程和 Ts 线程同时改。
+- **入队时拍快照**：`PUB_MKT` / `PUB_SIG` 入队时把 Ss 共享行情和各因子的当前值拷进格子，回报拷一份 protobuf。事件线程晚一点处理也看到的是到达那一刻的数据，不会读到更新的 tick，也不会漏 tick。
+- **Ts 不等策略**：Ts 把回报投进队列就返回，策略慢不会拖住账户核心。
+- **性能**：Disruptor 格子启动时一次建好（默认 4096 格，约 4 MB），生产者占格、原地填、发布，热路径上没有锁和内存分配；事件线程成批取。空闲等待方式可选 `blocking`（默认，不占 CPU）/ `phased` / `yielding` / `busy_spin`，可绑核。
+- **队列满**：生产者记 ERROR（第 1、2、4、8… 次）并报告警 `strategy_queue_full`，让出 CPU 重试直到有空格，不丢事件。事件线程自己往满队列里投时当场同步处理，避免等自己。
+- **停止**：`stop()` 后不再处理排队中的事件；`regression_t` 在 `shutdown` 和析构里调用。
+- **不开的时候**：回测、单测、Python 不建引擎（`strategy_engine_config_t::threaded=false`），消息在调用方线程直接进 `regression_t::recv`，行为和以前一样。
+
+为什么不用 moodycamel::ConcurrentQueue：它只保证同一生产者内的先后，行情和回报来自不同线程，跨生产者的到达顺序会乱；而且出队要把元素拷出来，Disruptor 可以在格子里原地处理。
+
+开关（实盘 demo 的环境变量，见 [examples README](../../../examples/cpp/README.md)）：`PLOUTUS_STRATEGY_THREAD`（默认 1）、`PLOUTUS_STRATEGY_WAIT`、`PLOUTUS_STRATEGY_CPU`。
+
+策略亏损超限时报告警：`strategy_max_loss`（critical）、`strategy_unrealized_max_loss`（warning），来源是 `strategy:<名字>`，见 [monitor/README.md](../../monitor/README.md)。
+
 ---
 
 ## 3. 核心类
@@ -74,6 +98,7 @@ sequenceDiagram
 | `regression_t` | `regression_t.*` + `regression_t_initialization.cpp` | 主策略：`recv` 分发 ACK/PUB，维护行情 / 因子 / 时段 / 风控等公共状态，再交给交易模式；`start`/`stop`/`freeze`/`kill` |
 | `pricer_mode_t` | `pricer_mode_t.*` + `modes/*_mode_t.cpp` | 交易模式基类与各 `pricer_type` 的子类：读本模式参数（`init`），处理 `on_market` / `on_signal` / `on_result`；`pricer_mode_t::create` 是 `pricer_type` → 类的唯一对照 |
 | `order_handler_t` | `order_handler_t.*` | 实现 `receptor_wchain_i`；维护挂单表；`gfd_limit_order`、`smart_market_order` 等；向 Ts 发单 |
+| `strategy_engine_t` | `strategy_engine_t.*` | 策略事件线程：Disruptor 多生产者环形缓冲，行情 / 因子 / 回报按到达顺序在一个线程上处理（见下文“策略事件线程”） |
 | `losswin_handler_t` | `losswin_handler_t.*` | 止盈止损链：挂在 `order_handler_t` 与策略之间；BAR/TOP/VOLUME 等 `use_losswin` 类型使用 |
 | `position_monitor_t` | `position_monitor_t.*` | 持仓、已实现/未实现 PnL、滑点、手续费 |
 | `subscriber_t` | `subscriber_t.*` | 基类：`subscribe_symbol` / `subscribe_signal`（本地 Ss 订阅） |
@@ -184,6 +209,7 @@ src/core/pricer/strategy/
 │   ├── bartop_mode_t.cpp                      # BAR_TOP
 │   └── intraday_volume_mode_t.cpp             # INTRADAY_VOLUME
 ├── order_handler_t.*
+├── strategy_engine_t.*                       # 策略事件线程（Disruptor 队列、入队拍快照）
 ├── losswin_handler_t.*
 ├── position_monitor_t.*
 ├── subscriber_t.*

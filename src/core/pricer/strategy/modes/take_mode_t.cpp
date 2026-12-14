@@ -74,7 +74,7 @@ void take_mode_t::take_md_logic()
         if (stat_.trading_status == regression_stat_t::STOPPED && position.current_position == 0 && position.theo_position == 0)
         {
             PLOUTUS_LOGW("{} unsubscribe all timestamp {}", tag_, nano_to_string(md_time));
-            unsubscribe_all(shared_from_this());
+            unsubscribe_all(feed_receptor());
         }
 
         if (position.current_position != 0 && position.theo_position == 0)
@@ -124,7 +124,7 @@ void same_tick_mode_t::same_tick_md_logic()
         if (stat_.trading_status == regression_stat_t::STOPPED && position.current_position == 0 && position.theo_position == 0)
         {
             PLOUTUS_LOGW("{} unsubscribe all timestamp {}", tag_, nano_to_string(md_time));
-            unsubscribe_all(shared_from_this());
+            unsubscribe_all(feed_receptor());
         }
 
         if (position.current_position != 0 && position.theo_position == 0) close_all_position();

@@ -28,6 +28,10 @@
  *   PLOUTUS_STRATEGY          策略名（默认 regression.smoke；只用于没写 strategies 的单账户）
  *   PLOUTUS_TRADING_DAY       交易日（本入口未刷新为当天，默认 20161111）
  *   PLOUTUS_STATUS_INTERVAL   状态打印间隔（秒，默认 60）
+ *   PLOUTUS_STRATEGY_THREAD   策略事件线程（默认 1 开；0 关，行情 / 回报在 Ss / Ts 线程上直接处理）
+ *   PLOUTUS_STRATEGY_WAIT     事件线程空闲等待方式：blocking（默认）/ phased / yielding / busy_spin
+ *   PLOUTUS_STRATEGY_CPU      第一个策略事件线程绑的核，后面的策略依次加 1；不设不绑
+ *   PLOUTUS_ALERT_FILE        告警另外追加到这个 JSONL 文件（每行一条）；不设只写日志
  */
 
 #include "demo_ctp_config.hpp"
@@ -59,9 +63,11 @@ using namespace ploutus::examples;
 using ploutus::i::sender_i;
 using ploutus::log::logger_t;
 using ploutus::trade::risk_config_t;
+using ploutus::trade::account_state_t;
 using ploutus::trade::trade_server_t;
 using ploutus::signal::signal_server_t;
 using ploutus::pricer::strategy::regression_t;
+using ploutus::pricer::strategy::strategy_engine_config_t;
 using ploutus::runtime::engine_t;
 
 namespace
@@ -170,6 +176,29 @@ namespace
         }
     }
 
+    // 账户状态视图（Ts account_state）：柜台连接、停止交易、保证金、在途 / 待核对订单、对账告警、各合约持仓。
+    void print_account_state(const std::string& name, const account_state_t& state)
+    {
+        std::cout << "[" << name << "] account state\n";
+        std::cout << "td state       : " << ploutus::protobuf::td_session_t::state_t_Name(state.td_state)
+                  << " trading_day=" << (state.trading_day.empty() ? "-" : state.trading_day) << "\n";
+        std::cout << "halted         : " << (state.guard.halted ? "yes (" + state.guard.halt_reason + ")" : std::string("no"))
+                  << " daily_pnl=" << (state.guard.daily_pnl ? std::to_string(*state.guard.daily_pnl) : std::string("-")) << "\n";
+        std::cout << "margin         : " << std::fixed << std::setprecision(2) << state.ledger.total_margin << " / "
+                  << state.ledger.margin_budget << (state.ledger.budget_from_conf ? " (risk.conf)" : " (CTP)") << "\n";
+        std::cout << "orders         : live=" << state.live_orders << " inflight=" << state.ledger.inflight_orders
+                  << " pending=" << state.pending_requests << " unresolved=" << state.unresolved_orders
+                  << " adopted=" << state.adopted_orders << "\n";
+        std::cout << "reconcile      : margin_mismatch=" << state.margin_mismatch << " headroom_shortfall=" << state.headroom_shortfall
+                  << " position_mismatch=" << state.position_mismatch << "\n";
+        for (const auto& row : state.ledger.contracts)
+        {
+            const auto& p = row.position;
+            std::cout << "  " << row.contract << " long " << p.bought_yesterday << "/" << p.bought << " short "
+                      << p.shorten_yesterday << "/" << p.shorten << " (yd/td) margin=" << p.margin_cost << "\n";
+        }
+    }
+
     void print_live_warning(const ctp_runtime_config_t& ctp_cfg)
     {
         std::cout << "\n*** LIVE TRADING DEMO ***\n"
@@ -213,6 +242,8 @@ namespace
             risk_paths.push_back(path);
         }
 
+        install_alert_file_from_env();
+
         // 各组件登记到 engine，退出前按依赖顺序关停（提前 return 时由析构兜底）
         engine_t engine;
         auto md = engine.add(engine_t::role_t::md,
@@ -229,6 +260,7 @@ namespace
 
         // 每个账户一套 Td + Ts，策略只往自己账户的 Ts 下单
         std::vector<account_run_t> accounts;
+        int strategy_index = 0;   // 跨账户给策略编号，PLOUTUS_STRATEGY_CPU 按它错开绑核
         for (size_t i = 0; i < ctp_cfg.accounts.size(); ++i)
         {
             const auto& account = ctp_cfg.accounts[i];
@@ -249,6 +281,7 @@ namespace
                 std::cout << "risk conf      : " << risk_path << "\n";
             }
             engine.add(engine_t::role_t::trade, run.ts, "ts:" + account.name);
+            run.ts->set_alert_source("ts:" + account.name);
 
             // 等 Td 登录拿到交易日（夜盘属于下一个交易日）再开流水；之后换交易日重新登录时 Ts 自动换文件
             const auto journal_path = run.ts->open_daily_journal(journal_dir, account.td.user, login_wait);
@@ -270,8 +303,10 @@ namespace
             const auto names = account.strategies.empty() ? std::vector<std::string>{ strategy_name() } : account.strategies;
             for (const auto& name : names)
             {
-                auto strat = engine.add(engine_t::role_t::strategy, regression_t::new_strategy(name, ctp_day, run.ts, ss), name);
-                std::cout << "strategy       : " << name << " (trade contract " << strat->get_trade_contract() << ")\n";
+                const auto engine_config = strategy_engine_from_env(strategy_index++);
+                auto strat = engine.add(engine_t::role_t::strategy, regression_t::new_strategy(name, ctp_day, run.ts, ss, engine_config), name);
+                std::cout << "strategy       : " << name << " (trade contract " << strat->get_trade_contract() << ", event thread "
+                          << (engine_config.threaded ? strategy_engine_config_t::wait_name(engine_config.wait) : "off") << ")\n";
                 run.strategies.push_back({ name, strat });
             }
             accounts.push_back(std::move(run));
@@ -281,7 +316,7 @@ namespace
         std::cout << "1. CTP Md              : live market data (shared)\n";
         std::cout << "2. Signal Server (Ss)  : factors from signals.conf (shared)\n";
         std::cout << "3. Trade Server (Ts)   : one per account, CTP Td (real orders)\n";
-        std::cout << "4. regression strategy : bound to its account's Ts\n\n";
+        std::cout << "4. regression strategy : bound to its account's Ts, one event thread each (PLOUTUS_STRATEGY_THREAD)\n\n";
 
         std::cout << "--- run (strat.start; CTP callbacks drive the loop) ---\n";
         for (const auto& account : accounts)
@@ -324,6 +359,7 @@ namespace
                     std::cout << "\n--- status (" << since_status << "s) ---\n";
                     for (const auto& account : accounts)
                     {
+                        print_account_state(account.name, account.ts->account_state());
                         for (const auto& run : account.strategies)
                         {
                             const auto& strat = run.strat;
@@ -346,6 +382,8 @@ namespace
         for (const auto& account : accounts)
         {
             account.ts->wait_idle();
+            std::cout << "\n";
+            print_account_state(account.name, account.ts->account_state());
         }
         engine.shutdown();
 

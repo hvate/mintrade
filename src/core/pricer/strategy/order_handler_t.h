@@ -98,6 +98,12 @@ namespace ploutus
                      * 认领完成前 place_limit_order 直接丢弃。subscribe / subscribe_from_losswin 也会调用。
                      */
                     void recover_orders();
+                    /*
+                     * 策略引擎模式（见 strategy_engine_t）：此后发给 Ts 的 PLC_ORD / ABT_ORD / 认领都把 report_receptor 当回报接收者，
+                     * 回报进策略回报队列、在策略线程处理；认领回调经 post 投到策略线程执行。
+                     * 须在 recover_orders 和第一笔下单之前调用（new_strategy 里起线程前），之后不再改。
+                     */
+                    void use_strategy_engine(std::shared_ptr<i::receptor_i> report_receptor, std::function<bool(std::function<void()>)> post);
                     /* 发 UNS_SYM 并清空 market_data_ 绑定。 */
                     void unsubscribe();
                     /* IOC 限价：与 smart_market 同 _pick_price 规则，exec_mode=SMART_LIMIT 时 regression 调用。发出返回 true。 */
@@ -262,6 +268,8 @@ namespace ploutus
                     void subscribe_market(std::shared_ptr<i::receptor_i> receptor);
                     void unsubscribe_market(std::shared_ptr<i::receptor_i> receptor);
                     void send_to_signal_server(ploutus::protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> receptor);
+                    /* 发给 Ts 时带的回报接收者：策略引擎的回报口，没有引擎时是自己。 */
+                    std::shared_ptr<i::receptor_i> report_receptor();
                     /* 在买卖两张挂单表里找这张单；调用方须持 mutex_。 */
                     order_info_t* find_order_no_lock(uint64_t local_id);
                     /* 撤 is_bid 一侧挂单表里 pred 为真的单：锁内收集单号，放锁后逐笔 cancel_limit_order。 */
@@ -280,6 +288,7 @@ namespace ploutus
                 private:
                     double ticksize_;                         // 定价与 cancel/has_* 的 tick 对齐
                     std::string tag_;                         // 日志前缀 "[order_handler:<strat>]"
+                    std::string price_log_prefix_;            // 每条 PUB_MKT 打持仓日志的前缀；构造时拼好，免得每个 tick 分配
                     std::string contract_;                    // symbol_parser 合约名，PLC_ORD.contract
                     std::string strategy_name_;                  // strategy_info.conf 策略名，日志与 Ts 注册
                     std::recursive_mutex mutex_;              // 保护 bid_orders_/ask_orders_
@@ -302,6 +311,8 @@ namespace ploutus
                     std::weak_ptr<ploutus::i::sender_i> signal_server_;    // 发 SUB_SYM/UNS_SYM
                     std::shared_ptr<ploutus::i::sender_i> trade_server_;   // 发 PLC_ORD/ABT_ORD，通常为 trade_server_t
                     std::shared_ptr<position_monitor_t> position_monitor_; // 理论/实际持仓与 PnL，regression 读 get_position()
+                    std::shared_ptr<i::receptor_i> report_receptor_;       // 策略引擎模式下 Ts 回报的接收者；为空时用自己
+                    std::function<bool(std::function<void()>)> post_job_;  // 策略引擎模式下把认领回调投到策略线程；为空时在 Ts 线程直接执行
 
                 private:
                     types::market_data_t* market_data_{nullptr}; // ACK_MKT 绑定，定价与 recv 时间戳来源

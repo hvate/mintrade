@@ -42,6 +42,8 @@ flowchart LR
     Td -->|"ORD_STS"| OH
 ```
 
+实盘时 `PUB_SIG` / `PUB_MKT` / `ORD_STS` 先排进策略自己的事件队列，由策略事件线程按到达顺序处理（见 [pricer/strategy/README.md § 策略事件线程](../src/core/pricer/strategy/README.md#21-策略事件线程strategy-engine)）；下面的逻辑与线程无关。
+
 下面以 `regression.smoke`（`NEXT_TICK_MR`）为主说明。其它 `pricer_type` 的路由与决策差异见 [PRICER_TYPE.md](PRICER_TYPE.md)。示例配置见 [`strategy_info.conf`](../config/strategy_info.conf)。
 
 ---

@@ -268,14 +268,18 @@ PLOUTUS_TRADING_DAY=20161111 \
 
 ### 6.1 职责
 
-`order_ledger_t` 是 Ts 的**唯一权威账本**，维护：
+`order_ledger_t` 是 Ts 的**唯一权威账本**（门面，一把锁），分三块：
 
-| 数据 | 含义 |
-|------|------|
-| `inflight_` | 在途单：策略 local_id、Td id、owner、方向、原始手数、当前 `order_result_t` |
-| `positions_` | 合约总仓 / 保证金视图（今昨仓、在途、占用保证金） |
-| `strategy_positions_` | 按 owner 拆分的策略持仓（有独立测试，但策略侧已不查询） |
-| `idmap_` / `ridmap_` / `id2result_` | 策略 id ↔ Td id 双向映射 |
+| 部分 | 数据 | 含义 |
+|------|------|------|
+| `order_ledger_t` 本身 | `inflight_orders_` | 在途单：Ts 单号、Td 单号、owner、方向、原始手数、当前 `order_result_t` |
+| | `ts_ids_by_td_id_` | Td 单号 → Ts 单号（反方向就是在途记录里的 `td_id`） |
+| | `order_owners_` / `external_orders_` | 策略编号；不是本 Ts 下的盘口委托（自成交检查用） |
+| `position_book_t positions_` | 合约持仓 | 今昨仓、多空、在途、占用保证金；柜台持仓快照；盘中持仓对账 |
+| | 按策略持仓 | owner → 合约 → 当日持仓与均价（有独立测试，策略侧已不查询） |
+| `margin_book_t margin_` | 预算、保证金率 | 按成交计保证金、资金对账（与柜台占用保证金 / 可用资金比） |
+
+两块子账本自己不加锁，只在账本的锁里被调用；账本又只在 Ts 工作线程上改，见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 执行状态的唯一权威是 `inflight_order_t::result`（`order_result_t`）；早期散落的镜像字段（filled/cancel/done）已清理，均价 `last_known_avg_px` 只是粘性回退值。
 
@@ -423,6 +427,8 @@ sequenceDiagram
 2. `PUB_MKT` 与 `PUB_SIG` 顺序依赖 batcher；take 类逻辑在 **MKT** 上读 **已更新** 的因子缓存；
 3. IOC 单可能在同一 tick 内收到 ACCEPT + FILLED。
 
+**线程**（实盘 demo 默认开策略事件线程）：上图 Ss → `regression_t` 的 `PUB_SIG` / `PUB_MKT` 和 Ts → `order_handler_t` 的 `ORD_STS` 都先进策略自己的事件队列（`strategy_engine_t`，入队时拍下行情和因子值），由策略事件线程按到达顺序处理；策略发的 `PLC_ORD` 进 Ts 的命令队列，由该账户唯一的 Ts 工作线程处理。回测、单测、Python 不开事件线程，上图的调用在调用方线程上直接发生。分层和线程见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+
 ---
 
 ## 回放 vs 实盘：差异表
@@ -485,6 +491,7 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 
 | 主题 | 文档 |
 |------|------|
+| **分层、线程、队列、对账与告警** | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | **通信模型、本地订阅** | [SENDER_RECEPTOR.md](SENDER_RECEPTOR.md) |
 | **类型码与 Protobuf 字段** | [PROTOBUF.md](PROTOBUF.md) |
 | **模块缩写 Md/Td/Ss/Ts** | [MODULES.md](MODULES.md) |

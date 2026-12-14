@@ -1,4 +1,4 @@
-# Resolve protobuf, zeromq, rabbitmq-c (system or optional vendored); spdlog and simdjson are always bundled.
+# Resolve protobuf, zeromq, rabbitmq-c (system or optional vendored); spdlog, simdjson and disruptor are always bundled.
 include_guard(GLOBAL)
 
 get_filename_component(PLOUTUS_CMAKE_MODULE_DIR "${CMAKE_CURRENT_LIST_DIR}" ABSOLUTE)
@@ -68,6 +68,34 @@ function(ploutus_add_bundled_simdjson)
     target_include_directories(ploutus_simdjson SYSTEM PUBLIC "${_src}")
     add_library(simdjson::simdjson ALIAS ploutus_simdjson)
     message(STATUS "simdjson: bundled ${PLOUTUS_SIMDJSON_VERSION} (thirdparty/simdjson-${PLOUTUS_SIMDJSON_VERSION})")
+endfunction()
+
+# Disruptor-cpp (C++ port of the LMAX Disruptor, Apache-2.0) is always bundled: multi-producer ring
+# buffer behind the per-strategy event queue (src/core/pricer/strategy/strategy_engine_t). Sources are
+# tracked in thirdparty/disruptor-cpp with Boost removed; upstream commit and local changes are listed in
+# thirdparty/disruptor-cpp/PLOUTUS.md.
+function(ploutus_add_bundled_disruptor)
+    if(TARGET disruptor::disruptor)
+        return()
+    endif()
+
+    set(_src "${PLOUTUS_THIRDPARTY_DIR}/disruptor-cpp")
+    file(GLOB _disruptor_srcs "${_src}/Disruptor/*.cpp")
+    list(FILTER _disruptor_srcs EXCLUDE REGEX "ThreadHelper_(Windows|macOS)\\.cpp$")
+    if(NOT _disruptor_srcs)
+        message(FATAL_ERROR "Bundled Disruptor-cpp not found under ${_src}/Disruptor")
+    endif()
+
+    add_library(ploutus_disruptor STATIC ${_disruptor_srcs})
+    # Linked into libc_mod.so (Python extension) through ploutus_core.
+    set_target_properties(ploutus_disruptor PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    # Third-party code: SYSTEM include and no warnings, so it does not show up in ploutus targets.
+    target_include_directories(ploutus_disruptor SYSTEM PUBLIC "${_src}")
+    target_compile_options(ploutus_disruptor PRIVATE -w)
+    find_package(Threads REQUIRED)
+    target_link_libraries(ploutus_disruptor PUBLIC Threads::Threads)
+    add_library(disruptor::disruptor ALIAS ploutus_disruptor)
+    message(STATUS "disruptor: bundled (thirdparty/disruptor-cpp)")
 endfunction()
 
 # CentOS 7 librabbitmq-devel installs flat amqp.h; upstream uses <rabbitmq-c/amqp.h>.
