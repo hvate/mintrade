@@ -109,8 +109,7 @@ namespace ploutus
             /** 绑定 Td 单号与 Ts 单号；任一方已绑定到别的单号时返回 false。 */
             bool bind_ids(uint64_t td_id, uint64_t ts_id);
 
-            uint64_t find_ts_id(const uint64_t td_id) const;
-
+            /** 在途单的 Td 单号；单不在途或还没绑定时返回 false。 */
             bool find_td_id(const uint64_t ts_id, uint64_t& td_id) const;
 
             /** 订单完结：删除在途记录与单号映射。 */
@@ -227,8 +226,8 @@ namespace ploutus
             int margin_mismatch_streak_ = 0;
             int headroom_shortfall_streak_ = 0;
             bool positions_from_conf_ = false;
+            // Td 单号 → Ts 单号，只用来挡同一个 Td 单号绑到两笔单上；反方向就是在途记录里的 td_id
             std::map<uint64_t, uint64_t> ts_ids_by_td_id_;
-            std::map<uint64_t, uint64_t> td_ids_by_ts_id_;
             std::map<std::string, position_t> positions_;
             std::map<const receptor_i*, order_owner_t> order_owners_;
             std::map<uint64_t, inflight_order_t> inflight_orders_;

@@ -1870,10 +1870,18 @@ TEST_CASE("order ledger reconciles strategy owned positions and ignores duplicat
     REQUIRE(ledger.view("rb1705").pos.bought == 8);
 
     REQUIRE(ledger.bind_ids(101, 1));
+    REQUIRE(ledger.bind_ids(101, 1));          // 同一对再绑只核对
+    REQUIRE_FALSE(ledger.bind_ids(101, 2));    // Td 单号已属于别的单
+    REQUIRE_FALSE(ledger.bind_ids(102, 1));    // 本单已绑定别的 Td 单号
+    uint64_t td_id = 0;
+    REQUIRE(ledger.find_td_id(1, td_id));
+    REQUIRE(td_id == 101);
+    REQUIRE_FALSE(ledger.find_td_id(2, td_id));
     ledger.remove_order(1);
     REQUIRE_FALSE(ledger.has_order(1));
     REQUIRE(ledger.has_order(2));
-    REQUIRE(ledger.find_ts_id(101) == 0);
+    REQUIRE_FALSE(ledger.find_td_id(1, td_id));
+    REQUIRE(ledger.bind_ids(101, 2));          // 完结后单号映射一并清掉
 }
 
 TEST_CASE("order ledger closes and reverses strategy owned positions correctly", "[trade][reconciliation]")

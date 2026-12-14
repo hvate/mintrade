@@ -736,35 +736,28 @@ namespace ploutus
             const auto order = inflight_orders_.find(ts_id);
             if (order == inflight_orders_.end()) return false;
 
-            const auto existing_strategy = ts_ids_by_td_id_.find(td_id);
-            const auto existing_td = td_ids_by_ts_id_.find(ts_id);
-            if ((existing_strategy != ts_ids_by_td_id_.end() && existing_strategy->second != ts_id)
-                || (existing_td != td_ids_by_ts_id_.end() && existing_td->second != td_id))
-            {
-                return false;
-            }
+            // 0 不是柜台单号（CTP OrderRef 从 1 起），不绑定，也不挡这条回报
+            if (td_id == 0) return true;
 
-            ts_ids_by_td_id_[td_id] = ts_id;
-            td_ids_by_ts_id_[ts_id] = td_id;
-            order->second.td_id = td_id;
+            auto& bound = order->second.td_id;
+            if (bound != 0) return bound == td_id;   // 每条回报都会来绑一次，已绑定的只核对
+
+            // 一次查找：没有就插入，有就看是不是本单
+            const auto existing = ts_ids_by_td_id_.emplace(td_id, ts_id);
+            if (!existing.second && existing.first->second != ts_id) return false;
+
+            bound = td_id;
             return true;
-        }
-
-
-        uint64_t order_ledger_t::find_ts_id(const uint64_t td_id) const
-        {
-            std::unique_lock<std::mutex> lock(mutex_);
-            const auto it = ts_ids_by_td_id_.find(td_id);
-            return it == ts_ids_by_td_id_.end() ? 0 : it->second;
         }
 
 
         bool order_ledger_t::find_td_id(const uint64_t ts_id, uint64_t& td_id) const
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            const auto it = td_ids_by_ts_id_.find(ts_id);
-            if (it == td_ids_by_ts_id_.end()) return false;
-            td_id = it->second;
+            const auto it = inflight_orders_.find(ts_id);
+            if (it == inflight_orders_.end() || it->second.td_id == 0) return false;
+
+            td_id = it->second.td_id;
             return true;
         }
 
@@ -777,13 +770,15 @@ namespace ploutus
 
         void order_ledger_t::erase_order_no_lock(uint64_t ts_id)
         {
-            const auto td_order = td_ids_by_ts_id_.find(ts_id);
-            if (td_order != td_ids_by_ts_id_.end())
+            const auto order = inflight_orders_.find(ts_id);
+            if (order == inflight_orders_.end()) return;
+
+            if (order->second.td_id != 0)
             {
-                ts_ids_by_td_id_.erase(td_order->second);
-                td_ids_by_ts_id_.erase(td_order);
+                const auto bound = ts_ids_by_td_id_.find(order->second.td_id);
+                if (bound != ts_ids_by_td_id_.end() && bound->second == ts_id) ts_ids_by_td_id_.erase(bound);
             }
-            inflight_orders_.erase(ts_id);
+            inflight_orders_.erase(order);
         }
 
 
