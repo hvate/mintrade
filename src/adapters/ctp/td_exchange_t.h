@@ -12,6 +12,7 @@
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/lifecycle_i.h"
 #include "ploutus/interface/order_recovery_i.h"
+#include "ploutus/interface/order_ref_source_i.h"
 #include "ploutus/interface/td_session_source_i.h"
 #include "ploutus/interface/external_order_source_i.h"
 
@@ -44,7 +45,7 @@ namespace ctp
     std::string make_td_flow_dir(const std::string& broker, const std::string& user, const std::string& flow_dir);
 
     class td_exchange_t final : public ploutus::i::sender_i, public ploutus::i::lifecycle_i, public ploutus::i::order_recovery_i,
-        public ploutus::i::external_order_source_i, public ploutus::i::td_session_source_i
+        public ploutus::i::external_order_source_i, public ploutus::i::td_session_source_i, public ploutus::i::order_ref_source_i
     {
         public:
             /** 流文件放在按账户分的默认目录（见 td_flow_path），同一进程里开几个账户互不覆盖 */
@@ -74,6 +75,8 @@ namespace ctp
             void set_external_order_receptor(const std::shared_ptr<ploutus::i::receptor_i>& receptor) override;
             /** 连上前置、登录成功 / 失败、断线时推 TD_SESSION */
             void set_session_receptor(const std::shared_ptr<ploutus::i::receptor_i>& receptor) override;
+            /** 预取下一个 OrderRef 和当前登录会话；还没登录成功过返回 false */
+            bool reserve_order_ref(uint64_t& td_id, std::string& session) override;
 
         private:
             class exchange_imp_t;

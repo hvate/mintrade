@@ -10,12 +10,14 @@
 #include <ploutus/trade/order_journal_t.h>
 #include <ploutus/interface/order_owner_name_i.h>
 #include <ploutus/interface/external_order_source_i.h>
+#include <ploutus/interface/order_ref_source_i.h>
 #include <ploutus/pricer/strategy/order_handler_t.h>
 #include <ploutus/pricer/strategy/position_monitor_t.h>
 #include "pricer/strategy/regression_t.h"
 #include "../strategy/regression_fixture.h"
 
 #include <cstdio>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <string>
@@ -52,8 +54,8 @@ namespace
             string name_;
     };
 
-    // 下单回 NEW + ACCEPT，记下撤单与查询；可推送外部委托回报
-    class recovery_td_t final : public sender_i, public external_order_source_i
+    // 下单回 NEW + ACCEPT（silent 时不回，模拟发出后进程马上崩溃），记下撤单与查询；可推送外部委托回报
+    class recovery_td_t : public sender_i, public external_order_source_i
     {
         public:
             void send(msg_t& req, shared_ptr<receptor_i> receptor) override
@@ -61,8 +63,10 @@ namespace
                 if (req.type == msg_t::PLC_ORD)
                 {
                     const auto& place = *static_cast<place_order_t*>(req.buf);
-                    last_td_id = ++next_td_id_;
+                    last_td_id = place.has_td_ref() ? place.td_ref() : ++next_td_id_;
                     recipients[last_td_id] = receptor;
+                    if (silent) return;
+
                     order_result_t result;
                     result.set_local_id(last_td_id);
                     result.set_contract(place.contract());
@@ -116,6 +120,7 @@ namespace
             }
 
             string session = "20261209/1/7";
+            bool silent = false;
             uint64_t last_td_id = 0;
             int cancels = 0;
             vector<string> ext_cancels;
@@ -124,10 +129,36 @@ namespace
             vector<query_order_t::type_t> query_kinds;
             map<uint64_t, shared_ptr<receptor_i>> recipients;
 
-        private:
+        protected:
             uint64_t next_td_id_ = 1000;
+
+        private:
             weak_ptr<receptor_i> listener_;
     };
+
+    // 能在发单前预取柜台单号的 Td（如 CTP）
+    class reserving_td_t final : public recovery_td_t, public order_ref_source_i
+    {
+        public:
+            bool reserve_order_ref(uint64_t& td_id, string& out) override
+            {
+                td_id = ++next_td_id_;
+                out = session;
+                return true;
+            }
+    };
+
+    vector<string> journal_lines(const string& path, const string& event)
+    {
+        vector<string> lines;
+        ifstream in(path);
+        string line;
+        while (getline(in, line))
+        {
+            if (line.compare(0, event.size() + 1, event + " ") == 0) lines.push_back(line);
+        }
+        return lines;
+    }
 
     string temp_journal_path(const char* name)
     {
@@ -246,6 +277,131 @@ TEST_CASE("order journal reads back what it wrote and appends after it", "[trade
         REQUIRE(journal.max_ts_id() == 8);
         REQUIRE(journal.orders().size() == 2);
     }
+    std::remove(path.c_str());
+}
+
+TEST_CASE("order journal reads the Td order id from a place line written with a reserved order ref", "[trade][journal]")
+{
+    map<uint64_t, journal_order_t> orders;
+    REQUIRE(order_journal_t::apply_line(
+        "place ts_id=13 owner=s contract=rb1705 price=3500 volume=2 direction=0 tc=1 td_id=1004 session=20261209/1/7", orders));
+    REQUIRE(orders.at(13).has_place);
+    REQUIRE(orders.at(13).td_id == 1004);
+    REQUIRE(orders.at(13).session == "20261209/1/7");
+
+    const auto path = temp_journal_path("reserved");
+    {
+        order_journal_t journal;
+        REQUIRE(journal.open(path));
+        journal.record_place(14, "s", make_gfd_order("rb1705", 1, 3500.0), 1005, "20261209/1/7");
+        journal.record_place(15, "s", make_gfd_order("rb1705", 1, 3500.0));
+    }
+    order_journal_t journal;
+    REQUIRE(journal.open(path));
+    REQUIRE(journal.orders().at(14).td_id == 1005);
+    REQUIRE(journal.orders().at(14).session == "20261209/1/7");
+    REQUIRE(journal.orders().at(15).td_id == 0);
+    REQUIRE(journal.orders().at(15).session.empty());
+    std::remove(path.c_str());
+}
+
+// Td 能预取单号时，单号和会话跟下单写在同一行、落盘一次，NEW 回报到了不再补写 bind 行
+TEST_CASE("trade_server journals a reserved Td order id with the place line and writes no bind line", "[trade][journal]")
+{
+    config_t::init_conf();
+    const auto path = temp_journal_path("no_bind");
+    auto td = make_shared<reserving_td_t>();
+    auto ts = trade_server_t::new_trade_server(td);
+    REQUIRE(ts->open_journal(path));
+    finish_startup(ts, query_placeorder_t());
+
+    auto strat = make_shared<named_strategy_t>("rb_strat");
+    auto order = make_gfd_order("rb1705", 2, 3500.0);
+    order.set_td_ref(77);   // 策略带来的不算数
+    msg_t request = {msg_t::PLC_ORD, &order};
+    ts->send(request, strat);
+    ts->wait_idle();
+    REQUIRE(td->last_td_id == 1001);
+    REQUIRE(strat->results.size() == 1);
+    REQUIRE(strat->results.back().status() == order_result_t::ACCEPT);
+    const auto ts_id = strat->results.back().local_id();
+
+    // 柜台回报按预取的单号对回这笔单
+    order_result_t fill;
+    fill.set_local_id(1001);
+    fill.set_contract("rb1705");
+    fill.set_exchange_id("E1");
+    fill.set_status(order_result_t::FILLED);
+    fill.set_done(true);
+    fill.set_target_px(3500.0);
+    fill.set_target_vo(2);
+    fill.set_filled_volume(2);
+    fill.set_cancel_volume(0);
+    fill.set_remain_volume(0);
+    fill.set_avg_filled_px(3500.0);
+    fill.set_broker_session(td->session);
+    td->report(fill);
+    ts->wait_idle();
+    REQUIRE(strat->results.back().status() == order_result_t::FILLED);
+    REQUIRE(strat->results.back().local_id() == ts_id);
+    ts.reset();
+
+    const auto places = journal_lines(path, "place");
+    REQUIRE(places.size() == 1);
+    REQUIRE(places[0].find(" td_id=1001 session=20261209/1/7") != string::npos);
+    REQUIRE(journal_lines(path, "bind").empty());
+    std::remove(path.c_str());
+}
+
+// 发出后、Td 还没回 NEW 进程就崩了：流水里只有 place 行。预取过单号的，重启后仍能按单号和会话在柜台找到这笔单
+TEST_CASE("restart adopts an order sent just before a crash when its Td order id was reserved", "[trade][journal][recovery]")
+{
+    config_t::init_conf();
+    const auto path = temp_journal_path("crash");
+    uint64_t old_id = 0;
+    {
+        auto td = make_shared<reserving_td_t>();
+        auto ts = trade_server_t::new_trade_server(td);
+        REQUIRE(ts->open_journal(path));
+        finish_startup(ts, query_placeorder_t());
+        td->silent = true;
+        auto strat = make_shared<named_strategy_t>("rb_strat");
+        old_id = ts->submit_order(make_gfd_order("rb1705", 3, 3500.0), strat);
+        ts->wait_idle();
+        REQUIRE(old_id != 0);
+        REQUIRE(td->last_td_id == 1001);
+        REQUIRE(strat->results.empty());
+    }
+
+    auto td = make_shared<recovery_td_t>();
+    td->session = "20261209/1/8";
+    auto ts = trade_server_t::new_trade_server(td);
+    REQUIRE(ts->open_journal(path));
+    auto strat = make_shared<named_strategy_t>("rb_strat");
+    auto claimed = claim(ts, strat, "rb1705");
+
+    query_placeorder_t orders;
+    orders.set_succeed(true);
+    auto* row = orders.add_info();
+    row->set_local_id(1001);
+    row->set_contract("rb1705");
+    row->set_exchange_id("      E300");
+    row->set_target_px(3500.0);
+    row->set_target_vo(3);
+    row->set_filled_volume(1);
+    row->set_cancel_volume(0);
+    row->set_remain_volume(2);
+    row->set_avg_filled_px(3500.0);
+    row->set_done(false);
+    row->set_broker_session("20261209/1/7");
+    finish_startup(ts, orders);
+
+    REQUIRE(claimed->called);
+    REQUIRE(claimed->state.volume == 1);
+    REQUIRE(claimed->state.live_orders.size() == 1);
+    REQUIRE(claimed->state.live_orders[0].ts_id == old_id);
+    REQUIRE(claimed->state.live_orders[0].remain == 2);
+    ts.reset();
     std::remove(path.c_str());
 }
 

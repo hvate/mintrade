@@ -107,7 +107,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[margin][ledger]` | `trade/order_ledger_invariant_test.cpp` | 账本随机操作序列与独立模型逐步对照 |
 | `[trade][ledger]` | `trade/trade_server_test.cpp` | 重载 `risk.conf` 时生效限额日志、删掉的按品种配置回到默认值 |
 | `[capital_check]` | `trade/trade_server_test.cpp` | 盘中定时查资金、账本与柜台的保证金 / 余量对账 |
-| `[journal]` `[recovery]` | `trade/order_recovery_test.cpp` | 订单日志读写、重启接管上一次运行的在途单；接管旧单撤单走 `EXT_ABT`，拒撤后重撤、撤单完结经 `order_handler_t` 回到 `regression_t` |
+| `[journal]` `[recovery]` | `trade/order_recovery_test.cpp` | 订单日志读写（含发单前预取柜台单号时 `place` 行带单号、不写 `bind`）、重启接管上一次运行的在途单（含发出后马上崩溃、只有 `place` 行的单）；接管旧单撤单走 `EXT_ABT`，拒撤后重撤、撤单完结经 `order_handler_t` 回到 `regression_t` |
 | `[split]` | `trade/order_split_test.cpp` | 反手拆单：按 `close_order` 拆成平仓段 + 开仓段、显式 `CLOSE` 拆平昨 + 平今、`max_size` / 保证金只算开仓段；Ts 父子单的回报汇总、撤父单撤子单、子单全拒才整单拒，`order_handler_t` 按一笔单记账，`split_order_t` 单独合成回报（**8** 例，其中 4 例也带 `[trade_server]`） |
 | `[risk_config]` | `trade/risk_config_test.cpp` | `risk.conf` 解析（品种 → 合约、缺省值）、`from_file`、同一进程两个 Ts 各用各的配置、无参 `reload_config` 重新取配置（**4** 例） |
 | `[actor]` | `runtime/actor_test.cpp` | `actor_t`：单线程按序执行、`call`、命名定时任务按到期先后 / 覆盖 / 取消、`stop` 清队列丢定时任务、线程持有 owner 到退出（**4** 例） |

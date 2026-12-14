@@ -30,6 +30,7 @@
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
 #include "ploutus/interface/lifecycle_i.h"
+#include "ploutus/interface/order_ref_source_i.h"
 
 #include <map>
 #include <cmath>
@@ -262,7 +263,9 @@ namespace ploutus
                 void cancel_adopted_order(uint64_t ts_id, order_state_t& context);
                 void handle_adopted_cancel_rejected(const order_result_t& report);
                 void complete_claim(pending_claim_t& claim);
-                void journal_place(uint64_t id, const place_order_t& order, const std::shared_ptr<receptor_i>& owner);
+                /** 记一行 place 并落盘；td_id 非 0 时连同预取的柜台单号和会话一起记 */
+                void journal_place(uint64_t id, const place_order_t& order, const std::shared_ptr<receptor_i>& owner, uint64_t td_id,
+                    const std::string& session);
                 void handle_order_report(uint64_t ts_id, const order_result_t& result);
                 /** 账本校验并落账、记流水、转发策略；账本拒收时返回 false，不做其他处理 */
                 bool apply_order_report(uint64_t ts_id, order_state_t& order, const order_result_t& td_report);
@@ -284,8 +287,11 @@ namespace ploutus
 
                 /** 规则链准入；拒单时直接回 REJECT 给 receptor 并返回空 */
                 std::optional<decision_t> admit_order(const place_order_t& order, uint64_t id, const std::shared_ptr<receptor_i>& receptor);
-                /** 登记一笔要发给柜台的订单：账本、流水、柜台回报接收方 */
-                order_state_t& track_order(uint64_t id, const place_order_t& order, const decision_t& decision, uint64_t now,
+                /**
+                 * 登记一笔要发给柜台的订单：账本、流水、柜台回报接收方。
+                 * Td 能预取柜台单号时先取号绑进账本，写进 order.td_ref，和下单写在同一行流水里（只落盘一次）。
+                 */
+                order_state_t& track_order(uint64_t id, place_order_t& order, const decision_t& decision, uint64_t now,
                     const std::shared_ptr<receptor_i>& owner);
                 void place_split_order(uint64_t parent_id, const place_order_t& order, const decision_t& decision, uint64_t now,
                     const std::shared_ptr<receptor_i>& receptor, const std::shared_ptr<receptor_i>& owner);
@@ -299,6 +305,8 @@ namespace ploutus
 
             private:
                 std::shared_ptr<i::sender_i> td_adapter_;
+                i::order_ref_source_i* order_refs_ = nullptr;   // td_adapter_ 能预取柜台单号时指向它，否则为空
+                std::string reserved_session_;                    // 预取单号时取回的会话，只在工作线程用，复用不重新分配
                 risk_config_source_t risk_config_source_;
 
                 rule_chain_t rules_;

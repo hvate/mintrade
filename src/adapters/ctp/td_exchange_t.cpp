@@ -92,6 +92,17 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         using _imp_t::set_external_order_receptor;
         using _imp_t::set_session_receptor;
 
+        // 单号和会话在同一把锁里取：登录时两者一起换，不会拿到新会话的号配旧会话
+        bool reserve_order_ref(uint64_t& td_id, std::string& session)
+        {
+            std::unique_lock<std::mutex> lock(ref_mutex_);
+            if (session_key_.empty()) return false;
+
+            td_id = id_++;
+            session = session_key_;
+            return true;
+        }
+
         void reconcile_order(uint64_t td_id, const std::string& session, const std::string& contract,
                              const std::shared_ptr<receptor_i>& receptor)
         {
@@ -658,7 +669,26 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             to.ForceCloseReason = THOST_FTDC_FCC_NotForceClose;
             to.IsAutoSuspend = 0;
 
-            const std::string order_ref = format_order_ref(id_++);
+            // 只在模板的 plc_mutex_ 内调用，last_ref_ 不另加锁
+            uint64_t ref = 0;
+            if (from.has_td_ref())
+            {
+                ref = from.td_ref();
+                // CTP 要求同一会话内 OrderRef 递增：预取到发出之间别的发单方先发了更大的号，或者重新登录换了会话，发出去也会被拒
+                if (ref <= last_ref_ || ref < session_first_ref_.load(std::memory_order_acquire))
+                {
+                    PLOUTUS_LOGE("[ctp][place_order] reserved order_ref={} out of order last_sent={} session_first={}",
+                        ref, last_ref_, session_first_ref_.load(std::memory_order_relaxed));
+                    throw std::runtime_error("reserved order ref out of order");
+                }
+            }
+            else
+            {
+                ref = id_++;
+            }
+            last_ref_ = ref;
+
+            const std::string order_ref = format_order_ref(ref);
             strcpy_s(to.OrderRef, order_ref.c_str());
             return order_ref;
         }
@@ -827,12 +857,17 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 strcpy_s(req.BrokerID, pRspUserLogin->BrokerID);
                 strcpy_s(req.InvestorID, pRspUserLogin->UserID);
                 phost_->ReqSettlementInfoConfirm(&req, nRequestID);
-                // 重连后新会话的 MaxOrderRef 可能小于本进程已用过的值；只增不减，避免 Td 单号与仍在挂的旧单重复
+                // 重连后新会话的 MaxOrderRef 可能小于本进程已用过的值；只增不减，避免 Td 单号与仍在挂的旧单重复。
+                // 单号起点和会话一起换，reserve_order_ref 取到的号和会话总是同一次登录的
                 const uint64_t next = std::strtoull(pRspUserLogin->MaxOrderRef, nullptr, 10) + 1;
+                std::unique_lock<std::mutex> lock(ref_mutex_);
                 uint64_t current = id_.load();
                 while (current < next && !id_.compare_exchange_weak(current, next))
                 {
                 }
+                session_first_ref_.store(id_.load(), std::memory_order_release);
+                session_key_ = session_key(pRspUserLogin->TradingDay, pRspUserLogin->FrontID, pRspUserLogin->SessionID);
+                lock.unlock();
                 PLOUTUS_LOGI("[ctp] login max_order_ref={}", id_);
             }
 
@@ -845,6 +880,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         std::string broker_;
         std::string authcode_;
         std::atomic<uint64_t> id_{0};
+        // 以下是发单前预取 OrderRef（reserve_order_ref）用的
+        std::mutex ref_mutex_;                          // 护 session_key_，以及登录时 id_ 与会话一起换
+        std::string session_key_;                       // 最近一次登录的会话（交易日/FrontID/SessionID）；空 = 还没登录成功过
+        std::atomic<uint64_t> session_first_ref_{0};    // 本次登录会话的第一个 OrderRef；预取的号比它小说明是上个会话取的
+        uint64_t last_ref_ = 0;                         // 最近发出的 OrderRef，只在 do_proto2td_order（plc_mutex_ 内）读写
         // 适配器自己的锁（模板的锁是私有的）：护撤单标识和恢复查询
         std::mutex mutex_;
 
@@ -927,6 +967,11 @@ void td_exchange_t::set_external_order_receptor(const std::shared_ptr<receptor_i
 void td_exchange_t::set_session_receptor(const std::shared_ptr<receptor_i>& receptor)
 {
     impl_->set_session_receptor(receptor);
+}
+
+bool td_exchange_t::reserve_order_ref(uint64_t& td_id, std::string& session)
+{
+    return impl_->reserve_order_ref(td_id, session);
 }
 
 void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)

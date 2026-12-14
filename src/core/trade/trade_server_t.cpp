@@ -143,6 +143,7 @@ std::shared_ptr<receptor_i> ploutus::trade::detail::order_owner(const std::share
 trade_server_t::trade_server_t(std::shared_ptr<i::sender_i> td, risk_config_source_t risk_config, const bool allow_close_today)
   : td_adapter_(std::move(td)), risk_config_source_(std::move(risk_config)), allow_close_today_(allow_close_today)
 {
+    order_refs_ = dynamic_cast<i::order_ref_source_i*>(td_adapter_.get());
     const risk_config_t config = risk_config_source_();
     ledger_ = std::make_shared<order_ledger_t>(allow_close_today_, config);
     guard_.reload(config);
@@ -424,16 +425,32 @@ void trade_server_t::place_order(uint64_t ts_id, place_order_t& order,
     send_to_td(ts_id, request, context);
 }
 
-trade_server_t::order_state_t& trade_server_t::track_order(const uint64_t id, const place_order_t& order, const decision_t& decision,
+trade_server_t::order_state_t& trade_server_t::track_order(const uint64_t id, place_order_t& order, const decision_t& decision,
                                                            const uint64_t now, const std::shared_ptr<receptor_i>& owner)
 {
     order_result_t init_result;
     init_order_result(init_result, order, id, now);
     ledger_->place(id, decision, order, init_result, ledger_->owner_id(owner));
-    journal_place(id, order, owner);
-    guard_.count_order(order.contract());
 
     order_state_t fresh;
+    // 先取柜台单号再记流水：单号和会话跟下单写在同一行、落盘一次，Td 的 NEW 回报到了不用再补一行 bind 落盘
+    uint64_t td_id = 0;
+    if (order_refs_ && order_refs_->reserve_order_ref(td_id, reserved_session_) && ledger_->bind_ids(td_id, id))
+    {
+        order.set_td_ref(td_id);
+        fresh.broker_session = reserved_session_;
+        fresh.journal_bound = true;
+        fresh.journal_session_bound = true;
+    }
+    else
+    {
+        // 策略带来的 td_ref 不算数，没取到号就由 Td 自己分配
+        order.clear_td_ref();
+        td_id = 0;
+    }
+    journal_place(id, order, owner, td_id, fresh.broker_session);
+    guard_.count_order(order.contract());
+
     fresh.receptor = std::make_shared<td_receptor_t>(self_weak_, td_receptor_t::role_t::order, id);
     fresh.owner = owner;
     return orders_.emplace(id, std::move(fresh)).first->second;

@@ -132,6 +132,7 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 | **查询收尾** | 应答回调用 `pending_result<…>(nRequestID)` 取模板建好的缓冲累加；`bIsLast` 时 `complete_query` 交付一次，末包带错误码按失败交付（WARN 带柜台错误信息）。费率查询只回一包空应答（柜台没有该合约费率）时按失败交付 |
 | **撤单** | `ABT_ORD`：`exchange_id` = OrderSysID；交易所代码来自适配器记下的本会话在途委托（按 local_id，且 OrderSysID 须对得上），委托离开在途跟踪时清掉。`EXT_ABT` 撤其他会话 / 上次运行的委托时按 OrderSysID 找交易所代码（来自外部委托回报和委托查询），清空 OrderRef；这类委托终结后不再能按编号撤 |
 | **登录** | `OnRspUserLogin`：下一个 OrderRef 取 `MaxOrderRef + 1`，重连后只增不减；发 `ReqSettlementInfoConfirm` 后基类置 `login_done_`（不等待结算确认回调） |
+| **预取 OrderRef** | CTP 实现 `order_ref_source_i`：`reserve_order_ref` 在同一把锁里取下一个 OrderRef 和最近一次登录的会话（交易日/FrontID/SessionID），还没登录成功过返回 false。随后那笔 `PLC_ORD` 带 `td_ref`，适配器就用它当 OrderRef；它不大于上一笔已发出的 OrderRef，或小于本次登录会话的第一个 OrderRef（重新登录前取的），本地回 `REJECT`、不调 `ReqOrderInsert`。不带 `td_ref` 的单照旧自己取号 |
 | **流文件目录** | CTP 交易 API 的流文件（私有流断点续传位置等）按账户放：默认 `ctp_flow/td_<经纪商>_<账户>/`（`ctp::td_flow_path`，相对当前目录，账户字段里的路径字符换成 `_`），构造时建好目录，建不了抛 `std::runtime_error`；带 `flow_dir` 的构造函数可指定。同一进程里开多个账户互不覆盖续传位置。以前流文件写在当前目录，换目录后第一次启动私有流从当天开头续传，别的会话的历史回报由归属核对挡掉 |
 
 FTDC 映射表与锁见 [exchange/README.md §5](../src/core/exchange/README.md#5-ftdc-模板exchangeftdc)。

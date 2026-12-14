@@ -157,12 +157,13 @@ void trade_server_t::claim_orders(const std::string& owner, const std::string& c
     });
 }
 
-void trade_server_t::journal_place(const uint64_t id, const place_order_t& order, const std::shared_ptr<receptor_i>& owner)
+void trade_server_t::journal_place(const uint64_t id, const place_order_t& order, const std::shared_ptr<receptor_i>& owner,
+                                   const uint64_t td_id, const std::string& session)
 {
     if (!journal_) return;
 
     const auto* named = dynamic_cast<const i::order_owner_name_i*>(owner.get());
-    journal_->record_place(id, named ? named->order_owner_name() : std::string(), order);
+    journal_->record_place(id, named ? named->order_owner_name() : std::string(), order, td_id, session);
 }
 
 void trade_server_t::recover_from_snapshot(const query_placeorder_t* orders)

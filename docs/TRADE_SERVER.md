@@ -57,9 +57,13 @@ flowchart LR
 
 ```
 ledger_->view(contract) → rules_.check(context) → 柜台已登录？ → guard_.check(...)
-  → ledger_->place(id, decision, ...) → journal place → guard_.count_order
+  → ledger_->place(id, decision, ...) → 预取柜台单号（Td 支持时）→ journal place → guard_.count_order
   → router_->add(id, receptor) → td_adapter_->send(msg, td_order_receptor)
 ```
+
+**发单前取柜台单号**：Td 实现 `order_ref_source_i`（目前是 CTP）时，Ts 在写流水前先 `reserve_order_ref` 取下一个 OrderRef 和登录会话，绑进账本，写进 `place_order_t.td_ref` 发给 Td；流水的 `place` 行带上 `td_id=… session=…`，只落盘一次。Td 的 NEW 回报到了不用再补写 `bind` 行、再 `fdatasync` 一次，Ts 工作线程每笔单少一次落盘。另一个好处：发出后、NEW 回报处理前进程崩了，流水里也有单号和会话，重启后能在柜台查到这笔单接管，不会当成柜台没收到。不支持预取的柜台照旧：`place` 行不带单号，NEW 回报带来单号后写 `bind` 行。读回时两种写法都认。
+
+预取到发出之间如果有别的发单方先发了更大的 OrderRef，或者柜台重新登录换了会话，CTP 适配器不发这笔单，本地回 `REJECT`（日志 `reserved order_ref=… out of order`）：CTP 要求同一会话内 OrderRef 递增，发出去也会被拒。实盘只有 Ts 一个发单方，正常不会出现。策略自己带来的 `td_ref` 不算数，Ts 会清掉。
 
 风控拒单不进账本、不登记 receptor、不转发 Td，策略立即收到 `ORD_STS/REJECT`。规则链给出多段（反手拆单）时，每段作为一笔子单各自进账本、发 Td，回报汇总成一笔发给策略，见 [§开平方向与反手拆单](#开平方向与反手拆单)。
 

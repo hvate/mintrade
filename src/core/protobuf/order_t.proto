@@ -37,6 +37,7 @@ message place_order_t
     }
     optional operation_type_t operation_type = 8 [default = NORMAL];
     optional int32 logical_id = 9 [default = -1]; // id assigned by strategy
+    optional fixed64 td_ref = 10;                 // Ts 发单前向 Td 预取的柜台单号（order_ref_source_i）；不填由 Td 自己分配
 }
 
 message batch_place_order_t 

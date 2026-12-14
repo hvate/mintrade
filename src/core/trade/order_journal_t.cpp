@@ -137,6 +137,12 @@ bool order_journal_t::apply_line(const std::string& line, std::map<uint64_t, jou
         order.direction = static_cast<place_order_t::direction_t>(field_i64(fields, "direction"));
         order.time_condition = static_cast<place_order_t::time_condition_t>(field_i64(fields, "tc"));
         order.remain = order.volume;
+        // 发单前预取了柜台单号的，单号和会话在 place 行里；没有的等 bind 行
+        const uint64_t td_id = field_u64(fields, "td_id");
+        if (td_id != 0) order.td_id = td_id;
+
+        const auto session = field(fields, "session");
+        if (!session.empty()) order.session = session;
         order.has_place = !order.contract.empty() && order.volume != 0;
         return order.has_place;
     }
@@ -178,15 +184,34 @@ bool order_journal_t::apply_line(const std::string& line, std::map<uint64_t, jou
     return false;
 }
 
-void order_journal_t::record_place(const uint64_t ts_id, const std::string& owner, const place_order_t& order)
+void order_journal_t::record_place(const uint64_t ts_id, const std::string& owner, const place_order_t& order, const uint64_t td_id,
+                                   const std::string& session)
 {
-    write_line("place ts_id=" + std::to_string(ts_id)
-        + " owner=" + clean(owner)
-        + " contract=" + clean(order.contract())
-        + " price=" + format_double(order.price())
-        + " volume=" + std::to_string(order.volume())
-        + " direction=" + std::to_string(static_cast<int>(order.direction()))
-        + " tc=" + std::to_string(static_cast<int>(order.time_condition())), true);
+    // 发单路径上：一次预留，逐段追加，不拼临时串
+    std::string line;
+    line.reserve(192);
+    line += "place ts_id=";
+    line += std::to_string(ts_id);
+    line += " owner=";
+    line += clean(owner);
+    line += " contract=";
+    line += clean(order.contract());
+    line += " price=";
+    line += format_double(order.price());
+    line += " volume=";
+    line += std::to_string(order.volume());
+    line += " direction=";
+    line += std::to_string(static_cast<int>(order.direction()));
+    line += " tc=";
+    line += std::to_string(static_cast<int>(order.time_condition()));
+    if (td_id != 0)
+    {
+        line += " td_id=";
+        line += std::to_string(td_id);
+        line += " session=";
+        line += clean(session);
+    }
+    write_line(line, true);
 }
 
 void order_journal_t::record_bind(const uint64_t ts_id, const uint64_t td_id, const std::string& session)
@@ -220,7 +245,7 @@ void order_journal_t::write_line(const std::string& line, const bool durable)
 {
     if (!file_) return;
 
-    if (std::fputs((line + "\n").c_str(), file_) < 0 || std::fflush(file_) != 0)
+    if (std::fputs(line.c_str(), file_) < 0 || std::fputc('\n', file_) == EOF || std::fflush(file_) != 0)
     {
         PLOUTUS_LOGE("{} write failed path={}", k_log_tag, path_);
         return;

@@ -321,6 +321,78 @@ TEST_CASE("ctp td: login confirms settlement and order refs continue after MaxOr
     CHECK(f.owner->orders[0].broker_session() == "20261211/1/100");
 }
 
+// Ts 发单前预取 OrderRef，把它和下单写进同一行流水再发
+TEST_CASE("ctp td: a reserved order ref is sent as the OrderRef, out-of-order or stale ones are rejected locally", "[ctp][td]")
+{
+    fixture_t f;
+    auto send = [&f](uint64_t td_ref)
+    {
+        place_order_t order;
+        order.set_timestamp(0);
+        order.set_contract("rb2610");
+        order.set_price(3500.0);
+        order.set_volume(1);
+        order.set_time_condition(place_order_t::GFD);
+        order.set_td_ref(td_ref);
+        msg_t msg = { msg_t::PLC_ORD, &order };
+        f.td->send(msg, f.owner);
+    };
+
+    uint64_t td_id = 0;
+    std::string session;
+    REQUIRE(f.td->reserve_order_ref(td_id, session));
+    CHECK(td_id == 101);
+    CHECK(session == "20261211/1/100");
+    send(td_id);
+    REQUIRE(f.counter.inserts.size() == 1);
+    CHECK(std::string(f.counter.inserts[0].OrderRef) == "         101");
+    REQUIRE(f.owner->orders.size() == 1);
+    CHECK(f.owner->orders[0].local_id() == 101);
+    CHECK(f.owner->orders[0].broker_session() == session);
+
+    // 不带预取号的单接着往后取
+    f.place(1);
+    CHECK(std::string(f.counter.inserts.back().OrderRef) == "         102");
+
+    SECTION("a ref smaller than one already sent is not sent")
+    {
+        uint64_t first = 0;
+        uint64_t second = 0;
+        REQUIRE(f.td->reserve_order_ref(first, session));
+        REQUIRE(f.td->reserve_order_ref(second, session));
+        send(second);
+        send(first);
+        REQUIRE(f.counter.inserts.size() == 3);
+        CHECK(std::string(f.counter.inserts.back().OrderRef) == "         104");
+        const auto& rejected = f.owner->orders.back();
+        CHECK(rejected.status() == order_result_t::REJECT);
+        CHECK(rejected.done());
+    }
+
+    SECTION("a ref reserved before logging in again belongs to the old session")
+    {
+        uint64_t stale = 0;
+        REQUIRE(f.td->reserve_order_ref(stale, session));
+        CHECK(stale == 103);
+
+        f.counter.session_id = 101;
+        f.counter.spi->OnFrontDisconnected(0x1001);
+        f.counter.spi->OnFrontConnected();
+
+        uint64_t fresh = 0;
+        REQUIRE(f.td->reserve_order_ref(fresh, session));
+        CHECK(fresh == 104);
+        CHECK(session == "20261211/1/101");
+
+        send(stale);
+        CHECK(f.counter.inserts.size() == 2);
+        CHECK(f.owner->orders.back().status() == order_result_t::REJECT);
+        send(fresh);
+        REQUIRE(f.counter.inserts.size() == 3);
+        CHECK(std::string(f.counter.inserts.back().OrderRef) == "         104");
+    }
+}
+
 TEST_CASE("ctp td: accepted order is cancelled with its exchange code and OrderSysID", "[ctp][td]")
 {
     fixture_t f;
