@@ -2,10 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — tick journal dump (no strategy).
+ * demo_tick_replay_dump — tick 流水落盘（不跑策略）。
  *
- * MdReplayer (*.new) -> TickDumper -> FileSysDb under replay_dir.
- * Same pipeline as src/examples/python/backtest/replay.py.
+ * MdReplayer（*.new）-> TickDumper -> replay_dir 下的 FileSysDb。
+ * 与 src/examples/python/backtest/replay.py 同一条链路。
  */
 
 #include "demo_common.hpp"

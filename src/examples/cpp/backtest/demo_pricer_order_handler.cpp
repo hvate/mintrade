@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — order_handler_t 本地 SUB_SYM + 短回放 + 报单（无 CTP）。
+ * demo_pricer_order_handler — order_handler_t 本地 SUB_SYM + 短回放 + 报单（无 CTP）。
  *
  * MdReplayer -> Ss -> order_handler_t（is_local 订阅）-> Ts -> TdRander。
  * 回放若干 tick 后演示 gfd_limit_order；展示 order_handler 与 Ss 订阅链，
@@ -76,7 +76,7 @@ int main(int argc, char** argv)
     const size_t ticks = md->run(max_ticks);
     std::cout << "ticks replayed : " << ticks << "\n";
 
-    const uint64_t order_ts = 946684800000000000ULL; // placeholder ns
+    const uint64_t order_ts = 946684800000000000ULL; // 占位时间戳（2000-01-01 的纳秒数）
     handler->gfd_limit_order(order_ts, 1, 3200.0);
     std::cout << "gfd_limit_order vol=1 price=3200.0\n";
     std::cout << "has_bid        : " << (handler->has_bid() ? "yes" : "no") << "\n";

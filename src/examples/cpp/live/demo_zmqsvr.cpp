@@ -2,12 +2,12 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — ZeroMQ market data server (MdReplayer -> zmq::md_server_t).
+ * demo_zmqsvr — ZeroMQ 行情服务端（MdReplayer -> zmq::md_server_t）。
  *
- * Upstream replays tick file (no live CTP in this demo; production uses CTP Md
- * like src/examples/python/live/zmqsvr.py). Clients connect via demo_zmqmd / zmqmd.py.
+ * 上游回放 tick 文件（本示例不连 CTP；生产上用 CTP Md，见 src/examples/python/live/zmqsvr.py）。
+ * 客户端用 demo_zmqmd / zmqmd.py 连接。
  *
- * Endpoints match zmqaddr.py (override with PLOUTUS_ZMQ_PUB_ADDR / PLOUTUS_ZMQ_SVR_ADDR).
+ * 端点与 zmqaddr.py 一致（可用 PLOUTUS_ZMQ_PUB_ADDR / PLOUTUS_ZMQ_SVR_ADDR 覆盖）。
  */
 
 #include "demo_common.hpp"

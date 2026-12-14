@@ -2,12 +2,12 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — RabbitMQ market data server (MdReplayer -> amqp::md_server_t).
+ * demo_amqsvr — RabbitMQ 行情服务端（MdReplayer -> amqp::md_server_t）。
  *
- * Upstream replays tick file (no live CTP in this demo; production uses CTP Md
- * like src/examples/python/live/amqsvr.py). Clients connect via demo_amqmd / amqmd.py.
+ * 上游回放 tick 文件（本示例不连 CTP；生产上用 CTP Md，见 src/examples/python/live/amqsvr.py）。
+ * 客户端用 demo_amqmd / amqmd.py 连接。
  *
- * Requires RabbitMQ on host/port below.
+ * 需要下面的 host / port 上有 RabbitMQ。
  */
 
 #include "demo_common.hpp"

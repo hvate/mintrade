@@ -2,9 +2,9 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — verify length-prefixed tick replay file (market_data_t records).
+ * demo_verify_replay_sample — 校验长度前缀的 tick 回放文件（market_data_t 记录）。
  *
- * Same role as src/examples/python/backtest/verify_replay_sample.py and mddata.py.
+ * 作用同 src/examples/python/backtest/verify_replay_sample.py 和 mddata.py。
  */
 
 #include "demo_common.hpp"

@@ -2,15 +2,15 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — ZeroMQ market data client (ZmqMd -> TickDumper).
+ * demo_zmqmd — ZeroMQ 行情客户端（ZmqMd -> TickDumper）。
  *
- * ZmqMd (zmq::md_exchange_t) -> TickDumper -> FileSysDb.
- * Same pipeline as src/examples/python/live/zmqmd.py.
+ * ZmqMd（zmq::md_exchange_t）-> TickDumper -> FileSysDb。
+ * 与 src/examples/python/live/zmqmd.py 同一条链路。
  *
- * Prerequisite: demo_zmqsvr / zmqsvr.py with matching PUB/SVR addresses (see zmqaddr.py).
+ * 前提：已启动 demo_zmqsvr / zmqsvr.py，PUB / SVR 地址一致（见 zmqaddr.py）。
  *
- * Tick files are stored under PLOUTUS_ZMQ_DB / <trading_day> (YYYYMMDD). When
- * PLOUTUS_TRADING_DAY is unset, the day defaults to the local calendar date at startup.
+ * tick 文件存放在 PLOUTUS_ZMQ_DB / <trading_day>（YYYYMMDD）下。没设
+ * PLOUTUS_TRADING_DAY 时取启动时的本机日历日期。
  */
 
 #include "demo_common.hpp"

@@ -2,12 +2,12 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * CTP connection settings for demo_ctp_live (no hardcoded credentials).
+ * demo_ctp_config — demo_ctp_live 等 CTP 入口的连接配置（代码里不写账号密码）。
  *
- * Resolution order:
- *   1. PLOUTUS_CTP_CONFIG — accounts JSON file (layout of config/ctp_config.example.json).
- *      The file holds passwords: it must be chmod 600 (no group/other access) or loading fails.
- *   2. Environment variables (see load_ctp_config)
+ * 查找顺序：
+ *   1. PLOUTUS_CTP_CONFIG — 账户 JSON 文件（格式见 config/ctp_config.example.json）。
+ *      文件里有密码：必须 chmod 600（组和其他用户没有任何权限），否则拒绝读取。
+ *   2. 环境变量（见 load_ctp_config）
  *
  * 多个交易账户：run.accounts 列出每个账户用哪个 td 条目、跑哪些策略、用哪份风控文件
  * （见 config/ctp_config.multi.example.json）；没有 run.accounts 时只用 run.td_exchange 一个账户。

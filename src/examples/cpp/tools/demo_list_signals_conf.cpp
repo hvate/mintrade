@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — 只读校验 signals.conf 与 symbol_list.conf（不启动 Ss）。
+ * demo_list_signals_conf — 只读校验 signals.conf 与 symbol_list.conf（不启动 Ss）。
  *
  * 对应 src/examples/python/tools/list_signals_conf.py；用于改 conf 或接入 Ss 前检查 port/dep。
  */

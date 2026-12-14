@@ -2,14 +2,14 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo 1 — historical tick replay backtest (single-pass).
+ * demo_historical_tick_replay — 示例 1：历史 tick 回放回测（单遍）。
  *
- * MdReplayer (*.new tick journal) -> Signal Server (live factors) -> Trade Server
- * -> regression strategy. Same pipeline as src/examples/python/backtest/run_factor_replay.py.
+ * MdReplayer（*.new tick 流水）-> Ss（实时算因子）-> Ts
+ * -> regression 策略。与 src/examples/python/backtest/run_factor_replay.py 同一条链路。
  *
- * Prerequisite tick file (from repo root):
+ * 先准备 tick 文件（在仓库根目录执行）：
  *   bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
- *   # or set PLOUTUS_REPLAY_FILE to your own *.new
+ *   # 或者把 PLOUTUS_REPLAY_FILE 指向自己的 *.new
  */
 
 #include "demo_common.hpp"

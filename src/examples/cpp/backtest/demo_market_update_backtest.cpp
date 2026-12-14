@@ -2,14 +2,13 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo 2 — session / live-recorded market_update backtest (bridge RegressionFast).
+ * demo_market_update_backtest — 示例 2：盘中 / 实盘录下的 market_update 回测（bridge RegressionFast）。
  *
- * Reads length-prefixed market_update_t (tick + precomputed signals), drives
- * regression via bridge::regression_fast_t with td_market_t tied to tick prices
- * from MdReplayer. Typical input is recorded from a live or replay session
- * (dump_market_update.py). Same pipeline as src/examples/python/backtest/run_factor_backtest.py.
+ * 读长度前缀的 market_update_t（tick + 预先算好的因子），经 bridge::regression_fast_t 驱动
+ * regression 策略，td_market_t 按 MdReplayer 的 tick 价格成交。输入一般是实盘或回放时录下的
+ * （dump_market_update.py）。与 src/examples/python/backtest/run_factor_backtest.py 同一条链路。
  *
- * Prerequisite (from repo root):
+ * 先准备录播文件（在仓库根目录执行）：
  *   bash scripts/run-ploutus.sh python2 src/examples/python/backtest/dump_market_update.py
  */
 

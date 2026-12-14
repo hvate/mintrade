@@ -2,11 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — L2 / depth live market data -> TickDumper -> FileSysDb.
- * Same pipeline as src/examples/python/adapters/md_l2_template.py.
+ * demo_md_l2_dump — L2 / 深度实盘行情 -> TickDumper -> FileSysDb。
+ * 与 src/examples/python/adapters/md_l2_template.py 同一条链路。
  *
- * Select vendor with PLOUTUS_MD_L2_VENDOR (default remd). Only adapters
- * enabled at CMake time (PLOUTUS_BUILD_*) are available.
+ * 用 PLOUTUS_MD_L2_VENDOR 选柜台（默认 remd）；只有 CMake 时打开了的适配器（PLOUTUS_BUILD_*）可选。
  */
 
 #include "demo_common.hpp"

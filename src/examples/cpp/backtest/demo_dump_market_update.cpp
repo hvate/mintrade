@@ -2,10 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — record market_update (tick + factors) for bridge backtest.
+ * demo_dump_market_update — 录制 market_update（tick + 因子），供 bridge 回测用。
  *
- * MdReplayer -> Signal Server (single-thread) -> SignalDumper -> *.market_update
- * Same pipeline as src/examples/python/backtest/dump_market_update.py.
+ * MdReplayer -> Ss（单线程）-> SignalDumper -> *.market_update
+ * 与 src/examples/python/backtest/dump_market_update.py 同一条链路。
  */
 
 #include "demo_common.hpp"

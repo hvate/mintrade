@@ -2,29 +2,26 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo 3 — live-style trading loop (实盘交易系统骨架).
+ * demo_live_trading_system — 示例 3：仿实盘的交易循环（实盘交易系统骨架）。
  *
- * End-to-end pipeline (replay drives Ss on the main thread, the strategy runs on its own
- * event thread like in live trading, Ts handles orders on its own worker thread):
- *   Market data -> Signal Server (Ss) -> Trade Server (Ts) -> regression strategy
- *   -> position monitor + PnL.
+ * 端到端链路（回放在主线程上驱动 Ss，策略像实盘一样跑在自己的事件线程上，Ts 在自己的工作线程上处理订单）：
+ *   行情 -> Ss -> Ts -> regression 策略
+ *   -> 持仓监控 + 盈亏。
  *
- * Market data: MdReplayer on *.new tick journal stands in for a live exchange Md
- * adapter (CTP / AMQP / ZMQ). For real CTP Md+Td use demo_live_ctp (see README).
- * Ss / Ts / Strategy wiring stays the same.
+ * 行情：MdReplayer 读 *.new tick 流水，代替实盘柜台的 Md 适配器（CTP / AMQP / ZMQ）。
+ * 真连 CTP Md + Td 用 demo_ctp_live（见 src/examples/cpp/README.md）。Ss / Ts / 策略的接法不变。
  *
- * Simulation Td: TdRander (random fill) by default, or TdMarket (tick-priced fills)
- * via PLOUTUS_TD_SIM=market. Live production uses mkt.Td(...) to the broker.
+ * 仿真 Td：默认 TdRander（随机成交），PLOUTUS_TD_SIM=market 时用 TdMarket（按 tick 价格成交）。
+ * 实盘生产用 mkt.Td(...) 连柜台。
  *
- * Same conf and tick sample as run_factor_replay.py (rb1705, rb20161111.new).
+ * 配置和 tick 样本与 run_factor_replay.py 相同（rb1705、rb20161111.new）。
  *
- * Strategy event thread: PLOUTUS_STRATEGY_THREAD / PLOUTUS_STRATEGY_WAIT / PLOUTUS_STRATEGY_CPU,
- * see strategy_engine_from_env in demo_common.hpp (0 = process on the replay / Ts threads).
- * Alerts: always logged; PLOUTUS_ALERT_FILE adds a JSONL file (install_alert_file_from_env).
+ * 策略事件线程：PLOUTUS_STRATEGY_THREAD / PLOUTUS_STRATEGY_WAIT / PLOUTUS_STRATEGY_CPU，
+ * 见 demo_common.hpp 的 strategy_engine_from_env（0 = 在回放 / Ts 线程上直接处理）。
+ * 告警：总会写日志；设了 PLOUTUS_ALERT_FILE 时另外追加到 JSONL 文件（install_alert_file_from_env）。
  *
- * Shutdown: every component is registered with runtime::engine_t; engine.shutdown()
- * stops them in dependency order and joins the Ts worker before main returns
- * (see src/core/runtime/engine_t.h).
+ * 关停：每个组件都登记到 runtime::engine_t；main 返回前 engine.shutdown()
+ * 按依赖顺序停掉它们并 join Ts 工作线程（见 src/core/runtime/engine_t.h）。
  */
 
 #include "demo_common.hpp"
@@ -131,7 +128,7 @@ int main(int argc, char** argv)
     engine.add(engine_t::role_t::td, td, td_mode);
     install_alert_file_from_env();
 
-    // Ss multithread=false: same as run_factor_replay.py (avoid replay races).
+    // Ss 用单线程（multithread=false），与 run_factor_replay.py 相同，避免回放时的竞争
     auto ss = engine.add(engine_t::role_t::signal, signal_server_t::new_signal_server(md, false), "ss");
     auto ts = engine.add(engine_t::role_t::trade, trade_server_t::new_trade_server(td), "ts");
     auto strat = engine.add(engine_t::role_t::strategy,

@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — cond_trader_t 条件单最小用法（MdReplayer + TdRander，无需 CTP）。
+ * demo_cond_trader — cond_trader_t 条件单最小用法（MdReplayer + TdRander，无需 CTP）。
  *
  * 对应 Python prc.CondTrader(md, td, …) 录播路径；默认条件 ">0" + mode "bi" 立即报单，
  * 设置 PLOUTUS_COND_MODE=wait 时改为订阅行情后按价格条件触发。

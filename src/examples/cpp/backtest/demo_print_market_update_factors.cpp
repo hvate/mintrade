@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — 只读打印 *.market_update 中的 tick 与因子（不启动 Ss）。
+ * demo_print_market_update_factors — 只读打印 *.market_update 中的 tick 与因子（不启动 Ss）。
  *
  * 对应 src/examples/python/backtest/print_market_update_factors.py。
  * 需先运行 demo_dump_market_update 或 dump_market_update.py 生成录播文件。

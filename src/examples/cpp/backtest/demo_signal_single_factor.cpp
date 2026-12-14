@@ -2,11 +2,11 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — subscribe ONE signal from signals.conf (minimal Ss output).
+ * demo_signal_single_factor — 只订阅 signals.conf 里的一个因子（Ss 最小输出）。
  *
- * MdReplayer -> signal_server_t; remote SUB_SIG for a single factor name.
- * Good entry point before demo_signal_factor_print (all signals) or local SUB_SIG.
- * Override signal: PLOUTUS_SIGNAL_NAME=rb_bv_DIFF_LINEAR_SHIFT_1s
+ * MdReplayer -> signal_server_t；对单个因子名发远程 SUB_SIG。
+ * 适合在 demo_signal_factor_print（全部因子）或本地 SUB_SIG 之前先跑。
+ * 换因子：PLOUTUS_SIGNAL_NAME=rb_bv_DIFF_LINEAR_SHIFT_1s
  */
 
 #include "demo_common.hpp"

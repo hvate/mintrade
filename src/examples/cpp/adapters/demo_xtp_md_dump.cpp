@@ -2,11 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — XTP live market data -> TickDumper -> FileSysDb.
- * Same pipeline as src/examples/python/adapters/xtp.py.
+ * demo_xtp_md_dump — XTP 实盘行情 -> TickDumper -> FileSysDb。
+ * 与 src/examples/python/adapters/xtp.py 同一条链路。
  *
- * Requires PLOUTUS_BUILD_XTP=ON and vendor libs under src/adapters/xtp/.
- * Credentials via environment (no hardcoded accounts).
+ * 需要 PLOUTUS_BUILD_XTP=ON，柜台库放在 src/adapters/xtp/ 下。账号从环境变量读，代码里不写账号。
  */
 
 #include "demo_common.hpp"

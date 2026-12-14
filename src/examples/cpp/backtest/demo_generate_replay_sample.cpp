@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — 生成长度前缀 *.new 录播小样（↔ generate_replay_sample.py）。
+ * demo_generate_replay_sample — 生成长度前缀 *.new 录播小样（↔ generate_replay_sample.py）。
  *
  * 写入 market_data_t 序列化帧：<uint32_le len><protobuf payload>…
  * 默认输出 tick_replay_file()（rb<交易日>.new），可用 argv 或 PLOUTUS_REPLAY_FILE 覆盖。

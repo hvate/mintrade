@@ -2,26 +2,26 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — live CTP Md → signal_server_t → text log of PUB_SIG.
+ * demo_ctp_signal_live — CTP 实盘 Md → signal_server_t → PUB_SIG 写成文本日志。
  *
- * Same receptor/SUB_SIG pattern as demo_signal_single_factor, but Md is
- * ctp::md_exchange_t instead of MdReplayer. No Td / strategy / orders.
+ * receptor / SUB_SIG 的用法同 demo_signal_single_factor，只是 Md 换成
+ * ctp::md_exchange_t 而不是 MdReplayer。不接 Td、不跑策略、不下单。
  *
- * Build: PLOUTUS_BUILD_CPP_EXAMPLES=ON, PLOUTUS_BUILD_CTP=ON.
- * CTP SDK: src/adapters/ctp/v6.3.15/lib/
+ * 编译：PLOUTUS_BUILD_CPP_EXAMPLES=ON、PLOUTUS_BUILD_CTP=ON。
+ * CTP SDK：src/adapters/ctp/v6.3.15/lib/
  *
- * Config:
- *   - JSON: export PLOUTUS_CTP_CONFIG=/path/to/ctp_config.json
- *   - Or env: PLOUTUS_CTP_MD_IP, PLOUTUS_CTP_MD_BROKER, PLOUTUS_CTP_MD_USER,
+ * 配置：
+ *   - JSON：export PLOUTUS_CTP_CONFIG=/path/to/ctp_config.json
+ *   - 或环境变量：PLOUTUS_CTP_MD_IP、PLOUTUS_CTP_MD_BROKER、PLOUTUS_CTP_MD_USER、
  *     PLOUTUS_CTP_MD_PASSWORD
  *
- * Signal / log:
- *   PLOUTUS_SIGNAL_NAME     — signals.conf key (default rb_tv_TYPE_5s)
- *   PLOUTUS_SIGNAL_LOG      — output text file (default signal_live.log)
- *   PLOUTUS_RUN_SECONDS     — exit after N seconds (default 300; 0 = forever)
- *   PLOUTUS_PRINT_MAX_ROWS  — also echo first N rows to stdout (default 20)
+ * 因子 / 输出：
+ *   PLOUTUS_SIGNAL_NAME     — signals.conf 里的因子名（默认 rb_tv_TYPE_5s）
+ *   PLOUTUS_SIGNAL_LOG      — 输出的文本文件（默认 signal_live.log）
+ *   PLOUTUS_RUN_SECONDS     — 跑 N 秒后退出（默认 300；0 = 一直跑）
+ *   PLOUTUS_PRINT_MAX_ROWS  — 前 N 行同时打到 stdout（默认 20）
  *
- * Runtime:
+ * 运行：
  *   export PLOUTUS_CTP_CONFIG=/path/to/ctp_config.json
  *   bash scripts/run-ploutus.sh build/bin/demo_ctp_signal_live
  */

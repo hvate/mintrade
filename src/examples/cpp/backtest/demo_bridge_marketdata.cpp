@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — 纯 tick 录播 + bridge_marketdata_t + td_pats 仿真撮合，输出 PnL 统计。
+ * demo_bridge_marketdata — 纯 tick 录播 + bridge_marketdata_t + td_pats 仿真撮合，输出盈亏统计。
  *
  * 读取长度前缀 market_data_t（*.new），不经 Ss 预录因子；对应 bridge README §bridge_marketdata_t。
  */

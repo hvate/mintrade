@@ -2,10 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — standalone Signal Server: remote SUB_SIG + SUB_SYM, print PUB_SIG factors.
+ * demo_signal_factor_print — 单独跑 Ss：远程 SUB_SIG + SUB_SYM，打印 PUB_SIG 因子。
  *
- * MdReplayer -> signal_server_t (no Ts / Strategy / SignalDumper)
- * Same conf as dump_market_update.py; demonstrates merger_t batch PUB_SIG chain.
+ * MdReplayer -> signal_server_t（不接 Ts / 策略 / SignalDumper）
+ * 配置与 dump_market_update.py 相同；演示 merger_t 批量 PUB_SIG 链路。
  */
 
 #include "demo_common.hpp"

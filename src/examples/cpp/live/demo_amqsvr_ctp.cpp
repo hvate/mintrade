@@ -2,25 +2,25 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — RabbitMQ market data server (CTP Md -> amqp::md_server_t).
+ * demo_amqsvr_ctp — RabbitMQ 行情服务端（CTP Md -> amqp::md_server_t）。
  *
- * Production equivalent: src/examples/python/live/amqsvr.py (CTP mode).
- * Replay demo without CTP: build/ploutus/demo_amqsvr (MdReplayer).
+ * 生产上对应 src/examples/python/live/amqsvr.py（CTP 模式）。
+ * 不连 CTP 的回放版：build/bin/demo_amqsvr（MdReplayer）。
  *
- * Build: PLOUTUS_BUILD_CPP_EXAMPLES=ON, PLOUTUS_BUILD_CTP=ON, PLOUTUS_BUILD_AMQP=ON.
- * CTP SDK: src/adapters/ctp/v6.3.15/lib/
+ * 编译：PLOUTUS_BUILD_CPP_EXAMPLES=ON、PLOUTUS_BUILD_CTP=ON、PLOUTUS_BUILD_AMQP=ON。
+ * CTP SDK：src/adapters/ctp/v6.3.15/lib/
  *
- * Config (no credentials in source):
- *   - JSON: export PLOUTUS_CTP_CONFIG=/path/to/ctp_config.json
- *     (see ctp_config.example.json; md_ctp or run.md_exchange)
- *   - Or env: PLOUTUS_CTP_MD_IP, PLOUTUS_CTP_MD_BROKER, PLOUTUS_CTP_MD_USER,
+ * 配置（代码里不写账号密码）：
+ *   - JSON：export PLOUTUS_CTP_CONFIG=/path/to/ctp_config.json
+ *     （见 config/ctp_config.example.json；md_ctp 或 run.md_exchange）
+ *   - 或环境变量：PLOUTUS_CTP_MD_IP、PLOUTUS_CTP_MD_BROKER、PLOUTUS_CTP_MD_USER、
  *     PLOUTUS_CTP_MD_PASSWORD
  *
- * AMQP: PLOUTUS_AMQP_HOST, PLOUTUS_AMQP_PORT, PLOUTUS_AMQP_USER, PLOUTUS_AMQP_PASSWORD
+ * AMQP：PLOUTUS_AMQP_HOST、PLOUTUS_AMQP_PORT、PLOUTUS_AMQP_USER、PLOUTUS_AMQP_PASSWORD
  *
- * Runtime:
+ * 运行：
  *   export LD_LIBRARY_PATH=build/ploutus:src/adapters/ctp/v6.3.15/lib:$LD_LIBRARY_PATH
- *   build/ploutus/demo_amqsvr_ctp
+ *   build/bin/demo_amqsvr_ctp
  */
 
 #include "demo_ctp_config.hpp"

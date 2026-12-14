@@ -2,11 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — USTP live market data -> TickDumper -> FileSysDb.
- * Same pipeline as src/examples/python/adapters/ustp.py.
+ * demo_ustp_md_dump — USTP 实盘行情 -> TickDumper -> FileSysDb。
+ * 与 src/examples/python/adapters/ustp.py 同一条链路。
  *
- * Requires PLOUTUS_BUILD_USTP=ON and vendor libs under src/adapters/ustp/.
- * Credentials via environment (no hardcoded accounts).
+ * 需要 PLOUTUS_BUILD_USTP=ON，柜台库放在 src/adapters/ustp/ 下。账号从环境变量读，代码里不写账号。
  */
 
 #include "demo_common.hpp"

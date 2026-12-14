@@ -2,11 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — REM live Td queries (position / instrument / commission).
- * Python peer: src/examples/python/adapters/rem_trade.py
+ * demo_rem_td_query — REM 实盘 Td 查询（持仓 / 合约 / 手续费）。
+ * 对应的 Python 脚本：src/examples/python/adapters/rem_trade.py
  *
- * Requires PLOUTUS_BUILD_REM=ON and vendor libs under src/adapters/rem/.
- * Credentials via environment (no hardcoded accounts).
+ * 需要 PLOUTUS_BUILD_REM=ON，柜台库放在 src/adapters/rem/ 下。账号从环境变量读，代码里不写账号。
  */
 
 #include "demo_common.hpp"

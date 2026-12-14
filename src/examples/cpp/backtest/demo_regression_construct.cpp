@@ -2,10 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — regression_t 构造 smoke（不跑 Md）。
+ * demo_regression_construct — regression_t 构造冒烟（不跑 Md）。
  *
  * 加载 strategy_info.conf / signals.conf，经 Ts + Ss 构造 regression_t，
- * 打印合约、PnL、参数与风控；不调用 start()、不 replay tick。
+ * 打印合约、盈亏、参数与风控；不调用 start()、不 replay tick。
  * 对应单测 regression_smoke_test "[regression][smoke]" 的可执行版入门。
  */
 

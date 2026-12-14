@@ -2,9 +2,8 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — TdRander + Tcon console trading (IOC open orders).
- *
- * Same pipeline as src/examples/python/tdrand.py.
+ * demo_td_console_orders — TdRander + Tcon 控制台交易（IOC 开仓单）。
+ * 与 src/examples/python/tools/td_rand.py 同一条链路。
  */
 
 #include "demo_common.hpp"

@@ -2,10 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — PricerX-style callback pricer on replayed ticks.
+ * demo_pricerx_callback — PricerX 式回调 pricer 跑回放 tick。
  *
- * MdReplayer + TdRander -> callback_pricer_t (subscribe + place_order).
- * Same pipeline as src/examples/python/backtest/test_pricerx.py.
+ * MdReplayer + TdRander -> callback_pricer_t（订阅 + place_order）。
+ * 与 src/examples/python/backtest/test_pricerx.py 同一条链路。
  */
 
 #include "demo_common.hpp"

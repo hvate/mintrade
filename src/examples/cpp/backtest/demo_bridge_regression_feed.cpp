@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — bridge::regression_host_t 手工 feed tick / signal，读取 get_pnl。
+ * demo_bridge_regression_feed — bridge::regression_host_t 手工喂 tick / signal，读取 get_pnl。
  *
  * 对应 tests/backtest/bridge_regression_smoke_test.cpp 的可执行版入门。
  */

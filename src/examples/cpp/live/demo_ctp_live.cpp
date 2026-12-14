@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * CTP 实盘入口 — Md -> Ss -> regression -> Ts -> Td，订单真实发往柜台。
+ * demo_ctp_live — CTP 实盘入口：Md -> Ss -> regression -> Ts -> Td，订单真实发往柜台。
  * 配置路径全部写死在代码中，部署时无需 export 任何配置路径环境变量。
  *
  * 多个交易账户：ctp_config.json 的 run.accounts 里每个账户一项（td 条目、策略列表、风控文件），
@@ -10,10 +10,10 @@
  * 没写 run.accounts 时只有 run.td_exchange 一个账户，跑 PLOUTUS_STRATEGY 一个策略、用全局 risk.conf。
  * CTP 交易流文件按账户放在 ctp_flow/td_<经纪商>_<账户>/（td 条目里的 flow_path 可改）。
  *
- * Build: PLOUTUS_BUILD_CPP_EXAMPLES=ON, PLOUTUS_BUILD_CTP=ON.
+ * 编译：PLOUTUS_BUILD_CPP_EXAMPLES=ON、PLOUTUS_BUILD_CTP=ON。
  *
- * Runtime:
- *   build/ploutus/demo_ctp_live
+ * 运行：
+ *   build/bin/demo_ctp_live
  *
  * 固定路径：
  *   CTP 连接配置   : /shared/ctp_config.json
@@ -26,7 +26,7 @@
  * 仍保留的运行参数环境变量（非配置路径）：
  *   PLOUTUS_RUN_SECONDS       运行时长（秒；0 = 直到策略自行停止）
  *   PLOUTUS_STRATEGY          策略名（默认 regression.smoke；只用于没写 strategies 的单账户）
- *   PLOUTUS_TRADING_DAY       交易日（本入口未刷新为当天，默认 20161111）
+ *   PLOUTUS_TRADING_DAY       交易日（不设时取本机当天；以 CTP 登录给的为准，不一致时提示）
  *   PLOUTUS_STATUS_INTERVAL   状态打印间隔（秒，默认 60）
  *   PLOUTUS_STRATEGY_THREAD   策略事件线程（默认 1 开；0 关，行情 / 回报在 Ss / Ts 线程上直接处理）
  *   PLOUTUS_STRATEGY_WAIT     事件线程空闲等待方式：blocking（默认）/ phased / yielding / busy_spin
@@ -422,7 +422,7 @@ int main()
     // 配置路径写死：覆盖任何外部同名变量，避免部署时误指向别的目录。
     setenv("PLOUTUS_CONFIG_DIR", CONFIG_DIR, 1);
 
-    // exchange key 由 /shared/ctp_config.json 的 run 块决定；
+    // 用 exchanges 里的哪个 md / td 条目由 /shared/ctp_config.json 的 run 块决定；
     // 清掉外部同名变量，防止误指向别的 exchanges 条目。
     unsetenv("PLOUTUS_CTP_MD_KEY");
     unsetenv("PLOUTUS_CTP_TD_KEY");

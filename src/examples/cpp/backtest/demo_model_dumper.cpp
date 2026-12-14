@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — model_dumper_t 按 strategy_info.conf 模型落盘 signal_update 快照。
+ * demo_model_dumper — model_dumper_t 按 strategy_info.conf 模型落盘 signal_update 快照。
  *
  * MdReplayer -> Ss(multi_thread=false) -> model_dumper_t -> *.model_dump
  * 对应 pricer/strategy README 中 model_dumper_t；录播输入同 demo_dump_market_update。

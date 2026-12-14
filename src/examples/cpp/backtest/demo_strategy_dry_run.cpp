@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — Strategy 全链路 dry-run（录播 + Ss + Ts + regression，不成交）。
+ * demo_strategy_dry_run — 策略全链路空跑（录播 + Ss + Ts + regression，不成交）。
  *
  * MdReplayer -> Ss -> regression_t -> Ts -> td_dry_run_t（打印 PLC_ORD 并 REJECT）。
  * 与 demo_historical_tick_replay（TdRander 真实仿真成交）对照；

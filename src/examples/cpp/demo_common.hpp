@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * demo_common — 本头文件类型与接口声明。
+ * demo_common — 示例共用的小工具：仓库 / 配置 / 回放目录的查找，交易日，策略引擎和告警出口的环境变量配置。
  */
 #ifndef PLOUTUS_EXAMPLES_DEMO_COMMON_HPP
 #define PLOUTUS_EXAMPLES_DEMO_COMMON_HPP

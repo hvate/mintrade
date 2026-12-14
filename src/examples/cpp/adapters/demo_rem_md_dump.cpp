@@ -2,11 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — REM live market data -> TickDumper -> FileSysDb.
- * Same pipeline as src/examples/python/adapters/rem.py.
+ * demo_rem_md_dump — REM 实盘行情 -> TickDumper -> FileSysDb。
+ * 与 src/examples/python/adapters/rem.py 同一条链路。
  *
- * Requires PLOUTUS_BUILD_REM=ON and vendor libs under src/adapters/rem/.
- * Credentials via environment (no hardcoded accounts).
+ * 需要 PLOUTUS_BUILD_REM=ON，柜台库放在 src/adapters/rem/ 下。账号从环境变量读，代码里不写账号。
  */
 
 #include "demo_common.hpp"

@@ -2,9 +2,9 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — query_dumper_t 按合约查询手续费并落盘（↔ query_contract.py）。
+ * demo_query_dumper_commission — query_dumper_t 按合约查询手续费并落盘（↔ query_contract.py）。
  *
- * 默认使用 mock Td（无需 CTP）；设置 PLOUTUS_USE_CTP=1 且配置 PLOUTUS_CTP_CONFIG
+ * 默认使用模拟 Td（无需 CTP）；设置 PLOUTUS_USE_CTP=1 且配置 PLOUTUS_CTP_CONFIG
  * 时可走真实柜台（需有效凭证，勿提交密码）。
  */
 

@@ -2,12 +2,12 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — local SUB_SIG: cacher_t + pinger_t empty PUB_SIG pulse.
+ * demo_signal_local_sub — 本地 SUB_SIG：cacher_t + pinger_t 发空 PUB_SIG 脉冲。
  *
- * MdReplayer -> signal_server_t (no Ts / Strategy / SignalDumper)
- * is_local=true on SUB_SIG / SUB_SYM; factor values live in local signal::signal_t
- * (delivered via ACK_SIG pointer). PUB_SIG with buf=nullptr is the batch-end sync pulse.
- * Contrast with demo_signal_factor_print (remote merger_t protobuf chain).
+ * MdReplayer -> signal_server_t（不接 Ts / 策略 / SignalDumper）
+ * SUB_SIG / SUB_SYM 设 is_local=true；因子值放在本地 signal::signal_t 里
+ * （经 ACK_SIG 的指针交付）。buf=nullptr 的 PUB_SIG 是一批结束时的同步脉冲。
+ * 对照 demo_signal_factor_print（远程 merger_t protobuf 链路）。
  */
 
 #include "demo_common.hpp"

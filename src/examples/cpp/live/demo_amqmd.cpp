@@ -2,12 +2,12 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — RabbitMQ market data client (AmqMd -> TickDumper).
+ * demo_amqmd — RabbitMQ 行情客户端（AmqMd -> TickDumper）。
  *
- * AmqpMd (amqp::md_exchange_t) -> TickDumper -> FileSysDb.
- * Same pipeline as src/examples/python/live/amqmd.py.
+ * AmqpMd（amqp::md_exchange_t）-> TickDumper -> FileSysDb。
+ * 与 src/examples/python/live/amqmd.py 同一条链路。
  *
- * Prerequisite: RabbitMQ on localhost:5672 and demo_amqsvr / amqsvr.py (publisher).
+ * 前提：localhost:5672 上有 RabbitMQ，并已启动 demo_amqsvr / amqsvr.py（发布端）。
  */
 
 #include "demo_common.hpp"

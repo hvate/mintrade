@@ -2,11 +2,11 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — tick replay -> time bars (OHLCV) + Signal Server factors.
+ * demo_bar_factor — tick 回放 -> 时间 K 线（OHLCV）+ Ss 因子。
  *
- * MdReplayer -> SUB_SYM -> PUB_MKT drives update_bar_data() K-lines;
- * MdReplayer -> Ss -> PUB_SIG prints rb_tv / rb_bv style factors from signals.conf.
- * No live CTP; same replay sample as demo_historical_tick_replay.
+ * MdReplayer -> SUB_SYM -> PUB_MKT 驱动 update_bar_data() 生成 K 线；
+ * MdReplayer -> Ss -> PUB_SIG 打印 signals.conf 里 rb_tv / rb_bv 这类因子。
+ * 不连 CTP；回放样本与 demo_historical_tick_replay 相同。
  */
 
 #include "demo_common.hpp"

@@ -2,9 +2,9 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — query_dumper_t 查询持仓并落盘（↔ query_position.py）。
+ * demo_query_dumper_position — query_dumper_t 查询持仓并落盘（↔ query_position.py）。
  *
- * 默认使用 mock Td（无需 CTP）；设置 PLOUTUS_USE_CTP=1 时需有效柜台凭证。
+ * 默认使用模拟 Td（无需 CTP）；设置 PLOUTUS_USE_CTP=1 时需有效柜台凭证。
  */
 
 #include "demo_common.hpp"
