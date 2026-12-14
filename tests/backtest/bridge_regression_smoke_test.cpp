@@ -1,10 +1,10 @@
 /*
- * Extended smoke tests for bridge::regression_t.
+ * Extended smoke tests for bridge::regression_host_t.
  */
 
 #include "config_fake.h"
 #include "regression_fixture.h"
-#include "ploutus/backtest/bridge/regression_t.h"
+#include "ploutus/backtest/bridge/regression_host_t.h"
 
 #include <protobuf/order_t.pb.h>
 #include <protobuf/signal_t.pb.h>
@@ -19,7 +19,7 @@ using namespace regression_test;
 
 namespace
 {
-    void feed_pb_md(regression_t& bridge,
+    void feed_pb_md(regression_host_t& bridge,
                     const std::string& contract,
                     double bid,
                     double ask,
@@ -30,7 +30,7 @@ namespace
         bridge.feed(msg_t::PUB_MKT, md.SerializeAsString());
     }
 
-    void feed_pb_sig(regression_t& bridge,
+    void feed_pb_sig(regression_host_t& bridge,
                      const std::string& name,
                      double value,
                      uint64_t time)
@@ -42,19 +42,19 @@ namespace
 
 } // namespace
 
-TEST_CASE("bridge regression_t smoke construct", "[bridge][regression][smoke]")
+TEST_CASE("bridge regression_host_t smoke construct", "[bridge][regression][smoke]")
 {
     config_t::init_conf();
-    regression_t bridge("regression.smoke");
+    regression_host_t bridge("regression.smoke");
     REQUIRE(bridge.get_pnl() == Approx(0.0));
     REQUIRE_FALSE(bridge.is_stop());
     REQUIRE(bridge.spit().empty());
 }
 
-TEST_CASE("bridge regression_t feed tick and signal without crash", "[bridge][regression][smoke]")
+TEST_CASE("bridge regression_host_t feed tick and signal without crash", "[bridge][regression][smoke]")
 {
     config_t::init_conf();
-    regression_t bridge("regression.smoke");
+    regression_host_t bridge("regression.smoke");
     const uint64_t t_sig = session_exchange_ns(9, 30, 0);
     const uint64_t t_md = t_sig + 1000000000ULL;
 
@@ -66,10 +66,10 @@ TEST_CASE("bridge regression_t feed tick and signal without crash", "[bridge][re
     REQUIRE_FALSE(bridge.is_stop());
 }
 
-TEST_CASE("bridge regression_t ord sts feed", "[bridge][regression][smoke]")
+TEST_CASE("bridge regression_host_t ord sts feed", "[bridge][regression][smoke]")
 {
     config_t::init_conf();
-    regression_t bridge("regression.smoke");
+    regression_host_t bridge("regression.smoke");
 
     order_result_t result;
     fill_pb_order_result(result, "rb1705", 1, order_result_t::FILLED, true, 1, 3200.0);
@@ -78,10 +78,10 @@ TEST_CASE("bridge regression_t ord sts feed", "[bridge][regression][smoke]")
     REQUIRE_FALSE(bridge.is_stop());
 }
 
-TEST_CASE("bridge regression_t strong signal may emit place order", "[bridge][regression]")
+TEST_CASE("bridge regression_host_t strong signal may emit place order", "[bridge][regression]")
 {
     config_t::init_conf();
-    regression_t bridge("regression.smoke");
+    regression_host_t bridge("regression.smoke");
     const uint64_t t_sig = session_exchange_ns(9, 30, 0);
     const uint64_t t_md = t_sig + 1000000000ULL;
 

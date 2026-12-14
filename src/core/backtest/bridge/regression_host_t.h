@@ -2,12 +2,12 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * bridge::regression_t — 轻量策略宿主：内嵌 mock Ss/Td，feed 注入行情与因子，供 Python/外部驱动回测。
+ * bridge::regression_host_t — 轻量策略宿主：内嵌 mock Ss/Td，feed 注入行情与因子，供 Python/外部驱动回测。
  *
  * 与 pricer::regression_t 不同，本类通过 spit/feed 字符串协议交互，不连真实 Ts/Ss 进程。
  */
-#ifndef __PLOUTUS_BRIDGE_REGRESSION_T__
-#define __PLOUTUS_BRIDGE_REGRESSION_T__
+#ifndef __PLOUTUS_BRIDGE_REGRESSION_HOST_T__
+#define __PLOUTUS_BRIDGE_REGRESSION_HOST_T__
 
 #include "pricer/strategy/regression_t.h"
 
@@ -18,16 +18,16 @@ namespace ploutus
 {
     namespace bridge
     {
-        class regression_t
+        class regression_host_t
         {
             public:
                 /**
                  * @param input_param 策略配置字符串（含 strategy 名等）。
                  */
-                explicit regression_t(const std::string& input_param);
-                regression_t(const regression_t&) = delete;
-                regression_t& operator = (const regression_t&) = delete;
-                ~regression_t() = default;
+                explicit regression_host_t(const std::string& input_param);
+                regression_host_t(const regression_host_t&) = delete;
+                regression_host_t& operator = (const regression_host_t&) = delete;
+                ~regression_host_t() = default;
 
                 /** 取出最近一笔下单请求的序列化内容，并清空缓冲区。 */
                 std::string take_serialized_order();

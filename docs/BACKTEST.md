@@ -535,7 +535,7 @@ pnl, filled, rejected, filled_qty, cancel_qty, last_ts, slip = rf.get_stat()
 5. [`src/core/backtest/bridge/regression_fast_t.h`](../src/core/backtest/bridge/regression_fast_t.h) — bridge 回测  
 6. [`src/python/scripts/backtest.py`](../src/python/scripts/backtest.py) — Python ctypes 封装  
 
-注意命名空间：`ploutus::bridge::regression_t`（回测包装）与 `ploutus::pricer::strategy::regression_t`（策略实现）**不是同一个类**。
+注意命名空间：`ploutus::bridge::regression_host_t`（回测包装）与 `ploutus::pricer::strategy::regression_t`（策略实现）**不是同一个类**（回测包装以前也叫 `regression_t`，已改名）。
 
 ---
 

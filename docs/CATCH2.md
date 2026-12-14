@@ -267,7 +267,7 @@ cd build-ut/ploutus && ./ut "[my_module]"
 **两套 regression 勿混淆**：
 
 - `ploutus::pricer::strategy::regression_t` — 实盘/因子链路策略核心
-- `ploutus::bridge::regression_t` — 回测薄包装（`feed` / `get_pnl` / `spit`）
+- `ploutus::bridge::regression_host_t` — 回测薄包装（`feed` / `get_pnl` / `spit`）
 
 专节表格见 [tests/README.md](../tests/README.md#regression--bridge-专节)。
 

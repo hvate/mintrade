@@ -10,9 +10,9 @@
 
 Python 封装：[`backtest.py`](../../../python/scripts/backtest.py)（`RegressionFast`、`BridgeMarketdata`、`Regression`），经 `libc_mod.so` 调用本目录 C++ 类型。完整两阶段流程见 [BACKTEST.md](../../../../docs/BACKTEST.md)（勿在本文件重复）；策略 `recv` 与 `pricer_type` 语义见 [pricer/strategy/README.md](../../pricer/strategy/README.md)。
 
-命名空间：`ploutus::bridge`。头文件通过 [`include/ploutus/bridge/`](../../../../include/ploutus/backtest/bridge/) symlink 发布（`bash scripts/create-include-symlinks.sh`）。
+命名空间：`ploutus::bridge`。头文件经 [`include/ploutus/backtest/`](../../../../include/ploutus/backtest/) symlink 发布，写法 `#include <ploutus/backtest/bridge/...>`。
 
-> **命名注意：** 本目录的 `bridge::regression_t` 是 **回测包装/单测喂数器**，与 `ploutus::pricer::strategy::regression_t`（主策略类）不同；后者由 bridge 各变体经 `new_strategy` 实例化。
+> **命名注意：** 本目录的 `bridge::regression_host_t`（原名 `bridge::regression_t`，和策略类同名，已改名）是 **回测包装/单测喂数器**，与 `ploutus::pricer::strategy::regression_t`（主策略类）不同；后者由 bridge 各变体经 `new_strategy` 实例化。
 
 ---
 
@@ -68,7 +68,7 @@ src/core/backtest/bridge/
 | `bridge_marketdata_t` | `public bridge_t` | 内嵌 `tick_replay_feed_t` 读 tick 文件，支持多策略消费同一份录播 |
 | `regression_fast_t` | 独立类 | 内嵌 `market_update_replay_t` 读并缓存 `market_update`，可重复运行单策略以扫描参数 |
 | `regressionv3_t` | 独立类 | 构造时注入**外部** `sender_i`（真实 Signal Server）；`new_strategy` + 统计查询，**无**自带录播 `run()`（由 `MdReplayer` 等外部驱动） |
-| `bridge::regression_t` | 独立类 | `feed()` 注入行情、因子和订单回报，`take_serialized_order()` 取出并清空最近一笔下单请求 |
+| `bridge::regression_host_t` | 独立类 | `feed()` 注入行情、因子和订单回报，`take_serialized_order()` 取出并清空最近一笔下单请求 |
 
 ### 3.1 `regression_fast_t` vs `regressionv3_t`
 
@@ -136,7 +136,7 @@ sequenceDiagram
 - 读入 tick 后，对订阅该合约的策略 receptor 广播 `PUB_MKT`，再 `process_orders()`。
 - 适合**无预计算因子**、仅验证行情驱动逻辑或多策略并行。
 
-### 4.3 `bridge::regression_t`（单测喂数）
+### 4.3 `bridge::regression_host_t`（单测喂数）
 
 | `feed` 类型 | 行为 |
 |-------------|------|
@@ -166,7 +166,7 @@ sequenceDiagram
 | `Regression(name, day, td, ss)` | `regressionv3_t` | 外部 Signal Server；仅统计查询，录播由脚本驱动 |
 | `Bridge` | `bridge_t` | **仅** `BridgeMarketdata` 使用；`get_stat()` 等 |
 
-`bridge::regression_t` **未**暴露给 Python；C++ 单测与 `demo_bridge_regression_feed` 使用。
+`bridge::regression_host_t` **未**暴露给 Python；C++ 单测与 `demo_bridge_regression_feed` 使用。
 
 ---
 
@@ -177,7 +177,7 @@ sequenceDiagram
 ```
 backtest/bridge/bridge_t.cpp
 backtest/bridge/bridge_marketdata_t.cpp
-backtest/bridge/regression_t.cpp
+backtest/bridge/regression_host_t.cpp
 backtest/bridge/regression_v3_t.cpp
 backtest/bridge/regression_fast_t.cpp
 ```
@@ -225,7 +225,7 @@ pos_sig, neg_sig = rf.get_signal()
 |------------|----------|
 | `demo_market_update_backtest` | `regression_fast_t` |
 | `demo_bridge_marketdata` | `bridge_marketdata_t` + `td_pats_t` |
-| `demo_bridge_regression_feed` | `bridge::regression_t::feed` |
+| `demo_bridge_regression_feed` | `bridge::regression_host_t::feed` |
 
 ```bash
 bash scripts/build-replay.sh
@@ -244,11 +244,11 @@ build/ploutus/demo_market_update_backtest
 
 更多环境变量与 **38** 个 demo 索引：[src/examples/cpp/README.md](../../../examples/cpp/README.md)。
 
-### C++（单测：`bridge::regression_t`）
+### C++（单测：`bridge::regression_host_t`）
 
 ```cpp
-#include "backtest/bridge/regression_t.h"
-using ploutus::bridge::regression_t;
+#include "backtest/bridge/regression_host_t.h"
+using ploutus::bridge::regression_host_t;
 using ploutus::protobuf::msg_t;
 
 regression_t bridge("regression.smoke");
@@ -305,6 +305,6 @@ cd build-ut/ploutus && ./ut "[bridge]"              # 14：smoke 4 + feed 5 + v3
 | 批量参数扫描、已有 `*.market_update` | `regression_fast_t` / `RegressionFast` |
 | 仅 tick、无因子或测多策略 | `bridge_marketdata_t` / `BridgeMarketdata` |
 | 实时 Signal Server 算因子 + 单次回放（路径 A） | `regressionv3_t` / `Regression` 或 `prc.Strategy` |
-| C++ 单测、mock 消息 | `bridge::regression_t` + `feed()` |
+| C++ 单测、mock 消息 | `bridge::regression_host_t` + `feed()` |
 
 仿真 TD 必须使用 **`simulator.TdMarket` / `TdPats`**（实现 `td_sim_i`），不要用连柜台的 `mkt.Td` 或仅路由用的 `mkt.TdRander`。

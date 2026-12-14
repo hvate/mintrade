@@ -155,7 +155,7 @@ mkt.Ts(real Td) 构造时
     → risk.conf 已灌仓/资金时 on_position / on_capital 跳过覆盖（见 TRADE_SERVER.md）
 ```
 
-C++ 落盘示例：[`query_dumper_t`](../src/core/pricer/query_dumper_t.cpp)（当前 `recv` 处理 `DEPTH_STS` / `INSTR_STS` / `COMIS_STS` / `POS_STS`，**不含** `CUSCAP_STS` / `PLCORD_STS`）。
+C++ 落盘示例：[`query_dumper_t`](../src/core/tools/query_dumper_t.cpp)（当前 `recv` 处理 `DEPTH_STS` / `INSTR_STS` / `COMIS_STS` / `POS_STS`，**不含** `CUSCAP_STS` / `PLCORD_STS`）。
 
 ### 各 TD 适配器：`query_order_t.kind` 支持矩阵
 

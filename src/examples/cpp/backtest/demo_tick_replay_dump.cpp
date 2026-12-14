@@ -9,7 +9,7 @@
  */
 
 #include "demo_common.hpp"
-#include <ploutus/pricer/tick_dumper_t.h>
+#include <ploutus/tools/tick_dumper_t.h>
 #include <ploutus/backtest/exchange/md_replayer_t.h>
 
 using namespace ploutus;

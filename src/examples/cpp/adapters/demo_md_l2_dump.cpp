@@ -12,7 +12,7 @@
 #include "demo_common.hpp"
 
 #include <ploutus/interface/sender_i.h>
-#include <ploutus/pricer/tick_dumper_t.h>
+#include <ploutus/tools/tick_dumper_t.h>
 
 #include <algorithm>
 #include <cctype>

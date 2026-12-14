@@ -12,7 +12,7 @@
 
 #include <ploutus/backtest/exchange/md_replayer_t.h>
 #include <ploutus/backtest/exchange/td_rander_t.h>
-#include <ploutus/pricer/cond_trader_t.h>
+#include <ploutus/tools/cond_trader_t.h>
 #include <ploutus/runtime/engine_t.h>
 #include <ploutus/trade/trade_server_t.h>
 

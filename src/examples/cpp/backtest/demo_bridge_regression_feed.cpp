@@ -2,21 +2,21 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * Demo — bridge::regression_t 手工 feed tick / signal，读取 get_pnl。
+ * Demo — bridge::regression_host_t 手工 feed tick / signal，读取 get_pnl。
  *
  * 对应 tests/backtest/bridge_regression_smoke_test.cpp 的可执行版入门。
  */
 
 #include "demo_common.hpp"
 
-#include <ploutus/backtest/bridge/regression_t.h>
+#include <ploutus/backtest/bridge/regression_host_t.h>
 
 #include <protobuf/market_data_t.pb.h>
 #include <protobuf/signal_t.pb.h>
 
 using namespace ploutus;
 using namespace ploutus::examples;
-using ploutus::bridge::regression_t;
+using ploutus::bridge::regression_host_t;
 using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::signal_t;
@@ -28,7 +28,7 @@ namespace
         return static_cast<uint64_t>(hour * 3600 + minute * 60 + second) * 1000000000ULL;
     }
 
-    void feed_pb_md(regression_t& bridge,
+    void feed_pb_md(regression_host_t& bridge,
                     const std::string& contract,
                     double bid,
                     double ask,
@@ -51,7 +51,7 @@ namespace
         bridge.feed(msg_t::PUB_MKT, md.SerializeAsString());
     }
 
-    void feed_pb_sig(regression_t& bridge,
+    void feed_pb_sig(regression_host_t& bridge,
                      const std::string& name,
                      double value,
                      uint64_t time)
@@ -80,7 +80,7 @@ int main(int argc, char** argv)
     std::cout << "strategy     : " << strat_name << "\n";
     std::cout << "feed pattern : PUB_SIG x2 -> PUB_MKT x2 (smoke)\n";
 
-    regression_t bridge(strat_name);
+    regression_host_t bridge(strat_name);
     std::cout << "initial pnl  : " << bridge.get_pnl() << "\n";
 
     const uint64_t t_sig = session_exchange_ns(9, 30, 0);

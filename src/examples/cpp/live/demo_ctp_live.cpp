@@ -3,7 +3,6 @@
  * All rights reserved.
  *
  * CTP 实盘入口 — Md -> Ss -> regression -> Ts -> Td，订单真实发往柜台。
- * 自包含：不依赖 demo_ctp_common.hpp 的 connect / full / dry-run 分支。
  * 配置路径全部写死在代码中，部署时无需 export 任何配置路径环境变量。
  *
  * 多个交易账户：ctp_config.json 的 run.accounts 里每个账户一项（td 条目、策略列表、风控文件），

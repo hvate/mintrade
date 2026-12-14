@@ -90,13 +90,13 @@ src/core/
 │   └── algorithm/          # bv_t、rel_t、ret_t … 各因子实现
 ├── trade/                  # Trade Server、订单/持仓/自成交检查
 ├── runtime/                # actor_t 单线程执行器、engine_t 组件统一关停
-├── pricer/                 # 行情消费、条件单、策略与 dump 工具
+├── pricer/                 # 策略层：regression_t、下单链、信号 / 模型 dump
 │   └── strategy/           # regression_t 及子逻辑、order_handler_t 等（见 strategy/README.md）
+├── tools/                  # 工具：tick / 查询落盘、条件单、Python 回调桥接、交易控制台 Tcon
 ├── fix/                    # FIX 消息类型（头文件；broker_t 等 WIP，未编入 ploutus_core）
 │   ├── types/              # fix_types、optional_field、utc_timestamp
 │   ├── component/          # instrument、order_qty_data
 │   └── single_general_order_handling/  # new_order_single_t、execution_report_t
-├── bridge/                 # 旧路径转发头（已移到 backtest/bridge/）
 ├── db/                     # journal 抽象与 filesys 实现
 ├── time/                   # 日历、交易时段、时钟、duration_t
 ├── conf/                   # 配置加载
@@ -203,15 +203,23 @@ Python 侧：`mkt.Ts(td)`；回报路由**唯一机制**是 `send(..., receptor)
 | 组件 | 说明 |
 |------|------|
 | `tick_t` / `bar_t` | Tick / Bar 结构 |
-| `tick_dumper_t` / `query_dumper_t` | Tick、查询结果落盘 |
-| `cond_trader_t` | 条件单 |
-| `callback_pricer_t` / `callback_market_t` / `callback_trader_t` | 回调式 Pricer 基类（Python `PricerX` 可继承） |
 | `broker_t` | 经纪通道辅助（FIX `NewOrderSingle` / `ExecutionReport`；**源码在树内，未编入 `ploutus_core`**） |
 | `pricer/strategy/regression_t` | 团队主策略：多子逻辑文件（`*_logic.cpp`、`*_init.cpp`）；架构见 **[strategy/README.md](pricer/strategy/README.md)** |
 | `order_handler_t` / `position_monitor_t` / `losswin_handler_t` | 下单、持仓监控、止盈止损链 |
 | `signal_dumper_t` / `model_dumper_t` | 信号与模型 dump |
 
 Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
+
+### `tools/`
+
+不在主链路上的工具类，命名空间沿用原来的（`ploutus::pricer`、`td_console_t` 是 `ploutus::console`），头文件写 `#include <ploutus/tools/...>`。
+
+| 组件 | 说明 |
+|------|------|
+| `tick_dumper_t` / `query_dumper_t` | Tick、查询结果落盘 |
+| `cond_trader_t` | 条件单 |
+| `callback_pricer_t` / `callback_market_t` / `callback_trader_t` | 回调式 Pricer 基类（Python `PricerX` 可继承） |
+| `td_console_t` | 交互式交易控制台（Tcon） |
 
 ### `backtest/`
 

@@ -27,11 +27,6 @@ Python 绑定在 [`prc.py`](../../python/scripts/prc.py)（`Strategy`、`PricerX
 ```
 src/core/pricer/
 ├── tick_t.* / bar_t.*           # Tick / Bar 结构
-├── tick_dumper_t.*              # tick journal 落盘（replay.py 路径）
-├── query_dumper_t.*             # 查询结果落盘
-├── cond_trader_t.*              # 条件单
-├── callback_pricer_t.*          # 回调式 Pricer（Python PricerX）
-├── callback_market_t.* / callback_trader_t.*
 ├── broker_t.*                   # FIX 风格辅助（未编入 ploutus_core，见 §5）
 ├── signal_tester_t.cpp          # FIX 实验（未编入构建）
 └── strategy/                    # Strategy 执行层 → strategy/README.md
@@ -84,6 +79,8 @@ C++ 对等：`regression_t::new_strategy(name, day, ts, ss)` → `start()` → `
 ---
 
 ## 4. 非 strategy 工具类
+
+`tick_dumper_t`、`query_dumper_t`、`cond_trader_t`、`callback_*` 已移到 [`src/core/tools/`](../tools/)（命名空间仍是 `ploutus::pricer`，头文件写 `#include <ploutus/tools/...>`）；`signal_dumper_t`、`model_dumper_t` 还在本目录。
 
 | 类 | 用途 | Python | 示例 |
 |----|------|--------|------|

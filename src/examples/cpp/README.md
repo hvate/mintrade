@@ -32,7 +32,7 @@
 | `demo_query_dumper_commission` | `query_contract.py` | `query_dumper_t` 手续费查询落盘（mock Td，无 CTP） |
 | `demo_query_dumper_position` | `query_position_real.py` | `query_dumper_t` 持仓查询落盘（mock Td） |
 | `demo_bridge_marketdata` | — | 纯 tick + `bridge_marketdata_t` + `td_pats`，PnL 统计 |
-| `demo_bridge_regression_feed` | — | `bridge::regression_t::feed` 手工喂 tick/signal |
+| `demo_bridge_regression_feed` | — | `bridge::regression_host_t::feed` 手工喂 tick/signal |
 | `demo_generate_replay_sample` | `generate_replay_sample.py` | C++ 生成长度前缀 `*.new` 录播小样 |
 | `demo_cond_trader` | `xtp_trade.py` / `ustp_trade.py`（CondTrader） | `cond_trader_t` + MdReplayer + TdRander（无 CTP） |
 | `demo_model_dumper` | — | tick → Ss → `model_dumper_t` → `*.model_dump` |

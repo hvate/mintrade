@@ -13,7 +13,7 @@
 
 #include <protobuf/query_t.pb.h>
 #include <ploutus/protobuf/db_t.h>
-#include <ploutus/pricer/query_dumper_t.h>
+#include <ploutus/tools/query_dumper_t.h>
 
 #include <thread>
 

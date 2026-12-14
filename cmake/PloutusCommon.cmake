@@ -60,7 +60,7 @@ file(MAKE_DIRECTORY "${PLOUTUS_BIN_DIR}")
 function(ploutus_ensure_public_include_symlinks)
     set(_modules
         time interface log exchange signal trade protobuf utils
-        pricer bridge conf types console runtime backtest json
+        pricer conf types tools runtime backtest json
     )
     set(_ploutus_inc "${PLOUTUS_PUBLIC_INCLUDE_DIR}/ploutus")
     file(MAKE_DIRECTORY "${_ploutus_inc}")

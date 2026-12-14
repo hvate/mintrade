@@ -162,7 +162,7 @@
    strat.start()
    md.run()
    ```
-   四参顺序为 **策略名、交易日、Trade Server、Signal Server**；C++ 实现主体在 `pricer/strategy/regression_t.cpp`（与 `backtest/bridge/regression_t` 是不同命名空间，见 Phase 5）。
+   四参顺序为 **策略名、交易日、Trade Server、Signal Server**；C++ 实现主体在 `pricer/strategy/regression_t.cpp`（回测包装是 `backtest/bridge/regression_host_t`，见 Phase 5）。
 
 6. **C++ Strategy 专项 demo**（由浅入深，见 [pricer/strategy/README.md](../src/core/pricer/strategy/README.md) §10）：
 
@@ -196,7 +196,7 @@
 
 1. **[`bridge_t.h` / `bridge_t.cpp`](../src/core/backtest/bridge/bridge_t.h)** — 抽象：`add_strategy()`、`run()`、`get_total_pnl()` 等；持有 `td_sim_i` 与策略列表。
 2. **[`bridge_marketdata_t`](../src/core/backtest/bridge/bridge_marketdata_t.h)** — 从录播文件向 bridge 注入行情；构造需 `inputfile`、`tradingday`、`td_sim`。
-3. **[`backtest/bridge/regression_t`](../src/core/backtest/bridge/regression_t.h)** — 回测用 **薄包装**（内置 fake td/ss，`feed`/`get_pnl`）；与下面 pricer 层同名类不同 namespace。
+3. **[`backtest/bridge/regression_host_t`](../src/core/backtest/bridge/regression_host_t.h)** — 回测用 **薄包装**（内置 fake td/ss，`feed`/`get_pnl`）；以前也叫 `regression_t`，已改名，和下面 pricer 层的策略类区分开。
 4. **[`regression_fast_t`](../src/core/backtest/bridge/regression_fast_t.h) / [`regressionv3_t`](../src/core/backtest/bridge/regression_v3_t.h)** — 更快或 v3 变体（源文件名为 `regression_v3_t.*`）；Python 对应 `backtest.RegressionFast` 等。
 5. **[`pricer/strategy/regression_t`](../src/core/pricer/strategy/regression_t.h)** — **策略核心**（订单、持仓、信号订阅）；bridge 与实盘 Trade Server / Signal Server 最终都驱动这一层。
 6. **[`backtest.py`](../src/python/scripts/backtest.py)** — `DataAnalyzer`（滑点/统计）、`Bridge` / `BridgeMarketdata`、`RegressionFast`、`Regression` 的 ctypes 封装；`from ploutus import backtest`。
@@ -221,7 +221,7 @@
 | 误区 | 说明 |
 |------|------|
 | **把 `MdReplayer` 当回测** | 只 replay 存 tick 不经过 bridge，没有策略 PnL。 |
-| **混淆两个 `regression_t`** | `ploutus::bridge::regression_t` 是回测包装；`ploutus::pricer::strategy::regression_t` 是策略实现。 |
+| **混淆回测包装和策略类** | `ploutus::bridge::regression_host_t` 是回测包装（以前也叫 `regression_t`）；`ploutus::pricer::strategy::regression_t` 是策略实现。 |
 | **bridge 仍用真实 `TdRander`** | bridge 需要 **`td_sim_i`**（仿真 TD），不是连 front 的 CTP `Td`。 |
 | **未 build 就 import backtest** | `backtest` 依赖 `libc_mod.so` 中导出的 bridge 符号；先 `build-centos7.sh` 或 `build-replay.sh`。 |
 | **Strategy 参数顺序** | `Strategy(name, tradingday, ts, ss)`。 |
@@ -231,7 +231,7 @@
 
 - [ ] 能口述 replay 落盘 vs bridge 回测的数据流差异
 - [ ] 能指出 `bridge_t`、`bridge_marketdata_t`、`td_sim_i` 各负责什么
-- [ ] 区分 `backtest/bridge/regression_t` 与 `pricer/strategy/regression_t`
+- [ ] 区分 `backtest/bridge/regression_host_t` 与 `pricer/strategy/regression_t`
 - [ ] 本地跑通 `generate_replay_sample`（或已有 `20161111.new`）+ `replay.py`
 - [ ] `from ploutus import backtest` 无 ImportError
 - [ ] （可选）`ploutus_ut` 中 bridge smoke 通过

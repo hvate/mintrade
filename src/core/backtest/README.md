@@ -5,7 +5,7 @@
 | 子目录 | 内容 | 命名空间 | 详细说明 |
 |--------|------|----------|----------|
 | [`exchange/`](exchange/) | `md_replayer_t`（录播 Md）、`td_sim_i` + `td_market_t` / `td_pats_t`（仿真 Td）、`td_rander_t`（随机回报，Ts 压测） | `ploutus::exchange` | [exchange/README.md](../exchange/README.md) §2–§4（消息流和实盘组件写在一起） |
-| [`bridge/`](bridge/) | `bridge_t`、`bridge_marketdata_t`、`regression_t`、`regression_fast_t`、`regression_v3_t`（回测引擎） | `ploutus::bridge` | [bridge/README.md](bridge/README.md) |
+| [`bridge/`](bridge/) | `bridge_t`、`bridge_marketdata_t`、`regression_host_t`、`regression_fast_t`、`regression_v3_t`（回测引擎） | `ploutus::bridge` | [bridge/README.md](bridge/README.md) |
 
 ## 包含方式
 
@@ -16,7 +16,7 @@
 
 `include/ploutus/backtest` 是指向本目录的 symlink（CMake 配置时自动创建，或 `bash scripts/create-include-symlinks.sh`）。
 
-旧路径 `ploutus/exchange/{md_replayer_t,td_sim_i,td_market_t,td_pats_t,td_rander_t}.h` 和 `ploutus/bridge/*.h` 暂留转发头，只给仓库外的旧代码用；仓库内已全部改成新路径。命名空间这一步没有改。
+旧路径 `ploutus/exchange/{md_replayer_t,td_sim_i,td_market_t,td_pats_t,td_rander_t}.h` 和 `ploutus/bridge/*.h` 的转发头已删除，只能用 `ploutus/backtest/...`。命名空间没有改。
 
 ## 构建、测试、示例
 

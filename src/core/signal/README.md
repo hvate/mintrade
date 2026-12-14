@@ -131,7 +131,7 @@ src/core/signal/
 | `algorithm_i` / `datum_t` | 算法接口 / 窗口 | `process` / `is_ready` / `get_val`；按交易所时间戳滚动 `len` 秒窗口 |
 | `subscriber_t` | 基类 | 策略侧 `subscribe_signal`（固定 `is_local=true`）（[`subscriber_t.cpp`](../pricer/strategy/subscriber_t.cpp)） |
 | `regression_t` | 策略 | 订阅因子、收 `PUB_SIG`、`update_signal` 线性组合、下单（[`regression_t*.cpp`](../pricer/strategy/regression_t.cpp)） |
-| `md_replayer_t` | 行情 | 录播：读二进制 protobuf tick，发 `PUB_MKT`（[`md_replayer_t.*`](../exchange/md_replayer_t.h)） |
+| `md_replayer_t` | 行情 | 录播：读二进制 protobuf tick，发 `PUB_MKT`（[`md_replayer_t.*`](../backtest/exchange/md_replayer_t.h)） |
 | `regression_fast_t::ss_t` | bridge 因子源 | 路径 B：从 `market_update` 读预录 `signals[]`，**不**调用 algorithm（[`regression_fast_t.cpp`](../backtest/bridge/regression_fast_t.cpp)） |
 
 `SUB_SIG` 处理入口是 `signal_server_t::sub_sig`：锁外先用 `signal_parser_t::is_valid` + `algorithm_factory_t::is_supported` 检查配置，不支持就回拒绝的 `ACK_SIG`；通过后在锁里调 `add_signal` 接线：

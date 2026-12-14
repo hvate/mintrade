@@ -203,15 +203,15 @@ src/core/pricer/strategy/
 
 ## 7. 与 bridge、Python strategy 的区别
 
-| 维度 | **本目录 `regression_t`** | **`bridge::regression_t`** | **Python `strategy/` 包** |
+| 维度 | **本目录 `regression_t`** | **`bridge::regression_host_t`** | **Python `strategy/` 包** |
 |------|---------------------------|----------------------------|---------------------------|
-| 路径 | `pricer/strategy/regression_t` | `backtest/bridge/regression_t` | `src/python/scripts/strategy/` |
+| 路径 | `pricer/strategy/regression_t` | `backtest/bridge/regression_host_t` | `src/python/scripts/strategy/` |
 | 运行环境 | 实盘 / 回放 + 真实或仿真 Ts | 录播 + **仿真 TD**，无真实 Ts | 纯 Python，`PricerX` 回调 |
 | 通信 | `msg_t` + Ts/Ss `sender_i` | 内存 `feed(type, buffer)` 注入 protobuf | Python `Listener` + Ts/Md 回调 |
 | 策略覆盖 | **全部** `pricer_type` | 包装同一 `core_t`，供回测统计 | 仅 `INTRADAY_VOLUME`（`IntradayBreakout`）等实验 |
 | 典型入口 | `prc.Strategy` + `trade_server.py` | `backtest.py` / `bridge_t` | `strategy/factory.py`（非主链路） |
 
-注意：**类名同为 `regression_t` 但命名空间不同**——`ploutus::pricer::strategy::regression_t` 是核心实现；`ploutus::bridge::regression_t` 是回测适配器，内部持有 `shared_ptr<core_t>` 并用假 Ss/Td 喂消息。
+注意：`ploutus::pricer::strategy::regression_t` 是核心实现；回测适配器原来也叫 `regression_t`，已改名 `ploutus::bridge::regression_host_t`，内部持有 `shared_ptr<core_t>` 并用假 Ss/Td 喂消息。
 
 主链路策略开发应改 **本目录 C++**；[`callback_pricer_t`](../callback_pricer_t.h) / `prc.PricerX` 适合快速 Python 原型，功能与性能不及 `regression_t` 全量类型。
 

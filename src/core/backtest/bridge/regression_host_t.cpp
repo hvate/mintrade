@@ -2,10 +2,10 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * bridge::regression_t 实现 — injected_market_feed_t 模拟 SUB_SYM/SUB_SIG 立即 ACK；simulated_order_gateway_t 简化 NEW/ACCEPT/FILLED 回报链。
+ * bridge::regression_host_t 实现 — injected_market_feed_t 模拟 SUB_SYM/SUB_SIG 立即 ACK；simulated_order_gateway_t 简化 NEW/ACCEPT/FILLED 回报链。
  */
 
-#include "regression_t.h"
+#include "regression_host_t.h"
 #include "ploutus/log/logger_t.h"
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/time/calendar_time_t.h"
@@ -29,7 +29,7 @@ using ploutus::protobuf::init_order_result;
 using ploutus::protobuf::subscription_signal_t;
 using native_md_t = ploutus::types::market_data_t;
 
-class regression_t::injected_market_feed_t : public i::sender_i
+class regression_host_t::injected_market_feed_t : public i::sender_i
 {
     public:
         virtual void send(protobuf::msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final
@@ -67,7 +67,7 @@ class regression_t::injected_market_feed_t : public i::sender_i
             }
             else
             {
-                PLOUTUS_UNREACHABLE("bridge::regression_t::injected_market_feed_t: unexpected msg type {}", msg.type);
+                PLOUTUS_UNREACHABLE("bridge::regression_host_t::injected_market_feed_t: unexpected msg type {}", msg.type);
             }
         }
 
@@ -118,7 +118,7 @@ class regression_t::injected_market_feed_t : public i::sender_i
         std::map<std::string, signal_t> signals_by_name_;
 };
 
-class regression_t::simulated_order_gateway_t : public i::sender_i
+class regression_host_t::simulated_order_gateway_t : public i::sender_i
 {
     public:
         virtual void send(protobuf::msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final
@@ -197,24 +197,24 @@ class regression_t::simulated_order_gateway_t : public i::sender_i
         std::string serialized_order_;
 };
 
-regression_t::regression_t(const std::string& param)
+regression_host_t::regression_host_t(const std::string& param)
   : order_gateway_(new simulated_order_gateway_t), market_feed_(new injected_market_feed_t), strategy_(strategy_t::new_strategy(param, "", order_gateway_, market_feed_))
 {
     PLOUTUS_LOGI("[regression] bridge load strategy {}", param);
     strategy_->start();
 }
 
-std::string regression_t::spit()
+std::string regression_host_t::spit()
 {
     return take_serialized_order();
 }
 
-std::string regression_t::take_serialized_order()
+std::string regression_host_t::take_serialized_order()
 {
     return order_gateway_->take_serialized_order();
 }
 
-void regression_t::feed(int type, const std::string& buffer)
+void regression_host_t::feed(int type, const std::string& buffer)
 {
     if (type == msg_t::PUB_MKT)
     {
@@ -247,16 +247,16 @@ void regression_t::feed(int type, const std::string& buffer)
     }
     else
     {
-        PLOUTUS_UNREACHABLE("bridge::regression_t::feed: unexpected msg type {}", type);
+        PLOUTUS_UNREACHABLE("bridge::regression_host_t::feed: unexpected msg type {}", type);
     }
 }
 
-double regression_t::get_pnl()
+double regression_host_t::get_pnl()
 {
     return strategy_->get_pnl();
 }
 
-bool regression_t::is_stop()
+bool regression_host_t::is_stop()
 {
     return strategy_->is_stop();
 }

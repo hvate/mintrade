@@ -8,11 +8,11 @@
 | 录播 / 路径 A | `mkt.MdReplayer([*.new])`、`run_factor_replay.py` | **`md_replayer_t`**（`backtest/exchange/`） |
 | 带因子回测 / bridge | `simulator.TdMarket` / `TdPats` + `RegressionFast` | **`td_sim_i`** 子类（`backtest/exchange/`） |
 | Ts 拒单压测 | `mkt.TdRander(pass_rate=…, reject_rate=…)` + `mkt.Ts` | **`td_rander_t`**（`backtest/exchange/`；非 bridge 撮合） |
-| 手工控制台下单 | C++ `td_console_t::new_console` | 已移至 [`core/console/`](../console/)（`ploutus::console`） |
+| 手工控制台下单 | C++ `td_console_t::new_console` | 在 [`core/tools/`](../tools/)（`ploutus::console`） |
 
 统一消息模型：`protobuf::msg_t` + `sender_i::send` / `receptor_i::recv`，详见 [SENDER_RECEPTOR.md](../../../docs/SENDER_RECEPTOR.md)。全链路七阶段见 [E2E_PIPELINE.md](../../../docs/E2E_PIPELINE.md)；回测路径 A/B 见 [BACKTEST.md](../../../docs/BACKTEST.md) 与 [bridge/README.md](../backtest/bridge/README.md)。
 
-命名空间：`ploutus::exchange`。头文件通过 [`include/ploutus/exchange/`](../../../include/ploutus/exchange/) symlink 发布（`bash scripts/create-include-symlinks.sh`）；录播与仿真 Td 的头文件在 `ploutus/backtest/exchange/`，旧路径 `ploutus/exchange/<名字>.h` 暂留转发头。
+命名空间：`ploutus::exchange`。头文件通过 [`include/ploutus/exchange/`](../../../include/ploutus/exchange/) symlink 发布（`bash scripts/create-include-symlinks.sh`）；录播与仿真 Td 的头文件在 `ploutus/backtest/exchange/`。
 
 ---
 
@@ -95,7 +95,6 @@ flowchart TB
 src/core/exchange/
 ├── md_monitor_t.*        # 合约订阅登记表（instr → receptors）
 ├── md_merger_t.*         # 多路行情主备合并
-├── <名字>.h              # md_replayer_t 等 5 个旧路径转发头（新代码直接包含 backtest/exchange/）
 └── ftdc/
     ├── md_exchange_imp_t.h   # FTDC 行情 SPI 模板（header-only）
     └── td_exchange_imp_t.h   # FTDC 交易 SPI 模板（header-only）

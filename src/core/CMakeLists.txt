@@ -27,12 +27,12 @@ set(_ploutus_cpp_srcs
     os/timer_i.cpp
     os/string_s.cpp
     pricer/bar_t.cpp
-    pricer/tick_dumper_t.cpp
-    pricer/query_dumper_t.cpp
-    pricer/cond_trader_t.cpp
-    pricer/callback_pricer_t.cpp
-    pricer/callback_market_t.cpp
-    pricer/callback_trader_t.cpp
+    tools/tick_dumper_t.cpp
+    tools/query_dumper_t.cpp
+    tools/cond_trader_t.cpp
+    tools/callback_pricer_t.cpp
+    tools/callback_market_t.cpp
+    tools/callback_trader_t.cpp
     pricer/tick_t.cpp
     pricer/strategy/regression_t.cpp
     pricer/strategy/signal_dumper_t.cpp
@@ -56,7 +56,7 @@ set(_ploutus_cpp_srcs
     pricer/strategy/modes/intraday_volume_mode_t.cpp
     interface/serializer_i.cpp
     interface/serializable_i.cpp
-    console/td_console_t.cpp
+    tools/td_console_t.cpp
     exchange/md_merger_t.cpp
     backtest/exchange/td_sim_i.cpp
     backtest/exchange/td_market_t.cpp
@@ -65,7 +65,7 @@ set(_ploutus_cpp_srcs
     backtest/exchange/md_replayer_t.cpp
     backtest/bridge/bridge_t.cpp
     backtest/bridge/bridge_marketdata_t.cpp
-    backtest/bridge/regression_t.cpp
+    backtest/bridge/regression_host_t.cpp
     backtest/bridge/regression_v3_t.cpp
     backtest/bridge/regression_fast_t.cpp
     signal/map_reducer_t.cpp

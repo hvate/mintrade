@@ -39,7 +39,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 ### 3. 按 Catch2 标签过滤（在 `build-ut/ploutus/` 下）
 
 ```bash
-./ut "[regression]"          # 28：策略 regression_t（19，含 golden、FAST、并发）+ bridge::regression_t（9）
+./ut "[regression]"          # 28：策略 regression_t（19，含 golden、FAST、并发）+ bridge::regression_host_t（9）
 ./ut "[golden]"              # 各交易模式逐笔下单与 tests/strategy/golden/ 基线比对
 ./ut "[bridge]"              # 14：smoke 4 + feed 5 + v3 2 + aggregate 3
 ./ut "[trade_server]"        # 51：trade_server_t（mkt.Ts）
@@ -82,7 +82,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `md/` | `md_test.cpp`、`md_merger_test.cpp`、`md_fake.*` | 行情适配、多路主备与 fake |
 | `signal/` | `ss_test.cpp`、`ss_lock_test.cpp`、`md_cacher_test.cpp`、`bv_test.cpp` | Signal Server（含锁与回调、配置校验、出错重试）、本地行情缓冲（档位变少时清旧档）、BV 因子 |
 | `strategy/` | `order_handler_test.cpp`、`losswin_handler_test.cpp`、`position_monitor_test.cpp`、`regression_smoke_test.cpp`、`pricer_mode_golden_test.cpp` + `golden/`、`subscriber_ack_test.cpp`、`callback_forward_test.cpp`、`regression_fixture.h`、`td_fake.*` | 策略执行层、`regression_t` 冒烟、交易模式金标准、订阅者收 ACK 时不改 Ss 缓冲、Python 桥接转发 `TD_SESSION` |
-| `backtest/` | `md_replayer_test.cpp`、`td_pats_test.cpp`、`td_rander_test.cpp`、`bridge_regression_smoke_test.cpp`、`bridge_regression_feed_test.cpp`、`bridge_regressionv3_smoke_test.cpp`、`bridge_t_aggregate_test.cpp` | 对应 `src/core/backtest/`：录播回放、PATS / 随机仿真 Td、`bridge::regression_t` / `regressionv3_t` / `bridge_t` 回测包装与聚合 |
+| `backtest/` | `md_replayer_test.cpp`、`td_pats_test.cpp`、`td_rander_test.cpp`、`bridge_regression_smoke_test.cpp`、`bridge_regression_feed_test.cpp`、`bridge_regressionv3_smoke_test.cpp`、`bridge_t_aggregate_test.cpp` | 对应 `src/core/backtest/`：录播回放、PATS / 随机仿真 Td、`bridge::regression_host_t` / `regressionv3_t` / `bridge_t` 回测包装与聚合 |
 | `utils/` | `*_parser_test.cpp`、`cstr_copy_test.cpp`、`parse_number_test.cpp` | `symbol` / `signal` / `strategy` JSON 解析（`risk.conf` 见 `[risk_config]`）、定长字符串拷贝、数字解析 |
 | `middleware/` | `amqp/*`、`zmq/*`（条件编入） | 仅当对应 `amqp_svr` / `zmq_svr` 目标存在时链接 |
 | `fix/` | `market_data_request_test.cpp` | FIX `market_data/*` 头 accessor 冒烟（`[fix][market_data]`） |
@@ -154,7 +154,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 两套 **`regression_t` 不是同一个类**：
 
 - **`ploutus::pricer::strategy::regression_t`** — 实盘/因子链路策略核心（`regression_smoke_test.cpp`）
-- **`ploutus::bridge::regression_t`** — 回测薄包装（`feed` / `get_pnl` / `spit`）
+- **`ploutus::bridge::regression_host_t`** — 回测薄包装（`feed` / `get_pnl` / `spit`）
 
 ### 共享 fixture
 
