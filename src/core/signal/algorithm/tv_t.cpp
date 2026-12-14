@@ -40,14 +40,14 @@ void tv_t::process(const market_data_t& md)
         previous_mid_px = datum_.back().mid_px;
         turnover_diff = data.turnover - datum_.back().turnover;
         vol_diff = data.volume - datum_.back().volume;
-	    if (vol_diff > 0)
-	    {
-	        avg_px = turnover_diff / (vol_diff * multiplier_);
-	    }
-	    else
-	    {
-	        avg_px = previous_mid_px;
-	    }
+        if (vol_diff > 0)
+        {
+            avg_px = turnover_diff / (vol_diff * multiplier_);
+        }
+        else
+        {
+            avg_px = previous_mid_px;
+        }
     }
     auto weight = weight_func_(md.lastprice(), avg_px, previous_mid_px, vol_diff); 
     data.cum_val1 += weight.first;

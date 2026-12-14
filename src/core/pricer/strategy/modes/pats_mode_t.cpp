@@ -100,7 +100,7 @@ void pats_mode_t::pats_trading_logic()
 
     if (allow_bid <= 0)
     {
-        PLOUTUS_LOGI("[regression] {} reach max long pos. cancel all bids");
+        PLOUTUS_LOGI("{} reach max long pos. cancel all bids", tag_);
         order_handler_->cancel_all_bids();
     }
     else
@@ -113,7 +113,7 @@ void pats_mode_t::pats_trading_logic()
     
     if (allow_ask <= 0)
     {
-        PLOUTUS_LOGI("[regression] {} reach max short pos. cancel all asks");
+        PLOUTUS_LOGI("{} reach max short pos. cancel all asks", tag_);
         order_handler_->cancel_all_asks();
     }
     else
