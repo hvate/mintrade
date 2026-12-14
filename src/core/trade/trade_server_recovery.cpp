@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <future>
+#include <optional>
 #include <stdexcept>
 #include <thread>
 
@@ -36,6 +37,14 @@ namespace
     std::string exchange_key(const std::string& contract, const std::string& exchange_id)
     {
         return contract + "|" + order_journal_t::clean(exchange_id);
+    }
+
+    std::string daily_journal_path(const std::string& dir, const std::string& account, const std::string& day)
+    {
+        std::string path;
+        path.reserve(dir.size() + account.size() + day.size() + 16);
+        path.append(dir.empty() ? "." : dir).append("/orders_").append(account).append("_").append(day).append(".log");
+        return path;
     }
 
     // 把一笔带符号成交并入净持仓（均价：加仓加权，减仓不变，反手取成交价）
@@ -92,45 +101,112 @@ bool trade_server_t::open_journal(const std::string& path)
 
     auto done = std::make_shared<std::promise<bool>>();
     auto future = done->get_future();
-    const bool queued = post([this, path, done]
+    const bool queued = post([this, path, done] { done->set_value(load_journal(path, true)); });
+    return queued && future.get();
+}
+
+std::string trade_server_t::open_daily_journal(const std::string& dir, const std::string& account, const std::chrono::milliseconds wait)
+{
+    if (actor_.on_worker()) throw std::logic_error("trade_server_t::open_daily_journal must not be called from the worker thread");
+
+    const auto deadline = std::chrono::steady_clock::now() + wait;
+    for (;;)
     {
-        auto journal = std::make_unique<order_journal_t>();
-        if (!journal->open(path))
+        // 空：柜台还没给交易日；空串：给了但文件打不开
+        const auto opened = call_on_worker([this, &dir, &account]() -> std::optional<std::string>
         {
-            done->set_value(false);
-            return;
+            if (td_trading_day_.empty()) return std::nullopt;
+
+            const auto path = daily_journal_path(dir, account, td_trading_day_);
+            if (!load_journal(path, true)) return std::string();
+
+            journal_dir_ = dir;
+            journal_account_ = account;
+            return path;
+        });
+        if (opened) return *opened;
+
+        if (std::chrono::steady_clock::now() >= deadline)
+        {
+            PLOUTUS_LOGE("{} no trading day from Td within {} ms, order journal not opened dir={} account={}", k_log_tag,
+                wait.count(), dir, account);
+            return std::string();
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+}
+
+std::string trade_server_t::td_trading_day()
+{
+    return call_on_worker([this] { return td_trading_day_; });
+}
+
+void trade_server_t::on_trading_day(const std::string& day)
+{
+    if (day == td_trading_day_) return;
+
+    const auto previous = td_trading_day_;
+    td_trading_day_ = day;
+    // 第一次登录：按交易日的流水由 open_daily_journal 打开
+    if (previous.empty()) return;
+
+    PLOUTUS_LOGW("{} trading day changed {} -> {} live_orders={} halted={}", k_log_tag, previous, day, orders_.size(), guard_.halted());
+    if (!journal_dir_.empty())
+    {
+        const auto path = daily_journal_path(journal_dir_, journal_account_, day);
+        if (load_journal(path, false)) return;
+
+        PLOUTUS_LOGE("{} cannot open order journal of the new trading day, still writing the old one path={}", k_log_tag, path);
+    }
+    guard_.start_trading_day({});
+}
+
+bool trade_server_t::load_journal(const std::string& path, const bool recover)
+{
+    auto journal = std::make_unique<order_journal_t>();
+    if (!journal->open(path)) return false;
+
+    seed_order_ids(journal->max_ts_id() + 1);
+    recovered_positions_.clear();
+    if (recover) recovery_candidates_.clear();
+    // 本交易日已发往柜台的报单 / 撤单笔数接着计，重启不清零
+    std::map<std::string, account_guard_t::counters_t> sent;
+    size_t unfinished = 0;
+    for (const auto& entry : journal->orders())
+    {
+        const auto& order = entry.second;
+        // 换交易日后旧单的回报也记在新文件里，没有下单行，不算笔数
+        if (!order.has_place) continue;
+
+        auto& counters = sent[order.contract];
+        ++counters.orders;
+        counters.cancels += order.cancel_requests;
+
+        if (order.filled != 0)
+        {
+            add_fill(recovered_positions_[owner_contract_key(order.owner, order.contract)], order.filled,
+                std::isfinite(order.avg_px) && order.avg_px > 0 ? order.avg_px : order.price);
         }
 
-        seed_order_ids(journal->max_ts_id() + 1);
-        recovered_positions_.clear();
-        recovery_candidates_.clear();
-        // 本交易日已发往柜台的报单 / 撤单笔数接着计，重启不清零
-        std::map<std::string, account_guard_t::counters_t> sent;
-        for (const auto& entry : journal->orders())
-        {
-            const auto& order = entry.second;
-            if (!order.has_place) continue;
+        if (order.done) continue;
 
-            auto& counters = sent[order.contract];
-            ++counters.orders;
-            counters.cancels += order.cancel_requests;
+        ++unfinished;
+        if (recover) recovery_candidates_.push_back(order);
+    }
 
-            if (order.filled != 0)
-            {
-                add_fill(recovered_positions_[owner_contract_key(order.owner, order.contract)], order.filled,
-                    std::isfinite(order.avg_px) && order.avg_px > 0 ? order.avg_px : order.price);
-            }
-
-            if (!order.done) recovery_candidates_.push_back(order);
-        }
+    if (recover)
+    {
         guard_.restore(sent);
         recovery_pending_ = !recovery_candidates_.empty();
-        PLOUTUS_LOGI("{} journal opened path={} orders={} unfinished={} next_order_id={} contracts={}", k_log_tag, path,
-            journal->orders().size(), recovery_candidates_.size(), journal->max_ts_id() + 1, sent.size());
-        journal_ = std::move(journal);
-        done->set_value(true);
-    });
-    return queued && future.get();
+    }
+    else
+    {
+        guard_.start_trading_day(sent);
+    }
+    PLOUTUS_LOGI("{} journal opened path={} orders={} unfinished={} next_order_id={} contracts={} recover={}", k_log_tag, path,
+        journal->orders().size(), unfinished, journal->max_ts_id() + 1, sent.size(), recover);
+    journal_ = std::move(journal);
+    return true;
 }
 
 void trade_server_t::claim_orders(const std::string& owner, const std::string& contract,

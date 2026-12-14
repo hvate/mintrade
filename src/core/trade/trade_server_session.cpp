@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * trade_server_session.cpp — Ts 对柜台连接状态的处理：断线期间拒新单，重新登录后核对挂单，状态转给策略。
+ * trade_server_session.cpp — Ts 对柜台连接状态的处理：断线期间拒新单，重新登录后核对挂单，记下登录给的交易日，状态转给策略。
  * 柜台不实现 td_session_source_i 时 Ts 一直视为已登录，行为和以前一样。
  */
 #include "trade_server_t.h"
@@ -29,6 +29,9 @@ td_session_t::state_t trade_server_t::td_session_state()
 
 void trade_server_t::on_session_report(const td_session_t& session)
 {
+    // Td 先登录、Ts 后挂上时第一份就是 LOGGED_IN，状态没变也要记下交易日
+    if (session.state() == td_session_t::LOGGED_IN && !session.trading_day().empty()) on_trading_day(session.trading_day());
+
     const auto previous = td_state_;
     if (session.state() == previous) return;
 

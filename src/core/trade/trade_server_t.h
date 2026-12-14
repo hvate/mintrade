@@ -140,6 +140,15 @@ namespace ploutus
                 bool open_journal(const std::string& path);
 
                 /**
+                 * 按柜台交易日打开订单流水 dir/orders_<account>_<交易日>.log（目录须已存在），读回规则同 open_journal。
+                 * 交易日取 Td 登录时推来的（CTP TradingDay，夜盘属于下一个交易日），还没登录就等，最多等 wait。
+                 * 之后柜台换交易日重新登录时自动换到新交易日的文件，报单 / 撤单笔数从新文件算起。
+                 * 返回打开的路径；等不到交易日（Td 不推交易日的柜台也是）或打不开返回空串。
+                 * 阻塞；不得在工作线程调用。
+                 */
+                std::string open_daily_journal(const std::string& dir, const std::string& account, std::chrono::milliseconds wait);
+
+                /**
                  * 策略按名字认领上次运行留下的订单和当日持仓。
                  * 挂单核对完成后在 Ts 工作线程回调 on_claimed，随后向 receptor 逐笔推送接管订单的 ACCEPT。
                  * 未打开流水时立即回调空状态。
@@ -193,6 +202,9 @@ namespace ploutus
                  * 断线后重新登录：在挂的单逐笔向柜台查一遍（断线期间的回报柜台不补推），并再查一次资金对账。
                  */
                 td_session_t::state_t td_session_state();
+
+                /** 柜台最近一次登录给的交易日 YYYYMMDD；还没登录或柜台不给时为空 */
+                std::string td_trading_day();
 
             private:
                 class td_receptor_t;
@@ -275,7 +287,14 @@ namespace ploutus
                 void on_position_report(const query_position_t& position);
                 void on_capital_report(const query_customercapital_t& capital);
                 void on_session_report(const td_session_t& session);
+                /** 登录推来的交易日：和上次不同时换交易日（笔数重算，按交易日开的流水换文件） */
+                void on_trading_day(const std::string& day);
                 void reconcile_after_login();
+                /**
+                 * 读回一份流水并换成当前流水：续编单号、各策略当日持仓、各合约已发笔数。
+                 * recover 为真时（启动）笔数取较大值，未完结订单等挂单快照核对；为假时（换交易日）笔数直接换成新文件的。
+                 */
+                bool load_journal(const std::string& path, bool recover);
                 /** 下过单 / 认领过的策略接收方，连接状态变化时通知 */
                 void remember_session_listener(const std::shared_ptr<receptor_i>& receptor);
                 void notify_session_listeners(const td_session_t& session);
@@ -348,6 +367,9 @@ namespace ploutus
 
                 // 订单流水与重启恢复（只在工作线程触碰）
                 std::unique_ptr<order_journal_t> journal_;
+                std::string journal_dir_;       // open_daily_journal 的目录和账户；为空表示流水不跟交易日换文件
+                std::string journal_account_;
+                std::string td_trading_day_;    // 柜台最近一次登录给的交易日；为空表示还没登录或柜台不给
                 bool recovery_pending_ = false;
                 std::vector<journal_order_t> recovery_candidates_;
                 std::map<uint64_t, adopted_order_t> adopted_orders_;

@@ -154,6 +154,7 @@
 - [x] **第一条回报按 `logical_id` 认领**：`order_handler_t` 发单时取本 handler 内唯一的 `logical_id`，Ts 在每条回报里带回（本地拒单 `make_reject_result` 带、柜台回报不带时账本 `apply_report` 按下单请求补）。未确认单改成小数组（预留 16，顺序查找，发单不分配），`cancel_all_orders` 逐张标记；`losswin_handler_t` 的 pending 表按 `logical_id` 存，发不出去的单当场删除。原先按回报先后对，Ts 本地拒单越过前一张单的柜台确认时会把补撤 / bracket 绑错单。回报不带号时退回按先后，WARN 一次。测试 `a later order confirmed first does not take the pending cancel`、`ignores a late report of an order already confirmed`、`losswin handler binds reports by logical_id when they arrive out of order`
 - [x] **发单前取柜台单号**：Td 实现 `order_ref_source_i`（CTP）时，Ts 写流水前先预取 OrderRef 和会话，绑进账本、写进 `place_order_t.td_ref`，`place` 行带 `td_id` / `session` 只落盘一次，NEW 回报不再补 `bind` 行和第二次 `fdatasync`。发出后、NEW 处理前崩溃的单，重启后也能按单号在柜台找到。CTP 适配器对乱序或上个会话取的号本地拒单。旧流水（`bind` 行）照样读。测试 `trade_server journals a reserved Td order id with the place line and writes no bind line`、`restart adopts an order sent just before a crash when its Td order id was reserved`、`ctp td: a reserved order ref is sent as the OrderRef, out-of-order or stale ones are rejected locally`
 - [x] **账本单号映射去重**：删掉 `order_ledger_t` 的 `td_ids_by_ts_id_` 和只有单测在用的 `find_ts_id`；Ts → Td 方向直接用在途记录里的 `td_id`，只留 Td → Ts 一张表挡重号。每条回报的 `bind_ids` 对已绑定的单只核对一次字段，不再查两张表、写两次
+- [x] **订单流水按 CTP 交易日命名**：`td_session_t` 新增 `trading_day`，FTDC 交易模板登录成功时经 `do_login_trading_day` 取交易日随 `LOGGED_IN` 推出（CTP 取 `TradingDay`，夜盘属于下一个交易日）；Ts 新增 `open_daily_journal(dir, account, wait)`，等登录给了交易日再打开 `orders_<账户>_<交易日>.log`，`demo_ctp_live` 改用它（等待秒数 `PLOUTUS_TD_LOGIN_WAIT`，默认 60），策略拿到的交易日也换成 CTP 的。进程跨交易日运行时，重新登录推来新交易日就换到新文件，报单 / 撤单笔数从新文件算起（`account_guard_t::start_trading_day`），当日盈亏等下一次资金回报重算，停止交易状态不变。依赖柜台换交易日时断开重登，要在 SimNow 上核实。单测 `./ut "[td_session]"`
 - [x] **`regression_t` 按 pricer 类型拆分**：每种 `pricer_type` 一个 `pricer_mode_t` 子类（`src/core/pricer/strategy/modes/`），参数读取与交易逻辑放在一起；`regression_t` 只留公共状态、风控、订单链，`pricer_type` 分支只在 `pricer_mode_t::create` 一处；FAST 的快照与在途标记在 `fast_mode_t`；只更新交易状态的模式用默认 `on_result`。`pricer_mode_golden_test.cpp` 覆盖 13 种模式，逐笔下单 / 撤单 / 成交 / 状态与 `tests/strategy/golden/*.txt` 一致。未知 `pricer_type` 抛异常；`SAME_TICK_PATS` 读 take 参数（`take` / `low_take` 必填）；`param_` / `market_data_` 构造时初始化
 - [ ] **回放样例累计量会回退**：`demo_generate_replay_sample.cpp` 里 `cum_vol = (i+1)*vol_delta` 不单调（2,6,12,20,10…），`total_volume` 应为逐笔累加；改它会变 `rb20161111.new` 与 CI 回放基线，待定
 
@@ -194,6 +195,7 @@
 - [x] **账户级关卡**：`account_guard_t` 在规则链之后检查：按合约本交易日报单 / 撤单笔数上限（`max_orders` / `max_cancels`，撤单本身不拦，计数写进订单流水、重启后接着算）、当日亏损熔断（`max_daily_loss`，按资金回报的平仓盈亏 + 持仓盈亏 − 手续费）、人工 `halt_trading` / `resume_trading`（撤全部挂单，只放行纯平仓）。新拒单码 `EXCEED_ORDER_LIMIT` / `EXCEED_CANCEL_LIMIT` / `TRADING_HALTED`。见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md) §账户级关卡、`./ut "[account_guard]"`
 - [x] **柜台连接状态进消息模型**：新消息 `TD_SESSION`（`td_session_t`）和可选接口 `td_session_source_i`，CTP 在连上前置、登录成功 / 失败、断线时推送。Ts 未登录期间拒新单 `TD_DISCONNECTED`，重新登录后把在挂的单逐笔向柜台查一遍并再查资金，状态转给下过单的策略；`order_handler_t` 断线期间暂停下单。见 [`docs/TRADE_SERVER.md`](docs/TRADE_SERVER.md) §柜台连接状态、`./ut "[td_session]"`
 - [x] **Python 绑定停止交易 / 账户状态 / 柜台连接状态**：`mkt.Ts.halt_trading(reason)` / `resume_trading()` / `account_status()`（dict）/ `td_session_state()`（`Ts.TD_LOGGED_IN` 等常量）；`callback_trader_t` / `callback_pricer_t` 把 `TD_SESSION` 转给 Python，`CallbackTrader` / `PricerX` 的 `recv` 收到 `td_session_t`。`./ut "[callback]"`
+- [ ] **涨跌停价从 CTP 行情取**：IOC 按对手价 ±2 跳报价，贴近涨跌停时价格出界，被交易所拒单；策略下一次计算又发，反复被拒会耗掉 `max_orders` 额度和交易所报单笔数。应从 CTP 行情（`UpperLimitPrice` / `LowerLimitPrice`）拿当日涨跌停，策略报价截到界内，Ts 规则链对界外价格本地拒单
 - [ ] **Python 绑定 `unresolved_orders` / `force_complete_order`**：运维从 `mkt.Ts` 查看待核对订单、人工结单，目前只有 C++
 - [x] **`demo_live_trading_system` 退出时偶发段错误**：原因是 `main` 返回时 Ts 队列里还有下单，命令持有的 `order_handler` 又持有 Ts 的最后一个句柄，Ts 在自己的工作线程上析构只能 detach，进程析构全局配置时它还在下单。新增运行时层 `src/core/runtime/`：`actor_t` 从 `trade/` 迁入，新接口 `i::lifecycle_i::shutdown()`，`engine_t` 登记 Md / Td / Ss / Ts / 策略并按 策略 → Md → Ss → Ts → Td 关停、在调用线程上 join。Ts、`regression_t`（含 FAST 模式）、`md_replayer_t`、`md_merger_t`、Ss、FTDC 行情 / 交易模板和 15 个适配器、回测 bridge 都实现了 `shutdown()`；FAST 模式不再每单起一个 detach 线程，改用自己的 `actor_t` 定时执行。C++ demo 和 Python 示例改用 engine，Python 新增 `mkt.Engine`、`Ts.wait_idle()` / `Ts.shutdown()` 和 `atexit` 兜底。demo 连跑 30 次 0 次崩溃（之前 20 次崩 12 次）。见 [`src/core/runtime/README.md`](src/core/runtime/README.md)、`./ut "[engine]"`、`./ut "[shutdown]"`
 - [ ] **OES 行情适配器的回调线程不归 `shutdown()` 管**：`_spi_i` 自己起的行情 / 订阅回包线程仍只在 `_spi_i` 析构时 join，`oes::md_exchange_t::shutdown()` 只停 FTDC 模板那一层
@@ -277,7 +279,7 @@
 - **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
 - **C++ demo**：`src/examples/cpp/` **38** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/OES/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
-- **单测**：`ploutus_ut` 默认 **375** 例，加隐藏用例共 **378**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **9**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
+- **单测**：`ploutus_ut` 默认 **378** 例，加隐藏用例共 **381**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **9**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 - **示例覆盖率**：12 适配器最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/adapters/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
@@ -357,7 +359,7 @@ cd ploutus
 ./ut "[trade][reconciliation]"   # 2：平仓 / 反手记账
 ./ut "[split]"                   # 8：反手拆单（平仓段 + 开仓段、父子单回报与撤单）
 ./ut "[account_guard]"           # 6：报单 / 撤单笔数、亏损熔断、停止交易
-./ut "[td_session]"              # 5：柜台断线拒单、重连核对挂单、策略暂停下单
+./ut "[td_session]"              # 11：柜台断线拒单、重连核对挂单、流水按交易日命名 / 换文件、策略暂停下单
 ./ut "[order_handler]"           # 9：策略侧下单 / 拒单回滚 / 撤单 / 断线暂停 / 按 logical_id 认领回报
 ./ut "[strat_position]"          # 3：position_monitor_t 本地账
 ./ut "[logger][core]"            # logger 单测

@@ -114,6 +114,7 @@ message td_session_t
     required state_t state = 1;
     optional int32 code = 2;       // 断开原因码 / 认证或登录错误码
     optional string message = 3;   // 说明（英文短句，进日志）
+    optional string trading_day = 4; // 最近一次登录时柜台给的交易日 YYYYMMDD（CTP TradingDay，夜盘属于下一个交易日）；柜台不给时为空
 }
 
 message money_transfer_t 

@@ -455,6 +455,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             return std::string(day) + "/" + std::to_string(front) + "/" + std::to_string(session);
         }
 
+        // CTP 的 TradingDay：夜盘登录给的是下一个交易日（周五夜盘是下周一）
+        std::string do_login_trading_day(const CThostFtdcRspUserLoginField& rsp) const override
+        {
+            return std::string(rsp.TradingDay);
+        }
+
         void stamp_order_session(order_result_t& report) override
         {
             const auto login = login_response();

@@ -751,19 +751,21 @@ TEST_CASE("ctp td: recovery of a filled order queries its trades and replays the
     CHECK(f.owner->orders[1].avg_filled_px() == Approx(3501.0));
 }
 
-TEST_CASE("ctp td: front disconnect is published as DISCONNECTED", "[ctp][td][td_session]")
+TEST_CASE("ctp td: login carries the CTP trading day, front disconnect is published as DISCONNECTED", "[ctp][td][td_session]")
 {
     fixture_t f;
     auto receptor = std::make_shared<sink_t>();
     f.td->set_session_receptor(receptor);
     REQUIRE(receptor->sessions.size() == 1);
     CHECK(receptor->sessions[0].state() == td_session_t::LOGGED_IN);
+    CHECK(receptor->sessions[0].trading_day() == f.counter.trading_day);
 
     f.counter.spi->OnFrontDisconnected(0x1001);
 
     REQUIRE(receptor->sessions.size() == 2);
     CHECK(receptor->sessions[1].state() == td_session_t::DISCONNECTED);
     CHECK(receptor->sessions[1].code() == 0x1001);
+    CHECK(receptor->sessions[1].trading_day() == f.counter.trading_day);   // 断线不清，仍是最近一次登录的
 }
 
 TEST_CASE("ctp td: shutdown releases the counter API", "[ctp][td]")

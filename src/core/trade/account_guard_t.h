@@ -59,6 +59,11 @@ namespace ploutus
                 void count_cancel(const std::string& contract);
                 /** 重启后由订单流水恢复的计数；取较大值，不会把已计的笔数改小。 */
                 void restore(const std::map<std::string, counters_t>& counters);
+                /**
+                 * 柜台换了交易日：笔数换成新交易日流水里的（通常为空），当日盈亏等下一次资金回报重算。
+                 * 停止交易状态不动，熔断后要人工 resume_trading。
+                 */
+                void start_trading_day(const std::map<std::string, counters_t>& counters);
                 counters_t counters(const std::string& contract) const;
 
                 /**

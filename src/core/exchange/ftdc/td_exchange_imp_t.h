@@ -546,13 +546,15 @@ namespace ploutus
                     virtual void OnRspUserLogin(td_loginrsp_field_t* pRspUserLogin, td_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override
                     {
                         const bool ok = (pRspInfo) && (pRspInfo->ErrorID == 0);
+                        std::string trading_day;
                         if (ok && pRspUserLogin)
                         {
                             {
                                 std::unique_lock<std::mutex> lock(mutex_);
                                 login_rsp_ = *pRspUserLogin;
                             }
-                            PLOUTUS_LOGI("[ftdc_td] login succeeded");
+                            trading_day = do_login_trading_day(*pRspUserLogin);
+                            PLOUTUS_LOGI("[ftdc_td] login succeeded trading_day={}", trading_day);
                         }
                         else
                         {
@@ -564,7 +566,7 @@ namespace ploutus
                         // 解锁后再推：监听者可能在回调里调回本对象
                         if (ok)
                         {
-                            publish_session(ploutus::protobuf::td_session_t::LOGGED_IN, 0, "login succeeded");
+                            publish_session(ploutus::protobuf::td_session_t::LOGGED_IN, 0, "login succeeded", trading_day);
                         }
                         else
                         {
@@ -1446,9 +1448,9 @@ namespace ploutus
                         return request_id_++;
                     }
 
-                    /** 记下连接状态并推给监听者（不持有其他锁时调用） */
+                    /** 记下连接状态并推给监听者（不持有其他锁时调用）；trading_day 非空时换成这次登录的交易日，其余状态沿用上次的 */
                     void publish_session(const ploutus::protobuf::td_session_t::state_t state, const int code,
-                                         const std::string& message)
+                                         const std::string& message, const std::string& trading_day = std::string())
                     {
                         ploutus::protobuf::td_session_t session;
                         std::shared_ptr<receptor_i> receptor;
@@ -1457,6 +1459,7 @@ namespace ploutus
                             session_.set_state(state);
                             session_.set_code(code);
                             session_.set_message(message);
+                            if (!trading_day.empty()) session_.set_trading_day(trading_day);
                             session = session_;
                             receptor = session_receptor_.lock();
                         }
@@ -1481,6 +1484,8 @@ namespace ploutus
 
                     virtual int  do_authenticate() { return 0; }
                     virtual bool needs_authenticate() const { return false; }
+                    /** 登录应答里的交易日 YYYYMMDD，随 LOGGED_IN 推出去；柜台不给的返回空 */
+                    virtual std::string do_login_trading_day(const td_loginrsp_field_t&) const { return std::string(); }
 
                     /**
                      * 柜台 API 断线后不会自己重连的覆盖成 true（目前是 XTP；REM 还没接入）：首次登录成功后模板起重连线程，

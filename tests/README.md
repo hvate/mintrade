@@ -46,7 +46,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 ./ut "[reconcile]"           # 终态回报对不上账本：向柜台查单、人工结单
 ./ut "[journal]"             # 订单日志与重启接管
 ./ut "[account_guard]"       # 6：报单 / 撤单笔数、亏损熔断、停止交易
-./ut "[td_session]"          # 7：柜台连接状态（Ts 3 + order_handler_t 2 + Python 桥接 2）
+./ut "[td_session]"          # 11：柜台连接状态（Ts 6 + order_handler_t 2 + Python 桥接 2 + CTP 1）
 ./ut "[risk_config]"         # 4：risk.conf 解析、多个 Ts 各用各的配置
 ./ut "[actor]"               # 4：Ts 工作线程执行器与定时任务
 ./ut "[md_merger]"           # 多路行情主备
@@ -115,7 +115,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[shutdown]` | `trade/trade_server_test.cpp`、`strategy/regression_smoke_test.cpp`、`backtest/md_replayer_test.cpp`、`signal/ss_test.cpp` | 各组件的 `shutdown()`：Ts 处理完已排队的单再 join、之后的新单丢弃（用例让柜台替身挡住第一笔单，等 Ts 空闲后才放行，保证关停时队列里确实排着单；原先靠时序，偶发失败）、不能在自己的工作线程上关；策略关停后不处理行情不下单、FAST 排着的单作废且不等 late_exec；回放在回调里 / 别的线程关停；Ss 关停后因子不再更新、新订阅不受理（**7** 例） |
 | `[json]` | `conf/json_test.cpp` | `ploutus::json`：缺键 / null 给默认值、数值 / bool / 字符串转换与抛异常、键名排序、重复键取后者、BOM / 注释 / 末尾逗号、根值后多余内容报错、解析失败保留原文档、移动后元素仍有效、`writer_t` 转义与回读、`merged_json` 合并规则（**8** 例） |
 | `[account_guard]` | `trade/account_guard_test.cpp` | 按合约报单 / 撤单笔数（拆单按段数）、亏损熔断只触发一次、停止交易撤全部挂单只放行平仓、资金回报触发熔断、计数经订单流水在重启后接着算（**6** 例，1 例也带 `[journal]`） |
-| `[td_session]` | `trade/td_session_test.cpp`、`strategy/order_handler_test.cpp` | 柜台未登录时 Ts 拒新单并通知策略、重新登录后逐笔查挂单并再查资金、登记时柜台还在登录；`order_handler_t` 断线期间丢弃新单；`callback_trader_t` / `callback_pricer_t` 把状态转给 Python 回调（**7** 例，2 例也带 `[callback]`） |
+| `[td_session]` | `trade/td_session_test.cpp`、`strategy/order_handler_test.cpp`、`adapters/ctp_td_exchange_test.cpp` | 柜台未登录时 Ts 拒新单并通知策略、重新登录后逐笔查挂单并再查资金、登记时柜台还在登录；订单流水等登录给的交易日再按它命名，等不到返回空，换交易日重新登录时换文件、报单笔数从新文件算起；`order_handler_t` 断线期间丢弃新单；`callback_trader_t` / `callback_pricer_t` 把状态转给 Python 回调；CTP 登录推的状态带 TradingDay（**11** 例，2 例也带 `[callback]`，3 例也带 `[journal]`） |
 | `[selftrade]` | `trade/self_trader_test.cpp` | `self_trader_t` 本地/Ts 边界 |
 | `[strat_position]` | `strategy/position_monitor_test.cpp` | 策略本地仓位账 / PnL；每笔成交按所属委托价算理论价与滑点 |
 | `[order_handler]` | `strategy/order_handler_test.cpp` | 策略本地仓位账：PLC_ORD 预扣、ORD_STS 增量更新、不向 Ts 查询；第一条回报按 `logical_id` 认领未确认单（乱序、迟到回报） |
@@ -342,7 +342,7 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 | `./ut "[shutdown]"` | **7** |
 | `./ut "[json]"` | **8** |
 | `./ut "[account_guard]"` | **6** |
-| `./ut "[td_session]"` | **7** |
+| `./ut "[td_session]"` | **11** |
 | `./ut "[capital_check]"` | **2** |
 | `./ut "[self_trade]"` | **8** |
 | `./ut "[margin]"` | **10** |

@@ -161,6 +161,13 @@ namespace ts_test
                 deliver();
             }
 
+            /** 登录成功，带柜台交易日（和 CTP 一样随 LOGGED_IN 推出去） */
+            void log_in(const std::string& trading_day)
+            {
+                trading_day_ = trading_day;
+                push(td_session_t::LOGGED_IN);
+            }
+
             std::vector<uint64_t> reconciled;
 
         private:
@@ -172,12 +179,14 @@ namespace ts_test
                 td_session_t session;
                 session.set_state(state_);
                 session.set_code(state_ == td_session_t::DISCONNECTED ? 4097 : 0);
+                if (!trading_day_.empty()) session.set_trading_day(trading_day_);
                 msg_t msg{ msg_t::TD_SESSION, &session };
                 listener->recv(msg);
             }
 
             std::weak_ptr<ploutus::i::receptor_i> listener_;
             td_session_t::state_t state_ = td_session_t::DISCONNECTED;
+            std::string trading_day_;
             bool has_state_ = false;
     };
 

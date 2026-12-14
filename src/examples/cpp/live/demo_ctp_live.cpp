@@ -180,6 +180,8 @@ namespace
 
     int run_live(const ctp_runtime_config_t& ctp_cfg)
     {
+        // 交易日以 CTP 登录给的为准；手工设了 PLOUTUS_TRADING_DAY 而和 CTP 不一致时提示
+        const bool trading_day_from_env = std::getenv("PLOUTUS_TRADING_DAY") != nullptr;
         ensure_trading_day_is_today();
         print_banner("C++ demo: CTP live — Md -> Ss -> regression -> Ts -> Td");
         print_live_warning(ctp_cfg);
@@ -220,9 +222,11 @@ namespace
                              "ctp_md");
         auto ss = engine.add(engine_t::role_t::signal, signal_server_t::new_signal_server(md, false), "ss");
 
-        // 订单流水：每个账户每个交易日一个文件，重启后 Ts 单号接着编、旧挂单挂回原策略
+        // 订单流水：每个账户每个 CTP 交易日一个文件，重启后 Ts 单号接着编、旧挂单挂回原策略
         const auto journal_dir = getenv_or("PLOUTUS_ORDER_JOURNAL_DIR", "journal");
         boost::filesystem::create_directories(journal_dir);
+        const int login_wait_seconds = std::atoi(getenv_or("PLOUTUS_TD_LOGIN_WAIT", "60").c_str());
+        const std::chrono::seconds login_wait(login_wait_seconds > 0 ? login_wait_seconds : 60);
 
         // 每个账户一套 Td + Ts，策略只往自己账户的 Ts 下单
         std::vector<account_run_t> accounts;
@@ -247,20 +251,27 @@ namespace
             }
             engine.add(engine_t::role_t::trade, run.ts, "ts:" + account.name);
 
-            const auto journal_path = journal_dir + "/orders_" + account.td.user + "_" + trading_day() + ".log";
-            if (!run.ts->open_journal(journal_path))
+            // 等 Td 登录拿到交易日（夜盘属于下一个交易日）再开流水；之后换交易日重新登录时 Ts 自动换文件
+            const auto journal_path = run.ts->open_daily_journal(journal_dir, account.td.user, login_wait);
+            if (journal_path.empty())
             {
-                std::cerr << "cannot open order journal: " << journal_path << "\n";
+                std::cerr << "cannot open order journal in " << journal_dir << " (no CTP trading day within " << login_wait.count()
+                          << " s, Td not logged in? set PLOUTUS_TD_LOGIN_WAIT to wait longer)\n";
                 return 1;
             }
-            std::cout << "order journal  : " << journal_path << "\n";
+            const auto ctp_day = run.ts->td_trading_day();
+            std::cout << "order journal  : " << journal_path << " (CTP trading day " << ctp_day << ")\n";
+            if (trading_day_from_env && trading_day() != ctp_day)
+            {
+                std::cout << "trading day    : PLOUTUS_TRADING_DAY=" << trading_day() << " differs from CTP, strategies use " << ctp_day << "\n";
+            }
             std::cout << "flow path      : " << ctp::td_flow_path(account.td.broker, account.td.user, account.td.flow_path) << "\n";
             run.ts->init_query();
 
             const auto names = account.strategies.empty() ? std::vector<std::string>{ strategy_name() } : account.strategies;
             for (const auto& name : names)
             {
-                auto strat = engine.add(engine_t::role_t::strategy, regression_t::new_strategy(name, trading_day(), run.ts, ss), name);
+                auto strat = engine.add(engine_t::role_t::strategy, regression_t::new_strategy(name, ctp_day, run.ts, ss), name);
                 std::cout << "strategy       : " << name << " (trade contract " << strat->get_trade_contract() << ")\n";
                 run.strategies.push_back({ name, strat });
             }

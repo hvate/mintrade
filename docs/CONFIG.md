@@ -708,7 +708,7 @@ C++ demo 可选覆盖 exchange 键名：`PLOUTUS_CTP_MD_KEY`、`PLOUTUS_CTP_TD_K
 | `strategies` | 多账户时是 | 这个账户跑的策略（`strategy_info.conf` 里的名字）；策略只往本账户下单 |
 | `risk_conf` | 多账户时是 | 这个账户的风控文件（格式同 `risk.conf`，含限额和启动持仓）；相对路径相对配置目录（`demo_ctp_live` 为 `/shared/`） |
 
-- 每个账户一套 Td + Ts + 订单流水（`journal/orders_<账户>_<交易日>.log`），行情 Md 和信号 Ss 共用。
+- 每个账户一套 Td + Ts + 订单流水（`journal/orders_<账户>_<交易日>.log`，交易日取 CTP 登录给的，夜盘属于下一个交易日），行情 Md 和信号 Ss 共用。
 - 启动时拒绝：同一 Td 条目写两次、两个条目是同一经纪商 + 账户、两个账户 `flow_path` 相同、两个账户共用一份风控文件、同一策略写在两个账户下；不止一个账户时缺 `strategies` 或 `risk_conf`。报错只带条目名，不带账户号。
 - 同一套策略参数要跑两个账户：在 `strategy_info.conf` 里复制一份换个名字。
 - 自成交检查和账户级风控都按账户算，不跨账户合并。

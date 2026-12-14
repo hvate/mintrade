@@ -261,7 +261,9 @@ ts.reset_margin(0)
 
 0 或不写为不限。上限按交易所报撤单监管阈值留余量配置。Ts 只数自己发出的报单和撤单，同一账户里其他终端的不算。
 
-**计数在重启后接着算**：订单流水里每笔报单有 `place` 行，撤单发往柜台前写一行 `cancel ts_id=…`，`open_journal` 读回时按合约恢复笔数。流水每个账户每个交易日一个文件，计数也就按交易日。没开流水的进程重启后从 0 计。`cancel` 行只 `fflush` 不 `fdatasync`，整机掉电可能少记几笔。
+**计数在重启后接着算**：订单流水里每笔报单有 `place` 行，撤单发往柜台前写一行 `cancel ts_id=…`，`open_journal` 读回时按合约恢复笔数。流水每个账户每个交易日一个文件，计数也就按交易日。没开流水的进程重启后从 0 计。
+
+**流水按柜台交易日命名**：`open_daily_journal(dir, account, wait)` 等 Td 登录推来交易日（`td_session_t.trading_day`，CTP 的 `TradingDay`，夜盘属于下一个交易日，周五夜盘是下周一），打开 `dir/orders_<account>_<交易日>.log`，读回规则同 `open_journal`；最多等 `wait`，等不到（没登录上，或柜台不推交易日）返回空串。`td_trading_day()` 返回柜台最近一次登录给的交易日。进程跨交易日运行时，柜台换交易日、重新登录推来新的交易日，Ts 就换到新交易日的文件：报单 / 撤单笔数换成新文件里的（通常为 0），当日盈亏等下一次资金回报重算，**停止交易状态不变**（熔断后仍要人工 `resume_trading`）；前一交易日还没结束的单，之后的回报记进新文件，没有 `place` 行，不算新交易日的笔数。新文件打不开时打 ERROR、继续写旧文件，笔数照样清零。用 `open_journal(path)` 指定文件的，换交易日时不换文件，只清笔数。这依赖柜台在换交易日时断开重登（CTP 生产环境如此；SimNow 7x24 环境不一定）。`cancel` 行只 `fflush` 不 `fdatasync`，整机掉电可能少记几笔。
 
 **当日亏损熔断**：每次成功的资金回报（启动资金查询和 `capital_check_seconds` 的定时查询）算当日盈亏 = 平仓盈亏 + 持仓盈亏 − 手续费（CTP `CloseProfit + PositionProfit − Commission`，逐日盯市口径）。亏损达到 `max_daily_loss` 时停止交易，效果同 `halt_trading`。检查频率就是资金查询间隔，配 `max_daily_loss` 时要同时配 `capital_check_seconds`。柜台不报平仓 / 持仓盈亏时（目前只有 CTP 报）不查，打一次 WARN。
 
@@ -292,6 +294,7 @@ ts.reset_margin(0)
 | 状态变化 | Ts 的处理 |
 |----------|-----------|
 | 变成非 `LOGGED_IN` | ERROR `[trade_server] Td not logged in, new orders rejected until login state=… code=…`。新单拒 `TD_DISCONNECTED`（规则链之后、账户关卡之前）。撤单照常发给柜台，发送失败的走上面「发送异常后的对账」 |
+| `LOGGED_IN` 带来的交易日和上次不同 | WARN `[trade_server] trading day changed <旧> -> <新> live_orders=… halted=…`，再 INFO `[trade_server] journal opened path=… recover=false`。换交易日的处理见上面「流水按柜台交易日命名」；第一次登录只记下交易日 |
 | 重新 `LOGGED_IN` | WARN `[trade_server] Td logged in, new orders accepted again`。CTP 私有流按断点续传（RESUME）订阅，断线期间的回报重连后会补推；Ts 仍把在挂的单（接管的旧单除外）都放进待核对表兜底（`pending_requests()` 里是 `place`），每 3 秒一笔向柜台查一遍，柜台应答的回报到了就离开。启动资金查询有过应答的，再查一次资金（对账和亏损熔断都看它） |
 
 同一状态重复推送只处理一次。状态变化转发给下过单或认领过旧单的策略接收方。

@@ -718,7 +718,7 @@ cmake --build build --target demo_ctp_live -j
 | 柜台账号文件 | `/shared/ctp_config.json`（权限 600，格式见 [CONFIG.md § ctp_config.json](../../../docs/CONFIG.md#ctp_configjson)） |
 | 策略 / 因子 / 风控配置 | `/shared/`：`signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`risk.conf`，多账户时还有各账户的风控文件 |
 | 日志 | `/shared/log/trade_YYYYMMDDHHMM.log` |
-| 订单流水 | `journal/orders_<账户>_<交易日>.log`（`PLOUTUS_ORDER_JOURNAL_DIR` 可改目录） |
+| 订单流水 | `journal/orders_<账户>_<交易日>.log`（`PLOUTUS_ORDER_JOURNAL_DIR` 可改目录）；交易日取 CTP 登录给的，夜盘属于下一个交易日，换交易日重新登录时换新文件 |
 | CTP 交易流文件 | `ctp_flow/td_<经纪商>_<账户>/`（账号文件 td 条目的 `flow_path` 可改），每个账户一个目录 |
 
 ```bash
@@ -769,8 +769,8 @@ flowchart LR
 | 3 | `load_backtest_configs()` | 加载 `signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`risk.conf` |
 | 4 | `resolve_risk_conf()` | 多账户时先检查各账户的风控文件 |
 | 5 | `md_exchange_t(...)` + `signal_server_t::new_signal_server(md, false)` | 共用的行情和因子 |
-| 6 | 每个账户：`make_ctp_td()` → `trade_server_t::new_trade_server(_with_config)` → `open_journal()` → `init_query()` | Td、Ts（多账户时风控来自 `risk_config_t::from_file`）、订单流水、启动查询 |
-| 7 | 每个策略：`regression_t::new_strategy(name, day, ts, ss)` | 绑定到所属账户的 Ts |
+| 6 | 每个账户：`make_ctp_td()` → `trade_server_t::new_trade_server(_with_config)` → `open_daily_journal()` → `init_query()` | Td、Ts（多账户时风控来自 `risk_config_t::from_file`）、订单流水（等 Td 登录拿到 CTP 交易日，最多 `PLOUTUS_TD_LOGIN_WAIT` 秒，等不到退出）、启动查询 |
+| 7 | 每个策略：`regression_t::new_strategy(name, CTP 交易日, ts, ss)` | 绑定到所属账户的 Ts |
 | 8 | `start()` + 主循环 | CTP 异步回调驱动；全部策略停下或 `PLOUTUS_RUN_SECONDS` 到时 `stop()` |
 | 9 | 各 Ts `wait_idle()` → `engine.shutdown()` | 处理完在途命令后按 策略 → Md → Ss → Ts → Td 关停 |
 | 10 | `show_status` / `show_position` / `show_pnl` | 每个策略打印状态、持仓与 PnL 明细 |
@@ -796,7 +796,7 @@ flowchart LR
 ```
 --- account td_account_a ---
 risk conf      : /shared/risk_account_a.conf
-order journal  : journal/orders_<账户>_<交易日>.log
+order journal  : journal/orders_<账户>_<交易日>.log (CTP trading day <交易日>)
 flow path      : ctp_flow/td_<经纪商>_<账户>/
 strategy       : <策略名> (trade contract rb1705)
 ...
@@ -817,7 +817,8 @@ total pnl      : 0.00
 | 变量 | 默认 | 说明 |
 |------|------|------|
 | `PLOUTUS_STRATEGY` | `regression.smoke` | 单账户、没写 `strategies` 时跑的策略 |
-| `PLOUTUS_TRADING_DAY` | 当天 | 传给 `regression_t::new_strategy`，也用于订单流水文件名 |
+| `PLOUTUS_TRADING_DAY` | 当天 | 不再决定流水文件名和策略的交易日（都用 CTP 登录给的）；手工设了而和 CTP 不一致时打一行提示 |
+| `PLOUTUS_TD_LOGIN_WAIT` | `60` | 开订单流水前等 Td 登录拿交易日的秒数 |
 | `PLOUTUS_RUN_SECONDS` | `0` | >0 时到时 `stop()` 全部策略 |
 | `PLOUTUS_STATUS_INTERVAL` | `60` | 周期性打印各策略 tick 数 / PnL / 信号 |
 | `PLOUTUS_ORDER_JOURNAL_DIR` | `journal` | 订单流水目录 |

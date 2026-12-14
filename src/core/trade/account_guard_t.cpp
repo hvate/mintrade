@@ -83,6 +83,12 @@ namespace ploutus
             }
         }
 
+        void account_guard_t::start_trading_day(const std::map<std::string, counters_t>& counters)
+        {
+            counters_ = counters;
+            daily_pnl_.reset();
+        }
+
         account_guard_t::counters_t account_guard_t::counters(const std::string& contract) const
         {
             const auto found = counters_.find(contract);
