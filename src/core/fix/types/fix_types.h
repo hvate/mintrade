@@ -2,7 +2,8 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * string_t — 本模块核心类型声明。
+ * fix_types — FIX 字段的基本类型：MsgType、买卖方向、委托类型、执行类型、委托状态、开平、行情条目类型、
+ * 订阅请求类型等枚举，以及 string_t / price_t / qty_t 值类型。
  */
 #ifndef __PLOUTUS_FIX_TYPES_FIX_TYPES__
 #define __PLOUTUS_FIX_TYPES_FIX_TYPES__

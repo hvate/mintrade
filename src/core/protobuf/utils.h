@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * utils — 本头文件类型与接口声明。
+ * utils — market_data_t 的小工具：一档行情是否有效、中间价。
  */
 #ifndef __PLOUTUS_PROTOBUF_UTILS__
 #define __PLOUTUS_PROTOBUF_UTILS__
@@ -35,7 +35,7 @@ namespace ploutus
             }
             else
             {
-                // should be an error
+                // 买卖一档都无效：调用方拿到 0 应当按错误处理
                 return 0.0;
             }
         }

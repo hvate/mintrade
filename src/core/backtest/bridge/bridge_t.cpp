@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * bridge_t 实现 — 聚合多策略 position_monitor PnL，run 由子类实现回放主循环。
+ * bridge_t 实现 — 汇总各策略 position_monitor 的盈亏，回放主循环 run 由子类实现。
  */
 
 #include "bridge_t.h"

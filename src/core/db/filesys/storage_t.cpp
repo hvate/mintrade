@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * filesys::storage_t 实现 — 在合约目录下建 journal_t。
  */
 
 #include "storage_t.h"

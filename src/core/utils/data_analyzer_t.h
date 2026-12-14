@@ -2,7 +2,8 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * trade_stat_t — 本模块核心类型声明。
+ * data_analyzer_t — 离线行情统计：读行情文件，在给定时段内按合约统计有效 / 无效行情笔数、买卖滑点，
+ * 以及 10 / 60 / 120 笔窗口里价格变动（以最小变动价位计）的均值和标准差。
  */
 #ifndef __PLOUTUS_UTILS_DATA_ANALYZER_
 #define __PLOUTUS_UTILS_DATA_ANALYZER_

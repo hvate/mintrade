@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * data_analyzer_t 实现 — 加载行情文件、剔除配置不全的合约、逐笔更新统计和窗口数据。
  */
 
 #include "data_analyzer_t.h"

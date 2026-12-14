@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * container_monitor — 本头文件类型与接口声明。
+ * container_monitor — 有界阻塞容器包装：满时 push 阻塞、空时 pop 阻塞；用法见类注释。
  */
 #ifndef __PLOUTUS_UTILS_CONTAINER_MONITOR_T__
 #define __PLOUTUS_UTILS_CONTAINER_MONITOR_T__

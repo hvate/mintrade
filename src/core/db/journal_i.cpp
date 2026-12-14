@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * journal_i 实现 — 记录类型与时间回退判断。
  */
 
 #include "journal_i.h"

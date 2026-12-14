@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * FIX InstrmtMDReqGrp (NoRelatedSym + Instrument repeating group).
+ * instrmt_md_req_grp_t — FIX InstrmtMDReqGrp 重复组：NoRelatedSym 个 Instrument（要订阅的合约）。
  */
 #ifndef __PLOUTUS_FIX_COMPONENT_INSTRMT_MD_REQ_GRP_T__
 #define __PLOUTUS_FIX_COMPONENT_INSTRMT_MD_REQ_GRP_T__

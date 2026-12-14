@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * obj_pool — 本头文件类型与接口声明。
+ * obj_pool — 线程安全的对象池：acquire 取出一个对象，智能指针析构时放回池里；池空时成批补充。
  */
 #ifndef __PLOUTUS_UTILS_OBJ_POOL_T__
 #define __PLOUTUS_UTILS_OBJ_POOL_T__

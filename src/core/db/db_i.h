@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * db_i — 抽象接口定义。
+ * db_i — 按合约分开存放的记录库接口：按合约取（第一次时新建）storage_i，具体怎么存由派生类决定。
  */
 #ifndef __PLOUTUS_DB_DB_I__
 #define __PLOUTUS_DB_DB_I__

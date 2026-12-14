@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * stream_serializer_t — 本模块核心类型声明。
+ * stream_serializer_t / stream_deserializer_t — 基于 std 流的记录读写模板：字段以空格分隔、一条记录一行。
  */
 #ifndef __PLOUTUS_UTILS_STREAM_SERIALIZER_T__
 #define __PLOUTUS_UTILS_STREAM_SERIALIZER_T__

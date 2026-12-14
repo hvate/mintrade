@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * utc_timestamp_t — 本模块核心类型声明。
+ * utc_timestamp_t — FIX 的 UTCTimestamp 字段：保存自 epoch 起的纳秒数，可与 calendar_time_t 互转。
  */
 #ifndef __PLOUTUS_FIX_TYPES_UTC_TIMESTAMP_T__
 #define __PLOUTUS_FIX_TYPES_UTC_TIMESTAMP_T__

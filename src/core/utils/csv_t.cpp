@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * csv_t 实现 — 行切分与按列取值，列号越界时抛 std::out_of_range。
  */
  
 #include "csv_t.h"

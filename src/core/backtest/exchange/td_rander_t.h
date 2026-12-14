@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * td_rander_t — Ts 压测用 synthetic Td：PLC_ORD 即时合成 ORD_STS 链，不读行情。
+ * td_rander_t — Ts 压测用的合成 Td：收到 PLC_ORD 立即合成一串 ORD_STS，不读行情。
  * 职责：
  * - send(PLC_ORD)：NEW → ACCEPT → FILLED / CANCEL，或 NEW → REJECT；每单抽 u=uniform[0,1)，
  *   u<reject_ 拒单，否则 u>=pass_ 撤单，其余成交
@@ -26,7 +26,7 @@ namespace ploutus
     {
         /*
          * 随机成交/撤单仿真 Td：实现 sender_i，收到 PLC_ORD 后立即推送完整 ORD_STS 序列。
-         * 用于 Trade Server + 策略联调时压测拒单/撤单/成交路径；mkt.Ts 对 TdRander 跳过 init_query。
+         * 用于 Ts 与策略联调时压测拒单 / 撤单 / 成交路径；mkt.Ts 对 TdRander 跳过 init_query。
          *
          * 链路：Ts PLC_ORD → send → NEW → ACCEPT → FILLED|CANCEL，或 NEW → REJECT → Ts（同线程同步回调）。
          */

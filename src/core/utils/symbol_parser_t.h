@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * symbol_parser_t — 解析相关配置/输入文本。
+ * symbol_parser_t — 读 symbol 配置：品种代号与合约互查，取最小变动价位、合约乘数、价格上下限、手续费率与收费方式。
  */
 #ifndef __PLOUTUS_UTILS_SYMBOL_PARSER_T__
 #define __PLOUTUS_UTILS_SYMBOL_PARSER_T__

@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * callback_pricer_t 实现 — 行情订阅、下单、撤单、查询请求的组装，以及行情、回报、查询结果、柜台连接状态的序列化回调。
  */
 
 #include "callback_pricer_t.h"

@@ -71,7 +71,7 @@ void td_market_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
     std::string contract = proto_order.contract();
     if (slippage_in_tick_ == 0)
     {
-        // symbol map is not a must if slippage is 0
+        // 滑点为 0 时用不到最小变动价位，合约可以不在 symbol 配置里
         ticksize = 0.0;
     }
     else

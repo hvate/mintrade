@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * signal_parser_t 实现 — 各参数的读取，is_valid 在缺端口或端口找不到合约时记错误日志。
  */
 
 #include "conf/conf_t.h"

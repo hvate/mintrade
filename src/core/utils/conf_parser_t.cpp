@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * conf_parser_t 实现 — 各类型参数的读取。
  */
 
 #include "conf/conf_t.h"

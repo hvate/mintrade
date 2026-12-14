@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * instrument_t — 本模块核心类型声明。
+ * instrument_t — FIX Instrument 组件，目前只有 Symbol（合约代码）。
  */
 #ifndef __PLOUTUS_FIX_COMPONENT_INSTRUMENT_T__
 #define __PLOUTUS_FIX_COMPONENT_INSTRUMENT_T__

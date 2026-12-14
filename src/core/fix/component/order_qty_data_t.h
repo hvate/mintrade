@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * order_qty_data_t — 本模块核心类型声明。
+ * order_qty_data_t — FIX OrderQtyData 组件，目前只有 OrderQty（委托数量）。
  */
 #ifndef __PLOUTUS_FIX_COMPONENT_ORDER_QTY_DATA_T__
 #define __PLOUTUS_FIX_COMPONENT_ORDER_QTY_DATA_T__

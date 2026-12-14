@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * tick_dumper_t — 本模块核心类型声明。
+ * tick_dumper_t — 行情落盘：订阅一个合约的行情，按交易日把每笔 market_data_t 追加写进 db 的当日文件。
  */
 #ifndef __PLOUTUS_PRICER_TICK_DUMPER_T__
 #define __PLOUTUS_PRICER_TICK_DUMPER_T__

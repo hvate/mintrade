@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * filesys::journal_t 实现 — 列出目录里的日期文件、启动时读出最后一条记录的时间、按日期倒序取最近 n 条。
  */
 
 #include "journal_t.h"

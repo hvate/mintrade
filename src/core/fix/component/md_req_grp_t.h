@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * FIX MDReqGrp (NoMDEntryTypes + MDEntryType repeating group).
+ * md_req_grp_t — FIX MDReqGrp 重复组：NoMDEntryTypes 个 MDEntryType（要订阅的行情条目类型）。
  */
 #ifndef __PLOUTUS_FIX_COMPONENT_MD_REQ_GRP_T__
 #define __PLOUTUS_FIX_COMPONENT_MD_REQ_GRP_T__

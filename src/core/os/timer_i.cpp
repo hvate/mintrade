@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * timer_i 实现 — 定时线程按到点时刻排序等待，到点后在锁外回调。
  */
 
 #include "timer_i.h"

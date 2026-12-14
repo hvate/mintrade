@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * date_serializer_t 实现 — 按每条记录的日期字段切换输出文件，文件后缀按 tag 算（tick 没有 tag 后缀）。
  */
 
 #include "date_serializer_t.h"

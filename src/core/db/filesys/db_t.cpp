@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * filesys::db_t 实现 — 在合约子目录上建 storage_t。
  */
 
 #include "db_t.h"

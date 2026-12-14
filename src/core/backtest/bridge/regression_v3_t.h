@@ -2,9 +2,9 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * regressionv3_t — 单策略回测宿主：外接 Ss sender + td_sim，无内嵌 mock Ss。
+ * regressionv3_t — 单策略回测宿主：外接 Ss 的 sender 加 td_sim，不内嵌模拟的 Ss。
  *
- * 用于与真实 Signal Server 或共享 ss 实例联调回测；统计接口与 regression_fast_t 类似。
+ * 用于与真实的 Ss 或共享的 Ss 实例联调回测；统计接口与 regression_fast_t 类似。
  */
 #ifndef __PLOUTUS_BRIDGE_REGRESSIONV3_T__
 #define __PLOUTUS_BRIDGE_REGRESSIONV3_T__
@@ -28,7 +28,7 @@ namespace ploutus
     namespace bridge
     {
         /*
-         * 单策略回测宿主：外接 Ss sender，不内嵌 mock Signal Server。
+         * 单策略回测宿主：外接 Ss 的 sender，不内嵌模拟的 Ss。
          * 构造时加载 strategy 并 register 至 td_ / ss_。
          */
         class regressionv3_t : public i::lifecycle_i
@@ -38,7 +38,7 @@ namespace ploutus
                  * @param strategy_name  strategy_info.conf 策略名
                  * @param tradingday     交易日
                  * @param td             仿真柜台
-                 * @param ss             外部 Signal Server sender
+                 * @param ss             外部 Ss 的 sender
                  */
                 regressionv3_t(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td, std::shared_ptr<ploutus::i::sender_i> ss);
                 regressionv3_t(const regressionv3_t&) = delete;

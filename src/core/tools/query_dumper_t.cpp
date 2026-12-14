@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * query_dumper_t 实现 — 发 QUE_ORD 查询，按结果类型追加写入文件。
  */
 
 #include "query_dumper_t.h"

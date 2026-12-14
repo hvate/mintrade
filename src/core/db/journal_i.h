@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * journal_i — 抽象接口定义。
+ * journal_i — 一个合约下一种记录的流水：追加、取最近 n 条、判断时间是否回退。
  */
 #ifndef __PLOUTUS_DB_JOURNAL_I__
 #define __PLOUTUS_DB_JOURNAL_I__

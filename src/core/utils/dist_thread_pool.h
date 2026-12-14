@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * dist_thread_pool — 本头文件类型与接口声明。
+ * dist_thread_pool — 按 key 分发任务的线程池：同一 key 固定交给同一个单线程子池，保证顺序；用法见类注释。
  */
  
 #ifndef __PLOUTUS_UTILS_DIST_THREAD_POOL_T__

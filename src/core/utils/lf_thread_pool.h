@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * lf_thread_pool — 本头文件类型与接口声明。
+ * lf_thread_pool — 有界阻塞任务队列加 leader/follower 工作线程的线程池，用法和约束见类注释。
  */
 #ifndef __PLOUTUS_UTILS_LF_THREAD_POOL_T__
 #define __PLOUTUS_UTILS_LF_THREAD_POOL_T__

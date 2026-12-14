@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * line_serializer_t 实现 — 延迟以追加方式打开、关闭时删掉空文件、读的文件打不开时记错误日志。
  */
 
 #include "line_serializer_t.h"

@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * message_i — 抽象接口定义。
+ * message_i — 进程内 FIX 风格消息的基类，只报告自己的 MsgType。
  */
 #ifndef __PLOUTUS_FIX_MESSAGE_I__
 #define __PLOUTUS_FIX_MESSAGE_I__

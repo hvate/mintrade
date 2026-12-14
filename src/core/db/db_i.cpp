@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * db_i 实现 — 按合约缓存 storage_i，第一次访问时调 do_new_storage 新建。
  */
 
 #include "db_i.h"

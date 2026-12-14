@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * conf_t 实现 — 读 JSON 配置并登记；reset / merge 生成新对象替换登记项，旧对象移入 _retired 保留到进程结束。
  */
 
 #include "conf_t.h"

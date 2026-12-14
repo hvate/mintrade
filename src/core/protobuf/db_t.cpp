@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * protobuf::db_t 实现 — 建根目录，按日期取或新建 storage_t。
  */
 
 #include "db_t.h"

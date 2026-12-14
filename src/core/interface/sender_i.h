@@ -5,7 +5,7 @@
  * sender_i — 全链路异步请求发送抽象。
  *
  * 调用约定：send(req, receptor) 发出 msg_t 请求；对端处理完成后通过 receptor->recv(resp) 回调。
- * 实现方包括 Md/Td 适配器、Signal Server、Trade Server、MdReplayer、Bridge 等。
+ * 实现方包括 Md / Td 适配器、Ss、Ts、md_replayer_t、bridge 等。
  * 详见 docs/SENDER_RECEPTOR.md。
  */
 #ifndef __PLOUTUS_I_SENDER_I__
@@ -22,7 +22,7 @@ namespace ploutus
     {
         /*
          * 异步请求发送方：构造 msg_t 后调用 send，对端处理完毕回调 receptor->recv(resp)。
-         * 实现方：Md/Td 适配器、Signal Server、Trade Server、MdReplayer、Bridge 等。
+         * 实现方：Md / Td 适配器、Ss、Ts、md_replayer_t、bridge 等。
          */
         class sender_i
         {

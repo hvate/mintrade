@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * endian_t — little-endian wire helpers (Boost.Endian; vendored on EL7).
+ * endian_t — 二进制线上格式的小端转换（Boost.Endian；EL7 上用随仓库带的副本）。
  */
 #ifndef __PLOUTUS_UTILS_ENDIAN_T__
 #define __PLOUTUS_UTILS_ENDIAN_T__

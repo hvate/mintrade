@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * strategy_parser_t — 解析相关配置/输入文本。
+ * strategy_parser_t — 读 strategy 配置：参数先在策略自身找，再按 group 继承链依次找；必需参数缺失时 require_param 抛异常。
  */
 #ifndef __PLOUTUS_UTILS_STRATEGY_PARSER_T__
 #define __PLOUTUS_UTILS_STRATEGY_PARSER_T__

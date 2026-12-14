@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * callback_market_t — 本模块核心类型声明。
+ * callback_market_t — 行情的 C 回调封装：订阅、退订合约行情，把 PUB_MKT / ACK_MKT / AKU_MKT 序列化成 protobuf 字节交给回调函数（供 Python 等非 C++ 宿主使用）。
  */
 #ifndef __PLOUTUS_PRICER_CALLBACK_MARKET_T__
 #define __PLOUTUS_PRICER_CALLBACK_MARKET_T__

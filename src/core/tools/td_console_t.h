@@ -78,7 +78,7 @@ namespace ploutus
                 /* Td 回报与查询结果：打日志。place_flat_order 之后到的第一份持仓结果用来登记平仓单。 */
                 virtual void recv(const protobuf::msg_t& msg) override final;
 
-                // ── 直接发给 Td（两种用法都可用）────────────────────────────
+                // ---- 直接发给 Td（两种用法都可用） ----
                 void place_order(const std::string& contract, double price, int64_t volume, int time_condition, int direction, int oper = 0);
                 /* 压测用：thread_num 个线程同时各发一笔 place_order。 */
                 void multithread_place_order(const std::string& contract, double price, int64_t volume, int time_condition, int direction, int thread_num, int oper);
@@ -86,7 +86,7 @@ namespace ploutus
                 /* kind 见 query_order_t::type_t；结果回到 recv。 */
                 void query_order(const std::string& contract, int kind);
 
-                // ── Ss + Td：按合约路由到 add_contract 建的 handler ─────────
+                // ---- Ss + Td：按合约路由到 add_contract 建的 handler ----
                 /* 建 handler 并订阅行情。已注册的合约保持原样；合约不在 symbol_list 里时不注册。type 见 handle_type_t。 */
                 void add_contract(const std::string& contract, const std::string& tag, int type);
                 /* 按盘口定价的 IOC：要等该合约来过行情、且对手方向有价。 */
@@ -97,7 +97,7 @@ namespace ploutus
                 void gfd_limit_order(const std::string& contract, int64_t volume, double price);
                 void place_limit_order(const std::string& contract, int64_t volume, double price, int32_t time_cond);
 
-                // ── losswin（合约须以 LOSSWIN 注册）─────────────────────────
+                // ---- losswin（合约须以 LOSSWIN 注册） ----
                 /* GFD 主单 + 止盈止损。要等 ACK_MKT：主单成交后 losswin 补止盈止损腿要用行情对象。 */
                 void place_losswin_limit_order(const std::string& contract, int64_t volume, double target_price, double profit_px, double loss_px);
                 /* 按盘口定价的 IOC 主单 + 止盈止损。 */
@@ -107,7 +107,7 @@ namespace ploutus
                 /* 立即市价平掉已有仓位 volume（发 -volume），没成交完的部分 losswin 逐 tick 补单；loss_px 不参与。 */
                 void place_losswin_loss_order(const std::string& contract, int64_t volume, double filled_price, double loss_px);
 
-                // ── 平仓 / 换仓 ────────────────────────────────────────────
+                // ---- 平仓 / 换仓 ----
                 /* 查持仓后把所有有仓合约平掉（见文件头）。再次调用会丢掉还没发出的登记单，重新查。 */
                 void place_flat_order();
                 /* contract1 下 volume1、contract2 下 volume2 的市价单（正买负卖），在各自的行情上执行。 */

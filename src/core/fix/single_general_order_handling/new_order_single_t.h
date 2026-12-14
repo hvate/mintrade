@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * FIX NewOrderSingle (MsgType=D) field accessors used by pricer/broker_t.
+ * new_order_single_t — FIX NewOrderSingle（MsgType=D）的字段读写，pricer/broker_t 用它表示下单请求。
  */
 #ifndef __PLOUTUS_FIX_SINGLE_GENERAL_ORDER_HANDLING_NEW_ORDER_SINGLE_T__
 #define __PLOUTUS_FIX_SINGLE_GENERAL_ORDER_HANDLING_NEW_ORDER_SINGLE_T__

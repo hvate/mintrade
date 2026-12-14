@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * order_result_ops 实现 — 初始化、累加成交（含成交均价）、累加撤单、强制终结，每次改动后按剩余量刷新状态和终结标志。
  */
 
 #include "order_result_ops.h"

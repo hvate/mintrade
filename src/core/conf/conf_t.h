@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * conf_t — 全局 JSON 配置 registry（add/reset/merge/get by name）。
+ * conf_t — 全局 JSON 配置登记表：按名字 install / reset / merge / get。
  *
  * 线程模型：已登记的 conf_t 对象内容不再修改。reset/merge 生成新对象替换登记项，
  * 被替换的旧对象移入 _retired 保留到进程结束，所以 get() 返回的引用以及

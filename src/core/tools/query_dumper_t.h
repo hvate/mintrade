@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * query_dumper_t — 本模块核心类型声明。
+ * query_dumper_t — 查询结果落盘：向 Td 发查询（持仓、手续费等），把查询结果的 protobuf 追加写进 db 的一个文件。
  */
 #ifndef __PLOUTUS_PRICER_QUERY_DUMPER_T__
 #define __PLOUTUS_PRICER_QUERY_DUMPER_T__

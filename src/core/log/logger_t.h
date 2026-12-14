@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * fmt — 本头文件类型与接口声明。
+ * logger_t — 进程日志：基于 spdlog 的异步日志（写文件或标准输出）加一路控制台输出，PLOUTUS_LOG* 宏带源码位置；枚举可直接按底层整数格式化。
  */
 #ifndef __PLOUTUS_LOG_LOGGER_T__
 #define __PLOUTUS_LOG_LOGGER_T__
@@ -123,7 +123,7 @@ namespace ploutus
 #define PLOUTUS_LOGW(...) ::ploutus::log::logger_t::warn_at(__FILE__, __LINE__, SPDLOG_FUNCTION, __VA_ARGS__)
 #define PLOUTUS_LOGE(...) ::ploutus::log::logger_t::erro_at(__FILE__, __LINE__, SPDLOG_FUNCTION, __VA_ARGS__)
 #define PLOUTUS_LOGC(...) ::ploutus::log::logger_t::console_at(__FILE__, __LINE__, SPDLOG_FUNCTION, __VA_ARGS__)
-/* Release-safe unreachable path: log then terminate (replaces assert(false) on default branches). */
+/* 走不到的分支：Release 下也生效，先记错误日志再终止进程（代替 default 分支里的 assert(false)）。 */
 #define PLOUTUS_UNREACHABLE(...) \
     do { \
         PLOUTUS_LOGE(__VA_ARGS__); \

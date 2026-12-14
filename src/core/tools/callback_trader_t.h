@@ -2,7 +2,8 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * callback_trader_t — 本模块核心类型声明。
+ * callback_trader_t — 交易的 C 回调封装：下单、批量下单、撤单（按 local_id 或柜台单号）、查询，
+ * 回报和查询结果序列化成 protobuf 字节交给回调函数（供 Python 等非 C++ 宿主使用）。
  */
 #ifndef __PLOUTUS_PRICER_CALLBACK_TRADER_T__
 #define __PLOUTUS_PRICER_CALLBACK_TRADER_T__

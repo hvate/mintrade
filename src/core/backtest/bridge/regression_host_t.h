@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * bridge::regression_host_t — 轻量策略宿主：内嵌 mock Ss/Td，feed 注入行情与因子，供 Python/外部驱动回测。
+ * bridge::regression_host_t — 轻量策略宿主：内嵌模拟的 Ss / Td，feed 注入行情与因子，供 Python/外部驱动回测。
  *
  * 与 pricer::regression_t 不同，本类通过 spit/feed 字符串协议交互，不连真实 Ts/Ss 进程。
  */
@@ -63,8 +63,8 @@ namespace ploutus
                 using strategy_t = pricer::strategy::regression_t;
 
             private:
-                std::shared_ptr<simulated_order_gateway_t> order_gateway_;     // mock Trade Server；feed 注入 ORD_STS
-                std::shared_ptr<injected_market_feed_t> market_feed_;     // mock Signal Server；feed 注入 PUB_MKT/PUB_SIG
+                std::shared_ptr<simulated_order_gateway_t> order_gateway_;     // 模拟的 Ts：feed 注入 ORD_STS
+                std::shared_ptr<injected_market_feed_t> market_feed_;     // 模拟的 Ss：feed 注入 PUB_MKT / PUB_SIG
                 std::shared_ptr<strategy_t> strategy_; // 实际 pricer::regression_t 策略实例
         };
     }

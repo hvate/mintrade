@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * storage_t — 本模块核心类型声明。
+ * protobuf::storage_t — 只追加的 protobuf 消息文件：每条先写 4 字节小端长度，再写序列化内容，写完立即 flush。
  */
 #ifndef __PLOUTUS_PROTOBUF_STORAGE_T__
 #define __PLOUTUS_PROTOBUF_STORAGE_T__

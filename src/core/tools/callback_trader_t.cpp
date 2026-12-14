@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * callback_trader_t 实现 — 组装下单、批量下单、撤单、查询请求，回报与查询结果按类型序列化后回调；kill 之后不再回调。
  */
 
 #include "callback_trader_t.h"

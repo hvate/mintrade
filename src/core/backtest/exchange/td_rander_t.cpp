@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * td_rander_t 实现 — Ts 压测 synthetic Td（即时 NEW→ACCEPT→FILLED/CANCEL）。
+ * td_rander_t 实现 — Ts 压测用的合成 Td（立即回 NEW → ACCEPT → FILLED / CANCEL）。
  *
  * 链路：Ts PLC_ORD → send → NEW → ACCEPT → FILLED / CANCEL，或 NEW → REJECT。
  * 每单抽一次 u = uniform[0,1)：u < reject_ 拒单；否则 u >= pass_ 撤单；其余全部成交。seed 非零可复现序列。

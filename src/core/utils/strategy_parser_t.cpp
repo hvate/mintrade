@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * strategy_parser_t 实现 — 参数查找（自身 → group）与各类型读取。
  */
 
 #include "conf/conf_t.h"

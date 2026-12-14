@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * cond_trader_t 实现 — 解析触发条件、委托价和模式，按最新价判断是否触发，确定委托价后下单并跟踪回报。
  */
 
 #include "cond_trader_t.h"

@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * closure_t 实现 — 分配 ffi 闭包并按参数类型准备调用接口，失败时抛 std::bad_alloc。
  */
 
 #include "closure_t.h"

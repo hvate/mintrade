@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * serializable_i — 抽象接口定义。
+ * serializable_i — 可序列化对象的接口：serialize / deserialize 读写一条完整记录，emit / absorb 只读写自身字段，用来嵌进别的记录。
  */
 #ifndef __PLOUTUS_I_SERIALIZABLE_I__
 #define __PLOUTUS_I_SERIALIZABLE_I__

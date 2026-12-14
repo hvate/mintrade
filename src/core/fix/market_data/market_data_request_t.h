@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * FIX MarketDataRequest (MsgType=V) field accessors used by pricer/signal_tester_t.
+ * market_data_request_t — FIX MarketDataRequest（MsgType=V）的字段读写：订阅或退订行情。
  */
 #ifndef __PLOUTUS_FIX_MARKET_DATA_MARKET_DATA_REQUEST_T__
 #define __PLOUTUS_FIX_MARKET_DATA_MARKET_DATA_REQUEST_T__

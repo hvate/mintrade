@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * logger_t 实现 — 异步线程池与各路输出的创建、按文件或标准输出重设日志、颜色开关（NO_COLOR / PLOUTUS_LOG_COLOR）。
  */
 
 #include "logger_t.h"

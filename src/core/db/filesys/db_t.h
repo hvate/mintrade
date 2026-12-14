@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * db_t — 本模块核心类型声明。
+ * filesys::db_t — 用文件系统实现的 db_i：根目录下每个合约一个子目录。
  */
 #ifndef __PLOUTUS_DB_FILESYS_DB_T__
 #define __PLOUTUS_DB_FILESYS_DB_T__

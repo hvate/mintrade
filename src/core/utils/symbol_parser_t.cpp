@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * symbol_parser_t 实现 — 各字段的读取，查不到的价格上下限返回 NAN。
  */
 
 #include "conf/conf_t.h"

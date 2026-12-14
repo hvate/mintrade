@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * storage_i 实现 — 按类型标签缓存 journal_i，第一次访问时调 do_new_journal 新建。
  */
 
 #include "storage_i.h"

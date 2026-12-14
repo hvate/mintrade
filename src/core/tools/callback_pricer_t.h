@@ -5,7 +5,7 @@
  * callback_pricer_t — 对外 C ABI 的 Pricer 薄封装：订阅行情、下单、撤单，结果经 callback 回调。
  *
  * 内部持有 market/trader sender，recv 处理 PUB_MKT/ORD_STS 并序列化至 callback。
- * 供 Python binding 或非 C++ 宿主调用。
+ * 供 Python 绑定或非 C++ 宿主调用。
  */
 #ifndef __PLOUTUS_PRICER_CALLBACK_PRICER_T__
 #define __PLOUTUS_PRICER_CALLBACK_PRICER_T__

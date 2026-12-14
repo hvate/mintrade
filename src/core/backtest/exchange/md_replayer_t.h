@@ -5,7 +5,7 @@
  * md_replayer_t — 录播行情回放器，实现 sender_i 替代实盘 Md。
  *
  * 回测/离线入口：读取历史 market_data 文件，按 SUB_MKT 订阅队列推送 PUB_MKT。
- * run(steps) 驱动回放步进；与 Signal Server、Bridge 联用见 docs/BACKTEST.md。
+ * run(steps) 驱动回放步进；与 Ss、bridge 联用见 docs/BACKTEST.md。
  * 回放在调用 run 的线程上同步推送，本类没有自己的线程；shutdown() 让正在跑的 run 在当前 tick 后返回。
  */
 #ifndef __PLOUTUS_EXCHANGE_MD_REPLAYER_T__

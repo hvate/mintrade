@@ -66,9 +66,6 @@ namespace ploutus
                 /* 委托 td_sim 全合约成交量。 */
                 int get_filled_qty();
 
-            private:
-                //void reset();
-
             protected:
                 /* 新建一个归本桥持有的 Ts，shutdown 时关停。 */
                 std::shared_ptr<trade::trade_server_t> new_trade_server();

@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * tick_dumper_t 实现 — 订阅行情，交易日变化时换文件，逐笔追加写入。
  */
 
 #include "tick_dumper_t.h"

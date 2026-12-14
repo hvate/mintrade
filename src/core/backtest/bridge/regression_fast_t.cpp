@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * regression_fast_t 实现 — market_update_replay_t 读 storage update 文件，run 循环 feed strategy_ 直至 force_break 或文件结束。
+ * regression_fast_t 实现 — market_update_replay_t 读落盘的 update 文件，run 循环把更新喂给 strategy_，直到 force_break 或文件读完。
  */
 
 #include "regression_fast_t.h"
@@ -183,8 +183,7 @@ class regression_fast_t::market_update_replay_t : public i::sender_i
                 return;
             }
 
-            //signal_updated = true;
-            //output to buf
+            // 行情和相关因子复制进 market_update 放入缓存，同时更新该合约的最新行情和因子值
             market_update_t market_update;
             auto md = market_update.mutable_market_data();
             md->CopyFrom(update.market_data());
@@ -393,8 +392,7 @@ uint64_t regression_fast_t::run(const std::string& strategy_name, bool force_bre
 
         while (replay_feed_->read_next_update(signal_updated, market_updated))
         {
-            // first run never break since we need a completed cache
-            // unless force_break_ is true(default value is false)
+            // 默认读完整个文件（缓存要完整）；force_break 为 true 时，行情和因子都退订后提前结束
             if (replay_feed_->unsub_symbol && replay_feed_->unsub_signal && force_break) break;
             
             if (market_updated && !replay_feed_->unsub_symbol)

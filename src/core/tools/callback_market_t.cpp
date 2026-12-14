@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * callback_market_t 实现 — 订阅、退订请求与回报的序列化转发；kill 之后不再回调。
  */
 
 #include "callback_market_t.h"

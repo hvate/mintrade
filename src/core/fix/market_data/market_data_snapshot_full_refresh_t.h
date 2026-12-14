@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * FIX MarketDataSnapshotFullRefresh (MsgType=W) field accessors.
+ * market_data_snapshot_full_refresh_t — FIX MarketDataSnapshotFullRefresh（MsgType=W）的字段读写：一份完整的行情快照。
  */
 #ifndef __PLOUTUS_FIX_MARKET_DATA_MARKET_DATA_SNAPSHOT_FULL_REFRESH_T__
 #define __PLOUTUS_FIX_MARKET_DATA_MARKET_DATA_SNAPSHOT_FULL_REFRESH_T__

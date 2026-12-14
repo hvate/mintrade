@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * serializer_i / deserializer_i 实现 — 记录开始、结束的默认空实现；读到末尾后不再调用派生类。
  */
 
 #include "serializable_i.h"
