@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_exchange_t — 用 CThostFtdcTraderApi 实例化 FTDC 交易模板：报单、撤单、查询的字段转换，流文件目录，OrderRef 预取，续传回报的归属核对。
  */
 
 #include "td_exchange_t.h"
@@ -383,7 +385,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 data->set_frozoncapital(pTradingAccount->FrozenCash);
                 data->set_frozonmargin(pTradingAccount->FrozenMargin);
                 data->set_frozoncommission(pTradingAccount->FrozenCommission);
-                data->set_marketvalue(pTradingAccount->CurrMargin); // market value为保证金总额
+                data->set_marketvalue(pTradingAccount->CurrMargin); // marketvalue 填的是保证金总额
                 data->set_currmargin(pTradingAccount->CurrMargin);
                 data->set_commission(pTradingAccount->Commission);
                 data->set_close_profit(pTradingAccount->CloseProfit);

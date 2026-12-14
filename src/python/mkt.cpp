@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * mkt.cpp — Md / Td / Ts / Ss / 多路行情合并 工厂、Ts 配置与运行时 engine C ABI。
+ * mkt.cpp — Md / Td / Ts / Ss / 多路行情合并器的工厂、Ts 配置与运行时 engine 的 C ABI。
  * Ts 编排 rule_chain_t + order_ledger_t + order_router_t，外部并发安全。
  * Md / Td / Ts / Ss / 合并器句柄统一是 std::shared_ptr<sender_i>*，由 del_market 释放；
  * engine 句柄是 engine_t*，由 del_engine 释放（析构时没关停过就先关停）。

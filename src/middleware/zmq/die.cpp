@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * die — 致命错误处理的实现：打印 context 与 errno 后 exit(1)。
  */
 
 #include <errno.h>

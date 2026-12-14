@@ -53,9 +53,9 @@ namespace zmq
         L2_DATA_ALL = 0,     // 订阅时展开为下方四种 L2 类型
         L1_SNAPSHOT = 1,     // 无 L2 字段时的默认快照
         L2_SNAPSHOT = 2,     // bid_size()>5 时判定
-        L2_BEST_ORDER = 4,   // has_l2_best_order()
-        L2_TRADE = 8,        // has_l2_trade()
-        L2_ORDER = 10        // has_l2_order()
+        L2_BEST_ORDER = 4,   // 带 l2_best_order 字段时判定
+        L2_TRADE = 8,        // 带 l2_trade 字段时判定
+        L2_ORDER = 10        // 带 l2_order 字段时判定
     };
 }
 

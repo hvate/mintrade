@@ -19,7 +19,7 @@ channel_t::consumer_i::~consumer_i()
 const char* const channel_t::AMQ_DIRECT = "amq.direct";
 const char* const channel_t::AMQ_TOPIC = "amq.topic";
 
-// 从 "host/vhost" 拆出 TCP 域名与 AMQP virtual host。
+// 从 "host/vhost" 拆出 TCP 域名与 AMQP 虚拟主机（vhost）。
 void _split(const std::string& host, std::string& domain, std::string& vt)
 {
     auto pos = host.find('/');

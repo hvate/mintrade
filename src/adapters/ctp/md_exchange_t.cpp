@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 用 CThostFtdcMdApi 实例化 FTDC 行情模板，五档字段映射见 md_mapping_t.h。
  */
 
 #include "md_exchange_t.h"

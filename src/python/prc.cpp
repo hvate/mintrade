@@ -170,7 +170,7 @@ extern "C"
         return pricer ? pricer->filled_volume() : -1;
     }
 
-    // 仅 Td 模式：td 为 trade sender（sender_i）。
+    // 仅 Td 模式：td 为交易端句柄（shared_ptr<sender_i>*）。
     C_MOD_API void * new_td_console(void* td)
     {
         assert(td);
@@ -180,7 +180,7 @@ extern "C"
         return td_con;
     }
 
-    // Ss+Td 模式：ss 为 new_signal_server 的句柄（shared_ptr<sender_i>*），td 为 trade sender。
+    // Ss+Td 模式：ss 为 new_signal_server 的句柄（shared_ptr<sender_i>*），td 为交易端句柄。
     C_MOD_API void * new_td_console_md(void* ss, void* td)
     {
         assert(td);
