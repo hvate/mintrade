@@ -89,7 +89,7 @@ auto strategy = ploutus::pricer::strategy::regression_t::new_strategy(
 strategy->start();
 ```
 
-`trade_server_t` 同时实现 `sender_i` / `receptor_i`，将策略 `order_handler_t` 与仿真 TD 衔接（详见 [`trade/trade_server_t.*`](../../trade/trade_server_t.h)）。
+`trade_server_t` 同时实现 `sender_i` / `receptor_i`，将策略 `order_handler_t` 与仿真 TD 衔接（详见 [`trade/server/trade_server_t.*`](../../trade/server/trade_server_t.h)）。
 
 ---
 
@@ -153,7 +153,7 @@ sequenceDiagram
 | 层次 | 模块 | bridge 中的角色 |
 |------|------|-----------------|
 | 策略 | [`pricer/strategy/regression_t`](../../pricer/strategy/) | 被 `new_strategy` 实例化；逻辑与实盘相同 |
-| 交易 | [`trade/trade_server_t`](../../trade/trade_server_t.h) | `new_trade_server(td_sim, true)` 注册策略、转发下单/回报 |
+| 交易 | [`trade/server/trade_server_t`](../../trade/server/trade_server_t.h) | `new_trade_server(td_sim, true)` 注册策略、转发下单/回报 |
 | 仿真 | [`exchange/td_sim_i`](../exchange/td_sim_i.h) | 接收 `PUB_MKT`、撮合、`process_orders()`；统计拒单/成交 |
 | 信号 | [`signal/signal_server_t`](../../signal/) | `regressionv3_t` 注入真实 Signal Server，其他回测路径从内嵌回放源取数据 |
 

@@ -37,8 +37,8 @@
 #include "demo_ctp_config.hpp"
 
 #include <boost/filesystem.hpp>
-#include <ploutus/trade/risk_config_t.h>
-#include <ploutus/trade/trade_server_t.h>
+#include <ploutus/trade/risk/risk_config_t.h>
+#include <ploutus/trade/server/trade_server_t.h>
 #include <ploutus/signal/signal_server_t.h>
 #include <ploutus/pricer/strategy/regression_t.h>
 #include <ploutus/runtime/engine_t.h>

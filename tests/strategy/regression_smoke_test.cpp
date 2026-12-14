@@ -7,7 +7,7 @@
 #include "pricer/strategy/regression_t.h"
 #include "strategy/td_fake.h"
 
-#include <ploutus/trade/trade_server_t.h>
+#include <ploutus/trade/server/trade_server_t.h>
 #include <ploutus/utils/symbol_parser_t.h>
 #include <protobuf/order_t.pb.h>
 

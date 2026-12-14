@@ -219,7 +219,7 @@ Ts 收单后异步处理，策略在第一条回报（通常是 ACCEPT）到达�
 
 ### 3.2 风控层：`risk.conf`（`order_ledger_t` + `rule_chain_t`）
 
-即使策略想下单，`trade_server_t` 还会过一层规则链（[`order_rules_t.cpp`](../src/core/trade/order_rules_t.cpp)，配置快照来自 [`order_ledger_t.cpp`](../src/core/trade/order_ledger_t.cpp)）：
+即使策略想下单，`trade_server_t` 还会过一层规则链（[`order_rules_t.cpp`](../src/core/trade/risk/order_rules_t.cpp)，配置快照来自 [`order_ledger_t.cpp`](../src/core/trade/ledger/order_ledger_t.cpp)）：
 
 - **`price_limit_rule_t`**：涨跌停校验；涨跌停来自行情（`order_handler_t` 发单前发现变化就发 `PRC_LMT`），行情没给时用 symbol 配置的 `max_price` / `min_price`
 - **`direction_rule_t`**：开仓 / 平今 / 平昨方向校验；开仓单遇反向持仓按 `close_order` 先平，平不完整笔时拆成平仓段 + 开仓段（[反手拆单](TRADE_SERVER.md#开平方向与反手拆单)）
@@ -252,7 +252,7 @@ flowchart TB
     OH1["order_handler_t\nsmart_limit / gfd_limit / ..."]
     OH2["order_handler_t::place_limit_order\nmsg PLC_ORD"]
     Ts["trade_server_t::send"]
-    Chain["rule_chain_t\nprice_limit → max_size → direction\n→ margin → self_trade"]
+    Chain["rule_chain_t\nprice_limit → direction → max_size\n→ margin → self_trade"]
     Ledger["order_ledger_t + order_router_t"]
     Td["td 交易所接口"]
     Rpt["ORD_STS 回报"]
@@ -263,7 +263,7 @@ flowchart TB
     Td --> Rpt --> Result
 ```
 
-`order_ledger_t`（[`order_ledger_t.cpp`](../src/core/trade/order_ledger_t.cpp)）是 Ts 唯一权威账本，维护在途量、合约持仓与策略持仓；`order_router_t` 维护 `local_id → 回报 receptor` 映射并在 `done()` 后清理。两者都**不做拆单**。
+`order_ledger_t`（[`order_ledger_t.cpp`](../src/core/trade/ledger/order_ledger_t.cpp)）是 Ts 唯一权威账本，维护在途量、合约持仓与策略持仓；`order_router_t` 维护 `local_id → 回报 receptor` 映射并在 `done()` 后清理。两者都**不做拆单**。
 
 ---
 

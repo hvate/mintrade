@@ -8,7 +8,7 @@
 #define __PLOUTUS_OMS_ORDER_RULES_T__
 
 
-#include "order_types_t.h"
+#include "ploutus/trade/ledger/order_types_t.h"
 #include "protobuf/msg_t.h"
 #include "protobuf/order_t.pb.h"
 #include "protobuf/query_t.pb.h"

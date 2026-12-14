@@ -7,7 +7,7 @@
 
 #include <protobuf/order_t.pb.h>
 #include <protobuf/query_t.pb.h>
-#include <ploutus/trade/trade_server_t.h>
+#include <ploutus/trade/server/trade_server_t.h>
 #include <ploutus/pricer/strategy/order_handler_t.h>
 #include <ploutus/pricer/strategy/position_monitor_t.h>
 

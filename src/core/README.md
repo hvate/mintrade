@@ -88,7 +88,12 @@ src/core/
 │   └── bridge/             # 回测 bridge（regression / fast / v3）
 ├── signal/                 # Signal Server、因子算法
 │   └── algorithm/          # bv_t、rel_t、ret_t … 各因子实现
-├── trade/                  # Trade Server（每账户一个交易核心）、账本（持仓 / 保证金）、对账、自成交检查
+├── trade/                  # 每账户一个交易核心（见 trade/README.md）
+│   ├── server/             # trade_server_t：命令队列、下单撤单、快照与对账、恢复、拆单、账户关卡、柜台连接
+│   ├── ledger/             # 账本：order_ledger_t（在途单）、position_book_t（持仓）、margin_book_t（保证金）
+│   ├── risk/               # 风控：risk_config_t、order_rules_t 规则链、account_guard_t 账户级关卡
+│   ├── order/              # 订单流转：order_router_t 回报路由、order_journal_t 流水、split_order_t 反手拆单
+│   └── self_trade/         # self_trader_t 本地撮合（不经 Ts 风控）
 ├── runtime/                # actor_t 单线程执行器、engine_t 组件统一关停
 ├── monitor/                # alert_center_t 告警中心（限流、日志 / JSONL 出口）
 ├── pricer/                 # 策略层：regression_t、下单链、信号 / 模型 dump
@@ -183,16 +188,18 @@ Python 侧：`mkt.Ss(md)` 封装对应 C++ 对象。
 
 **Trade Server（交易服务，`trade_server_t`）**：接 TD、统一下单/撤单/查询、风控与账本。
 
-| 组件 | 说明 |
-|------|------|
-| `trade_server_t` | 同时实现 `sender_i` 与 `receptor_i`；编排规则链、账本、路由；单测 [`tests/trade/trade_server_test.cpp`](../../tests/trade/trade_server_test.cpp) |
-| `order_rules_t` | 5 条准入规则链：价格限制 → 手数上限 → 开平方向 → 保证金 → 自成交 |
-| `order_ledger_t` | 唯一权威账本（门面，一把锁）：在途单、id 双向映射、外部单、限额；持仓和保证金交给下面两块 |
-| `position_book_t` | 账本里的持仓：各合约多空、按策略持仓、柜台快照、盘中持仓对账（连续两次不一致才算） |
-| `margin_book_t` | 账本里的保证金：预算、保证金率、按成交计保证金、资金对账 |
-| `order_router_t` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
-| `self_trader_t` | 自成交压测：**本地 waiting 不经 Ts 风控**；转发 Ts 后走完整规则链（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §self_trader_t） |
-| `account_state_t` | 账户状态视图：`trade_server_t::account_state()` 在工作线程上拍下的一份只读快照（Td 连接、交易开关、在途单、持仓、保证金、各对账告警是否在报） |
+按职责分五个子目录（见 [trade/README.md](trade/README.md)），对外头文件 `<ploutus/trade/<子目录>/xxx.h>`。
+
+| 组件 | 子目录 | 说明 |
+|------|--------|------|
+| `trade_server_t` | `server/` | 同时实现 `sender_i` 与 `receptor_i`；编排规则链、账本、路由；单测 [`tests/trade/trade_server_test.cpp`](../../tests/trade/trade_server_test.cpp) |
+| `order_rules_t` | `risk/` | 5 条准入规则链：价格限制 → 开平方向和可平量 → 持仓上限 → 保证金 → 自成交 |
+| `order_ledger_t` | `ledger/` | 唯一权威账本（门面，一把锁）：在途单、id 双向映射、外部单、限额；持仓和保证金交给下面两块 |
+| `position_book_t` | `ledger/` | 账本里的持仓：各合约多空、按策略持仓、柜台快照、盘中持仓对账（连续两次不一致才算） |
+| `margin_book_t` | `ledger/` | 账本里的保证金：预算、保证金率、按成交计保证金、资金对账 |
+| `order_router_t` | `order/` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
+| `self_trader_t` | `self_trade/` | 自成交压测：**本地 waiting 不经 Ts 风控**；转发 Ts 后走完整规则链（见 [TRADE_SERVER.md](../../docs/TRADE_SERVER.md) §self_trader_t） |
+| `account_state_t` | `server/` | 账户状态视图：`trade_server_t::account_state()` 在工作线程上拍下的一份只读快照（Td 连接、交易开关、在途单、持仓、保证金、各对账告警是否在报） |
 
 Python 侧：`mkt.Ts(td)`；回报路由**唯一机制**是 `send(..., receptor)` 登记的按单 receptor（无策略名表）。**线程**：Ts 是 Actor / 单写者——所有 public 入口只把命令投进 mailbox 后返回，唯一工作线程（`runtime::actor_t`）串行执行，状态只在该线程内修改（见 [TRADE_SERVER.md §线程与并发](../../docs/TRADE_SERVER.md#线程与并发)）。进程退出前由 `runtime::engine_t` 关停，见下节。
 
@@ -285,7 +292,7 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 
 | 类别 | 代表类型 |
 |------|----------|
-| 配置解析 | `conf_parser_t`、`strategy_parser_t`、`signal_parser_t`、`symbol_parser_t`（`risk.conf` 由 `trade/risk_config_t` 解析） |
+| 配置解析 | `conf_parser_t`、`strategy_parser_t`、`signal_parser_t`、`symbol_parser_t`（`risk.conf` 由 `trade/risk/risk_config_t` 解析） |
 | 序列化 | `line_serializer_t`、`date_serializer_t`、`stream_serializer_t` |
 | 数据分析 | `data_analyzer_t`（bridge / 回测统计） |
 | 并发 | `lf_thread_pool.h`（`boost::circular_buffer`）、`dist_thread_pool.h`（ZMQ / AMQP 行情）、`spsc_dispatch_pool.h`（FTDC 行情，每个分发线程一条 SPSC 无锁队列）、`worker_count.h` |
@@ -402,7 +409,7 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 | 阶段 | 建议 |
 |------|------|
 | 概念 | [SENDER_RECEPTOR.md](../../docs/SENDER_RECEPTOR.md) → `protobuf/msg_t.h` → `interface/sender_i.h` / `receptor_i.h` → `backtest/exchange/md_replayer_t.h` |
-| 服务 | `signal/signal_server_t.h` → `trade/trade_server_t.h` |
+| 服务 | `signal/signal_server_t.h` → `trade/server/trade_server_t.h` |
 | 策略 | [pricer/strategy/README.md](pricer/strategy/README.md) → `regression_t.h` + `utils/*_parser_t.h` |
 | 回测 | `backtest/bridge/bridge_t.h` + Python `backtest.py` |
 | 动手 | [`src/examples/README.md`](../examples/README.md)：`replay.py` → `trade_server.py` → `test_pricerx.py` |

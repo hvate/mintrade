@@ -370,7 +370,7 @@ Ss 按 signals.conf 计算各因子
 
 ### 7.4 risk.conf
 
-JSON **对象**，由 [`risk_config_t::parse`](../src/core/trade/risk_config_t.cpp) 解析后交给 Ts 账本（`order_ledger_t::reload_config`）和账户关卡。字段全集见 [CONFIG.md § risk.conf](CONFIG.md#riskconf)。
+JSON **对象**，由 [`risk_config_t::parse`](../src/core/trade/risk/risk_config_t.cpp) 解析后交给 Ts 账本（`order_ledger_t::reload_config`）和账户关卡。字段全集见 [CONFIG.md § risk.conf](CONFIG.md#riskconf)。
 
 | 字段 | 必填 | 说明 |
 |------|------|------|

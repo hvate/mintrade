@@ -2,7 +2,7 @@
 
 > **权威范围**：Trade Server 下单/撤单链、`local_id` 映射、风控与查询。全链路阶段见 [E2E_PIPELINE.md](E2E_PIPELINE.md)；因子→发单细节见 [SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)；Ts 在整个系统里的位置（账户交易核心）见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
-**Trade Server（Ts）** 是策略与 **Trader（Td）** 之间的中间层：分配策略 **local_id**、执行风控规则链、维护唯一账本、路由回报、转发查询。C++：[`trade_server_t.cpp`](../src/core/trade/trade_server_t.cpp)；Python：`mkt.Ts(td)`。
+**Trade Server（Ts）** 是策略与 **Trader（Td）** 之间的中间层：分配策略 **local_id**、执行风控规则链、维护唯一账本、路由回报、转发查询。C++：[`trade_server_t.cpp`](../src/core/trade/server/trade_server_t.cpp)；Python：`mkt.Ts(td)`。
 
 ---
 
@@ -25,18 +25,18 @@ flowchart LR
 
 | 组件 | 文件 | 职责 |
 |------|------|------|
-| `rule_chain_t` | `order_rules_t.*` | 准入规则链：价格限制 → 开平方向和可平量 → 持仓上限 → 保证金 → 自成交 |
-| `account_guard_t` | `account_guard_t.*` | 账户级关卡：按合约的报单 / 撤单笔数、当日亏损熔断、停止交易，见 [§账户级关卡](#账户级关卡) |
-| `order_ledger_t` | `order_ledger_t.*` | **唯一权威账本**（Order Manager）：在途单、Td 单号映射、下单方编号、外部挂单簿、限额与涨跌停；对外一把锁，持仓和保证金交给下面两块 |
-| `position_book_t` | `position_book_t.*` | 持仓（Position Manager）：今昨仓、在途开平、按 owner 的策略持仓、柜台持仓汇总、盘中持仓对账。不带锁，在账本锁里调用 |
-| `margin_book_t` | `margin_book_t.*` | 保证金（Margin Manager）：预算、保证金率、合约 / 账户占用计算、资金快照、盘中资金对账。不带锁，在账本锁里调用 |
-| `order_router_t` | `order_router_t.*` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
-| `split_order_t` | `split_order_t.*` | 反手拆单的父单：各段子单的回报合成一笔父单回报 |
-| `order_journal_t` | `order_journal_t.*` | 订单流水：重启接管旧单，恢复本交易日的报单 / 撤单笔数 |
+| `rule_chain_t` | `risk/order_rules_t.*` | 准入规则链：价格限制 → 开平方向和可平量 → 持仓上限 → 保证金 → 自成交 |
+| `account_guard_t` | `risk/account_guard_t.*` | 账户级关卡：按合约的报单 / 撤单笔数、当日亏损熔断、停止交易，见 [§账户级关卡](#账户级关卡) |
+| `order_ledger_t` | `ledger/order_ledger_t.*` | **唯一权威账本**（Order Manager）：在途单、Td 单号映射、下单方编号、外部挂单簿、限额与涨跌停；对外一把锁，持仓和保证金交给下面两块 |
+| `position_book_t` | `ledger/position_book_t.*` | 持仓（Position Manager）：今昨仓、在途开平、按 owner 的策略持仓、柜台持仓汇总、盘中持仓对账。不带锁，在账本锁里调用 |
+| `margin_book_t` | `ledger/margin_book_t.*` | 保证金（Margin Manager）：预算、保证金率、合约 / 账户占用计算、资金快照、盘中资金对账。不带锁，在账本锁里调用 |
+| `order_router_t` | `order/order_router_t.*` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
+| `split_order_t` | `order/split_order_t.*` | 反手拆单的父单：各段子单的回报合成一笔父单回报 |
+| `order_journal_t` | `order/order_journal_t.*` | 订单流水：重启接管旧单，恢复本交易日的报单 / 撤单笔数 |
 | `runtime::actor_t` | [`runtime/actor_t.*`](../src/core/runtime/actor_t.h) | 单工作线程执行器：命令队列（双缓冲批处理）+ 命名定时任务（持仓快照重查、盘中资金 / 持仓对账、待核对查单）；FAST 模式的延迟下单也用它 |
 | `monitor::alert_center_t` | [`monitor/alert_center_t.*`](../src/core/monitor/alert_center_t.h) | 告警出口：断线、停止交易、对账不一致等报到这里，见 [§告警](#告警) |
 
-`trade_server_t` 自身按职责分文件：
+`src/core/trade/` 按职责分子目录（`server/`、`ledger/`、`risk/`、`order/`、`self_trade/`，见 [trade/README.md](../src/core/trade/README.md)），上表文件路径相对它。`trade_server_t` 自身在 `server/` 下按职责分文件：
 
 | 文件 | 内容 |
 |------|------|
@@ -50,7 +50,7 @@ flowchart LR
 
 构造按上述顺序注册 5 条规则。`allow_close_today` 传入账本，决定平今是否计入可用持仓。
 
-**风控配置注入**：账本和规则链只认 `risk_config_t`（[`risk_config_t.h`](../src/core/trade/risk_config_t.h)，`risk.conf` 的解析结果），不读全局配置。
+**风控配置注入**：账本和规则链只认 `risk_config_t`（[`risk_config_t.h`](../src/core/trade/risk/risk_config_t.h)，`risk.conf` 的解析结果），不读全局配置。
 
 - `new_trade_server(td)` 用全局配置（`conf` 的 `risk` 和 `symbol`），单账户进程用这个。
 - `new_trade_server_with_config(td, source)` 用调用方给的来源。一个进程跑多个账户时每个 Ts 各给一份，如 `[path] { return risk_config_t::from_file(path); }`。
@@ -262,7 +262,7 @@ ts.reset_margin(0)
 
 ## 账户级关卡
 
-规则链按单笔订单检查，账户级关卡（[`account_guard_t`](../src/core/trade/account_guard_t.h)）按整个账户拦截，在规则链通过、柜台已登录之后检查：
+规则链按单笔订单检查，账户级关卡（[`account_guard_t`](../src/core/trade/risk/account_guard_t.h)）按整个账户拦截，在规则链通过、柜台已登录之后检查：
 
 | 检查 | 配置（`risk.conf`） | 拒单 reason | 说明 |
 |------|---------------------|-------------|------|
@@ -321,7 +321,7 @@ ts.reset_margin(0)
 
 ## 账户状态视图
 
-`account_state()`（C++）在 Ts 工作线程上把账户状态取齐后返回一份副本 [`account_state_t`](../src/core/trade/trade_server_t.h)，取的时候只占工作线程一个任务的时间：
+`account_state()`（C++）在 Ts 工作线程上把账户状态取齐后返回一份副本 [`account_state_t`](../src/core/trade/server/trade_server_t.h)，取的时候只占工作线程一个任务的时间：
 
 | 字段 | 内容 |
 |------|------|
@@ -415,7 +415,7 @@ Ts **没有**按策略名的 receptor 名表——唯一路由机制是 `send(ms
 
 进程里有 Md / Ss / 策略时不要单独关 Ts：用运行时 [`engine_t`](../src/core/runtime/engine_t.h)（Python `mkt.Engine`）登记全部组件，由它按 **策略 → Md → Ss → Ts → Td** 依次关停，先切断新单的来源再停 Ts。不关停就让 `main` 返回时，Ts 工作线程可能还在处理排队的单，而进程已经在析构全局配置，会偶发段错误。
 
-文档与头文件注释见 [`trade_server_t.h`](../src/core/trade/trade_server_t.h) 文件头与类注释。
+文档与头文件注释见 [`trade_server_t.h`](../src/core/trade/server/trade_server_t.h) 文件头与类注释。
 
 ---
 
@@ -501,7 +501,7 @@ grep '\[capital_check\]' trade.log # Ts 账本：盘中定时查资金，与柜�
 
 ## `self_trader_t` 与 Ts 边界
 
-[`self_trader_t`](../src/core/trade/self_trader_t.cpp) 用于自成交压测/探针，**不**走 Ts 完整风控链：
+[`self_trader_t`](../src/core/trade/self_trade/self_trader_t.cpp) 用于自成交压测/探针，**不**走 Ts 完整风控链：
 
 | 阶段 | 行为 |
 |------|------|

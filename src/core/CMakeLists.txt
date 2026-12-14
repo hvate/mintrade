@@ -88,24 +88,24 @@ set(_ploutus_core_srcs
     runtime/actor_t.cpp
     runtime/engine_t.cpp
     monitor/alert_center_t.cpp
-    trade/order_types_t.cpp
-    trade/risk_config_t.cpp
-    trade/order_rules_t.cpp
-    trade/order_ledger_t.cpp
-    trade/position_book_t.cpp
-    trade/margin_book_t.cpp
-    trade/order_journal_t.cpp
-    trade/order_router_t.cpp
-    trade/trade_server_t.cpp
-    trade/trade_server_snapshot.cpp
-    trade/trade_server_recovery.cpp
-    trade/trade_server_split.cpp
-    trade/trade_server_reconcile.cpp
-    trade/trade_server_guard.cpp
-    trade/trade_server_session.cpp
-    trade/account_guard_t.cpp
-    trade/split_order_t.cpp
-    trade/self_trader_t.cpp
+    trade/ledger/order_types_t.cpp
+    trade/risk/risk_config_t.cpp
+    trade/risk/order_rules_t.cpp
+    trade/ledger/order_ledger_t.cpp
+    trade/ledger/position_book_t.cpp
+    trade/ledger/margin_book_t.cpp
+    trade/order/order_journal_t.cpp
+    trade/order/order_router_t.cpp
+    trade/server/trade_server_t.cpp
+    trade/server/trade_server_snapshot.cpp
+    trade/server/trade_server_recovery.cpp
+    trade/server/trade_server_split.cpp
+    trade/server/trade_server_reconcile.cpp
+    trade/server/trade_server_guard.cpp
+    trade/server/trade_server_session.cpp
+    trade/risk/account_guard_t.cpp
+    trade/order/split_order_t.cpp
+    trade/self_trade/self_trader_t.cpp
 )
 
 set(_ploutus_live_srcs

@@ -6,8 +6,8 @@
 
 #include <protobuf/order_t.pb.h>
 #include <protobuf/query_t.pb.h>
-#include <ploutus/trade/trade_server_t.h>
-#include <ploutus/trade/order_journal_t.h>
+#include <ploutus/trade/server/trade_server_t.h>
+#include <ploutus/trade/order/order_journal_t.h>
 #include <ploutus/interface/order_owner_name_i.h>
 #include <ploutus/interface/external_order_source_i.h>
 #include <ploutus/interface/order_ref_source_i.h>

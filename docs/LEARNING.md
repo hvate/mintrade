@@ -298,7 +298,7 @@
 | `scripts/build-*.sh` | 全量 / minimal / replay 构建（同上） |
 | `src/core/protobuf/msg_t.h` | 全链路消息类型枚举 |
 | `src/core/interface/sender_i.h` | 核心 IO 抽象：send + receptor 回调 |
-| `src/core/trade/trade_server_t.h` | 交易服务：下单、查询、策略挂载 |
+| `src/core/trade/server/trade_server_t.h` | 交易服务：下单、查询、策略挂载 |
 | `src/core/signal/signal_server_t.h` | 信号服务：行情订阅与因子推送 |
 | `src/adapters/ctp/md_exchange_t.h` | CTP 行情适配器（其他柜台同模式） |
 | `src/python/scripts/c_mod.py` | ctypes 加载 `libc_mod.so` |

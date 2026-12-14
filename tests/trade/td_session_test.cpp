@@ -6,8 +6,8 @@
 #include "config_fake.h"
 #include "scripted_td.h"
 
-#include <ploutus/trade/risk_config_t.h>
-#include <ploutus/trade/trade_server_t.h>
+#include <ploutus/trade/risk/risk_config_t.h>
+#include <ploutus/trade/server/trade_server_t.h>
 
 #include <chrono>
 #include <cstdio>

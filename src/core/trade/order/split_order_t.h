@@ -8,7 +8,7 @@
 #ifndef __PLOUTUS_OMS_SPLIT_ORDER_T__
 #define __PLOUTUS_OMS_SPLIT_ORDER_T__
 
-#include "order_types_t.h"
+#include "ploutus/trade/ledger/order_types_t.h"
 
 #include "protobuf/order_t.pb.h"
 #include "ploutus/interface/receptor_i.h"

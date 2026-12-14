@@ -7,10 +7,10 @@
 
 #include <protobuf/order_t.pb.h>
 #include <protobuf/query_t.pb.h>
-#include <ploutus/trade/trade_server_t.h>
+#include <ploutus/trade/server/trade_server_t.h>
 #include <ploutus/interface/order_recovery_i.h>
 #include <ploutus/interface/external_order_source_i.h>
-#include <ploutus/trade/self_trader_t.h>
+#include <ploutus/trade/self_trade/self_trader_t.h>
 #include <ploutus/backtest/exchange/td_rander_t.h>
 #include <ploutus/pricer/strategy/order_handler_t.h>
 #include <ploutus/log/logger_t.h>

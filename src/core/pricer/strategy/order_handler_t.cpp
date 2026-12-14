@@ -19,7 +19,7 @@
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
-#include "ploutus/trade/trade_server_t.h"
+#include "ploutus/trade/server/trade_server_t.h"
 
 #include <algorithm>
 #include <cstdint>

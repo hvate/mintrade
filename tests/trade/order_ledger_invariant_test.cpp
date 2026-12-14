@@ -9,7 +9,7 @@
 
 #include "config_fake.h"
 #include <protobuf/order_t.pb.h>
-#include <ploutus/trade/order_ledger_t.h>
+#include <ploutus/trade/ledger/order_ledger_t.h>
 
 #include <cmath>
 #include <map>

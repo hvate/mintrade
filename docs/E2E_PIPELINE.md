@@ -256,7 +256,7 @@ PLOUTUS_TRADING_DAY=20161111 \
 
 ## 阶段 5：下单（order_handler → Trade Server → Td）
 
-策略经 `order_handler_t` 构造 `PLC_ORD`（`smart_limit_order`、`gfd_limit_order` 等）发给 `trade_server_t`；Ts 分配 **策略 local_id**、过规则链 **`price_limit` → `max_size` → `direction` → `margin` → `self_trade`**，通过后 `ledger_->place` + `router_->add` 再转发 Td；`ORD_STS` 由账本改写 id 后沿 router 回到策略（Td id 在 `NEW` 时映射为策略 id）。风控拒单**不转发**柜台，策略立即收到 `ORD_STS`。
+策略经 `order_handler_t` 构造 `PLC_ORD`（`smart_limit_order`、`gfd_limit_order` 等）发给 `trade_server_t`；Ts 分配 **策略 local_id**、过规则链 **`price_limit` → `direction` → `max_size` → `margin` → `self_trade`**，通过后 `ledger_->place` + `router_->add` 再转发 Td；`ORD_STS` 由账本改写 id 后沿 router 回到策略（Td id 在 `NEW` 时映射为策略 id）。风控拒单**不转发**柜台，策略立即收到 `ORD_STS`。
 
 **专篇**（`exec_mode` 定价、smoke 数字例、local_id 映射、`init_query`）：[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md) §2–4、[TRADE_SERVER.md](TRADE_SERVER.md)。
 
@@ -330,7 +330,7 @@ stateDiagram-v2
 
 ### 7.2 准入规则链 `rule_chain_t::check`
 
-按注册顺序执行，任一失败即拒单（见 [`order_rules_t.cpp`](../src/core/trade/order_rules_t.cpp)）：
+按注册顺序执行，任一失败即拒单（见 [`order_rules_t.cpp`](../src/core/trade/risk/order_rules_t.cpp)）：
 
 | 顺序 | 规则 | 拒单码 |
 |------|------|--------|
@@ -540,7 +540,7 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | take 逻辑 | `src/core/pricer/strategy/modes/take_mode_t.cpp` |
 | bar 逻辑 | `modes/bar_interval_mode_t.cpp`、`modes/volume_bar_mode_t.cpp` |
 | 下单 | `src/core/pricer/strategy/order_handler_t.cpp` |
-| Trade Server | `src/core/trade/trade_server_t.cpp` |
-| 准入规则 | `src/core/trade/order_rules_t.cpp` |
-| 账本 / id 映射 | `src/core/trade/order_ledger_t.cpp` |
-| 回报路由 | `src/core/trade/order_router_t.cpp` |
+| Trade Server | `src/core/trade/server/trade_server_t.cpp` |
+| 准入规则 | `src/core/trade/risk/order_rules_t.cpp` |
+| 账本 / id 映射 | `src/core/trade/ledger/order_ledger_t.cpp` |
+| 回报路由 | `src/core/trade/order/order_router_t.cpp` |

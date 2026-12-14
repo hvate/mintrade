@@ -56,15 +56,15 @@ flowchart LR
 | Signal Engine | [`signal_server_t`](../src/core/signal/signal_server_t.h) | 分发 worker / Ss 自己的线程 | 因子计算，`PUB_SIG` 只是通知，值从 `signal_t::snapshot()` 取 |
 | Strategy Engine | [`strategy_engine_t`](../src/core/pricer/strategy/strategy_engine_t.h) + `regression_t` | 每个策略一个事件线程（`st:<策略名>`） | 行情、信号、回报、任务在同一个线程上按入队顺序处理，见 [§策略事件线程](#策略事件线程) |
 | 交易命令队列 | Ts 的 [`runtime::actor_t`](../src/core/runtime/actor_t.h) mailbox | 投递方：策略线程、柜台回调线程 | 双缓冲批处理，见 [§交易命令队列](#交易命令队列) |
-| Trade Server | [`trade_server_t`](../src/core/trade/trade_server_t.h) | Ts 工作线程（每个账户一个） | 下单 / 撤单 / 回报 / 查询的编排 |
-| Risk Engine | [`rule_chain_t`](../src/core/trade/order_rules_t.h)（价格、开平、持仓上限、保证金、自成交）+ [`account_guard_t`](../src/core/trade/account_guard_t.h)（笔数、亏损熔断、停止交易） | Ts 工作线程 | 准入顺序：规则链 → 柜台已登录 → 账户关卡 |
-| Order Manager | [`order_ledger_t`](../src/core/trade/order_ledger_t.h)（在途订单、单号映射、外部挂单簿、限额）+ [`order_router_t`](../src/core/trade/order_router_t.h)（回报路由）+ [`split_order_t`](../src/core/trade/split_order_t.h)（反手拆单） | Ts 工作线程 | 一笔回报的校验、落仓、算保证金在账本的同一次加锁里完成 |
-| Position Manager | [`position_book_t`](../src/core/trade/position_book_t.h) | Ts 工作线程（账本锁内） | 今昨仓、在途开平、策略持仓、柜台持仓汇总、盘中持仓对账 |
-| Margin Manager | [`margin_book_t`](../src/core/trade/margin_book_t.h) | Ts 工作线程（账本锁内） | 预算、保证金率、占用计算、资金快照、盘中资金对账 |
-| Reconciliation | [`trade_server_reconcile.cpp`](../src/core/trade/trade_server_reconcile.cpp)（发送结果未知、终态回报对不上的订单逐笔查单）+ [`trade_server_snapshot.cpp`](../src/core/trade/trade_server_snapshot.cpp)（`capital_check_seconds` 资金对账、`position_check_seconds` 持仓对账） | Ts 工作线程（命名定时任务） | 对不上时报告警，不改账本 |
-| Account State | [`account_state_t`](../src/core/trade/trade_server_t.h)，`trade_server_t::account_state()` | 在 Ts 工作线程上取齐，返回副本 | 柜台连接、交易日、停止交易、保证金、持仓、在途 / 待核对订单、对账告警状态 |
-| Recovery Manager | [`trade_server_recovery.cpp`](../src/core/trade/trade_server_recovery.cpp) | Ts 工作线程 | 读回流水续编单号，挂单快照核对后接管旧单，策略按名字认领 |
-| Order Journal | [`order_journal_t`](../src/core/trade/order_journal_t.h) | Ts 工作线程 | 每个账户每个 CTP 交易日一个文件，换交易日自动换文件 |
+| Trade Server | [`trade_server_t`](../src/core/trade/server/trade_server_t.h) | Ts 工作线程（每个账户一个） | 下单 / 撤单 / 回报 / 查询的编排 |
+| Risk Engine | [`rule_chain_t`](../src/core/trade/risk/order_rules_t.h)（价格、开平、持仓上限、保证金、自成交）+ [`account_guard_t`](../src/core/trade/risk/account_guard_t.h)（笔数、亏损熔断、停止交易） | Ts 工作线程 | 准入顺序：规则链 → 柜台已登录 → 账户关卡 |
+| Order Manager | [`order_ledger_t`](../src/core/trade/ledger/order_ledger_t.h)（在途订单、单号映射、外部挂单簿、限额）+ [`order_router_t`](../src/core/trade/order/order_router_t.h)（回报路由）+ [`split_order_t`](../src/core/trade/order/split_order_t.h)（反手拆单） | Ts 工作线程 | 一笔回报的校验、落仓、算保证金在账本的同一次加锁里完成 |
+| Position Manager | [`position_book_t`](../src/core/trade/ledger/position_book_t.h) | Ts 工作线程（账本锁内） | 今昨仓、在途开平、策略持仓、柜台持仓汇总、盘中持仓对账 |
+| Margin Manager | [`margin_book_t`](../src/core/trade/ledger/margin_book_t.h) | Ts 工作线程（账本锁内） | 预算、保证金率、占用计算、资金快照、盘中资金对账 |
+| Reconciliation | [`trade_server_reconcile.cpp`](../src/core/trade/server/trade_server_reconcile.cpp)（发送结果未知、终态回报对不上的订单逐笔查单）+ [`trade_server_snapshot.cpp`](../src/core/trade/server/trade_server_snapshot.cpp)（`capital_check_seconds` 资金对账、`position_check_seconds` 持仓对账） | Ts 工作线程（命名定时任务） | 对不上时报告警，不改账本 |
+| Account State | [`account_state_t`](../src/core/trade/server/trade_server_t.h)，`trade_server_t::account_state()` | 在 Ts 工作线程上取齐，返回副本 | 柜台连接、交易日、停止交易、保证金、持仓、在途 / 待核对订单、对账告警状态 |
+| Recovery Manager | [`trade_server_recovery.cpp`](../src/core/trade/server/trade_server_recovery.cpp) | Ts 工作线程 | 读回流水续编单号，挂单快照核对后接管旧单，策略按名字认领 |
+| Order Journal | [`order_journal_t`](../src/core/trade/order/order_journal_t.h) | Ts 工作线程 | 每个账户每个 CTP 交易日一个文件，换交易日自动换文件 |
 | Trading Gateway | CTP Td（[`td_exchange_imp_t.h`](../src/core/exchange/ftdc/td_exchange_imp_t.h) + [`src/adapters/ctp`](../src/adapters/ctp/td_exchange_t.h)） | 发送：Ts 工作线程；回调：CTP 交易回调线程 | 回调只把回报拷贝后投进 Ts 的命令队列 |
 | 监控与告警 | [`monitor::alert_center_t`](../src/core/monitor/alert_center_t.h) | 报告方的线程（同步） | 节流、日志 / JSONL 出口，见 [src/core/monitor/README.md](../src/core/monitor/README.md) |
 | 策略回报队列 | `strategy_engine_t::report_port()`（`order_handler_t::use_strategy_engine` 登记给 Ts） | Ts 工作线程入队，策略线程出队 | Ts 只入队不等策略，慢策略不拖住交易核心 |

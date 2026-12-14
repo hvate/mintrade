@@ -5,10 +5,10 @@
 #include "config_fake.h"
 #include "scripted_td.h"
 
-#include <ploutus/trade/account_guard_t.h>
+#include <ploutus/trade/risk/account_guard_t.h>
 #include <ploutus/json/json.h>
-#include <ploutus/trade/risk_config_t.h>
-#include <ploutus/trade/trade_server_t.h>
+#include <ploutus/trade/risk/risk_config_t.h>
+#include <ploutus/trade/server/trade_server_t.h>
 
 #include <cstdio>
 #include <memory>

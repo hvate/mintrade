@@ -590,7 +590,7 @@ Bar / TOP / losswin 系、`DAILY_PLAIN`、`INTRADAY_VOLUME` **无** bigsig。
 
 ## risk.conf
 
-JSON **对象**；由 [`risk_config_t::parse`](../src/core/trade/risk_config_t.cpp) 解析成 `risk_config_t`，按值交给 Ts 的账本、规则链和账户关卡，它们不读全局配置。
+JSON **对象**；由 [`risk_config_t::parse`](../src/core/trade/risk/risk_config_t.cpp) 解析成 `risk_config_t`，按值交给 Ts 的账本、规则链和账户关卡，它们不读全局配置。
 
 - `trade_server_t::new_trade_server(td)`：用全局配置的 `risk`（本文件）和 `symbol`。
 - `trade_server_t::new_trade_server_with_config(td, source)`：用调用方给的来源。一个进程跑多个账户时每个 Ts 一份，如 `[path] { return risk_config_t::from_file(path); }`（`symbol` 仍用全局配置；文件读不了时打 ERROR、返回空配置）。

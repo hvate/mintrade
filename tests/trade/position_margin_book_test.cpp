@@ -5,8 +5,8 @@
 
 #include "config_fake.h"
 #include <protobuf/query_t.pb.h>
-#include <ploutus/trade/margin_book_t.h>
-#include <ploutus/trade/position_book_t.h>
+#include <ploutus/trade/ledger/margin_book_t.h>
+#include <ploutus/trade/ledger/position_book_t.h>
 
 #include <cmath>
 #include <string>

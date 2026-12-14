@@ -7,7 +7,7 @@
 
 #include "bridge_t.h"
 #include "ploutus/log/logger_t.h"
-#include "ploutus/trade/trade_server_t.h"
+#include "ploutus/trade/server/trade_server_t.h"
 
 #include <exception>
 

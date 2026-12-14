@@ -10,7 +10,7 @@
 #define __PLOUTUS_OMS_POSITION_BOOK_T__
 
 #include "order_types_t.h"
-#include "risk_config_t.h"
+#include "ploutus/trade/risk/risk_config_t.h"
 #include "protobuf/query_t.pb.h"
 
 #include <map>

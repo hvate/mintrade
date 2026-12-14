@@ -4,7 +4,7 @@
 
 #include <catch.hpp>
 #include "fakeit.hpp"
-#include <ploutus/trade/self_trader_t.h>
+#include <ploutus/trade/self_trade/self_trader_t.h>
 
 #include <chrono>
 #include <future>

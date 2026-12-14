@@ -248,7 +248,7 @@ cd build-ut/ploutus && ./ut "[bridge]"
 
 ## `trade_server_test.cpp`
 
-针对 [`trade_server_t`](../src/core/trade/trade_server_t.cpp)（Python `mkt.Ts`），配合 `config_fake.h`、`trade/td_fake` 与文件内 `recording_td_t`。覆盖 id 映射、撤单拒识、批量子单、conf 持仓/资金、init_query 链、查询槽位、按单 receptor 路由、`EXT_ABT` 透传、策略账本地增量更新等：
+针对 [`trade_server_t`](../src/core/trade/server/trade_server_t.cpp)（Python `mkt.Ts`），配合 `config_fake.h`、`trade/td_fake` 与文件内 `recording_td_t`。覆盖 id 映射、撤单拒识、批量子单、conf 持仓/资金、init_query 链、查询槽位、按单 receptor 路由、`EXT_ABT` 透传、策略账本地增量更新等：
 
 | 区域 | 验证要点 |
 |------|----------|

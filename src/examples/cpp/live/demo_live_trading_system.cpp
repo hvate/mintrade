@@ -35,7 +35,7 @@
 #include <ploutus/pricer/strategy/regression_t.h>
 #include <ploutus/runtime/engine_t.h>
 #include <ploutus/signal/signal_server_t.h>
-#include <ploutus/trade/trade_server_t.h>
+#include <ploutus/trade/server/trade_server_t.h>
 
 #include <iomanip>
 

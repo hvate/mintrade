@@ -13,7 +13,7 @@
 #define __PLOUTUS_OMS_ORDER_LEDGER_T__
 
 #include "order_types_t.h"
-#include "risk_config_t.h"
+#include "ploutus/trade/risk/risk_config_t.h"
 #include "margin_book_t.h"
 #include "position_book_t.h"
 
