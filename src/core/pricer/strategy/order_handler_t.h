@@ -126,7 +126,7 @@ namespace ploutus
                      */
                     void set_chain(std::shared_ptr<i::receptor_i> receptor, bool only_chain_traded = true);
                     /*
-                     * 发单核心：先更新 position_monitor_ 理论持仓，再 trade_server_->send(PLC_ORD)。
+                     * 发单核心：报价按当日涨跌停截（apply_price_limits），更新 position_monitor_ 理论持仓，再 trade_server_->send(PLC_ORD)。
                      * Ts 单号（回报里的 local_id）由 Ts 分配，发单时还不知道；每张单带一个本 handler 内唯一的 logical_id，
                      * Ts 在每条回报里原样带回，第一条回报按它认出是哪张单（回报先后不一定等于发单先后）。
                      * @param logical_id 调用方先用 new_logical_id() 取好的号（losswin 要在发出前登记），0 表示在这里取
@@ -270,6 +270,11 @@ namespace ploutus
                     bool any_order(bool is_bid, const std::function<bool(const order_info_t&)>& pred);
                     /* 价格换成 tick 数：挂单价之间按 tick 对齐比较。 */
                     double ticks(double price) const;
+                    /*
+                     * 按行情里的当日涨跌停截报价：买价不高于涨停、卖价不低于跌停，另一侧越界的不动（交给 Ts 拒）。
+                     * 涨跌停和上次发给 Ts 的不同时先发 PRC_LMT，Ts 在这笔单之前更新。行情没有可用的涨跌停时原样返回。
+                     */
+                    double apply_price_limits(int64_t volume, double price);
 
 
                 private:
@@ -289,6 +294,8 @@ namespace ploutus
                     std::vector<unconfirmed_order_t> unconfirmed_;
                     int64_t unconfirmed_buy_{0};             // 未确认买单手数之和，非负
                     int64_t unconfirmed_sell_{0};            // 未确认卖单手数之和，非负
+                    double sent_max_price_{0.0};             // 最近发给 Ts 的涨停价
+                    double sent_min_price_{0.0};             // 最近发给 Ts 的跌停价
                     bool logical_id_missing_logged_{false};  // 已打过"回报不带 logical_id"的 WARN
                     std::unordered_set<uint64_t> recovered_ids_;  // 重启接管的旧单：它们的回报不计入未确认数
                     std::atomic<uint32_t> logical_id_seq_{0};     // new_logical_id 的计数

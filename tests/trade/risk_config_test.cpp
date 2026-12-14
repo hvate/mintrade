@@ -13,6 +13,7 @@
 
 #include <cstdio>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <catch.hpp>
@@ -157,4 +158,42 @@ TEST_CASE("reload_config without arguments pulls a fresh config from the source"
     ts->submit_order(make_order("rb1705", 3, 3500.0), strategy);
     ts->wait_idle();
     CHECK(td->submissions.size() == 1);
+}
+
+TEST_CASE("price limits from market data override configured ones and survive reload_config", "[trade][risk_config][price_limit]")
+{
+    config_t::init_conf();
+    auto td = make_shared<scripted_td_t>();
+    auto ts = trade_server_t::new_trade_server_with_config(td, [] { return rb_limit(10); });
+    auto strategy = make_shared<collector_t>();
+
+    // 策略发来当日涨跌停 3400-3600，配置里的 3000-4000 不再用
+    price_limit_t limit;
+    limit.set_contract("rb1705");
+    limit.set_max_price(3600.0);
+    limit.set_min_price(3400.0);
+    msg_t msg = { msg_t::PRC_LMT, &limit };
+    ts->send(msg, nullptr);
+    ts->submit_order(make_order("rb1705", 1, 3700.0), strategy);
+    ts->wait_idle();
+    CHECK(first_reason(*strategy) == order_result_t::EXCEED_PRICE_LIMIT);
+    CHECK(td->submissions.empty());
+
+    // 重载配置不清掉行情给的涨跌停
+    ts->reload_config();
+    strategy->results.clear();
+    ts->submit_order(make_order("rb1705", 1, 3700.0), strategy);
+    ts->wait_idle();
+    CHECK(first_reason(*strategy) == order_result_t::EXCEED_PRICE_LIMIT);
+
+    ts->submit_order(make_order("rb1705", 1, 3550.0), strategy);
+    ts->wait_idle();
+    CHECK(td->submissions.size() == 1);
+
+    // 无效值（CTP 用 DBL_MAX 表示无此价）清掉行情给的，回到配置的 3000-4000
+    limit.set_max_price(std::numeric_limits<double>::max());
+    ts->send(msg, nullptr);
+    ts->submit_order(make_order("rb1705", 1, 3700.0), strategy);
+    ts->wait_idle();
+    CHECK(td->submissions.size() == 2);
 }

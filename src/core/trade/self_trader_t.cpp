@@ -117,6 +117,11 @@ void self_trader_t::send(protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> re
             place_order(*static_cast<place_order_t*>(msg.buf), receptor);
             break;
 
+        case msg_t::PRC_LMT:
+            // 涨跌停原样转给下游 Ts
+            ts_->send(msg, receptor);
+            break;
+
         default:
             PLOUTUS_LOGW("[self_trader] send: unexpected msg type={}", msg.type);
             break;

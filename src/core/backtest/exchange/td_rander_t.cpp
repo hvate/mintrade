@@ -52,7 +52,7 @@ td_rander_t::~td_rander_t()
 // ABT_ORD/QUE_ORD 忽略；assert 要求 type 为 PLC_ORD。
 void td_rander_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
 {
-    if (req.type == msg_t::ABT_ORD || req.type == msg_t::QUE_ORD ) return;
+    if (req.type == msg_t::ABT_ORD || req.type == msg_t::QUE_ORD || req.type == msg_t::PRC_LMT) return;
 
     assert(req.type == msg_t::PLC_ORD);
     const place_order_t& proto_order = *static_cast<const place_order_t*>(req.buf);

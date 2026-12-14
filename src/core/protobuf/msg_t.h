@@ -45,6 +45,7 @@ namespace ploutus
                 CUSCAP_STS = 0x1010,      /// 资金查询
                 MONEY_TRANS_ORD = 0x1011, /// 银证转账（仅股票）
                 TD_SESSION = 0x1012,      /// 柜台连接状态（td_session_t）：Td → Ts → 策略
+                PRC_LMT = 0x1013,         /// 当日涨跌停价（price_limit_t）：策略 → Ts，只在变化时发
 
                 // ── 信号 SS（0x2000–0x2fff）────────────────────────────
                 SUB_SIG = 0x2000,  /// 订阅因子

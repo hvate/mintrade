@@ -108,6 +108,10 @@ namespace ploutus
                 void reset_margin(long diff);
                 /* 在 Ts 工作线程把该合约的账本持仓、在途与保证金打到日志（运维排查用） */
                 void log_position(const std::string& contract);
+                /*
+                 * 当日涨跌停（来自行情），优先于配置里的；无效值清掉该合约的、回到配置值。规则链拒掉界外价格。
+                 * 策略经 order_handler_t 发 PRC_LMT 走的也是这里。
+                 */
                 void update_price_limits(const std::string& contract, double max_price, double min_price);
                 int64_t strategy_inflight_volume(const std::string& contract, std::shared_ptr<receptor_i> receptor);
                 strategy_position_state_t strategy_position(const std::string& contract, std::shared_ptr<receptor_i> receptor);

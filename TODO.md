@@ -20,7 +20,6 @@
 
 ### P1（行为 / 正确性）
 
-- [ ] **涨跌停价从 CTP 行情取**：IOC 按对手价 ±2 跳报价，贴近涨跌停时价格出界，被交易所拒单；策略下一次计算又发，反复被拒会耗掉 `max_orders` 额度和交易所报单笔数。应从 CTP 行情（`UpperLimitPrice` / `LowerLimitPrice`）拿当日涨跌停，策略报价截到界内，Ts 规则链对界外价格本地拒单
 - [ ] **Python 绑定 `unresolved_orders` / `force_complete_order`**：运维从 `mkt.Ts` 查看待核对订单、人工结单，目前只有 C++
 - [ ] **回测 bridge 同步驱动策略、Ts 却是异步的**（待查）：`bridge_marketdata_t` / `regression_fast_t` 同步把行情推给策略后立刻 `process_orders()`，中间没有等 Ts 把单发到仿真柜台，成交可能依赖线程时序
 - [ ] **多账户同时下单的缺口**：C++ 侧已能一个进程开多个 CTP 账户（流文件按账户分目录、`run.accounts` 入口），还剩：① Python `mkt.Ts` 只能用全局 `risk.conf`（C++ 可用 `new_trade_server_with_config`），`total_margin` / `max_daily_loss` / 启动持仓是按账户的；② 没有跨账户视图：风控限额、亏损熔断各账户各算，不汇总；自成交检查只在一个 Ts 内（同一实控人的多个账户有合规问题）
@@ -60,7 +59,7 @@
 - **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
 - **C++ demo**：`src/examples/cpp/` **37** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
-- **单测**：`ploutus_ut` 默认选项 **376** 例（另开 REM 为 378），加隐藏用例再多 3 个（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **9**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
+- **单测**：`ploutus_ut` 默认选项 **378** 例（另开 REM 为 380），加隐藏用例再多 3 个（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **10**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 - **示例覆盖率**：10 个适配器的最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/adapters/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
@@ -140,7 +139,8 @@ cd ploutus
 ./ut "[split]"                   # 8：反手拆单（平仓段 + 开仓段、父子单回报与撤单）
 ./ut "[account_guard]"           # 6：报单 / 撤单笔数、亏损熔断、停止交易
 ./ut "[td_session]"              # 11：柜台断线拒单、重连核对挂单、流水按交易日命名 / 换文件、策略暂停下单
-./ut "[order_handler]"           # 9：策略侧下单 / 拒单回滚 / 撤单 / 断线暂停 / 按 logical_id 认领回报
+./ut "[order_handler]"           # 10：策略侧下单 / 拒单回滚 / 撤单 / 断线暂停 / 按 logical_id 认领回报 / 涨跌停截价
+./ut "[price_limit]"             # 2：报价截到涨跌停内、PRC_LMT 只在变化时发；Ts 优先用行情给的涨跌停
 ./ut "[strat_position]"          # 3：position_monitor_t 本地账
 ./ut "[logger][core]"            # logger 单测
 ./ut "[fix][market_data]"        # FIX market_data 头

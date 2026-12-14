@@ -123,6 +123,9 @@ class regression_host_t::simulated_order_gateway_t : public i::sender_i
     public:
         virtual void send(protobuf::msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final
         {
+            // 模拟 Ts 不查涨跌停
+            if (msg.type == msg_t::PRC_LMT) return;
+
             assert(msg.type == msg_t::PLC_ORD);
             auto now = calendar_time_t::local_time().nano_since_epoch();
             auto& place_order = *static_cast<place_order_t*>(msg.buf);

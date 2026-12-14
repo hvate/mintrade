@@ -47,7 +47,8 @@ cd build && ctest --output-on-failure -R ploutus_ut
 ./ut "[journal]"             # 订单日志与重启接管
 ./ut "[account_guard]"       # 6：报单 / 撤单笔数、亏损熔断、停止交易
 ./ut "[td_session]"          # 11：柜台连接状态（Ts 6 + order_handler_t 2 + Python 桥接 2 + CTP 1）
-./ut "[risk_config]"         # 4：risk.conf 解析、多个 Ts 各用各的配置
+./ut "[risk_config]"         # 5：risk.conf 解析、多个 Ts 各用各的配置、行情给的涨跌停优先
+./ut "[price_limit]"         # 2：策略报价截到涨跌停内并发 PRC_LMT；Ts 优先用行情给的涨跌停
 ./ut "[actor]"               # 4：Ts 工作线程执行器与定时任务
 ./ut "[md_merger]"           # 多路行情主备
 ./ut "[smoke]"               # regression + bridge 冒烟子集
@@ -109,7 +110,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[capital_check]` | `trade/trade_server_test.cpp` | 盘中定时查资金、账本与柜台的保证金 / 余量对账 |
 | `[journal]` `[recovery]` | `trade/order_recovery_test.cpp` | 订单日志读写（含发单前预取柜台单号时 `place` 行带单号、不写 `bind`）、重启接管上一次运行的在途单（含发出后马上崩溃、只有 `place` 行的单）；接管旧单撤单走 `EXT_ABT`，拒撤后重撤、撤单完结经 `order_handler_t` 回到 `regression_t` |
 | `[split]` | `trade/order_split_test.cpp` | 反手拆单：按 `close_order` 拆成平仓段 + 开仓段、显式 `CLOSE` 拆平昨 + 平今、`max_size` / 保证金只算开仓段；Ts 父子单的回报汇总、撤父单撤子单、子单全拒才整单拒，`order_handler_t` 按一笔单记账，`split_order_t` 单独合成回报（**8** 例，其中 4 例也带 `[trade_server]`） |
-| `[risk_config]` | `trade/risk_config_test.cpp` | `risk.conf` 解析（品种 → 合约、缺省值）、`from_file`、同一进程两个 Ts 各用各的配置、无参 `reload_config` 重新取配置（**4** 例） |
+| `[risk_config]` | `trade/risk_config_test.cpp` | `risk.conf` 解析（品种 → 合约、缺省值）、`from_file`、同一进程两个 Ts 各用各的配置、无参 `reload_config` 重新取配置、行情给的涨跌停优先于配置且重载后仍在（**5** 例） |
 | `[actor]` | `runtime/actor_test.cpp` | `actor_t`：单线程按序执行、`call`、命名定时任务按到期先后 / 覆盖 / 取消、`stop` 清队列丢定时任务、线程持有 owner 到退出（**4** 例） |
 | `[engine]` | `runtime/engine_test.cpp` | `engine_t`：按 策略 → Md → Ss → Ts → Td 关停、同一角色按登记反序、只执行一次（含多线程同时调用）、某个组件抛异常不影响其余、析构兜底、关停后登记抛异常、关停后才放掉引用（**9** 例） |
 | `[shutdown]` | `trade/trade_server_test.cpp`、`strategy/regression_smoke_test.cpp`、`backtest/md_replayer_test.cpp`、`signal/ss_test.cpp` | 各组件的 `shutdown()`：Ts 处理完已排队的单再 join、之后的新单丢弃（用例让柜台替身挡住第一笔单，等 Ts 空闲后才放行，保证关停时队列里确实排着单；原先靠时序，偶发失败）、不能在自己的工作线程上关；策略关停后不处理行情不下单、FAST 排着的单作废且不等 late_exec；回放在回调里 / 别的线程关停；Ss 关停后因子不再更新、新订阅不受理（**7** 例） |
@@ -118,7 +119,8 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[td_session]` | `trade/td_session_test.cpp`、`strategy/order_handler_test.cpp`、`adapters/ctp_td_exchange_test.cpp` | 柜台未登录时 Ts 拒新单并通知策略、重新登录后逐笔查挂单并再查资金、登记时柜台还在登录；订单流水等登录给的交易日再按它命名，等不到返回空，换交易日重新登录时换文件、报单笔数从新文件算起；`order_handler_t` 断线期间丢弃新单；`callback_trader_t` / `callback_pricer_t` 把状态转给 Python 回调；CTP 登录推的状态带 TradingDay（**11** 例，2 例也带 `[callback]`，3 例也带 `[journal]`） |
 | `[selftrade]` | `trade/self_trader_test.cpp` | `self_trader_t` 本地/Ts 边界 |
 | `[strat_position]` | `strategy/position_monitor_test.cpp` | 策略本地仓位账 / PnL；每笔成交按所属委托价算理论价与滑点 |
-| `[order_handler]` | `strategy/order_handler_test.cpp` | 策略本地仓位账：PLC_ORD 预扣、ORD_STS 增量更新、不向 Ts 查询；第一条回报按 `logical_id` 认领未确认单（乱序、迟到回报） |
+| `[order_handler]` | `strategy/order_handler_test.cpp` | 策略本地仓位账：PLC_ORD 预扣、ORD_STS 增量更新、不向 Ts 查询；第一条回报按 `logical_id` 认领未确认单（乱序、迟到回报）；报价按当日涨跌停截、涨跌停变化时发 `PRC_LMT` |
+| `[price_limit]` | `trade/risk_config_test.cpp`、`strategy/order_handler_test.cpp` | 当日涨跌停：策略买价不高于涨停、卖价不低于跌停，变化时先发 `PRC_LMT` 再发单；Ts 用行情给的涨跌停拒界外价格，`reload_config` 不清掉，无效值回到配置（**2** 例，分别也带 `[risk_config]`、`[order_handler]`） |
 | `[exchange]` `[md_replayer]` | `backtest/md_replayer_test.cpp` | 录播 `SUB_MKT` → `ACK_MKT` → `PUB_MKT` 步进；回调里关停当前这条推完就返回、别的线程关停等回放返回（**3** 例，2 例也带 `[shutdown]`） |
 | `[exchange]` `[td_rander]` | `backtest/td_rander_test.cpp` | 放行率 / 拒单率边界、固定 seed 可复现、拒单累计量自洽（**5** 例；Ts 记账另 1 例在 `trade_server_test.cpp`） |
 | `[exchange]` `[td_pats]` | `backtest/td_pats_test.cpp` | PATS 仿真撮合（**2** 例） |
@@ -328,7 +330,7 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（默认选项：开 ZMQ/AMQP 与 CTP，不含 `[hide]`） | **376**（另开 REM 再多 2 个） |
+| 默认 `ploutus_ut`（默认选项：开 ZMQ/AMQP 与 CTP，不含 `[hide]`） | **378**（另开 REM 再多 2 个） |
 | 含 `[hide][perf]` 等性能用例 | **372** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **22** |

@@ -89,22 +89,22 @@ void regression_t::update_time_status()
 }
 
 // 根据涨跌停与 mid 更新 stat_.mkt_status（NORMAL/SOFT_ALERT/HARD_ALERT/HIT_LIMIT）。
+// 行情里的当日涨跌停可用且和手上的不同（启动后第一笔、跨交易日运行）就换上，配置里的只在行情没给时用。
 void regression_t::update_mkt_status()
 {
-    if (stat_.mkt_status == regression_stat_t::NO_MAX_MIN)
+    const double max_price = market_data_->max_price;
+    const double min_price = market_data_->min_price;
+    if (ploutus::types::valid_price_limits(max_price, min_price) && (max_price != symbol_.max_price || min_price != symbol_.min_price))
     {
-        if (market_data_->max_price > 0 && market_data_->min_price > 0)
-        {
-            symbol_.max_price = market_data_->max_price;
-            symbol_.min_price = market_data_->min_price;
-            stat_.mkt_status = regression_stat_t::NORMAL;
-            PLOUTUS_LOGI("{} max_price {} min_price {}", tag_, symbol_.max_price, symbol_.min_price);
-        }
-        else
-        {
-            PLOUTUS_LOGE("{} HAS NO_MAX_MIN", tag_);
-            return;
-        }
+        PLOUTUS_LOGI("{} max_price {} -> {} min_price {} -> {}", tag_, symbol_.max_price, max_price, symbol_.min_price, min_price);
+        symbol_.max_price = max_price;
+        symbol_.min_price = min_price;
+        if (stat_.mkt_status == regression_stat_t::NO_MAX_MIN) stat_.mkt_status = regression_stat_t::NORMAL;
+    }
+    else if (stat_.mkt_status == regression_stat_t::NO_MAX_MIN)
+    {
+        PLOUTUS_LOGE("{} HAS NO_MAX_MIN", tag_);
+        return;
     }
 
     if (stat_.time_status == regression_stat_t::TRADING_HOUR)

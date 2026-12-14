@@ -35,6 +35,7 @@ using ploutus::time::calendar_time_t;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::query_order_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::price_limit_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::query_position_t;
@@ -258,6 +259,14 @@ void trade_server_t::send(msg_t& msg, std::shared_ptr<receptor_i> receptor)
         {
             auto query = std::make_shared<query_order_t>(*static_cast<query_order_t*>(msg.buf));
             post([this, query, receptor] { forward_query(*query, receptor); });
+            break;
+        }
+
+        case msg_t::PRC_LMT:
+        {
+            // 策略只在涨跌停变化时发，和随后的 PLC_ORD 同一线程入队，先于那笔单生效
+            const auto& limit = *static_cast<const price_limit_t*>(msg.buf);
+            update_price_limits(limit.contract(), limit.max_price(), limit.min_price());
             break;
         }
 

@@ -63,6 +63,7 @@ Proto：[`market_data_t.proto`](../src/core/protobuf/market_data_t.proto)、[`su
 | `PLCORD_STS` | `query_placeorder_t` | 在途单 |
 | `CUSCAP_STS` | `query_customercapital_t` | 资金；CTP 另填 `currMargin`、`commission`、`close_profit`（平仓盈亏）、`position_profit`（持仓盈亏），Ts 用后两项和手续费算当日盈亏 |
 | `MONEY_TRANS_ORD` | — | 证券资金划转（股票） |
+| `PRC_LMT` | `price_limit_t` | 当日涨跌停（`contract` / `max_price` / `min_price`）：策略的 `order_handler_t` 发单前发现行情里的涨跌停和上次发的不同就发给 Ts，Ts 规则链据此拒掉界外价格；`self_trader_t` 原样转给下游 Ts |
 | `TD_SESSION` | `td_session_t` | 柜台连接状态：`DISCONNECTED` / `CONNECTED` / `LOGGED_IN` / `LOGIN_FAILED`，带 `code`（断开原因 / 错误码）和 `trading_day`（最近一次登录时柜台给的交易日，CTP `TradingDay`；Ts 按它给订单流水命名）。Td → Ts → 下过单的策略，见 [TRADE_SERVER.md § 柜台连接状态](TRADE_SERVER.md#柜台连接状态) |
 
 Proto：[`order_t.proto`](../src/core/protobuf/order_t.proto)、[`query_t.proto`](../src/core/protobuf/query_t.proto)。

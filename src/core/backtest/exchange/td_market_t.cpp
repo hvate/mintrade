@@ -62,6 +62,9 @@ bool td_market_t::reset()
 // slippage_in_tick_==0 时 ticksize 置 0，跳过 symbol 解析。
 void td_market_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
 {
+    // 策略直连仿真柜台时会收到 PRC_LMT：涨跌停只给 Ts 用
+    if (req.type == msg_t::PRC_LMT) return;
+
     assert(req.type == msg_t::PLC_ORD);
     double ticksize;
     const place_order_t& proto_order = *static_cast<const place_order_t*>(req.buf);

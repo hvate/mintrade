@@ -248,7 +248,7 @@ JSON **对象**：顶层 **键 = port 名**（如 `rb`）。解析器：[`symbol
 | `commission` | 是 | 手续费率或固定费（见 `mode`） |
 | `mode` | 是 | `percentage`（费率 × 名义）或 `fixed`（费率 × 成交量） |
 | `symbol` | 否 | 品种代码（**解析器不读**；常与 port 相同，便于人工阅读） |
-| `max_price` / `min_price` | 否 | 涨跌停；缺省 **NaN**；策略设 `has_max_min` 时建议填写；**Trade Server** `price_limit_rule_t` 读 `order_ledger_t` 快照，在二者均有效时拒单（`EXCEED_PRICE_LIMIT`） |
+| `max_price` / `min_price` | 否 | 涨跌停；缺省 **NaN**；只在行情没给涨跌停时用：策略收到带涨跌停的行情后改用行情的，**Trade Server** 收到策略发来的 `PRC_LMT` 后也改用行情的；二者均有效时 `price_limit_rule_t` 拒掉界外价格（`EXCEED_PRICE_LIMIT`） |
 
 **使用者**：Ss 订阅、`regression` 换算 tick/乘数、`order_ledger_t` 持仓/保证金/限价快照（`order_rules_t` 规则链消费）、`td_console` 手续费 PnL。
 

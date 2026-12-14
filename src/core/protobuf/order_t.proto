@@ -117,6 +117,14 @@ message td_session_t
     optional string trading_day = 4; // 最近一次登录时柜台给的交易日 YYYYMMDD（CTP TradingDay，夜盘属于下一个交易日）；柜台不给时为空
 }
 
+// 当日涨跌停价（msg_t::PRC_LMT）：策略从行情里看到涨跌停变了就发给 Ts，Ts 规则链据此本地拒掉界外价格
+message price_limit_t
+{
+    required string contract = 1;
+    required double max_price = 2;  // 涨停价
+    required double min_price = 3;  // 跌停价
+}
+
 message money_transfer_t 
 {
     required string currency = 1;

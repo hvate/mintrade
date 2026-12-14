@@ -6,6 +6,7 @@
  */
 
 #include "order_ledger_t.h"
+#include "types/market_data_t.h"
 #include "ploutus/log/logger_t.h"
 
 #include <algorithm>
@@ -107,13 +108,7 @@ namespace ploutus
             risk_limits_.max_net_position_by_contract = config.max_net_size;
             risk_limits_.close_policy_by_contract = config.close_order;
 
-            risk_limits_.max_price_by_contract.clear();
-            risk_limits_.min_price_by_contract.clear();
-            for (const auto& [contract, limit] : config.price_limits)
-            {
-                risk_limits_.max_price_by_contract[contract] = limit.max_price;
-                risk_limits_.min_price_by_contract[contract] = limit.min_price;
-            }
+            risk_limits_.price_limit_by_contract = config.price_limits;
 
             for (auto& [contract, position] : positions_)
             {
@@ -296,16 +291,18 @@ namespace ploutus
         void order_ledger_t::update_price_limits(const std::string& contract, const double max_price, const double min_price)
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            if (max_price > 0.0 && min_price > 0.0 && max_price >= min_price)
+            if (!types::valid_price_limits(max_price, min_price))
             {
-                risk_limits_.max_price_by_contract[contract] = max_price;
-                risk_limits_.min_price_by_contract[contract] = min_price;
+                if (market_price_limits_.erase(contract)) PLOUTUS_LOGW("{}[price_limit] contract={} invalid limits {}-{}, use configured ones", k_log_tag, contract, min_price, max_price);
+                return;
             }
-            else
-            {
-                risk_limits_.max_price_by_contract.erase(contract);
-                risk_limits_.min_price_by_contract.erase(contract);
-            }
+
+            auto& limit = market_price_limits_[contract];
+            if (limit.max_price == max_price && limit.min_price == min_price) return;
+
+            PLOUTUS_LOGI("{}[price_limit] contract={} {}-{} -> {}-{}", k_log_tag, contract, limit.min_price, limit.max_price, min_price, max_price);
+            limit.max_price = max_price;
+            limit.min_price = min_price;
         }
 
 
@@ -327,12 +324,21 @@ namespace ploutus
             result.close_policy = static_cast<close_policy_t>(limits.close_order);
             result.allow_close_today = allow_close_today_;
 
-            const auto max_px = risk_limits_.max_price_by_contract.find(contract);
-            const auto min_px = risk_limits_.min_price_by_contract.find(contract);
-            if (max_px != risk_limits_.max_price_by_contract.end() && min_px != risk_limits_.min_price_by_contract.end())
+            // 行情给的当日涨跌停优先，没有时用配置里的
+            const risk_config_t::price_limit_t* limit = nullptr;
+            if (const auto market = market_price_limits_.find(contract); market != market_price_limits_.end())
             {
-                result.max_price = max_px->second;
-                result.min_price = min_px->second;
+                limit = &market->second;
+            }
+            else if (const auto conf = risk_limits_.price_limit_by_contract.find(contract); conf != risk_limits_.price_limit_by_contract.end())
+            {
+                limit = &conf->second;
+            }
+
+            if (limit)
+            {
+                result.max_price = limit->max_price;
+                result.min_price = limit->min_price;
             }
             result.self_trade = build_self_trade_view(contract);
             return result;

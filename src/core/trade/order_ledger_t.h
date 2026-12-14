@@ -66,7 +66,7 @@ namespace ploutus
         public:
             order_ledger_t(bool allow_close_today, const risk_config_t& config);
 
-            /* 换成新的风控配置：限额、保证金率、涨跌停整表替换，删掉的条目回到默认值。不动持仓。 */
+            /* 换成新的风控配置：限额、保证金率、配置里的涨跌停整表替换，删掉的条目回到默认值。不动持仓和行情给的涨跌停。 */
             void reload_config(const risk_config_t& config);
 
             /* 按配置里的启动持仓（long_yesterday 等）重灌持仓数量。 */
@@ -74,6 +74,10 @@ namespace ploutus
 
             void reset_margin(const long diff);
 
+            /*
+             * 行情给的当日涨跌停，优先于配置里的（symbol 的 max_price / min_price）；reload_config 不清掉它。
+             * 无效值（见 types::valid_price_limits）清掉该合约行情给的涨跌停，回到配置值。
+             */
             void update_price_limits(const std::string& contract, const double max_price, const double min_price);
 
             ledger_view_t view(const std::string& contract) const;
@@ -167,8 +171,7 @@ namespace ploutus
                 std::map<std::string, int>    max_net_position_by_contract;
                 std::map<std::string, double> margin_rate_by_contract;
                 std::map<std::string, int>    close_policy_by_contract;
-                std::map<std::string, double> max_price_by_contract;
-                std::map<std::string, double> min_price_by_contract;
+                std::map<std::string, risk_config_t::price_limit_t> price_limit_by_contract;  // 配置里的涨跌停
             };
 
             /* 一个合约实际生效的限额：按品种配了用配置，没配用默认值；*_from_conf 表示该项来自按品种配置。 */
@@ -217,6 +220,7 @@ namespace ploutus
         private:
             mutable std::mutex mutex_;
             risk_limits_t risk_limits_;
+            std::map<std::string, risk_config_t::price_limit_t> market_price_limits_;  // 行情给的当日涨跌停，优先于配置
             uint64_t next_owner_id_   = 1;
             bool allow_close_today_   = true;
             bool capital_from_conf_   = false;

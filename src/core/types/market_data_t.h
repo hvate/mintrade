@@ -17,6 +17,7 @@
 
 #include <cmath>
 #include <atomic>
+#include <limits>
 #include <string>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +27,15 @@ namespace ploutus
 {
     namespace types
     {
+        /*
+         * 涨跌停价是否可用：都大于 0、涨停不低于跌停。
+         * CTP 用 DBL_MAX 表示「无此价」，NaN / inf 同样不算（比较对 NaN 恒为假）。
+         */
+        inline bool valid_price_limits(const double max_price, const double min_price) noexcept
+        {
+            return min_price > 0.0 && max_price >= min_price && max_price < std::numeric_limits<double>::max();
+        }
+
         /* market_data_t 的普通值拷贝：一次 snapshot() 读出的整条 tick。 */
         struct market_snapshot_t
         {

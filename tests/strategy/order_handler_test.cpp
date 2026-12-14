@@ -10,6 +10,7 @@
 #include <ploutus/protobuf/msg_t.h>
 #include "pricer/strategy/order_handler_t.h"
 
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -675,4 +676,76 @@ TEST_CASE("order_handler_t pauses on a TD_DISCONNECTED reject before any TD_SESS
     oh.gfd_limit_order(12346, 100, 25);
     CHECK_FALSE(td->dequeue(sent));
     CHECK(oh.get_position().theo_position == 0);
+}
+
+namespace
+{
+    class limit_recorder_t final : public sender_i
+    {
+        public:
+            void send(msg_t& msg, shared_ptr<receptor_i>) override
+            {
+                types.push_back(msg.type);
+                if (msg.type == msg_t::PRC_LMT) limits.push_back(*static_cast<const price_limit_t*>(msg.buf));
+
+                if (msg.type == msg_t::PLC_ORD) places.push_back(*static_cast<const place_order_t*>(msg.buf));
+            }
+
+            vector<int> types;
+            vector<price_limit_t> limits;
+            vector<place_order_t> places;
+    };
+} // namespace
+
+TEST_CASE("order_handler_t clamps prices to the daily limits and tells Ts once per change", "[order_handler][price_limit]")
+{
+    auto ts = make_shared<limit_recorder_t>();
+    auto fake_md = make_shared<fake_md_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto oh = make_shared<order_handler_t>("c", "c log", 2, pm, ts, fake_md);
+
+    ploutus::types::market_data_t md;
+    msg_t md_msg{msg_t::ACK_MKT, &md};
+    oh->recv(md_msg);
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = 98;
+    md.ask[0].price = 100;
+    md.max_price = 102;
+    md.min_price = 96;
+    md_msg.type = msg_t::PUB_MKT;
+    oh->recv(md_msg);
+
+    // IOC 买：卖一 100 + 2 跳 = 104，高于涨停 102，截到 102；先发 PRC_LMT 再发单
+    REQUIRE(oh->smart_market_order(1, 1));
+    REQUIRE((ts->types == vector<int>{ msg_t::PRC_LMT, msg_t::PLC_ORD }));
+    CHECK(ts->limits[0].contract() == "c");
+    CHECK(ts->limits[0].max_price() == 102);
+    CHECK(ts->limits[0].min_price() == 96);
+    CHECK(ts->places[0].price() == 102);
+
+    // IOC 卖：买一 98 - 2 跳 = 94，低于跌停 96，截到 96；涨跌停没变不再发
+    REQUIRE(oh->smart_market_order(2, -1));
+    CHECK(ts->places[1].price() == 96);
+    CHECK(ts->limits.size() == 1);
+
+    // 买价低于跌停这一侧不截，交给 Ts 拒
+    REQUIRE(oh->gfd_limit_order(3, 1, 90));
+    CHECK(ts->places[2].price() == 90);
+
+    // 换交易日涨跌停变了：再发一次，104 在界内不截
+    md.max_price = 110;
+    md.min_price = 90;
+    oh->recv(md_msg);
+    REQUIRE(oh->smart_market_order(4, 1));
+    REQUIRE(ts->limits.size() == 2);
+    CHECK(ts->limits[1].max_price() == 110);
+    CHECK(ts->places[3].price() == 104);
+
+    // 行情没有可用的涨跌停（CTP 给 DBL_MAX）：不截、不发
+    md.max_price = std::numeric_limits<double>::max();
+    oh->recv(md_msg);
+    md.ask[0].price = 120;
+    REQUIRE(oh->smart_market_order(5, 1));
+    CHECK(ts->limits.size() == 2);
+    CHECK(ts->places[4].price() == 124);
 }

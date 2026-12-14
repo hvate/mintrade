@@ -410,7 +410,7 @@ engine.shutdown()                      # 忘了调时 atexit 兜底
 
 | 规则 | reason | 检查 |
 |------|--------|------|
-| `price_limit_rule_t` | `EXCEED_PRICE_LIMIT` | 限价超出 `symbol_list.conf` 的 `max_price`/`min_price`；运行时可用 `update_price_limits(contract, max, min)` 覆盖 |
+| `price_limit_rule_t` | `EXCEED_PRICE_LIMIT` | 价格无效，或超出当日涨跌停。涨跌停优先用行情给的（策略经 `PRC_LMT` 发来，或调 `update_price_limits(contract, max, min)`），`reload_config` 不清掉它；行情没给时用 `symbol_list.conf` 的 `max_price`/`min_price` |
 | `direction_rule_t` | `POSITION_MISMATCH` | 显式平今、平昨校验对应可平量；`CLOSE` 昨仓、今仓都平不完整笔时拆成两段，合起来也不够才拒。开仓单按 `close_order` 先平反向持仓，见 [§开平方向与反手拆单](#开平方向与反手拆单) |
 | `max_size_rule_t` | `EXCEED_MAX_POS` | 开仓检查单侧手数（拆单只算开仓段），净仓上限按整笔、各侧分别先成交的情形检查。 |
 | `margin_rule_t` | `EXCEED_MARGIN` | `total_margin`（总预算）、`margin` map；拆单只算开仓段 |

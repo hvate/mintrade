@@ -163,6 +163,7 @@ tgt_px = signal_value × ticksize + signal.mid_px
 - **`LIMIT` / `MARKET`**：共用 `_pick_price()`——买 `ask[0] + 2×ticksize`，卖 `bid[0] − 2×ticksize`（注释：IOC 限价穿透价）。两者仅日志 tag 不同（`smart_limit_order` vs `smart_market_order`），**当前实现价格完全一致**。
 - **`AG_LIMIT`**：默认买 `ask[0]`、卖 `bid[0]`；当 `abs(volume)` 大于对手档量 **或** 大于启发式 `(av×av)/bv`（买）/ `(bv×bv)/av`（卖）时，买价 +1 tick、卖价 −1 tick，便于大单穿透。
 - **`GFD_LIMIT`**：买挂 `bid[0]`，卖挂 `ask[0]`，在己方盘口排队。
+- **涨跌停**：以上各路最后都经 `place_limit_order`，按行情里的当日涨跌停截价——买价不高于涨停、卖价不低于跌停（贴近涨跌停时 `_pick_price()` 会越界，截到界上仍按原方向尽量成交）；另一侧越界的不动，由 Ts 拒。涨跌停和上次发给 Ts 的不同时先发 `PRC_LMT`。
 
 ### 2.3 与 take 决策的交互差异
 
@@ -218,7 +219,7 @@ Ts 收单后异步处理，策略在第一条回报（通常是 ACCEPT）到达�
 
 即使策略想下单，`trade_server_t` 还会过一层规则链（[`order_rules_t.cpp`](../src/core/trade/order_rules_t.cpp)，配置快照来自 [`order_ledger_t.cpp`](../src/core/trade/order_ledger_t.cpp)）：
 
-- **`price_limit_rule_t`**：`max_price` / `min_price` 涨跌停校验
+- **`price_limit_rule_t`**：涨跌停校验；涨跌停来自行情（`order_handler_t` 发单前发现变化就发 `PRC_LMT`），行情没给时用 symbol 配置的 `max_price` / `min_price`
 - **`direction_rule_t`**：开仓 / 平今 / 平昨方向校验；开仓单遇反向持仓按 `close_order` 先平，平不完整笔时拆成平仓段 + 开仓段（[反手拆单](TRADE_SERVER.md#开平方向与反手拆单)）
 - **`max_size_rule_t`**：`max_size` 单边持仓（如 rb 最多 22 手，拆单只算开仓段）与 `max_net_size` 净持仓上限
 - **`margin_rule_t`**：`total_margin` / `margin` 保证金是否够用

@@ -37,6 +37,7 @@ using ploutus::utils::strategy_parser_t;
 
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::price_limit_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::subscription_t;
@@ -806,8 +807,8 @@ bool order_handler_t::smart_market_order(uint64_t timestamp, int64_t volume, int
 {
     // 共享行情在 md 线程里被逐字段改写，定价和日志用同一份快照
     const auto md = market_data_->snapshot();
+    // 涨跌停在 place_limit_order 里截
     auto adjust_price = _pick_price(volume, md, ticksize_);
-    //TODA check max/min 
     PLOUTUS_LOGI("[order_handler][smart_order_market] orderNum={} symbol={} "
         "side={} mktPrice={} adjustPrice={} tragetQty={} md_timestamp={}",
         order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), 
@@ -889,6 +890,7 @@ bool order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, doub
         return false;
     }
 
+    price = apply_price_limits(volume, price);
     position_monitor_->on_order_placed(volume, price);
     last_order_time_ = timestamp;
     place_order_t new_order;
@@ -923,6 +925,43 @@ bool order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, doub
     return true;
 }
     
+// 发单路径上只多两次原子读和两次比较；涨跌停变了（通常一天一次）才加锁发 PRC_LMT。
+double order_handler_t::apply_price_limits(const int64_t volume, const double price)
+{
+    if (!market_data_) return price;
+
+    const double max_price = market_data_->max_price.load();
+    const double min_price = market_data_->min_price.load();
+    if (!ploutus::types::valid_price_limits(max_price, min_price)) return price;
+
+    bool changed = false;
+    {
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        if (max_price != sent_max_price_ || min_price != sent_min_price_)
+        {
+            sent_max_price_ = max_price;
+            sent_min_price_ = min_price;
+            changed = true;
+        }
+    }
+
+    if (changed)
+    {
+        price_limit_t limit;
+        limit.set_contract(contract_);
+        limit.set_max_price(max_price);
+        limit.set_min_price(min_price);
+        msg_t msg = { msg_t::PRC_LMT, &limit };
+        PLOUTUS_LOGI("{} send msg=PRC_LMT contract={} min_price={} max_price={}", tag_, contract_, min_price, max_price);
+        trade_server_->send(msg, nullptr);
+    }
+
+    // 越界的部分交易所不会成交，截到涨跌停上仍按原方向尽量成交
+    const double clamped = volume > 0 ? std::min(price, max_price) : std::max(price, min_price);
+    if (clamped != price) PLOUTUS_LOGI("{} price {} beyond limit, use {} volume={}", tag_, price, clamped, volume);
+    return clamped;
+}
+
 uint64_t order_handler_t::get_last_order_time()
 {
     return last_order_time_;
