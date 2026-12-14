@@ -38,7 +38,7 @@ namespace ploutus
 
     // ---------------- 链外路由 ----------------
 
-    /** 回报转发使用独立接收者时，账本仍按原下单者归集仓位。 */
+    /* 回报转发使用独立接收者时，账本仍按原下单者归集仓位。 */
     class order_owner_receptor_i : public receptor_i
     {
         public:

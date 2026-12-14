@@ -29,7 +29,7 @@ namespace ploutus
     {
         namespace strategy
         {
-            /** 按模型名聚合 signal_stat_t / market_stat_t，定时 flush 到 output 文件。 */
+            /* 按模型名聚合 signal_stat_t / market_stat_t，定时 flush 到 output 文件。 */
             class model_dumper_t : public ploutus::i::receptor_i, public subscriber_t, public std::enable_shared_from_this<model_dumper_t>
             {
 

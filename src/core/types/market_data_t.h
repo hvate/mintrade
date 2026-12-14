@@ -26,7 +26,7 @@ namespace ploutus
 {
     namespace types
     {
-        /** market_data_t 的普通值拷贝：一次 snapshot() 读出的整条 tick。 */
+        /* market_data_t 的普通值拷贝：一次 snapshot() 读出的整条 tick。 */
         struct market_snapshot_t
         {
             static constexpr std::size_t k_depth = 16;
@@ -92,7 +92,7 @@ namespace ploutus
             // seqlock 版本号：偶数为稳定，奇数为正在写
             std::atomic<uint64_t> seq{0};
 
-            /** 开始写一条 tick。多个写端时后来者等前一个写完。 */
+            /* 开始写一条 tick。多个写端时后来者等前一个写完。 */
             void begin_update() noexcept
             {
                 uint64_t current = seq.load();
@@ -108,13 +108,13 @@ namespace ploutus
                 }
             }
 
-            /** 结束写：seq 回到偶数。 */
+            /* 结束写：seq 回到偶数。 */
             void end_update() noexcept
             {
                 seq.fetch_add(1);
             }
 
-            /** 一致地读出整条 tick；写端正在写时重试。 */
+            /* 一致地读出整条 tick；写端正在写时重试。 */
             market_snapshot_t snapshot() const noexcept
             {
                 market_snapshot_t out;
@@ -151,7 +151,7 @@ namespace ploutus
                 }
             }
 
-            /** 把一份快照作为一条 tick 写入（contract / is_accept 不动）。 */
+            /* 把一份快照作为一条 tick 写入（contract / is_accept 不动）。 */
             void assign(const market_snapshot_t& in) noexcept
             {
                 begin_update();
@@ -176,14 +176,14 @@ namespace ploutus
                 end_update();
             }
 
-            /** 从另一份共享行情一致地拷贝整条 tick（contract / is_accept 不动）。 */
+            /* 从另一份共享行情一致地拷贝整条 tick（contract / is_accept 不动）。 */
             void copy_from(const market_data_t& src) noexcept
             {
                 assign(src.snapshot());
             }
         };
 
-        /** 写端用：作用域内的字段写算作同一条 tick。 */
+        /* 写端用：作用域内的字段写算作同一条 tick。 */
         class market_data_update_t
         {
             public:

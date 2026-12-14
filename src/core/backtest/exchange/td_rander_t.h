@@ -24,7 +24,7 @@ namespace ploutus
 {
     namespace exchange
     {
-        /**
+        /*
          * 随机成交/撤单仿真 Td：实现 sender_i，收到 PLC_ORD 后立即推送完整 ORD_STS 序列。
          * 用于 Trade Server + 策略联调时压测拒单/撤单/成交路径；mkt.Ts 对 TdRander 跳过 init_query。
          *
@@ -33,7 +33,7 @@ namespace ploutus
         class td_rander_t : public i::sender_i
         {
             public:
-                /**
+                /*
                  * @param seed 随机种子；0 则 random_device 生成非零 seed 并打日志
                  * @param pass 放行概率 [0,1]；未被拒单时 uniform>=pass_ 最终 CANCEL，否则 FILLED
                  * @param reject 拒单概率 [0,1]；uniform<reject_ 时 NEW 之后直接 REJECT（整单作撤）。
@@ -41,7 +41,7 @@ namespace ploutus
                  */
                 td_rander_t(unsigned int seed = 0, double pass = 1, double reject = 0);
                 ~td_rander_t();
-                /** PLC_ORD 合成回报；ABT_ORD/QUE_ORD 直接 return。 */
+                /* PLC_ORD 合成回报；ABT_ORD/QUE_ORD 直接 return。 */
                 virtual void send(protobuf::msg_t& req, std::shared_ptr<i::receptor_i> receptor) override final;
 
             private:

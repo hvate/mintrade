@@ -22,7 +22,7 @@ namespace ploutus
     {
         namespace strategy
         {
-            /** 去重复制：lastupdate 未变则跳过。 */
+            /* 去重复制：lastupdate 未变则跳过。 */
             inline void copy_signal(signal_stat_t& from, signal_stat_t& to, const std::string& tag)
             {
                 if (to.lastupdate == from.lastupdate)
@@ -39,7 +39,7 @@ namespace ploutus
                     ploutus::time::nano_to_string(to.local_time), to.signal_value, to.raw_value, to.mid_px);
             }
             
-            /**
+            /*
              * 因子「完成」判定：use_exch_time 时用 exchange 时间推进；
              * 否则 local_time 超过 last 350ms 视为新完成快照。
              * @return 是否更新了 cmpl
@@ -65,7 +65,7 @@ namespace ploutus
                 return false;
             }
 
-            /** 行情与因子同 exchange/local 时间戳时立即复制（same_tick 分支）。 */
+            /* 行情与因子同 exchange/local 时间戳时立即复制（same_tick 分支）。 */
             inline bool update_cmpl_signal_same_tick(uint64_t exch_time, uint64_t local_time, signal_stat_t& last, signal_stat_t& cmpl, bool use_exch_time, const std::string& tag)
             {
                 if (use_exch_time)
@@ -87,7 +87,7 @@ namespace ploutus
                 return false;
             }
             
-            /** 正负样本均值比生成方向信号；take 为阈值。 */
+            /* 正负样本均值比生成方向信号；take 为阈值。 */
             inline int64_t get_mean_signal(std::vector<double>& samples, double take, double& pos_mean, double& neg_mean, const std::string& tag)
             {
                 pos_mean = NAN;
@@ -120,7 +120,7 @@ namespace ploutus
                 }
             }
             
-            /** 价格变动率 (end/start - 1) 与 take 比较得方向。 */
+            /* 价格变动率 (end/start - 1) 与 take 比较得方向。 */
             inline int64_t get_px_signal(double start_px, double end_px, double take, const std::string& tag)
             {
                 double signal_value = end_px/start_px - 1;
@@ -140,7 +140,7 @@ namespace ploutus
                 }
             }
 
-            /** Top-N 极值样本比 + 趋势/阈值过滤（top_md_logic）。 */
+            /* Top-N 极值样本比 + 趋势/阈值过滤（top_md_logic）。 */
             inline int64_t get_top_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, double pos_thresh, double neg_thresh, bool up_trend, bool down_trend, const std::string& tag)
             {
                 top_pos = NAN;
@@ -165,7 +165,7 @@ namespace ploutus
                 return 0;
             }
             
-            /** 标准化 top 样本之和与 take 比较（top_sum_logic）。 */
+            /* 标准化 top 样本之和与 take 比较（top_sum_logic）。 */
             inline int64_t get_stdsum_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, const std::string& tag)
             {
                 top_pos = NAN;
@@ -190,7 +190,7 @@ namespace ploutus
                 return 0;
             }
                 
-            /** 标准化 top 极值比 + 趋势过滤（top_std_logic）。 */
+            /* 标准化 top 极值比 + 趋势过滤（top_std_logic）。 */
             inline int64_t get_std_signal(std::vector<double>& samples, double take, double& top_pos, double& top_neg, double pos_thresh, double neg_thresh, bool up_trend, bool down_trend, const std::string& tag)
             {
                 top_pos = NAN;

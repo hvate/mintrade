@@ -19,11 +19,11 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /** Bid-Offer Spread：(ask-bid)/ticksize 在窗口内 SHIFT/AVG 聚合。 */
+            /* Bid-Offer Spread：(ask-bid)/ticksize 在窗口内 SHIFT/AVG 聚合。 */
             class bo_t final : public algorithm_i
             {
                 public:
-                    /**
+                    /*
                      * @param post        mode 后处理
                      * @param keep_extra  SHIFT 时为 1
                      * @param seconds     len 秒
@@ -31,16 +31,16 @@ namespace ploutus
                      */
                     bo_t(post_func_t post, size_t keep_extra, int64_t seconds, double ticksize);
 
-                    /** 有效 md：价差 tick 数写入 datum_。 */
+                    /* 有效 md：价差 tick 数写入 datum_。 */
                     virtual void process(const protobuf::market_data_t& md) override;
 
-                    /** 委托 datum_.is_ready()。 */
+                    /* 委托 datum_.is_ready()。 */
                     virtual bool is_ready() override
                     {
                         return datum_.is_ready();
                     }
 
-                    /** 前置 is_ready()；post_(back, front, sum, size)。 */
+                    /* 前置 is_ready()；post_(back, front, sum, size)。 */
                     virtual double get_val() override;
 
                 private:

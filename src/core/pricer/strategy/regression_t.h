@@ -56,11 +56,11 @@ namespace ploutus
                     friend class pricer_mode_t;
 
                 private:
-                    /** 私有构造；由 new_strategy 工厂调用。 */
+                    /* 私有构造；由 new_strategy 工厂调用。 */
                     regression_t(const std::string& strategy_name, std::shared_ptr<i::sender_i> trade_server, std::shared_ptr<i::sender_i> signal_server);
 
                 public:
-                    /**
+                    /*
                      * 工厂：读 strategy_info.conf，init → setup_order_chain，返回 shared_ptr。
                      * @param tradingday 回测/实盘交易日，传入 init 做 bar/日频参数对齐
                      */
@@ -70,112 +70,112 @@ namespace ploutus
                     regression_t(const regression_t&) = delete;
                     regression_t& operator = (const regression_t&) = delete;
 
-                    /**
+                    /*
                      * 消息入口：PUB_MKT → mode_->on_market；PUB_SIG → 更新 signals_ 后 mode_->on_signal；
                      * ORD_STS → order_handler 链回到 mode_->on_result。
                      */
                     virtual void recv(const ploutus::protobuf::msg_t& msg) override final;
 
-                    /** 打印 realized/unrealized PnL（use_losswin 时汇总 bracket 单）。 */
+                    /* 打印 realized/unrealized PnL（use_losswin 时汇总 bracket 单）。 */
                     void show_pnl();
-                    /** 打印本模式的参数段（mode_->show_param）。 */
+                    /* 打印本模式的参数段（mode_->show_param）。 */
                     void show_param();
-                    /** 打印策略状态摘要（持仓、信号、exec_mode 等）。 */
+                    /* 打印策略状态摘要（持仓、信号、exec_mode 等）。 */
                     void show_status();
-                    /** 打印当前持仓与 PnL（委托 order_handler position_monitor）。 */
+                    /* 打印当前持仓与 PnL（委托 order_handler position_monitor）。 */
                     void show_position();
-                    /** 打印 risk_ 限额与当前敞口。 */
+                    /* 打印 risk_ 限额与当前敞口。 */
                     void show_risk();
-                    /** 强制平仓并 stop；不可恢复运行。 */
+                    /* 强制平仓并 stop；不可恢复运行。 */
                     void kill();
-                    /** 运行时调整 risk_.max_loss（止损阈值）。 */
+                    /* 运行时调整 risk_.max_loss（止损阈值）。 */
                     void set_max_loss(double max_loss);
-                    /** 运行时调整单笔/目标交易量 stat_.size。 */
+                    /* 运行时调整单笔/目标交易量 stat_.size。 */
                     void set_trade_size(int trade_size);
-                    /** subscribe_symbol/signal，置 stat_.status 为运行态。 */
+                    /* subscribe_symbol/signal，置 stat_.status 为运行态。 */
                     void start();
-                    /** close_all_position → unsubscribe → 停止收单逻辑。 */
+                    /* close_all_position → unsubscribe → 停止收单逻辑。 */
                     void stop();
-                    /**
+                    /*
                      * 关停：之后不再处理任何消息、不再发单和撤单，FAST 模式还没到期的延迟单作废、正在执行的等它结束。
                      * 不撤单、不平仓（那是 stop / kill 的事，需要的话在 shutdown 之前调）。幂等。
                      */
                     void shutdown() override;
-                    /** 暂停发单逻辑，仍收行情/因子（进入 PSEUDO_TRADING）。 */
+                    /* 暂停发单逻辑，仍收行情/因子（进入 PSEUDO_TRADING）。 */
                     void freeze();
-                    /** 解除 freeze，恢复 TRADING。 */
+                    /* 解除 freeze，恢复 TRADING。 */
                     void unfreeze();
-                    /** 当前策略 PnL（position_monitor total）。 */
+                    /* 当前策略 PnL（position_monitor total）。 */
                     double get_pnl();
-                    /** 末次 PUB_MKT 的 exchange 时间戳（纳秒）。 */
+                    /* 末次 PUB_MKT 的 exchange 时间戳（纳秒）。 */
                     uint64_t get_lastupdate();
-                    /** symbol_.contract，即 trade_symbol 解析后的合约名。 */
+                    /* symbol_.contract，即 trade_symbol 解析后的合约名。 */
                     std::string get_trade_contract();
-                    /** stat_.trading_status 是否为 STOPPED。 */
+                    /* stat_.trading_status 是否为 STOPPED。 */
                     bool is_stop();
-                    /** 累计滑点均值（position_monitor avg_slippage）。 */
+                    /* 累计滑点均值（position_monitor avg_slippage）。 */
                     double get_slippage();
-                    /** 已处理 tick 计数（stat_.count）。 */
+                    /* 已处理 tick 计数（stat_.count）。 */
                     uint64_t get_count();
-                    /** 正信号加权合（TOP/VOLUME_BAR/VOLUME_REVERSE 等模式用）。 */
+                    /* 正信号加权合（TOP/VOLUME_BAR/VOLUME_REVERSE 等模式用）。 */
                     double get_pos_signal();
-                    /** 负信号加权合。 */
+                    /* 负信号加权合。 */
                     double get_neg_signal();
 
                 private:
-                    /** 读 strategy_info.conf：symbol、risk、exec_mode；按 pricer_type 建 mode_ 并由它读本模式参数。 */
+                    /* 读 strategy_info.conf：symbol、risk、exec_mode；按 pricer_type 建 mode_ 并由它读本模式参数。 */
                     void init(const std::string& strategy, const std::string& tradingday);
-                    /** 构造 order_handler_，按 use_losswin 决定是否插入 losswin_handler 责任链。 */
+                    /* 构造 order_handler_，按 use_losswin 决定是否插入 losswin_handler 责任链。 */
                     void setup_order_chain();
-                    /** 从 strategy_parser 填充 symbol_（contract、ticksize、multiplier）并 SUB_SYM。 */
+                    /* 从 strategy_parser 填充 symbol_（contract、ticksize、multiplier）并 SUB_SYM。 */
                     void init_trade_symbol(const std::string& strategy, symbol_info_t& symbol);
-                    /** 初始化 risk_：max_size、max_loss、per-contract 限额（tick × multiplier × size）。 */
+                    /* 初始化 risk_：max_size、max_loss、per-contract 限额（tick × multiplier × size）。 */
                     void init_risk(const std::string& strategy, risk_param_t& param, const symbol_info_t& symbol, const uint64_t size);
 
-                    /** 解析 signals.conf 系数，subscribe_signal，填充 signals_ / sig2coeff_。 */
+                    /* 解析 signals.conf 系数，subscribe_signal，填充 signals_ / sig2coeff_。 */
                     void init_signal(const std::string& strategy);
-                    /** 信号模型：is_delta_model、use_exch_time 等。 */
+                    /* 信号模型：is_delta_model、use_exch_time 等。 */
                     void init_signal_param(const std::string& strategy, signal_param_t& param);
-                    /** 大单信号阈值：fixed / max_open 样本估计。 */
+                    /* 大单信号阈值：fixed / max_open 样本估计。 */
                     void init_bigsig_param(const std::string& strategy, bigsig_param_t& param);
 
                     using trading_status_t = regression_stat_t::trading_status_t;
 
-                    /** trading_status 状态机；非法转换打 WARN 并返回 false。 */
+                    /* trading_status 状态机；非法转换打 WARN 并返回 false。 */
                     bool update_status(trading_status_t status);
                     static const char* status_name(trading_status_t status);
-                    /** TRADING 中检查 max_loss / unrealized_max_loss。 */
+                    /* TRADING 中检查 max_loss / unrealized_max_loss。 */
                     void check_loss_limits();
-                    /** 消费 PUB_SIG 更新 sample_signals_；@return 最新 exchange 时间。 */
+                    /* 消费 PUB_SIG 更新 sample_signals_；@return 最新 exchange 时间。 */
                     uint64_t update_signal(signal_param_t& signal_param, bool& updated);
-                    /** 根据 mid 与涨跌停更新 stat_.mkt_status（NORMAL/SOFT_ALERT/HARD_ALERT/HIT_LIMIT）。 */
+                    /* 根据 mid 与涨跌停更新 stat_.mkt_status（NORMAL/SOFT_ALERT/HARD_ALERT/HIT_LIMIT）。 */
                     void update_mkt_status();
-                    /** 根据 trading_hours_ 更新 stat_.time_status；PSEUDO_TRADING 到期恢复 TRADING。 */
+                    /* 根据 trading_hours_ 更新 stat_.time_status；PSEUDO_TRADING 到期恢复 TRADING。 */
                     void update_time_status();
 
-                    /**
+                    /*
                      * 行情过期：开了 max_md_delay_ms、处于 TRADING_HOUR、且本地收到时间 − 交易所时间超过阈值。
                      * 过期的 tick 不交给交易模式；强平时段（CLOSE_TIME）不拦，保证收盘前一定能平仓。
                      */
                     bool md_is_stale() const;
 
-                    /** 行情/信号就绪推进 INIT→READY→TRADING；TRADING 中检查 max_loss 并触发 STOP/PSEUDO。 */
+                    /* 行情/信号就绪推进 INIT→READY→TRADING；TRADING 中检查 max_loss 并触发 STOP/PSEUDO。 */
                     void update_trading_status();
-                    /** 根据 signal 统计更新 bigsig 阈值/状态。 */
+                    /* 根据 signal 统计更新 bigsig 阈值/状态。 */
                     void update_bigsig(bigsig_param_t& bigsig_param, const signal_stat_t& signal);
 
-                    /** 打印 symbol_ 合约元数据。 */
+                    /* 打印 symbol_ 合约元数据。 */
                     void show_symbol();
                     void print_bigsig_param(const bigsig_param_t& param);
                     void print_signal_param(const signal_param_t& param);
 
-                    /** stop/kill 路径：撤单并 flatten 至 0 持仓。 */
+                    /* stop/kill 路径：撤单并 flatten 至 0 持仓。 */
                     void close_all_position();
 
-                    /** 行情/因子/交易时段均就绪且未 stop。 */
+                    /* 行情/因子/交易时段均就绪且未 stop。 */
                     bool is_ready();
 
-                    /** 调试：打印末 tick 盘口快照。 */
+                    /* 调试：打印末 tick 盘口快照。 */
                     void print_md();
                     void print_signal(const signal_param_t& param);
                     void print_bigsig(const bigsig_stat_t& bigsig);
@@ -197,7 +197,7 @@ namespace ploutus
                     risk_param_t risk_;                                    // max_size/max_loss 等运行时风控限额
                     symbol_info_t symbol_;                                 // trade_symbol 解析：contract/ticksize/multiplier
                     regression_stat_t stat_;                               // 运行态：status/count/信号就绪/bigsig 阈值
-                    /**
+                    /*
                      * 策略锁：策略的所有状态只在持有它时读写。行情/信号（Ss 行情线程）、成交回报（Ts 工作线程）、
                      * 外部控制（控制台 / Python 线程）三路入口都先拿它，所以策略逻辑在任一时刻只有一个线程在跑。
                      * 递归锁：下单后本地撮合可能在同一线程里立即回报，重入 recv。

@@ -26,13 +26,13 @@ namespace ploutus
     {
         namespace strategy
         {
-            /** 买卖一均有效（价量 > 0）。 */
+            /* 买卖一均有效（价量 > 0）。 */
             static inline bool is_valid(ploutus::types::market_data_t* md)
             {
                 return (md->bid[0].price > 0 && md->ask[0].price > 0 && md->bid[0].volume > 0 && md->ask[0].volume > 0);
             }
             
-            /** 有效时用买卖中间价；否则退化为单边价；均无效返回 NAN。 */
+            /* 有效时用买卖中间价；否则退化为单边价；均无效返回 NAN。 */
             static inline double get_mid_px(ploutus::types::market_data_t* md)
             {
                 if (is_valid(md))
@@ -54,13 +54,13 @@ namespace ploutus
                 }
             }
 
-            /** 同 is_valid，读一致快照（跨线程读共享行情时先 snapshot()）。 */
+            /* 同 is_valid，读一致快照（跨线程读共享行情时先 snapshot()）。 */
             static inline bool is_valid(const ploutus::types::market_snapshot_t& md)
             {
                 return (md.bid[0].price > 0 && md.ask[0].price > 0 && md.bid[0].volume > 0 && md.ask[0].volume > 0);
             }
 
-            /** 同 get_mid_px，读一致快照。 */
+            /* 同 get_mid_px，读一致快照。 */
             static inline double get_mid_px(const ploutus::types::market_snapshot_t& md)
             {
                 if (is_valid(md))
@@ -78,7 +78,7 @@ namespace ploutus
                 return NAN;
             }
 
-            /** 从配置向量填充 adjust[5]（不足填 NAN）。 */
+            /* 从配置向量填充 adjust[5]（不足填 NAN）。 */
             static inline void init_adjust(double (&adjust)[5], std::vector<double>& inputs)
             {
                 std::fill_n(adjust, 5, NAN);
@@ -89,7 +89,7 @@ namespace ploutus
                 }
             }
 
-            /** 从 HH:MM:SS 字符串向量填充日内 checkpoint 纳秒时间（最多 10 个）。 */
+            /* 从 HH:MM:SS 字符串向量填充日内 checkpoint 纳秒时间（最多 10 个）。 */
             static inline void init_checkpoints(uint64_t (&checkpoints)[10], std::vector<std::string>& inputs)
             {
                 std::fill(std::begin(checkpoints), std::end(checkpoints), 0ULL);
@@ -101,7 +101,7 @@ namespace ploutus
                 }
             }
 
-            /** 样本量 > 50 时分别求正/负 signal 均值（缺侧时用极小值占位）。 */
+            /* 样本量 > 50 时分别求正/负 signal 均值（缺侧时用极小值占位）。 */
             static inline void get_mean_sample(const std::vector<double>& samples, double& pos_mean, double& neg_mean, const std::string& tag)
             {
                 pos_mean = 0.0;
@@ -155,7 +155,7 @@ namespace ploutus
                 tag, samples.size(), pos_mean, pos_size, neg_mean, neg_size);
             }
                                                    
-            /** 排序后取 top_size 个最大正样本与最小负样本均值。 */
+            /* 排序后取 top_size 个最大正样本与最小负样本均值。 */
             static inline void get_top_sample(std::vector<double>& samples, uint64_t top_size, double& top_pos, double& top_neg, const std::string& tag)
             {
                 top_pos = 0.0;
@@ -190,7 +190,7 @@ namespace ploutus
                 top_neg = top_neg / double(top_size);
             }
 
-            /** 正负样本分别标准化后取 top_size 极值的 z-score 均值。 */
+            /* 正负样本分别标准化后取 top_size 极值的 z-score 均值。 */
             static inline void get_top_sample_std(std::vector<double>& samples, uint64_t top_size, double& top_pos, double& top_neg, const std::string& tag)
             {
                 top_pos = 0.0;
@@ -272,7 +272,7 @@ namespace ploutus
                 top_neg = top_neg / double(top_size);
             }
             
-            /** 价差 > 1 tick 用中间价，否则按量加权（take/fast 定价）。 */
+            /* 价差 > 1 tick 用中间价，否则按量加权（take/fast 定价）。 */
             static inline double get_weighted_px(ploutus::types::market_data_t* md, double ticksize)
             {
                 double bp = md->bid[0].price;
@@ -297,7 +297,7 @@ namespace ploutus
                 }
             }
 
-            /**
+            /*
              * 按 bar_size（秒）滚动更新 bar_data；新 bar 闭合时返回 true。
              * stime 为首个 bar 的日内起始偏移。
              */

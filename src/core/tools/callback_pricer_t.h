@@ -29,7 +29,7 @@ namespace ploutus
 {
     namespace pricer
     {
-        /** C 回调式 Pricer：place_order / subscribe 转发 Ts/Ss，回报经 callback_ 输出。 */
+        /* C 回调式 Pricer：place_order / subscribe 转发 Ts/Ss，回报经 callback_ 输出。 */
         class callback_pricer_t : public i::receptor_i, public std::enable_shared_from_this<callback_pricer_t>
         {
             public:

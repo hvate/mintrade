@@ -19,27 +19,27 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /** Bid Depth：bid/ask 量比经 pwr 后窗口聚合；keep_extra 固定 1。 */
+            /* Bid Depth：bid/ask 量比经 pwr 后窗口聚合；keep_extra 固定 1。 */
             class bd_t final : public algorithm_i
             {
                 public:
-                    /**
+                    /*
                      * @param pwr      比值幂变换
                      * @param post     mode 后处理；bd 固定 keep_extra=1
                      * @param seconds  len 秒
                      */
                     bd_t(pwr_func_t pwr, post_func_t post, int64_t seconds);
 
-                    /** 有效 md：bid/ask 量比经 pwr 后 datum_.add()；无效跳过。 */
+                    /* 有效 md：bid/ask 量比经 pwr 后 datum_.add()；无效跳过。 */
                     virtual void process(const protobuf::market_data_t& md) override;
 
-                    /** 委托 datum_.is_ready()。 */
+                    /* 委托 datum_.is_ready()。 */
                     virtual bool is_ready() override
                     {
                         return datum_.is_ready();
                     }
 
-                    /** 前置 is_ready()；post_ 组合窗口样本。 */
+                    /* 前置 is_ready()；post_ 组合窗口样本。 */
                     virtual double get_val() override;
 
                 private:

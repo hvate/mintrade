@@ -48,7 +48,7 @@ namespace ploutus
     {
         namespace strategy
         {
-            /**
+            /*
              * 策略合约级的下单执行器：维护 GFD 挂单表、驱动 position_monitor_、收发 Ts/Ss 消息。
              *
              * 生命周期（典型 NEXT_TICK_MR tick）：
@@ -69,7 +69,7 @@ namespace ploutus
                     typedef protobuf::place_order_t_time_condition_t time_cond_t;
 
                 public:
-                    /**
+                    /*
                      * 显式注入合约元数据与 position_monitor（可多个 handler 共享同一 monitor）。
                      * trade_server_：发 PLC_ORD/ABT_ORD；signal_server_：发 SUB_SYM/UNS_SYM 订阅行情。
                      */
@@ -81,51 +81,51 @@ namespace ploutus
                         std::shared_ptr<ploutus::i::sender_i> trade_server,
                         std::shared_ptr<ploutus::i::sender_i> signal_server); 
 
-                    /** 从 strategy_info.conf 策略名解析 trade_symbol，内部构造 position_monitor_ 后委托上一构造函数。 */
+                    /* 从 strategy_info.conf 策略名解析 trade_symbol，内部构造 position_monitor_ 后委托上一构造函数。 */
                     order_handler_t(const std::string& strategy_name, std::shared_ptr<ploutus::i::sender_i> trade_server, std::shared_ptr<ploutus::i::sender_i> signal_server);
                     ~order_handler_t(void);
                     order_handler_t(const order_handler_t&) = delete;
 
-                    /** 向 Signal Server 订阅 trade_symbol 行情；回报 ACK_MKT/PUB_MKT 由本类 recv 处理。 */
+                    /* 向 Signal Server 订阅 trade_symbol 行情；回报 ACK_MKT/PUB_MKT 由本类 recv 处理。 */
                     void subscribe();
 
-                    /** Ts 订单流水用的策略名（重启后按它认领旧单）。 */
+                    /* Ts 订单流水用的策略名（重启后按它认领旧单）。 */
                     std::string order_owner_name() const override { return strategy_name_; }
 
-                    /**
+                    /*
                      * 向 trade_server_t 认领上次运行留下的持仓与挂单（只做一次，重复调用无效）。
                      * 须在订单链装好之后调用：认领完成后旧单的 ACCEPT 要沿链传给策略。
                      * 认领完成前 place_limit_order 直接丢弃。subscribe / subscribe_from_losswin 也会调用。
                      */
                     void recover_orders();
-                    /** 发 UNS_SYM 并清空 market_data_ 绑定。 */
+                    /* 发 UNS_SYM 并清空 market_data_ 绑定。 */
                     void unsubscribe();
-                    /** IOC 限价：与 smart_market 同 _pick_price 规则，exec_mode=SMART_LIMIT 时 regression 调用。发出返回 true。 */
+                    /* IOC 限价：与 smart_market 同 _pick_price 规则，exec_mode=SMART_LIMIT 时 regression 调用。发出返回 true。 */
                     bool smart_limit_order(uint64_t timestamp, int64_t volume);
-                    /**
+                    /*
                      * IOC 限价：_pick_price（ask1+2tick / bid1-2tick），exec_mode=SMART_MARKET 时 regression 调用。
                      * @param logical_id 见 place_limit_order
                      * @return 发出返回 true
                      */
                     bool smart_market_order(uint64_t timestamp, int64_t volume, int32_t logical_id = 0);
-                    /** IOC 限价：按盘口量判断是否多跳 1 tick（大单穿透 bid/ask 深度）。发出返回 true。 */
+                    /* IOC 限价：按盘口量判断是否多跳 1 tick（大单穿透 bid/ask 深度）。发出返回 true。 */
                     bool aggressive_limit_order(uint64_t timestamp, int64_t volume);
-                    /** losswin 模式下由 losswin_handler 代为订阅，receptor 指向 losswin 而非 shared_from_this。 */
+                    /* losswin 模式下由 losswin_handler 代为订阅，receptor 指向 losswin 而非 shared_from_this。 */
                     void subscribe_from_losswin(std::shared_ptr<i::receptor_i> receptor);
                     void unsubscribe_from_losswin(std::shared_ptr<i::receptor_i> receptor);
-                    /**
+                    /*
                      * GFD 限价：time_cond=GFD，挂单直至成交或显式撤单。
                      * @param logical_id 见 place_limit_order
                      * @return 发出返回 true
                      */
                     bool gfd_limit_order(uint64_t timestamp, int64_t volume, double price, int32_t logical_id = 0);
-                    /**
+                    /*
                      * 设置 ORD_STS 下游链；only_chain_traded 控制 NEW/ACCEPT 是否立即 chain_recv。
                      * true（默认）：仅终态（FILLED/CANCEL/REJECT 等 done）转发，避免 regression 过早看到挂单中间态。
                      * false：losswin 场景，NEW/ACCEPT 也转发供 bracket 跟踪。
                      */
                     void set_chain(std::shared_ptr<i::receptor_i> receptor, bool only_chain_traded = true);
-                    /**
+                    /*
                      * 发单核心：先更新 position_monitor_ 理论持仓，再 trade_server_->send(PLC_ORD)。
                      * Ts 单号（回报里的 local_id）由 Ts 分配，发单时还不知道；每张单带一个本 handler 内唯一的 logical_id，
                      * Ts 在每条回报里原样带回，第一条回报按它认出是哪张单（回报先后不一定等于发单先后）。
@@ -133,51 +133,51 @@ namespace ploutus
                      * @return 发出返回 true；关停、重启认领未完成、柜台未登录时丢弃，返回 false
                      */
                     bool place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond, int32_t logical_id = 0);
-                    /** 取一个新的 logical_id：本 handler 内唯一，从 1 起递增，可在任意线程调用。 */
+                    /* 取一个新的 logical_id：本 handler 内唯一，从 1 起递增，可在任意线程调用。 */
                     int32_t new_logical_id();
 
-                    /** 重启认领已完成（或无需认领）：此前 place_limit_order 直接丢弃，避免先发单导致恢复的持仓采纳失败。 */
+                    /* 重启认领已完成（或无需认领）：此前 place_limit_order 直接丢弃，避免先发单导致恢复的持仓采纳失败。 */
                     bool recovery_done() const { return recovery_done_; }
-                    /**
+                    /*
                      * 柜台是否已登录（Ts 转来的 TD_SESSION，或 TD_DISCONNECTED 拒单）。未登录期间 place_limit_order 直接丢弃，
                      * 理论持仓不动，登录后策略下一次计算重新发单。
                      */
                     bool td_connected() const { return td_connected_; }
-                    /**
+                    /*
                      * 关停发单口（regression_t::shutdown 调用）：之后 place_limit_order / cancel_limit_order 直接丢弃，
                      * 回报照常记账。不可恢复。
                      */
                     void shutdown();
                     bool is_shut_down() const { return shut_down_; }
-                    /** 对所有 bid_orders_ 发 ABT_ORD。 */
+                    /* 对所有 bid_orders_ 发 ABT_ORD。 */
                     void cancel_all_bids();
-                    /** 对所有 ask_orders_ 发 ABT_ORD。 */
+                    /* 对所有 ask_orders_ 发 ABT_ORD。 */
                     void cancel_all_asks();
-                    /** 撤挂单表里的全部单；已发出还没回报的单记下来，各自第一条回报到了再撤。 */
+                    /* 撤挂单表里的全部单；已发出还没回报的单记下来，各自第一条回报到了再撤。 */
                     void cancel_all_orders();
-                    /** 撤销价格严格优于 best_bid 的买单（tick 对齐比较）。 */
+                    /* 撤销价格严格优于 best_bid 的买单（tick 对齐比较）。 */
                     void cancel_bid_orders(double best_bid);
 
-                    /** 撤销价格严格劣于 best_ask 的卖单。 */
+                    /* 撤销价格严格劣于 best_ask 的卖单。 */
                     void cancel_ask_orders(double best_ask);
                     void cancel_orders(bool is_bid, bool is_greater, double price);
 
-                    /**
+                    /*
                      * 消息入口：ACK_MKT（绑定 market_data_）、PUB_MKT（刷新 mid 价）、ORD_STS（订单生命周期）。
                      * ORD_STS 处理顺序：更新挂单表 → position_monitor_ → 终态递增 order_number_ → chain_recv。
                      */
                     virtual void recv(const ploutus::protobuf::msg_t& msg) override;
 
-                    /** 打印挂单表与 order_number_/cancel_count_。 */
+                    /* 打印挂单表与 order_number_/cancel_count_。 */
                     void log();
 
-                    /** GFD 买单表中是否存在指定价位。 */
+                    /* GFD 买单表中是否存在指定价位。 */
                     bool has_bid(double bid);
                     bool has_ask(double ask);
                     bool has_bid();
                     bool has_ask();
                     bool has_order();
-                    /**
+                    /*
                      * 最坏情况下还可能成交的买量 / 卖量（手，非负）：挂单表剩余量（含撤单中）+ 已发出、还没收到任何回报的单。
                      * theo_position 是买卖在途量的代数和，反向挂单会相互抵掉，判断还能不能下单要看这两个数。
                      */
@@ -207,20 +207,20 @@ namespace ploutus
                     std::string get_strat();
                     std::string get_contract();
 
-                    /** 按 local_id 发 ABT_ORD；单子须在挂单表里（收到过任一条非终态回报），已完结的单只打 WARN。 */
+                    /* 按 local_id 发 ABT_ORD；单子须在挂单表里（收到过任一条非终态回报），已完结的单只打 WARN。 */
                     void cancel_limit_order(uint64_t local_id);
 
                 private:
-                    /** 终态 ORD_STS（done）时从 bid/ask 挂单表移除；表里没有这张单时返回 false。 */
+                    /* 终态 ORD_STS（done）时从 bid/ask 挂单表移除；表里没有这张单时返回 false。 */
                     bool remove_order(uint64_t local_id);
-                    /** 非终态 ORD_STS（ACCEPT / PARTIAL…）：登记或刷新挂单表，按 target_volume 正负分 bid/ask，保留撤单中标记；新登记返回 true。 */
+                    /* 非终态 ORD_STS（ACCEPT / PARTIAL…）：登记或刷新挂单表，按 target_volume 正负分 bid/ask，保留撤单中标记；新登记返回 true。 */
                     bool upsert_order(const ploutus::protobuf::order_result_t& result);
-                    /** 挂单表里没有的单收到第一条回报：按 logical_id 认领未确认单；返回 true 表示确认前就被要求撤单，应立即补撤。 */
+                    /* 挂单表里没有的单收到第一条回报：按 logical_id 认领未确认单；返回 true 表示确认前就被要求撤单，应立即补撤。 */
                     bool on_first_report(const ploutus::protobuf::order_result_t& result);
                     bool is_known_order(uint64_t local_id);
 
                 private:
-                    /** 已发出、还没收到任何回报的单：策略还不知道它的 Ts 单号，不在挂单表里，cancel_all_orders 撤不到。 */
+                    /* 已发出、还没收到任何回报的单：策略还不知道它的 Ts 单号，不在挂单表里，cancel_all_orders 撤不到。 */
                     struct unconfirmed_order_t
                     {
                         int32_t logical_id;     // 发单时取的号，Ts 在回报里带回
@@ -228,7 +228,7 @@ namespace ploutus
                         bool    cancel_pending; // 确认前就被要求撤：第一条回报一到就撤
                     };
 
-                    /** 本地 GFD 挂单快照；撤单与 has_bid/has_ask 查询用，IOC 单 ACCEPT 后通常很快 remove。 */
+                    /* 本地 GFD 挂单快照；撤单与 has_bid/has_ask 查询用，IOC 单 ACCEPT 后通常很快 remove。 */
                     struct order_info_t
                     {
                         uint64_t    local_id;       // Ts 分配的策略 local_id，与 ORD_STS.local_id 一致
@@ -247,10 +247,10 @@ namespace ploutus
                     void on_ord_accept(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
                     void on_ord_terminal(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
                     void on_ord_cancel_rejected(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result);
-                    /** 成交 / 撤单量记入 position_monitor_，有成交时打 [commission] 日志（本笔手续费、算式、累计）。 */
+                    /* 成交 / 撤单量记入 position_monitor_，有成交时打 [commission] 日志（本笔手续费、算式、累计）。 */
                     void record_trade(const ploutus::protobuf::order_result_t& result, int64_t filled_volume, int64_t cancel_volume, double fill_price);
 
-                    /** 拒单回报（NEW 即完结 / REJECT）的公共收尾：回滚理论持仓、结清未确认计数、计数、刷新浮盈、chain_recv。 */
+                    /* 拒单回报（NEW 即完结 / REJECT）的公共收尾：回滚理论持仓、结清未确认计数、计数、刷新浮盈、chain_recv。 */
                     void settle_rejected(const ploutus::protobuf::msg_t& msg, const ploutus::protobuf::order_result_t& result, bool own_order);
 
                     // --- 公共小工具 ---
@@ -258,17 +258,17 @@ namespace ploutus
                     std::string format_last_md_time() const;
                     void reset_order_stat(uint64_t local_id);
                     bool is_duplicate_result(const ploutus::protobuf::order_result_t& result);
-                    /** 向 Ss 发 SUB_SYM / UNS_SYM，行情推给 receptor；Ss 已释放时只打错误日志。 */
+                    /* 向 Ss 发 SUB_SYM / UNS_SYM，行情推给 receptor；Ss 已释放时只打错误日志。 */
                     void subscribe_market(std::shared_ptr<i::receptor_i> receptor);
                     void unsubscribe_market(std::shared_ptr<i::receptor_i> receptor);
                     void send_to_signal_server(ploutus::protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> receptor);
-                    /** 在买卖两张挂单表里找这张单；调用方须持 mutex_。 */
+                    /* 在买卖两张挂单表里找这张单；调用方须持 mutex_。 */
                     order_info_t* find_order_no_lock(uint64_t local_id);
-                    /** 撤 is_bid 一侧挂单表里 pred 为真的单：锁内收集单号，放锁后逐笔 cancel_limit_order。 */
+                    /* 撤 is_bid 一侧挂单表里 pred 为真的单：锁内收集单号，放锁后逐笔 cancel_limit_order。 */
                     void cancel_where(bool is_bid, const std::function<bool(const order_info_t&)>& pred);
-                    /** is_bid 一侧挂单表里是否有 pred 为真的单。 */
+                    /* is_bid 一侧挂单表里是否有 pred 为真的单。 */
                     bool any_order(bool is_bid, const std::function<bool(const order_info_t&)>& pred);
-                    /** 价格换成 tick 数：挂单价之间按 tick 对齐比较。 */
+                    /* 价格换成 tick 数：挂单价之间按 tick 对齐比较。 */
                     double ticks(double price) const;
 
 

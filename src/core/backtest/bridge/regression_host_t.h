@@ -21,7 +21,7 @@ namespace ploutus
         class regression_host_t
         {
             public:
-                /**
+                /*
                  * @param input_param 策略配置字符串（含 strategy 名等）。
                  */
                 explicit regression_host_t(const std::string& input_param);
@@ -29,22 +29,22 @@ namespace ploutus
                 regression_host_t& operator = (const regression_host_t&) = delete;
                 ~regression_host_t() = default;
 
-                /** 取出最近一笔下单请求的序列化内容，并清空缓冲区。 */
+                /* 取出最近一笔下单请求的序列化内容，并清空缓冲区。 */
                 std::string take_serialized_order();
 
-                /** 兼容使用旧接口名的回测调用方。 */
+                /* 兼容使用旧接口名的回测调用方。 */
                 std::string spit();
 
-                /**
+                /*
                  * 注入 protobuf 序列化消息；type 为 msg_t 枚举。
                  * 副作用：strategy_->recv() 驱动 pricer regression 逻辑。
                  */
                 void feed(int type, const std::string& buffer);
 
-                /** 委托 strategy_->is_stop()。 */
+                /* 委托 strategy_->is_stop()。 */
                 bool is_stop();
 
-                /** 委托 strategy_（pricer regression_t）get_pnl()。 */
+                /* 委托 strategy_（pricer regression_t）get_pnl()。 */
                 double get_pnl();
 
             private:

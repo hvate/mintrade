@@ -20,7 +20,7 @@ namespace ploutus
             public:
                 virtual ~order_ref_source_i() = default;
 
-                /**
+                /*
                  * 预取下一笔报单的柜台单号，随后那笔 PLC_ORD 的 place_order_t.td_ref 须原样带上它。
                  * 预取之后到发出之前，有别的发单方先发了更大的单号，或者柜台重新登录换了会话，Td 按发送失败本地拒单。
                  * @param td_id 柜台单号（CTP OrderRef 的数值）

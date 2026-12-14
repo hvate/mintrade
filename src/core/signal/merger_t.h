@@ -24,7 +24,7 @@ namespace ploutus
         class merger_t final : public i::receptor_i, public batcher_i
         {
             public:
-                /**
+                /*
                  * 同 tick 多条 PUB_SIG 合并为 signal_t.more 链表再下发。
                  *
                  * @param receptor 订阅因子的策略：批结束收合并链，ACK_SIG 直通
@@ -34,13 +34,13 @@ namespace ploutus
                 merger_t(const merger_t&) = delete;
                 merger_t& operator = (const merger_t&) = delete;
 
-                /** 结束批模式：最外层 stop 把合并链换出来，放锁后交给下游。 */
+                /* 结束批模式：最外层 stop 把合并链换出来，放锁后交给下游。 */
                 virtual void stop() override;
 
-                /** 进入批模式：merging_count_++，同 tick 多条 PUB_SIG 挂链。 */
+                /* 进入批模式：merging_count_++，同 tick 多条 PUB_SIG 挂链。 */
                 virtual void start() override;
 
-                /**
+                /*
                  * ACK_SIG 直通；PUB_SIG 在批模式下 append 到 cur_signal_->more，批外的 PUB_SIG 丢弃。
                  * 持锁期间不往外调（calc_t 持自己的锁发 PUB_SIG 进来）。
                  */

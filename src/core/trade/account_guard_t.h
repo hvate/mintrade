@@ -48,7 +48,7 @@ namespace ploutus
 
                 void reload(const risk_config_t& config);
 
-                /**
+                /*
                  * 下单准入。opens：这笔单是否含开仓量；exchange_orders：要发往柜台的笔数（反手拆单为段数）。
                  * 通过返回 NO_ERROR。检查顺序：停止交易 → 报单笔数 → 撤单笔数。
                  */
@@ -57,25 +57,25 @@ namespace ploutus
 
                 void count_order(const std::string& contract);
                 void count_cancel(const std::string& contract);
-                /** 重启后由订单流水恢复的计数；取较大值，不会把已计的笔数改小。 */
+                /* 重启后由订单流水恢复的计数；取较大值，不会把已计的笔数改小。 */
                 void restore(const std::map<std::string, counters_t>& counters);
-                /**
+                /*
                  * 柜台换了交易日：笔数换成新交易日流水里的（通常为空），当日盈亏等下一次资金回报重算。
                  * 停止交易状态不动，熔断后要人工 resume_trading。
                  */
                 void start_trading_day(const std::map<std::string, counters_t>& counters);
                 counters_t counters(const std::string& contract) const;
 
-                /**
+                /*
                  * 资金回报（查询成功的那份）：更新当日盈亏，本次新触发亏损熔断时返回 true（已在停止状态不算新触发）。
                  * 柜台不报平仓 / 持仓盈亏时不查亏损，配了 max_daily_loss 的话打一次 WARN。
                  */
                 bool on_capital(const ploutus::protobuf::query_customercapital_t& capital);
                 std::optional<double> daily_pnl() const { return daily_pnl_; }
 
-                /** 停止交易；已在停止状态时不改原因，返回 false。 */
+                /* 停止交易；已在停止状态时不改原因，返回 false。 */
                 bool halt(const std::string& reason);
-                /** 恢复交易；本来没停返回 false。 */
+                /* 恢复交易；本来没停返回 false。 */
                 bool resume();
                 bool halted() const { return halted_; }
                 const std::string& halt_reason() const { return halt_reason_; }

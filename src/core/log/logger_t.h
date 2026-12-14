@@ -123,7 +123,7 @@ namespace ploutus
 #define PLOUTUS_LOGW(...) ::ploutus::log::logger_t::warn_at(__FILE__, __LINE__, SPDLOG_FUNCTION, __VA_ARGS__)
 #define PLOUTUS_LOGE(...) ::ploutus::log::logger_t::erro_at(__FILE__, __LINE__, SPDLOG_FUNCTION, __VA_ARGS__)
 #define PLOUTUS_LOGC(...) ::ploutus::log::logger_t::console_at(__FILE__, __LINE__, SPDLOG_FUNCTION, __VA_ARGS__)
-/** Release-safe unreachable path: log then terminate (replaces assert(false) on default branches). */
+/* Release-safe unreachable path: log then terminate (replaces assert(false) on default branches). */
 #define PLOUTUS_UNREACHABLE(...) \
     do { \
         PLOUTUS_LOGE(__VA_ARGS__); \

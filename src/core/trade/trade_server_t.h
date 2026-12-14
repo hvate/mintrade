@@ -61,7 +61,7 @@ namespace ploutus
         using ploutus::protobuf::batch_place_order_t;
         using ploutus::protobuf::query_customercapital_t;
 
-        /**
+        /*
          * 策略重启后认领到的状态（订单流水 + 柜台查询）：
          * volume / avg_filled_price 为该策略在该合约上当日已成交的净手数和均价；
          * live_orders 为接管过来、仍在柜台挂着的订单（ts_id 即之前的 Ts 单号）。
@@ -85,9 +85,9 @@ namespace ploutus
             public:
                 using claim_callback_t = std::function<void(const recovered_owner_state_t&)>;
 
-                /** 风控配置取自全局配置（risk.conf / symbol），单账户进程用这个 */
+                /* 风控配置取自全局配置（risk.conf / symbol），单账户进程用这个 */
                 static std::shared_ptr<trade_server_t> new_trade_server(std::shared_ptr<i::sender_i> td, bool allow_close_today = true);
-                /**
+                /*
                  * 风控配置由 risk_config 提供：构造时取一次，reload_config() / reload_position() 时再取。
                  * 一个进程跑多个账户时每个 Ts 给自己的来源，如 [path] { return risk_config_t::from_file(path); }。
                  */
@@ -99,14 +99,14 @@ namespace ploutus
                 trade_server_t& operator = (const trade_server_t&) = delete;
 
                 void init_query();
-                /** 从配置来源重新取风控配置并生效 */
+                /* 从配置来源重新取风控配置并生效 */
                 void reload_config();
-                /** 直接换成给定的风控配置 */
+                /* 直接换成给定的风控配置 */
                 void reload_config(const risk_config_t& config);
-                /** 从配置来源重新取启动持仓并灌入账本 */
+                /* 从配置来源重新取启动持仓并灌入账本 */
                 void reload_position();
                 void reset_margin(long diff);
-                /** 在 Ts 工作线程把该合约的账本持仓、在途与保证金打到日志（运维排查用） */
+                /* 在 Ts 工作线程把该合约的账本持仓、在途与保证金打到日志（运维排查用） */
                 void log_position(const std::string& contract);
                 void update_price_limits(const std::string& contract, double max_price, double min_price);
                 int64_t strategy_inflight_volume(const std::string& contract, std::shared_ptr<receptor_i> receptor);
@@ -114,7 +114,7 @@ namespace ploutus
 
                 bool has_receptor_for_test(const uint64_t id);
 
-                /** 返回入队的系统订单号，策略仍通过 ORD_STS 获知风控和柜台结果。 */
+                /* 返回入队的系统订单号，策略仍通过 ORD_STS 获知风控和柜台结果。 */
                 uint64_t submit_order(const place_order_t& order, std::shared_ptr<receptor_i> receptor);
                 enum class pending_request_t { place, cancel };
                 std::map<uint64_t, pending_request_t> pending_requests();
@@ -122,16 +122,16 @@ namespace ploutus
                 virtual void recv(const protobuf::msg_t& msg) override final;
                 virtual void send(protobuf::msg_t& msg, std::shared_ptr<receptor_i> receptor) final;
 
-                /** 阻塞至 mailbox 清空（单测 / 关停前对齐用；不得在工作线程调用）。 */
+                /* 阻塞至 mailbox 清空（单测 / 关停前对齐用；不得在工作线程调用）。 */
                 void wait_idle();
 
-                /**
+                /*
                  * 关停：不再接受新命令（之后的下单记 ERROR 丢弃，柜台回报不再处理），定时任务作废；
                  * 已入队的命令执行完后在调用方线程 join 工作线程。幂等；在工作线程上调用抛 std::logic_error。
                  */
                 void shutdown() override;
 
-                /**
+                /*
                  * 打开订单流水文件（每个账户每个交易日一个），须在 init_query 和第一笔下单之前调用。
                  * 读回上次运行的记录：Ts 单号从其中最大值之后继续编号；
                  * 仍未完结的订单在挂单快照到达后与柜台核对，仍在挂的接管过来等策略认领。
@@ -139,7 +139,7 @@ namespace ploutus
                  */
                 bool open_journal(const std::string& path);
 
-                /**
+                /*
                  * 按柜台交易日打开订单流水 dir/orders_<account>_<交易日>.log（目录须已存在），读回规则同 open_journal。
                  * 交易日取 Td 登录时推来的（CTP TradingDay，夜盘属于下一个交易日），还没登录就等，最多等 wait。
                  * 之后柜台换交易日重新登录时自动换到新交易日的文件，报单 / 撤单笔数从新文件算起。
@@ -148,7 +148,7 @@ namespace ploutus
                  */
                 std::string open_daily_journal(const std::string& dir, const std::string& account, std::chrono::milliseconds wait);
 
-                /**
+                /*
                  * 策略按名字认领上次运行留下的订单和当日持仓。
                  * 挂单核对完成后在 Ts 工作线程回调 on_claimed，随后向 receptor 逐笔推送接管订单的 ACCEPT。
                  * 未打开流水时立即回调空状态。
@@ -156,7 +156,7 @@ namespace ploutus
                 void claim_orders(const std::string& owner, const std::string& contract,
                     std::shared_ptr<receptor_i> receptor, claim_callback_t on_claimed);
 
-                /**
+                /*
                  * 待核对订单：柜台给了终态回报，但累计量和账本对不上（成交回退、超出委托量、剩余量不为 0 等），
                  * 回报被拒收。订单和它占的保证金都保留，策略也收不到终态，直到：
                  *   - 向柜台查询（Td 实现 order_recovery_i 时每 3 秒轮询）拿到能对上的回报；或
@@ -176,7 +176,7 @@ namespace ploutus
                 };
                 std::vector<unresolved_order_t> unresolved_orders();
 
-                /**
+                /*
                  * 人工结单：向柜台确认订单已结束后，按柜台的累计成交把它结掉，账本释放在途占用，策略收到终态回报。
                  * filled_lots 为不带符号的累计成交手数，须在「账本已确认成交」到「委托量 − 已确认撤单」之间；
                  * 比账本已确认的多出成交时必须给 avg_filled_px（整单成交均价），否则沿用已知均价。
@@ -185,7 +185,7 @@ namespace ploutus
                  */
                 bool force_complete_order(uint64_t ts_id, int64_t filled_lots, double avg_filled_px = NAN);
 
-                /**
+                /*
                  * 账户级关卡（account_guard_t，限额见 risk.conf）：
                  * halt_trading 停止交易：撤掉 Ts 的所有挂单（含接管的旧单），之后只接受纯平仓，含开仓量的单拒 TRADING_HALTED；
                  * 已在停止状态时再调一次只会再撤一遍挂单。当日亏损达到 max_daily_loss 时 Ts 自动停止，效果相同。
@@ -193,17 +193,17 @@ namespace ploutus
                  */
                 void halt_trading(const std::string& reason);
                 void resume_trading();
-                /** 停止状态、当日盈亏和按合约的报单 / 撤单笔数 */
+                /* 停止状态、当日盈亏和按合约的报单 / 撤单笔数 */
                 account_guard_t::status_t account_status();
 
-                /**
+                /*
                  * 柜台连接状态（Td 实现 td_session_source_i 时由它推送，否则一直视为已登录）。
                  * 不是 LOGGED_IN 时新单拒 TD_DISCONNECTED；状态变化转发给下过单的策略（TD_SESSION）。
                  * 断线后重新登录：在挂的单逐笔向柜台查一遍（断线期间的回报柜台不补推），并再查一次资金对账。
                  */
                 td_session_t::state_t td_session_state();
 
-                /** 柜台最近一次登录给的交易日 YYYYMMDD；还没登录或柜台不给时为空 */
+                /* 柜台最近一次登录给的交易日 YYYYMMDD；还没登录或柜台不给时为空 */
                 std::string td_trading_day();
 
             private:
@@ -221,7 +221,7 @@ namespace ploutus
                     bool journal_session_bound = false;  // 已在流水中记下下单会话
                 };
 
-                /** 重启接管的旧单：Td 没有它的跟踪记录，回报走外部委托路径，撤单走 EXT_ABT */
+                /* 重启接管的旧单：Td 没有它的跟踪记录，回报走外部委托路径，撤单走 EXT_ABT */
                 struct adopted_order_t
                 {
                     std::string owner;
@@ -242,10 +242,10 @@ namespace ploutus
 
                 trade_server_t(std::shared_ptr<i::sender_i> td, risk_config_source_t risk_config, bool allow_close_today);
 
-                /** 公开句柄释放时调用；可能在工作线程上（此时只能分离线程），所以进程退出前要先 shutdown() */
+                /* 公开句柄释放时调用；可能在工作线程上（此时只能分离线程），所以进程退出前要先 shutdown() */
                 void stop();
                 bool post(std::function<void()> job);
-                /** 在工作线程上执行 fn 并返回其结果（见 actor_t::call） */
+                /* 在工作线程上执行 fn 并返回其结果（见 actor_t::call） */
                 template <typename F>
                 auto call_on_worker(F fn) -> decltype(fn())
                 {
@@ -253,7 +253,7 @@ namespace ploutus
                 }
                 void post_order_report(uint64_t ts_id, const order_result_t& report);
                 void post_external_order_report(const order_result_t& report);
-                /** 有发送结果不明或待核对的订单时，按 when 布置下一次查单；已布置的不提前（force 时改到 when） */
+                /* 有发送结果不明或待核对的订单时，按 when 布置下一次查单；已布置的不提前（force 时改到 when） */
                 void arm_reconciliation(std::chrono::steady_clock::time_point when, bool force = false);
                 void run_reconciliation();
                 void reconcile_next_order();
@@ -264,7 +264,7 @@ namespace ploutus
                 void apply_risk_config(const risk_config_t& config);
                 void request_initial_position_snapshot();
                 void request_capital_snapshot();
-                /** 按 risk.conf capital_check_seconds 布置下一次盘中资金查询；为 0 或启动资金查询还没应答时不布置。 */
+                /* 按 risk.conf capital_check_seconds 布置下一次盘中资金查询；为 0 或启动资金查询还没应答时不布置。 */
                 void schedule_capital_check();
                 void run_capital_check();
                 void request_open_orders_snapshot();
@@ -275,11 +275,11 @@ namespace ploutus
                 void cancel_adopted_order(uint64_t ts_id, order_state_t& context);
                 void handle_adopted_cancel_rejected(const order_result_t& report);
                 void complete_claim(pending_claim_t& claim);
-                /** 记一行 place 并落盘；td_id 非 0 时连同预取的柜台单号和会话一起记 */
+                /* 记一行 place 并落盘；td_id 非 0 时连同预取的柜台单号和会话一起记 */
                 void journal_place(uint64_t id, const place_order_t& order, const std::shared_ptr<receptor_i>& owner, uint64_t td_id,
                     const std::string& session);
                 void handle_order_report(uint64_t ts_id, const order_result_t& result);
-                /** 账本校验并落账、记流水、转发策略；账本拒收时返回 false，不做其他处理 */
+                /* 账本校验并落账、记流水、转发策略；账本拒收时返回 false，不做其他处理 */
                 bool apply_order_report(uint64_t ts_id, order_state_t& order, const order_result_t& td_report);
                 void on_rejected_report(uint64_t ts_id, const order_result_t& td_report);
                 bool force_complete_now(uint64_t ts_id, int64_t filled_lots, double avg_filled_px);
@@ -287,15 +287,15 @@ namespace ploutus
                 void on_position_report(const query_position_t& position);
                 void on_capital_report(const query_customercapital_t& capital);
                 void on_session_report(const td_session_t& session);
-                /** 登录推来的交易日：和上次不同时换交易日（笔数重算，按交易日开的流水换文件） */
+                /* 登录推来的交易日：和上次不同时换交易日（笔数重算，按交易日开的流水换文件） */
                 void on_trading_day(const std::string& day);
                 void reconcile_after_login();
-                /**
+                /*
                  * 读回一份流水并换成当前流水：续编单号、各策略当日持仓、各合约已发笔数。
                  * recover 为真时（启动）笔数取较大值，未完结订单等挂单快照核对；为假时（换交易日）笔数直接换成新文件的。
                  */
                 bool load_journal(const std::string& path, bool recover);
-                /** 下过单 / 认领过的策略接收方，连接状态变化时通知 */
+                /* 下过单 / 认领过的策略接收方，连接状态变化时通知 */
                 void remember_session_listener(const std::shared_ptr<receptor_i>& receptor);
                 void notify_session_listeners(const td_session_t& session);
                 void forward_query(query_order_t& query, std::shared_ptr<receptor_i> receptor);
@@ -304,9 +304,9 @@ namespace ploutus
                 void send_cancel(uint64_t ts_id, const cancel_order_t& cancel, order_state_t& context);
                 void place_order(uint64_t ts_id, place_order_t& order, const std::shared_ptr<receptor_i>& receptor);
 
-                /** 规则链准入；拒单时直接回 REJECT 给 receptor 并返回空 */
+                /* 规则链准入；拒单时直接回 REJECT 给 receptor 并返回空 */
                 std::optional<decision_t> admit_order(const place_order_t& order, uint64_t id, const std::shared_ptr<receptor_i>& receptor);
-                /**
+                /*
                  * 登记一笔要发给柜台的订单：账本、流水、柜台回报接收方。
                  * Td 能预取柜台单号时先取号绑进账本，写进 order.td_ref，和下单写在同一行流水里（只落盘一次）。
                  */
@@ -314,12 +314,12 @@ namespace ploutus
                     const std::shared_ptr<receptor_i>& owner);
                 void place_split_order(uint64_t parent_id, const place_order_t& order, const decision_t& decision, uint64_t now,
                     const std::shared_ptr<receptor_i>& receptor, const std::shared_ptr<receptor_i>& owner);
-                /** 账本已接受的回报交给策略：子单回报先合成父单回报 */
+                /* 账本已接受的回报交给策略：子单回报先合成父单回报 */
                 void deliver_report(uint64_t ts_id, const order_result_t& result);
                 void cancel_split_order(const split_order_t& split, const cancel_order_t& cancel);
-                /** 撤单发往柜台前：计入撤单笔数并记流水 */
+                /* 撤单发往柜台前：计入撤单笔数并记流水 */
                 void note_cancel_sent(uint64_t ts_id, const std::string& contract);
-                /** 停止交易后撤掉所有挂单 */
+                /* 停止交易后撤掉所有挂单 */
                 void on_trading_halted();
 
             private:

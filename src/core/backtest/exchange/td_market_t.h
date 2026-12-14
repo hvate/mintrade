@@ -30,7 +30,7 @@ namespace ploutus
 {
     namespace exchange
     {
-        /**
+        /*
          * 简易仿真柜台：send 入队，tick 末 process_orders 即时全成。
          * 相对 td_pats_t 不读盘口、不排队；相对 td_rander_t 经 td_sim_i 收 PUB_MKT 驱动撮合。
          *
@@ -39,24 +39,24 @@ namespace ploutus
         class td_market_t : public td_sim_i
         {
             public:
-                /**
+                /*
                  * @param md_server SUB_SYM 目标；PUB_MKT 由 bridge tick 末触发 process_orders
                  * @param slippage 滑点（tick 数）；买加卖减，0 则不调价且可不查 ticksize
                  */
                 td_market_t(std::shared_ptr<ploutus::i::sender_i> md_server, double slippage);
                 ~td_market_t();
 
-                /** 新交易日/回放重置：清零各合约 filled_* 统计；返回 false 表示一步完成。 */
+                /* 新交易日/回放重置：清零各合约 filled_* 统计；返回 false 表示一步完成。 */
                 virtual bool reset() override final;
-                /** 弹出 orders_ 逐单 ACCEPT → FILLED（slippage 调价）并更新 filled_order_/filled_qty_。 */
+                /* 弹出 orders_ 逐单 ACCEPT → FILLED（slippage 调价）并更新 filled_order_/filled_qty_。 */
                 virtual void process_orders() override final;
-                /** ACK/PUB_MKT 调试日志；本类不在 recv 内撮合。 */
+                /* ACK/PUB_MKT 调试日志；本类不在 recv 内撮合。 */
                 virtual void recv(const ploutus::protobuf::msg_t& msg) override final;
-                /** PLC_ORD：ACK NEW 并入队 orders_；不支持撤单。 */
+                /* PLC_ORD：ACK NEW 并入队 orders_；不支持撤单。 */
                 virtual void send(protobuf::msg_t& req, std::shared_ptr<i::receptor_i> receptor) override final;
 
             private:
-                /** 构造 NEW 回报：分配 local_id、填委托字段，经 receptor 推送 ORD_STS。 */
+                /* 构造 NEW 回报：分配 local_id、填委托字段，经 receptor 推送 ORD_STS。 */
                 void response_ack(const ploutus::protobuf::place_order_t& order, std::shared_ptr<i::receptor_i> receptor, ploutus::protobuf::order_result_t& result);
 
             private:

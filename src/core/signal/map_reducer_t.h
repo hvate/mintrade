@@ -28,20 +28,20 @@ namespace ploutus
 {
     namespace signal
     {
-        /**
+        /*
          * 合约级行情 Map-Reduce 节点：同一 contract 的 PUB_MKT 分发给多个 calc/batcher。
          * 建好后由调用方放掉自己的锁再 subscribe 向 md 发 SUB_MKT；empty 时上层发 UNS_MKT。
          */
         class map_reducer_t final : public i::receptor_i, public std::enable_shared_from_this<map_reducer_t>
         {
             private:
-                /**
+                /*
                  * @param multi_thread true 时 PUB_MKT fan-out 走线程池。
                  */
                 map_reducer_t(const std::string& contract, bool multi_thread);
 
             public:
-                /**
+                /*
                  * 工厂：只建节点，不订阅行情；调用方放锁后调 subscribe。
                  * @param contract 合约
                  * @param multi_thread true 时 PUB_MKT fan-out 走线程池
@@ -51,38 +51,38 @@ namespace ploutus
                 map_reducer_t(const map_reducer_t&) = delete;
                 map_reducer_t& operator = (const map_reducer_t&) = delete;
 
-                /** 合约名。 */
+                /* 合约名。 */
                 const std::string& contract() const;
 
-                /**
+                /*
                  * 以本节点为接收方向 md 发 SUB_MKT。不能在持有会被回调路径用到的锁时调：md 可能当场回 ACK_MKT。
                  * @param md 上游 Md sender
                  */
                 void subscribe(const std::shared_ptr<i::sender_i>& md);
 
-                /** 无 calc 订阅者为 true。 */
+                /* 无 calc 订阅者为 true。 */
                 bool empty();
 
-                /** md 已拒绝本合约的订阅（之后的 add 都会被拒）。 */
+                /* md 已拒绝本合约的订阅（之后的 add 都会被拒）。 */
                 bool erred();
 
-                /** 不再分发行情、不再接新订阅；多线程分发时 join 线程池。幂等。 */
+                /* 不再分发行情、不再接新订阅；多线程分发时 join 线程池。幂等。 */
                 void shutdown();
 
-                /**
+                /*
                  * 从账本里摘掉订阅者，只改账本、不回调。
                  * @param rcvs 要摘掉的 calc：与它配对的所有 batcher 一起摘
                  * @param batchers 要摘掉的 batcher（退订的策略的 merger/pinger）：别的策略还在用的 calc 留下，只摘这一对
                  */
                 void del(const std::set<std::shared_ptr<receptor_i>>& rcvs, const std::set<std::shared_ptr<batcher_i>>& batchers);
 
-                /**
+                /*
                  * SUB_MKT 结果 ACK_MKT 与 PUB_MKT 入口；
                  * 将行情 map 到各 calc_t（经 batcher 包装）。
                  */
                 virtual void recv(const protobuf::msg_t& msg) override final;
 
-                /**
+                /*
                  * 登记 calc receptor 与 batcher，只改账本、不回调。
                  * @param rcv calc_t
                  * @param batcher merger 或 pinger，控制批模式

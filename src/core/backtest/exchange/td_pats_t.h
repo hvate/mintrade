@@ -33,7 +33,7 @@ namespace ploutus
 {
     namespace exchange
     {
-        /**
+        /*
          * PATS 仿真柜台：send 入队或挂 results_，PUB_MKT 触价撮合，process_orders 推送回报。
          * 相对 td_market_t 读 bid/ask 盘口并区分 IOC/GFD；相对 td_rander_t 经 td_sim_i 收行情驱动。
          *
@@ -42,27 +42,27 @@ namespace ploutus
         class td_pats_t : public td_sim_i
         {
             public:
-                /**
+                /*
                  * @param md_server SUB_SYM 目标；PUB_MKT 驱动 recv 内触价撮合。
                  */
                 explicit td_pats_t(std::shared_ptr<ploutus::i::sender_i> md_server);
                 ~td_pats_t();
 
-                /** PLC_ORD/ABT_ORD：ACK 并入队或挂 results_；GFD 价穿盘即时 FILLED。 */
+                /* PLC_ORD/ABT_ORD：ACK 并入队或挂 results_；GFD 价穿盘即时 FILLED。 */
                 virtual void send(protobuf::msg_t& req, std::shared_ptr<i::receptor_i> receptor) override final;
-                /** PUB_MKT 刷新盘口并触价撮合；ACK_MKT 绑定 market_data_。 */
+                /* PUB_MKT 刷新盘口并触价撮合；ACK_MKT 绑定 market_data_。 */
                 virtual void recv(const ploutus::protobuf::msg_t& msg) override final;
-                /** 新交易日/回放重置：清零各合约 filled_* 统计；返回 false 表示一步完成。 */
+                /* 新交易日/回放重置：清零各合约 filled_* 统计；返回 false 表示一步完成。 */
                 virtual bool reset() override final;
-                /** FIFO 弹出 orders_ 逐单推送 ORD_STS（ACCEPT/FILLED/CANCEL）。 */
+                /* FIFO 弹出 orders_ 逐单推送 ORD_STS（ACCEPT/FILLED/CANCEL）。 */
                 virtual void process_orders() override final;
 
             private:
-                /** 构造 FILLED 回报并入队 orders_；更新 filled_order_/filled_qty_。 */
+                /* 构造 FILLED 回报并入队 orders_；更新 filled_order_/filled_qty_。 */
                 void response_filled(std::shared_ptr<i::receptor_i> receptor, ploutus::protobuf::order_result_t& result);
-                /** 构造 CANCEL 回报并入队 orders_；从 results_ 取在途单状态。 */
+                /* 构造 CANCEL 回报并入队 orders_；从 results_ 取在途单状态。 */
                 void response_cancel(const ploutus::protobuf::cancel_order_t& cancel, std::shared_ptr<i::receptor_i> receptor);
-                /** 构造 NEW 回报推送 receptor，并将 ACCEPT 副本入队 orders_。 */
+                /* 构造 NEW 回报推送 receptor，并将 ACCEPT 副本入队 orders_。 */
                 void response_ack(const ploutus::protobuf::place_order_t& order, std::shared_ptr<i::receptor_i> receptor, ploutus::protobuf::order_result_t& result);
 
             private:

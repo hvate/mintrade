@@ -47,12 +47,12 @@ namespace ploutus
                 const place_order_t& order() const { return order_; }
                 const std::vector<leg_t>& legs() const { return legs_; }
                 bool owned_by(const std::shared_ptr<i::receptor_i>& owner) const;
-                /** 所有子单都已结束 */
+                /* 所有子单都已结束 */
                 bool done() const;
-                /** 打日志用：方向:手数:子单号，逗号分隔 */
+                /* 打日志用：方向:手数:子单号，逗号分隔 */
                 std::string describe_legs() const;
 
-                /**
+                /*
                  * 一笔子单的回报（已经过账本校验）→ 要发给策略的父单回报；不用报时返回空：
                  *   - 累计量为各子单之和，均价按成交量加权，volume / cancel 是相对上一条父单回报的增量；
                  *   - 第一条报 ACCEPT，之后只在有成交或撤单增量时报 PARTIAL；
@@ -64,7 +64,7 @@ namespace ploutus
 
             private:
                 order_result_t report_header(const order_result_t& leg_report) const;
-                /** 本次成交价：有逐笔价用逐笔价，否则由该子单成交均价的变化反推 */
+                /* 本次成交价：有逐笔价用逐笔价，否则由该子单成交均价的变化反推 */
                 static double fill_price(const leg_t& leg, const order_result_t& result);
 
                 uint64_t parent_id_ = 0;

@@ -18,7 +18,7 @@ namespace ploutus
     {
         namespace strategy
         {
-            /** 最新一档行情快照（PUB_MKT 更新）。 */
+            /* 最新一档行情快照（PUB_MKT 更新）。 */
             struct market_stat_t
             {
                 uint64_t lastupdate;  /// 交易所时间戳
@@ -30,7 +30,7 @@ namespace ploutus
                 int      askvolume1;
             };
 
-            /** 固定周期 K 线（bar_interval / volume_bar 等逻辑使用）。 */
+            /* 固定周期 K 线（bar_interval / volume_bar 等逻辑使用）。 */
             struct bar_t
             {
                 uint64_t stime;     ///  bar 起始（日内纳秒）
@@ -43,7 +43,7 @@ namespace ploutus
                 uint64_t evolume;   ///  bar 结束累计成交量
             };
 
-            /** 因子快照：与行情对齐后的 signal 值及中间价。 */
+            /* 因子快照：与行情对齐后的 signal 值及中间价。 */
             struct signal_stat_t
             {
                 uint64_t lastupdate;    /// 对齐键：交易所时间或 local_time（见 signal_logic）
@@ -54,7 +54,7 @@ namespace ploutus
                 double   mid_px;        /// 因子时刻中间价
             };
 
-            /** 大单（bigsig）事件：与 signal 同 tick 或滞后更新。 */
+            /* 大单（bigsig）事件：与 signal 同 tick 或滞后更新。 */
             struct bigsig_stat_t
             {
                 uint64_t md_time;

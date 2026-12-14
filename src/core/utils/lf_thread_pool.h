@@ -23,7 +23,7 @@ namespace ploutus
 {
     namespace utils
     {
-        /**
+        /*
          * 单池工作线程：mutex + container_monitor 有界阻塞队列（非 lock-free；类名 lf 为历史遗留）。
          *
          * 任务队列 task_：boost::circular_buffer 容量 128，notify_task 从尾部入队、worker 从头部取 → FIFO。
@@ -62,13 +62,13 @@ namespace ploutus
                 {
                 }
 
-                /** 投递任务，队列满时阻塞到有空位。 */
+                /* 投递任务，队列满时阻塞到有空位。 */
                 void notify_task(task_T task)
                 {
                     task_.push_back(task_t{ TASK_USER, std::move(task) });
                 }
 
-                /**
+                /*
                  * 不阻塞地投递：队列满时返回 false，task 原样留给调用方（可改用 notify_task 阻塞投递）。
                  * @param task 要投递的任务，投递成功时被移走
                  * @return 投递成功为 true
@@ -111,7 +111,7 @@ namespace ploutus
                     }
                 }
 
-                /**
+                /*
                  * 起一个 worker；起线程失败时抛 std::system_error。
                  * @param cpus 要绑的核，nullptr 不绑
                  * @return 绑核结果：0 成功或没要求绑核，否则是 pthread_setaffinity_np 的错误码（线程照常运行）

@@ -30,7 +30,7 @@ namespace ploutus
                 typedef json::element_t json_t;
 
             public:
-                /**
+                /*
                  * @deprecated
                  */
                 static bool add(const std::string& name, const std::wstring& file)
@@ -40,7 +40,7 @@ namespace ploutus
 
                 void dump(const std::wstring& file) const;
                 static const conf_t& get(const std::string& name);
-                /** 根对象的成员；键不存在时结果带 NO_SUCH_FIELD，用 json::as_xxx 取值会得到默认值。 */
+                /* 根对象的成员；键不存在时结果带 NO_SUCH_FIELD，用 json::as_xxx 取值会得到默认值。 */
                 json::result_t operator[](const std::string& key) const;
                 static bool reset(const std::string& name, const std::wstring& file);
                 static bool merge(const std::string& name, const std::wstring& file);
@@ -57,7 +57,7 @@ namespace ploutus
                 explicit conf_t(const std::wstring& file);
                 conf_t(const conf_t&) = delete;
                 conf_t& operator = (const conf_t&) = delete;
-                /** 持锁调用：登记新对象，旧对象移入 _retired；返回是否覆盖了已有项。 */
+                /* 持锁调用：登记新对象，旧对象移入 _retired；返回是否覆盖了已有项。 */
                 static bool install(const std::string& name, std::shared_ptr<conf_t> conf);
 
             private:

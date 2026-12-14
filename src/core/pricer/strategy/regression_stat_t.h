@@ -242,7 +242,7 @@ namespace ploutus
                 bool     done;
             };
 
-            /** 各模式共用的信号参数；每个模式自己的参数（take_param_t 等）是该模式类的成员 mode_param_。 */
+            /* 各模式共用的信号参数；每个模式自己的参数（take_param_t 等）是该模式类的成员 mode_param_。 */
             struct param_t
             {
                 bigsig_param_t bigsig_param;

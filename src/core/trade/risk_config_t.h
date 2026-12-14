@@ -64,11 +64,11 @@ namespace ploutus
 
             bool has_conf_positions() const;
 
-            /** 由 risk.conf 和 symbol 配置的 JSON 解析；缺的项取默认值。 */
+            /* 由 risk.conf 和 symbol 配置的 JSON 解析；缺的项取默认值。 */
             static risk_config_t parse(const simdjson::dom::element& risk, const simdjson::dom::element& symbol);
-            /** 全局配置里的 "risk" 和 "symbol"（单账户进程的默认来源）。 */
+            /* 全局配置里的 "risk" 和 "symbol"（单账户进程的默认来源）。 */
             static risk_config_t from_conf();
-            /** 读一份 risk.conf 文件，symbol 用全局配置；打不开或解析失败时返回空配置并打 ERROR。 */
+            /* 读一份 risk.conf 文件，symbol 用全局配置；打不开或解析失败时返回空配置并打 ERROR。 */
             static risk_config_t from_file(const std::string& path);
         };
 

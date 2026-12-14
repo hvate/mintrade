@@ -20,11 +20,11 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /** Time Skew：价格变化相对买卖量 skew 的归一化指标，维护 skew_ 状态。 */
+            /* Time Skew：价格变化相对买卖量 skew 的归一化指标，维护 skew_ 状态。 */
             class ts_t final : public algorithm_i
             {
                 public:
-                    /**
+                    /*
                      * @param field_func  价格字段
                      * @param pwr         skew 相关幂变换
                      * @param post        mode 后处理
@@ -34,19 +34,19 @@ namespace ploutus
                      */
                     ts_t(field_func_t field_func, pwr_func_t pwr, post_func_t post, size_t keep_extra, int64_t seconds, double ticksize);
 
-                    /**
+                    /*
                      * 维护 skew_（买卖量不对称）与 field 价格差，写入 datum_。
                      * 无效 md 跳过。
                      */
                     virtual void process(const protobuf::market_data_t& md) override;
 
-                    /** 委托 datum_.is_ready()。 */
+                    /* 委托 datum_.is_ready()。 */
                     virtual bool is_ready() override
                     {
                         return datum_.is_ready();
                     }
 
-                    /** 前置 is_ready()；post_ 组合 skew 与价格变化样本。 */
+                    /* 前置 is_ready()；post_ 组合 skew 与价格变化样本。 */
                     virtual double get_val() override;
 
                 private:

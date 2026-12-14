@@ -42,17 +42,17 @@ namespace ploutus
         class engine_t final
         {
             public:
-                /** 声明顺序即关停顺序 */
+                /* 声明顺序即关停顺序 */
                 enum class role_t { strategy, md, signal, trade, td };
 
                 engine_t() = default;
-                /** 没调用过 shutdown 时在这里调用 */
+                /* 没调用过 shutdown 时在这里调用 */
                 ~engine_t();
 
                 engine_t(const engine_t&) = delete;
                 engine_t& operator = (const engine_t&) = delete;
 
-                /**
+                /*
                  * 登记组件并原样返回。实现 i::lifecycle_i 的组件在 shutdown 时被停掉，其余只持有引用、关停后释放。
                  * 同一对象登记两次会被停两次（shutdown 幂等，无害）。shutdown 开始后再登记抛 std::logic_error。
                  */
@@ -68,7 +68,7 @@ namespace ploutus
                     return component;
                 }
 
-                /**
+                /*
                  * 按上面的顺序停掉全部组件，再按登记的反序释放引用。
                  * 只有第一次调用干活，之后（包括并发的第二次）立即返回。
                  * 某个组件 shutdown 抛异常时记 ERROR，继续停其余组件。
@@ -76,9 +76,9 @@ namespace ploutus
                  */
                 void shutdown();
 
-                /** 第一次 shutdown 已经执行完 */
+                /* 第一次 shutdown 已经执行完 */
                 bool is_shut_down() const;
-                /** 当前登记的组件数（shutdown 后为 0） */
+                /* 当前登记的组件数（shutdown 后为 0） */
                 std::size_t size() const;
 
                 static const char* role_name(role_t role);

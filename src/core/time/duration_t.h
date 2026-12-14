@@ -13,7 +13,7 @@ namespace ploutus
 {
     namespace time
     {
-        /** 时长，内部按微秒计数（ticks）。 */
+        /* 时长，内部按微秒计数（ticks）。 */
         class time_duration
         {
             public:
@@ -107,7 +107,7 @@ namespace ploutus
                 static const long long kTicksPerHour = 60 * kTicksPerMinute;
         };
 
-        /** n 年（按 365 天算），可隐式转成 time_duration；下面几个同理。 */
+        /* n 年（按 365 天算），可隐式转成 time_duration；下面几个同理。 */
         struct years_t
         {
             long n;
@@ -115,7 +115,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, 0, n * 365 * 86400); }
         };
 
-        /** n 月（按 30 天算）。 */
+        /* n 月（按 30 天算）。 */
         struct months_t
         {
             long n;
@@ -123,7 +123,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, 0, n * 30 * 86400); }
         };
 
-        /** n 周。 */
+        /* n 周。 */
         struct weeks_t
         {
             long n;
@@ -131,7 +131,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, 0, n * 7 * 86400); }
         };
 
-        /** n 天。 */
+        /* n 天。 */
         struct days_t
         {
             long n;
@@ -139,7 +139,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, 0, n * 86400); }
         };
 
-        /** n 小时。 */
+        /* n 小时。 */
         struct hours_t
         {
             long n;
@@ -147,7 +147,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(n, 0, 0); }
         };
 
-        /** n 分钟（bar 周期用）。 */
+        /* n 分钟（bar 周期用）。 */
         struct minutes_t
         {
             long n;
@@ -155,7 +155,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, n, 0); }
         };
 
-        /** n 秒。 */
+        /* n 秒。 */
         struct seconds_t
         {
             long n;
@@ -163,7 +163,7 @@ namespace ploutus
             operator time_duration() const { return time_duration(0, 0, n); }
         };
 
-        /** n 微秒。 */
+        /* n 微秒。 */
         struct microseconds_t
         {
             long n;

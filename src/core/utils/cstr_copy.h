@@ -21,7 +21,7 @@ namespace ploutus
 {
     namespace utils
     {
-        /** 拷贝 [src, src+len) 到 dst 并补 '\0'；放不下时截断，返回 false。 */
+        /* 拷贝 [src, src+len) 到 dst 并补 '\0'；放不下时截断，返回 false。 */
         template <std::size_t N>
         bool copy_cstr(char (&dst)[N], const char* src, std::size_t len) noexcept
         {
@@ -39,7 +39,7 @@ namespace ploutus
             return fits;
         }
 
-        /** C 字符串版本；src 为 nullptr 时写入空串。只读到 N 字节，不要求 src 一定有结尾。 */
+        /* C 字符串版本；src 为 nullptr 时写入空串。只读到 N 字节，不要求 src 一定有结尾。 */
         template <std::size_t N>
         bool copy_cstr(char (&dst)[N], const char* src) noexcept
         {
@@ -57,14 +57,14 @@ namespace ploutus
             return copy_cstr(dst, src.data(), src.size());
         }
 
-        /** 单个字符写成长度为 1 的字符串（如买卖方向、成交类型）。 */
+        /* 单个字符写成长度为 1 的字符串（如买卖方向、成交类型）。 */
         template <std::size_t N>
         bool copy_cstr(char (&dst)[N], char ch) noexcept
         {
             return copy_cstr(dst, &ch, 1);
         }
 
-        /** 同 copy_cstr，截断时记 E 日志（字段名 + 容量 + 截断后的值）。 */
+        /* 同 copy_cstr，截断时记 E 日志（字段名 + 容量 + 截断后的值）。 */
         template <std::size_t N, typename Src>
         bool copy_field(char (&dst)[N], const Src& src, const char* field)
         {

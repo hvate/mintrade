@@ -14,7 +14,7 @@ namespace ploutus
 {
     namespace signal
     {
-        /** 登记后的应答：kPending 等上游结论到了统一回；kAccepted / kRejected 由调用方放锁后回。 */
+        /* 登记后的应答：kPending 等上游结论到了统一回；kAccepted / kRejected 由调用方放锁后回。 */
         enum class ack_state_t
         {
             kPending,

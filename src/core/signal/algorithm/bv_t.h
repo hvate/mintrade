@@ -19,7 +19,7 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /**
+            /*
              * Book Volume 因子算法：盘口 bid/ask 量经 calc/pwr 写入 datum_t，mode 决定 get_val 后处理。
              *
              * 何时使用：signals.conf var=bv；需有效 bid/ask 价差估计 tick。
@@ -28,7 +28,7 @@ namespace ploutus
             class bv_t final : public algorithm_i
             {
                 public:
-                    /**
+                    /*
                      * @param calc        algorithm_factory 按 signals.conf calc 注入（如 RATIO）
                      * @param pwr         样本幂变换（如 sqrt）
                      * @param post        mode 对应 _self/_shift/_avg
@@ -38,19 +38,19 @@ namespace ploutus
                      */
                     bv_t(calc_func_t calc, pwr_func_t pwr, post_func_t post, size_t keep_extra, int64_t seconds, double ticksize);
 
-                    /**
+                    /*
                      * 盘口有效时：tick=sqrt((ask-bid)/ticksize)，val=pwr(calc(bv,av,tick))，datum_.add()。
                      * 无效 md 跳过，不推进窗口。
                      */
                     virtual void process(const protobuf::market_data_t& md) override;
 
-                    /** 委托 datum_.is_ready()。 */
+                    /* 委托 datum_.is_ready()。 */
                     virtual bool is_ready() override
                     {
                         return datum_.is_ready();
                     }
 
-                    /**
+                    /*
                      * 前置：is_ready() 且 datum_ 非空。
                      * @return post_(back.val, front.val, sum, size)；AVG 时等价 newest - get_mean()。
                      */

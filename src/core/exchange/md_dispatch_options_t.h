@@ -15,7 +15,7 @@ namespace ploutus
 {
     namespace exchange
     {
-        /**
+        /*
          * 柜台回调线程把每条 tick 按合约交给固定的分发线程（每个分发线程一条 SPSC 无锁队列），
          * 分发线程转成 market_data_t 后推给订阅者。
          *

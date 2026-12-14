@@ -22,7 +22,7 @@ namespace ploutus
             public:
                 virtual ~external_order_source_i() = default;
 
-                /** 柜台只保存弱引用；回报以 ORD_STS（order_result_t）推送，可能来自柜台回调线程 */
+                /* 柜台只保存弱引用；回报以 ORD_STS（order_result_t）推送，可能来自柜台回调线程 */
                 virtual void set_external_order_receptor(const std::shared_ptr<receptor_i>& receptor) = 0;
         };
     } // namespace i

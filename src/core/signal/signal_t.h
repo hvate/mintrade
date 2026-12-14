@@ -22,7 +22,7 @@ namespace ploutus
 {
     namespace signal
     {
-        /** signal_t 的普通值拷贝：一次 snapshot() 读出的配套数值。 */
+        /* signal_t 的普通值拷贝：一次 snapshot() 读出的配套数值。 */
         struct signal_snapshot_t
         {
             double value;         // 因子值
@@ -42,7 +42,7 @@ namespace ploutus
             // seqlock 版本号：偶数为稳定，奇数为正在写
             std::atomic<uint64_t> seq{0};
 
-            /** 开始写一次 PUB_SIG。多个写端时后来者等前一个写完。 */
+            /* 开始写一次 PUB_SIG。多个写端时后来者等前一个写完。 */
             void begin_update() noexcept
             {
                 uint64_t current = seq.load();
@@ -58,13 +58,13 @@ namespace ploutus
                 }
             }
 
-            /** 结束写：seq 回到偶数。 */
+            /* 结束写：seq 回到偶数。 */
             void end_update() noexcept
             {
                 seq.fetch_add(1);
             }
 
-            /** 一致地读出 value / time / local_time；写端正在写时重试。 */
+            /* 一致地读出 value / time / local_time；写端正在写时重试。 */
             signal_snapshot_t snapshot() const noexcept
             {
                 for (;;)

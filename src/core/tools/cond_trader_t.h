@@ -35,7 +35,7 @@ namespace ploutus
         class cond_trader_t : public i::receptor_i, public std::enable_shared_from_this<cond_trader_t>
         {
             public:
-                /** 条件单生命周期状态；数值对 Python 公开，只可追加。 */
+                /* 条件单生命周期状态；数值对 Python 公开，只可追加。 */
                 enum status_t
                 {
                     WAITING = 0,          // 等待条件触发
@@ -48,7 +48,7 @@ namespace ploutus
                     FAILED = 7            // 无法创建或无法下单（参数错误、未经 Ts）
                 };
 
-                /** 创建失败（参数非法、交易对象不是 Ts）时返回空指针。 */
+                /* 创建失败（参数非法、交易对象不是 Ts）时返回空指针。 */
                 static std::shared_ptr<cond_trader_t> new_cond_trader(
                     std::shared_ptr<ploutus::i::sender_i> monitor,
                     std::shared_ptr<ploutus::i::sender_i> trader,

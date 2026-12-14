@@ -57,7 +57,7 @@ namespace ploutus
             using ploutus::protobuf::subscription_result_t;
             using ploutus::protobuf::unsubscription_result_t;
 
-            /** 写 CTP 风格的定长时间字段 "HH:MM:SS"（char[9]）：不用 snprintf，避开 -Wformat-truncation */
+            /* 写 CTP 风格的定长时间字段 "HH:MM:SS"（char[9]）：不用 snprintf，避开 -Wformat-truncation */
             inline void ftdc_write_hms(char (&buf)[9], int hour, int min, int sec)
             {
                 if (hour < 0) hour = 0;
@@ -91,14 +91,14 @@ namespace ploutus
                 buf[8] = '\0';
             }
 
-            /** 定长 char 数组字段 → string：不要求以 '\0' 结尾（有的柜台把 8 位日期填满 char[8]） */
+            /* 定长 char 数组字段 → string：不要求以 '\0' 结尾（有的柜台把 8 位日期填满 char[8]） */
             template<size_t N>
             inline std::string ftdc_field_str(const char (&field)[N])
             {
                 return std::string(field, strnlen(field, N));
             }
 
-            /**
+            /*
              * 合约字段 → string_view：定长数组按数组长度找结尾；有的包装层给的是 char*，按 '\0' 结尾（空指针为空串）。
              * 指向原字段，字段失效前用完
              */
@@ -115,7 +115,7 @@ namespace ploutus
                 }
             }
 
-            /** 合约字段 → string，规则同 ftdc_instrument_view */
+            /* 合约字段 → string，规则同 ftdc_instrument_view */
             template<typename field_t>
             inline std::string ftdc_instrument_str(const field_t& field)
             {
@@ -125,7 +125,7 @@ namespace ploutus
             template<typename md_data_field_t>
             struct md_traits
             {
-                /** ActionDay 没填时用本机日期 */
+                /* ActionDay 没填时用本机日期 */
                 static std::string to_date(const md_data_field_t& data)
                 {
                     if (data.ActionDay[0] == '\0') return calendar_time_t::local_time().date_str();
@@ -133,7 +133,7 @@ namespace ploutus
                     return ftdc_field_str(data.ActionDay);
                 }
 
-                /** "HH:MM:SS.mmm"。每个 tick 都要算，直接拼字符，不走 ostringstream */
+                /* "HH:MM:SS.mmm"。每个 tick 都要算，直接拼字符，不走 ostringstream */
                 static std::string to_time(const md_data_field_t& data)
                 {
                     std::string time = ftdc_field_str(data.UpdateTime);
@@ -189,7 +189,7 @@ namespace ploutus
                     }
             };
 
-            /** 第 2～5 档取 BidPrice[1..4] 这类数组字段；CTP 等字段名不同的柜台在适配器里特化 */
+            /* 第 2～5 档取 BidPrice[1..4] 这类数组字段；CTP 等字段名不同的柜台在适配器里特化 */
             template<typename md_data_field_t>
             struct to_l5_market_data_t : public to_core_market_data_t<md_data_field_t>
             {
@@ -236,7 +236,7 @@ namespace ploutus
                     }
             };
 
-            /**
+            /*
              * 分发线程的任务：一条快照和本机收到的时间（纳秒）。整条按字节拷进 SPSC 队列，所以只放可平凡复制的字段；
              * 推给谁由分发线程处理时再查。一个 tick 一个任务，只转换一次
              */

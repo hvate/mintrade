@@ -392,8 +392,9 @@ def _comments_formatter():
 
 
 def check_comments(path, text):
-    """函数 / 类型注释：头文件 /** */、.cpp //、块排版对齐（see format-comments.py）。"""
-    new_text, _ = _comments_formatter().transform(text, path.suffix in (".h", ".hpp"))
+    """函数 / 类型注释：头文件块注释（src/core 用 /* */，其余 /** */）、.cpp //、块排版对齐（see format-comments.py）。"""
+    fmt = _comments_formatter()
+    new_text, _ = fmt.transform(text, path.suffix in (".h", ".hpp"), fmt.doc_opener(path))
     if new_text == text:
         return []
     old_lines = text.splitlines()

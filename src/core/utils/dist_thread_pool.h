@@ -25,7 +25,7 @@ namespace ploutus
 {
     namespace utils
     {
-        /**
+        /*
          * 多个单线程 lf_thread_pool 子池，每个子池 FIFO、有界阻塞（见 lf_thread_pool.h）。
          * notify_task(key, task)：按 key 固定子池，同一 key 的任务在同一线程上按入队顺序执行。
          *   行情等有顺序要求的任务必须用这个（key 取合约哈希，见 key_of）。
@@ -60,7 +60,7 @@ namespace ploutus
                 {
                 }
 
-                /** 字符串 key（如合约代码）→ 分发用哈希。 */
+                /* 字符串 key（如合约代码）→ 分发用哈希。 */
                 static size_t key_of(std::string_view key)
                 {
                     return std::hash<std::string_view>{}(key);
@@ -73,7 +73,7 @@ namespace ploutus
                     threads_[key % threads_.size()]->notify_task(std::move(task));
                 }
 
-                /**
+                /*
                  * 按 key 不阻塞地投递：那个子池的队列满了返回 false，task 原样留给调用方。
                  * @param key 分发 key（同 notify_task）
                  * @param task 要投递的任务，投递成功时被移走
@@ -112,7 +112,7 @@ namespace ploutus
                     }
                 }
 
-                /**
+                /*
                  * 加一个单线程子池；起线程失败时抛 std::system_error。
                  * @param cpus 要绑的核，nullptr 不绑
                  * @return 绑核结果：0 成功或没要求绑核，否则是 pthread_setaffinity_np 的错误码（线程照常运行）

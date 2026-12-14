@@ -24,11 +24,11 @@ namespace ploutus
 {
     namespace signal
     {
-        /** 每个 signals.conf 因子名对应一个 calc_t 实例；持有 algorithm_i 与下游 receptor 列表。 */
+        /* 每个 signals.conf 因子名对应一个 calc_t 实例；持有 algorithm_i 与下游 receptor 列表。 */
         class calc_t final : public ploutus::i::receptor_i
         {
             public:
-                /**
+                /*
                  * 按 signal_name 构造 algorithm_* 与 signal_t 模板；
                  * 无 dep 的因子构造即 kDepReady。
                  */
@@ -37,13 +37,13 @@ namespace ploutus
                 calc_t(const calc_t&) = delete;
                 calc_t& operator = (const calc_t&) = delete;
 
-                /** 无下游 receptor 且可安全回收时为 true。 */
+                /* 无下游 receptor 且可安全回收时为 true。 */
                 bool empty();
 
-                /** 行情订阅被拒过（之后不再计算、不再接受订阅者）。 */
+                /* 行情订阅被拒过（之后不再计算、不再接受订阅者）。 */
                 bool erred();
 
-                /**
+                /*
                  * 登记下游，只改账本、不回调；同一个 receptor 只登记一次。
                  * @param receptor 下游（merger 或 cacher）
                  * @return 已就绪 kAccepted、已出错 kRejected：调用方放锁后把 ACK_SIG 交给 receptor；
@@ -51,13 +51,13 @@ namespace ploutus
                  */
                 ack_state_t add(const std::shared_ptr<i::receptor_i>& receptor);
 
-                /**
+                /*
                  * 消息入口：ACK_MKT 更新订阅态；PUB_MKT 驱动 algorithm::process，
                  * is_ready 后写 signal_t 并向所有 receptor 广播 PUB_SIG。
                  */
                 virtual void recv(const protobuf::msg_t& msg) override final;
 
-                /** 批量移除 receptor；空时 calc 可被 signal_server 回收。 */
+                /* 批量移除 receptor；空时 calc 可被 signal_server 回收。 */
                 void del(const std::set<std::shared_ptr<i::receptor_i>>& receptors);
 
             private:

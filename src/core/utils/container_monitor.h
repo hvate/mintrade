@@ -15,7 +15,7 @@ namespace ploutus
 {
     namespace utils
     {
-        /**
+        /*
          * 有界阻塞容器包装：底层须实现 full()/empty()/push_front/push_back/front/pop_front（常用 boost::circular_buffer）。
          * push_back + pop_front → FIFO 队列；push_front + pop_front → 插队（下一个就取它）。
          * 满时 push 阻塞于 notfull_c_，空时 pop 阻塞于 notempty_c_；try_push_back 满时直接返回 false。
@@ -66,7 +66,7 @@ namespace ploutus
                     notempty_c_.notify_one();
                 }
 
-                /** 右值入队：元素移进容器，省一次拷贝。满时阻塞。 */
+                /* 右值入队：元素移进容器，省一次拷贝。满时阻塞。 */
                 void push_back(value_type&& v)
                 {
                     {
@@ -82,7 +82,7 @@ namespace ploutus
                     notempty_c_.notify_one();
                 }
 
-                /**
+                /*
                  * 不阻塞的入队：满时返回 false，v 原样留给调用方（只有入队成功才移走）。
                  * @param v 要入队的元素
                  * @return 入队成功为 true

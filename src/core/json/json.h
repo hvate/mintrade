@@ -31,7 +31,7 @@ namespace ploutus
         typedef simdjson::dom::element element_t;
         typedef simdjson::simdjson_result<simdjson::dom::element> result_t;
 
-        /**
+        /*
          * 一份解析好的 JSON 文档，默认是空对象 {}。
          *
          * 读入时兼容原 jsoncpp 的宽松写法：去掉 UTF-8 BOM、行注释、块注释和对象/数组末尾多余的逗号；
@@ -45,9 +45,9 @@ namespace ploutus
                 document_t& operator = (document_t&&) noexcept;
                 ~document_t();
 
-                /** 读文件；失败时返回 false，文档保持原样，error() 给出原因。 */
+                /* 读文件；失败时返回 false，文档保持原样，error() 给出原因。 */
                 bool parse_file(const std::string& path);
-                /** 解析字符串；失败时返回 false，文档保持原样。 */
+                /* 解析字符串；失败时返回 false，文档保持原样。 */
                 bool parse_string(const std::string& text, const std::string& source = "<string>");
 
                 element_t root() const { return root_; }
@@ -64,12 +64,12 @@ namespace ploutus
                 std::string error_;
         };
 
-        /** 键不存在、下标越界或值为 null。 */
+        /* 键不存在、下标越界或值为 null。 */
         bool is_null(const result_t& v);
         bool is_object(const result_t& v);
         bool is_array(const result_t& v);
         bool is_string(const result_t& v);
-        /** v 是对象且含有 key；v 不存在或不是对象时为 false。 */
+        /* v 是对象且含有 key；v 不存在或不是对象时为 false。 */
         bool has(const result_t& v, const std::string& key);
 
         int as_int(const result_t& v, int def = 0);
@@ -79,16 +79,16 @@ namespace ploutus
         bool as_bool(const result_t& v, bool def = false);
         std::string as_string(const result_t& v, const std::string& def = std::string());
 
-        /** 对象的键，按字典序排好、无重复；v 不存在或为 null 时为空，不是对象时抛异常。 */
+        /* 对象的键，按字典序排好、无重复；v 不存在或为 null 时为空，不是对象时抛异常。 */
         std::vector<std::string> member_names(const result_t& v);
-        /** 数组按顺序返回元素；对象按键名字典序返回值；其余为空。 */
+        /* 数组按顺序返回元素；对象按键名字典序返回值；其余为空。 */
         std::vector<element_t> items(const result_t& v);
-        /** 数组/对象的元素个数，其余为 0。 */
+        /* 数组/对象的元素个数，其余为 0。 */
         size_t size(const result_t& v);
 
-        /** 写成 JSON 文本；对象按键名字典序输出。styled 为 true 时缩进 3 格、每个成员一行。 */
+        /* 写成 JSON 文本；对象按键名字典序输出。styled 为 true 时缩进 3 格、每个成员一行。 */
         std::string to_json(const result_t& v, bool styled = false);
-        /**
+        /*
          * 深度合并，返回合并后的 JSON 文本（规则同原 conf_t）：
          * 两边都是对象才合并；同名键两边都是对象时递归合并，否则 overlay 覆盖。
          */
@@ -112,7 +112,7 @@ namespace ploutus
         inline std::string to_json(const element_t& v, bool styled = false) { return to_json(result_t(element_t(v)), styled); }
         inline std::string merged_json(const element_t& base, const element_t& overlay) { return merged_json(result_t(element_t(base)), result_t(element_t(overlay))); }
 
-        /**
+        /*
          * 顺序拼 JSON 文本，键按写入顺序输出。
          *
          *   writer_t w;

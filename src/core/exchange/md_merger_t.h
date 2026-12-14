@@ -25,7 +25,7 @@ namespace ploutus
 {
     namespace exchange
     {
-        /**
+        /*
          * 多路行情合并器。
          *
          * 判定同一 tick：日内时刻（毫秒）+ 累计成交量 + 最新价 + 一档买卖价量。
@@ -67,7 +67,7 @@ namespace ploutus
 
                 using source_t = std::pair<std::string, std::shared_ptr<i::sender_i>>;
 
-                /**
+                /*
                  * @param sources 名字 + 行情源，至少一个；名字只用于日志和统计。
                  */
                 explicit md_merger_t(std::vector<source_t> sources);
@@ -76,13 +76,13 @@ namespace ploutus
                 md_merger_t(const md_merger_t&) = delete;
                 md_merger_t& operator=(const md_merger_t&) = delete;
 
-                /** SUB_MKT / UNS_MKT。 */
+                /* SUB_MKT / UNS_MKT。 */
                 virtual void send(protobuf::msg_t& req, std::shared_ptr<i::receptor_i> receptor) override final;
 
-                /** 各路统计，顺序与构造时一致。 */
+                /* 各路统计，顺序与构造时一致。 */
                 std::vector<source_stats_t> stats() const;
 
-                /** 退掉全部订阅，再依次关停实现了 lifecycle_i 的行情源（源也单独登记给 engine 时重复关停无害）。 */
+                /* 退掉全部订阅，再依次关停实现了 lifecycle_i 的行情源（源也单独登记给 engine 时重复关停无害）。 */
                 void shutdown() override;
 
             private:

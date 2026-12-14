@@ -32,38 +32,38 @@ namespace ploutus
 {
     namespace exchange
     {
-        /**
+        /*
          * 历史行情 sender：send(SUB_MKT) 入队订阅，run 时按时间序 emit PUB_MKT。
          * 继承 md_monitor_t 做合约/文件切换监控。
          */
         class md_replayer_t : public i::sender_i, public i::lifecycle_i, private md_monitor_t
         {
             public:
-                /**
+                /*
                  * @param files 历史 market_data 文件路径列表，按序回放；file_index_ 从 0 开始。
                  * 构造不读文件，首次 run() 时打开 files_[0]。
                  */
                 explicit md_replayer_t(const std::vector<boost::filesystem::path>& files);
-                /** 析构时关闭当前 ifs_（若有）。 */
+                /* 析构时关闭当前 ifs_（若有）。 */
                 ~md_replayer_t();
-                /** SUB_MKT/UNS_MKT：登记/移除 receptor；不立即读文件。 */
+                /* SUB_MKT/UNS_MKT：登记/移除 receptor；不立即读文件。 */
                 virtual void send(protobuf::msg_t& msg, std::shared_ptr<i::receptor_i> recptor) override final;
-                /** 推进回放；steps=0 表示跑至文件结束。返回本步处理的 tick 数。shutdown 之后直接返回 0。 */
+                /* 推进回放；steps=0 表示跑至文件结束。返回本步处理的 tick 数。shutdown 之后直接返回 0。 */
                 size_t run(size_t steps = 0);
-                /**
+                /*
                  * 停止回放：正在别的线程上跑的 run 推完当前 tick 后返回，本调用等到它返回为止；
                  * 在回放回调里调用（同一线程）时不等，run 推完当前 tick 后返回。之后的 run 不再推送。
                  */
                 void shutdown() override;
 
             private:
-                /** 打开 files_[file_index_] 对应的 ifstream；文件耗尽时返回 nullptr。 */
+                /* 打开 files_[file_index_] 对应的 ifstream；文件耗尽时返回 nullptr。 */
                 std::shared_ptr<os::ifstream> cur_ifs();
-                /** 切换到下一个历史文件；file_index_++。 */
+                /* 切换到下一个历史文件；file_index_++。 */
                 void nxt_ifs();
-                /** 处理 subs_/unsubs_ 队列中的 SUB/UNS。 */
+                /* 处理 subs_/unsubs_ 队列中的 SUB/UNS。 */
                 void process_subs();
-                /** 读 steps 条 tick 并 PUB_MKT 至各 receptor。 */
+                /* 读 steps 条 tick 并 PUB_MKT 至各 receptor。 */
                 size_t process_marketdata(size_t steps);
 
             private:

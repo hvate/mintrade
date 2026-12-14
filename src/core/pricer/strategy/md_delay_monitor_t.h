@@ -28,13 +28,13 @@ namespace ploutus
             class md_delay_monitor_t
             {
                 public:
-                    /** 延迟（纳秒）；缺时间戳或本地早于交易所时记 0。 */
+                    /* 延迟（纳秒）；缺时间戳或本地早于交易所时记 0。 */
                     static uint64_t delay_of(uint64_t exchange_ns, uint64_t local_ns)
                     {
                         return (exchange_ns == 0 || local_ns <= exchange_ns) ? 0 : local_ns - exchange_ns;
                     }
 
-                    /** 记一笔行情；stale 表示这笔已被判为过期、没交给交易模式。 */
+                    /* 记一笔行情；stale 表示这笔已被判为过期、没交给交易模式。 */
                     void record(const std::string& tag, uint64_t exchange_ns, uint64_t local_ns, bool stale)
                     {
                         if (exchange_ns == 0 || local_ns == 0) return;

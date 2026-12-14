@@ -33,7 +33,7 @@ namespace ploutus
         {
             public:
                 explicit self_trader_t(std::shared_ptr<i::sender_i> ts);
-                /** 按 (Ts 实例, 合约) 复用本地撮合器，并代其向 ss 订阅行情；只存 weak_ptr。 */
+                /* 按 (Ts 实例, 合约) 复用本地撮合器，并代其向 ss 订阅行情；只存 weak_ptr。 */
                 static std::shared_ptr<self_trader_t> new_self_trader(const std::string& contract, std::shared_ptr<i::sender_i> ts, std::shared_ptr<i::sender_i> ss);
 
                 ~self_trader_t();
@@ -56,7 +56,7 @@ namespace ploutus
 
                 using self_id_t = uint64_t;   // 本实例分配的订单 id（策略看到的 local_id）
 
-                /**
+                /*
                  * 待投递的回报。持锁时只往 outbox_ 里放，解锁后再调用策略：
                  * 策略在回调里会再下单/撤单（重入本类），也可能持有自己的策略锁，
                  * 持锁回调会自锁或与策略锁反向加锁而死锁。
@@ -74,7 +74,7 @@ namespace ploutus
                 void send_unsent_orders_before(uint64_t time);
                 void on_forwarded_report(self_id_t self_id, const protobuf::order_result_t& result);
                 void relay_result(const protobuf::order_result_t& result);
-                /** 内部撮合：收集本地买卖单 → 按价格排序 → 从最优价开始成交 */
+                /* 内部撮合：收集本地买卖单 → 按价格排序 → 从最优价开始成交 */
                 void collect_unsent_buys_sells(std::vector<self_id_t>& buy_ids, std::vector<self_id_t>& sell_ids);
                 void sort_by_match_priority(std::vector<self_id_t>& buy_ids, std::vector<self_id_t>& sell_ids);
                 void add_record(self_id_t self_id, const protobuf::place_order_t& place_order, const protobuf::order_result_t& order_result);
@@ -83,16 +83,16 @@ namespace ploutus
                 void cancel_local_no_lock(self_id_t self_id, std::shared_ptr<i::receptor_i> receptor);
                 static protobuf::order_result_t make_cancel_reject(self_id_t self_id);
                 void reject_cancel_no_lock(self_id_t self_id, std::shared_ptr<i::receptor_i> receptor);
-                /** 持锁调用：取走 outbox_ 中积累的回报。 */
+                /* 持锁调用：取走 outbox_ 中积累的回报。 */
                 std::vector<outgoing_t> take_outbox_no_lock();
-                /** 不持锁调用：按顺序投递回报。 */
+                /* 不持锁调用：按顺序投递回报。 */
                 void deliver(std::vector<outgoing_t>& outgoing);
 
                 void accept_result_no_lock(record_t& record);
                 void report_result_no_lock(record_t& record);
                 void trade_no_lock(record_t& record, int64_t volume, double price);
                 void update_result_no_lock(record_t& record, int64_t volume, double price);
-                /**
+                /*
                  * @param buy_ids 买价从低到高，从尾部（最高买价）开始撮合
                  * @param sell_ids 卖价从高到低，从尾部（最低卖价）开始撮合
                  */

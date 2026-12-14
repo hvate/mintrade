@@ -31,7 +31,7 @@ namespace ploutus
     {
         namespace strategy
         {
-            /**
+            /*
              * 止盈止损处理器：receptor_wchain_i，NEW/ACCEPT 也 chain 供 regression 跟踪 bracket。
              *
              * 生命周期：place_limit_order 建 record → ORD_STS 更新 → 触发 profit/loss/flat 子单。
@@ -44,7 +44,7 @@ namespace ploutus
             class losswin_handler_t : public i::receptor_wchain_i, public std::enable_shared_from_this<losswin_handler_t>
             {
                 private:
-                    /** 单笔 bracket 组：target + profit/loss 关联单及 Ts local_id/rid 映射。 */
+                    /* 单笔 bracket 组：target + profit/loss 关联单及 Ts local_id/rid 映射。 */
                     struct record_t
                     {
                         uint64_t rid = 0;                // 组内关联键；同 bracket 各腿共享，dual_unique_index 反查用
@@ -62,7 +62,7 @@ namespace ploutus
                     };
 
                 public:
-                    /** 一组 bracket 单的价位/数量快照，供 log_summary 输出。 */
+                    /* 一组 bracket 单的价位/数量快照，供 log_summary 输出。 */
                     struct order_stat_t
                     {
                         double target_px;
@@ -73,75 +73,75 @@ namespace ploutus
                         double flat_qty;
                     };
 
-                    /**
+                    /*
                      * @param order_handler 实际发单的 order_handler_t；本类代其 subscribe 并 chain ORD_STS。
                      */
                     explicit losswin_handler_t(std::shared_ptr<order_handler_t> order_handler);
-                    /** 同上，multiplier 用于 PnL/价位 tick 换算。 */
+                    /* 同上，multiplier 用于 PnL/价位 tick 换算。 */
                     losswin_handler_t(std::shared_ptr<order_handler_t> order_handler, double multiplier);
-                    /** 按 (order_handler 实例, key) 缓存 losswin（同策略共享 bracket 状态）；只存 weak_ptr。 */
+                    /* 按 (order_handler 实例, key) 缓存 losswin（同策略共享 bracket 状态）；只存 weak_ptr。 */
                     static std::shared_ptr<losswin_handler_t> get_losswin(const std::string& key, std::shared_ptr<order_handler_t> order_handler);
 
                     ~losswin_handler_t();
                     losswin_handler_t(const losswin_handler_t&) = delete;
                     losswin_handler_t& operator=(const losswin_handler_t&) = delete;
 
-                    /** 经 order_handler 向 Ss 订阅 trade_symbol。 */
+                    /* 经 order_handler 向 Ss 订阅 trade_symbol。 */
                     void subscribe();
-                    /** 经 order_handler 退订行情。 */
+                    /* 经 order_handler 退订行情。 */
                     void unsubscribe();
-                    /**
+                    /*
                      * 下 target GFD + 关联 profit/loss 限价单。
                      * @return 主单 local_id（Ts 分配）
                      */
                     uint64_t place_limit_order(uint64_t timestamp, int64_t volume, double target_px, double profit_px, double loss_px);
 
-                    /** IOC 主单 + profit/loss bracket；定价由 order_handler smart_market 规则。 */
+                    /* IOC 主单 + profit/loss bracket；定价由 order_handler smart_market 规则。 */
                     uint64_t place_market_order(uint64_t timestamp, int64_t volume, double profit_px, double loss_px);
 
-                    /** 已有成交价位，仅补 profit/loss 腿（win 侧）。 */
+                    /* 已有成交价位，仅补 profit/loss 腿（win 侧）。 */
                     uint64_t place_win_order(uint64_t timestamp, int64_t volume, double filled_price, double profit_px, double loss_px);
-                    /** 已有成交价位，仅补 loss 腿。 */
+                    /* 已有成交价位，仅补 loss 腿。 */
                     uint64_t place_loss_order(uint64_t timestamp, int64_t volume, double filled_px, double loss_px);
 
-                    /**
+                    /*
                      * 按 adjust[5] 五档价位批量下 bracket 组；order_id 输出各单 local_id。
                      * @param adjust 由 utils::init_adjust 填充的目标/止盈/止损价位数组
                      */
                     void place_adjust_orders(uint64_t timestamp, int64_t volume, double target_px, double take_profit, double stop_loss, double ticksize, double (&adjust)[5], std::vector<uint64_t>& order_id, const std::string& tag);
-                    /** 撤销指定 local_id 及其关联 profit/loss 单。 */
+                    /* 撤销指定 local_id 及其关联 profit/loss 单。 */
                     void stop_order(uint64_t local_id);
-                    /** 设置 term_ticks_：N tick 后强制 flatten 全部 bracket。 */
+                    /* 设置 term_ticks_：N tick 后强制 flatten 全部 bracket。 */
                     void terminate(uint64_t ticks);
-                    /** 按 base_id 列表汇总各组 order_stat_t 并写日志。 */
+                    /* 按 base_id 列表汇总各组 order_stat_t 并写日志。 */
                     void log_summary(std::vector<uint64_t>& base_id);
                     std::shared_ptr<order_handler_t> get_order_handler();
-                    /** 导出指定 local_id 的 order_stat_t（含已 remove 的缓存）。 */
+                    /* 导出指定 local_id 的 order_stat_t（含已 remove 的缓存）。 */
                     void log_order(uint64_t local_id, order_stat_t& stat);
-                    /**
+                    /*
                      * ORD_STS 入口：更新 records_，触发 profit/loss/flat；
                      * chain_recv 转发至 regression（含 NEW/ACCEPT）。
                      */
                     virtual void recv(const ploutus::protobuf::msg_t& msg) override;
 
                 private:
-                    /** 主单成交后下 flatten 单（市价或限价，视 record 状态）。 */
+                    /* 主单成交后下 flatten 单（市价或限价，视 record 状态）。 */
                     void place_flat(const record_t& base, int64_t volume);
-                    /** 下止盈腿。 */
+                    /* 下止盈腿。 */
                     void place_profit(const record_t& base, int64_t volume);
-                    /** term_ticks_ 到期：批量 flatten 所有未终止 record。 */
+                    /* term_ticks_ 到期：批量 flatten 所有未终止 record。 */
                     void place_terminate(void);
                     void stop_order_nolock(uint64_t local_id);
-                    /** 该 local_id 对应 bracket 是否已全部终态。 */
+                    /* 该 local_id 对应 bracket 是否已全部终态。 */
                     void remove_order(uint64_t local_id);
                     bool is_order_done(uint64_t local_id);
-                    /** 检查是否需补 flat 单（如 profit 已成交但 target 仍有量）。 */
+                    /* 检查是否需补 flat 单（如 profit 已成交但 target 仍有量）。 */
                     void check_and_flat_order(uint64_t local_id);
-                    /** 计算某 local_id 关联组的净持仓量。 */
+                    /* 计算某 local_id 关联组的净持仓量。 */
                     int64_t calc_order_position(uint64_t local_id);
 
                     void handle_market();
-                    /** 待发的下单 / 撤单动作；持 mutex_ 时只登记，放锁后 flush_orders 发出。 */
+                    /* 待发的下单 / 撤单动作；持 mutex_ 时只登记，放锁后 flush_orders 发出。 */
                     struct action_t
                     {
                         enum kind_t { MARKET, GFD, IOC, CANCEL };
@@ -152,18 +152,18 @@ namespace ploutus
                         uint64_t order_id = 0;   // CANCEL：要撤的 Ts local_id
                         int32_t  logical_id = 0; // 下单：登记 pending 时取的号，随单发出
                     };
-                    /** 登记一笔下单：取 logical_id，pending 与 outbox 同在 mutex_ 内入队。须持 mutex_。 */
+                    /* 登记一笔下单：取 logical_id，pending 与 outbox 同在 mutex_ 内入队。须持 mutex_。 */
                     void queue_order(record_t record, action_t::kind_t kind, uint64_t timestamp, int64_t volume, double price);
-                    /** 登记撤单。须持 mutex_。 */
+                    /* 登记撤单。须持 mutex_。 */
                     void queue_cancel(uint64_t order_id);
-                    /** 发出 outbox_ 里的动作；调用方不能持 mutex_。已有线程在发时直接返回，由它发完。 */
+                    /* 发出 outbox_ 里的动作；调用方不能持 mutex_。已有线程在发时直接返回，由它发完。 */
                     void flush_orders();
-                    /** 第一条回报不是 NEW 时（经 Ts 下单）用它绑定 pending 单。须持 mutex_。 */
+                    /* 第一条回报不是 NEW 时（经 Ts 下单）用它绑定 pending 单。须持 mutex_。 */
                     void bind_if_first_report(const ploutus::protobuf::order_result_t& result);
                     void handle_new_order(const ploutus::protobuf::order_result_t& result);
-                    /** 合并柜台回报到 local_result；@return 是否应继续处理。 */
+                    /* 合并柜台回报到 local_result；@return 是否应继续处理。 */
                     bool handle_result(const ploutus::protobuf::order_result_t& result, ploutus::protobuf::order_result_t& local_result);
-                    /** 主单（base）回报处理；@return 是否新建了 profit/loss 子单。 */
+                    /* 主单（base）回报处理；@return 是否新建了 profit/loss 子单。 */
                     bool handle_base_order(const ploutus::protobuf::order_result_t& result, ploutus::protobuf::order_result_t& local_result);
 
                 private:

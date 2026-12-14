@@ -35,7 +35,7 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /**
+            /*
              * 默认样本结构：交易所时间戳 + 标量中间量。
              *
              * 何时使用：
@@ -53,7 +53,7 @@ namespace ploutus
                 double val;     // calc → pwr 后的单 tick 标量中间量，或 field 直接取值
             };
 
-            /**
+            /*
              * 按交易所时间戳滚动的样本 deque，增量维护 sum_，供各因子算法共享。
              *
              * 模板 T 可扩展样本字段（如 tv_t::data_t 含 cum_val1/2、vi_t::data_t 含 px）。
@@ -73,19 +73,19 @@ namespace ploutus
                 public:
                     typedef T data_t;
 
-                    /**
+                    /*
                      * 从单个样本提取参与 sum_/mean/var 的标量。
                      * 自定义 T 时若 val 字段语义不同，构造 datum_t 时传入自定义 val_func。
                      */
                     typedef std::function<double(const data_t&)> val_func_t;
 
-                    /** 默认：取 d.val，供 AVG 模式及需要窗口内求和/均值的算法。 */
+                    /* 默认：取 d.val，供 AVG 模式及需要窗口内求和/均值的算法。 */
                     static double default_valfunc(const data_t& d)
                     {
                         return d.val;
                     }
 
-                    /**
+                    /*
                      * 恒返回 0，不累加样本值；窗口仍按 tick 计数、按时间滚动。
                      * 用于 tv_t：get_val 用 cum_val 首尾差分，不依赖 sum_；仅需 get_size() 与 front/back。
                      */
@@ -95,7 +95,7 @@ namespace ploutus
                     }
 
                 public:
-                    /**
+                    /*
                      * @param secs       signals.conf 的 len（秒），0 表示无时间窗口（见 nanos_==0 分支）
                      * @param keep_extra SHIFT 等多留的最旧样本数；工厂 _get_keep_extra：mode==SHIFT → 1，否则 0；
                      *                   ret_t/dv_t/ov_t/do_t/bd_t/rel_t 等写死 1
@@ -125,7 +125,7 @@ namespace ploutus
                         return datum_.front();
                     }
 
-                    /**
+                    /*
                      * 追加一条 tick 样本，副作用顺序固定：
                      *   1. datum_.push_back(d)
                      *   2. sum_ += val_func_(back())   // zero_valfunc 时 sum_ 不变
@@ -140,7 +140,7 @@ namespace ploutus
                         clean_oldest();
                     }
 
-                    /**
+                    /*
                      * 窗口是否已「填满」过一次（ latch，不会回 false）。
                      * 精确条件（check_ready）：back().time - front().time >= nanos_（纳秒）；
                      * len==0 时构造即 ready_=true。
@@ -150,26 +150,26 @@ namespace ploutus
                         return ready_;
                     }
 
-                    /** 窗口内 val_func 标量之和；AVG 的 post_func 用 sum/size；vi_t 外层 post 亦传入 sum。 */
+                    /* 窗口内 val_func 标量之和；AVG 的 post_func 用 sum/size；vi_t 外层 post 亦传入 sum。 */
                     double get_sum() const
                     {
                         return sum_;
                     }
 
-                    /** 当前 deque 中样本个数（含 keep_extra 留在队首的锚点样本）。 */
+                    /* 当前 deque 中样本个数（含 keep_extra 留在队首的锚点样本）。 */
                     size_t get_size() const
                     {
                         return datum_.size();
                     }
 
-                    /** sum / size；等价于 post_func _avg 里的 sum/size（窗口算术均值）。 */
+                    /* sum / size；等价于 post_func _avg 里的 sum/size（窗口算术均值）。 */
                     double get_mean() const
                     {
                         size_t sz = get_size();
                         return (sz > 0) ? (get_sum() / sz) : 0.0;
                     }
 
-                    /**
+                    /*
                      * 无偏样本方差（除以 n-1）；单样本返回 0。
                      * 主要用途：vi_t 的 raw_datum_（std 秒窗口）对逐 tick 收益率序列算波动，
                      * 调用 get_sample_standard_deviation() 写入外层 datum_。
@@ -210,7 +210,7 @@ namespace ploutus
                     //   不用 sum/mean，get_val 用 cum_val 首尾差 + tv_pwr。
 
                 private:
-                    /**
+                    /*
                      * 就绪后滑动弹出过期样本，使窗口内时间跨度不超过 len（及 keep_extra 语义）。
                      *
                      * keep_extra==0（SELF/AVG 等）：
@@ -251,7 +251,7 @@ namespace ploutus
                         }
                     }
 
-                    /** 首次满足「队首尾交易所时间差 ≥ nanos_」时置 ready_=true。 */
+                    /* 首次满足「队首尾交易所时间差 ≥ nanos_」时置 ready_=true。 */
                     void check_ready()
                     {
                         if (is_ready()) return;

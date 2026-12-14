@@ -16,7 +16,7 @@ namespace ploutus
 {
     namespace protobuf
     {
-        /** 轻量信封：不含序列化，仅类型码 + payload 指针。 */
+        /* 轻量信封：不含序列化，仅类型码 + payload 指针。 */
         struct msg_t
         {
             enum

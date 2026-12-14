@@ -2,15 +2,16 @@
 """Unify function / type comments (docs/CPP_STYLE.md「注释」).
 
     头文件（.h / .hpp）
-      · 声明层（命名空间 / 类里）函数和类型上方的注释一律 /** ... */：
-          // 说明                      /** 说明 */
+      · 声明层（命名空间 / 类里）函数和类型上方的注释一律用块注释：
+        src/core 下用 /* ... */，其余目录用 /** ... */（下称「声明注释」）：
+          // 说明                      /* 说明 */
           void f();          ->        void f();
-        /* ... */ 也改成 /** ... */；分节标记（// ---- xxx ----）保持 //。
+        另一种块注释记号（/** */ 或 /* */）也改成本目录的写法；分节标记（// ---- xxx ----）保持 //。
       · 函数体里的 /** */、/* */ 改成 //。
     实现文件（.cpp）
       · 除文件头版权块外，独占行的 /** */、/* */ 一律改成 //。
-    /** */ 块统一排版：首尾各占一行，中间每行 " * " 开头，收尾 */ 与 * 对齐；
-    只有一行内容且不超过 MAX_COLUMNS 的写成单行 /** ... */。
+    声明注释统一排版：首尾各占一行，中间每行 " * " 开头，收尾 */ 与 * 对齐；
+    只有一行内容且不超过 MAX_COLUMNS 的写成单行。
 
 Lines inside string / raw-string literals and preprocessor directives are left alone.
 Line endings (CRLF) are preserved. `--check` only reports. See docs/CPP_STYLE.md.
@@ -28,6 +29,8 @@ sys.path.insert(0, str(ROOT))
 from cpp_format_common import iter_cpp_sources  # noqa: E402
 
 MAX_COLUMNS = 160
+# 这些目录下的声明注释用 /* */，其余用 /** */
+PLAIN_DOC_DIRS = (Path(__file__).resolve().parents[1] / "src" / "core",)
 # 分节标记：只有符号的横线 / 等号，或「---- 标题 ----」「—— 标题 ——」
 SECTION = re.compile(r"^\s*(-{3,}|={3,}|\*{3,}|[—─]{2,})|(-{3,}|={3,}|[—─]{2,})\s*$")
 # 注释掉的代码、待办、「以下…」分组说明：这类 // 不当函数说明
@@ -246,10 +249,16 @@ def _slash_lines(indent, text):
     return [indent + ("// " + t if t.strip() else "//") for t in text]
 
 
-def _doc_lines(indent, text):
-    if len(text) == 1 and len(indent) + len(text[0]) + 7 <= MAX_COLUMNS and not text[0].startswith("@"):
-        return [indent + "/** " + text[0].strip() + " */"]
-    out = [indent + "/**"]
+def doc_opener(path):
+    """声明注释的起始记号：PLAIN_DOC_DIRS 下是 /*，其余是 /**。"""
+    full = Path(path).resolve()
+    return "/*" if any(d == full or d in full.parents for d in PLAIN_DOC_DIRS) else "/**"
+
+
+def _doc_lines(indent, text, opener):
+    if len(text) == 1 and len(indent) + len(opener) + len(text[0]) + 4 <= MAX_COLUMNS and not text[0].startswith("@"):
+        return [indent + opener + " " + text[0].strip() + " */"]
+    out = [indent + opener]
     out.extend(indent + (" * " + t if t.strip() else " *") for t in text)
     out.append(indent + " */")
     return out
@@ -259,8 +268,8 @@ def _is_section(text):
     return len(text) == 1 and bool(SECTION.search(text[0]))
 
 
-def transform(text, is_header):
-    """Return (new_text, count)."""
+def transform(text, is_header, opener="/**"):
+    """Return (new_text, count)；opener 是声明注释的起始记号（见 doc_opener）。"""
     parts = [_split_eol(line) for line in text.splitlines(True)]
     bodies = [p[0] for p in parts]
     infos = scan(bodies)
@@ -294,10 +303,10 @@ def transform(text, is_header):
             if not content:
                 new = []
             elif want_doc:
-                new = _doc_lines(indent, content)
-            elif is_header and not info.code_scope and s.startswith("/**") and not _is_section(content):
-                # 头文件声明层的其他 /** */（成员变量、分组说明等）：只统一排版
-                new = _doc_lines(indent, content)
+                new = _doc_lines(indent, content, opener)
+            elif is_header and not info.code_scope and s.startswith(opener) and not _is_section(content):
+                # 头文件声明层的其他声明注释（成员变量、分组说明等）：只统一排版
+                new = _doc_lines(indent, content, opener)
             else:
                 new = _slash_lines(indent, content)
             old = bodies[i:end + 1]
@@ -308,7 +317,7 @@ def transform(text, is_header):
             i = end + 1
             continue
 
-        # 头文件声明层：紧贴在函数 / 类型上方的一段 // 改成 /** */
+        # 头文件声明层：紧贴在函数 / 类型上方的一段 // 改成声明注释
         if is_header and not info.code_scope and s.startswith("//") and not s.startswith("///"):
             j = i
             run = []
@@ -331,7 +340,7 @@ def transform(text, is_header):
             if is_doc:
                 out.extend(parts[k][0] + parts[k][1] for k in range(i, i + lead))
                 eol_out = parts[j - 1][1] or eol
-                out.extend(x + eol_out for x in _doc_lines(indent, doc))
+                out.extend(x + eol_out for x in _doc_lines(indent, doc, opener))
                 count += 1
                 i = j
                 continue
@@ -357,7 +366,7 @@ def main(argv):
     for path in sources:
         raw = path.read_bytes()
         text = raw.decode("utf-8")
-        new_text, count = transform(text, path.suffix in (".h", ".hpp"))
+        new_text, count = transform(text, path.suffix in (".h", ".hpp"), doc_opener(path))
         if new_text == text:
             continue
         total += count

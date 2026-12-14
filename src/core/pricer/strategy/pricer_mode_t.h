@@ -46,7 +46,7 @@ namespace ploutus
             class pricer_mode_t
             {
                 public:
-                    /** 按 pricer_type 建对应模式；pricer_type 与模式类的对应关系只在这里。 */
+                    /* 按 pricer_type 建对应模式；pricer_type 与模式类的对应关系只在这里。 */
                     static std::unique_ptr<pricer_mode_t> create(regression_stat_t::pricer_type_t type, regression_t& strategy);
 
                     explicit pricer_mode_t(regression_t& strategy);
@@ -54,26 +54,26 @@ namespace ploutus
                     pricer_mode_t(const pricer_mode_t&) = delete;
                     pricer_mode_t& operator=(const pricer_mode_t&) = delete;
 
-                    /** 读 strategy_info.conf 里本模式的参数，并设 stat_.use_signal / use_bigsig / use_losswin。 */
+                    /* 读 strategy_info.conf 里本模式的参数，并设 stat_.use_signal / use_bigsig / use_losswin。 */
                     virtual void init(const std::string& strategy_name) = 0;
-                    /** PUB_MKT：行情、时段、涨跌停状态已更新。 */
+                    /* PUB_MKT：行情、时段、涨跌停状态已更新。 */
                     virtual void on_market() = 0;
-                    /** PUB_SIG：因子与 bigsig 已更新。 */
+                    /* PUB_SIG：因子与 bigsig 已更新。 */
                     virtual void on_signal() {}
-                    /** ORD_STS：成交 / 终态回报。默认只刷新交易状态。 */
+                    /* ORD_STS：成交 / 终态回报。默认只刷新交易状态。 */
                     virtual void on_result(int64_t filled_volume, double filled_px);
-                    /** PUB_MKT / PUB_SIG 的公共状态更新完、调 on_market / on_signal 之前。 */
+                    /* PUB_MKT / PUB_SIG 的公共状态更新完、调 on_market / on_signal 之前。 */
                     virtual void after_update() {}
-                    /** trading_status 刚变为 status（可能来自控制线程）。 */
+                    /* trading_status 刚变为 status（可能来自控制线程）。 */
                     virtual void on_status_changed(regression_stat_t::trading_status_t status) { (void)status; }
-                    /** stop() 时是否撤单并平掉全部持仓；bracket 类模式由 losswin 自行收尾，返回 false。 */
+                    /* stop() 时是否撤单并平掉全部持仓；bracket 类模式由 losswin 自行收尾，返回 false。 */
                     virtual bool close_on_stop() const { return true; }
-                    /** 正 / 负信号加权合（只有基于 top 信号的模式有）。 */
+                    /* 正 / 负信号加权合（只有基于 top 信号的模式有）。 */
                     virtual double pos_signal() const { return NAN; }
                     virtual double neg_signal() const { return NAN; }
-                    /** 打印本模式参数。 */
+                    /* 打印本模式参数。 */
                     virtual void show_param() {}
-                    /** 策略关停：停掉本模式自己的后台任务并等它结束。不在策略锁内调用。 */
+                    /* 策略关停：停掉本模式自己的后台任务并等它结束。不在策略锁内调用。 */
                     virtual void shutdown() {}
 
                 protected:

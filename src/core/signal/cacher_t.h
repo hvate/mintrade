@@ -25,7 +25,7 @@ namespace ploutus
         class cacher_t final : public i::receptor_i
         {
             public:
-                /**
+                /*
                  * 因子 ACK 缓存：ACK_SIG 写 name / contract / is_accept 后把 signal_ 交给策略；
                  * PUB_SIG 按 seqlock 更新 value / time / local_time，配合 pinger_t::bingo 在批结束时提醒策略。
                  * PUB_SIG 由 calc_t 持锁送进来，这里不往外调。
@@ -35,7 +35,7 @@ namespace ploutus
                 cacher_t(const cacher_t&) = delete;
                 cacher_t& operator = (const cacher_t&) = delete;
 
-                /** ACK_SIG 回填后转发策略；PUB_SIG 只更新 signal_ 缓存并 bingo，由 pinger 在批结束时通知策略。 */
+                /* ACK_SIG 回填后转发策略；PUB_SIG 只更新 signal_ 缓存并 bingo，由 pinger 在批结束时通知策略。 */
                 virtual void recv(const protobuf::msg_t& msg) override;
 
             private:
@@ -44,7 +44,7 @@ namespace ploutus
                 std::weak_ptr<i::receptor_i> receptor_;  // 下游策略或更外层包装；ACK 回填后转发
         };
 
-        /**
+        /*
          * 行情 ACK 缓存：PUB_MKT 更新 md_，ACK_MKT 用缓存快照回填再转发策略。
          * 与 cacher_t 对称，用于 signal_server get_mcacher 包装 SUB_SYM 路径。
          */
@@ -56,7 +56,7 @@ namespace ploutus
                 md_cacher_t(const md_cacher_t&) = delete;
                 md_cacher_t& operator = (const md_cacher_t&) = delete;
 
-                /** PUB_MKT 更新 md_；ACK_MKT 用缓存转发。 */
+                /* PUB_MKT 更新 md_；ACK_MKT 用缓存转发。 */
                 virtual void recv(const protobuf::msg_t& msg) override;
 
             private:

@@ -28,7 +28,7 @@ namespace ploutus
 {
     namespace utils
     {
-        /**
+        /*
          * 按 key 把任务分给固定的分发线程，同一 key 的任务在同一线程上按投递顺序执行。
          *
          * 每个分发线程一条有界 SPSC 无锁队列，所以同一时刻只能有一个线程投递（行情：柜台回调线程）。
@@ -56,13 +56,13 @@ namespace ploutus
                     stop();
                 }
 
-                /** 字符串 key（如合约代码）→ 分发用哈希。 */
+                /* 字符串 key（如合约代码）→ 分发用哈希。 */
                 static size_t key_of(std::string_view key)
                 {
                     return std::hash<std::string_view>{}(key);
                 }
 
-                /**
+                /*
                  * 起分发线程。只调一次，在第一次投递之前；起线程失败时先收掉已起的，再抛 std::system_error。
                  * @param workers 分发线程数，0 当 1
                  * @param cpus    分发线程绑的核，nullptr 不绑
@@ -98,7 +98,7 @@ namespace ploutus
                     return pin_error;
                 }
 
-                /**
+                /*
                  * 不阻塞地投递，只能在投递线程上调。没起线程或已经 stop 时直接丢弃。
                  * @param key  分发 key，同一 key 进同一个分发线程
                  * @param task 要投递的任务，按字节拷进队列
@@ -116,7 +116,7 @@ namespace ploutus
                     return true;
                 }
 
-                /**
+                /*
                  * 投递，那个分发线程的队列满了就等到有空位（先忙等，等久了让出 CPU），不丢任务。只能在投递线程上调。
                  * @param key  分发 key，同一 key 进同一个分发线程
                  * @param task 要投递的任务，按字节拷进队列
@@ -130,7 +130,7 @@ namespace ploutus
                     }
                 }
 
-                /** 停掉所有分发线程并等它们退出，队列里还没处理的任务丢弃。幂等；不得在分发线程上调，调时不能再有人投递。 */
+                /* 停掉所有分发线程并等它们退出，队列里还没处理的任务丢弃。幂等；不得在分发线程上调，调时不能再有人投递。 */
                 void stop()
                 {
                     count_.store(0, std::memory_order_release);
@@ -138,13 +138,13 @@ namespace ploutus
                     workers_.clear();
                 }
 
-                /** 在跑的分发线程数；stop 之后为 0。 */
+                /* 在跑的分发线程数；stop 之后为 0。 */
                 size_t size() const
                 {
                     return count_.load(std::memory_order_acquire);
                 }
 
-                /** 分发线程上处理一个任务。不得抛异常：分发线程上没人接，漏出去进程 terminate。 */
+                /* 分发线程上处理一个任务。不得抛异常：分发线程上没人接，漏出去进程 terminate。 */
                 virtual void handle_task(task_T& task) = 0;
 
             private:
@@ -152,7 +152,7 @@ namespace ploutus
 
                 static constexpr unsigned kSpinsBeforeSleep = 4096;   // post 等空位时先忙等这么多轮，再改成每轮睡 50 微秒
 
-                /** 一个分发线程。sleeping 投递方每条都读、分发线程只在睡前睡后写，单独占一条缓存行 */
+                /* 一个分发线程。sleeping 投递方每条都读、分发线程只在睡前睡后写，单独占一条缓存行 */
                 struct worker_t
                 {
                     worker_t()
@@ -202,7 +202,7 @@ namespace ploutus
                     }
                 }
 
-                /** 队列空了：按 spin_us_ 先忙等，还没活就睡。拿到任务返回 true，要停了返回 false */
+                /* 队列空了：按 spin_us_ 先忙等，还没活就睡。拿到任务返回 true，要停了返回 false */
                 bool wait_for_task(worker_t& worker, task_T& task)
                 {
                     if (spin_us_ < 0)
@@ -240,7 +240,7 @@ namespace ploutus
                     return got;
                 }
 
-                /** 投递后调：分发线程在睡就叫醒。一直忙等的分发线程不会睡，连屏障都省掉 */
+                /* 投递后调：分发线程在睡就叫醒。一直忙等的分发线程不会睡，连屏障都省掉 */
                 void wake_if_sleeping(worker_t& worker)
                 {
                     if (spin_us_ < 0) return;

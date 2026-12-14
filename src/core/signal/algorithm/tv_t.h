@@ -17,14 +17,14 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /**
+            /*
              * Trade Volume 因子：按 TYPE/PXDIFF 权重累积买卖侧成交量，输出 tv_pwr 组合指标。
              * datum_ 使用 zero_valfunc，get_val 用 cum_val 首尾差而非 sum_。
              */
             class tv_t final : public algorithm_i
             {
                 public:
-                    /**
+                    /*
                      * @param weight_func  TYPE 或 PXDIFF 权重（买卖侧 val1/val2）
                      * @param tv_pwr       最终 tv_pwr(v1,v2,ticksize)，如 sqrt 比
                      * @param seconds      len 秒
@@ -33,19 +33,19 @@ namespace ploutus
                      */
                     tv_t(weight_func_t weight_func, tv_pwr_func_t tv_pwr, uint64_t seconds, double multiplier, double ticksize);
 
-                    /**
+                    /*
                      * 有效 md：按 turnover/volume 增量与 weight_func 累积 cum_val1/2，datum_.add(data_t)。
                      * datum_ 使用 zero_valfunc，get_val 不依赖 sum_。
                      */
                     virtual void process(const protobuf::market_data_t& md) override;
 
-                    /** 委托 datum_.is_ready()。 */
+                    /* 委托 datum_.is_ready()。 */
                     virtual bool is_ready() override
                     {
                         return datum_.is_ready();
                     }
 
-                    /**
+                    /*
                      * 前置 is_ready()；用 cum_val 首尾差 + front 锚点还原窗口内 v1/v2，
                      * @return tv_pwr_(v1, v2, ticksize_)。
                      */
