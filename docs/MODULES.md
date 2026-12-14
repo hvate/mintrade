@@ -12,9 +12,9 @@
 |------|------------|------|----------|
 | **mintrade** | 本 Git 仓库 | 工程根目录、`CMakeLists.txt` | 克隆路径 |
 | **ploutus** | 运行时 / 工程名 | CMake `project`、Python 包名、`build/ploutus/` | `bash scripts/run-ploutus.sh` |
-| **ploutus_core** | C++ 核心静态库 | `src/core/` 编译为 `libploutus.a` | `src/core/CMakeLists.txt` |
+| **ploutus_core** / **ploutus_live** / **ploutus_backtest** | C++ 核心 / 实盘 / 回测静态库 | `src/core/` 编译为 `libploutus_core.a`、`libploutus_live.a`、`libploutus_backtest.a`，另合成汇总的 `libploutus.a` | `src/core/CMakeLists.txt` |
 | **c_mod** / **libc_mod.so** | Python 原生扩展 | `ctypes` 绑定 C++ 对象 | `from ploutus import c_mod` |
-| **libs/** | 静态库输出目录 | 各 `.a` 与适配器库 | 构建后 `libs/libploutus.a` |
+| **libs/** | 静态库输出目录 | 各 `.a` 与适配器库 | 构建后 `libs/libploutus_core.a` 等 |
 | **build/ploutus/** | 运行时包 | `libc_mod.so`、复制的 `mkt.py`/`prc.py`、厂商 `.so` | `PLOUTUS_HOME` |
 
 ---

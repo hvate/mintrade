@@ -11,7 +11,7 @@ bash scripts/build-centos7.sh            # default: vendored thirdparty; CMake >
 Artifacts:
 
 - **Runtime**: `build/ploutus/` (`libc_mod.so`, vendor `.so` copies, Python scripts).
-- **Static archives**: repo-root [`libs/`](../libs/) (`.a` from `ploutus_core` and adapters; see [`libs/README.md`](../libs/README.md)).
+- **Static archives**: repo-root [`libs/`](../libs/) (`.a` from `ploutus_core` / `ploutus_live` / `ploutus_backtest`, the combined `libploutus.a`, and adapters; see [`libs/README.md`](../libs/README.md)).
 - **Public headers**: [`include/`](../include/) (`include/ploutus/...` symlinks into `src/core/`; see [`include/README.md`](../include/README.md)).
 
 **Default build** uses vendored libraries under `thirdparty/` (`PLOUTUS_USE_THIRDPARTY=ON`, `PLOUTUS_USE_SYSTEM_LIBS=OFF`, `PLOUTUS_USE_SYSTEM_PROTOBUF=OFF`); `build-centos7.sh` runs `fetch-vendor.sh` for missing trees. Logging always uses bundled `thirdparty/spdlog-1.15.0` (async); `spdlog-devel` is not required.

@@ -57,7 +57,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 ./ut "[bridge][aggregate]"          # bridge_t PnL/lastupdate 聚合 3 例
 ./ut "[exchange]"            # 20：md_replayer + td_rander + td_pats + td_console
 ./ut "[adapter][ctp]"         # CTP tick 映射与回报（需 CTP SDK 已编入）
-./ut "[adapter][rem]"         # REM EES tick 映射（需 REM SDK 已编入）
+./ut "[adapter][rem]"         # REM EES tick 映射（需 -DPLOUTUS_BUILD_REM=ON 且 REM SDK 在树内）
 ./ut "[zmq][middleware]"     # 需 cmake 时 PLOUTUS_BUILD_ZMQ=ON
 ./ut "[amqp][middleware]"    # 需 cmake 时 PLOUTUS_BUILD_AMQP=ON
 ```
@@ -328,7 +328,7 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（开 ZMQ/AMQP 与 CTP/REM 适配器，不含 `[hide]`） | **369** |
+| 默认 `ploutus_ut`（默认选项：开 ZMQ/AMQP 与 CTP，不含 `[hide]`） | **376**（另开 REM 再多 2 个） |
 | 含 `[hide][perf]` 等性能用例 | **372** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **22** |

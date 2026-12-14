@@ -111,8 +111,13 @@ src/core/
 
 | 产物 | 说明 |
 |------|------|
-| **`ploutus_core`** | CMake 目标；`OUTPUT_NAME` 为 **`ploutus`**，归档为 **`libs/libploutus.a`** |
-| **`libc_mod.so`** | 在 `src/python/` 中由 `c_mod` 目标链接 `libploutus.a`、适配器 `.a`、中间件等，输出到 **`build/ploutus/libc_mod.so`** |
+| **`ploutus_core`** → **`libs/libploutus_core.a`** | 实盘、回测都用的部分：时间、日志、配置、Protobuf、策略（`pricer/`）、信号、Ts（`trade/`）、运行时、工具类（`tools/`）、`exchange/md_monitor_t` |
+| **`ploutus_live`** → **`libs/libploutus_live.a`** | 只给实盘：多路行情合并 `exchange/md_merger_t`；柜台模板 `exchange/ftdc/` 是头文件。适配器和行情中间件链这个库，它再带上 `ploutus_core` |
+| **`ploutus_backtest`** → **`libs/libploutus_backtest.a`** | 只给回测：`backtest/` 下的仿真柜台、行情回放、bridge；链它会带上 `ploutus_core` |
+| **`ploutus_all`** → **`libs/libploutus.a`** | 上面三个库合成的汇总库，给仓库外还按旧名链接的工程用；仓库内的目标不链它 |
+| **`libc_mod.so`** | 在 `src/python/` 中由 `c_mod` 目标链接三个库、适配器 `.a`、中间件等，输出到 **`build/ploutus/libc_mod.so`** |
+
+依赖方向只能是 实盘 → 核心、回测 → 核心：`ploutus_core` 里的代码不能 include `backtest/` 或 `exchange/md_merger_t.h`，实盘和回测也互不依赖。新加的 `.cpp` 按这个规则放进 `src/core/CMakeLists.txt` 里对应的列表。
 | **生成头 / pb2** | Protobuf C++ 头在 build 树；Python `*_pb2.py` 在 `build/ploutus/protobuf/` |
 
 ---
@@ -370,14 +375,14 @@ sequenceDiagram
 
 ## 构建说明
 
-`src/core/CMakeLists.txt` 定义 `ploutus_core` 静态库（`libs/libploutus.a`）、Protobuf 生成与 Python `*_pb2.py` 目标。**编译命令与脚本**见 **[scripts/README.md](../../scripts/README.md)**（权威）；验证产物：
+`src/core/CMakeLists.txt` 定义 `ploutus_core` / `ploutus_live` / `ploutus_backtest` 三个静态库和汇总库 `libs/libploutus.a`（见上文「构建产物关系」）、Protobuf 生成与 Python `*_pb2.py` 目标。每个库由同名 `_objs` 对象库打包，汇总库复用同一批 `.o`，不重复编译。**编译命令与脚本**见 **[scripts/README.md](../../scripts/README.md)**（权威）；验证产物：
 
 ```bash
-ls -la libs/libploutus.a build/ploutus/libc_mod.so
+ls -la libs/libploutus_core.a libs/libploutus_live.a libs/libploutus_backtest.a libs/libploutus.a build/ploutus/libc_mod.so
 bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 ```
 
-`ploutus_core` 依赖：Threads、protobuf、spdlog、simdjson、Boost.Filesystem。
+`ploutus_core` 依赖：Threads、protobuf、spdlog、simdjson、Boost.Filesystem；`ploutus_live` / `ploutus_backtest` 只多依赖 `ploutus_core`。
 
 ---
 

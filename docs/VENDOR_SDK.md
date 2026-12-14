@@ -43,12 +43,13 @@
 
 ---
 
-## 关闭某个适配器（无 SDK 时）
+## 打开 / 关闭适配器
 
-根 `CMakeLists.txt` 提供 `PLOUTUS_BUILD_<NAME>` 选项（默认 ON）。无 SDK 时可显式关闭，避免反复看到 skip 提示：
+根 `CMakeLists.txt` 提供 `PLOUTUS_BUILD_<NAME>` 选项：实盘只用 CTP，`PLOUTUS_BUILD_CTP` 默认 ON，其余默认 OFF，要用时 `-DPLOUTUS_BUILD_<NAME>=ON`。打开了但 SDK 不在树内时 CMake 跳过并提示，可显式关闭：
 
 ```bash
-cmake .. -DPLOUTUS_BUILD_XTP=OFF -DPLOUTUS_BUILD_CTP=OFF
+cmake .. -DPLOUTUS_BUILD_REM=ON      # 打开 REM（SDK 须在 src/adapters/rem/ 下）
+cmake .. -DPLOUTUS_BUILD_CTP=OFF     # 不要 CTP（例如只跑回测）
 # 或在 scripts/build-centos7.sh 生成的 build 目录中追加上述 -D
 ```
 

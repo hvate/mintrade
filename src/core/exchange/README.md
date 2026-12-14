@@ -83,7 +83,7 @@ flowchart TB
 | 职责 | 协议无关逻辑、FTDC 通用 SPI；录播、仿真在 `backtest/exchange/` | 绑定厂商 API、编译进 `libctp.a` 等 |
 | 依赖 | 仅 core + protobuf | 厂商 SDK 头文件 / `.so` |
 | Python | `MdReplayer`、`TdMarket`、`TdPats`、`TdRander` | `mkt.Md`、`mkt.Td`（type 0 起，见 ADAPTERS） |
-| 构建 | 编入 **`ploutus_core`** | 可选 `PLOUTUS_BUILD_*`，链入 `libc_mod.so` |
+| 构建 | `md_monitor_t` 编入 **`ploutus_core`**，`md_merger_t` 编入 **`ploutus_live`**，`backtest/exchange/` 编入 **`ploutus_backtest`** | `PLOUTUS_BUILD_*`（除 CTP 外默认 OFF），链 `ploutus_live`，链入 `libc_mod.so` |
 
 适配器能力矩阵与 Python `type` 编号见 [ADAPTERS.md](../../../docs/ADAPTERS.md)（**勿在本文件重复厂商表**）。
 

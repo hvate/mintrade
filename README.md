@@ -23,7 +23,7 @@
 | **ploutus** | CMake `project` 名、Python 包名、`cmake --build` 默认目标 |
 | **`build/ploutus/`** | 运行时目录（`libc_mod.so`、厂商 `.so` 副本、Python 脚本） |
 | **`build/bin/`** | C++ demo（`demo_*`，`-DPLOUTUS_BUILD_CPP_EXAMPLES=ON` 时） |
-| **`libs/`** | 静态库（`libploutus.a`、各适配器 `.a`） |
+| **`libs/`** | 静态库（`libploutus_core.a` / `libploutus_live.a` / `libploutus_backtest.a`、汇总的 `libploutus.a`、各适配器 `.a`） |
 | **`include/ploutus/`** | 对外稳定 C++ 头文件前缀（symlink → `src/core/`） |
 
 术语（Md/Td/Ss/Ts）见 [MODULES.md](docs/MODULES.md)；`src/core/` 子目录见 [src/core/README.md](src/core/README.md)。
@@ -46,7 +46,7 @@ flowchart TB
         Adp["CTP · XTP · REM · USTP · OES …<br/>厂商 SDK → md_exchange_t / td_exchange_t"]
     end
 
-    subgraph L4["C++ 核心 · src/core/ → libploutus.a"]
+    subgraph L4["C++ 核心 · src/core/ → libploutus_core / _live / _backtest.a"]
         direction TB
         Ex["exchange<br/>Md / Td · 回放 · 仿真"]
         subgraph svc["服务"]
@@ -271,7 +271,7 @@ cmake --build . --target cpp_demos -j$(nproc)   # 需 -DPLOUTUS_BUILD_CPP_EXAMPL
 | `PLOUTUS_COPY_PYTHON_SCRIPTS` | ON | 复制 Python 脚本到运行时目录 |
 | `PLOUTUS_BUILD_ZMQ` / `PLOUTUS_BUILD_AMQP` | ON | 中间件 |
 | `PLOUTUS_BUILD_CTP` | ON | CTP 期货 |
-| `PLOUTUS_BUILD_*`（USTP/REM/XTP/OES 等） | ON | 各柜台；SDK 缺失时跳过；完整矩阵见 [ADAPTERS.md](docs/ADAPTERS.md) |
+| `PLOUTUS_BUILD_*`（USTP/REM/XTP/OES 等） | OFF | 实盘只用 CTP，其余柜台默认不编，需要时 `=ON`；SDK 缺失时跳过；完整矩阵见 [ADAPTERS.md](docs/ADAPTERS.md) |
 | `PLOUTUS_BUILD_CPP_EXAMPLES` | OFF | C++ demo → `build/bin/demo_*`；`build-replay.sh` 默认 ON |
 | `PLOUTUS_BUILD_TESTS` | OFF | `ut` + `ctest -R ploutus_ut` |
 | `PLOUTUS_BUILD_RPM` | OFF | [packaging/README.md](packaging/README.md) |

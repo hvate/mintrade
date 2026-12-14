@@ -119,6 +119,8 @@ target_include_directories(ut PRIVATE
 
 target_link_libraries(ut PRIVATE
     ploutus_core
+    ploutus_live
+    ploutus_backtest
     protobuf::libprotobuf
 )
 

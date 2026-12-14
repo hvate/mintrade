@@ -24,7 +24,7 @@ bash scripts/create-include-symlinks.sh
 
 ## CMake
 
-`ploutus_core` and adapter targets get:
+`ploutus_core` (and through it `ploutus_live` / `ploutus_backtest`) and adapter targets get:
 
 - `${PLOUTUS_PUBLIC_INCLUDE_DIR}` — repo-root `include/` (`ploutus/time/...`, etc.)
 - `${PLOUTUS_CORE_DIR}` — core sources and generated protobuf headers

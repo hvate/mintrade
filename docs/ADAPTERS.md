@@ -2,7 +2,7 @@
 
 > **本文件是适配器能力矩阵与 Python type 常量的权威说明。** SDK 放置见 [VENDOR_SDK.md](VENDOR_SDK.md)。
 
-本文汇总 `src/adapters/` 下各厂商适配器在 ploutus 中的 **市场（期货 / 证券）**、**Md / Td 能力**、**L2 字段**、**query**、**Python type 常量**、**示例脚本** 与 **CentOS 7 默认构建**。
+本文汇总 `src/adapters/` 下各厂商适配器在 ploutus 中的 **市场（期货 / 证券）**、**Md / Td 能力**、**L2 字段**、**query**、**Python type 常量**、**示例脚本** 与 **默认构建**（除 CTP 外默认 OFF）。
 
 ---
 
@@ -67,22 +67,22 @@
 
 图例：**Md**/**Td** = 已实现；**—** = 无适配器；**L2pb** = 填充 `market_data_t` 的 `l2_snapshot` / `l2_best_order` / `l2_order` / `l2_trade`；**L5** = 仅 `bid`/`ask` Repeated 五档；**Query (Td)** 为摘要（**Pos**=持仓、**Cap**=资金、**Comm**=手续费、**Depth**=深度、**Instr**=合约、**Ord**=在途委托）；明细见下节 **[Td Query 能力矩阵](#td-query-能力query_order_tkind)** 与 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
-| 目录 | 市场 | `PLOUTUS_BUILD_*` | Md type | Td type | Md | Td | 行情形态 | Query (Td) | 示例 (Py / C++) | EL7 默认 build |
+| 目录 | 市场 | `PLOUTUS_BUILD_*` | Md type | Td type | Md | Td | 行情形态 | Query (Td) | 示例 (Py / C++) | 默认 build |
 |------|------|-------------------|---------|---------|----|----|----------|------------|-------------|----------------|
 | **ctp** | 期货 | `CTP` | 0 | 0 | ✅ | ✅ | L5 | Pos·Cap·Comm·Depth·Instr·Ord | `test_ctp.py`；C++: `demo_ctp_live`（实盘，可多个交易账户） | ON |
-| **ustp** | 期货 | `USTP` | 1 | 1 | ✅ | ✅ | L5 | Pos | `ustp.py`；C++: `demo_ustp_md_dump` | ON |
-| **rem** | 期货+证券 | `REM` | 4 | 3 | ✅ | ✅ | L5 | Pos·Cap·Comm·Instr·Ord | Py: `rem.py`, `rem_trade.py`；C++: `demo_rem_md_dump`, `demo_rem_td_query` | ON |
-| **xtp** | 证券 | `XTP` | 5 | 4 | ✅ | ✅ | L5 | Pos·Cap·Ord | `xtp.py`, `xtp_trade.py`；C++: `demo_xtp_md_dump` | ON |
-| **oes** | 证券 · L2 专用 | `OES` | 6 | — | ✅ | — | **L2pb** | — | `oes.py`；C++: `demo_oes_md_dump` / `demo_md_l2_dump` (`oes`) | ON |
-| **sipui** | 证券 · L2 专用 | `SIPUI` | 7 | — | ✅ | — | **L2pb** | — | `sipui.py`；C++: `demo_md_l2_dump` (`sipui`) | ON |
-| **remd** | 证券 · L2 专用 | `REMD` | 8 | — | ✅ | — | **L2pb** | — | `remd.py`；C++: `demo_md_l2_dump` (`remd`) | ON |
+| **ustp** | 期货 | `USTP` | 1 | 1 | ✅ | ✅ | L5 | Pos | `ustp.py`；C++: `demo_ustp_md_dump` | **OFF** |
+| **rem** | 期货+证券 | `REM` | 4 | 3 | ✅ | ✅ | L5 | Pos·Cap·Comm·Instr·Ord | Py: `rem.py`, `rem_trade.py`；C++: `demo_rem_md_dump`, `demo_rem_td_query` | **OFF** |
+| **xtp** | 证券 | `XTP` | 5 | 4 | ✅ | ✅ | L5 | Pos·Cap·Ord | `xtp.py`, `xtp_trade.py`；C++: `demo_xtp_md_dump` | **OFF** |
+| **oes** | 证券 · L2 专用 | `OES` | 6 | — | ✅ | — | **L2pb** | — | `oes.py`；C++: `demo_oes_md_dump` / `demo_md_l2_dump` (`oes`) | **OFF** |
+| **sipui** | 证券 · L2 专用 | `SIPUI` | 7 | — | ✅ | — | **L2pb** | — | `sipui.py`；C++: `demo_md_l2_dump` (`sipui`) | **OFF** |
+| **remd** | 证券 · L2 专用 | `REMD` | 8 | — | ✅ | — | **L2pb** | — | `remd.py`；C++: `demo_md_l2_dump` (`remd`) | **OFF** |
 | **gxmd** | 期货 · L2 专用 | `GXMD` | 9 | — | ✅ | — | L5 | — | `gxmd.py`；C++: `demo_md_l2_dump` (`gxmd`) | **OFF** |
 | **gxl2p** | 期货 · L2 专用 | `GXL2P` | 10 | — | ✅ | — | L5 | — | `gxl2p.py`；C++: `demo_md_l2_dump` (`gxl2p`) | **OFF** |
 | **dcel2** | 期货 · L2 专用 | `DCEL2` | 11 | — | ✅ | — | L5 | — | `dcel2.py`；C++: `demo_md_l2_dump` (`dcel2`) | **OFF** |
 | **oescap** | 证券 · L2 专用 | `OESCAP` | 12 | — | ✅ | — | **L2pb** | — | `oescap.py`；C++: `demo_md_l2_dump` (`oescap`) | **OFF** |
 | **ustpl2** | 期货 · L2 专用 | `USTPL2` | 13 | — | ✅ | — | L5 | — | `ustpl2.py`；C++: `demo_md_l2_dump` (`ustpl2`) | **OFF** |
 
-**EL7 默认 OFF** 的适配器多因厂商预编译 `.so` 需要较高 **GLIBCXX**；启用：
+实盘只用 CTP，**除 CTP 外的适配器默认 OFF**；其中 gxmd / gxl2p / ustpl2 / dcel2 / oescap 的厂商预编译 `.so` 还需要较高 **GLIBCXX**，CentOS 7 上要换工具链才能用。需要时启用：
 
 ```bash
 bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON

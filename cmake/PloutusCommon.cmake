@@ -210,7 +210,8 @@ function(ploutus_add_adapter_static)
         ${PLOUTUS_CORE_DIR}
         ${CMAKE_BINARY_DIR}/ploutus_core
     )
-    target_link_libraries(${ARG_NAME} PUBLIC ploutus_core)
+    # 适配器和行情中间件都属实盘侧：链 ploutus_live（它再带上 ploutus_core）
+    target_link_libraries(${ARG_NAME} PUBLIC ploutus_live)
 endfunction()
 
 function(ploutus_add_vendor_copy_target)

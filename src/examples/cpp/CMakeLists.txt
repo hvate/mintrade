@@ -43,7 +43,8 @@ foreach(_demo_src IN LISTS _ploutus_cpp_demos)
         ${PLOUTUS_PUBLIC_INCLUDE_DIR}
         ${CMAKE_BINARY_DIR}/ploutus_core
     )
-    target_link_libraries(${_demo} PRIVATE ploutus_core protobuf::libprotobuf)
+    # 这些 demo 都离线跑（回放 + 仿真柜台），链回测库，它再带上核心库
+    target_link_libraries(${_demo} PRIVATE ploutus_backtest protobuf::libprotobuf)
     ploutus_link_boost_filesystem(${_demo} PRIVATE)
     ploutus_set_cpp_demo_output(${_demo})
 endforeach()
@@ -286,7 +287,8 @@ if(TARGET amqp_svr)
         ${CMAKE_BINARY_DIR}/ploutus_core
         ${PLOUTUS_REPO_ROOT}/src/middleware
     )
-    target_link_libraries(demo_amqsvr PRIVATE amqp_svr ploutus_core protobuf::libprotobuf)
+    # 行情来源是 md_replayer_t 回放，另链回测库
+    target_link_libraries(demo_amqsvr PRIVATE amqp_svr ploutus_backtest protobuf::libprotobuf)
     ploutus_link_rabbitmq(demo_amqsvr PRIVATE)
     ploutus_link_boost_filesystem(demo_amqsvr PRIVATE)
     ploutus_set_cpp_demo_output(demo_amqsvr)
@@ -344,7 +346,8 @@ if(TARGET zmq_svr)
         ${CMAKE_BINARY_DIR}/ploutus_core
         ${PLOUTUS_REPO_ROOT}/src/middleware
     )
-    target_link_libraries(demo_zmqsvr PRIVATE zmq_svr ploutus_core protobuf::libprotobuf)
+    # 行情来源是 md_replayer_t 回放，另链回测库
+    target_link_libraries(demo_zmqsvr PRIVATE zmq_svr ploutus_backtest protobuf::libprotobuf)
     ploutus_link_zmq(demo_zmqsvr PRIVATE)
     ploutus_link_boost_filesystem(demo_zmqsvr PRIVATE)
     ploutus_set_cpp_demo_output(demo_zmqsvr)

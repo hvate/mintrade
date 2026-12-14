@@ -1,4 +1,11 @@
-set(_ploutus_cpp_srcs
+# src/core 编成三个静态库，依赖只能是 实盘 → 核心、回测 → 核心，实盘和回测互不依赖：
+#   ploutus_core      libploutus_core.a      两边都用：时间、日志、配置、Protobuf、策略、信号、Ts、运行时、工具类
+#   ploutus_live      libploutus_live.a      只给实盘：多路行情合并；柜台模板 exchange/ftdc/ 是头文件，适配器链这个库
+#   ploutus_backtest  libploutus_backtest.a  只给回测：仿真柜台、行情回放、bridge
+# 汇总库 libploutus.a（目标 ploutus_all）= 三者合在一起，留给仓库外还按旧名链接的工程，仓库内不链它。
+# 每个库由同名 _objs 对象库打包，汇总库复用同一批 .o，不重复编译。
+
+set(_ploutus_core_srcs
     time/clock_range_t.cpp
     time/calendar_time_t.cpp
     time/trading_hours_t.cpp
@@ -57,17 +64,6 @@ set(_ploutus_cpp_srcs
     interface/serializer_i.cpp
     interface/serializable_i.cpp
     tools/td_console_t.cpp
-    exchange/md_merger_t.cpp
-    backtest/exchange/td_sim_i.cpp
-    backtest/exchange/td_market_t.cpp
-    backtest/exchange/td_pats_t.cpp
-    backtest/exchange/td_rander_t.cpp
-    backtest/exchange/md_replayer_t.cpp
-    backtest/bridge/bridge_t.cpp
-    backtest/bridge/bridge_marketdata_t.cpp
-    backtest/bridge/regression_host_t.cpp
-    backtest/bridge/regression_v3_t.cpp
-    backtest/bridge/regression_fast_t.cpp
     signal/map_reducer_t.cpp
     signal/signal_server_t.cpp
     signal/merger_t.cpp
@@ -108,6 +104,23 @@ set(_ploutus_cpp_srcs
     trade/self_trader_t.cpp
 )
 
+set(_ploutus_live_srcs
+    exchange/md_merger_t.cpp
+)
+
+set(_ploutus_backtest_srcs
+    backtest/exchange/td_sim_i.cpp
+    backtest/exchange/td_market_t.cpp
+    backtest/exchange/td_pats_t.cpp
+    backtest/exchange/td_rander_t.cpp
+    backtest/exchange/md_replayer_t.cpp
+    backtest/bridge/bridge_t.cpp
+    backtest/bridge/bridge_marketdata_t.cpp
+    backtest/bridge/regression_host_t.cpp
+    backtest/bridge/regression_v3_t.cpp
+    backtest/bridge/regression_fast_t.cpp
+)
+
 set(_ploutus_proto_files
     protobuf/market_data_t.proto
     protobuf/order_t.proto
@@ -118,33 +131,47 @@ set(_ploutus_proto_files
     protobuf/subscription_t.proto
 )
 
-add_library(ploutus_core STATIC ${_ploutus_cpp_srcs})
-ploutus_protobuf_generate_cpp(ploutus_core ${CMAKE_CURRENT_SOURCE_DIR} ${_ploutus_proto_files})
-set_target_properties(ploutus_core PROPERTIES OUTPUT_NAME ploutus)
+# 建 <name>_objs 对象库和打包它的静态库 <name>
+function(ploutus_core_part name)
+    add_library(${name}_objs OBJECT ${ARGN})
+    ploutus_apply_common_compile_options(${name}_objs)
+    # protobuf 生成的头文件在 descriptor 宏里有多余的 ';'，-Wpedantic 会报
+    target_compile_options(${name}_objs PRIVATE -Wno-pedantic)
+    add_library(${name} STATIC)
+    target_link_libraries(${name} PUBLIC ${name}_objs)
+endfunction()
 
-ploutus_apply_common_compile_options(ploutus_core)
-
-# Vendored protobuf headers trigger -Wpedantic extra ';' in descriptor macros.
-target_compile_options(ploutus_core PRIVATE -Wno-pedantic)
-
-target_include_directories(ploutus_core PUBLIC
+ploutus_core_part(ploutus_core ${_ploutus_core_srcs})
+ploutus_protobuf_generate_cpp(ploutus_core_objs ${CMAKE_CURRENT_SOURCE_DIR} ${_ploutus_proto_files})
+target_include_directories(ploutus_core_objs PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}
     ${PLOUTUS_PUBLIC_INCLUDE_DIR}
 )
 # 行情分发用的 SPSC 无锁队列（自研，原样放在 thirdparty/spsc，不格式化）：按 SYSTEM 引入，不对它报告警
-target_include_directories(ploutus_core SYSTEM PUBLIC "${PLOUTUS_THIRDPARTY_DIR}/spsc")
+target_include_directories(ploutus_core_objs SYSTEM PUBLIC "${PLOUTUS_THIRDPARTY_DIR}/spsc")
 if(PLOUTUS_SPDLOG_HEADER_ONLY)
-    target_link_libraries(ploutus_core PUBLIC spdlog::spdlog_header_only)
+    target_link_libraries(ploutus_core_objs PUBLIC spdlog::spdlog_header_only)
 else()
-    target_link_libraries(ploutus_core PUBLIC spdlog::spdlog)
+    target_link_libraries(ploutus_core_objs PUBLIC spdlog::spdlog)
 endif()
-target_link_libraries(ploutus_core PUBLIC
+target_link_libraries(ploutus_core_objs PUBLIC
     Threads::Threads
     protobuf::libprotobuf
     simdjson::simdjson
 )
-ploutus_link_boost_filesystem(ploutus_core PUBLIC)
+ploutus_link_boost_filesystem(ploutus_core_objs PUBLIC)
+
+ploutus_core_part(ploutus_live ${_ploutus_live_srcs})
+target_link_libraries(ploutus_live_objs PUBLIC ploutus_core)
+
+ploutus_core_part(ploutus_backtest ${_ploutus_backtest_srcs})
+target_link_libraries(ploutus_backtest_objs PUBLIC ploutus_core)
+
+add_library(ploutus_all STATIC)
+target_link_libraries(ploutus_all PRIVATE ploutus_core_objs ploutus_live_objs ploutus_backtest_objs)
+set_target_properties(ploutus_all PROPERTIES OUTPUT_NAME ploutus)
+
 # Python protobuf: --python_out=${CMAKE_BINARY_DIR} + package ploutus.protobuf -> build/ploutus/protobuf/
 set(_py_proto_out "${CMAKE_BINARY_DIR}")
 set(_py_proto_pkg "${PLOUTUS_RUNTIME_DIR}/protobuf")

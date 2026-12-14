@@ -9,8 +9,6 @@
 > 本节仅列 **仍开放** 项。
 
 - [ ] **其余模块按 §注释 统一**：目前只改了 time 模块；其他模块中英混写、`/** */` 与 `//` 混用、部分 `.cpp` 缺职责描述、`@param` 与形参对不上，按模块逐个改
-- [ ] **目录划分第 3 步：拆 CMake 库**：`ploutus_core` 拆成核心 / 实盘（含 adapters）/ 回测三个库，`libploutus.a` 暂留为汇总目标；除 CTP 外的适配器默认 OFF（需本机验证构建命令和 Python 打包）
-- [ ] **目录划分第 4 步：config 拆分**（暂缓）：带账号密码的 `ctp_config.json`、`ploutus.json`、`template.json` 挪到 `config/live/`（仍不进 git），同步改文档和默认路径
 - [ ] **录播样本合约与示例 conf 对不上**：`demo_generate_replay_sample` / `generate_replay_sample.py` / `run-cpp-demos.sh` 默认 rb1705，`config/symbol_list.conf` 把 rb 映射到 rb2610，策略和因子订阅不到样本行情：`demo_model_dumper` 写不出数据（退出码 1），回测类 demo 不下单。生成样本时设 `PLOUTUS_REPLAY_CONTRACT=rb2610` 可绕过。改默认合约会动 CI 回放基线，待定
 - [ ] **回放样例累计量会回退**：`demo_generate_replay_sample.cpp` 里 `cum_vol = (i+1)*vol_delta` 不单调（2,6,12,20,10…），`total_volume` 应为逐笔累加；改它会变 `rb20161111.new` 与 CI 回放基线，待定
 
@@ -51,7 +49,7 @@
 
 - [ ] **`broker_t.cpp` FIX 实验收尾**：唯一未编入 `ploutus_core` 的 `.cpp`（[`broker_t.cpp`](src/core/pricer/broker_t.cpp)）；决定编入构建、归档或删除，避免与 Ts Protobuf 主路径混淆（见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 
-- [ ] **高 GLIBCXX 适配器（gxmd/gxl2p/ustpl2/dcel2/oescap）**：CentOS 7 默认 OFF 已落地；迁移 EL8+ 或独立镜像后再评估默认开启与 CI 矩阵
+- [ ] **高 GLIBCXX 适配器（gxmd/gxl2p/ustpl2/dcel2/oescap）**：现在除 CTP 外的适配器都默认 OFF；迁移 EL8+ 或独立镜像后，如要用再评估 CI 是否编这几个
 
 - [ ] **regression / bridge 深度用例（可选）**：多 conf fixture、录播样本集成测（`bridge_market_data_t` / `regression_fast_t` 需录播文件 fixture）— 按需扩展
 
@@ -59,7 +57,7 @@
 
 ## 备注
 
-- **CentOS 7 高 GLIBCXX 适配器**：默认 OFF；需 gxmd/gxl2p 等时 `-DPLOUTUS_BUILD_*=ON`
+- **除 CTP 外的适配器**：默认 OFF（实盘只用 CTP）；需要时 `-DPLOUTUS_BUILD_<名字>=ON`
 - **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
 - **C++ demo**：`src/examples/cpp/` **38** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/OES/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
@@ -150,5 +148,5 @@ cd ploutus
 ./ut "[fix][market_data]"        # FIX market_data 头
 ./ut "[adapter]"                 # CTP/REM 映射 smoke（需 SDK 已编入）
 ./ut "[adapter][ctp]"
-./ut "[adapter][rem]"
+./ut "[adapter][rem]"            # 需 -DPLOUTUS_BUILD_REM=ON
 ```

@@ -27,8 +27,8 @@ scl enable devtoolset-10 bash   # 或依赖 build-centos7.sh 自动选 toolset
 
 | 脚本 | 输出 | 说明 |
 |------|------|------|
-| [`build-centos7.sh`](build-centos7.sh) | `build/ploutus/` | **默认全量**：vendored thirdparty + 各 `PLOUTUS_BUILD_*` 适配器 + ZMQ/AMQP；SDK 缺失时 CMake **跳过** 该适配器 |
-| [`build-minimal.sh`](build-minimal.sh) | 同上 | **CTP + 核心 + ZMQ/AMQP**；关闭高 GLIBCXX 柜台（ustp/rem/xtp/oes/L2 等） |
+| [`build-centos7.sh`](build-centos7.sh) | `build/ploutus/` | **默认**：vendored thirdparty + CTP + ZMQ/AMQP；其余适配器默认 OFF，追加 `-DPLOUTUS_BUILD_<名字>=ON` 打开；SDK 缺失时 CMake **跳过** 该适配器 |
+| [`build-minimal.sh`](build-minimal.sh) | 同上 | **CTP + 核心 + ZMQ/AMQP**；显式关闭其余柜台（与现在的默认选项一致） |
 | [`build-replay.sh`](build-replay.sh) | 同上 + `demo_*` | **回放/回测**：核心 + CTP + C++ demo；**无** ZMQ/AMQP；其余柜台 OFF |
 
 ### 常用环境变量

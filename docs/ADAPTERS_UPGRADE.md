@@ -98,7 +98,7 @@ cmake .. -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchains/centos7-devtoolset-10.cmake
 cmake --build . --target ploutus
 ```
 
-配置阶段应**不再**出现 `Skipping <name> adapter`（除非故意 `-DPLOUTUS_BUILD_<NAME>=OFF`）。
+除 CTP 外的适配器默认不编：升级的是它们时，上面的 `cmake ..` 要加 `-DPLOUTUS_BUILD_<NAME>=ON`。配置阶段应**不再**出现 `Skipping <name> adapter`。
 
 **CTP 链接提示**：`thost*.so` 无 `lib` 前缀时，CMake 会在同目录生成 `libthost*.so` 符号链接；若链接仍失败，见 [VENDOR_SDK.md 自检清单](VENDOR_SDK.md#自检清单)。
 
