@@ -336,7 +336,7 @@
 
 - **`regression_t` / bridge 深度用例**（可选）：基线已在 CI；可再补多 conf fixture、更长录播、`spit()` payload 断言。
 
-**长期按需**：Python 3（[PYTHON_MIGRATION.md](PYTHON_MIGRATION.md)）、柜台 SDK 升级（[ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md)）、Ts `SUB_STR`/`ACK_STR`。RPM 打包烟测已在 CI（[packaging/README.md](../packaging/README.md)、[TODO.md](../TODO.md) §近期完成）。
+**长期按需**：Python 3（[PYTHON_MIGRATION.md](PYTHON_MIGRATION.md)）、柜台 SDK 升级（[ADAPTERS_UPGRADE.md](ADAPTERS_UPGRADE.md)）、Ts `SUB_STR`/`ACK_STR`。RPM 打包烟测已在 CI（[packaging/README.md](../packaging/README.md)）。
 
 ---
 
