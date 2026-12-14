@@ -171,17 +171,19 @@ def collect_symbol_config():
     symbols = {}
     while True:
         sym = ask_text("  品种 symbol（如 rb；输入空行结束添加）", "rb")
-        contract = ask_text("  当前主力合约（实盘必须未过期，如 rb2705）", "rb2610")
+        contract = ask_text("  当前主力合约（实盘必须未过期）", "rb2705")
         symbols[sym] = {
             "symbol": sym,
             "contract": contract,
             "ticksize": ask_float("  ticksize", 1),
-            "multiplier": ask_float("  multiplier（合约乘数）", 300),
-            "commission": ask_float("  commission", 0.05),
+            "multiplier": ask_float("  multiplier（合约乘数，螺纹钢每手 10 吨）", 10),
+            "commission": ask_float("  commission（percentage 为成交额比例，fixed 为每手元数）", 0.0001),
             "mode": ask_text("  commission mode", "percentage"),
-            "max_price": ask_float("  max_price（涨停参考价）", 3226.0),
-            "min_price": ask_float("  min_price（跌停参考价）", 2920.0),
         }
+        # 写了 max_price / min_price，Ts 就按这对固定值拒单，每个交易日都得改；实盘一般不写
+        if ask_bool("  是否写固定涨跌停价（Ts 按它拒单，每天要改；实盘选 n）", False):
+            symbols[sym]["max_price"] = ask_float("  max_price（涨停价）", 0.0)
+            symbols[sym]["min_price"] = ask_float("  min_price（跌停价）", 0.0)
         if not ask_bool("  继续添加品种", False):
             break
     return symbols
@@ -245,7 +247,7 @@ def collect_strategy_config(symbols, signals):
         "low_take": ask_float("  low_take", 0.4),
         "stop_loss": ask_float("  stop_loss", 5),
         "take_profit": ask_float("  take_profit", 10),
-        "max_loss": ask_float("  max_loss（tick 数，运行时 ×ticksize×multiplier×size）", 30000.0),
+        "max_loss": ask_float("  max_loss（tick 数，运行时 ×ticksize×multiplier×size）", 3000.0),
         "unrealized_max_loss": ask_float("  unrealized_max_loss（tick 数）", 1000.0),
         "freeze_seconds": ask_int("  freeze_seconds", 300),
         "big_sig_type": ask_choice("  big_sig_type", ["fixed", "max_open"], "fixed"),
@@ -254,17 +256,19 @@ def collect_strategy_config(symbols, signals):
         "model_type": ask_choice("  model_type", ["delta", "return"], "delta"),
         "signal_time": ask_choice("  signal_time", ["exchange", "local"], "exchange"),
         "stime": ask_text("  stime", "09:00:00"),
-        "etime": ask_text("  etime", "23:50:00"),
-        "trading_hours": ask_csv("  trading_hours（逗号分隔）",
-                                 ["09:00-10:15", "10:15-10:30", "10:30-11:15", "13:30-15:00", "21:00-23:50"]),
+        "etime": ask_text("  etime", "23:00:00"),
+        "trading_hours": ask_csv("  trading_hours（逗号分隔；上期所 10:15-10:30 休息，rb 夜盘 23:00 收）",
+                                 ["09:00-10:15", "10:30-11:30", "13:30-15:00", "21:00-23:00"]),
         "force_flat_seconds": ask_int("  force_flat_seconds", 60),
-        "force_flat_times": ask_csv("  force_flat_times（逗号分隔，须早于 etime 才有意义）",
-                                    ["14:57:00", "23:57:00"]),
+        "force_flat_times": ask_csv("  force_flat_times（逗号分隔，须落在交易时段内）",
+                                    ["14:57:00", "22:57:00"]),
         "exec_mode": ask_text("  exec_mode", "GFD_LIMIT"),
         "soft_alert": ask_float("  soft_alert（tick 倍数）", 10),
         "hard_alert": ask_float("  hard_alert（tick 倍数）", 5),
-        "has_max_min": ask_bool("  has_max_min（是否启用涨跌停判断）", True),
     }
+    # has_max_min 只看有没有这个键（写成 false 也算开）：开了就用 symbol_list 的固定涨跌停，不写则取行情里当天的涨跌停
+    if ask_bool("  has_max_min（用 symbol_list 的固定涨跌停；实盘选 n，取行情里的）", False):
+        strat["has_max_min"] = True
 
     coeff = {}
     for sig_name in signals:
@@ -276,24 +280,29 @@ def collect_strategy_config(symbols, signals):
 def collect_risk_config(symbols):
     print("\n=== 5/5 risk.conf ===")
     risk = {
-        "total_margin": ask_float("  total_margin（保证金预算）", 1000000),
-        "default_max_size": ask_int("  default_max_size", 80),
-        "default_max_net_size": ask_int("  default_max_net_size", 60),
+        "total_margin": ask_float("  total_margin（保证金预算）", 600000),
+        "capital_check_seconds": ask_int("  capital_check_seconds（盘中查资金对账间隔，0 不查）", 60),
+        "capital_check_tolerance": ask_float("  capital_check_tolerance", 0.05),
+        "default_max_orders": ask_int("  default_max_orders（每合约每天报单上限，0 不限）", 400),
+        "default_max_cancels": ask_int("  default_max_cancels（每合约每天撤单上限，0 不限）", 400),
+        "max_daily_loss": ask_float("  max_daily_loss（当日亏损到此停止开仓，0 不查）", 30000),
+        "default_max_size": ask_int("  default_max_size", 50),
+        "default_max_net_size": ask_int("  default_max_net_size", 50),
     }
     for key, default in (
-        ("margin", {k: 0.05 for k in symbols}),
-        ("max_size", {k: 30 for k in symbols}),
+        ("max_size", {k: 20 for k in symbols}),
+        ("max_net_size", {k: 20 for k in symbols}),
+        ("margin", {k: 0.1 for k in symbols}),
         ("close_order", {k: 2 for k in symbols}),
+        ("max_orders", {k: 300 for k in symbols}),
+        ("max_cancels", {k: 300 for k in symbols}),
     ):
         risk[key] = ask_map("  {}（k=v 逗号分隔）".format(key), default)
-
-    if ask_bool("  是否配置 max_net_size（净持仓上限）", False):
-        risk["max_net_size"] = ask_map("  max_net_size（k=v 逗号分隔）", {k: 20 for k in symbols})
 
     sym0 = list(symbols.keys())[0]
     contract0 = symbols[sym0]["contract"]
     for key in ("long_yesterday", "long_today", "short_yesterday", "short_today"):
-        if ask_bool("  是否填写 {}（账户有持仓才需要；空仓请选 n）".format(key), False):
+        if ask_bool("  是否填写 {}（填了 Ts 就不用 CTP 查回来的持仓；实盘选 n）".format(key), False):
             risk[key] = ask_map("  {}（k=v，key 为合约）".format(key), {contract0: 0})
     return risk
 
