@@ -63,7 +63,7 @@
 - **单测**：`ploutus_ut` 默认选项 **376** 例（另开 REM 为 378），加隐藏用例再多 3 个（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **9**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
-- **示例覆盖率**：12 适配器最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/adapters/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
+- **示例覆盖率**：10 个适配器的最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/adapters/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
 - **文档入口**：**[docs/README.md](docs/README.md)**（`docs/` 分类索引与阅读顺序）；新人最短路径见该页 §推荐阅读路径；分阶段任务 [LEARNING.md](docs/LEARNING.md)；单测 [tests/README.md](tests/README.md)；排错 [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 - 清单刻意保持简短；细节见 [docs/README.md](docs/README.md) 与各专篇
 
