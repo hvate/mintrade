@@ -49,7 +49,7 @@ namespace ploutus
                 }
                 else
                 {
-                    // should be an error
+                    // 买卖一档都无效：返回 NAN，调用方按没有价格处理
                     return NAN;
                 }
             }
@@ -310,7 +310,7 @@ namespace ploutus
                 if (md_time < stime) return false;
 
                 uint64_t last = (bar_data.empty() ? 0L : bar_data.back().etime);
-                //update current bar
+                // 还在当前 bar 内：更新它
                 if (md_time <= last)
                 {
                     bar_data.back().last_px = lastprice;
@@ -321,7 +321,7 @@ namespace ploutus
                 }
 
                 uint64_t bar_etime = std::max(stime + bar_size * ploutus::time::sec_to_nano, last);
-                //new bar
+                // 开新 bar：找出行情时刻所在 bar 的结束时刻
                 while (md_time > bar_etime)
                 {
                     bar_etime += bar_size * ploutus::time::sec_to_nano;

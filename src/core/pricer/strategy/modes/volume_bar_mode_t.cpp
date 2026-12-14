@@ -86,9 +86,9 @@ void volume_bar_mode_t::volume_bar_md_logic()
         return;
     }
 
-    // stop condition
-    // 1. close_time, eg. 10 seconds before close time
-    // 2. after param.flat_time (15:00) AND before night time since we may receive previous night data
+    // 停止条件：
+    // 1. 已进入收盘前的 CLOSE_TIME 时段（如收盘前 10 秒）
+    // 2. 在交易时段内且已过 param.flat_time（如 15:00）；限定交易时段是因为可能收到前一晚的夜盘行情
     if ((stat_.time_status == regression_stat_t::TRADING_HOUR  && nano_in_day(md_time) >= nano_in_day(param.flat_time)) || stat_.time_status == regression_stat_t::CLOSE_TIME)
     {
         if (position.current_position != 0 || position.theo_position != 0)
@@ -105,7 +105,7 @@ void volume_bar_mode_t::volume_bar_md_logic()
         return;
     }
     
-    //conditions that we don't do any trades
+    // 不满足交易条件（交易状态、时段、行情状态）时不做交易
     if (stat_.time_status != regression_stat_t::TRADING_HOUR || stat_.mkt_status != regression_stat_t::NORMAL)
     {
         PLOUTUS_LOGD("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}", tag_, market_data_->contract, nano_to_string(md_time), int(stat_.trading_status), int(stat_.mkt_status), int(stat_.time_status));
@@ -149,7 +149,7 @@ void volume_bar_mode_t::volume_bar_md_logic()
         }
     }
     
-    //checkpoint logic
+    // 到了检查点时刻：执行检查点逻辑
     if (stat_.time_status == regression_stat_t::TRADING_HOUR && market_data_->volume > param.current_volume + param.night_volume*param.volume_thresh && param.max_trades > 0)
     {
         PLOUTUS_LOGW("{}[volume_bar_checkpoint] exch_time {} current_volume {} prev_volume {} "

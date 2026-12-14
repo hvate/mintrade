@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * tv_t — Trade Volume 因子：按成交方向或价差累积成交量权重，输出 sqrt(v1/v2) 类指标。
+ * tv_t — 成交量因子（Trade Volume）：按成交方向或价差累积成交量权重，输出 sqrt(v1/v2) 类指标。
  * signals.conf var=tv，calc=TYPE|PXDIFF。详见 README §4.2。
  */
 #ifndef __PLOUTUS_SIGNAL_TV_T__
@@ -18,7 +18,7 @@ namespace ploutus
         namespace algorithm
         {
             /*
-             * Trade Volume 因子：按 TYPE/PXDIFF 权重累积买卖侧成交量，输出 tv_pwr 组合指标。
+             * 成交量因子：按 TYPE/PXDIFF 权重累积买卖侧成交量，输出 tv_pwr 组合指标。
              * datum_ 使用 zero_valfunc，get_val 用 cum_val 首尾差而非 sum_。
              */
             class tv_t final : public algorithm_i

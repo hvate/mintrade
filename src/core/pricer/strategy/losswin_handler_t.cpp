@@ -302,7 +302,7 @@ void losswin_handler_t::log_summary(std::vector<uint64_t>& base_id)
 
     for (auto& id : base_id)
     {
-        //order is already removed
+        // 已移除的订单跳过
         if (removed_orders_.find(id) != removed_orders_.end()) continue;
         order_stat_t new_stat;
         log_order(id, new_stat);

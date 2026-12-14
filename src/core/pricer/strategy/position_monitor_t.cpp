@@ -78,8 +78,7 @@ position_monitor_t::fill_fee_t position_monitor_t::on_trade_done(int64_t filled_
 void position_monitor_t::apply_fill_no_lock(const int64_t filled_volume, const double filled_price, const double target_price)
 {
     auto* pos = &position_;
-    // new position
-    // add position,  realized pnl will not change
+    // 原来空仓：直接建仓，已实现盈亏不变
     if (pos->current_position == 0)
     {
         pos->current_position = filled_volume;
@@ -88,8 +87,7 @@ void position_monitor_t::apply_fill_no_lock(const int64_t filled_volume, const d
         return;
     }
 
-    // same direction
-    // add position, update avg_filled_price, realized pnl will not change
+    // 同方向：加仓，更新成交均价，已实现盈亏不变
     if (filled_volume * pos->current_position > 0)
     {
         pos->avg_filled_price = (filled_price * filled_volume + pos->avg_filled_price * pos->current_position) / (filled_volume + pos->current_position);
@@ -98,12 +96,8 @@ void position_monitor_t::apply_fill_no_lock(const int64_t filled_volume, const d
         return;
     }
 
-    // different direction
-    // offset position, update realized pnl
-    // update remain position
-    // avg_filled_price not change if abs(position().filled_volume()) > abs(filled_volume)
-    // avg_filled_price is filled_price if abs(position().filled_volume()) < abs(filled_volume)
-    // avg_filled_price is 0 if abs(position().filled_volume())==abs(filled_volume)
+    // 反方向：先对冲原有仓位并计入已实现盈亏，再更新剩余仓位。
+    // 原仓位大于本次成交量时成交均价不变；小于时变为本次成交价；相等（平完）时为 0
     double new_avg_filled;
     double new_avg_target;
     int64_t offset_position;

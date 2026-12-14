@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * tick_t — 本模块核心类型声明。
+ * tick_t — 一笔行情记录（最新价、成交量、买一卖一价量），存进 db 的流水；tick_type_t 是它的记录类型（标签 tick）。
  */
 #ifndef __PLOUTUS_PRICER_TICK_T__
 #define __PLOUTUS_PRICER_TICK_T__

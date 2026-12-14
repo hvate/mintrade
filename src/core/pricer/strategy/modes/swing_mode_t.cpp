@@ -36,7 +36,7 @@ void swing_mode_t::swing_md_logic()
     auto position = order_handler_->get_position();
     uint64_t md_time = market_data_->timestamps.exchange;
     uint64_t local_time = market_data_->timestamps.dataserver;
-    //conditions that we don't do any trades
+    // 不满足交易条件（交易状态、时段、行情状态）时不做交易
     if (stat_.trading_status != regression_stat_t::TRADING || stat_.time_status != regression_stat_t::TRADING_HOUR || stat_.mkt_status != regression_stat_t::NORMAL)
     {
         PLOUTUS_LOGD("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}", tag_, market_data_->contract, nano_to_string(md_time), int(stat_.trading_status), int(stat_.mkt_status), int(stat_.time_status));
@@ -89,7 +89,7 @@ void swing_mode_t::swing_trading_logic()
     double bid = market_data_->bid[0].price;
     double ask = market_data_->ask[0].price;
     
-    // we don't place multiple orders on same big sig
+    // 同一个大信号只下一次单（见下面 last_order_time 与 bigsig 时间的比较）
     int max_size = stat_.size;
     auto position = order_handler_->get_position();
     auto curr_pos = position.current_position;
@@ -106,7 +106,6 @@ void swing_mode_t::swing_trading_logic()
         trailing_stop = ((bid+ask)/2 >= param.trailing_px + param.stop_loss*symbol_.ticksize);
     }
 
-    //double stop_loss   =-abs(curr_pos) * symbol_.ticksize * symbol_.multiplier * param.stop_loss;
     double take_profit = abs(curr_pos) * symbol_.ticksize * symbol_.multiplier * param.take_profit;
     int buy_limit  = max_size - curr_pos;
     int sell_limit =-max_size - curr_pos;

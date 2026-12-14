@@ -131,7 +131,7 @@ void signal_dumper_t::recv(const msg_t& msg)
             break;
 
         case msg_t::PUB_MKT:
-            // md_cacher
+            // 行情已由 md_cacher 写进共享的行情缓存，这里不用处理
             break;
 
         default:

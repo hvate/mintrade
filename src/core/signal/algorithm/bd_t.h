@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * bd_t — Bid Depth 因子：买一量与卖一量比值经 pwr 后在窗口内聚合。
+ * bd_t — 盘口深度因子（Bid Depth）：买一量与卖一量比值经 pwr 后在窗口内聚合。
  * signals.conf var=bd。详见 README §4.11。
  */
 #ifndef __PLOUTUS_SIGNAL_BD_T__
@@ -19,7 +19,7 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /* Bid Depth：bid/ask 量比经 pwr 后窗口聚合；keep_extra 固定 1。 */
+            /* 盘口深度因子：bid/ask 量比经 pwr 后窗口聚合；keep_extra 固定 1。 */
             class bd_t final : public algorithm_i
             {
                 public:

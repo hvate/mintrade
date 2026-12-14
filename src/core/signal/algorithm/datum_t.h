@@ -58,7 +58,7 @@ namespace ploutus
              *
              * 模板 T 可扩展样本字段（如 tv_t::data_t 含 cum_val1/2、vi_t::data_t 含 px）。
              *
-             * 生命周期（每个 tick，plain language）：
+             * 生命周期（每个 tick）：
              *   1. algorithm::process 构造 data_t，调用 add(d)
              *   2. add 将样本 push_back 到 deque，按 val_func_ 累加 sum_
              *   3. check_ready：若队首与队尾 time 之差 ≥ nanos_，置 ready_=true（此后恒 true）

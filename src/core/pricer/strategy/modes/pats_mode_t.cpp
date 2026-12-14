@@ -20,7 +20,7 @@ using namespace ploutus::pricer::strategy;
 // PUB_MKT：非交易时段 cancel+强平；信号更新后 pats_trading_logic。
 void pats_mode_t::pats_md_logic()
 {
-    //conditions that we don't do any trades
+    // 不满足交易条件（交易状态、时段、行情状态）时不做交易
     auto position = order_handler_->get_position();
     uint64_t md_time = market_data_->timestamps.exchange;
     uint64_t local_time = market_data_->timestamps.dataserver;
@@ -86,8 +86,7 @@ void pats_mode_t::pats_trading_logic()
     int allow_bid = stat_.size - (pos > 0 ? pos : 0);
     int allow_ask = stat_.size - (pos < 0 ? -pos: 0);
 
-    // buy at bid if bid_signal
-    // sell at ask if ask_signal
+    // 卖一比目标价高出 take 以上且还能开空时挂卖（ask_signal）；买一比目标价低 take 以上且还能开多时挂买（bid_signal）
     if (curr_ask-take > tgt_px && allow_ask > 0) ask_signal = true;
 
     if (curr_bid+take < tgt_px && allow_bid > 0) bid_signal = true;
@@ -106,9 +105,9 @@ void pats_mode_t::pats_trading_logic()
     }
     else
     {
-        //cancel bids greater than best bid
+        // 撤掉价格高于 best_bid 的买单
         order_handler_->cancel_orders(true,  true,  best_bid);
-        //cancel bids less than best_bid-wide*ticksize
+        // 撤掉价格低于 best_bid − wide 个 tick 的买单
         order_handler_->cancel_orders(true,  false, best_bid-wide*symbol_.ticksize);
     }
     
@@ -119,9 +118,9 @@ void pats_mode_t::pats_trading_logic()
     }
     else
     {
-        //cancel asks less than best bid
+        // 撤掉价格低于 best_ask 的卖单
         order_handler_->cancel_orders(false, false, best_ask);
-        //cancel asks greater than best_ask+wide*ticksize
+        // 撤掉价格高于 best_ask + wide 个 tick 的卖单
         order_handler_->cancel_orders(false, true,  best_ask+wide*symbol_.ticksize);
     }
 

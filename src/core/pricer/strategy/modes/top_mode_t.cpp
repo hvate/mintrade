@@ -42,9 +42,8 @@ void top_mode_t::init_top_param(const std::string& strategy, top_param_t& param)
 
     param.take = strategy_parser_t::get_double_param(strategy, "take");
 
-    // config can specify trade logic as "top", "std" or "sum"
-    // if no trade logic is specified, use "std" when "standardized" is true,
-    // otherwise use "top"
+    // 交易逻辑由配置 trade_logic 指定，可为 "top"、"std" 或 "sum"；
+    // 没指定时，standardized 为 true 用 "std"，否则用 "top"
     param.trade_logic = top_param_t::None;
     if (strategy_parser_t::has_param(strategy, "trade_logic"))
     {
@@ -141,9 +140,9 @@ void top_mode_t::top_md_logic()
         return;
     }
 
-    // stop condition
-    // 1. close_time, eg. 10 seconds before close time
-    // 2. after param.flat_time (15:00) AND before night time since we may receive previous night data
+    // 停止条件：
+    // 1. 已进入收盘前的 CLOSE_TIME 时段（如收盘前 10 秒）
+    // 2. 在交易时段内且已过 param.flat_time（如 15:00）；限定交易时段是因为可能收到前一晚的夜盘行情
     if ((stat_.time_status == regression_stat_t::TRADING_HOUR  && nano_in_day(md_time) >= nano_in_day(param.flat_time)) || stat_.time_status == regression_stat_t::CLOSE_TIME)
     {
         if (position.current_position != 0 || position.theo_position != 0)
@@ -160,7 +159,7 @@ void top_mode_t::top_md_logic()
         return;
     }
     
-    //conditions that we don't do any trades
+    // 不满足交易条件（交易状态、时段、行情状态）时不做交易
     if (stat_.time_status != regression_stat_t::TRADING_HOUR || stat_.mkt_status != regression_stat_t::NORMAL)
     {
         PLOUTUS_LOGD("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}", tag_, market_data_->contract, nano_to_string(md_time), int(stat_.trading_status), int(stat_.mkt_status), int(stat_.time_status));
@@ -193,7 +192,7 @@ void top_mode_t::top_md_logic()
         }
     }
 
-    //open logic
+    // 采样结束后执行开仓逻辑
     if (stat_.time_status == regression_stat_t::TRADING_HOUR && nano_in_day(md_time) >= nano_in_day(param.sample_etime) && !param.done)
     {
         if ((param.trade_logic&top_param_t::Top) != 0)
@@ -214,7 +213,7 @@ void top_mode_t::top_md_logic()
         unsubscribe_signal(feed_receptor());
     }
 
-    //checkpoint logic
+    // 到了检查点时刻：执行检查点逻辑
     if (stat_.time_status == regression_stat_t::TRADING_HOUR && stat_.trading_status != regression_stat_t::STOPPED && param.check_points_flatten[0] > 0L && nano_in_day(md_time) >= nano_in_day(param.check_points_flatten[0]))
     {
         param.end_volume = market_data_->volume;

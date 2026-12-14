@@ -35,7 +35,7 @@ namespace ploutus
                 public:
                     /* 空实现；子类在 process 中持有 datum_t 窗口。 */
                     algorithm_i();
-                    /* 虚析构，供 algorithm_factory create 返回 shared_ptr<algorithm_i>。 */
+                    /* 虚析构：algorithm_factory_t::create 返回的是 shared_ptr<algorithm_i>。 */
                     virtual ~algorithm_i();
 
                     /*

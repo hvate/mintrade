@@ -64,7 +64,7 @@ void model_dumper_t::run()
             PLOUTUS_LOGE("[model_dumper] model {} has NO model type", model);
             model2type_[model] = false;
         }
-        //lastupdate md_time local_time signal_value raw_value mid_px
+        // 字段依次为：lastupdate、md_time、local_time、signal_value、raw_value、mid_px
         last_signals_[model] = {0L, 0L, 0L, NAN, NAN, NAN};
         cmpl_signals_[model] = {0L, 0L, 0L, NAN, NAN, NAN};
         model2ticksize_[model] = symbol_parser_t::get_ticksize(symbol);

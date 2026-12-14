@@ -39,7 +39,7 @@ namespace ploutus
     namespace signal
     {
         /*
-         * Signal Server：策略与 Md 之间的因子层，统一管理 calc/merger/pinger 生命周期。
+         * Ss（因子服务）：策略与 Md 之间的因子层，统一管理 calc/merger/pinger 生命周期。
          * new_signal_server(md, multi_thread) 为回测/实盘共用入口。
          */
         class signal_server_t : public ploutus::i::sender_i, public ploutus::i::lifecycle_i

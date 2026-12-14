@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * position_monitor_t — 策略侧持仓与 PnL 记账：跟踪实际/理论仓位、滑点、手续费。
+ * position_monitor_t — 策略侧持仓与盈亏记账：跟踪实际/理论仓位、滑点、手续费。
  *
  * 由 order_handler_t 在 on_order_placed / on_trade_done / on_price_updated 时更新；
  * regression_t 通过 order_handler 读取 current_position、theo_position 做风控与平仓决策。
@@ -48,7 +48,7 @@ namespace ploutus
                             return realized_pnl + unrealized_pnl - total_commission;
                         }
 
-                        // 理论 PnL 减理论手续费。
+                        // 理论盈亏减理论手续费。
                         double get_total_theo_pnl() const
                         {
                             return theo_r_pnl + theo_u_pnl - total_theo_commission;
@@ -69,7 +69,7 @@ namespace ploutus
                     explicit position_monitor_t(const std::string& contract);
 
                     /*
-                     * @param commission_mode fixed | proportional
+                     * @param commission_mode 收费方式："fixed" 按手数收，其他（如 "proportional"）按成交额收
                      * @param commission_rate 费率或每手费用
                      * @param ticksize        滑点 tick 对齐
                      * @param multiplier      合约乘数，proportional 用
@@ -79,7 +79,7 @@ namespace ploutus
                     /* 线程安全拷贝当前 position_。 */
                     position_t get_position() const;
 
-                    /* 将持仓/PnL 摘要写入日志。 */
+                    /* 把持仓 / 盈亏摘要写进日志。 */
                     void log(const std::string& prefix);
 
                     /*
@@ -91,7 +91,7 @@ namespace ploutus
                     /* 拒单：回滚 on_order_placed 的理论持仓增量。 */
                     void on_order_rejected(int64_t volume);
 
-                    /* 仅在策略账本为空且无在途意图时，采纳权威策略持仓作为 PnL 基线。 */
+                    /* 仅在策略账本为空且无在途意图时，采纳权威策略持仓作为盈亏基线。 */
                     bool adopt_position(int64_t volume, double filled_price);
 
                     /*
@@ -122,7 +122,7 @@ namespace ploutus
 
                 private:
                     mutable std::mutex mutex_;
-                    position_t position_;              // 线程安全保护的持仓/PnL 快照
+                    position_t position_;              // 持仓 / 盈亏快照（加锁保护）
 
                     const double ticksize_;            // 滑点 tick 对齐
                     const double multiplier_;          // 合约乘数；proportional 手续费用

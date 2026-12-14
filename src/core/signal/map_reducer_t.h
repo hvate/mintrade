@@ -84,7 +84,7 @@ namespace ploutus
 
                 /*
                  * 登记 calc receptor 与 batcher，只改账本、不回调。
-                 * @param rcv calc_t
+                 * @param rcv 接收行情的 calc_t
                  * @param batcher merger 或 pinger，控制批模式
                  * @return 已知 md 结论时返回 kAccepted / kRejected，调用方放锁后把 ACK_MKT 交给 rcv；
                  *         kPending 表示 ACK_MKT 到了由本节点统一回；被拒时不登记

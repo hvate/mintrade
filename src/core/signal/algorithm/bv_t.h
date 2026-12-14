@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * bv_t — Book Volume 因子：买一/卖一挂单量经 calc/pwr 后写入时间窗口，mode 决定 SELF/SHIFT/AVG 输出。
+ * bv_t — 盘口量因子（Book Volume）：买一/卖一挂单量经 calc/pwr 后写入时间窗口，mode 决定 SELF/SHIFT/AVG 输出。
  * signals.conf var=bv；tick 由盘口价差 sqrt((ask-bid)/ticksize) 估计。详见 README §4.1。
  */
 #ifndef __PLOUTUS_SIGNAL_BV_T__
@@ -20,7 +20,7 @@ namespace ploutus
         namespace algorithm
         {
             /*
-             * Book Volume 因子算法：盘口 bid/ask 量经 calc/pwr 写入 datum_t，mode 决定 get_val 后处理。
+             * 盘口量因子算法：盘口 bid/ask 量经 calc/pwr 写入 datum_t，mode 决定 get_val 后处理。
              *
              * 何时使用：signals.conf var=bv；需有效 bid/ask 价差估计 tick。
              * 生命周期：每 PUB_MKT → process → is_ready → calc_t get_val → PUB_SIG。

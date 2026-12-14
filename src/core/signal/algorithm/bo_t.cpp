@@ -10,7 +10,7 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 
-// 每 tick：买卖价差 / ticksize 入 rolling datum_。
+// 每个 tick：买卖价差 / ticksize 放进滚动窗口 datum_。
 void bo_t::process(const market_data_t& md)
 {
     if (!protobuf::is_valid(md)) return;

@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * wd_t — Weighted Deviation 因子：价格相对盘口量加权均价的偏离。
+ * wd_t — 加权偏离因子（Weighted Deviation）：价格相对盘口量加权均价的偏离。
  * signals.conf var=wd。详见 README §4.6。
  */
 #ifndef __PLOUTUS_SIGNAL_WD_T__
@@ -17,7 +17,7 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /* Weighted Deviation：价格相对量加权 mid 的偏离，经 post（SELF/SHIFT/AVG）输出。 */
+            /* 加权偏离因子：价格相对量加权 mid 的偏离，经 post（SELF/SHIFT/AVG）输出。 */
             class wd_t : public algorithm_i
             {
                 public:

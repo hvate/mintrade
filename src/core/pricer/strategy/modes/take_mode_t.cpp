@@ -196,8 +196,7 @@ void take_mode_t::take_trading_logic()
     int64_t cancel;
     prepare_take_order(volume, cancel);
 
-    //check if we need to cancel gfd limit order
-    //only valid when exec_mode is GFD_LIMIT
+    // prepare_take_order 判断要不要撤掉挂着的 GFD 限价单（只有 exec_mode 为 GFD_LIMIT 时才会要求撤）
     if (cancel != 0) order_handler_->cancel_all_orders();
 
     if (volume != 0) volume = cap_by_open_orders(volume);
@@ -352,7 +351,7 @@ void take_mode_t::prepare_take_order(int64_t& volume, int64_t& cancel)
 
     int64_t max_size = stat_.size;
     auto position = order_handler_->get_position();
-    const int64_t theo_pos = position.theo_position;         //should be 0 when exec is IOC
+    const int64_t theo_pos = position.theo_position;         // IOC 下单时应为 0
     const int64_t curr_pos = position.current_position;
     const bool allow_buy   = (curr_pos + theo_pos < max_size);
     const bool allow_sell  = (curr_pos + theo_pos > -max_size);

@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * dv_t — Delta Volume 因子：短窗 vs 长窗成交量变化率（固定 keep_extra=1）。
+ * dv_t — 成交量变化因子（Delta Volume）：短窗与长窗成交量变化率之比（固定 keep_extra=1）。
  * signals.conf var=dv。详见 README §4.7。
  */
 #ifndef __PLOUTUS_SIGNAL_DV_T__
@@ -18,7 +18,7 @@ namespace ploutus
         namespace algorithm
         {
             /*
-             * Delta Volume：短窗 volume 增量 / 长窗（3×len）volume 增量。
+             * 成交量变化因子：短窗 volume 增量 / 长窗（3×len）volume 增量。
              * is_ready 以长窗 datum2_ 为准；分母为 0 返回 NAN。
              */
             class dv_t final : public algorithm_i

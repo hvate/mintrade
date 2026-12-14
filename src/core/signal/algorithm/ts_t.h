@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * ts_t — Time Skew 因子：价格变化相对盘口 skew（买卖量不对称）的归一化指标。
+ * ts_t — 偏斜因子：价格变化相对盘口偏斜（买卖量不对称）的归一化指标。
  * signals.conf var=ts。详见 README §4.10。
  */
 #ifndef __PLOUTUS_SIGNAL_TS_T__
@@ -20,7 +20,7 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /* Time Skew：价格变化相对买卖量 skew 的归一化指标，维护 skew_ 状态。 */
+            /* 偏斜因子：价格变化相对买卖量偏斜的归一化指标，维护 skew_ 状态。 */
             class ts_t final : public algorithm_i
             {
                 public:

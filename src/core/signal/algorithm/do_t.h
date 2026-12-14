@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * do_t — Delta Open Interest 因子：持仓量短窗 vs 长窗变化。
+ * do_t — 持仓量变化因子（Delta Open Interest）：持仓量短窗与长窗变化的比较。
  * signals.conf var=do。详见 README §4.9。
  */
 #ifndef __PLOUTUS_SIGNAL_DO_T__
@@ -18,7 +18,7 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /* Delta Open Interest：短长窗 OI 差分经 pwr；长窗 3×短窗 len。 */
+            /* 持仓量变化因子：短长窗 OI 差分经 pwr；长窗 3×短窗 len。 */
             class do_t final : public algorithm_i
             {
                 public:

@@ -77,7 +77,7 @@ namespace ploutus
                      * @param order_handler 实际发单的 order_handler_t；本类代其 subscribe 并 chain ORD_STS。
                      */
                     explicit losswin_handler_t(std::shared_ptr<order_handler_t> order_handler);
-                    /* 同上，multiplier 用于 PnL/价位 tick 换算。 */
+                    /* 同上，multiplier 用于盈亏和价位、tick 的换算。 */
                     losswin_handler_t(std::shared_ptr<order_handler_t> order_handler, double multiplier);
                     /* 按 (order_handler 实例, key) 缓存 losswin（同策略共享 bracket 状态）；只存 weak_ptr。 */
                     static std::shared_ptr<losswin_handler_t> get_losswin(const std::string& key, std::shared_ptr<order_handler_t> order_handler);
@@ -96,7 +96,7 @@ namespace ploutus
                      */
                     uint64_t place_limit_order(uint64_t timestamp, int64_t volume, double target_px, double profit_px, double loss_px);
 
-                    /* IOC 主单 + profit/loss bracket；定价由 order_handler smart_market 规则。 */
+                    /* IOC 主单加止盈 / 止损 bracket；主单定价按 order_handler 的 smart_market 规则。 */
                     uint64_t place_market_order(uint64_t timestamp, int64_t volume, double profit_px, double loss_px);
 
                     /* 已有成交价位，仅补 profit/loss 腿（win 侧）。 */
@@ -316,7 +316,7 @@ namespace ploutus
                     bool flushing_ = false;                              // 有线程正在 flush_orders 发单（mutex_ 保护）
                     std::shared_ptr<order_handler_t> order_handler_;     // 实际发单与行情订阅代理
 
-                    double multiplier_;                                  // 合约乘数；PnL/价位 tick 换算
+                    double multiplier_;                                  // 合约乘数；盈亏和价位、tick 的换算
                     std::string contract_;                               // trade_symbol 合约名
                     types::market_data_t* market_data_;                 // ACK_MKT 绑定；flat/market 定价来源
                     std::map<uint64_t, order_stat_t> removed_orders_;    // 已终态移除的 bracket 统计缓存

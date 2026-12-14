@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * ov_t — Open Interest vs Volume 因子：持仓量变化相对成交量变化。
+ * ov_t — 持仓量对成交量因子（Open Interest / Volume）：持仓量变化相对成交量变化。
  * signals.conf var=ov。详见 README §4.8。
  */
 #ifndef __PLOUTUS_SIGNAL_OV_T__
@@ -17,7 +17,7 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /* Open Interest vs Volume：短窗 OI 差 / 长窗 volume 差。 */
+            /* 持仓量对成交量因子：短窗 OI 差 / 长窗 volume 差。 */
             class ov_t final : public algorithm_i
             {
                 public:

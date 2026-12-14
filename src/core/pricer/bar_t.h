@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * bar_t — 本模块核心类型声明。
+ * bar_t / oibar_t — K 线记录（开高低收、成交量；oibar_t 另带持仓量），存进 db 的流水；bar_type_t / oibar_type_t 是对应的记录类型。
  */
 #ifndef __PLOUTUS_PRICER_BAR_T__
 #define __PLOUTUS_PRICER_BAR_T__

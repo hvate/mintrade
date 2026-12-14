@@ -182,7 +182,7 @@ void regression_t::init_signal_param(const std::string& strategy, signal_param_t
         std::string signal_time = strategy_parser_t::get_string_param(strategy, "signal_time");
         param.use_exch_time = (signal_time == "exchange");
     }
-    // lastupdate, md_time, local_time, signal_value, raw_value, mid_px
+    // 字段依次为：lastupdate、md_time、local_time、signal_value、raw_value、mid_px
     param.last_signal = {0L, 0L, 0L, NAN, NAN, NAN};
     param.cmpl_signal = {0L, 0L, 0L, NAN, NAN, NAN};
 }

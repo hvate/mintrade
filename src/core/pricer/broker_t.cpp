@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * broker_t 实现 — 组装限价 NewOrderSingle（买卖方向、开平），按 ExecutionReport 通知 client。
  */
 
 #include "broker_t.h"

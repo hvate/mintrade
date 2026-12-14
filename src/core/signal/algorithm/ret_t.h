@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * ret_t — Return 因子：lastprice 或 mid 在 len 秒窗口内的收益率（SHIFT 语义，keep_extra=1）。
+ * ret_t — 收益率因子：lastprice 或 mid 在 len 秒窗口内的收益率（SHIFT 语义，keep_extra=1）。
  * signals.conf var=return，field 选 LAST/MID。详见 README §4.4。
  */
 #ifndef __PLOUTUS_SIGNAL_RET_T__
@@ -18,7 +18,7 @@ namespace ploutus
         namespace algorithm
         {
             /*
-             * Return 因子：field（LAST/MID）在 len 窗口首尾对数收益。
+             * 收益率因子：field（LAST/MID）在 len 窗口首尾对数收益。
              * keep_extra 固定 1，语义同 SHIFT；无 post_func。
              */
             class ret_t final : public algorithm_i

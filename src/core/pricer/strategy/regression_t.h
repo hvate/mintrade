@@ -97,13 +97,13 @@ namespace ploutus
                     /* 订阅 / 退订行情和因子时交给 Ss 的接收者：有引擎时是引擎的行情口，否则是自己。 */
                     std::shared_ptr<ploutus::i::receptor_i> feed_receptor();
 
-                    /* 打印 realized/unrealized PnL（use_losswin 时汇总 bracket 单）。 */
+                    /* 打印已实现 / 未实现盈亏（use_losswin 时汇总 bracket 单）。 */
                     void show_pnl();
                     /* 打印本模式的参数段（mode_->show_param）。 */
                     void show_param();
                     /* 打印策略状态摘要（持仓、信号、exec_mode 等）。 */
                     void show_status();
-                    /* 打印当前持仓与 PnL（委托 order_handler position_monitor）。 */
+                    /* 打印当前持仓与盈亏（取自 order_handler 的 position_monitor）。 */
                     void show_position();
                     /* 打印 risk_ 限额与当前敞口。 */
                     void show_risk();
@@ -127,7 +127,7 @@ namespace ploutus
                     void freeze();
                     /* 解除 freeze，恢复 TRADING。 */
                     void unfreeze();
-                    /* 当前策略 PnL（position_monitor total）。 */
+                    /* 当前策略的总盈亏（取自 position_monitor）。 */
                     double get_pnl();
                     /* 末次 PUB_MKT 的 exchange 时间戳（纳秒）。 */
                     uint64_t get_lastupdate();
@@ -135,7 +135,7 @@ namespace ploutus
                     std::string get_trade_contract();
                     /* stat_.trading_status 是否为 STOPPED。 */
                     bool is_stop();
-                    /* 累计滑点均值（position_monitor avg_slippage）。 */
+                    /* 累计滑点均值（取自 position_monitor 的 avg_slippage）。 */
                     double get_slippage();
                     /* 已处理 tick 计数（stat_.count）。 */
                     uint64_t get_count();

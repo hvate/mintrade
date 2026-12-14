@@ -110,26 +110,24 @@ void daily_mode_t::daily_plain_md_logic()
 
     if (param.done) return;
     
-    // stop loss short
-    // if pos<0 and row['high']>=px_enter*(1+float(stop_loss)/100):
+    // 空头止损：当日最高价触及止损价，且在涨跌停范围内
     if (param.pos < 0 && px_high >= param.stop_loss && px_high <= market_data_->max_price && px_high >= market_data_->min_price)
     {
         PLOUTUS_LOGW("{}[daily_plain] stop_loss_short px_pos {} px_enter {} px_high {} stop_loss {} ask {}",
             tag_, param.pos, param.px_enter, px_high, param.stop_loss, ask);
         order_handler_->smart_market_order(exch_time_, -param.pos);
         param.px_exit = ask;
-        param.stop_loss = NAN; //avoid stop_loss again after open
+        param.stop_loss = NAN;  // 清掉止损价，避免再次触发止损
         print_param(param);
     }
-    // stop loss long
-    // if pos>0 and row['low']<=px_enter*(1-float(stop_loss)/100):
+    // 多头止损：当日最低价触及止损价，且在涨跌停范围内
     else if (param.pos > 0 && px_low <= param.stop_loss && px_low <= market_data_->max_price && px_low >= market_data_->min_price)
     {
         PLOUTUS_LOGW("{}[daily_plain] stop_loss_long px_pos {} px_enter {} px_low {} stop_loss {} bid {}",
             tag_, param.pos, param.px_enter, px_low, param.stop_loss, bid);
         order_handler_->smart_market_order(exch_time_, -param.pos);
         param.px_exit = bid;
-        param.stop_loss = NAN; //avoid stop_loss again after open
+        param.stop_loss = NAN;  // 清掉止损价，避免再次触发止损
         print_param(param);
     }
 
@@ -153,19 +151,19 @@ void daily_mode_t::daily_plain_trading_logic()
     double bid = market_data_->bid[0].price;
     double ask = market_data_->ask[0].price;
     int64_t trade_qty = 0;
-    // open long or reverse long
+    // 开多或反手做多
     if (param.score > param.take && param.pos <= 0)
     {
         int64_t target_qty = _get_target_qty(ask, param.capital, symbol_.multiplier, param.fund_bias, true);
         trade_qty = target_qty > 0 ? target_qty-param.pos : 0;
     }
-    // open short or reverse short
+    // 开空或反手做空
     else if (param.score < -param.take && param.pos >= 0)
     {
         int64_t target_qty = _get_target_qty(bid, param.capital, symbol_.multiplier, param.fund_bias, false);
         trade_qty = target_qty < 0 ? target_qty-param.pos : 0;
     }
-    // flatten
+    // 平仓
     else if (((param.score < -param.low_take) && param.pos > 0) || (param.score > param.low_take && param.pos < 0))
     {
         trade_qty = -param.pos;
@@ -177,11 +175,10 @@ void daily_mode_t::daily_plain_trading_logic()
     if (trade_qty != 0)
     {
         param.px_enter = (trade_qty > 0 ? ask : bid);
-        param.stop_loss = NAN; //avoid stop_loss again after open
+        param.stop_loss = NAN;  // 清掉止损价，避免再次触发止损
         order_handler_->smart_market_order(exch_time_, trade_qty);
     }
-    // summary
-    //date symbol contract fund_bias strategy_file pos px_enter stop_price initial_cap
+    // 汇总日志，字段依次为：交易日、品种、合约、fund_bias、策略名、持仓、开仓价、平仓价、资金、得分
     PLOUTUS_LOGW("{}[summary] {} {} {} {} {} {} {} {} {} {}",
         tag_, stat_.tradingday, symbol_.symbol, symbol_.contract, param.fund_bias, 
         stat_.strategy_name, param.pos+trade_qty, param.px_enter, param.px_exit, param.capital, param.score);
@@ -211,9 +208,7 @@ void daily_mode_t::daily_plain_calc_score()
     
     if (std::abs(ma5_ratio) < param.ma_ratio) ma5_ratio = ma5_ratio/3;
 
-    //df_symbol['volume_ratio1']=(df_symbol['volume']+df_symbol['dvolume'])/df_symbol['volume_prev1']-1
-    //df_symbol['volume_ratio2']=(df_symbol['volume_prev1']/df_symbol['volume_prev2']-1)*0.8
-    //df_symbol['volume_ratio']=df_symbol['volume_ratio1']+df_symbol['volume_ratio2']
+    // 量比 =（当日成交量 / 前一日 − 1）+ 0.8 ×（前一日 / 前两日 − 1）
     double volume_ratio1 = (double)volume/(double)param.volume_prev1 - 1;
     double volume_ratio2 = ((double)param.volume_prev1 / (double)param.volume_prev2 -1) * 0.8;
     if ((volume_ratio1 + volume_ratio2) < param.volume_ratio) param.volume_ratio = volume_ratio1+volume_ratio2;

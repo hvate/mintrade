@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * bo_t — Bid-Offer Spread 因子：买卖价差按 ticksize 归一化后在窗口内 SHIFT/AVG。
+ * bo_t — 买卖价差因子（Bid-Offer Spread）：买卖价差按 ticksize 归一化后在窗口内 SHIFT/AVG。
  * signals.conf var=bo。详见 README §4.12。
  */
 #ifndef __PLOUTUS_SIGNAL_BO_T__
@@ -19,7 +19,7 @@ namespace ploutus
     {
         namespace algorithm
         {
-            /* Bid-Offer Spread：(ask-bid)/ticksize 在窗口内 SHIFT/AVG 聚合。 */
+            /* 买卖价差因子：(ask-bid)/ticksize 在窗口内 SHIFT/AVG 聚合。 */
             class bo_t final : public algorithm_i
             {
                 public:

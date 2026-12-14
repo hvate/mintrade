@@ -44,7 +44,7 @@ void bartop_mode_t::bartop_md_logic()
     auto position = order_handler_->get_position();
     uint64_t md_time = market_data_->timestamps.exchange;
     uint64_t local_time = market_data_->timestamps.dataserver;
-    //conditions that we don't do any trades
+    // 不满足交易条件（交易状态、时段、行情状态）时不做交易
     if (stat_.trading_status != regression_stat_t::TRADING || stat_.time_status != regression_stat_t::TRADING_HOUR || stat_.mkt_status != regression_stat_t::NORMAL)
     {
         PLOUTUS_LOGD("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}",

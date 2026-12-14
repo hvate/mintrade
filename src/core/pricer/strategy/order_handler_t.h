@@ -86,7 +86,7 @@ namespace ploutus
                     ~order_handler_t(void);
                     order_handler_t(const order_handler_t&) = delete;
 
-                    /* 向 Signal Server 订阅 trade_symbol 行情；回报 ACK_MKT/PUB_MKT 由本类 recv 处理。 */
+                    /* 向 Ss 订阅 trade_symbol 行情；回报 ACK_MKT/PUB_MKT 由本类 recv 处理。 */
                     void subscribe();
 
                     /* Ts 订单流水用的策略名（重启后按它认领旧单）。 */
@@ -166,6 +166,7 @@ namespace ploutus
 
                     /* 撤销价格严格劣于 best_ask 的卖单。 */
                     void cancel_ask_orders(double best_ask);
+                    /* 撤掉一侧（is_bid 为买）价格高于（is_greater）或低于 price 的挂单，按 tick 对齐比较。 */
                     void cancel_orders(bool is_bid, bool is_greater, double price);
 
                     /*
@@ -240,7 +241,7 @@ namespace ploutus
                         uint64_t    local_id;       // Ts 分配的策略 local_id，与 ORD_STS.local_id 一致
                         std::string exchange_id;    // ACCEPT 后柜台单号，ABT_ORD 必填
                         int64_t     volume;         // 剩余量（remain_volume）
-                        double      price;          // target_px
+                        double      price;          // 目标价（target_px）
                         int64_t     stat;           // -1 表示已发起撤单（cancel_limit_order 发 ABT 时置位）
                     };
                     
@@ -310,7 +311,7 @@ namespace ploutus
                     std::atomic<uint32_t> logical_id_seq_{0};     // new_logical_id 的计数
                     std::weak_ptr<ploutus::i::sender_i> signal_server_;    // 发 SUB_SYM/UNS_SYM
                     std::shared_ptr<ploutus::i::sender_i> trade_server_;   // 发 PLC_ORD/ABT_ORD，通常为 trade_server_t
-                    std::shared_ptr<position_monitor_t> position_monitor_; // 理论/实际持仓与 PnL，regression 读 get_position()
+                    std::shared_ptr<position_monitor_t> position_monitor_; // 理论 / 实际持仓与盈亏，regression 读 get_position()
                     std::shared_ptr<i::receptor_i> report_receptor_;       // 策略引擎模式下 Ts 回报的接收者；为空时用自己
                     std::function<bool(std::function<void()>)> post_job_;  // 策略引擎模式下把认领回调投到策略线程；为空时在 Ts 线程直接执行
 

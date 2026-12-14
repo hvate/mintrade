@@ -162,7 +162,7 @@ namespace ploutus
                     /* checkpoints、standardized、adjust 等。 */
                     void init_bar_interval_param(const std::string& strategy, bar_interval_param_t& param);
                     void bar_interval_md_logic();
-                    /* 到达 bar 边界时记录 PnL 日志。 */
+                    /* 到达 bar 边界时记一条盈亏日志。 */
                     void bar_interval_log_pnl();
                     void bar_interval_checkpoint_logic();
                     void print_param(const bar_interval_param_t& param);

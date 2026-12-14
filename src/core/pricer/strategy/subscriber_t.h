@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * subscriber_t — 策略侧 Signal Server 订阅辅助（SUB_SYM / SUB_SIG / UNS_*）。
+ * subscriber_t — 策略向 Ss 订阅、退订的辅助基类（SUB_SYM / SUB_SIG / UNS_*）。
  *
  * regression_t 公有继承；signal_server_ 为 weak_ptr，避免与 Ss 循环引用。
  */
@@ -21,7 +21,7 @@ namespace ploutus
         namespace strategy
         {
             /*
-             * 封装向 Ss 发送订阅/退订 msg_t 的 boilerplate。
+             * 封装向 Ss 发订阅 / 退订 msg_t 的重复代码。
              *
              * regression_t 公有继承；stop/kill 时通过 unsubscribe_all 一次性退订。
              */

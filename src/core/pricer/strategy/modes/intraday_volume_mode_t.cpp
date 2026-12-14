@@ -120,9 +120,9 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
         return;
     }
 
-    // stop condition
-    // 1. close_time, eg. 10 seconds before close time
-    // 2. after param.flat_time (15:00) AND before night time since we may receive previous night data
+    // 停止条件：
+    // 1. 已进入收盘前的 CLOSE_TIME 时段（如收盘前 10 秒）
+    // 2. 在交易时段内且已过 param.flat_time（如 15:00）；限定交易时段是因为可能收到前一晚的夜盘行情
     if ((stat_.time_status == regression_stat_t::TRADING_HOUR && nano_in_day(md_time) >= nano_in_day(param.flat_time)) || stat_.time_status == regression_stat_t::CLOSE_TIME)
     {
         losswin_handler_->terminate(param.terminate);
@@ -131,7 +131,7 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
         return;
     }
 
-    //conditions that we don't do any trades
+    // 不满足交易条件（交易状态、时段、行情状态）时不做交易
     if (stat_.time_status != regression_stat_t::TRADING_HOUR || stat_.mkt_status != regression_stat_t::NORMAL)
     {
         PLOUTUS_LOGD("{} contract {} timestamp {} skip trade logic trade {} mkt {} time {}", tag_, market_data_->contract, nano_to_string(md_time), int(stat_.trading_status), int(stat_.mkt_status), int(stat_.time_status));
@@ -159,7 +159,7 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
 
     if (param.stage >= 5) return;
     
-    // finish initializing base_volume
+    // base_volume 已取好，下面按检查点交易
     bool checkpoint = false;
     if (nano_in_day(md_time) >= nano_in_day(param.check_points[param.stage]) && !param.done)
     {
@@ -177,7 +177,7 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
         return;
     }
 
-    //checkpoint logic
+    // 到了检查点时刻：执行检查点逻辑
     if (nano_in_day(md_time) == nano_in_day(param.check_points[param.stage-1]))
     {
         param.px_close = market_data_->lastprice;
@@ -226,7 +226,7 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
         param.done = true;
     }
 
-    //initialization for next check point
+    // 为下一个检查点重新取起点：成交量、开盘价、持仓量
     param.start_volume = market_data_->volume;
     param.px_open = market_data_->lastprice;
     param.oi_open = market_data_->openinterest;

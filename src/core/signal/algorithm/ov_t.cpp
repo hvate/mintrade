@@ -10,7 +10,7 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 
-// 每 tick：open interest 或 volume 窗口统计。
+// 每个 tick：持仓量和成交量分别放进各自的窗口。
 void ov_t::process(const market_data_t& md)
 {
     if (!protobuf::is_valid(md)) return;

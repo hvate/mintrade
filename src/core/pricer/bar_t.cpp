@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * bar_t / oibar_t 实现 — 按成交更新 K 线、字段读写、记录类型。
  */
 
 #include "bar_t.h"

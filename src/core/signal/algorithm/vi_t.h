@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * vi_t — Volatility Index 因子：价格序列逐 tick 波动，可选 std 归一化。
+ * vi_t — 波动因子（Volatility Index）：价格序列逐 tick 波动，可选 std 归一化。
  * signals.conf var=vi。详见 README §4.5。
  */
 #ifndef __PLOUTUS_SIGNAL_VI_T__
@@ -18,7 +18,7 @@ namespace ploutus
         namespace algorithm
         {
             /*
-             * Volatility Index：raw_datum_ 算逐 tick 波动，外层 datum_ 经 post 输出（常 ×10000）。
+             * 波动因子：raw_datum_ 算逐 tick 波动，外层 datum_ 经 post 输出（常 ×10000）。
              * 双窗口均就绪才 is_ready()==true。
              */
             class vi_t : public algorithm_i

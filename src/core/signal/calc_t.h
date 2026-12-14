@@ -4,7 +4,7 @@
  *
  * calc_t — 单因子计算节点：订阅行情与依赖因子，驱动 algorithm_* 输出 PUB_SIG。
  *
- * 在 Signal Server 内：SUB_SYM/SUB_SIG → recv → algorithm::process → 就绪后向下游 receptor 广播。
+ * 在 Ss 内：SUB_SYM/SUB_SIG → recv → algorithm::process → 就绪后向下游 receptor 广播。
  * 支持多 receptor 扇出（add/del）；imp_t 管理就绪状态机（kSrcReady/kDepReady/kError）。
  *
  * 锁：imp 的 mutex_ 护状态、算法与下游表。PUB_SIG 在锁里交给下游（merger / cacher 收到只改自己的缓存，
