@@ -1,12 +1,12 @@
 # C++ 回测 / 实盘骨架 Demo
 
-共 **38** 个可执行 `demo_*`（CMake `cpp_demos`；部分需对应 SDK / 中间件才编入），在仓库根目录运行。可执行文件统一输出到 `build/bin/`，源码按用途分子目录：
+共 **37** 个可执行 `demo_*`（CMake `cpp_demos`；部分需对应 SDK / 中间件才编入），在仓库根目录运行。可执行文件统一输出到 `build/bin/`，源码按用途分子目录：
 
 | 子目录 | 内容 |
 |--------|------|
 | [`live/`](live/) | CTP 实盘（`demo_ctp_live`、`demo_ctp_signal_live`）、AMQP / ZMQ 行情服务、实盘系统骨架 `demo_live_trading_system`（录播代行情源） |
 | [`backtest/`](backtest/) | 录播回放、因子 / bridge 回测、录播生成与校验、Ss 与策略在录播上的演示 |
-| [`adapters/`](adapters/) | CTP 以外的柜台行情 / 查询 dump（XTP、REM、USTP、OES、L2 通用） |
+| [`adapters/`](adapters/) | CTP 以外的柜台行情 / 查询 dump（XTP、REM、USTP、L2 通用） |
 | [`tools/`](tools/) | 配置校验、查询落盘、条件单、控制台下单 |
 | 本目录 | 共用头文件 `demo_common.hpp`、`demo_ctp_*.hpp`、`demo_query_mock_td.hpp` 和 `fixtures/` |
 
@@ -52,7 +52,6 @@
 | `demo_rem_md_dump` | `rem.py` | **期货** REM `Md` L5 五档 → `TickDumper`（证券 L2 深度用 `demo_md_l2_dump` + `remd`；勿用 Td `query_depth`） |
 | `demo_rem_td_query` | `query_position_real.py` / `query_contract.py` | **期货+证券** REM `Td` Pos·Instr·Comm（`rem_trade.py` 为报单；`PLOUTUS_REM_TD_EXCHANGE` 区分期货/证券） |
 | `demo_ustp_md_dump` | `ustp.py` | **期货** USTP `Md` L5 → `TickDumper` |
-| `demo_oes_md_dump` | `oes.py` | **证券 L2** OES `Md` → `TickDumper`（统一 L2 亦可用 `demo_md_l2_dump` + `oes`） |
 | `demo_md_l2_dump` | `md_l2_template.py` / `sipui.py` / `remd.py` 等 | **期货或证券 L2**（`PLOUTUS_MD_L2_VENDOR`；至少一种 L2 适配器编入） |
 
 未提供 C++ 对等示例：CTP 实盘见 `demo_ctp_live`（真实下单，没有只连通的模式）。
@@ -72,8 +71,6 @@ cmake -B build \
   -DPLOUTUS_BUILD_USTP=OFF \
   -DPLOUTUS_BUILD_REM=OFF \
   -DPLOUTUS_BUILD_XTP=OFF \
-  -DPLOUTUS_BUILD_OES=OFF \
-  -DPLOUTUS_BUILD_OESCAP=OFF \
   -DPLOUTUS_BUILD_SIPUI=OFF \
   -DPLOUTUS_BUILD_REMD=OFF \
   -DPLOUTUS_BUILD_GXMD=OFF \
@@ -118,10 +115,10 @@ bash scripts/build-replay.sh -DPLOUTUS_BUILD_AMQP=ON
 cmake --build build --target demo_amqmd -j
 ```
 
-产物目录：**全部 38 个** demo 可执行文件输出至 `build/bin/demo_*`（厂商 `.so` 仍在 `build/ploutus/`；**勿**在 `build/ploutus/` 找 demo 二进制）。
+产物目录：**全部 37 个** demo 可执行文件输出至 `build/bin/demo_*`（厂商 `.so` 仍在 `build/ploutus/`；**勿**在 `build/ploutus/` 找 demo 二进制）。
 
 - **24 离线**（`build-replay.sh` 默认）：见 `run-cpp-demos.sh list` → `core`
-- **条件编译**（14 个）：`demo_ctp_live` / `demo_ctp_signal_live`；`demo_amqsvr` / `demo_amqmd` / `demo_amqsvr_ctp`；`demo_zmqsvr` / `demo_zmqmd` / `demo_zmqsvr_ctp`；`demo_xtp_md_dump` / `demo_rem_md_dump` / `demo_rem_td_query` / `demo_ustp_md_dump` / `demo_oes_md_dump` / `demo_md_l2_dump`
+- **条件编译**（13 个）：`demo_ctp_live` / `demo_ctp_signal_live`；`demo_amqsvr` / `demo_amqmd` / `demo_amqsvr_ctp`；`demo_zmqsvr` / `demo_zmqmd` / `demo_zmqsvr_ctp`；`demo_xtp_md_dump` / `demo_rem_md_dump` / `demo_rem_td_query` / `demo_ustp_md_dump` / `demo_md_l2_dump`
 
 链接：离线 demo（`backtest/`、`tools/` 和 `live/demo_live_trading_system`）链 `ploutus_backtest`（带上 `ploutus_core`）、`protobuf::libprotobuf`、Boost.Filesystem（经 `ploutus_link_boost_filesystem`）；接柜台的 demo 经适配器库链 `ploutus_live`。厂商 demo 经 `ploutus_set_cpp_demo_vendor`：`RUNTIME_OUTPUT_DIRECTORY`=`build/bin/`，RPATH `$ORIGIN/../ploutus`，并对 devtoolset `libstdc++` 加 `-Wl,-rpath-link`（CentOS 7 上厂商预编译 `.so` 需 **GLIBCXX_3.4.21+**，见 `cmake/PloutusCommon.cmake`）。`ploutus_vendor_libs` 将厂商 `.so` 复制到 `build/ploutus/` 并创建 `lib*.so` 符号链接；**从 `build/bin/` 直接运行一般无需 `LD_LIBRARY_PATH`**（`libstdc++` 符号问题可用 `bash scripts/run-ploutus.sh build/bin/demo_*`）。`demo_ctp_live` / `demo_ctp_signal_live` / 中间件 CTP 变体另链 `ctp` + `thost*.so`；AMQP / ZMQ demo 分别链 `amqp_svr` / RabbitMQ、`zmq_svr` / libzmq，其中 `demo_amqsvr` / `demo_zmqsvr` 的行情来自 `md_replayer_t` 回放，另链 `ploutus_backtest`。
 
@@ -147,7 +144,7 @@ bash scripts/run-cpp-demos.sh middleware   # ZMQ / AMQP 有界冒烟（需对应
 | `ctp` | 0 | 始终跳过：`demo_ctp_live` 只做实盘、会真实下单，脚本从不启动它 |
 | `all` | — | `core` + middleware + ctp（缺则 SKIP） |
 
-其余 **14** 个 demo 为 CTP / 中间件 / 厂商 SDK 条件编译目标，见下文各节单独构建与运行。
+其余 **13** 个 demo 为 CTP / 中间件 / 厂商 SDK 条件编译目标，见下文各节单独构建与运行。
 
 ## Demo — tick 落盘（无策略）
 
@@ -628,7 +625,7 @@ build/bin/demo_rem_td_query
 
 也可用 `bash scripts/run-ploutus.sh build/bin/demo_rem_*` 处理 `libstdc++` 路径。
 
-## Demo — 厂商 Md 落盘（XTP / USTP / OES / L2）
+## Demo — 厂商 Md 落盘（XTP / USTP / L2）
 
 各 demo 均为 **`Md` → `TickDumper` → `FileSysDb`**，凭证经环境变量（无硬编码账号）。市场分类见 [ADAPTERS.md](../../../docs/ADAPTERS.md)。
 
@@ -636,8 +633,7 @@ build/bin/demo_rem_td_query
 |------|------|-------|-------------|----------|
 | `demo_xtp_md_dump` | 证券 | `PLOUTUS_BUILD_XTP=ON` | `xtp.py` | `PLOUTUS_XTP_MD_*`、`PLOUTUS_XTP_MD_LOCATION=sh\|sz`、`PLOUTUS_XTP_DB` |
 | `demo_ustp_md_dump` | 期货 | `PLOUTUS_BUILD_USTP=ON` | `ustp.py` | `PLOUTUS_USTP_MD_*`、`PLOUTUS_USTP_DB` |
-| `demo_oes_md_dump` | 证券 L2 | `PLOUTUS_BUILD_OES=ON` | `oes.py` | `PLOUTUS_OES_MD_*`、`PLOUTUS_OES_DB` |
-| `demo_md_l2_dump` | 期货/证券 L2 | 至少一种 L2 适配器 ON | `md_l2_template.py` 等 | `PLOUTUS_MD_L2_VENDOR`（`remd`/`oes`/`sipui`/…）、`PLOUTUS_MD_L2_*`、`PLOUTUS_MD_L2_DB` |
+| `demo_md_l2_dump` | 期货/证券 L2 | 至少一种 L2 适配器 ON | `md_l2_template.py` 等 | `PLOUTUS_MD_L2_VENDOR`（`remd`/`sipui`/…）、`PLOUTUS_MD_L2_*`、`PLOUTUS_MD_L2_DB` |
 
 **构建示例**（以 XTP 为例；其余替换 `PLOUTUS_BUILD_*` 与 target 名）：
 
@@ -660,7 +656,7 @@ export PLOUTUS_XTP_MD_LOCATION=sh
 build/bin/demo_xtp_md_dump
 ```
 
-L2 统一入口：`PLOUTUS_MD_L2_VENDOR=remd`（证券深度）或 `oes` / `sipui` 等 → `build/bin/demo_md_l2_dump`。
+L2 统一入口：`PLOUTUS_MD_L2_VENDOR=remd`（证券深度）或 `sipui` 等 → `build/bin/demo_md_l2_dump`。
 
 ## Demo — CTP 实时行情算因子并写 log（`demo_ctp_signal_live`）
 
@@ -865,13 +861,12 @@ total pnl      : 0.00
 | `PLOUTUS_REM_CONNECT_DELAY` | `1`（Md）/ `3`（Td） |
 | `PLOUTUS_XTP_MD_*` / `PLOUTUS_XTP_DB` / `PLOUTUS_XTP_CONNECT_DELAY` | —（`demo_xtp_md_dump`；见 § 厂商 Md 落盘） |
 | `PLOUTUS_USTP_MD_*` / `PLOUTUS_USTP_DB` / `PLOUTUS_USTP_CONNECT_DELAY` | —（`demo_ustp_md_dump`） |
-| `PLOUTUS_OES_MD_*` / `PLOUTUS_OES_DB` / `PLOUTUS_OES_CONNECT_DELAY` | —（`demo_oes_md_dump`；Python 同前缀） |
-| `PLOUTUS_MD_L2_VENDOR` / `PLOUTUS_MD_L2_*` / `PLOUTUS_MD_L2_DB` | `remd`（`demo_md_l2_dump`；vendor=`oes`/`sipui`/`remd`/…） |
+| `PLOUTUS_MD_L2_VENDOR` / `PLOUTUS_MD_L2_*` / `PLOUTUS_MD_L2_DB` | `remd`（`demo_md_l2_dump`；vendor=`sipui`/`remd`/…） |
 
 ## 相关文档
 
 - [docs/README.md](../../../docs/README.md) — `docs/` 分类索引
-- [ADAPTERS.md](../../../docs/ADAPTERS.md) — 13 适配器能力矩阵、Python `type` 速查
+- [ADAPTERS.md](../../../docs/ADAPTERS.md) — 10 个适配器的能力矩阵、Python `type` 速查
 - [signal/README.md](../../core/signal/README.md) — Signal Server 七步示例与 `SUB_SIG`
 - [algorithm/README.md](../../core/signal/algorithm/README.md) — 12 种因子 `var` 算法
 - [BACKTEST.md](../../../docs/BACKTEST.md) — 带因子回测路径 A/B

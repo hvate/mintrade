@@ -81,8 +81,8 @@
 | 目录名 | 说明 | 文档处理 |
 |--------|------|----------|
 | `ctp` | 期货 CTP（行业 Md/Td API） | **保持**；示例最多 |
-| `xtp`, `rem`, `ustp`, `oes` | 各券商/厂商 API | **保持** |
-| `sipui`, `gxmd`, `remd`, `dcel2`, `gxl2p`, `ustpl2`, `oescap` | 深度/L2/证券等 | **保持**；见 [ADAPTERS.md](ADAPTERS.md)、[VENDOR_SDK.md](VENDOR_SDK.md) |
+| `xtp`, `rem`, `ustp` | 各券商/厂商 API | **保持** |
+| `sipui`, `gxmd`, `remd`, `dcel2`, `gxl2p`, `ustpl2` | 深度/L2/证券等 | **保持**；见 [ADAPTERS.md](ADAPTERS.md)、[VENDOR_SDK.md](VENDOR_SDK.md) |
 
 适配器目录名与厂商 SDK 一致，**不做** 中文或泛化重命名。能力矩阵（Md/Td/L2/示例）见 [ADAPTERS.md](ADAPTERS.md)。
 

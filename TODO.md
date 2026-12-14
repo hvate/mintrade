@@ -22,7 +22,6 @@
 
 - [ ] **涨跌停价从 CTP 行情取**：IOC 按对手价 ±2 跳报价，贴近涨跌停时价格出界，被交易所拒单；策略下一次计算又发，反复被拒会耗掉 `max_orders` 额度和交易所报单笔数。应从 CTP 行情（`UpperLimitPrice` / `LowerLimitPrice`）拿当日涨跌停，策略报价截到界内，Ts 规则链对界外价格本地拒单
 - [ ] **Python 绑定 `unresolved_orders` / `force_complete_order`**：运维从 `mkt.Ts` 查看待核对订单、人工结单，目前只有 C++
-- [ ] **OES 行情适配器的回调线程不归 `shutdown()` 管**：`_spi_i` 自己起的行情 / 订阅回包线程仍只在 `_spi_i` 析构时 join，`oes::md_exchange_t::shutdown()` 只停 FTDC 模板那一层
 - [ ] **回测 bridge 同步驱动策略、Ts 却是异步的**（待查）：`bridge_marketdata_t` / `regression_fast_t` 同步把行情推给策略后立刻 `process_orders()`，中间没有等 Ts 把单发到仿真柜台，成交可能依赖线程时序
 - [ ] **多账户同时下单的缺口**：C++ 侧已能一个进程开多个 CTP 账户（流文件按账户分目录、`run.accounts` 入口），还剩：① Python `mkt.Ts` 只能用全局 `risk.conf`（C++ 可用 `new_trade_server_with_config`），`total_margin` / `max_daily_loss` / 启动持仓是按账户的；② 没有跨账户视图：风控限额、亏损熔断各账户各算，不汇总；自成交检查只在一个 Ts 内（同一实控人的多个账户有合规问题）
 - [ ] **REM 断线后不重新登录**（实盘只用 CTP，暂缓）：SDK 没说会自动重连。做法：`needs_reconnect()` 为真，`do_reconnect()` 先 `DisConnServer` 再 `ConnServer`；`OnConnection` 带错误码按断线处理；本地主动断开（`LOCAL_DISCONN_SERVER`）不算断线
@@ -49,7 +48,7 @@
 
 - [ ] **`broker_t.cpp` FIX 实验收尾**：唯一未编入 `ploutus_core` 的 `.cpp`（[`broker_t.cpp`](src/core/pricer/broker_t.cpp)）；决定编入构建、归档或删除，避免与 Ts Protobuf 主路径混淆（见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 
-- [ ] **高 GLIBCXX 适配器（gxmd/gxl2p/ustpl2/dcel2/oescap）**：现在除 CTP 外的适配器都默认 OFF；迁移 EL8+ 或独立镜像后，如要用再评估 CI 是否编这几个
+- [ ] **高 GLIBCXX 适配器（gxmd/gxl2p/ustpl2/dcel2）**：现在除 CTP 外的适配器都默认 OFF；迁移 EL8+ 或独立镜像后，如要用再评估 CI 是否编这几个
 
 - [ ] **regression / bridge 深度用例（可选）**：多 conf fixture、录播样本集成测（`bridge_market_data_t` / `regression_fast_t` 需录播文件 fixture）— 按需扩展
 
@@ -60,8 +59,8 @@
 - **除 CTP 外的适配器**：默认 OFF（实盘只用 CTP）；需要时 `-DPLOUTUS_BUILD_<名字>=ON`
 - **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
-- **C++ demo**：`src/examples/cpp/` **38** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/OES/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
-- **单测**：`ploutus_ut` 默认 **378** 例，加隐藏用例共 **381**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **9**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
+- **C++ demo**：`src/examples/cpp/` **37** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
+- **单测**：`ploutus_ut` 默认选项 **376** 例（另开 REM 为 378），加隐藏用例再多 3 个（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **9**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 - **示例覆盖率**：12 适配器最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/adapters/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
@@ -117,7 +116,6 @@ cmake .. \
   -DPLOUTUS_BUILD_GXL2P=OFF \
   -DPLOUTUS_BUILD_USTPL2=OFF \
   -DPLOUTUS_BUILD_DCEL2=OFF \
-  -DPLOUTUS_BUILD_OESCAP=OFF \
   -DPLOUTUS_BUILD_TESTS=ON
 cmake --build . --target ut -j"$(nproc)"
 ctest --output-on-failure -R ploutus_ut

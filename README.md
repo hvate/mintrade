@@ -8,7 +8,7 @@
 
 ### 能做什么
 
-- **实盘交易**：对接 **12** 家柜台适配器（CTP、XTP、REM、USTP、OES 及 L2/深度等，见 [ADAPTERS.md](docs/ADAPTERS.md)；每家需自备厂商 SDK）。
+- **实盘交易**：对接 **10** 家柜台适配器（CTP、XTP、REM、USTP 及 L2/深度等，见 [ADAPTERS.md](docs/ADAPTERS.md)；每家需自备厂商 SDK）。
 - **行情与信号**：订阅 tick/深度，经 **Signal Server** 计算并推送因子（多算法、订阅合并）。
 - **策略执行**：C++ 侧以 `regression_t` 等回归/量价策略为主；Python 可挂载 `Strategy`、条件单、控制台下单及 `ploutus.strategy` 子包。
 - **行情分发**：可选 ZeroMQ、RabbitMQ，将统一 Protobuf 行情推给外部进程。
@@ -43,7 +43,7 @@ flowchart TB
     end
 
     subgraph L3["柜台适配器 · src/adapters/"]
-        Adp["CTP · XTP · REM · USTP · OES …<br/>厂商 SDK → md_exchange_t / td_exchange_t"]
+        Adp["CTP · XTP · REM · USTP …<br/>厂商 SDK → md_exchange_t / td_exchange_t"]
     end
 
     subgraph L4["C++ 核心 · src/core/ → libploutus_core / _live / _backtest.a"]
@@ -234,7 +234,7 @@ bash scripts/run-cpp-demos.sh backtest       # 3 个因子快烟
 
 > **路径陷阱**：在 `build/` 内执行脚本且未设 `BUILD_DIR` 会产生 `build/build/ploutus/`。始终在仓库根调用，或显式 `BUILD_DIR=...`。
 
-**EL7 与高 GLIBCXX 柜台**：裸 `cmake ..` 默认尝试编 GXMD/GXL2P/USTPL2/DCEL2/OESCAP；`build-centos7.sh` 在 CentOS 7 上对上述及同类柜台预设 **OFF**。需要时手动 `-DPLOUTUS_BUILD_*=ON` 并用 devtoolset 运行。详见 [CONTRIBUTING.md](docs/CONTRIBUTING.md)。
+**EL7 与高 GLIBCXX 柜台**：除 CTP 外的柜台默认不编；GXMD/GXL2P/USTPL2/DCEL2 的厂商 `.so` 还需要较高 GLIBCXX，需要时手动 `-DPLOUTUS_BUILD_*=ON` 并用 devtoolset 运行。详见 [CONTRIBUTING.md](docs/CONTRIBUTING.md)。
 
 **编译与运行**：Python/C++ 均需 devtoolset-10 的 `libstdc++` → 优先 **`run-ploutus.sh`**。libpcap soname、CXXABI 等 → [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)。
 
@@ -271,7 +271,7 @@ cmake --build . --target cpp_demos -j$(nproc)   # 需 -DPLOUTUS_BUILD_CPP_EXAMPL
 | `PLOUTUS_COPY_PYTHON_SCRIPTS` | ON | 复制 Python 脚本到运行时目录 |
 | `PLOUTUS_BUILD_ZMQ` / `PLOUTUS_BUILD_AMQP` | ON | 中间件 |
 | `PLOUTUS_BUILD_CTP` | ON | CTP 期货 |
-| `PLOUTUS_BUILD_*`（USTP/REM/XTP/OES 等） | OFF | 实盘只用 CTP，其余柜台默认不编，需要时 `=ON`；SDK 缺失时跳过；完整矩阵见 [ADAPTERS.md](docs/ADAPTERS.md) |
+| `PLOUTUS_BUILD_*`（USTP/REM/XTP 等） | OFF | 实盘只用 CTP，其余柜台默认不编，需要时 `=ON`；SDK 缺失时跳过；完整矩阵见 [ADAPTERS.md](docs/ADAPTERS.md) |
 | `PLOUTUS_BUILD_CPP_EXAMPLES` | OFF | C++ demo → `build/bin/demo_*`；`build-replay.sh` 默认 ON |
 | `PLOUTUS_BUILD_TESTS` | OFF | `ut` + `ctest -R ploutus_ut` |
 | `PLOUTUS_BUILD_RPM` | OFF | [packaging/README.md](packaging/README.md) |
@@ -338,7 +338,7 @@ bash scripts/run-ploutus.sh python2 -c "import ploutus_env; ploutus_env.setup();
 | 类型 | 位置 | 索引 |
 |------|------|------|
 | Python 联调 | `src/examples/python/`（脚本 + 录播目录；示例 conf 在 `config/`） | [examples/README.md](src/examples/README.md) |
-| C++ demo | `src/examples/cpp/`（**38** 个可执行 `demo_*`） | [cpp/README.md](src/examples/cpp/README.md) |
+| C++ demo | `src/examples/cpp/`（**37** 个可执行 `demo_*`） | [cpp/README.md](src/examples/cpp/README.md) |
 
 **带因子回测**（路径 A/B 对比、配置对齐、C++ 等价 demo）→ **[BACKTEST.md](docs/BACKTEST.md)**。示例 conf 在 `config/`，脚本和 C++ demo 默认就读这里，换目录设 `PLOUTUS_CONFIG_DIR`（`signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`strategy.conf`、`risk.conf`），字段见 [CONFIG.md](docs/CONFIG.md)。
 

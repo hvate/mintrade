@@ -52,7 +52,7 @@ bash scripts/create-include-symlinks.sh
 
 - **Stable:** headers under the modules above, included as `#include <ploutus/...>`. Breaking changes require discussion and version notes.
 - **Internal (not symlinked):** `src/core/os/`, `src/core/db/`, `src/core/fix/`, and adapter-specific paths under `src/adapters/`. The `fix/` tree holds FIX message type headers for WIP code such as `broker_t.cpp` (not in default `ploutus_core` build).
-- **Removed (2026):** the old `src/core/compat/ploutus/` shim tree is gone; utilities were inlined or replaced (e.g. `utils/endian_t.h`, `time/duration_t.h`, Boost.Filesystem / `boost::noncopyable`, spdlog/fmt in `log/logger_t.h`, `adapters/oes/ini_file.hpp` for OES INI parsing).
-- **Vendor:** `include/ploutus/{ctp,rem,ustp,xtp,oes}` 是指向 `src/adapters/<柜台>/` 的符号链接，只为 `#include <ploutus/ctp/td_exchange_t.h>` 这类适配器对外头文件；目录里的柜台 SDK 头文件（版本号子目录）不是公共 API，按适配器自己的 include 路径使用。
+- **Removed (2026):** the old `src/core/compat/ploutus/` shim tree is gone; utilities were inlined or replaced (e.g. `utils/endian_t.h`, `time/duration_t.h`, Boost.Filesystem / `boost::noncopyable`, spdlog/fmt in `log/logger_t.h`).
+- **Vendor:** `include/ploutus/{ctp,rem,ustp,xtp}` 是指向 `src/adapters/<柜台>/` 的符号链接，只为 `#include <ploutus/ctp/td_exchange_t.h>` 这类适配器对外头文件；目录里的柜台 SDK 头文件（版本号子目录）不是公共 API，按适配器自己的 include 路径使用。
 - **Middleware:** ZMQ / AMQP headers live under `src/middleware/zmq/` and `src/middleware/amqp/`; use `#include <zmq/...>` and `#include <amqp/...>` (not under `include/ploutus/`). See [ZMQ.md](../../docs/ZMQ.md), [AMQP.md](../../docs/AMQP.md).
 - Promoting a new module: add `src/core/<name>/`, symlink via `scripts/create-include-symlinks.sh`, document the module in this file.

@@ -105,7 +105,7 @@ src/core/
 ├── os/                     # 定时器、字符串、文件流封装（内部）
 ```
 
-> **通用基础能力：** 文件系统、`noncopyable`、`circular_buffer` 用 Boost；字节序 `utils/endian_t.h`；时长 `time/duration_t.h`；日志 `log/logger_t.h`（spdlog/fmt）；OES 配置解析 `adapters/oes/ini_file.hpp`。详见 [include/ploutus/README.md](../../include/ploutus/README.md)。
+> **通用基础能力：** 文件系统、`noncopyable`、`circular_buffer` 用 Boost；字节序 `utils/endian_t.h`；时长 `time/duration_t.h`；日志 `log/logger_t.h`（spdlog/fmt）。详见 [include/ploutus/README.md](../../include/ploutus/README.md)。
 
 构建产物关系：
 

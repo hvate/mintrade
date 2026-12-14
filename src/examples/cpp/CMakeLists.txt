@@ -198,30 +198,8 @@ if(TARGET ustp)
     add_dependencies(cpp_demos demo_ustp_md_dump)
 endif()
 
-# Live OES MD dump — requires vendor SDK (src/adapters/oes/v0.15.5.4-20180222/lib/)
-if(TARGET oes)
-    add_executable(demo_oes_md_dump adapters/demo_oes_md_dump.cpp)
-    ploutus_apply_common_compile_options(demo_oes_md_dump)
-    target_include_directories(demo_oes_md_dump PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}
-        ${PLOUTUS_PUBLIC_INCLUDE_DIR}
-        ${CMAKE_BINARY_DIR}/ploutus_core
-        ${PLOUTUS_ADAPTERS_DIR}/oes
-        ${PLOUTUS_ADAPTERS_DIR}/oes/v0.15.5.4-20180222/include
-    )
-    target_link_libraries(demo_oes_md_dump PRIVATE oes protobuf::libprotobuf)
-    ploutus_link_boost_filesystem(demo_oes_md_dump PRIVATE)
-    ploutus_link_vendor_so(demo_oes_md_dump
-        "${PLOUTUS_ADAPTERS_DIR}/oes/v0.15.5.4-20180222/lib/liboes_api.so")
-    ploutus_set_cpp_demo_vendor(demo_oes_md_dump)
-    if(TARGET ploutus_vendor_libs)
-        add_dependencies(demo_oes_md_dump ploutus_vendor_libs)
-    endif()
-    add_dependencies(cpp_demos demo_oes_md_dump)
-endif()
-
 # L2 / depth MD dump — at least one L2 adapter must be built (see demo_md_l2_dump.cpp)
-set(_ploutus_l2_md_adapters remd oes sipui oescap ustpl2 gxl2p dcel2 gxmd)
+set(_ploutus_l2_md_adapters remd sipui ustpl2 gxl2p dcel2 gxmd)
 set(_l2_demo_libs "")
 set(_l2_demo_defs "")
 foreach(_l2_a IN LISTS _ploutus_l2_md_adapters)
@@ -247,15 +225,9 @@ if(_l2_demo_libs)
         if(_l2_a STREQUAL "remd")
             ploutus_link_vendor_so(demo_md_l2_dump
                 "${PLOUTUS_ADAPTERS_DIR}/remd/v1.0/lib/libremd_api.so")
-        elseif(_l2_a STREQUAL "oes")
-            ploutus_link_vendor_so(demo_md_l2_dump
-                "${PLOUTUS_ADAPTERS_DIR}/oes/v0.15.5.4-20180222/lib/liboes_api.so")
         elseif(_l2_a STREQUAL "sipui")
             ploutus_link_vendor_so(demo_md_l2_dump
                 "${PLOUTUS_ADAPTERS_DIR}/sipui/sipui_20190118/lib/libsipui2x64.so")
-        elseif(_l2_a STREQUAL "oescap")
-            ploutus_link_vendor_so(demo_md_l2_dump
-                "${PLOUTUS_ADAPTERS_DIR}/oescap/v0.1/lib/liboescap_api.so")
         elseif(_l2_a STREQUAL "ustpl2")
             ploutus_link_vendor_so(demo_md_l2_dump
                 "${PLOUTUS_ADAPTERS_DIR}/ustpl2/v0.1/lib/libustpl2_api.so")

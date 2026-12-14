@@ -313,13 +313,11 @@ class Md(Market):
     USTP = 1
     REM = 4
     XTP = 5
-    OES = 6
     SIPUI = 7
     REMD = 8
     GXL2 = 9
     GXL2P = 10
     DCEL2 = 11
-    OESCAP = 12
     USTPL2 = 13
 
     def __init__(self, ip, broker = '', user = '', password = '', location = '', type = CTP):

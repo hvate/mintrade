@@ -24,14 +24,8 @@
 #ifdef PLOUTUS_DEMO_L2_REMD
 #include <remd/md_exchange_t.h>
 #endif
-#ifdef PLOUTUS_DEMO_L2_OES
-#include <oes/md_exchange_t.h>
-#endif
 #ifdef PLOUTUS_DEMO_L2_SIPUI
 #include <sipui/md_exchange_t.h>
-#endif
-#ifdef PLOUTUS_DEMO_L2_OESCAP
-#include <oescap/md_exchange_t.h>
 #endif
 #ifdef PLOUTUS_DEMO_L2_USTPL2
 #include <ustpl2/md_exchange_t.h>
@@ -93,14 +87,8 @@ namespace
     #ifdef PLOUTUS_DEMO_L2_REMD
         append_vendor_name(names, "remd");
     #endif
-    #ifdef PLOUTUS_DEMO_L2_OES
-        append_vendor_name(names, "oes");
-    #endif
     #ifdef PLOUTUS_DEMO_L2_SIPUI
         append_vendor_name(names, "sipui");
-    #endif
-    #ifdef PLOUTUS_DEMO_L2_OESCAP
-        append_vendor_name(names, "oescap");
     #endif
     #ifdef PLOUTUS_DEMO_L2_USTPL2
         append_vendor_name(names, "ustpl2");
@@ -149,18 +137,8 @@ namespace
                 cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
         }
     #endif
-    #ifdef PLOUTUS_DEMO_L2_OES
-        if (cfg.vendor == "oes") return std::make_shared<oes::md_exchange_t>(cfg.ip, cfg.user, cfg.password);
-    #endif
     #ifdef PLOUTUS_DEMO_L2_SIPUI
         if (cfg.vendor == "sipui") return std::make_shared<sipui::md_exchange_t>(cfg.ip, cfg.user, cfg.password);
-    #endif
-    #ifdef PLOUTUS_DEMO_L2_OESCAP
-        if (cfg.vendor == "oescap")
-        {
-            return std::make_shared<oescap::md_exchange_t>(
-                cfg.ip, cfg.broker, cfg.user, cfg.password, cfg.location);
-        }
     #endif
     #ifdef PLOUTUS_DEMO_L2_USTPL2
         if (cfg.vendor == "ustpl2")

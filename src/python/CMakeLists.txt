@@ -22,8 +22,6 @@ foreach(_pair
     "PLOUTUS_BUILD_USTP;ustp"
     "PLOUTUS_BUILD_REM;rem"
     "PLOUTUS_BUILD_XTP;xtp"
-    "PLOUTUS_BUILD_OES;oes"
-    "PLOUTUS_BUILD_OESCAP;oescap"
     "PLOUTUS_BUILD_SIPUI;sipui"
     "PLOUTUS_BUILD_REMD;remd"
     "PLOUTUS_BUILD_GXMD;gxmd"
@@ -69,9 +67,6 @@ if(DL_LIBRARY)
 endif()
 
 # Vendor .so: link-time search only; runtime loads from build/ploutus via $ORIGIN
-if(PLOUTUS_BUILD_OES)
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/oes/v0.15.5.4-20180222/lib/liboes_api.so")
-endif()
 if(PLOUTUS_BUILD_SIPUI)
     ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/sipui/sipui_20190118/lib/libsipui2x64.so")
 endif()
@@ -89,9 +84,6 @@ if(PLOUTUS_BUILD_USTPL2)
 endif()
 if(PLOUTUS_BUILD_DCEL2)
     ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/dcel2/v0.1/lib/libdcel2_api.so")
-endif()
-if(PLOUTUS_BUILD_OESCAP)
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/oescap/v0.1/lib/liboescap_api.so")
 endif()
 if(PLOUTUS_BUILD_REM)
     ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/lib/libEESTraderApi.so")

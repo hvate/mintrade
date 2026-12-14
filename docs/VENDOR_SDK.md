@@ -38,7 +38,7 @@
 | **构建后拷贝** | 已注册的全部厂商 `.so` 由目标 `ploutus_vendor_libs` **复制**到 `build/ploutus/`（与 `libc_mod.so` 同目录）；无 `lib` 前缀的 CTP `.so` 会额外创建 `lib*.so` 符号链接供运行时加载。 |
 | **运行时 rpath** | `libc_mod.so` 带 `-Wl,-rpath,$ORIGIN`，优先从**同目录**（`build/ploutus/`）加载厂商 `.so`；**不**嵌入 `src/adapters/...` 源码路径。 |
 | **Python 示例** | 推荐 `bash scripts/run-ploutus.sh` 或设置 `LD_LIBRARY_PATH` 指向 `build/ploutus/`（见 `src/examples/README.md`）。 |
-| **libpcap 运行时** | **gxl2p**、**oescap** 等厂商 `.so` 可能依赖 `libpcap.so.0.8`（旧 soname）。`bootstrap-centos7.sh` / `build-centos7.sh` 会调用 **`scripts/fix-libpcap-soname.sh`**（系统 `/lib64` + `build/ploutus/` 本地 symlink）；亦可 `bash scripts/check-libpcap.sh --fix` 检查并修复。 |
+| **libpcap 运行时** | **gxl2p** 的厂商 `.so` 可能依赖 `libpcap.so.0.8`（旧 soname）。`bootstrap-centos7.sh` / `build-centos7.sh` 会调用 **`scripts/fix-libpcap-soname.sh`**（系统 `/lib64` + `build/ploutus/` 本地 symlink）；亦可 `bash scripts/check-libpcap.sh --fix` 检查并修复。 |
 | **SDK 缺失时** | 该适配器不参与链接；`mkt.cpp` 等工厂对对应 `type` 返回 `nullptr` 并写日志。详见下文 **[查询（query_t）](#查询query_t与持仓--资金)** 与 Python `_require_handle` 差异。 |
 
 ---
@@ -69,8 +69,6 @@ cmake .. -DPLOUTUS_BUILD_CTP=OFF     # 不要 CTP（例如只跑回测）
 | `xtp/` | 证券 | `PLOUTUS_BUILD_XTP` | `XTPVER` → `v1.1.12.7` | `libxtpquoteapiD.so`<br>`libxtptraderapiD.so` | 中泰 XTP 证券（Debug 后缀 `D` 以 CMake 为准） |
 | `rem/` | 期货+证券 | `PLOUTUS_BUILD_REM` | `REMVER` → `v2.0.3.51` | `libEESQuoteApi.so`<br>`libEESTraderApi.so` | 盛立 REM；Md `location=""` 期货 / `"sh"` 股票 |
 | `remd/` | 证券 · L2 专用 | `PLOUTUS_BUILD_REMD` | `REMDVER` → `v1.0` | `libremd_api.so` | REM 证券 L2 深度，仅 Md |
-| `oes/` | 证券 · L2 专用 | `PLOUTUS_BUILD_OES` | `MDSVER` → `v0.15.5.4-20180222` | `liboes_api.so` | 宽睿 OES / MDS 证券 L2 |
-| `oescap/` | 证券 · L2 专用 | `PLOUTUS_BUILD_OESCAP` | `OESVER` → `v0.1` | `liboescap_api.so` | OES CAP 证券 L2 |
 | `sipui/` | 证券 · L2 专用 | `PLOUTUS_BUILD_SIPUI` | `SIPUIVER` → `sipui_20190118` | `libsipui2x64.so` | SIPUI 沪深 L2 |
 | `gxmd/` | 期货 · L2 专用 | `PLOUTUS_BUILD_GXMD` | `GXMDVER` → `v0.1` | `libgxmd_api.so` | 国信期货行情，仅 Md |
 | `gxl2p/` | 期货 · L2 专用 | `PLOUTUS_BUILD_GXL2P` | `GXL2VER` → `v0.1` | `libcffexl2_api.so` | 中金所 L2，仅 Md |
@@ -103,7 +101,6 @@ src/adapters/ctp/v6.3.15/
 | **CTP** | 通过期货公司申请 CTP 实盘 / 仿真权限后，从上期技术或期货公司提供的 **API 开发包**（Linux x64）解压；注意 API 版本与 `CTPVER` 一致。 |
 | **XTP** | 中泰证券 XTP 开放平台或客户经理提供的 SDK 包。 |
 | **REM / REMD** | 盛立科技（Shengli）向机构客户发布的 API 包。 |
-| **OES / OESCAP** | 宽睿（Quant360 等）证券 / 行情 API 包。 |
 | **USTP / USTPL2** | 期货公司与 USTP 厂商提供的 Linux SDK。 |
 | **GXMD / GXL2P / DCEL2 / SIPUI** | 对应券商或交易所合作厂商提供的专用行情 / L2 SDK。 |
 
@@ -170,7 +167,7 @@ C++ 落盘示例：[`query_dumper_t`](../src/core/tools/query_dumper_t.cpp)（�
 | **XTP** | `XTP` (4) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | Comm/Instr/Depth 无 Td API（Instr 用 `Md.XTP` QueryAllTickers；Depth 用 Md 订阅） |
 | **TdRander** | 仿真 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | 仅下单/成交，无查询 |
 
-**仅 Md、无 TD 的适配器**（OES、SIPUI、REMD、GXMD 等）：不参与 `QUE_ORD`；持仓/资金需连对应 **Td** 或使用 CTP/REM/USTP。
+**仅 Md、无 TD 的适配器**（SIPUI、REMD、GXMD 等）：不参与 `QUE_ORD`；持仓/资金需连对应 **Td** 或使用 CTP/REM/USTP。
 
 ### Python 工厂 `nullptr` 行为
 
@@ -238,7 +235,7 @@ qd.query_comission("rb1705")   # kind=COMMISS，需 CTP/REM
 2. 重新配置：`cmake ..` 或 `bash scripts/build-centos7.sh`，确认无 `Skipping <name> adapter`（或已 `-DPLOUTUS_BUILD_<NAME>=OFF`）。
 3. 构建 `ploutus` 后检查：`ls build/ploutus/*.so` 应包含已启用适配器的厂商库副本。
 4. 校验 rpath：`readelf -d build/ploutus/libc_mod.so | grep -E 'RPATH|RUNPATH'` 应仅含 `$ORIGIN`，不含 `src/adapters` 绝对路径。
-5. **libpcap**：`ldd build/ploutus/libcffexl2_api.so`（gxl2p）或 `liboescap_api.so` 若缺 `libpcap.so.0.8`，安装 `libpcap`（`bootstrap-centos7.sh` 已包含）并按上表处理 soname。
+5. **libpcap**：`ldd build/ploutus/libcffexl2_api.so`（gxl2p）若缺 `libpcap.so.0.8`，安装 `libpcap`（`bootstrap-centos7.sh` 已包含）并按上表处理 soname。
 6. CTP 链接失败时：确认 `libthostmduserapi_se.so` 等符号链接已生成，必要时 `rm -rf build` 后重配。
 
 ---

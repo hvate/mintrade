@@ -1,5 +1,5 @@
 #!/bin/bash
-# Create libpcap.so.0.8 soname symlinks for gxl2p/oescap vendor libs.
+# Create libpcap.so.0.8 soname symlinks for the gxl2p vendor lib.
 # Usage: bash scripts/fix-libpcap-soname.sh
 #   System: /lib64/libpcap.so.0.8 -> /lib64/libpcap.so.1 (needs root)
 #   Local:  ${PLOUTUS_HOME}/libpcap.so.0.8 -> /lib64/libpcap.so.1 (for LD_LIBRARY_PATH)

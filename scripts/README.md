@@ -126,7 +126,7 @@ bash scripts/run-cpp-demos.sh list         # 打印分组与 demo 名
 | 脚本 | 权限 | 作用 |
 |------|------|------|
 | [`create-include-symlinks.sh`](create-include-symlinks.sh) | 普通用户 | 维护 `include/ploutus/` → `src/core/` 符号链接（CMake 也会自动维护） |
-| [`check-libpcap.sh`](check-libpcap.sh) | 普通用户 | 检查 `libpcap.so.0.8`（gxl2p/oescap 等）；`--fix` 调用 fix 脚本；`--warn-only` 供 CI |
+| [`check-libpcap.sh`](check-libpcap.sh) | 普通用户 | 检查 `libpcap.so.0.8`（gxl2p）；`--fix` 调用 fix 脚本；`--warn-only` 供 CI |
 | [`fix-libpcap-soname.sh`](fix-libpcap-soname.sh) | 常需 **root** | 在 `/lib64` 与 `build/ploutus/` 创建 `libpcap.so.0.8` 兼容 symlink |
 
 ```bash

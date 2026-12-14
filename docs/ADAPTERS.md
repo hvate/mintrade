@@ -17,8 +17,6 @@
 | **ustpl2** | 期货 · L2 专用 | USTP 交易所 L2，仅 Md |
 | **rem** | **期货+证券** | **Md**：`location=""`（默认）→ 期货（`EQS_FUTURE`）；`location="sh"` → 上证股票（`EQS_SH_STOCK`）。**Td**：`location`/`exchange` 为 `shfe`/`dce`/`zce`/`cffex`（期货）或 `sh`/`sz`（证券） |
 | **xtp** | 证券 | 中泰 XTP 券商柜台 |
-| **oes** | 证券 · L2 专用 | 宽睿 MDS（沪深 L2），仅 Md |
-| **oescap** | 证券 · L2 专用 | OES CAP / MDS 证券 L2，仅 Md |
 | **sipui** | 证券 · L2 专用 | SIPUI 沪深 L2 逐笔，仅 Md |
 | **remd** | 证券 · L2 专用 | 盛立 REM **深度**（证券 L2：`REMD_DATA_SECURITY` 等）；交易仍用 `mkt.Td.REM` |
 | **gxmd** | 期货 · L2 专用 | 国信期货行情（USTP/CFFEX 风格 L5），仅 Md |
@@ -29,7 +27,7 @@
 
 ## Python 工厂 type 速查
 
-`new_md` / `new_td` 的 `type` 只认下表中的整数：Md **0–13**（2、3 未使用）、Td **0–4**（2 未使用），其他整数报 `adapter not built or unknown type`。请使用下表 `mkt.Md.*` / `mkt.Td.*` 常量（定义于 [`mkt.py`](../src/python/scripts/mkt.py)，工厂于 [`mkt.cpp`](../src/python/mkt.cpp)）。
+`new_md` / `new_td` 的 `type` 只认下表中的整数：Md **0–13**（2、3、6、12 未使用）、Td **0–4**（2 未使用），其他整数报 `adapter not built or unknown type`。请使用下表 `mkt.Md.*` / `mkt.Td.*` 常量（定义于 [`mkt.py`](../src/python/scripts/mkt.py)，工厂于 [`mkt.cpp`](../src/python/mkt.cpp)）。
 
 ### `mkt.Md`（`new_md`）
 
@@ -39,13 +37,11 @@
 | `USTP` | 1 | ustp | 期货 | 期货 L1 五档 |
 | `REM` | 4 | rem | 期货+证券 | 盛立 REM；`location=""` 期货 / `"sh"` 股票 |
 | `XTP` | 5 | xtp | 证券 | 中泰 XTP |
-| `OES` | 6 | oes | 证券 · L2 专用 | 宽睿 MDS |
 | `SIPUI` | 7 | sipui | 证券 · L2 专用 | SIPUI 沪深 L2 |
 | `REMD` | 8 | remd | 证券 · L2 专用 | REM 证券深度 |
 | `GXL2` | 9 | gxmd | 期货 · L2 专用 | 国信期货行情 |
 | `GXL2P` | 10 | gxl2p | 期货 · L2 专用 | 中金所 L2 |
 | `DCEL2` | 11 | dcel2 | 期货 · L2 专用 | 大商所 L2 |
-| `OESCAP` | 12 | oescap | 证券 · L2 专用 | OES CAP |
 | `USTPL2` | 13 | ustpl2 | 期货 · L2 专用 | USTP L2 |
 
 ### `mkt.Td`（`new_td`）
@@ -57,13 +53,13 @@
 | `REM` | 3 | rem | 期货+证券 |
 | `XTP` | 4 | xtp | 证券 |
 
-**无 Td 的适配器**（仅 Md，按 Md type 升序）：oes (6)、sipui (7)、remd (8)、gxmd (9)、gxl2p (10)、dcel2 (11)、oescap (12)、ustpl2 (13)。
+**无 Td 的适配器**（仅 Md，按 Md type 升序）：sipui (7)、remd (8)、gxmd (9)、gxl2p (10)、dcel2 (11)、ustpl2 (13)。
 
 ---
 
 ## 总览矩阵
 
-**范围**：仅含 [`mkt.cpp`](../src/python/mkt.cpp) `new_md` / `new_td` 中 `#ifdef PLOUTUS_BUILD_*` 可构建的适配器（当前 **12** 个目录，与 `src/adapters/` 一致）。
+**范围**：仅含 [`mkt.cpp`](../src/python/mkt.cpp) `new_md` / `new_td` 中 `#ifdef PLOUTUS_BUILD_*` 可构建的适配器（当前 **10** 个目录，与 `src/adapters/` 一致）。
 
 图例：**Md**/**Td** = 已实现；**—** = 无适配器；**L2pb** = 填充 `market_data_t` 的 `l2_snapshot` / `l2_best_order` / `l2_order` / `l2_trade`；**L5** = 仅 `bid`/`ask` Repeated 五档；**Query (Td)** 为摘要（**Pos**=持仓、**Cap**=资金、**Comm**=手续费、**Depth**=深度、**Instr**=合约、**Ord**=在途委托）；明细见下节 **[Td Query 能力矩阵](#td-query-能力query_order_tkind)** 与 [VENDOR_SDK § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
@@ -73,22 +69,20 @@
 | **ustp** | 期货 | `USTP` | 1 | 1 | ✅ | ✅ | L5 | Pos | `ustp.py`；C++: `demo_ustp_md_dump` | **OFF** |
 | **rem** | 期货+证券 | `REM` | 4 | 3 | ✅ | ✅ | L5 | Pos·Cap·Comm·Instr·Ord | Py: `rem.py`, `rem_trade.py`；C++: `demo_rem_md_dump`, `demo_rem_td_query` | **OFF** |
 | **xtp** | 证券 | `XTP` | 5 | 4 | ✅ | ✅ | L5 | Pos·Cap·Ord | `xtp.py`, `xtp_trade.py`；C++: `demo_xtp_md_dump` | **OFF** |
-| **oes** | 证券 · L2 专用 | `OES` | 6 | — | ✅ | — | **L2pb** | — | `oes.py`；C++: `demo_oes_md_dump` / `demo_md_l2_dump` (`oes`) | **OFF** |
 | **sipui** | 证券 · L2 专用 | `SIPUI` | 7 | — | ✅ | — | **L2pb** | — | `sipui.py`；C++: `demo_md_l2_dump` (`sipui`) | **OFF** |
 | **remd** | 证券 · L2 专用 | `REMD` | 8 | — | ✅ | — | **L2pb** | — | `remd.py`；C++: `demo_md_l2_dump` (`remd`) | **OFF** |
 | **gxmd** | 期货 · L2 专用 | `GXMD` | 9 | — | ✅ | — | L5 | — | `gxmd.py`；C++: `demo_md_l2_dump` (`gxmd`) | **OFF** |
 | **gxl2p** | 期货 · L2 专用 | `GXL2P` | 10 | — | ✅ | — | L5 | — | `gxl2p.py`；C++: `demo_md_l2_dump` (`gxl2p`) | **OFF** |
 | **dcel2** | 期货 · L2 专用 | `DCEL2` | 11 | — | ✅ | — | L5 | — | `dcel2.py`；C++: `demo_md_l2_dump` (`dcel2`) | **OFF** |
-| **oescap** | 证券 · L2 专用 | `OESCAP` | 12 | — | ✅ | — | **L2pb** | — | `oescap.py`；C++: `demo_md_l2_dump` (`oescap`) | **OFF** |
 | **ustpl2** | 期货 · L2 专用 | `USTPL2` | 13 | — | ✅ | — | L5 | — | `ustpl2.py`；C++: `demo_md_l2_dump` (`ustpl2`) | **OFF** |
 
-实盘只用 CTP，**除 CTP 外的适配器默认 OFF**；其中 gxmd / gxl2p / ustpl2 / dcel2 / oescap 的厂商预编译 `.so` 还需要较高 **GLIBCXX**，CentOS 7 上要换工具链才能用。需要时启用：
+实盘只用 CTP，**除 CTP 外的适配器默认 OFF**；其中 gxmd / gxl2p / ustpl2 / dcel2 的厂商预编译 `.so` 还需要较高 **GLIBCXX**，CentOS 7 上要换工具链才能用。需要时启用：
 
 ```bash
 bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 ```
 
-`build-minimal.sh` / `build-replay.sh` 会关闭 ustp/rem/xtp/oes 及全部 L2 行（仅保留 CTP + 核心）。
+`build-minimal.sh` / `build-replay.sh` 会关闭 ustp/rem/xtp 及全部 L2 行（仅保留 CTP + 核心）。
 
 ---
 
@@ -105,7 +99,7 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON -DPLOUTUS_BUILD_GXL2P=ON
 | `INSTR` (1) | **合约 / 品种信息** | `query_instrument()` | — |
 | `PLACEORDER` (4) | **在途委托** | — | — |
 
-**仅 Md、无 Td** 的行（OES、SIPUI、REMD 等）不参与查询；持仓/资金须连对应 **Td**（如 CTP / REM / USTP）。
+**仅 Md、无 Td** 的行（SIPUI、REMD 等）不参与查询；持仓/资金须连对应 **Td**（如 CTP / REM / USTP）。
 
 ### 各 Td 适配器支持矩阵
 
@@ -146,7 +140,7 @@ ploutus 统一出口为 Protobuf [`market_data_t`](../src/core/protobuf/market_d
 | 形态 | 字段 | 典型适配器 |
 |------|------|------------|
 | **L1 + 五档** | `lastprice`、`bid[]`/`ask[]`（最多 5 档） | CTP、REM、USTP、XTP、GXL2P、DCEL2、USTPL2 |
-| **L2 扩展 protobuf** | 上述 + `l2_snapshot`、`l2_best_order`、`l2_order`、`l2_trade` | **REMD**、**OES**、**SIPUI**、**OESCAP** |
+| **L2 扩展 protobuf** | 上述 + `l2_snapshot`、`l2_best_order`、`l2_order`、`l2_trade` | **REMD**、**SIPUI** |
 
 Signal Server 因子（`signals.conf`）当前以 **L1/五档** 为主；使用 **逐笔 `l2_order`/`l2_trade`** 前须确认 Ss 算法是否读取对应字段（多数示例因子用 `bv`/`tv` 等 L1 变量）。
 
@@ -186,7 +180,7 @@ ploutus_env.setup()
 from ploutus import mkt, db, prc, log
 
 # 示例：REMD 深度（需 SDK + -DPLOUTUS_BUILD_REMD=ON）
-MD_TYPE = mkt.Md.REMD   # OES→6, SIPUI→7, GXL2P→10, OESCAP→12 …
+MD_TYPE = mkt.Md.REMD   # SIPUI→7, GXL2P→10, USTPL2→13 …
 IP = "tcp://your-front:port"
 USER = "your_user"
 PASSWORD = "your_password"
@@ -213,7 +207,7 @@ md.run()
 bash scripts/run-ploutus.sh python2 src/examples/python/adapters/md_l2_template.py
 ```
 
-**检查 L2 是否落盘**：用 `mddata.py --full` 或解析 journal，查看 `HasField('l2_order')` 等（OES/REMD 类适配器）。
+**检查 L2 是否落盘**：用 `mddata.py --full` 或解析 journal，查看 `HasField('l2_order')` 等（REMD / SIPUI 类适配器）。
 
 ### Python 各柜台环境变量
 
@@ -221,12 +215,11 @@ bash scripts/run-ploutus.sh python2 src/examples/python/adapters/md_l2_template.
 
 | 脚本 | 必填环境变量 | 可选 |
 |------|-------------|------|
-| `oes.py` | `PLOUTUS_OES_MD_IP`, `_USER`, `_PASSWORD` | `_DB`（默认 `oes_db`） |
 | `sipui.py` | `PLOUTUS_SIPUI_MD_*` | — |
 | `remd.py` | `PLOUTUS_REMD_MD_*` | `_BROKER`, `_LOCATION` |
-| `gxmd.py` / `gxl2p.py` / `dcel2.py` / `oescap.py` / `ustpl2.py` | `PLOUTUS_<VENDOR>_MD_*` | `_BROKER`, `_LOCATION` |
+| `gxmd.py` / `gxl2p.py` / `dcel2.py` / `ustpl2.py` | `PLOUTUS_<VENDOR>_MD_*` | `_BROKER`, `_LOCATION` |
 
-C++ 对等：`demo_oes_md_dump`、统一 `demo_md_l2_dump`（`PLOUTUS_MD_L2_VENDOR`）。
+C++ 对等：统一 `demo_md_l2_dump`（`PLOUTUS_MD_L2_VENDOR`）。
 
 ### 启用 REMD 示例流程
 
@@ -237,7 +230,7 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_REMD=ON
 bash scripts/run-ploutus.sh python2 src/examples/python/adapters/md_l2_template.py
 ```
 
-**gxl2p / oescap**：另需 `bash scripts/check-libpcap.sh --fix`（见 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)）。
+**gxl2p**：另需 `bash scripts/check-libpcap.sh --fix`（见 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)）。
 
 ---
 

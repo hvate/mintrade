@@ -316,7 +316,7 @@
 | 误区 | 说明 |
 |------|------|
 | **只设 PYTHONPATH，不设运行时库路径** | `libc_mod.so` 和厂商 `.so` 在 `build/ploutus/`；需 `run-ploutus.sh` 或 `LD_LIBRARY_PATH` 指向该目录。见 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。 |
-| **在仓库里给 libpcap 建 symlink** | gxl2p/oescap 等可能要 `libpcap.so.0.8`；应在**系统 lib 目录**处理，用 `scripts/check-libpcap.sh`，不要污染 git 树。 |
+| **在仓库里给 libpcap 建 symlink** | gxl2p 可能要 `libpcap.so.0.8`；应在**系统 lib 目录**处理，用 `scripts/check-libpcap.sh`，不要污染 git 树。 |
 | **用系统 gcc 4.8 编译或运行** | 需要 **devtoolset-10** 编译；运行 `libc_mod.so` 若报 `CXXABI_1.3.11`，必须用 `run-ploutus.sh` 带上 toolset 的 `libstdc++.so.6`。 |
 | **混淆 `libs/` 与 `build/ploutus/`** | 静态库 `.a` 在仓库根 `libs/`；可执行/动态运行时包在 `build/ploutus/`。 |
 | **没录播数据就跑 replay** | `replayed_futures/` 可能无样本；用 `generate_replay_sample.py` 生成 `20161111.new`，或设 `PLOUTUS_REPLAY_*`。 |

@@ -358,7 +358,7 @@ TEST_CASE("md_merger drops ticks older than what was already delivered", "[md_me
 TEST_CASE("md_merger orders by total_volume when volume is per-trade", "[md_merger]")
 {
     fixture_t f;
-    // oescap / sipui / remd 和回放样例：volume 是单笔量（会变小），累计量在 total_volume。
+    // sipui / remd 和回放样例：volume 是单笔量（会变小），累计量在 total_volume。
     std::vector<market_data_t> ticks;
     for (int i = 0; i < 8; ++i)
     {

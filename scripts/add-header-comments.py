@@ -121,8 +121,6 @@ def infer_description(name, path):
         return "{0} — 解析相关配置/输入文本。".format(name)
     if "mapping" in rel or "Mapping" in name:
         return "{0} — 柜台字段与 protobuf 之间的映射（可单测，无需链 vendor SDK）。".format(name)
-    if name == "ini_file":
-        return "ini_file — OES 风格 INI 配置文件读取。"
     if name == "strcpy_s":
         return "strcpy_s — 平台字符串拷贝函数指针（运行时注入）。"
     if "fixture" in rel or "Fixture" in name:

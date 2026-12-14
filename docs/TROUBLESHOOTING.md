@@ -91,7 +91,7 @@ CTP SDK 的 `thostmduserapi_se.so` / `thosttraderapi_se.so` **无 `lib` 前缀**
 
 ### C++ vendor demo 链接报 `GLIBCXX_3.4.21` / `dlopen` / `uuid_generate`
 
-厂商预编译 `.so`（oescap、ustpl2 等）在 **链接阶段** 需要 devtoolset 的 `libstdc++.so.6`。`ploutus_set_cpp_demo_vendor` 与 `ploutus_link_vendor_so`（见 `cmake/PloutusCommon.cmake`）已自动处理；请用 devtoolset-10 编译：
+厂商预编译 `.so`（ustpl2、gxmd 等）在 **链接阶段** 需要 devtoolset 的 `libstdc++.so.6`。`ploutus_set_cpp_demo_vendor` 与 `ploutus_link_vendor_so`（见 `cmake/PloutusCommon.cmake`）已自动处理；请用 devtoolset-10 编译：
 
 ```bash
 scl enable devtoolset-10 bash
@@ -101,9 +101,9 @@ cmake --build build --target demo_md_l2_dump -j
 
 运行 C++ demo 时仍建议 `bash scripts/run-ploutus.sh build/bin/demo_*`（见上文 libstdc++ 小节）。
 
-### 启用 gxl2p / oescap 后链接或运行报 libpcap
+### 启用 gxl2p 后链接或运行报 libpcap
 
-见 [§ libpcap.so.0.8](#libpcapso08-gxl2p--oescap)。
+见 [§ libpcap.so.0.8](#libpcapso08gxl2p)。
 
 ---
 
@@ -216,7 +216,7 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_ZMQ=ON -DPLOUTUS_BUILD_AMQP=ON
 
 ---
 
-## libpcap.so.0.8（gxl2p / oescap）
+## libpcap.so.0.8（gxl2p）
 
 部分厂商库硬编码旧 soname **`libpcap.so.0.8`**。`sudo bash scripts/bootstrap-centos7.sh` 会安装 **`libpcap`** 并运行 **`scripts/fix-libpcap-soname.sh`**（系统 `/lib64` 与 `build/ploutus/` 本地 symlink）。
 

@@ -5,7 +5,7 @@
 ## 排除范围（第三方 SDK — 不管）
 
 - `thirdparty/**`
-- `src/adapters/*/v*/include/**`（如 CTP `v6.3.15/include/`、OES `v0.15.5.4-.../include/`）
+- `src/adapters/*/v*/include/**`（如 CTP `v6.3.15/include/`）
 - `src/adapters/*/x1v*/include/**`、`l2v*/include/**`
 - `src/adapters/sipui/sipui_*/**`
 - `tests/fakeit.hpp`

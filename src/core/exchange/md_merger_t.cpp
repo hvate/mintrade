@@ -110,7 +110,7 @@ namespace
     };
 
     // 累计成交量。各适配器口径不一：FTDC / DCE L2 的 volume 就是累计量、不填 total_volume；
-    // oescap / sipui / remd 和回放样例的 volume 是单笔量，累计量在 total_volume。
+    // sipui / remd 和回放样例的 volume 是单笔量，累计量在 total_volume。
     // 有 total_volume 就用它，否则用 volume。
     int64_t cumulative_volume(const market_data_t& data)
     {

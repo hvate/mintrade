@@ -31,9 +31,6 @@
 #include <xtp/md_exchange_t.h>
 #include <xtp/td_exchange_t.h>
 #endif
-#ifdef PLOUTUS_BUILD_OES
-#include <oes/md_exchange_t.h>
-#endif
 #ifdef PLOUTUS_BUILD_SIPUI
 #include <sipui/md_exchange_t.h>
 #endif
@@ -48,9 +45,6 @@
 #endif
 #ifdef PLOUTUS_BUILD_DCEL2
 #include <dcel2/md_exchange_t.h>
-#endif
-#ifdef PLOUTUS_BUILD_OESCAP
-#include <oescap/md_exchange_t.h>
 #endif
 #ifdef PLOUTUS_BUILD_USTPL2
 #include <ustpl2/md_exchange_t.h>
@@ -170,12 +164,6 @@ extern "C"
                 break;
 #endif
 
-#ifdef PLOUTUS_BUILD_OES
-            case 6:
-                (*md).reset(new oes::md_exchange_t(ip, user, password));
-                break;
-#endif
-
 #ifdef PLOUTUS_BUILD_SIPUI
             case 7:
                 (*md).reset(new sipui::md_exchange_t(ip, user, password));
@@ -203,12 +191,6 @@ extern "C"
 #ifdef PLOUTUS_BUILD_DCEL2
             case 11:
                 (*md).reset(new dcel2::md_exchange_t(ip, broker, user, password, location));
-                break;
-#endif
-
-#ifdef PLOUTUS_BUILD_OESCAP
-            case 12:
-                (*md).reset(new oescap::md_exchange_t(ip, broker, user, password, location));
                 break;
 #endif
 

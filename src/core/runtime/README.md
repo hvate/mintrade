@@ -74,5 +74,4 @@ engine.shutdown()   # 忘了调时，对象释放或解释器退出（atexit）�
 
 ## 已知缺口
 
-- OES 行情适配器的 `_spi_i` 自己起的行情 / 订阅回包线程不在 `shutdown()` 里停，仍在 `_spi_i` 析构时 join。
 - `SUB_SYM` 的行情订阅直接挂在 Md 上（local 时经 `md_cacher`），不经过 Ss 的分发节点，由 Md 关停来停。
