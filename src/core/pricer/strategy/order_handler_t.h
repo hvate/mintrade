@@ -40,6 +40,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace ploutus
 {
@@ -99,17 +100,25 @@ namespace ploutus
                     void recover_orders();
                     /** 发 UNS_SYM 并清空 market_data_ 绑定。 */
                     void unsubscribe();
-                    /** IOC 限价：与 smart_market 同 _pick_price 规则，exec_mode=SMART_LIMIT 时 regression 调用。 */
-                    void smart_limit_order(uint64_t timestamp, int64_t volume);
-                    /** IOC 限价：_pick_price（ask1+2tick / bid1-2tick），exec_mode=SMART_MARKET 时 regression 调用。 */
-                    void smart_market_order(uint64_t timestamp, int64_t volume);
-                    /** IOC 限价：按盘口量判断是否多跳 1 tick（大单穿透 bid/ask 深度）。 */
-                    void aggressive_limit_order(uint64_t timestamp, int64_t volume);
+                    /** IOC 限价：与 smart_market 同 _pick_price 规则，exec_mode=SMART_LIMIT 时 regression 调用。发出返回 true。 */
+                    bool smart_limit_order(uint64_t timestamp, int64_t volume);
+                    /**
+                     * IOC 限价：_pick_price（ask1+2tick / bid1-2tick），exec_mode=SMART_MARKET 时 regression 调用。
+                     * @param logical_id 见 place_limit_order
+                     * @return 发出返回 true
+                     */
+                    bool smart_market_order(uint64_t timestamp, int64_t volume, int32_t logical_id = 0);
+                    /** IOC 限价：按盘口量判断是否多跳 1 tick（大单穿透 bid/ask 深度）。发出返回 true。 */
+                    bool aggressive_limit_order(uint64_t timestamp, int64_t volume);
                     /** losswin 模式下由 losswin_handler 代为订阅，receptor 指向 losswin 而非 shared_from_this。 */
                     void subscribe_from_losswin(std::shared_ptr<i::receptor_i> receptor);
                     void unsubscribe_from_losswin(std::shared_ptr<i::receptor_i> receptor);
-                    /** GFD 限价：time_cond=GFD，挂单直至成交或显式撤单。 */
-                    void gfd_limit_order(uint64_t timestamp, int64_t volume, double price);
+                    /**
+                     * GFD 限价：time_cond=GFD，挂单直至成交或显式撤单。
+                     * @param logical_id 见 place_limit_order
+                     * @return 发出返回 true
+                     */
+                    bool gfd_limit_order(uint64_t timestamp, int64_t volume, double price, int32_t logical_id = 0);
                     /**
                      * 设置 ORD_STS 下游链；only_chain_traded 控制 NEW/ACCEPT 是否立即 chain_recv。
                      * true（默认）：仅终态（FILLED/CANCEL/REJECT 等 done）转发，避免 regression 过早看到挂单中间态。
@@ -118,9 +127,14 @@ namespace ploutus
                     void set_chain(std::shared_ptr<i::receptor_i> receptor, bool only_chain_traded = true);
                     /**
                      * 发单核心：先更新 position_monitor_ 理论持仓，再 trade_server_->send(PLC_ORD)。
-                     * local_id 由 Ts 在 recv 侧分配（非本类生成）；回报 ORD_STS 中带 Ts 填写的 local_id。
+                     * Ts 单号（回报里的 local_id）由 Ts 分配，发单时还不知道；每张单带一个本 handler 内唯一的 logical_id，
+                     * Ts 在每条回报里原样带回，第一条回报按它认出是哪张单（回报先后不一定等于发单先后）。
+                     * @param logical_id 调用方先用 new_logical_id() 取好的号（losswin 要在发出前登记），0 表示在这里取
+                     * @return 发出返回 true；关停、重启认领未完成、柜台未登录时丢弃，返回 false
                      */
-                    void place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond);
+                    bool place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond, int32_t logical_id = 0);
+                    /** 取一个新的 logical_id：本 handler 内唯一，从 1 起递增，可在任意线程调用。 */
+                    int32_t new_logical_id();
 
                     /** 重启认领已完成（或无需认领）：此前 place_limit_order 直接丢弃，避免先发单导致恢复的持仓采纳失败。 */
                     bool recovery_done() const { return recovery_done_; }
@@ -201,11 +215,19 @@ namespace ploutus
                     bool remove_order(uint64_t local_id);
                     /** 非终态 ORD_STS（ACCEPT / PARTIAL…）：登记或刷新挂单表，按 target_volume 正负分 bid/ask，保留撤单中标记；新登记返回 true。 */
                     bool upsert_order(const ploutus::protobuf::order_result_t& result);
-                    /** 挂单表里没有的单收到第一条回报：结清"已发出未确认"的计数；返回 true 表示确认前就被要求撤单，应立即补撤。 */
+                    /** 挂单表里没有的单收到第一条回报：按 logical_id 认领未确认单；返回 true 表示确认前就被要求撤单，应立即补撤。 */
                     bool on_first_report(const ploutus::protobuf::order_result_t& result);
                     bool is_known_order(uint64_t local_id);
 
                 private:
+                    /** 已发出、还没收到任何回报的单：策略还不知道它的 Ts 单号，不在挂单表里，cancel_all_orders 撤不到。 */
+                    struct unconfirmed_order_t
+                    {
+                        int32_t logical_id;     // 发单时取的号，Ts 在回报里带回
+                        int64_t volume;         // 带符号手数（买正卖负）
+                        bool    cancel_pending; // 确认前就被要求撤：第一条回报一到就撤
+                    };
+
                     /** 本地 GFD 挂单快照；撤单与 has_bid/has_ask 查询用，IOC 单 ACCEPT 后通常很快 remove。 */
                     struct order_info_t
                     {
@@ -262,13 +284,14 @@ namespace ploutus
                     // 完结后只保留最后一条，内存随订单数而非回报数增长。
                     std::map<uint64_t, std::unordered_set<std::string>> active_result_sigs_;
                     std::unordered_map<uint64_t, std::string> done_result_sig_;
-                    // 已发出、还没收到任何回报的单：Ts 回报前策略不知道单号，它们不在挂单表里，cancel_all_orders 撤不到。
                     // 以下都受 mutex_ 保护。
-                    int64_t unconfirmed_orders_{0};
-                    int64_t unconfirmed_buy_{0};             // 手，非负
-                    int64_t unconfirmed_sell_{0};            // 手，非负
-                    int64_t cancel_on_first_report_{0};      // 确认前就被要求撤的单数：按发单先后，第一条回报一到就撤
+                    // 未确认单按发单先后排；同时在途的通常只有几张，顺序查找比哈希表快，预留后发单不再分配内存
+                    std::vector<unconfirmed_order_t> unconfirmed_;
+                    int64_t unconfirmed_buy_{0};             // 未确认买单手数之和，非负
+                    int64_t unconfirmed_sell_{0};            // 未确认卖单手数之和，非负
+                    bool logical_id_missing_logged_{false};  // 已打过"回报不带 logical_id"的 WARN
                     std::unordered_set<uint64_t> recovered_ids_;  // 重启接管的旧单：它们的回报不计入未确认数
+                    std::atomic<uint32_t> logical_id_seq_{0};     // new_logical_id 的计数
                     std::weak_ptr<ploutus::i::sender_i> signal_server_;    // 发 SUB_SYM/UNS_SYM
                     std::shared_ptr<ploutus::i::sender_i> trade_server_;   // 发 PLC_ORD/ABT_ORD，通常为 trade_server_t
                     std::shared_ptr<position_monitor_t> position_monitor_; // 理论/实际持仓与 PnL，regression 读 get_position()

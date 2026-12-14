@@ -454,8 +454,9 @@ TEST_CASE("order_handler_t cancels orders that were not confirmed when cancel_al
     md.bid[0].price = md.ask[0].price = 30;
     oh->recv(msg_t{msg_t::ACK_MKT, &md});
 
-    oh->gfd_limit_order(100, 2, 25);
+    REQUIRE(oh->gfd_limit_order(100, 2, 25));
     REQUIRE(ts->places.size() == 1);
+    REQUIRE(ts->places[0].logical_id() == 1);
     REQUIRE_FALSE(oh->has_bid());
     REQUIRE(oh->open_buy_volume() == 2);
     REQUIRE(oh->open_sell_volume() == 0);
@@ -466,12 +467,14 @@ TEST_CASE("order_handler_t cancels orders that were not confirmed when cancel_al
     SECTION("the cancel goes out when the order is confirmed")
     {
         auto accept = gfd_report(7, order_result_t::ACCEPT, 2, 25);
+        accept.set_logical_id(1);
         oh->recv(msg_t{msg_t::ORD_STS, &accept});
         REQUIRE(ts->cancels.size() == 1);
         REQUIRE(ts->cancels[0].local_id() == 7);
         REQUIRE(oh->open_buy_volume() == 2);   // 撤单回来之前仍可能成交
 
         auto cancelled = gfd_report(7, order_result_t::CANCEL, 2, 25, 0, 2, true);
+        cancelled.set_logical_id(1);
         oh->recv(msg_t{msg_t::ORD_STS, &cancelled});
         REQUIRE(oh->open_buy_volume() == 0);
         REQUIRE(oh->get_position().theo_position == 0);
@@ -480,20 +483,55 @@ TEST_CASE("order_handler_t cancels orders that were not confirmed when cancel_al
     SECTION("an order sent after cancel_all_orders is left alone")
     {
         oh->gfd_limit_order(200, -2, 35);
+        REQUIRE(ts->places[1].logical_id() == 2);
         REQUIRE(oh->open_sell_volume() == 2);
 
         auto first = gfd_report(7, order_result_t::ACCEPT, 2, 25);
+        first.set_logical_id(1);
         oh->recv(msg_t{msg_t::ORD_STS, &first});
         auto second = gfd_report(8, order_result_t::ACCEPT, -2, 35);
+        second.set_logical_id(2);
         oh->recv(msg_t{msg_t::ORD_STS, &second});
         REQUIRE(ts->cancels.size() == 1);
         REQUIRE(ts->cancels[0].local_id() == 7);
         REQUIRE(oh->open_sell_volume() == 2);
     }
 
+    // Ts 本地拒单不等柜台，会越过前一张单的柜台确认先到：按先后对就会把撤单落到后发的单上，先发的单留在柜台
+    SECTION("a later order confirmed first does not take the pending cancel")
+    {
+        oh->gfd_limit_order(200, -2, 35);
+
+        auto second = gfd_report(8, order_result_t::ACCEPT, -2, 35);
+        second.set_logical_id(2);
+        oh->recv(msg_t{msg_t::ORD_STS, &second});
+        REQUIRE(ts->cancels.empty());
+        REQUIRE(oh->open_buy_volume() == 2);
+        REQUIRE(oh->open_sell_volume() == 2);
+
+        auto first = gfd_report(7, order_result_t::ACCEPT, 2, 25);
+        first.set_logical_id(1);
+        oh->recv(msg_t{msg_t::ORD_STS, &first});
+        REQUIRE(ts->cancels.size() == 1);
+        REQUIRE(ts->cancels[0].local_id() == 7);
+    }
+
+    SECTION("a report without logical_id falls back to send order")
+    {
+        oh->gfd_limit_order(200, -2, 35);
+
+        auto first = gfd_report(7, order_result_t::ACCEPT, 2, 25);
+        oh->recv(msg_t{msg_t::ORD_STS, &first});
+        REQUIRE(ts->cancels.size() == 1);
+        REQUIRE(ts->cancels[0].local_id() == 7);
+        REQUIRE(oh->open_buy_volume() == 2);
+        REQUIRE(oh->open_sell_volume() == 2);
+    }
+
     SECTION("an order whose first report is partial is cancelled at once")
     {
         auto partial = gfd_report(7, order_result_t::PARTIAL, 2, 25, 1);
+        partial.set_logical_id(1);
         oh->recv(msg_t{msg_t::ORD_STS, &partial});
         REQUIRE(ts->cancels.size() == 1);
         REQUIRE(ts->cancels[0].local_id() == 7);
@@ -503,11 +541,13 @@ TEST_CASE("order_handler_t cancels orders that were not confirmed when cancel_al
     SECTION("a rejected order uses up its pending cancel")
     {
         auto reject = gfd_report(7, order_result_t::REJECT, 2, 25, 0, 0, true);
+        reject.set_logical_id(1);
         oh->recv(msg_t{msg_t::ORD_STS, &reject});
         REQUIRE(oh->open_buy_volume() == 0);
 
         oh->gfd_limit_order(300, 2, 25);
         auto accept = gfd_report(9, order_result_t::ACCEPT, 2, 25);
+        accept.set_logical_id(2);
         oh->recv(msg_t{msg_t::ORD_STS, &accept});
         REQUIRE(ts->cancels.empty());
         REQUIRE(oh->open_buy_volume() == 2);
@@ -516,10 +556,49 @@ TEST_CASE("order_handler_t cancels orders that were not confirmed when cancel_al
     SECTION("an order filled on its first report needs no cancel")
     {
         auto filled = gfd_report(7, order_result_t::FILLED, 2, 25, 2, 0, true);
+        filled.set_logical_id(1);
         oh->recv(msg_t{msg_t::ORD_STS, &filled});
         REQUIRE(ts->cancels.empty());
         REQUIRE(oh->open_buy_volume() == 0);
     }
+}
+
+// 已经认领过、也已离开挂单表的单再来一条回报，不能当成别的未确认单的第一条回报
+TEST_CASE("order_handler_t ignores a late report of an order already confirmed", "[order_handler]")
+{
+    auto ts = make_shared<silent_ts_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto oh = make_shared<order_handler_t>("c", "c log", 2, pm, ts, nullptr);
+
+    ploutus::types::market_data_t md;
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 30;
+    oh->recv(msg_t{msg_t::ACK_MKT, &md});
+
+    oh->gfd_limit_order(100, 2, 25);
+    auto accept = gfd_report(7, order_result_t::ACCEPT, 2, 25);
+    accept.set_logical_id(1);
+    oh->recv(msg_t{msg_t::ORD_STS, &accept});
+    auto filled = gfd_report(7, order_result_t::FILLED, 2, 25, 2, 0, true);
+    filled.set_logical_id(1);
+    oh->recv(msg_t{msg_t::ORD_STS, &filled});
+    REQUIRE_FALSE(oh->has_bid());
+
+    oh->gfd_limit_order(200, 3, 24);
+    REQUIRE(oh->open_buy_volume() == 3);
+
+    auto late = gfd_report(7, order_result_t::CANCEL, 2, 25, 2, 0, true);
+    late.set_logical_id(1);
+    oh->recv(msg_t{msg_t::ORD_STS, &late});
+    REQUIRE(oh->open_buy_volume() == 3);
+
+    // 后发的单还在未确认里：cancel_all_orders 要等它的第一条回报来撤
+    oh->cancel_all_orders();
+    auto second = gfd_report(9, order_result_t::ACCEPT, 3, 24);
+    second.set_logical_id(2);
+    oh->recv(msg_t{msg_t::ORD_STS, &second});
+    REQUIRE(ts->cancels.size() == 1);
+    REQUIRE(ts->cancels[0].local_id() == 9);
 }
 
 TEST_CASE("order_handler_t drops new orders while the Td is not logged in", "[order_handler][td_session]")
@@ -543,7 +622,7 @@ TEST_CASE("order_handler_t drops new orders while the Td is not logged in", "[or
     CHECK_FALSE(oh.td_connected());
 
     // 理论持仓不动，柜台也收不到
-    oh.gfd_limit_order(12345, 10, 25);
+    CHECK_FALSE(oh.gfd_limit_order(12345, 10, 25));
     CHECK(oh.get_position().theo_position == 0);
     place_order_t sent;
     CHECK_FALSE(td->dequeue(sent));

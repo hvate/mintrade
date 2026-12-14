@@ -270,7 +270,7 @@
    ./ut "[split]"                 # 8：反手拆单（平仓段 + 开仓段、父子单回报与撤单）
    ./ut "[account_guard]"         # 6：报单 / 撤单笔数、亏损熔断、停止交易
    ./ut "[td_session]"            # 7：柜台断线拒单、重连核对挂单、策略暂停下单、转给 Python 回调
-   ./ut "[order_handler]"         # 8：策略侧下单 / 拒单回滚 / 断线暂停
+   ./ut "[order_handler]"         # 9：策略侧下单 / 拒单回滚 / 断线暂停 / 按 logical_id 认领回报
    ./ut "[strat_position]"        # 1：position_monitor_t 本地账
    ./ut "[regression][risk]"      # Trade Server 零 max_size 拒单（见 CONFIG risk.conf）
    ```

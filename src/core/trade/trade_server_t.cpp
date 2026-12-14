@@ -66,6 +66,7 @@ namespace
         result.set_cancel_volume(0);
         result.set_direction(order.direction());
         result.set_time_condition(order.time_condition());
+        if (order.has_logical_id()) result.set_logical_id(order.logical_id());
         return result;
     }
 

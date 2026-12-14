@@ -85,7 +85,7 @@ place_order(contract, price, volume, is_open, is_ioc, is_etf, logical_id=0, dire
 | `is_open` | bool | 仅当 `direction==NONE`(5) 时生效：`True`→`OPEN`，`False`→`CLOSE_TODAY` |
 | `is_ioc` | bool | `True`→IOC（立即成交剩余撤销），`False`→GFD（当日有效） |
 | `is_etf` | bool | `True`→ETF 单，期货用 `False`（`NORMAL`） |
-| `logical_id` | int | 策略侧逻辑单号，原样出现在 `order_result_t.logical_id`；**柜台不认，不能用来撤单** |
+| `logical_id` | int | 策略侧逻辑单号，原样出现在 `order_result_t.logical_id`（经 Ts 下单时每条回报都带）；**柜台不认，不能用来撤单**。C++ 策略由 `order_handler_t` 自动分配，用来认领第一条回报 |
 | `direction` | int | 开平枚举，默认 `5`（`NONE`）才看 `is_open`。见下表 |
 
 `place_order_t.direction_t`（开平，**不是买卖**）：

@@ -47,6 +47,7 @@ namespace
                     result.set_status(order_result_t::REJECT);
                     result.set_done(true);
                     result.set_reason(order_result_t::SELF_TRADE);
+                    result.set_logical_id(static_cast<place_order_t*>(msg.buf)->logical_id());
                     msg_t rsp = { msg_t::ORD_STS, &result };
                     receptor->recv(rsp);
                     reject_next_ = false;
@@ -668,13 +669,16 @@ namespace
                 return true;
             }
 
-            void report(uint64_t id, order_result_t::status_t status, int64_t filled, double price, bool done)
+            void report(uint64_t id, order_result_t::status_t status, int64_t filled, double price, bool done,
+                        order_result_t::reject_reason_t reason = order_result_t::NO_ERROR)
             {
                 const auto& order = orders_[id].first;
                 order_result_t result;
                 result.set_local_id(id);
+                result.set_logical_id(order.logical_id());
                 result.set_contract(order.contract());
                 result.set_status(status);
+                result.set_reason(reason);
                 result.set_target_px(order.price());
                 result.set_target_vo(order.volume());
                 result.set_filled_volume(filled);
@@ -743,6 +747,55 @@ TEST_CASE("losswin handler binds orders when Ts does not forward NEW", "[losswin
     }
     const std::set<uint64_t> expected{ base_id, profit_id };
     REQUIRE(canceled_ids == expected);
+}
+
+// Ts 本地风控拒单不等柜台，后发单的拒单会越过先发单的柜台确认先到；按先后绑定就会把先发单的回报绑到后发单的 bracket 上
+TEST_CASE("losswin handler binds reports by logical_id when they arrive out of order", "[losswin]")
+{
+    auto ts = make_shared<ts_without_new_t>();
+    auto fake_md = make_shared<fake_md_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto poh = make_shared<order_handler_t>("c", "c log", 2, pm, ts, fake_md);
+    auto losswin = make_shared<losswin_handler_t>(poh, 2);
+    auto test = make_shared<test_t>();
+    poh->set_chain(losswin, false);
+    losswin->set_chain(test);
+
+    ploutus::types::market_data_t md;
+    msg_t msg{msg_t::ACK_MKT, &md};
+    losswin->recv(msg);
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 10;
+    msg.type = msg_t::PUB_MKT;
+    losswin->recv(msg);
+
+    place_order_t place;
+    const auto first_lid = losswin->place_limit_order(0, 10, 10, 20, 5);
+    const auto first_id = ts->take_placed(place);
+    const auto first_logical = place.logical_id();
+    const auto second_lid = losswin->place_limit_order(0, 6, 9, 19, 4);
+    const auto second_id = ts->take_placed(place);
+    REQUIRE(first_logical > 0);
+    REQUIRE(place.logical_id() != first_logical);
+
+    // 后发单先被拒（不在风控拒单名单里的原因，走第一条回报绑定）
+    ts->report(second_id, order_result_t::REJECT, 0, 0, true, order_result_t::EXCEED_ORDER_LIMIT);
+    order_result_t result;
+    while (test->dequeue(result)) REQUIRE(result.local_id() != first_lid);
+
+    // 先发单随后部分成交：要按它自己的 bracket 补止盈腿
+    ts->report(first_id, order_result_t::PARTIAL, 4, 10, false);
+    bool saw_first = false;
+    while (test->dequeue(result))
+    {
+        REQUIRE(result.local_id() != second_lid);
+        saw_first = saw_first || result.local_id() == first_lid;
+    }
+    REQUIRE(saw_first);
+    REQUIRE(ts->has_placed());
+    ts->take_placed(place);
+    REQUIRE(place.price() == 20);
+    REQUIRE(place.volume() == -4);
 }
 
 TEST_CASE("get_losswin keeps one instance per order handler and key", "[losswin]")

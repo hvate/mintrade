@@ -150,7 +150,8 @@
 - [x] **移除 DFITC 适配器**：删 `src/adapters/dfitc`（XSPEED 行情 / L2 / X1 Td）、`include/ploutus/dfitc`、`demo_dfitc_md_dump` / `dfitc.py`、`PLOUTUS_BUILD_DFITC` 及 Python 绑定分支；Md type 2/3、Td type 2 空出不复用
 - [x] **行情 tick 按合约保序**：`lf_thread_pool` 队列为 FIFO；`dist_thread_pool::notify_task(key, task)` 按合约哈希固定 worker；FTDC 行情、ZMQ / AMQP 行情按 key 分发
 - [x] **多路行情主备 `md_merger_t`**：同一合约订阅多路行情，先到先用、去重保序，断流 / 落后告警，坏时间戳丢弃、基准污染自动恢复；见 [docs/MD_FAILOVER.md](docs/MD_FAILOVER.md)；Python 端 `mkt.MdMerger`（`new_md_merger` / `md_merger_stats`）。累计成交量优先取 `total_volume`（oescap / sipui / remd 的 `volume` 是单笔量）
-- [x] **losswin 放锁后再下单**：`losswin_handler_t` 持 `mutex_` 时只把下单 / 撤单记进 `outbox_`，放锁后由 `flush_orders` 单线程按登记顺序发出（NEW 回报按 `pending_keys_` 先后绑定，顺序不能乱）；消除与 FTDC `plc_mutex_` 的锁序环（TSan 2 处 lock-order-inversion → 0）。顺带修 `terminate` 遍历 `records_` 时 `stop_order_nolock` 删元素导致的迭代器失效；测试 `losswin handler does not hold its lock while sending orders`
+- [x] **losswin 放锁后再下单**：`losswin_handler_t` 持 `mutex_` 时只把下单 / 撤单记进 `outbox_`，放锁后由 `flush_orders` 单线程按登记顺序发出（第一条回报现按 `logical_id` 绑定 pending 单，见下条）；消除与 FTDC `plc_mutex_` 的锁序环（TSan 2 处 lock-order-inversion → 0）。顺带修 `terminate` 遍历 `records_` 时 `stop_order_nolock` 删元素导致的迭代器失效；测试 `losswin handler does not hold its lock while sending orders`
+- [x] **第一条回报按 `logical_id` 认领**：`order_handler_t` 发单时取本 handler 内唯一的 `logical_id`，Ts 在每条回报里带回（本地拒单 `make_reject_result` 带、柜台回报不带时账本 `apply_report` 按下单请求补）。未确认单改成小数组（预留 16，顺序查找，发单不分配），`cancel_all_orders` 逐张标记；`losswin_handler_t` 的 pending 表按 `logical_id` 存，发不出去的单当场删除。原先按回报先后对，Ts 本地拒单越过前一张单的柜台确认时会把补撤 / bracket 绑错单。回报不带号时退回按先后，WARN 一次。测试 `a later order confirmed first does not take the pending cancel`、`ignores a late report of an order already confirmed`、`losswin handler binds reports by logical_id when they arrive out of order`
 - [x] **`regression_t` 按 pricer 类型拆分**：每种 `pricer_type` 一个 `pricer_mode_t` 子类（`src/core/pricer/strategy/modes/`），参数读取与交易逻辑放在一起；`regression_t` 只留公共状态、风控、订单链，`pricer_type` 分支只在 `pricer_mode_t::create` 一处；FAST 的快照与在途标记在 `fast_mode_t`；只更新交易状态的模式用默认 `on_result`。`pricer_mode_golden_test.cpp` 覆盖 13 种模式，逐笔下单 / 撤单 / 成交 / 状态与 `tests/strategy/golden/*.txt` 一致。未知 `pricer_type` 抛异常；`SAME_TICK_PATS` 读 take 参数（`take` / `low_take` 必填）；`param_` / `market_data_` 构造时初始化
 - [ ] **回放样例累计量会回退**：`demo_generate_replay_sample.cpp` 里 `cum_vol = (i+1)*vol_delta` 不单调（2,6,12,20,10…），`total_volume` 应为逐笔累加；改它会变 `rb20161111.new` 与 CI 回放基线，待定
 
@@ -274,7 +275,7 @@
 - **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
 - **C++ demo**：`src/examples/cpp/` **38** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/OES/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
-- **单测**：`ploutus_ut` 默认 **369** 例，加隐藏用例共 **372**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **8**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
+- **单测**：`ploutus_ut` 默认 **371** 例，加隐藏用例共 **374**（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **61** 例（`[trade_server]` **49**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**；`[order_handler]` **9**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 - **示例覆盖率**：12 适配器最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/adapters/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
@@ -355,7 +356,7 @@ cd ploutus
 ./ut "[split]"                   # 8：反手拆单（平仓段 + 开仓段、父子单回报与撤单）
 ./ut "[account_guard]"           # 6：报单 / 撤单笔数、亏损熔断、停止交易
 ./ut "[td_session]"              # 5：柜台断线拒单、重连核对挂单、策略暂停下单
-./ut "[order_handler]"           # 8：策略侧下单 / 拒单回滚 / 撤单 / 断线暂停
+./ut "[order_handler]"           # 9：策略侧下单 / 拒单回滚 / 撤单 / 断线暂停 / 按 logical_id 认领回报
 ./ut "[strat_position]"          # 3：position_monitor_t 本地账
 ./ut "[logger][core]"            # logger 单测
 ./ut "[fix][market_data]"        # FIX market_data 头

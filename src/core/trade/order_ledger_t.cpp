@@ -426,6 +426,9 @@ namespace ploutus
 
             order_result_t result = incoming;
             result.set_local_id(ts_id);
+            // 策略按 logical_id 认领第一条回报；Td 不一定回传，以下单请求为准
+            if (record.place_order.has_logical_id()) result.set_logical_id(record.place_order.logical_id());
+
             if (result.exchange_id().empty() && !record.result.exchange_id().empty()) result.set_exchange_id(record.result.exchange_id());
 
             // 启动挂单快照可能把本 Ts 自己的委托也当成外部挂单记下，拿到交易所编号后标记为非外部

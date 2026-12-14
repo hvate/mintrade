@@ -118,7 +118,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[td_session]` | `trade/td_session_test.cpp`、`strategy/order_handler_test.cpp` | 柜台未登录时 Ts 拒新单并通知策略、重新登录后逐笔查挂单并再查资金、登记时柜台还在登录；`order_handler_t` 断线期间丢弃新单；`callback_trader_t` / `callback_pricer_t` 把状态转给 Python 回调（**7** 例，2 例也带 `[callback]`） |
 | `[selftrade]` | `trade/self_trader_test.cpp` | `self_trader_t` 本地/Ts 边界 |
 | `[strat_position]` | `strategy/position_monitor_test.cpp` | 策略本地仓位账 / PnL；每笔成交按所属委托价算理论价与滑点 |
-| `[order_handler]` | `strategy/order_handler_test.cpp` | 策略本地仓位账：PLC_ORD 预扣、ORD_STS 增量更新、不向 Ts 查询 |
+| `[order_handler]` | `strategy/order_handler_test.cpp` | 策略本地仓位账：PLC_ORD 预扣、ORD_STS 增量更新、不向 Ts 查询；第一条回报按 `logical_id` 认领未确认单（乱序、迟到回报） |
 | `[exchange]` `[md_replayer]` | `backtest/md_replayer_test.cpp` | 录播 `SUB_MKT` → `ACK_MKT` → `PUB_MKT` 步进；回调里关停当前这条推完就返回、别的线程关停等回放返回（**3** 例，2 例也带 `[shutdown]`） |
 | `[exchange]` `[td_rander]` | `backtest/td_rander_test.cpp` | 放行率 / 拒单率边界、固定 seed 可复现、拒单累计量自洽（**5** 例；Ts 记账另 1 例在 `trade_server_test.cpp`） |
 | `[exchange]` `[td_pats]` | `backtest/td_pats_test.cpp` | PATS 仿真撮合（**2** 例） |
@@ -258,7 +258,7 @@ cd build-ut/ploutus && ./ut "[bridge]"
 | 限额日志 | 加载 / 重载 `risk.conf` 打每个合约生效的 `max_size` / `max_net_size` / `close_order`；删掉的按品种配置回到默认值并 WARN（`[ledger]`） |
 | 盘中资金对账 | `capital_check_seconds` 到点再查资金、改成 0 停止；保证金 / 余量连续两次超差才 WARN（`[capital_check]`） |
 
-文件内共 **61** 例：`[trade_server]`×49（其中 `[shutdown]`×2）、`[self_trade]`×8、`[margin]`×9、`[ledger]`×1、`[capital_check]`×2（标签有交叉）。账本随机不变量见 [`order_ledger_invariant_test.cpp`](trade/order_ledger_invariant_test.cpp)，订单日志与重启接管见 [`order_recovery_test.cpp`](trade/order_recovery_test.cpp)，反手拆单见 [`order_split_test.cpp`](trade/order_split_test.cpp)（`[split]`×8），账户级关卡见 [`account_guard_test.cpp`](trade/account_guard_test.cpp)，柜台连接状态见 [`td_session_test.cpp`](trade/td_session_test.cpp)。策略侧另见 [`order_handler_test.cpp`](strategy/order_handler_test.cpp)（`[order_handler]`×8）与 [`position_monitor_test.cpp`](strategy/position_monitor_test.cpp)（`[strat_position]`×3）。
+文件内共 **61** 例：`[trade_server]`×49（其中 `[shutdown]`×2）、`[self_trade]`×8、`[margin]`×9、`[ledger]`×1、`[capital_check]`×2（标签有交叉）。账本随机不变量见 [`order_ledger_invariant_test.cpp`](trade/order_ledger_invariant_test.cpp)，订单日志与重启接管见 [`order_recovery_test.cpp`](trade/order_recovery_test.cpp)，反手拆单见 [`order_split_test.cpp`](trade/order_split_test.cpp)（`[split]`×8），账户级关卡见 [`account_guard_test.cpp`](trade/account_guard_test.cpp)，柜台连接状态见 [`td_session_test.cpp`](trade/td_session_test.cpp)。策略侧另见 [`order_handler_test.cpp`](strategy/order_handler_test.cpp)（`[order_handler]`×9）与 [`position_monitor_test.cpp`](strategy/position_monitor_test.cpp)（`[strat_position]`×3）。
 
 ```bash
 cd build-ut/ploutus && ./ut "[trade_server]"

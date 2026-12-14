@@ -483,21 +483,16 @@ void losswin_handler_t::handle_market()
     }
 }
 
-void losswin_handler_t::enqueue_pending(record_t record)
-{
-    const uint64_t key = next_pending_key_++;
-    pending_orders_[key] = std::move(record);
-    pending_keys_.push(key);
-}
-
+// 先取号登记 pending 再入 outbox：发单时同步回调进来的回报也能按号找到它
 void losswin_handler_t::queue_order(record_t record, action_t::kind_t kind, uint64_t timestamp, int64_t volume, double price)
 {
-    enqueue_pending(std::move(record));
     action_t action;
     action.kind = kind;
     action.timestamp = timestamp;
     action.volume = volume;
     action.price = price;
+    action.logical_id = order_handler_->new_logical_id();
+    pending_orders_.emplace(action.logical_id, std::move(record));
     outbox_.push_back(action);
 }
 
@@ -533,18 +528,19 @@ void losswin_handler_t::flush_orders()
             outbox_.pop_front();
         }
 
+        bool sent = true;
         try
         {
             switch (action.kind)
             {
                 case action_t::MARKET:
-                    order_handler_->smart_market_order(action.timestamp, action.volume);
+                    sent = order_handler_->smart_market_order(action.timestamp, action.volume, action.logical_id);
                     break;
                 case action_t::GFD:
-                    order_handler_->gfd_limit_order(action.timestamp, action.volume, action.price);
+                    sent = order_handler_->gfd_limit_order(action.timestamp, action.volume, action.price, action.logical_id);
                     break;
                 case action_t::IOC:
-                    order_handler_->place_limit_order(action.timestamp, action.volume, action.price, place_order_t::IOC);
+                    sent = order_handler_->place_limit_order(action.timestamp, action.volume, action.price, place_order_t::IOC, action.logical_id);
                     break;
                 case action_t::CANCEL:
                     order_handler_->cancel_limit_order(action.order_id);
@@ -557,26 +553,40 @@ void losswin_handler_t::flush_orders()
             flushing_ = false;
             throw;
         }
+
+        if (!sent)
+        {
+            // order_handler 没发出去（关停、重启认领未完成、柜台未登录）：不会有回报，pending 留着就永远绑不上
+            std::unique_lock<std::recursive_mutex> lock(mutex_);
+            pending_orders_.erase(action.logical_id);
+            PLOUTUS_LOGW("{} order not sent, drop pending logical_id={} volume={}", tag_, action.logical_id, action.volume);
+        }
     }
 }
 
+// 按回报里的 logical_id 找登记的单；回报不带号（发单方没回传）时退回取最早登记的那张
 void losswin_handler_t::handle_new_order(const order_result_t& result)
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
 
-    if (pending_keys_.empty())
+    auto it = pending_orders_.end();
+    if (result.logical_id() > 0)
     {
-        PLOUTUS_LOGE("{} no pending order when handling ORD_STS", tag_);
-        return;
+        it = pending_orders_.find(result.logical_id());
+    }
+    else if (!pending_orders_.empty())
+    {
+        it = pending_orders_.begin();
+        if (!logical_id_missing_logged_)
+        {
+            logical_id_missing_logged_ = true;
+            PLOUTUS_LOGW("{} report without logical_id local_id={}, bind pending orders by send order", tag_, result.local_id());
+        }
     }
 
-    const uint64_t key = pending_keys_.front();
-    pending_keys_.pop();
-
-    auto it = pending_orders_.find(key);
     if (it == pending_orders_.end())
     {
-        PLOUTUS_LOGE("{} pending key {} not found", tag_, key);
+        PLOUTUS_LOGE("{} no pending order for local_id={} logical_id={}", tag_, result.local_id(), result.logical_id());
         return;
     }
 
@@ -855,12 +865,13 @@ static bool is_risk_control_reject(const order_result_t& result)
 }
 
 // Ts 不向策略转发 Td 的 NEW，策略收到的第一条回报可能已是 ACCEPT/成交。
-// 单号还不认识且有待确认的下单时，按下单顺序用这条回报绑定，累计量从零算起，
+// 单号还不认识且这条回报对得上一张待确认的下单时，用它绑定，累计量从零算起，
 // 后续 handle_base_order 才能按差额补止盈。
 void losswin_handler_t::bind_if_first_report(const order_result_t& result)
 {
     const auto rid = result.local_id();
-    if (pending_keys_.empty()
+    const bool has_pending = result.logical_id() > 0 ? pending_orders_.count(result.logical_id()) != 0 : !pending_orders_.empty();
+    if (!has_pending
         || records_.by_rid().find(rid) != records_.by_rid().end()
         || profits_.count(rid) || flats_.count(rid) || terms_.count(rid))
     {

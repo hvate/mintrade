@@ -175,7 +175,9 @@ tgt_px = signal_value × ticksize + signal.mid_px
 
 `theo_position` 由 `position_monitor_t` 维护（见 §3.3）：发单即计入预期持仓，成交/撤单后修正。它是买卖在途量的**代数和**，买单和卖单会相互抵掉，所以不能单凭它判断还能下多少：`take_trading_logic` 另按 `order_handler_t::open_buy_volume()` / `open_sell_volume()`（挂单表剩余量 + 已发出未回报的量）收紧下单量。
 
-Ts 收单后异步处理，策略在第一条回报（通常是 ACCEPT）到达前不知道单号，这类单不在挂单表里。`cancel_all_orders()` 撤不到它们时会记下来，等它们的第一条回报一到就补撤（日志 `was asked to cancel before it was confirmed, cancel now`）；在 `cancel_all_orders()` 之后才发出的单不受影响。
+Ts 收单后异步处理，策略在第一条回报（通常是 ACCEPT）到达前不知道单号，这类单不在挂单表里。`cancel_all_orders()` 撤不到它们时会逐张记下来，等它们的第一条回报一到就补撤（日志 `was asked to cancel before it was confirmed, cancel now`）；在 `cancel_all_orders()` 之后才发出的单不受影响。
+
+第一条回报靠 `logical_id` 认出是哪张单：`order_handler_t` 发单时给每张单取一个本 handler 内唯一的号（从 1 递增），Ts 在每条回报里原样带回（本地风控拒单也带，柜台回报不带时由 Ts 按下单请求补上）。不能按回报先后对：Ts 本地拒单不等柜台，后发单的拒单会越过先发单的柜台确认先到。回报不带 `logical_id`（发单方没回传）时退回按发单先后认领，WARN `report without logical_id` 只打一次。止盈止损（`losswin_handler_t`）登记 bracket 时也用同一个号绑定第一条回报；没发出去的单（关停、重启认领未完成、柜台未登录）当场从待绑定表里删掉。
 
 ### 2.4 怎么选 exec_mode（简要）
 

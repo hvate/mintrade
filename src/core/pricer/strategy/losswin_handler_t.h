@@ -20,7 +20,6 @@
 #include <set>
 #include <mutex>
 #include <deque>
-#include <queue>
 #include <atomic>
 #include <memory>
 #include <vector>
@@ -39,7 +38,7 @@ namespace ploutus
              *
              * 锁与发单：mutex_ 内只改状态，下单 / 撤单先记进 outbox_，放锁后由 flush_orders 发出。
              * 持锁调 order_handler 会和柜台锁（如 FTDC plc_mutex_，持锁回调 NEW 进来）形成锁序环。
-             * NEW 回报按 pending_keys_ 的先后绑定，所以真正发单的顺序必须与登记顺序一致：
+             * 登记时向 order_handler 取 logical_id，第一条回报按它绑定 pending 单（回报先后不一定等于发单先后）。
              * 同一时刻只有一个线程在发，其它线程（或发单时同步回调进来的本线程）登记的单交给它按序发完。
              */
             class losswin_handler_t : public i::receptor_wchain_i, public std::enable_shared_from_this<losswin_handler_t>
@@ -151,16 +150,15 @@ namespace ploutus
                         int64_t  volume = 0;
                         double   price = 0;
                         uint64_t order_id = 0;   // CANCEL：要撤的 Ts local_id
+                        int32_t  logical_id = 0; // 下单：登记 pending 时取的号，随单发出
                     };
-                    /** 登记一笔下单：pending 与 outbox 同在 mutex_ 内入队，保证两边顺序一致。须持 mutex_。 */
+                    /** 登记一笔下单：取 logical_id，pending 与 outbox 同在 mutex_ 内入队。须持 mutex_。 */
                     void queue_order(record_t record, action_t::kind_t kind, uint64_t timestamp, int64_t volume, double price);
                     /** 登记撤单。须持 mutex_。 */
                     void queue_cancel(uint64_t order_id);
                     /** 发出 outbox_ 里的动作；调用方不能持 mutex_。已有线程在发时直接返回，由它发完。 */
                     void flush_orders();
-                    /** 登记已发出、待 NEW 回报绑定 rid 的单。 */
-                    void enqueue_pending(record_t record);
-                    /** 第一条回报不是 NEW 时（经 Ts 下单）用它绑定 pending 单。 */
+                    /** 第一条回报不是 NEW 时（经 Ts 下单）用它绑定 pending 单。须持 mutex_。 */
                     void bind_if_first_report(const ploutus::protobuf::order_result_t& result);
                     void handle_new_order(const ploutus::protobuf::order_result_t& result);
                     /** 合并柜台回报到 local_result；@return 是否应继续处理。 */
@@ -314,8 +312,7 @@ namespace ploutus
                     std::recursive_mutex mutex_;
                     dual_unique_index_t records_;                        // 活跃 bracket 双索引；remove 时 erase
                     std::set<uint64_t> to_places_;                       // 下一 tick handle_market 待下单的 lid 集合
-                    std::queue<uint64_t> pending_keys_;                  // 已发单、待 NEW 回报确认的 key（按下单顺序）
-                    std::deque<action_t> outbox_;                        // 待发动作，顺序与 pending_keys_ 一致
+                    std::deque<action_t> outbox_;                        // 待发动作，按登记顺序
                     bool flushing_ = false;                              // 有线程正在 flush_orders 发单（mutex_ 保护）
                     std::shared_ptr<order_handler_t> order_handler_;     // 实际发单与行情订阅代理
 
@@ -330,8 +327,8 @@ namespace ploutus
                     std::set<uint64_t> terms_;                           // 已进入终止流程的 rid 集合
                     std::atomic<int64_t> term_flat_{0};                  // 终止 flatten 在途标志
                     std::atomic<uint64_t> term_ticks_{0};                // terminate(N) 设置；N tick 后 place_terminate
-                    std::unordered_map<uint64_t, record_t> pending_orders_;       // key=pending key（与 lid 无关）
-                    uint64_t next_pending_key_ = 0;                               // pending_orders_ 的 key 计数
+                    std::map<int32_t, record_t> pending_orders_;                  // 已登记、待第一条回报绑定的单（key=logical_id，有序：回报不带号时取最早的）
+                    bool logical_id_missing_logged_ = false;                      // 已打过"回报不带 logical_id"的 WARN
                     std::unordered_map<uint64_t, record_t> profits_, flats_;      // 已 spawn 的止盈/flatten 腿缓存（按 lid）
                     std::unordered_map<uint64_t, int64_t> to_profits_, to_flats_; // 待补止盈/flat 量（主单成交后扣减）
             };

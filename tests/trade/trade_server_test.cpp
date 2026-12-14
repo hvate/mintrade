@@ -426,14 +426,17 @@ TEST_CASE("trade_server rejects order before forwarding to td", "[trade][trade_s
     auto strat = make_shared<strategy_collector_t>();
 
     auto order = make_order("rb1705", 100, 3200.0);
+    order.set_logical_id(41);
     msg_t msg = {msg_t::PLC_ORD, &order};
     ts->send(msg, strat);
     ts->wait_idle();
 
+    // 策略按 logical_id 认领第一条回报：本地拒单也要带回
     REQUIRE(strat->results().size() == 1);
     REQUIRE(strat->results().back().done());
     REQUIRE(strat->results().back().status() == order_result_t::REJECT);
     REQUIRE(strat->results().back().reason() == order_result_t::EXCEED_MAX_POS);
+    REQUIRE(strat->results().back().logical_id() == 41);
     REQUIRE_FALSE(td->cancel_seen());
     REQUIRE(td->last_td_local_id() == 0);
 
@@ -441,12 +444,14 @@ TEST_CASE("trade_server rejects order before forwarding to td", "[trade][trade_s
     REQUIRE_FALSE(ts->has_receptor_for_test(rejected_local_id));
 
     auto ok_order = make_order("rb1705", 10, 3200.0);
+    ok_order.set_logical_id(42);
     msg_t ok_msg = {msg_t::PLC_ORD, &ok_order};
     ts->send(ok_msg, strat);
     ts->wait_idle();
 
     REQUIRE(strat->results().size() == 2);
     REQUIRE(strat->results().back().status() == order_result_t::ACCEPT);
+    REQUIRE(strat->results().back().logical_id() == 42);
     const auto success_local_id = strat->results().back().local_id();
     REQUIRE(success_local_id != rejected_local_id);
     REQUIRE(ts->has_receptor_for_test(success_local_id));
@@ -462,9 +467,11 @@ TEST_CASE("trade_server rejects order before forwarding to td", "[trade][trade_s
     td->report(fill);
     ts->wait_idle();
 
+    // 柜台回报不带 logical_id，Ts 按下单请求补上
     REQUIRE(strat->results().size() == 3);
     REQUIRE(strat->results().back().local_id() == success_local_id);
     REQUIRE(strat->results().back().status() == order_result_t::FILLED);
+    REQUIRE(strat->results().back().logical_id() == 42);
     REQUIRE_FALSE(ts->has_receptor_for_test(success_local_id));
 }
 
