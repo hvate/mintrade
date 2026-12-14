@@ -42,11 +42,11 @@ namespace ploutus
         class engine_t final
         {
             public:
-                // 声明顺序即关停顺序
+                /** 声明顺序即关停顺序 */
                 enum class role_t { strategy, md, signal, trade, td };
 
                 engine_t() = default;
-                // 没调用过 shutdown 时在这里调用
+                /** 没调用过 shutdown 时在这里调用 */
                 ~engine_t();
 
                 engine_t(const engine_t&) = delete;
@@ -76,9 +76,9 @@ namespace ploutus
                  */
                 void shutdown();
 
-                // 第一次 shutdown 已经执行完
+                /** 第一次 shutdown 已经执行完 */
                 bool is_shut_down() const;
-                // 当前登记的组件数（shutdown 后为 0）
+                /** 当前登记的组件数（shutdown 后为 0） */
                 std::size_t size() const;
 
                 static const char* role_name(role_t role);

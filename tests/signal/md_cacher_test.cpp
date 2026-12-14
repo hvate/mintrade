@@ -24,7 +24,7 @@ using ploutus::types::market_snapshot_t;
 
 namespace
 {
-    /** 记下 ACK_MKT 给出的行情缓冲。 */
+    // 记下 ACK_MKT 给出的行情缓冲。
     class md_holder_t final : public receptor_i
     {
         public:
@@ -36,7 +36,7 @@ namespace
             ploutus::types::market_data_t* md = nullptr;
     };
 
-    /** 第 k 条 tick：买卖各 depth 档，价格 / 数量能反推出 k 和档位。 */
+    // 第 k 条 tick：买卖各 depth 档，价格 / 数量能反推出 k 和档位。
     ploutus::protobuf::market_data_t make_tick(uint64_t k, int bid_depth, int ask_depth)
     {
         ploutus::protobuf::market_data_t md;

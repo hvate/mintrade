@@ -24,7 +24,7 @@ using ploutus::protobuf::order_result_t;
 
 static const char* const k_log_tag = "[td_pats]";
 
-/** 将 protobuf market_data_t 一档盘口与 OHLC 字段同步至 types::market_data_t。 */
+// 将 protobuf market_data_t 一档盘口与 OHLC 字段同步至 types::market_data_t。
 static void update_signal_md(ploutus::types::market_data_t& dst, const market_data_t& src)
 {
     // dst 是 Ss 的共享行情，整条 tick 作为一次更新写入
@@ -68,9 +68,7 @@ td_pats_t::~td_pats_t()
 {
 }
 
-/**
- * 遍历 filled_order_ 合约键，reset_stat 清零 cancel/filled/rejected 统计；返回 false（无后续重置步骤）。
- */
+// 遍历 filled_order_ 合约键，reset_stat 清零 cancel/filled/rejected 统计；返回 false（无后续重置步骤）。
 bool td_pats_t::reset()
 {
     for (const auto& it : filled_order_)
@@ -81,10 +79,8 @@ bool td_pats_t::reset()
     return false;
 }
 
-/**
- * PLC_ORD：response_ack → IOC 即时 FILLED；GFD 价穿盘即时 FILLED 否则挂 results_。
- * ABT_ORD：response_cancel 并从 results_ 移除。
- */
+// PLC_ORD：response_ack → IOC 即时 FILLED；GFD 价穿盘即时 FILLED 否则挂 results_。
+// ABT_ORD：response_cancel 并从 results_ 移除。
 void td_pats_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
 {
     if (req.type == msg_t::PLC_ORD)
@@ -129,10 +125,8 @@ void td_pats_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
     }
 }
 
-/**
- * PUB_MKT：update_signal_md 刷新盘口 → 遍历 results_ 触价 FILLED。
- * ACK_MKT：is_accept 时绑定 market_data_[contract]。
- */
+// PUB_MKT：update_signal_md 刷新盘口 → 遍历 results_ 触价 FILLED。
+// ACK_MKT：is_accept 时绑定 market_data_[contract]。
 void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
 {
     if(msg.type == msg_t::PUB_MKT)
@@ -205,7 +199,7 @@ void td_pats_t::recv(const ploutus::protobuf::msg_t& msg)
     }
 }
 
-/** 全成 FILLED 回报并入队 orders_；本版本不支持部分成交。 */
+// 全成 FILLED 回报并入队 orders_；本版本不支持部分成交。
 void td_pats_t::response_filled(std::shared_ptr<receptor_i> receptor, order_result_t& result)
 {
     result.set_status(order_result_t::FILLED);
@@ -223,7 +217,7 @@ void td_pats_t::response_filled(std::shared_ptr<receptor_i> receptor, order_resu
     orders_.push(std::make_shared<order_t>(order_t{result, receptor}));
 }
 
-/** 从 results_ 取在途单构造 CANCEL 回报并入队 orders_。 */
+// 从 results_ 取在途单构造 CANCEL 回报并入队 orders_。
 void td_pats_t::response_cancel(const cancel_order_t& cancel, std::shared_ptr<receptor_i> receptor)
 {
     auto it = results_.find(cancel.local_id());
@@ -249,7 +243,7 @@ void td_pats_t::response_cancel(const cancel_order_t& cancel, std::shared_ptr<re
     orders_.push(std::make_shared<order_t>(order_t{result, receptor}));
 }
 
-/** 填充 NEW 字段推送 receptor，并将 ACCEPT 副本入队 orders_（process_orders 异步推送）。 */
+// 填充 NEW 字段推送 receptor，并将 ACCEPT 副本入队 orders_（process_orders 异步推送）。
 void td_pats_t::response_ack(const place_order_t& proto_order, std::shared_ptr<receptor_i> receptor, order_result_t& result)
 {
     result.set_status(order_result_t::NEW);
@@ -279,7 +273,7 @@ void td_pats_t::response_ack(const place_order_t& proto_order, std::shared_ptr<r
     orders_.push(std::make_shared<order_t>(order_t{ack_result, receptor}));
 }
 
-/** FIFO 弹出 orders_ 逐单推送 ORD_STS 至各单 receptor。 */
+// FIFO 弹出 orders_ 逐单推送 ORD_STS 至各单 receptor。
 void td_pats_t::process_orders()
 {
     while (!orders_.empty())

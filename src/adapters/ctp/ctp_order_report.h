@@ -22,9 +22,11 @@ namespace ctp
         return first == std::string_view::npos ? std::string_view{} : ref.substr(first);
     }
 
-    // 下单会话键形如 "交易日/FrontID/SessionID"。OrderRef 只在会话内唯一，
-    // 私有流会推送同一投资者所有会话的委托，必须核对 FrontID 与 SessionID。
-    // 未记录会话的订单无从核对，保持放行。
+    /**
+     * 下单会话键形如 "交易日/FrontID/SessionID"。OrderRef 只在会话内唯一，
+     * 私有流会推送同一投资者所有会话的委托，必须核对 FrontID 与 SessionID。
+     * 未记录会话的订单无从核对，保持放行。
+     */
     inline bool order_session_matches(std::string_view broker_session, int front_id, int session_id)
     {
         if (broker_session.empty()) return true;
@@ -33,8 +35,10 @@ namespace ctp
             && broker_session.substr(broker_session.size() - suffix.size()) == suffix;
     }
 
-    // 成交回报不带会话，只能用交易所订单号核对；交易所订单号未知时无法确认归属，拒绝。
-    // known_exchange 为空表示未登记交易所代码，此时只比对交易所订单号。
+    /**
+     * 成交回报不带会话，只能用交易所订单号核对；交易所订单号未知时无法确认归属，拒绝。
+     * known_exchange 为空表示未登记交易所代码，此时只比对交易所订单号。
+     */
     inline bool trade_matches_order(std::string_view order_sys_id, std::string_view exchange,
         std::string_view known_order_sys_id, std::string_view known_exchange)
     {
@@ -42,7 +46,7 @@ namespace ctp
         return known_exchange.empty() || exchange == known_exchange;
     }
 
-    // 查询委托先按原会话确认；成交表通过交易所订单号与该委托关联。
+    /** 查询委托先按原会话确认；成交表通过交易所订单号与该委托关联。 */
     template <typename Order, typename Trade>
     bool belongs_to_exchange_order(const Order& order, const Trade& trade)
     {

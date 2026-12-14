@@ -41,19 +41,15 @@ namespace ploutus
             public:
                 struct options_t
                 {
-                    /** 某一路在其他路仍有行情时停止推送超过此时长，记 E 日志告警。 */
+                    // 某一路在其他路仍有行情时停止推送超过此时长，记 E 日志告警。
                     std::chrono::milliseconds silence_alarm{ 5000 };
-                    /**
-                     * 交易所时间与本机时间相差超过此值的 tick 视为坏数据丢弃（每个订阅的第一条除外，
-                     * 以免丢掉订阅时柜台补发的上一时段快照）。0 关闭此检查。
-                     */
+                    // 交易所时间与本机时间相差超过此值的 tick 视为坏数据丢弃（每个订阅的第一条除外，
+                    // 以免丢掉订阅时柜台补发的上一时段快照）。0 关闭此检查。
                     std::chrono::milliseconds max_clock_skew{ std::chrono::minutes(30) };
-                    /**
-                     * 各路送来的全是「旧」tick、且已这么久没有下发任何 tick 时，认为基准被坏数据污染，
-                     * 重置基准恢复下发（记 E 日志）。
-                     */
+                    // 各路送来的全是「旧」tick、且已这么久没有下发任何 tick 时，认为基准被坏数据污染，
+                    // 重置基准恢复下发（记 E 日志）。
                     std::chrono::milliseconds stall_reset{ 10000 };
-                    /** 某一路落后最快一路超过此时长，记 W 日志（每路每分钟最多一条）。 */
+                    // 某一路落后最快一路超过此时长，记 W 日志（每路每分钟最多一条）。
                     std::chrono::milliseconds lag_alarm{ 1000 };
                 };
 
@@ -71,7 +67,9 @@ namespace ploutus
 
                 using source_t = std::pair<std::string, std::shared_ptr<i::sender_i>>;
 
-                /** @param sources 名字 + 行情源，至少一个；名字只用于日志和统计。 */
+                /**
+                 * @param sources 名字 + 行情源，至少一个；名字只用于日志和统计。
+                 */
                 explicit md_merger_t(std::vector<source_t> sources);
                 md_merger_t(std::vector<source_t> sources, options_t options);
                 ~md_merger_t();

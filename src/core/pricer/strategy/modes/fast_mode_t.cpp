@@ -25,7 +25,7 @@ using ploutus::protobuf::place_order_t;
 
 namespace
 {
-    /** 与 get_mid_px 相同的规则，作用在快照上：双边有效取中间价，否则取单边，均无效为 NAN。 */
+    // 与 get_mid_px 相同的规则，作用在快照上：双边有效取中间价，否则取单边，均无效为 NAN。
     template <typename quote_t>
     double fast_mid_px(const quote_t& quote)
     {
@@ -52,7 +52,7 @@ void fast_mode_t::shutdown()
     executor_.stop();
 }
 
-/** PUB_MKT：校验通过后在 executor_ 上登记延迟单（不阻塞 md 线程）。 */
+// PUB_MKT：校验通过后在 executor_ 上登记延迟单（不阻塞 md 线程）。
 void fast_mode_t::fast_md_logic()
 {
     uint64_t md_time = market_data_->timestamps.exchange;
@@ -108,10 +108,8 @@ void fast_mode_t::fast_md_logic()
     });
 }
 
-/**
- * 延迟单（executor_ 线程，late_exec 到期后）：按 tgt_px±take/low_take 算 IOC 限价；
- * bigsig 方向过滤开仓；force_cover/force_sell 时平仓走 market。
- */
+// 延迟单（executor_ 线程，late_exec 到期后）：按 tgt_px±take/low_take 算 IOC 限价；
+// bigsig 方向过滤开仓；force_cover/force_sell 时平仓走 market。
 void fast_mode_t::fast_trading_logic(fast_mode_t* mode, std::string tag_, regression_stat_t stat_, symbol_info_t symbol_, take_param_t param, uint64_t md_time)
 {
     struct in_flight_guard_t
@@ -209,7 +207,7 @@ void fast_mode_t::on_status_changed(regression_stat_t::trading_status_t status)
     if (status != regression_stat_t::TRADING) fast_tradable_ = false;
 }
 
-/** 在策略线程里刷新 FAST 线程要用的快照：盘口一档 + 是否可交易。 */
+// 在策略线程里刷新 FAST 线程要用的快照：盘口一档 + 是否可交易。
 void fast_mode_t::refresh_fast_snapshot()
 {
     fast_tradable_ = stat_.trading_status == regression_stat_t::TRADING

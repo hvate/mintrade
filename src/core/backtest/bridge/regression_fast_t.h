@@ -26,10 +26,10 @@ namespace ploutus
     namespace bridge
     {
         /**
-        * 快速单策略回测：从 update 文件回放 MKT+SIG，内嵌 market_update_replay_t 驱动 regression_t。
-        *
-        * 示例：run("my_take") → 读 update_file → 末 tick 时间 + check_stat 汇总。
-        */
+         * 快速单策略回测：从 update 文件回放 MKT+SIG，内嵌 market_update_replay_t 驱动 regression_t。
+         *
+         * 示例：run("my_take") → 读 update_file → 末 tick 时间 + check_stat 汇总。
+         */
         class regression_fast_t : public i::lifecycle_i
         {
             public:
@@ -37,11 +37,11 @@ namespace ploutus
                  * @param update_file  预合并 MKT+SIG 更新文件
                  * @param tradingday   交易日过滤
                  * @param td           仿真柜台
-                */
+                 */
                 regression_fast_t(const std::string& update_file, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td);
                 regression_fast_t(const regression_fast_t&) = delete;
                 regression_fast_t& operator = (const regression_fast_t&) = delete;
-                // 调 shutdown（异常只记日志）
+                /** 调 shutdown（异常只记日志） */
                 ~regression_fast_t();
 
                 /** 关停当前策略及其 Ts（执行完已入队的命令后 join）。幂等；之后 run 会建新的一对。 */
@@ -50,7 +50,7 @@ namespace ploutus
                 /**
                  * 加载 strategy_name，回放 update 文件直至结束或 force_break。
                  * @return 末 tick exchange 时间
-                */
+                 */
                 uint64_t run(const std::string& strategy_name, bool force_break = false);
 
                 /** 打印/校验回测统计到日志。 */

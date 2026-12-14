@@ -28,7 +28,7 @@ namespace ploutus
                  * 同 tick 多条 PUB_SIG 合并为 signal_t.more 链表再下发。
                  *
                  * @param receptor 订阅因子的策略：批结束收合并链，ACK_SIG 直通
-                */
+                 */
                 explicit merger_t(const std::shared_ptr<i::receptor_i>& receptor);
                 ~merger_t(void);
                 merger_t(const merger_t&) = delete;
@@ -43,7 +43,7 @@ namespace ploutus
                 /**
                  * ACK_SIG 直通；PUB_SIG 在批模式下 append 到 cur_signal_->more，批外的 PUB_SIG 丢弃。
                  * 持锁期间不往外调（calc_t 持自己的锁发 PUB_SIG 进来）。
-                */
+                 */
                 virtual void recv(const protobuf::msg_t& msg) override;
 
             private:

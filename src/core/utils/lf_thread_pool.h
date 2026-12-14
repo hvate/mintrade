@@ -23,21 +23,23 @@ namespace ploutus
 {
     namespace utils
     {
-        // 单池工作线程：mutex + container_monitor 有界阻塞队列（非 lock-free；类名 lf 为历史遗留）。
-        //
-        // 任务队列 task_：boost::circular_buffer 容量 128，notify_task 从尾部入队、worker 从头部取 → FIFO。
-        // 满时 notify_task 阻塞（try_notify_task 不阻塞、返回 false），空时 worker wait() 阻塞（见 container_monitor.h）。
-        //
-        // leader/follower：join()/promote() + has_lead_ 保证同一时刻只有一个 worker 在「取任务」；
-        // 取到后先 promote 再 handle_task，所以多个 worker 的 handle_task 会并发执行。
-        // 只有单线程池才保证任务按入队顺序执行；要求同一 key（如合约）有序时用 dist_thread_pool 按 key 分发。
-        //
-        // kill()：向 task_ 投递 THREAD_KILL，阻塞至目标线程在 killed_（容量 1）回传 id 后 join 并移除。
-        // kill_all()：循环 kill 直至 threads_ 为空；若 kill 无进展则 break（防御性退出）。
-        // 析构函数不自动 kill_all；派生类须在 ~Derived 中显式 kill_all()（见 tests/core/lf_test.cpp）。
-        //
-        // 选用：任务之间无顺序要求、可并发 handle_task → lf_thread_pool。
-        // 同一 key 的任务须按顺序处理（如同一合约的行情）→ dist_thread_pool::notify_task(key, task)。
+        /**
+         * 单池工作线程：mutex + container_monitor 有界阻塞队列（非 lock-free；类名 lf 为历史遗留）。
+         *
+         * 任务队列 task_：boost::circular_buffer 容量 128，notify_task 从尾部入队、worker 从头部取 → FIFO。
+         * 满时 notify_task 阻塞（try_notify_task 不阻塞、返回 false），空时 worker wait() 阻塞（见 container_monitor.h）。
+         *
+         * leader/follower：join()/promote() + has_lead_ 保证同一时刻只有一个 worker 在「取任务」；
+         * 取到后先 promote 再 handle_task，所以多个 worker 的 handle_task 会并发执行。
+         * 只有单线程池才保证任务按入队顺序执行；要求同一 key（如合约）有序时用 dist_thread_pool 按 key 分发。
+         *
+         * kill()：向 task_ 投递 THREAD_KILL，阻塞至目标线程在 killed_（容量 1）回传 id 后 join 并移除。
+         * kill_all()：循环 kill 直至 threads_ 为空；若 kill 无进展则 break（防御性退出）。
+         * 析构函数不自动 kill_all；派生类须在 ~Derived 中显式 kill_all()（见 tests/core/lf_test.cpp）。
+         *
+         * 选用：任务之间无顺序要求、可并发 handle_task → lf_thread_pool。
+         * 同一 key 的任务须按顺序处理（如同一合约的行情）→ dist_thread_pool::notify_task(key, task)。
+         */
         template <typename task_T>
         class lf_thread_pool
         {

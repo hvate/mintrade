@@ -298,9 +298,9 @@ namespace ploutus
             }
 
             /**
-            * 按 bar_size（秒）滚动更新 bar_data；新 bar 闭合时返回 true。
-            * stime 为首个 bar 的日内起始偏移。
-            */
+             * 按 bar_size（秒）滚动更新 bar_data；新 bar 闭合时返回 true。
+             * stime 为首个 bar 的日内起始偏移。
+             */
             static inline bool update_bar_data(std::vector<bar_t>& bar_data, uint64_t stime, uint64_t bar_size, ploutus::types::market_data_t* md)
             {
                 uint64_t volume = md->volume;

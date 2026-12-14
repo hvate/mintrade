@@ -68,8 +68,10 @@ namespace ploutus
             using ploutus::protobuf::query_commission_result;
             using ploutus::protobuf::query_customercapital_t;
 
-            /** 默认的柜台单号 → local_id：去掉前导空格按十进制解析（CTP OrderRef、REM / XTP 的数字单号）。
-             *  单号不是十进制的适配器覆盖 do_get_local_id，与自己生成单号的格式成对。 */
+            /**
+             * 默认的柜台单号 → local_id：去掉前导空格按十进制解析（CTP OrderRef、REM / XTP 的数字单号）。
+             * 单号不是十进制的适配器覆盖 do_get_local_id，与自己生成单号的格式成对。
+             */
             inline uint64_t parse_order_ref_id(const std::string& order_ref)
             {
                 const auto start = order_ref.find_first_not_of(' ');
@@ -89,7 +91,7 @@ namespace ploutus
             };
 
             template <typename td_input_order_field_t, typename td_rsp_field_t, typename td_trade_field_t, typename td_order_field_t, typename td_input_order_action_t>
-            /*
+            /**
              * PLACE  报单响应；成功静默，失败才推 REJECT
              * ORDER  委托状态变化，主回报流
              * TRADE  逐笔成交
@@ -255,7 +257,7 @@ namespace ploutus
                 private:
                     typedef std::function<td_api_t*()> create_phost_func_t;
 
-                    // 进行中的查询：发出请求前由模板按种类建好结果缓冲，适配器的回调往里追加
+                    /** 进行中的查询：发出请求前由模板按种类建好结果缓冲，适配器的回调往里追加 */
                     struct pending_query_t
                     {
                         std::shared_ptr<receptor_i> receptor;
@@ -264,7 +266,7 @@ namespace ploutus
                     };
                     typedef report_handle_t<td_input_order_field_t, td_rsp_field_t, td_trade_field_t, td_order_field_t, td_input_order_action_t> report_t;
 
-                    // 一笔在途委托。表由 mutex_ 护；快照内容由回调线程持 report_mutex_ 更新
+                    /** 一笔在途委托。表由 mutex_ 护；快照内容由回调线程持 report_mutex_ 更新 */
                     struct tracked_order_t
                     {
                         uint64_t local_id = 0;
@@ -273,7 +275,7 @@ namespace ploutus
                         std::unordered_set<std::string> seen_trades;     // 已处理的成交去重键
                     };
 
-                    // 撤单要用的在途委托标识（复制出来，不复制整条快照）
+                    /** 撤单要用的在途委托标识（复制出来，不复制整条快照） */
                     struct tracked_ref_t
                     {
                         std::string order_id;                            // 柜台单号（CTP OrderRef 等）
@@ -291,8 +293,10 @@ namespace ploutus
                         handle_report(get_report_order_id(rep), rep, expected);
                     }
 
-                    // 按给定的柜台单号处理一条回报。同步发送失败时调用方已知道单号，
-                    // 不依赖适配器能否从柜台结构里取出单号（REM / XTP 的撤单结构里没有）。
+                    /**
+                     * 按给定的柜台单号处理一条回报。同步发送失败时调用方已知道单号，
+                     * 不依赖适配器能否从柜台结构里取出单号（REM / XTP 的撤单结构里没有）。
+                     */
                     void handle_report(const std::string& adapter_order_id, const report_t& rep,
                                        const std::shared_ptr<receptor_i>& expected = {})
                     {
@@ -326,8 +330,10 @@ namespace ploutus
                         receptor->recv(rsp);
                     }
 
-                    // 在途委托的回报（持 report_mutex_ 调用）：更新在途快照，终态时移出跟踪。
-                    // 要推给接收方时返回 true，并给出推送用的快照
+                    /**
+                     * 在途委托的回报（持 report_mutex_ 调用）：更新在途快照，终态时移出跟踪。
+                     * 要推给接收方时返回 true，并给出推送用的快照
+                     */
                     bool apply_tracked_report(const std::string& adapter_order_id, const report_t& rep,
                                               const std::shared_ptr<receptor_i>& receptor, order_result_t& result,
                                               order_result_t& snapshot)
@@ -354,8 +360,10 @@ namespace ploutus
                         return true;
                     }
 
-                    // 不在途的回报：外部撤单（EXT_ABT）被拒回给发起方；外部委托（其他终端 / 会话 / 上次运行）
-                    // 推给 Ts 做自成交检查，有 EXT_ABT 发起方的也推给它
+                    /**
+                     * 不在途的回报：外部撤单（EXT_ABT）被拒回给发起方；外部委托（其他终端 / 会话 / 上次运行）
+                     * 推给 Ts 做自成交检查，有 EXT_ABT 发起方的也推给它
+                     */
                     void handle_untracked_report(const std::string& adapter_order_id, const report_t& rep)
                     {
                         if (rep.type == report_t::ACTION)
@@ -395,7 +403,7 @@ namespace ploutus
                         erase_external_receptor(exch_id);
                     }
 
-                    // 成交去重：同一委托的同一笔成交只处理一次（续传、查询都可能重复推）。适配器不给去重键时不去重
+                    /** 成交去重：同一委托的同一笔成交只处理一次（续传、查询都可能重复推）。适配器不给去重键时不去重 */
                     bool first_seen_trade(const std::string& adapter_order_id, const td_trade_field_t& trade)
                     {
                         const std::string trade_key = do_get_td_trade_key(trade);
@@ -436,9 +444,7 @@ namespace ploutus
                         external_order_receptor_ = receptor;
                     }
 
-                    /**
-                     * 登记连接状态监听者（TD_SESSION）：只保存弱引用；已有状态时立即推一次当前状态。
-                     */
+                    /** 登记连接状态监听者（TD_SESSION）：只保存弱引用；已有状态时立即推一次当前状态。 */
                     void set_session_receptor(const std::shared_ptr<receptor_i>& receptor)
                     {
                         ploutus::protobuf::td_session_t current;
@@ -523,10 +529,12 @@ namespace ploutus
                         }
                     }
 
-                    // 断线：推 DISCONNECTED。自带重连的柜台 API（CTP、USTP）重连后会再走 OnFrontConnected → 登录；
-                    // 不会自己重连的（needs_reconnect() 为真，目前是 XTP；REM 还没接入）由模板的重连线程接着重连。
-                    // 柜台回调名不同的适配器在自己的 SPI 包装里转到这里。
-                    // 还在等应答的查询随旧会话作废（重连后柜台不会补发），按失败交付给发起方。
+                    /**
+                     * 断线：推 DISCONNECTED。自带重连的柜台 API（CTP、USTP）重连后会再走 OnFrontConnected → 登录；
+                     * 不会自己重连的（needs_reconnect() 为真，目前是 XTP；REM 还没接入）由模板的重连线程接着重连。
+                     * 柜台回调名不同的适配器在自己的 SPI 包装里转到这里。
+                     * 还在等应答的查询随旧会话作废（重连后柜台不会补发），按失败交付给发起方。
+                     */
                     virtual void OnFrontDisconnected(int nReason) override final
                     {
                         PLOUTUS_LOGW("[ftdc_td] front disconnected broker={} user={} reason={}", login_.BrokerID, login_.UserID, nReason);
@@ -686,7 +694,7 @@ namespace ploutus
                     }
 
                 private:
-                    // PLC_ORD：先登记并推 NEW，再调柜台。plc_mutex_ 保证先登记的单先发出
+                    /** PLC_ORD：先登记并推 NEW，再调柜台。plc_mutex_ 保证先登记的单先发出 */
                     void send_place_order(const place_order_t& place_order, const std::shared_ptr<receptor_i>& receptor)
                     {
                         td_input_order_field_t order;
@@ -732,7 +740,7 @@ namespace ploutus
                         PLOUTUS_LOGD("[ftdc_td][place_order] submit order_ref={} price={} volume={}", id, place_order.price(), place_order.volume());
                     }
 
-                    // BAT_PLC_ORD：没有柜台实现批量报单，逐笔按 PLC_ORD 发，每笔各自登记、各自回报
+                    /** BAT_PLC_ORD：没有柜台实现批量报单，逐笔按 PLC_ORD 发，每笔各自登记、各自回报 */
                     void send_batch_order(const batch_place_order_t& batch, const std::shared_ptr<receptor_i>& receptor)
                     {
                         for (const auto& item : batch.order_list())
@@ -741,7 +749,7 @@ namespace ploutus
                         }
                     }
 
-                    // ABT_ORD：按 local_id 找到在途委托，带上它的柜台单号撤单
+                    /** ABT_ORD：按 local_id 找到在途委托，带上它的柜台单号撤单 */
                     void send_cancel(cancel_order_t& cancel_order)
                     {
                         const auto tracked = find_tracked(cancel_order.local_id());
@@ -764,8 +772,10 @@ namespace ploutus
                         PLOUTUS_LOGD("[ftdc_td][cancel_order] cancel placed local_id={}", cancel_order.local_id());
                     }
 
-                    // EXT_ABT：按交易所单号撤单。在途委托的回报照常回给原接收者；
-                    // 不在途的（其他会话 / 上次运行的委托）记下发起方，回报回给它
+                    /**
+                     * EXT_ABT：按交易所单号撤单。在途委托的回报照常回给原接收者；
+                     * 不在途的（其他会话 / 上次运行的委托）记下发起方，回报回给它
+                     */
                     void send_external_cancel(cancel_order_t& cancel_order, const std::shared_ptr<receptor_i>& receptor)
                     {
                         if (cancel_order.exchange_id().empty())
@@ -808,7 +818,7 @@ namespace ploutus
                         PLOUTUS_LOGD("[ftdc_td][external_cancel] cancel placed exch_id={}", exch_id);
                     }
 
-                    // QUE_ORD：按种类建好结果缓冲、按请求号登记，再发请求；没发出去按失败交付
+                    /** QUE_ORD：按种类建好结果缓冲、按请求号登记，再发请求；没发出去按失败交付 */
                     void send_query(query_order_t& query_order, const std::shared_ptr<receptor_i>& receptor)
                     {
                         const int req_id = next_request_id();
@@ -829,7 +839,7 @@ namespace ploutus
                         if (send_rc != 0) fail_query_rsp(req_id, send_rc);
                     }
 
-                    // 新委托的第一条回报：NEW，未成交、未撤，剩余为委托量
+                    /** 新委托的第一条回报：NEW，未成交、未撤，剩余为委托量 */
                     static std::shared_ptr<order_result_t> make_new_result(const place_order_t& place_order)
                     {
                         auto result = std::make_shared<order_result_t>();
@@ -849,7 +859,7 @@ namespace ploutus
                         return result;
                     }
 
-                    // 组装撤单结构并发给柜台（abt_mutex_ 串行），返回 API 的同步返回码；action 留给发送失败时回报用
+                    /** 组装撤单结构并发给柜台（abt_mutex_ 串行），返回 API 的同步返回码；action 留给发送失败时回报用 */
                     int submit_cancel(const cancel_order_t& cancel_order, td_input_order_action_t& action)
                     {
                         memset(&action, 0, sizeof(action));
@@ -860,7 +870,7 @@ namespace ploutus
                         return do_submit_cancel(action, next_request_id());
                     }
 
-                    // 请求没发出去：按柜台带错误码的应答处理，报单转 REJECT、撤单转 CANCEL_REJECTED
+                    /** 请求没发出去：按柜台带错误码的应答处理，报单转 REJECT、撤单转 CANCEL_REJECTED */
                     template <typename field_t>
                     void report_send_failure(const std::string& id, const field_t& field, int error_code)
                     {
@@ -870,7 +880,7 @@ namespace ploutus
                     }
 
                 protected:
-                    // 查询记录也通过原回报路径去重，且必须仍属于发起查询的逐单接收者。
+                    /** 查询记录也通过原回报路径去重，且必须仍属于发起查询的逐单接收者。 */
                     template <typename field_t>
                     void replay_order_report(const field_t& field, const std::shared_ptr<receptor_i>& receptor)
                     {
@@ -928,15 +938,17 @@ namespace ploutus
                     {
                     }
 
-                    // 银证转账：目前没有柜台实现，收到就报错，不静默丢弃
+                    /** 银证转账：目前没有柜台实现，收到就报错，不静默丢弃 */
                     virtual void do_money_trans_action(money_transfer_t& money_trans_order, td_api_t* to)
                     {
                         PLOUTUS_LOGE("[ftdc_td] money transfer not supported by this counter account={}", money_trans_order.account());
                     }
 
-                    // 返回柜台 API 的同步返回码：0 表示请求已发出；非 0 表示没发出去，
-                    // send() 把它转成拒单（REJECT）或撤单被拒（CANCEL_REJECTED）回报。
-                    // 返回值约定不同的柜台（如成功时返回订单号）在自己的 API 包装里换算成这个约定。
+                    /**
+                     * 返回柜台 API 的同步返回码：0 表示请求已发出；非 0 表示没发出去，
+                     * send() 把它转成拒单（REJECT）或撤单被拒（CANCEL_REJECTED）回报。
+                     * 返回值约定不同的柜台（如成功时返回订单号）在自己的 API 包装里换算成这个约定。
+                     */
                     virtual int do_submit_order(td_input_order_field_t& order, int request_id)
                     {
                         return phost_->ReqOrderInsert(&order, request_id);
@@ -947,36 +959,42 @@ namespace ploutus
                         return phost_->ReqOrderAction(&action, request_id);
                     }
 
-                    // 发出查询请求。请求前模板已按种类建好结果缓冲：回调里用 pending_result<结果类型>(id) 取出追加，
-                    // 最后一包用 complete_query / finish_query / fail_query_rsp 收尾交付
+                    /**
+                     * 发出查询请求。请求前模板已按种类建好结果缓冲：回调里用 pending_result<结果类型>(id) 取出追加，
+                     * 最后一包用 complete_query / finish_query / fail_query_rsp 收尾交付
+                     */
                     virtual int do_query_action_with_id(query_order_t&, td_api_t*, int)
                     {
                         return -1;
                     }
 
-                    // 柜台单号 → local_id，须与适配器在 do_proto2td_order 里生成单号的格式成对。默认按十进制解析
+                    /** 柜台单号 → local_id，须与适配器在 do_proto2td_order 里生成单号的格式成对。默认按十进制解析 */
                     virtual uint64_t do_get_local_id(const std::string& td_order_id)
                     {
                         return parse_order_ref_id(td_order_id);
                     }
 
-                    // 委托离开在途跟踪（终态，或接收方已失效）后调用，不持模板的锁；
-                    // 适配器借此清掉按委托记下的撤单标识等
+                    /**
+                     * 委托离开在途跟踪（终态，或接收方已失效）后调用，不持模板的锁；
+                     * 适配器借此清掉按委托记下的撤单标识等
+                     */
                     virtual void do_forget_order(uint64_t /*local_id*/)
                     {
                     }
 
-                    // 旧适配器接口名：此处取成交所属订单的柜台编号。
+                    /** 旧适配器接口名：此处取成交所属订单的柜台编号。 */
                     virtual std::string do_get_td_trade_id(const td_trade_field_t& trade) = 0;
 
-                    // 成交自身的去重键；适配器未提供时不做此项去重。
+                    /** 成交自身的去重键；适配器未提供时不做此项去重。 */
                     virtual std::string do_get_td_trade_key(const td_trade_field_t&)
                     {
                         return {};
                     }
 
-                    // 回报归属核对：按柜台编号找到的在途订单，还需确认回报确实属于它
-                    // （柜台编号可能只在会话内唯一）。默认不核对。
+                    /**
+                     * 回报归属核对：按柜台编号找到的在途订单，还需确认回报确实属于它
+                     * （柜台编号可能只在会话内唯一）。默认不核对。
+                     */
                     virtual bool do_order_report_matches(const td_order_field_t&, const order_result_t&)
                     {
                         return true;
@@ -987,8 +1005,10 @@ namespace ploutus
                         return true;
                     }
 
-                    // 私有流（委托 / 成交回报）的续传方式，默认与公有流一致。
-                    // 柜台可覆盖为断点续传，使断线期间的回报在重连后补发。
+                    /**
+                     * 私有流（委托 / 成交回报）的续传方式，默认与公有流一致。
+                     * 柜台可覆盖为断点续传，使断线期间的回报在重连后补发。
+                     */
                     virtual int private_topic_resume() const
                     {
                         return resume_;
@@ -1030,7 +1050,7 @@ namespace ploutus
                         return true;
                     }
 
-                    // 撤单应答里的交易所委托编号；不提供的柜台无法回报外部撤单（EXT_ABT）被拒
+                    /** 撤单应答里的交易所委托编号；不提供的柜台无法回报外部撤单（EXT_ABT）被拒 */
                     virtual std::string do_get_action_exch_id(const td_input_order_action_t&)
                     {
                         return std::string();
@@ -1042,7 +1062,7 @@ namespace ploutus
                     }
 
                 private:
-                    // 外部撤单（EXT_ABT）被柜台拒绝：按交易所编号找到发起方，回 CANCEL_REJECTED
+                    /** 外部撤单（EXT_ABT）被柜台拒绝：按交易所编号找到发起方，回 CANCEL_REJECTED */
                     void notify_external_cancel_rejected(const report_t& rep)
                     {
                         if (rep.data.action.resp.ErrorID == 0) return;
@@ -1103,7 +1123,7 @@ namespace ploutus
                         return std::string();
                     }
 
-                    // 一条回报写进在途快照：按回报种类调适配器的 do_td2proto_result，成交时维护累计均价
+                    /** 一条回报写进在途快照：按回报种类调适配器的 do_td2proto_result，成交时维护累计均价 */
                     bool update_result(const report_t& rep, order_result_t& result)
                     {
                         // volume/cancel 是「单次回报增量」，不能继承上一事件的增量。
@@ -1163,7 +1183,7 @@ namespace ploutus
                                 return false;
                         }
                     }
-                    // 登记在途委托，local_id 写进快照。先解析单号：解析失败（抛异常）时不留跟踪项
+                    /** 登记在途委托，local_id 写进快照。先解析单号：解析失败（抛异常）时不留跟踪项 */
                     void track_order(const std::string& order_id, const std::shared_ptr<receptor_i>& receptor, const std::shared_ptr<order_result_t>& result)
                     {
                         const uint64_t local_id = do_get_local_id(order_id);
@@ -1186,7 +1206,7 @@ namespace ploutus
                         ext2receptor_[exch_id] = receptor;
                     }
 
-                    // 外部撤单（EXT_ABT）发起方；没有或已析构时为空
+                    /** 外部撤单（EXT_ABT）发起方；没有或已析构时为空 */
                     std::shared_ptr<receptor_i> find_external_receptor(const std::string& exch_id)
                     {
                         std::unique_lock<std::mutex> lock(mutex_);
@@ -1200,7 +1220,7 @@ namespace ploutus
                         ext2receptor_.erase(exch_id);
                     }
 
-                    // 柜台单号 → 在途委托的快照和接收者（接收者已析构时为空）；不在途时 result 为空
+                    /** 柜台单号 → 在途委托的快照和接收者（接收者已析构时为空）；不在途时 result 为空 */
                     void find_tracked_order(const std::string& order_id, std::shared_ptr<receptor_i>& receptor, std::shared_ptr<order_result_t>& result)
                     {
                         std::unique_lock<std::mutex> lock(mutex_);
@@ -1212,7 +1232,7 @@ namespace ploutus
                         }
                     }
 
-                    // 撤单用：local_id → 在途委托标识。交易所单号由回调线程持 report_mutex_ 写，读时也持它
+                    /** 撤单用：local_id → 在途委托标识。交易所单号由回调线程持 report_mutex_ 写，读时也持它 */
                     std::optional<tracked_ref_t> find_tracked(uint64_t local_id)
                     {
                         std::lock_guard<std::mutex> report_lock(report_mutex_);
@@ -1225,7 +1245,7 @@ namespace ploutus
                         return tracked_ref_t{ it->first, it->second.local_id, it->second.result->exchange_id() };
                     }
 
-                    // 外部撤单用：交易所单号 → 在途委托标识。逐个比对（在途委托不多）
+                    /** 外部撤单用：交易所单号 → 在途委托标识。逐个比对（在途委托不多） */
                     std::optional<tracked_ref_t> find_tracked_by_exch_id(const std::string& exch_id)
                     {
                         std::lock_guard<std::mutex> report_lock(report_mutex_);
@@ -1240,7 +1260,7 @@ namespace ploutus
                         return std::nullopt;
                     }
 
-                    // 委托离开在途跟踪，然后不持锁通知适配器（do_forget_order）
+                    /** 委托离开在途跟踪，然后不持锁通知适配器（do_forget_order） */
                     void erase_tracked_order(const std::string& order_id)
                     {
                         uint64_t local_id = 0;
@@ -1287,7 +1307,7 @@ namespace ploutus
                         }
                     }
 
-                    // 把查询结果按种类推给发起方（不持锁）
+                    /** 把查询结果按种类推给发起方（不持锁） */
                     void deliver_query(const std::shared_ptr<receptor_i>& receptor, query_result_impt_t& data)
                     {
                         msg_t msg = { msg_t::DEPTH_STS, nullptr };
@@ -1334,7 +1354,7 @@ namespace ploutus
                     }
 
                 protected:
-                    // 进行中的查询的结果缓冲，回调往里追加；未登记、已收尾或种类不符时为空
+                    /** 进行中的查询的结果缓冲，回调往里追加；未登记、已收尾或种类不符时为空 */
                     template <typename result_t>
                     std::shared_ptr<result_t> pending_result(int request_id)
                     {
@@ -1343,7 +1363,7 @@ namespace ploutus
                         return it == pending_queries_.end() ? nullptr : query_payload<result_t>(*it->second.result);
                     }
 
-                    // 查询成功收尾：带 succeed 的结果置 true 后交付
+                    /** 查询成功收尾：带 succeed 的结果置 true 后交付 */
                     void finish_query(int request_id)
                     {
                         pending_query_t pending;
@@ -1364,7 +1384,7 @@ namespace ploutus
                         deliver_query(pending.receptor, data);
                     }
 
-                    // 查询失败（请求没发出去，或柜台应答带错误码）：丢掉已收的行，交付该种类的空结果（succeed=false）
+                    /** 查询失败（请求没发出去，或柜台应答带错误码）：丢掉已收的行，交付该种类的空结果（succeed=false） */
                     void fail_query_rsp(int request_id, int error_code)
                     {
                         pending_query_t pending;
@@ -1379,7 +1399,7 @@ namespace ploutus
                         deliver_query(pending.receptor, *failed);
                     }
 
-                    // 回调收尾的常用写法：不是最后一包什么也不做；最后一包带错误码按失败交付，否则按成功交付
+                    /** 回调收尾的常用写法：不是最后一包什么也不做；最后一包带错误码按失败交付，否则按成功交付 */
                     void complete_query(int request_id, bool last, int error_id)
                     {
                         if (!last) return;
@@ -1394,14 +1414,14 @@ namespace ploutus
                         }
                     }
 
-                    // 最近一次登录应答的副本：回调线程写，其他线程经此读
+                    /** 最近一次登录应答的副本：回调线程写，其他线程经此读 */
                     td_loginrsp_field_t login_response()
                     {
                         std::unique_lock<std::mutex> lock(mutex_);
                         return login_rsp_;
                     }
 
-                    // 发登录请求，返回 API 的返回码；API 同步拒绝（请求没发出去）时按登录失败处理，不干等应答
+                    /** 发登录请求，返回 API 的返回码；API 同步拒绝（请求没发出去）时按登录失败处理，不干等应答 */
                     int request_login()
                     {
                         set_loginreq_field(login_);
@@ -1414,7 +1434,7 @@ namespace ploutus
                         return rc;
                     }
 
-                    // 认证 / 登录没成：叫醒还在等首次登录的 run()，推 LOGIN_FAILED
+                    /** 认证 / 登录没成：叫醒还在等首次登录的 run()，推 LOGIN_FAILED */
                     void fail_login(int code, const std::string& message)
                     {
                         complete_login_attempt(false);
@@ -1426,7 +1446,7 @@ namespace ploutus
                         return request_id_++;
                     }
 
-                    // 记下连接状态并推给监听者（不持有其他锁时调用）
+                    /** 记下连接状态并推给监听者（不持有其他锁时调用） */
                     void publish_session(const ploutus::protobuf::td_session_t::state_t state, const int code,
                                          const std::string& message)
                     {
@@ -1450,7 +1470,7 @@ namespace ploutus
                         if (state == ploutus::protobuf::td_session_t::LOGGED_IN) wake_reconnect();
                     }
 
-                    // 一次认证 / 登录有了结果：叫醒还在等首次登录的 run()
+                    /** 一次认证 / 登录有了结果：叫醒还在等首次登录的 run() */
                     void complete_login_attempt(bool ok)
                     {
                         std::unique_lock<std::mutex> lock(mutex_);
@@ -1462,15 +1482,19 @@ namespace ploutus
                     virtual int  do_authenticate() { return 0; }
                     virtual bool needs_authenticate() const { return false; }
 
-                    // 柜台 API 断线后不会自己重连的覆盖成 true（目前是 XTP；REM 还没接入）：首次登录成功后模板起重连线程，
-                    // 每次断线后在那个线程上反复调 do_reconnect，直到重新登录成功或 shutdown
+                    /**
+                     * 柜台 API 断线后不会自己重连的覆盖成 true（目前是 XTP；REM 还没接入）：首次登录成功后模板起重连线程，
+                     * 每次断线后在那个线程上反复调 do_reconnect，直到重新登录成功或 shutdown
+                     */
                     virtual bool needs_reconnect() const { return false; }
 
-                    // 重连一次：重新连上前置或重新登录，结果照常经 OnFrontConnected / OnRspUserLogin 推 TD_SESSION。
-                    // 在重连线程上调，不持模板的锁；返回非 0 表示请求没发出去
+                    /**
+                     * 重连一次：重新连上前置或重新登录，结果照常经 OnFrontConnected / OnRspUserLogin 推 TD_SESSION。
+                     * 在重连线程上调，不持模板的锁；返回非 0 表示请求没发出去
+                     */
                     virtual int do_reconnect(td_api_t*) { return 0; }
 
-                    // 第 attempt 次（从 1 起）重连前等多久：1 秒起翻倍，封顶 30 秒
+                    /** 第 attempt 次（从 1 起）重连前等多久：1 秒起翻倍，封顶 30 秒 */
                     virtual std::chrono::milliseconds reconnect_delay(int attempt) const
                     {
                         const int shift = std::max(0, std::min(attempt - 1, 5));
@@ -1482,14 +1506,14 @@ namespace ploutus
                     td_loginreq_field_t login_;                // 登录请求缓存
 
                 private:
-                    // 当前是否已登录：重连线程据此决定还要不要再连
+                    /** 当前是否已登录：重连线程据此决定还要不要再连 */
                     bool logged_in()
                     {
                         std::unique_lock<std::mutex> lock(session_mutex_);
                         return session_.has_state() && session_.state() == ploutus::protobuf::td_session_t::LOGGED_IN;
                     }
 
-                    // 断线后要重连：记下请求并叫醒重连线程（没有重连线程的柜台只记个标志）
+                    /** 断线后要重连：记下请求并叫醒重连线程（没有重连线程的柜台只记个标志） */
                     void request_reconnect()
                     {
                         {
@@ -1499,7 +1523,7 @@ namespace ploutus
                         reconnect_cv_.notify_all();
                     }
 
-                    // 登录成功 / shutdown 后叫醒正在等下一次重连的线程；先持一下锁，状态变化才不会漏在它检查完、睡下之前
+                    /** 登录成功 / shutdown 后叫醒正在等下一次重连的线程；先持一下锁，状态变化才不会漏在它检查完、睡下之前 */
                     void wake_reconnect()
                     {
                         {
@@ -1508,8 +1532,10 @@ namespace ploutus
                         reconnect_cv_.notify_all();
                     }
 
-                    // 重连线程：每次断线后先等一个间隔再连，没登录上就按 reconnect_delay 拉长间隔再试，直到 LOGGED_IN 或 shutdown。
-                    // 调 do_reconnect 时不持 reconnect_mutex_：登录回调会推 LOGGED_IN 叫醒这里
+                    /**
+                     * 重连线程：每次断线后先等一个间隔再连，没登录上就按 reconnect_delay 拉长间隔再试，直到 LOGGED_IN 或 shutdown。
+                     * 调 do_reconnect 时不持 reconnect_mutex_：登录回调会推 LOGGED_IN 叫醒这里
+                     */
                     void reconnect_loop()
                     {
                         std::unique_lock<std::mutex> lock(reconnect_mutex_);
@@ -1545,7 +1571,7 @@ namespace ploutus
                         }
                     }
 
-                    // 首次登录没成：释放柜台 API 并抛异常（构造失败）
+                    /** 首次登录没成：释放柜台 API 并抛异常（构造失败） */
                     [[noreturn]] void abort_run(const char* reason)
                     {
                         if (phost_)
@@ -1556,7 +1582,7 @@ namespace ploutus
                         throw std::runtime_error(reason);
                     }
 
-                    // shutdown 时停重连线程（shut_down_ 已置位）
+                    /** shutdown 时停重连线程（shut_down_ 已置位） */
                     void stop_reconnect()
                     {
                         wake_reconnect();

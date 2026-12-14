@@ -142,7 +142,7 @@ namespace ploutus
         return v == "1" || v == "true" || v == "yes";
     }
 
-    /** Logs place orders; responds NEW+REJECT so the strategy does not hang. */
+    /** 只打报单日志，回 NEW + REJECT，策略不会一直等回报 */
     class td_dry_run_t final : public sender_i
     {
         public:

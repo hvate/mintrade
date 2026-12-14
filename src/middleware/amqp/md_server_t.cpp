@@ -20,10 +20,8 @@ using ploutus::protobuf::subscription_t;
 class md_server_t::server_imp_t
 {
     private:
-        /**
-         * 接收本地 exchange 的 PUB_MKT，序列化后 produce 到 amq.topic/{contract}。
-         * mutex_ 串行化 produce（exchange 回调可能并发）。
-         */
+        // 接收本地 exchange 的 PUB_MKT，序列化后 produce 到 amq.topic/{contract}。
+        // mutex_ 串行化 produce（exchange 回调可能并发）。
         class fanout_t final : public receptor_i
         {
             public:
@@ -47,10 +45,8 @@ class md_server_t::server_imp_t
                 std::mutex mutex_;
         };
 
-        /**
-         * 监听 amq.direct 空 routing key 的订阅消息（body=合约名）。
-         * 首次见到的合约向 exchange 注册 fanout_ 拉行情。
-         */
+        // 监听 amq.direct 空 routing key 的订阅消息（body=合约名）。
+        // 首次见到的合约向 exchange 注册 fanout_ 拉行情。
         class subscriber_t final : public channel_t::consumer_i
         {
             public:

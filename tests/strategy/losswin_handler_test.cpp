@@ -64,10 +64,8 @@ namespace
             bool reject_next_ = false;
     };
 
-    /**
-     * 每次下单 / 撤单时，从另一个线程去拿 losswin 的锁（stop_order 一个不存在的单只加锁就返回）。
-     * 拿不到说明发单线程还持着 losswin 的锁：真实柜台在自己的锁里回调 NEW，就会形成锁序环。
-     */
+    // 每次下单 / 撤单时，从另一个线程去拿 losswin 的锁（stop_order 一个不存在的单只加锁就返回）。
+    // 拿不到说明发单线程还持着 losswin 的锁：真实柜台在自己的锁里回调 NEW，就会形成锁序环。
     class probe_td_t : public fake_td_t
     {
         public:

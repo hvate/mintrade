@@ -102,7 +102,7 @@ namespace
     }
     )";
 
-    /** 各模式共用的字段，拼进上面每个策略。 */
+    // 各模式共用的字段，拼进上面每个策略。
     const char* k_common = R"(
         "trade_symbol": "rb", "size": 2, "max_loss": 10000000.0, "unrealized_max_loss": 10000000.0,
         "freeze_seconds": 300, "model_type": "delta", "stime": "09:00:00", "etime": "15:00:00",
@@ -141,7 +141,7 @@ namespace
         return buf;
     }
 
-    /** 驱动一个策略跑完一天，返回轨迹。 */
+    // 驱动一个策略跑完一天，返回轨迹。
     class golden_run_t
     {
         public:
@@ -214,7 +214,7 @@ namespace
                 double price;
             };
 
-            /** 处理 td 上的委托 / 撤单，直到策略不再发新单。 */
+            // 处理 td 上的委托 / 撤单，直到策略不再发新单。
             void settle()
             {
                 for (int round = 0; round < 64; ++round)

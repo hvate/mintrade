@@ -413,7 +413,7 @@ namespace ploutus
         return true;
     }
 
-    /** Md-only CTP settings (amqsvr / market-data publisher). */
+    /** 只读行情用的 CTP 配置（amqsvr / 行情发布进程） */
     inline bool load_ctp_md_config(ctp_endpoint_t& out, std::string& err)
     {
         const auto config_path = getenv_or("PLOUTUS_CTP_CONFIG", "");

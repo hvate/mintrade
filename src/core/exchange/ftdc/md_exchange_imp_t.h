@@ -57,7 +57,7 @@ namespace ploutus
             using ploutus::protobuf::subscription_result_t;
             using ploutus::protobuf::unsubscription_result_t;
 
-            // CTP-style fixed fields: avoid snprintf -Wformat-truncation on char[9].
+            /** 写 CTP 风格的定长时间字段 "HH:MM:SS"（char[9]）：不用 snprintf，避开 -Wformat-truncation */
             inline void ftdc_write_hms(char (&buf)[9], int hour, int min, int sec)
             {
                 if (hour < 0) hour = 0;
@@ -91,15 +91,17 @@ namespace ploutus
                 buf[8] = '\0';
             }
 
-            // 定长 char 数组字段 → string：不要求以 '\0' 结尾（有的柜台把 8 位日期填满 char[8]）
+            /** 定长 char 数组字段 → string：不要求以 '\0' 结尾（有的柜台把 8 位日期填满 char[8]） */
             template<size_t N>
             inline std::string ftdc_field_str(const char (&field)[N])
             {
                 return std::string(field, strnlen(field, N));
             }
 
-            // 合约字段 → string_view：定长数组按数组长度找结尾；有的包装层给的是 char*，按 '\0' 结尾（空指针为空串）。
-            // 指向原字段，字段失效前用完
+            /**
+             * 合约字段 → string_view：定长数组按数组长度找结尾；有的包装层给的是 char*，按 '\0' 结尾（空指针为空串）。
+             * 指向原字段，字段失效前用完
+             */
             template<typename field_t>
             inline std::string_view ftdc_instrument_view(const field_t& field)
             {
@@ -113,7 +115,7 @@ namespace ploutus
                 }
             }
 
-            // 合约字段 → string，规则同 ftdc_instrument_view
+            /** 合约字段 → string，规则同 ftdc_instrument_view */
             template<typename field_t>
             inline std::string ftdc_instrument_str(const field_t& field)
             {
@@ -123,7 +125,7 @@ namespace ploutus
             template<typename md_data_field_t>
             struct md_traits
             {
-                // ActionDay 没填时用本机日期
+                /** ActionDay 没填时用本机日期 */
                 static std::string to_date(const md_data_field_t& data)
                 {
                     if (data.ActionDay[0] == '\0') return calendar_time_t::local_time().date_str();
@@ -131,7 +133,7 @@ namespace ploutus
                     return ftdc_field_str(data.ActionDay);
                 }
 
-                // "HH:MM:SS.mmm"。每个 tick 都要算，直接拼字符，不走 ostringstream
+                /** "HH:MM:SS.mmm"。每个 tick 都要算，直接拼字符，不走 ostringstream */
                 static std::string to_time(const md_data_field_t& data)
                 {
                     std::string time = ftdc_field_str(data.UpdateTime);
@@ -187,7 +189,7 @@ namespace ploutus
                     }
             };
 
-            // 第 2～5 档取 BidPrice[1..4] 这类数组字段；CTP 等字段名不同的柜台在适配器里特化
+            /** 第 2～5 档取 BidPrice[1..4] 这类数组字段；CTP 等字段名不同的柜台在适配器里特化 */
             template<typename md_data_field_t>
             struct to_l5_market_data_t : public to_core_market_data_t<md_data_field_t>
             {
@@ -234,8 +236,10 @@ namespace ploutus
                     }
             };
 
-            // 分发线程的任务：一条快照和本机收到的时间（纳秒）。整条按字节拷进 SPSC 队列，所以只放可平凡复制的字段；
-            // 推给谁由分发线程处理时再查。一个 tick 一个任务，只转换一次
+            /**
+             * 分发线程的任务：一条快照和本机收到的时间（纳秒）。整条按字节拷进 SPSC 队列，所以只放可平凡复制的字段；
+             * 推给谁由分发线程处理时再查。一个 tick 一个任务，只转换一次
+             */
             template<typename md_data_field_t>
             struct md_tick_task_t
             {
@@ -558,10 +562,8 @@ namespace ploutus
                         shutdown();
                     }
 
-                    /**
-                     * 停推行情：停订阅线程，Release 柜台 API（它的回调线程随之退出），再停分发线程，队列里还没推的 tick 丢弃。
-                     * 幂等；不得在柜台回调线程或分发线程上调用。之后的订阅请求忽略。
-                     */
+                    // 停推行情：停订阅线程，Release 柜台 API（它的回调线程随之退出），再停分发线程，队列里还没推的 tick 丢弃。
+                    // 幂等；不得在柜台回调线程或分发线程上调用。之后的订阅请求忽略。
                     void shutdown()
                     {
                         if (shut_down_.exchange(true)) return;
@@ -793,14 +795,12 @@ namespace ploutus
                         }
                     }
 
-                    /**
-                     * 在柜台回调线程、分发线程上回调 receptor 时用：异常记 ERROR（带合约）后吞掉。
-                     * 这两种线程上没人接异常，漏出去进程直接 terminate，所有策略和柜台连接一起没了。
-                     * @param what 在做什么，写进日志
-                     * @param instrument 合约，写进日志
-                     * @param func 要执行的回调
-                     * @return 没抛异常为 true
-                     */
+                    // 在柜台回调线程、分发线程上回调 receptor 时用：异常记 ERROR（带合约）后吞掉。
+                    // 这两种线程上没人接异常，漏出去进程直接 terminate，所有策略和柜台连接一起没了。
+                    // @param what 在做什么，写进日志
+                    // @param instrument 合约，写进日志
+                    // @param func 要执行的回调
+                    // @return 没抛异常为 true
                     template <typename func_t>
                     static bool guarded(const char* what, std::string_view instrument, func_t&& func)
                     {

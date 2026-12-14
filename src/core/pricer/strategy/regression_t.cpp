@@ -47,7 +47,7 @@ namespace
     }
 }
 
-/** 私有构造：创建 order_handler_；init/setup_order_chain 由 new_strategy 调用。 */
+// 私有构造：创建 order_handler_；init/setup_order_chain 由 new_strategy 调用。
 regression_t::regression_t(const std::string& strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
   : subscriber_t(signal_server),
     param_(),      // 值初始化：不用信号的模式不读配置，这些字段不能是随机值
@@ -60,7 +60,7 @@ regression_t::regression_t(const std::string& strategy_name, std::shared_ptr<sen
 {
 }
 
-/** 根据 trading_hours_ 与 exch_time_ 更新 stat_.time_status；PSEUDO_TRADING 到期恢复 TRADING。 */
+// 根据 trading_hours_ 与 exch_time_ 更新 stat_.time_status；PSEUDO_TRADING 到期恢复 TRADING。
 void regression_t::update_time_status()
 {
     const auto previous = stat_.time_status;
@@ -88,7 +88,7 @@ void regression_t::update_time_status()
     }
 }
 
-/** 根据涨跌停与 mid 更新 stat_.mkt_status（NORMAL/SOFT_ALERT/HARD_ALERT/HIT_LIMIT）。 */
+// 根据涨跌停与 mid 更新 stat_.mkt_status（NORMAL/SOFT_ALERT/HARD_ALERT/HIT_LIMIT）。
 void regression_t::update_mkt_status()
 {
     if (stat_.mkt_status == regression_stat_t::NO_MAX_MIN)
@@ -134,7 +134,7 @@ void regression_t::update_mkt_status()
     return;
 }
 
-/** 把行情消息送进订单责任链；有 losswin 时从链头进入，否则直达 order_handler。 */
+// 把行情消息送进订单责任链；有 losswin 时从链头进入，否则直达 order_handler。
 void regression_t::forward_to_order_chain(const msg_t& msg)
 {
     if (losswin_handler_)
@@ -146,7 +146,7 @@ void regression_t::forward_to_order_chain(const msg_t& msg)
     if (order_handler_) order_handler_->recv(msg);
 }
 
-/** ORD_STS 经 order_handler 链到达后，仅在终态用累计成交驱动 mode_->on_result。 */
+// ORD_STS 经 order_handler 链到达后，仅在终态用累计成交驱动 mode_->on_result。
 void regression_t::on_ord_sts(const msg_t& msg)
 {
     const auto& result = *static_cast<const order_result_t*>(msg.buf);
@@ -155,7 +155,7 @@ void regression_t::on_ord_sts(const msg_t& msg)
     mode_->on_result(result.filled_volume(), result.avg_filled_px());
 }
 
-/** 组装 order_handler → losswin_handler（可选）→ regression_t 责任链。 */
+// 组装 order_handler → losswin_handler（可选）→ regression_t 责任链。
 void regression_t::setup_order_chain()
 {
     if (stat_.use_losswin)
@@ -170,7 +170,7 @@ void regression_t::setup_order_chain()
     }
 }
 
-/** 工厂：init → setup_order_chain。ORD 回报路由由每次 send 传入的 receptor 决定。 */
+// 工厂：init → setup_order_chain。ORD 回报路由由每次 send 传入的 receptor 决定。
 std::shared_ptr<regression_t> regression_t::new_strategy(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
 {
     auto strategy = std::shared_ptr<regression_t>(new regression_t(strategy_name, trade_server, signal_server));
@@ -188,10 +188,8 @@ regression_t::~regression_t()
     if (mode_) mode_->shutdown();
 }
 
-/**
- * 消息分发中枢：ACK_SIG/PUB_SIG 更新 last_signal 后交 mode_->on_signal；PUB_MKT 更新公共状态后交 mode_->on_market；
- * ORD_STS 进入 order_handler 链后交 mode_->on_result。
- */
+// 消息分发中枢：ACK_SIG/PUB_SIG 更新 last_signal 后交 mode_->on_signal；PUB_MKT 更新公共状态后交 mode_->on_market；
+// ORD_STS 进入 order_handler 链后交 mode_->on_result。
 void regression_t::recv(const msg_t& msg)
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
@@ -321,10 +319,8 @@ bool regression_t::md_is_stale() const
     return md_delay_monitor_t::delay_of(market_data_->timestamps.exchange, market_data_->timestamps.dataserver) > max_md_delay_ns_;
 }
 
-/**
- * trading_status 状态机：INIT→READY→TRADING↔PSEUDO_TRADING→STOPPED→INIT。
- * 非法转换打 WARN 并返回 false。
- */
+// trading_status 状态机：INIT→READY→TRADING↔PSEUDO_TRADING→STOPPED→INIT。
+// 非法转换打 WARN 并返回 false。
 bool regression_t::update_status(trading_status_t status)
 {
     const auto from = stat_.trading_status;
@@ -408,7 +404,7 @@ const char* regression_t::status_name(const trading_status_t status)
     return "UNKNOWN";
 }
 
-/** 推进 INIT→READY→TRADING；TRADING 中检查 max_loss/unrealized_max_loss 并触发 STOP/PSEUDO。 */
+// 推进 INIT→READY→TRADING；TRADING 中检查 max_loss/unrealized_max_loss 并触发 STOP/PSEUDO。
 void regression_t::update_trading_status()
 {
     switch (stat_.trading_status)
@@ -438,7 +434,7 @@ void regression_t::update_trading_status()
     }
 }
 
-/** TRADING 中检查亏损：触及 max_loss → STOPPED，触及 unrealized_max_loss → PSEUDO_TRADING；无在途时强平。 */
+// TRADING 中检查亏损：触及 max_loss → STOPPED，触及 unrealized_max_loss → PSEUDO_TRADING；无在途时强平。
 void regression_t::check_loss_limits()
 {
     const auto position = order_handler_->get_position();
@@ -460,7 +456,7 @@ void regression_t::check_loss_limits()
     if (position.theo_position == 0 && position.current_position != 0) close_all_position();
 }
 
-/** stop/kill 路径：theo=0 且 actual≠0 时 smart_market_order 强平至空仓。 */
+// stop/kill 路径：theo=0 且 actual≠0 时 smart_market_order 强平至空仓。
 void regression_t::close_all_position()
 {
     std::unique_lock<std::recursive_mutex> lock(strategy_mutex_);
@@ -482,10 +478,8 @@ void regression_t::close_all_position()
     order_handler_->smart_market_order(exch_time_, -position.current_position);
 }
 
-/**
- * 聚合所有已订阅因子，维护 last_signal（最新快照）与 cmpl_signal（确认快照），
- * 返回最新交易所信号时间。
- */
+// 聚合所有已订阅因子，维护 last_signal（最新快照）与 cmpl_signal（确认快照），
+// 返回最新交易所信号时间。
 uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated)
 {
     updated = false;
@@ -630,7 +624,7 @@ uint64_t regression_t::update_signal(signal_param_t& signal_param, bool& updated
     return signal_param.last_signal.lastupdate;
 }
 
-/** 开盘样本估计 bigsig 阈值；超阈值时更新 bigsig_stat_t 并校验 valid_check 连续性。 */
+// 开盘样本估计 bigsig 阈值；超阈值时更新 bigsig_stat_t 并校验 valid_check 连续性。
 void regression_t::update_bigsig(bigsig_param_t& param, const signal_stat_t& signal)
 {
     double signal_value = (std::isnan(signal.signal_value) ? 0.0 : signal.signal_value);
@@ -671,7 +665,7 @@ void regression_t::update_bigsig(bigsig_param_t& param, const signal_stat_t& sig
     }
 }
 
-/** 行情已 ACK 且全部因子 ACK_SIG 完成（signal_ready==0）。 */
+// 行情已 ACK 且全部因子 ACK_SIG 完成（signal_ready==0）。
 bool regression_t::is_ready()
 {
     return (stat_.market_ready && stat_.signal_ready == 0);
@@ -738,7 +732,7 @@ void regression_t::show_param()
     if (mode_) mode_->show_param();
 }
 
-/** 置 is_start；若已 READY 则立即切换 TRADING。 */
+// 置 is_start；若已 READY 则立即切换 TRADING。
 void regression_t::start()
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
@@ -748,7 +742,7 @@ void regression_t::start()
     PLOUTUS_LOGI("{} start trading_status={}", tag_, int(stat_.trading_status));
 }
 
-/** 用户暂停：进入 PSEUDO_TRADING（仍收行情/因子）。 */
+// 用户暂停：进入 PSEUDO_TRADING（仍收行情/因子）。
 void regression_t::freeze()
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
@@ -756,7 +750,7 @@ void regression_t::freeze()
     update_status(regression_stat_t::PSEUDO_TRADING);
 }
 
-/** 解除 freeze，恢复 TRADING。 */
+// 解除 freeze，恢复 TRADING。
 void regression_t::unfreeze()
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);
@@ -764,7 +758,7 @@ void regression_t::unfreeze()
     PLOUTUS_LOGC("{} UNFREEZE strategy", tag_);
 }
 
-/** STOPPED；模式要求时（TOP / BAR_INTERVAL 由 losswin 自行收尾，不要求）cancel_all + close_all_position。 */
+// STOPPED；模式要求时（TOP / BAR_INTERVAL 由 losswin 自行收尾，不要求）cancel_all + close_all_position。
 void regression_t::shutdown()
 {
     {
@@ -794,7 +788,7 @@ void regression_t::stop()
     PLOUTUS_LOGC("{} STOP strategy", tag_);
 }
 
-/** STOPPED + close_all_position；不可恢复。 */
+// STOPPED + close_all_position；不可恢复。
 void regression_t::kill()
 {
     std::lock_guard<std::recursive_mutex> lock(strategy_mutex_);

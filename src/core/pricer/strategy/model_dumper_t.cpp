@@ -101,10 +101,8 @@ void model_dumper_t::run()
     PLOUTUS_LOGW("[model_dumper] model dumper find {} models and subscribed {} signals and symbols", models.size(), subscribed.size());
 }
 
-/**
- * ACK_SIG / ACK_MKT 只记下 Ss 给的缓冲，不往里写：缓冲由 Ss 的行情 / 因子线程写入，
- * 订阅时新建，时间戳本来就是 0；收到重复的 ACK（如行情断线重订）时也不该把已有时间清掉。
- */
+// ACK_SIG / ACK_MKT 只记下 Ss 给的缓冲，不往里写：缓冲由 Ss 的行情 / 因子线程写入，
+// 订阅时新建，时间戳本来就是 0；收到重复的 ACK（如行情断线重订）时也不该把已有时间清掉。
 void model_dumper_t::recv(const msg_t& msg)
 {
     switch (msg.type)

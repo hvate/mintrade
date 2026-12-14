@@ -28,7 +28,7 @@ using ploutus::time::str2nano;
 using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
 
-/** 解析 TOP 策略 conf；trade_logic 缺省时 standardized=true→Std，否则 Top。 */
+// 解析 TOP 策略 conf；trade_logic 缺省时 standardized=true→Std，否则 Top。
 void top_mode_t::init_top_param(const std::string& strategy, top_param_t& param)
 {
     strategy_parser_t::require_param(strategy, "take");
@@ -122,9 +122,7 @@ void top_mode_t::init_top_param(const std::string& strategy, top_param_t& param)
     param.start_checkpoint = false;
 }
 
-/**
- * PUB_MKT 主入口：flat_time/CLOSE_TIME 强平 → 采样期累积 signal → sample_etime 开仓 → checkpoint 量反转检测。
- */
+// PUB_MKT 主入口：flat_time/CLOSE_TIME 强平 → 采样期累积 signal → sample_etime 开仓 → checkpoint 量反转检测。
 void top_mode_t::top_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -248,7 +246,7 @@ void top_mode_t::top_md_logic()
     }
 }
 
-/** trade_logic=StdSum：样本求和后与 take 比较，决定 LONG/SHORT 目标仓。 */
+// trade_logic=StdSum：样本求和后与 take 比较，决定 LONG/SHORT 目标仓。
 void top_mode_t::top_sum_logic()
 {
     auto& param = mode_param_;
@@ -280,7 +278,7 @@ void top_mode_t::top_sum_logic()
     }
 }
 
-/** trade_logic=Std：标准化 top 信号 + px_move 趋势过滤后开仓。 */
+// trade_logic=Std：标准化 top 信号 + px_move 趋势过滤后开仓。
 void top_mode_t::top_std_logic()
 {
     auto& param = mode_param_;
@@ -315,7 +313,7 @@ void top_mode_t::top_std_logic()
     }
 }
 
-/** trade_logic=Top：原始 top 分位信号 + 趋势过滤，place_adjust_orders 挂 bracket 单。 */
+// trade_logic=Top：原始 top 分位信号 + 趋势过滤，place_adjust_orders 挂 bracket 单。
 void top_mode_t::top_open_logic()
 {
     auto& param = mode_param_;

@@ -16,10 +16,10 @@ namespace ploutus
     namespace bridge
     {
         /**
-        * run() 按 tradingday 过滤并顺序回放 inputfile 中的 market_update。
-        *
-        * 内嵌 tick_replay_feed_t 实现 SUB_SYM 与 tick 推送；add_strategy 加载 pricer regression_t。
-        */
+         * run() 按 tradingday 过滤并顺序回放 inputfile 中的 market_update。
+         *
+         * 内嵌 tick_replay_feed_t 实现 SUB_SYM 与 tick 推送；add_strategy 加载 pricer regression_t。
+         */
         class bridge_marketdata_t : public bridge_t
         {
             public:
@@ -27,7 +27,7 @@ namespace ploutus
                  * @param inputfile  二进制行情 storage 路径
                  * @param tradingday 仅回放该交易日的 tick（YYYYMMDD）
                  * @param td         共享仿真柜台，与 bridge_t 基类一致
-                */
+                 */
                 bridge_marketdata_t(const std::string& inputfile, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td);
                 bridge_marketdata_t(const bridge_marketdata_t&) = delete;
                 bridge_marketdata_t& operator = (const bridge_marketdata_t&) = delete;

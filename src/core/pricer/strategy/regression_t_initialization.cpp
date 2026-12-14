@@ -81,13 +81,11 @@ namespace
     }
 } // namespace
 
-/**
- * 解析交易合约元数据并订阅该 symbol 的行情。
- *
- * 读取 strategy_info.conf：trade_symbol, soft_alert, hard_alert, has_max_min（可选）。
- * soft/hard_alert 为 tick 倍数，乘 ticksize 后写入 symbol 告警阈值。
- * 副作用：subscribe_symbol → signal_server 发送 msg_t::SUB_SYM，Ss 后续推送 MKT_DATA 至 recv()。
- */
+// 解析交易合约元数据并订阅该 symbol 的行情。
+//
+// 读取 strategy_info.conf：trade_symbol, soft_alert, hard_alert, has_max_min（可选）。
+// soft/hard_alert 为 tick 倍数，乘 ticksize 后写入 symbol 告警阈值。
+// 副作用：subscribe_symbol → signal_server 发送 msg_t::SUB_SYM，Ss 后续推送 MKT_DATA 至 recv()。
 void regression_t::init_trade_symbol(const std::string& strategy, symbol_info_t& symbol)
 {
     std::string s = strategy_parser_t::get_string_param(strategy, "trade_symbol");
@@ -105,12 +103,10 @@ void regression_t::init_trade_symbol(const std::string& strategy, symbol_info_t&
     subscribe_symbol(symbol_.symbol, shared_from_this());
 }
 
-/**
- * 将 conf 中的止损额度换算为货币单位（tick × multiplier × size）。
- *
- * 必填：max_loss, unrealized_max_loss（单位：tick 数，与 regression.smoke 一致）。
- * 副作用：仅写入 risk_param_t，无订阅；运行时由各交易逻辑读取。
- */
+// 将 conf 中的止损额度换算为货币单位（tick × multiplier × size）。
+//
+// 必填：max_loss, unrealized_max_loss（单位：tick 数，与 regression.smoke 一致）。
+// 副作用：仅写入 risk_param_t，无订阅；运行时由各交易逻辑读取。
 void regression_t::init_risk(const std::string& strategy, risk_param_t& param, const symbol_info_t& symbol, const uint64_t size)
 {
     strategy_parser_t::require_param(strategy, "max_loss");
@@ -119,15 +115,13 @@ void regression_t::init_risk(const std::string& strategy, risk_param_t& param, c
     param.unrealized_max_loss = strategy_parser_t::get_double_param(stat_.strategy_name, "unrealized_max_loss") * symbol.ticksize * symbol.multiplier * size;
 }
 
-/**
- * 初始化大单信号（bigsig）阈值参数，供 use_bigsig 的 pricer 在开盘样本上估计或直接使用固定阈值。
- *
- * big_sig_type 分支：
- *   - fixed：big_sig_pos/neg 为绝对阈值，is_ready=true，不需开盘估计；
- *   - max_open：pos/neg 为乘数，开盘前 signal_sample_size 个 tick 内取极值再乘系数得阈值。
- * 可选 big_sig_valid_check：连续有效 tick 数，0 表示不校验。
- * 副作用：重置 bigsig 运行时 stat 为未触发；无 SUB 消息。
- */
+// 初始化大单信号（bigsig）阈值参数，供 use_bigsig 的 pricer 在开盘样本上估计或直接使用固定阈值。
+//
+// big_sig_type 分支：
+//   - fixed：big_sig_pos/neg 为绝对阈值，is_ready=true，不需开盘估计；
+//   - max_open：pos/neg 为乘数，开盘前 signal_sample_size 个 tick 内取极值再乘系数得阈值。
+// 可选 big_sig_valid_check：连续有效 tick 数，0 表示不校验。
+// 副作用：重置 bigsig 运行时 stat 为未触发；无 SUB 消息。
 void regression_t::init_bigsig_param(const std::string& strategy, bigsig_param_t& param)
 {
     strategy_parser_t::require_param(strategy, "big_sig_pos");
@@ -171,13 +165,11 @@ void regression_t::init_bigsig_param(const std::string& strategy, bigsig_param_t
     param.bigsig = {0L, 0L, NAN, NAN, false};
 }
 
-/**
- * 信号模型与时间戳语义，不发起订阅（订阅在 init_signal）。
- *
- * model_type：delta 时 is_delta_model=true，加权合成用差分而非绝对值。
- * signal_time 可选，默认 exchange；非 exchange 时用本地时间戳字段。
- * 初始化 last_signal / cmpl_signal 为空，等待 PUB_SIG 填充。
- */
+// 信号模型与时间戳语义，不发起订阅（订阅在 init_signal）。
+//
+// model_type：delta 时 is_delta_model=true，加权合成用差分而非绝对值。
+// signal_time 可选，默认 exchange；非 exchange 时用本地时间戳字段。
+// 初始化 last_signal / cmpl_signal 为空，等待 PUB_SIG 填充。
 void regression_t::init_signal_param(const std::string& strategy, signal_param_t& param)
 {
     strategy_parser_t::require_param(strategy, "model_type");
@@ -195,13 +187,11 @@ void regression_t::init_signal_param(const std::string& strategy, signal_param_t
     param.cmpl_signal = {0L, 0L, 0L, NAN, NAN, NAN};
 }
 
-/**
- * 解析 signals 映射（因子名 → 回归系数），并向 Ss 订阅每个因子及 port/dep 关联名。
- *
- * 读取 signals{...}；stat_.signal_ready 初始为待就绪因子个数，recv ACK_SIG 时递减。
- * 副作用：每条 subscribe_signal → msg_t::SUB_SIG；Ss 确认后推送 PUB_SIG。
- * port/dep 来自 signals.conf 命名，去重记入日志 related size，便于排查级联订阅。
- */
+// 解析 signals 映射（因子名 → 回归系数），并向 Ss 订阅每个因子及 port/dep 关联名。
+//
+// 读取 signals{...}；stat_.signal_ready 初始为待就绪因子个数，recv ACK_SIG 时递减。
+// 副作用：每条 subscribe_signal → msg_t::SUB_SIG；Ss 确认后推送 PUB_SIG。
+// port/dep 来自 signals.conf 命名，去重记入日志 related size，便于排查级联订阅。
 void regression_t::init_signal(const std::string& strategy)
 {
     strategy_parser_t::require_param(strategy, "signals");
@@ -233,14 +223,12 @@ void regression_t::init_signal(const std::string& strategy)
     PLOUTUS_LOGI("{} {} signals has been be subscribed related size {}", tag_, sig2coeff_.size(), related.size());
 }
 
-/**
- * 从 conf 构建 trading_hours_t：有效交易段、日切 stime/etime、可选强平窗口。
- *
- * 必填：stime, etime, trading_hours（如 ["09:00-10:15", ...]）。
- * force_flat_seconds 缺省：仅 set_trading_hours(hours, stime, etime)。
- * 有 force_flat_seconds 无 force_flat_times：各收盘前 force_flat_seconds 秒强平；
- * 两者皆有：仅在 force_flat_times 指定时刻前 force_flat_seconds 秒强平。
- */
+// 从 conf 构建 trading_hours_t：有效交易段、日切 stime/etime、可选强平窗口。
+//
+// 必填：stime, etime, trading_hours（如 ["09:00-10:15", ...]）。
+// force_flat_seconds 缺省：仅 set_trading_hours(hours, stime, etime)。
+// 有 force_flat_seconds 无 force_flat_times：各收盘前 force_flat_seconds 秒强平；
+// 两者皆有：仅在 force_flat_times 指定时刻前 force_flat_seconds 秒强平。
 static inline void init_trading_hours(const std::string& strategy, trading_hours_t& trading_hours)
 {
     strategy_parser_t::require_param(strategy, "stime");
@@ -269,13 +257,11 @@ static inline void init_trading_hours(const std::string& strategy, trading_hours
 
 }
 
-/**
- * 策略总初始化：由 new_strategy() 在构造后立即调用。
- *
- * 顺序概要：stat_ 默认值 → 按 pricer_type 建 mode_，由它设 use_* 与本模式 param → 合约/风控/冻结
- * → 条件 init_signal* / init_bigsig → 交易时段 → exec_mode → show_status。
- * init_trade_symbol 会改 trading_status，故 stat_.trading_status=INIT 须在其之前设置。
- */
+// 策略总初始化：由 new_strategy() 在构造后立即调用。
+//
+// 顺序概要：stat_ 默认值 → 按 pricer_type 建 mode_，由它设 use_* 与本模式 param → 合约/风控/冻结
+// → 条件 init_signal* / init_bigsig → 交易时段 → exec_mode → show_status。
+// init_trade_symbol 会改 trading_status，故 stat_.trading_status=INIT 须在其之前设置。
 void regression_t::init(const std::string& strategy_name, const std::string& tradingday)
 {
     PLOUTUS_LOGI("[regression][strategy] Initializing strategy {}", strategy_name);

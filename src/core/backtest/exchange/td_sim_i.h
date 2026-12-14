@@ -25,14 +25,16 @@ namespace ploutus
     namespace exchange
     {
         /**
-        * 仿真柜台抽象基类：子类实现 send/recv/process_orders/reset，本类提供 SUB_SYM 与统计 reset_stat。
-        *
-        * 回测链路：bridge → td_sim → SUB_SYM → Md 回放 → PUB_MKT → process_orders 撮合。
-        */
+         * 仿真柜台抽象基类：子类实现 send/recv/process_orders/reset，本类提供 SUB_SYM 与统计 reset_stat。
+         *
+         * 回测链路：bridge → td_sim → SUB_SYM → Md 回放 → PUB_MKT → process_orders 撮合。
+         */
         class td_sim_i : public i::sender_i, public i::receptor_i, public std::enable_shared_from_this<td_sim_i>
         {
             public:
-                /** @param md_server 仿真行情 sender（md_replayer 或 bridge ss_t），SUB_SYM 目标。 */
+                /**
+                 * @param md_server 仿真行情 sender（md_replayer 或 bridge ss_t），SUB_SYM 目标。
+                 */
                 td_sim_i(std::shared_ptr<ploutus::i::sender_i> md_server);
                 ~td_sim_i(void);
 

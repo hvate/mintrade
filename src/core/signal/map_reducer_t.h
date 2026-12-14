@@ -29,13 +29,15 @@ namespace ploutus
     namespace signal
     {
         /**
-        * 合约级行情 Map-Reduce 节点：同一 contract 的 PUB_MKT 分发给多个 calc/batcher。
-        * 建好后由调用方放掉自己的锁再 subscribe 向 md 发 SUB_MKT；empty 时上层发 UNS_MKT。
-        */
+         * 合约级行情 Map-Reduce 节点：同一 contract 的 PUB_MKT 分发给多个 calc/batcher。
+         * 建好后由调用方放掉自己的锁再 subscribe 向 md 发 SUB_MKT；empty 时上层发 UNS_MKT。
+         */
         class map_reducer_t final : public i::receptor_i, public std::enable_shared_from_this<map_reducer_t>
         {
             private:
-                /** @param multi_thread true 时 PUB_MKT fan-out 走线程池。 */
+                /**
+                 * @param multi_thread true 时 PUB_MKT fan-out 走线程池。
+                 */
                 map_reducer_t(const std::string& contract, bool multi_thread);
 
             public:
@@ -77,7 +79,7 @@ namespace ploutus
                 /**
                  * SUB_MKT 结果 ACK_MKT 与 PUB_MKT 入口；
                  * 将行情 map 到各 calc_t（经 batcher 包装）。
-                */
+                 */
                 virtual void recv(const protobuf::msg_t& msg) override final;
 
                 /**

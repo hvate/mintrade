@@ -28,9 +28,9 @@ namespace ploutus
     namespace bridge
     {
         /**
-        * 单策略回测宿主：外接 Ss sender，不内嵌 mock Signal Server。
-        * 构造时加载 strategy 并 register 至 td_ / ss_。
-        */
+         * 单策略回测宿主：外接 Ss sender，不内嵌 mock Signal Server。
+         * 构造时加载 strategy 并 register 至 td_ / ss_。
+         */
         class regressionv3_t : public i::lifecycle_i
         {
             public:
@@ -39,11 +39,11 @@ namespace ploutus
                  * @param tradingday     交易日
                  * @param td             仿真柜台
                  * @param ss             外部 Signal Server sender
-                */
+                 */
                 regressionv3_t(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<ploutus::exchange::td_sim_i> td, std::shared_ptr<ploutus::i::sender_i> ss);
                 regressionv3_t(const regressionv3_t&) = delete;
                 regressionv3_t& operator = (const regressionv3_t&) = delete;
-                // 调 shutdown（异常只记日志）
+                /** 调 shutdown（异常只记日志） */
                 ~regressionv3_t();
 
                 /** 关停策略，再关停它的 Ts（执行完已入队的命令后 join）。幂等。 */

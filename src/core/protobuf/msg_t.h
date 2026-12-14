@@ -55,10 +55,9 @@ namespace ploutus
                 AKU_SIG = 0x2005,  /// 退订因子确认
                 UNS_SYM = 0x2006,  /// 退订合约行情
                 // ── 策略 TS（0x3000–0x3fff，预留）──────────────────────
-                /* TODO
-                SUB_STR = 0x3000,
-                ACK_STR= 0x3001,
-                */
+                // TODO
+                // SUB_STR = 0x3000,
+                // ACK_STR= 0x3001,
             } type;
 
             void* buf;  /// 指向与 type 对应的 protobuf 对象

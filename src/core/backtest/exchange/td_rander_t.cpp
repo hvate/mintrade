@@ -24,7 +24,7 @@ using ploutus::protobuf::order_result_t;
 
 namespace
 {
-    /** seed==0 时用 random_device 生成非零 seed，保证 default_random_engine 合法初始化。 */
+    // seed==0 时用 random_device 生成非零 seed，保证 default_random_engine 合法初始化。
     unsigned int _gen_non_zero_seed(unsigned int seed)
     {
         if (seed > 0) return seed;
@@ -48,10 +48,8 @@ td_rander_t::~td_rander_t()
 {
 }
 
-/**
- * PLC_ORD：构造 order_result_t → NEW → ACCEPT → FILLED 或 CANCEL。
- * ABT_ORD/QUE_ORD 忽略；assert 要求 type 为 PLC_ORD。
- */
+// PLC_ORD：构造 order_result_t → NEW → ACCEPT → FILLED 或 CANCEL。
+// ABT_ORD/QUE_ORD 忽略；assert 要求 type 为 PLC_ORD。
 void td_rander_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
 {
     if (req.type == msg_t::ABT_ORD || req.type == msg_t::QUE_ORD ) return;

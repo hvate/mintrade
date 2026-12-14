@@ -39,7 +39,7 @@ namespace ploutus
         return std::wstring(utf8.begin(), utf8.end());
     }
 
-    /** Directory containing the demo binary (build/bin when run from the CMake bundle). */
+    /** demo 可执行文件所在目录（从 CMake 产物运行时是 build/bin） */
     inline std::string executable_dir()
     {
     #ifdef __linux__
@@ -54,7 +54,7 @@ namespace ploutus
         return boost::filesystem::current_path().string();
     }
 
-    /** Repo root: PLOUTUS_REPO_ROOT, PLOUTUS_HOME/PLOUTUS_BUILD, or ../../ from the binary. */
+    /** 仓库根目录：依次取 PLOUTUS_REPO_ROOT、PLOUTUS_HOME / PLOUTUS_BUILD，都没有时取可执行文件的 ../../ */
     inline std::string detect_repo_root()
     {
         const auto custom = getenv_or("PLOUTUS_REPO_ROOT", "");
@@ -91,7 +91,7 @@ namespace ploutus
         return boost::filesystem::absolute(path).string();
     }
 
-    /** Resolve a relative path from cwd, repo root, or the executable directory. */
+    /** 相对路径依次按当前目录、仓库根目录、可执行文件目录找 */
     inline std::string resolve_existing_path(const std::string& path)
     {
         if (path.empty()) return path;
@@ -161,7 +161,7 @@ namespace ploutus
         return resolve_existing_path("src/examples/python/replayed_futures");
     }
 
-    /** Local calendar date as YYYYMMDD (matches replay / CTP trading day strings). */
+    /** 本机日历日期 YYYYMMDD（与回放文件、CTP 交易日的写法一致） */
     inline std::string local_trading_day_yyyymmdd()
     {
         const auto now = std::chrono::system_clock::now();
@@ -173,7 +173,7 @@ namespace ploutus
         return std::string(buf);
     }
 
-    /** Default PLOUTUS_TRADING_DAY to today when the variable is unset. */
+    /** 没设 PLOUTUS_TRADING_DAY 时设成今天 */
     inline void ensure_trading_day_is_today()
     {
         if (std::getenv("PLOUTUS_TRADING_DAY") != nullptr) return;
@@ -208,7 +208,7 @@ namespace ploutus
         return replay_dir() + "/" + day + ".market_update";
     }
 
-    /** Default replay.py tick path (20161111.new); override with PLOUTUS_REPLAY_FILE. */
+    /** replay.py 默认的 tick 文件（20161111.new）；PLOUTUS_REPLAY_FILE 可覆盖 */
     inline std::string legacy_tick_replay_file()
     {
         const auto custom = getenv_or("PLOUTUS_REPLAY_FILE", "");
@@ -221,7 +221,7 @@ namespace ploutus
         return getenv_or("PLOUTUS_DUMP_CONTRACT", "cu1701");
     }
 
-    /** Contract list for middleware tick dumpers (same file as amqmd.py / zmqmd.py). */
+    /** 中间件 tick 落盘用的合约列表（与 amqmd.py / zmqmd.py 同一个文件） */
     inline std::string instrs_file()
     {
         const auto custom = getenv_or("PLOUTUS_INSTRS_FILE", "");

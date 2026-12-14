@@ -304,7 +304,7 @@ TEST_CASE("order_handler_t processes reject before market data", "[order_handler
 
 namespace
 {
-    /** 只记录 ABT_ORD 的 Ts 替身：回报由测试直接喂给 order_handler_t::recv。 */
+    // 只记录 ABT_ORD 的 Ts 替身：回报由测试直接喂给 order_handler_t::recv。
     class cancel_recorder_t : public sender_i
     {
         public:
@@ -316,7 +316,7 @@ namespace
             std::vector<cancel_order_t> cancels;
     };
 
-    /** 还挂着的 GFD 买单的非终态回报（3 手，已成交 filled，剩余 3 - filled）。 */
+    // 还挂着的 GFD 买单的非终态回报（3 手，已成交 filled，剩余 3 - filled）。
     order_result_t live_gfd_report(uint64_t id, order_result_t::status_t status, int64_t filled, int64_t fill_now)
     {
         order_result_t result;
@@ -397,7 +397,7 @@ TEST_CASE("order_handler_t can cancel an order whose first report is PARTIAL", "
 
 namespace
 {
-    /** 发出去的单不回报的 Ts 替身：PLC_ORD / ABT_ORD 都只记录，回报由测试直接喂给 order_handler_t::recv。 */
+    // 发出去的单不回报的 Ts 替身：PLC_ORD / ABT_ORD 都只记录，回报由测试直接喂给 order_handler_t::recv。
     class silent_ts_t : public sender_i
     {
         public:
@@ -417,7 +417,7 @@ namespace
             std::vector<cancel_order_t> cancels;
     };
 
-    /** GFD 单的回报：target 带符号，status 为 ACCEPT 时 filled / cancel 都是 0。 */
+    // GFD 单的回报：target 带符号，status 为 ACCEPT 时 filled / cancel 都是 0。
     order_result_t gfd_report(uint64_t id, order_result_t::status_t status, int64_t target, double price,
                               int64_t filled = 0, int64_t cancelled = 0, bool done = false)
     {

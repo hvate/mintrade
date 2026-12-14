@@ -34,9 +34,7 @@ td_market_t::~td_market_t()
 {
 }
 
-/**
- * ACK/PUB_MKT 调试日志；本类不在 recv 内调用 process_orders。
- */
+// ACK/PUB_MKT 调试日志；本类不在 recv 内调用 process_orders。
 void td_market_t::recv(const ploutus::protobuf::msg_t& msg)
 {
     if(msg.type == msg_t::PUB_MKT)
@@ -49,9 +47,7 @@ void td_market_t::recv(const ploutus::protobuf::msg_t& msg)
     }
 }
     
-/**
- * 遍历 filled_order_ 合约键，reset_stat 清零 cancel/filled/rejected 统计；返回 false（无后续重置步骤）。
- */
+// 遍历 filled_order_ 合约键，reset_stat 清零 cancel/filled/rejected 统计；返回 false（无后续重置步骤）。
 bool td_market_t::reset()
 {
     for (const auto& it : filled_order_)
@@ -62,10 +58,8 @@ bool td_market_t::reset()
     return false;
 }
 
-/**
- * PLC_ORD：查/缓存 ticksize → response_ack(NEW) → 入队 orders_。
- * slippage_in_tick_==0 时 ticksize 置 0，跳过 symbol 解析。
- */
+// PLC_ORD：查/缓存 ticksize → response_ack(NEW) → 入队 orders_。
+// slippage_in_tick_==0 时 ticksize 置 0，跳过 symbol 解析。
 void td_market_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
 {
     assert(req.type == msg_t::PLC_ORD);
@@ -94,9 +88,7 @@ void td_market_t::send(msg_t& req, std::shared_ptr<receptor_i> receptor)
     orders_.push(std::shared_ptr<order_t>(new order_t {ticksize, proto_order.price(), proto_order.volume(), result, receptor}));
 }
 
-/**
- * FIFO 弹出 orders_：ACCEPT → 按 slippage 调价 FILLED → 更新 filled_order_/filled_qty_ → done。
- */
+// FIFO 弹出 orders_：ACCEPT → 按 slippage 调价 FILLED → 更新 filled_order_/filled_qty_ → done。
 void td_market_t::process_orders()
 {
     while (!orders_.empty())
@@ -135,9 +127,7 @@ void td_market_t::process_orders()
     }
 }
 
-/**
- * 填充 order_result_t 并推送 NEW ORD_STS；local_id 为本机纳秒时间戳。
- */
+// 填充 order_result_t 并推送 NEW ORD_STS；local_id 为本机纳秒时间戳。
 void td_market_t::response_ack(const place_order_t& proto_order, std::shared_ptr<receptor_i> receptor, order_result_t& result)
 {
     result.set_status(order_result_t::NEW);

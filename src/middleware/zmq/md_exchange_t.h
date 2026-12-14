@@ -54,7 +54,7 @@ namespace zmq
             /**
              * 仅处理 SUB_MKT；req.buf 为 subscription_t*。
              * 副作用：register_receptor + pusher 发 SUBSCRIBE_REQ（每 receptor 调用一次 send 均会 PUSH）。
-            */
+             */
             virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
 
         private:

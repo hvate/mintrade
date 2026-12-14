@@ -15,10 +15,12 @@ namespace ploutus
 {
     namespace utils
     {
-        // 有界阻塞容器包装：底层须实现 full()/empty()/push_front/push_back/front/pop_front（常用 boost::circular_buffer）。
-        // push_back + pop_front → FIFO 队列；push_front + pop_front → 插队（下一个就取它）。
-        // 满时 push 阻塞于 notfull_c_，空时 pop 阻塞于 notempty_c_；try_push_back 满时直接返回 false。
-        // 主要用于 lf_thread_pool 的 task_/killed_ 队列（见 lf_thread_pool.h）。
+        /**
+         * 有界阻塞容器包装：底层须实现 full()/empty()/push_front/push_back/front/pop_front（常用 boost::circular_buffer）。
+         * push_back + pop_front → FIFO 队列；push_front + pop_front → 插队（下一个就取它）。
+         * 满时 push 阻塞于 notfull_c_，空时 pop 阻塞于 notempty_c_；try_push_back 满时直接返回 false。
+         * 主要用于 lf_thread_pool 的 task_/killed_ 队列（见 lf_thread_pool.h）。
+         */
         template <typename container_T>
         class container_monitor
         {

@@ -995,7 +995,7 @@ TEST_CASE("new_self_trader keeps one instance per ts and contract", "[selftrade]
 
 namespace
 {
-    /** 收到第一笔成交后，在回调里立刻再下一单（模拟 losswin 主单成交后挂止盈单）。 */
+    // 收到第一笔成交后，在回调里立刻再下一单（模拟 losswin 主单成交后挂止盈单）。
     class reentrant_receptor_t : public i::receptor_i
     {
         public:

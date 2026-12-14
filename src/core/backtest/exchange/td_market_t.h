@@ -31,11 +31,11 @@ namespace ploutus
     namespace exchange
     {
         /**
-        * 简易仿真柜台：send 入队，tick 末 process_orders 即时全成。
-        * 相对 td_pats_t 不读盘口、不排队；相对 td_rander_t 经 td_sim_i 收 PUB_MKT 驱动撮合。
-        *
-        * 链路：Ts PLC_ORD → send → NEW → orders_ → PUB_MKT → process_orders → ACCEPT/FILLED → Ts。
-        */
+         * 简易仿真柜台：send 入队，tick 末 process_orders 即时全成。
+         * 相对 td_pats_t 不读盘口、不排队；相对 td_rander_t 经 td_sim_i 收 PUB_MKT 驱动撮合。
+         *
+         * 链路：Ts PLC_ORD → send → NEW → orders_ → PUB_MKT → process_orders → ACCEPT/FILLED → Ts。
+         */
         class td_market_t : public td_sim_i
         {
             public:

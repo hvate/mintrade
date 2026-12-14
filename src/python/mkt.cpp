@@ -135,7 +135,7 @@ namespace
 
 extern "C"
 {
-    /** 随机模拟柜台：每单抽一次，先按 reject 拒单，再按 pass 决定成交或撤单（见 td_rander_t）。 */
+    // 随机模拟柜台：每单抽一次，先按 reject 拒单，再按 pass 决定成交或撤单（见 td_rander_t）。
     C_MOD_API void* new_td_rander(unsigned int seed, double pass, double reject)
     {
         return new std::shared_ptr<ploutus::i::sender_i>(new td_rander_t(seed, pass, reject));
@@ -297,7 +297,7 @@ extern "C"
         return td;
     }
 
-    /** Ts 工厂：规则链 + 唯一账本 + 按单回报路由。 */
+    // Ts 工厂：规则链 + 唯一账本 + 按单回报路由。
     C_MOD_API void * new_trade_server(void* td, bool allow_close_today)
     {
         assert(td);
@@ -305,7 +305,7 @@ extern "C"
         return new std::shared_ptr<sender_i>(trade_server_t::new_trade_server(td_mkt, allow_close_today));
     }
 
-    /** 打开订单流水（须在 init_query 之前）；失败返回 false。 */
+    // 打开订单流水（须在 init_query 之前）；失败返回 false。
     C_MOD_API bool trade_server_open_journal(void* ts, const char* path)
     {
         if (!path || !path[0]) return false;
@@ -359,7 +359,7 @@ extern "C"
         trade_server_from_handle(ts).reset_margin(diff);
     }
 
-    /** 停止交易：撤掉所有挂单，之后只接受纯平仓。在 Ts 工作线程上异步执行。 */
+    // 停止交易：撤掉所有挂单，之后只接受纯平仓。在 Ts 工作线程上异步执行。
     C_MOD_API void trade_server_halt_trading(void* ts, const char* reason)
     {
         trade_server_from_handle(ts).halt_trading(reason ? reason : "");
@@ -370,10 +370,8 @@ extern "C"
         trade_server_from_handle(ts).resume_trading();
     }
 
-    /**
-     * 账户级关卡状态，JSON：halted、halt_reason、daily_pnl（柜台不报盈亏时为 null）、
-     * counters（合约 → {orders, cancels}，本交易日报单 / 撤单笔数）。失败返回 nullptr。
-     */
+    // 账户级关卡状态，JSON：halted、halt_reason、daily_pnl（柜台不报盈亏时为 null）、
+    // counters（合约 → {orders, cancels}，本交易日报单 / 撤单笔数）。失败返回 nullptr。
     C_MOD_API const char* trade_server_account_status(void* ts)
     {
         try
@@ -413,7 +411,7 @@ extern "C"
         }
     }
 
-    /** 柜台连接状态，td_session_t::state_t 的值：0 断开、1 已连上、2 已登录、3 登录失败；失败返回 -1。 */
+    // 柜台连接状态，td_session_t::state_t 的值：0 断开、1 已连上、2 已登录、3 登录失败；失败返回 -1。
     C_MOD_API int trade_server_td_session_state(void* ts)
     {
         try
@@ -427,10 +425,8 @@ extern "C"
         }
     }
 
-    /**
-     * 停掉 Ts：之后的新单丢弃并记 ERROR，定时器作废，排队的任务处理完后 join 工作线程。幂等。
-     * 不得在 Ts 工作线程上调用（如策略回报回调里），否则记 E 日志并直接返回。
-     */
+    // 停掉 Ts：之后的新单丢弃并记 ERROR，定时器作废，排队的任务处理完后 join 工作线程。幂等。
+    // 不得在 Ts 工作线程上调用（如策略回报回调里），否则记 E 日志并直接返回。
     C_MOD_API void trade_server_shutdown(void* ts)
     {
         try
@@ -443,7 +439,7 @@ extern "C"
         }
     }
 
-    /** 阻塞到 Ts 队列里的单和回报都处理完（汇总、关停前对齐用）。不得在 Ts 工作线程上调用。 */
+    // 阻塞到 Ts 队列里的单和回报都处理完（汇总、关停前对齐用）。不得在 Ts 工作线程上调用。
     C_MOD_API void trade_server_wait_idle(void* ts)
     {
         try
@@ -464,10 +460,8 @@ extern "C"
         return new std::shared_ptr<sender_i>(signal_server_t::new_signal_server(md_mkt, multithread));
     }
 
-    /**
-     * 多路行情主备合并。mds / names 各 count 个；各毫秒参数小于 0 时用 C++ 默认值，0 表示关闭该项。
-     * 失败（无行情源、句柄为空）返回 nullptr 并记 E 日志。
-     */
+    // 多路行情主备合并。mds / names 各 count 个；各毫秒参数小于 0 时用 C++ 默认值，0 表示关闭该项。
+    // 失败（无行情源、句柄为空）返回 nullptr 并记 E 日志。
     C_MOD_API void* new_md_merger(void* mds[], const char* names[], size_t count,
         int64_t silence_alarm_ms, int64_t max_clock_skew_ms, int64_t stall_reset_ms, int64_t lag_alarm_ms)
     {
@@ -504,7 +498,7 @@ extern "C"
         }
     }
 
-    /** 各路统计，JSON 数组；字段同 md_merger_t::source_stats_t。句柄不是合并器时返回 nullptr。 */
+    // 各路统计，JSON 数组；字段同 md_merger_t::source_stats_t。句柄不是合并器时返回 nullptr。
     C_MOD_API const char* md_merger_stats(void* merger)
     {
         auto md = merger ? std::dynamic_pointer_cast<md_merger_t>(*static_cast<std::shared_ptr<sender_i>*>(merger)) : nullptr;
@@ -541,28 +535,26 @@ extern "C"
         delete static_cast<std::shared_ptr<ploutus::i::sender_i>*>(md);
     }
 
-    /**
-     * 运行时 engine：登记各组件，engine_shutdown 时按 策略 → Md → Ss → Ts → Td 停掉并 join 后台线程。
-     * role 取值 0 策略、1 Md、2 Ss、3 Ts、4 Td。engine 复制一份 shared_ptr，Python 对象先释放也没关系。
-     */
+    // 运行时 engine：登记各组件，engine_shutdown 时按 策略 → Md → Ss → Ts → Td 停掉并 join 后台线程。
+    // role 取值 0 策略、1 Md、2 Ss、3 Ts、4 Td。engine 复制一份 shared_ptr，Python 对象先释放也没关系。
     C_MOD_API void* new_engine()
     {
         return new engine_t();
     }
 
-    /** 登记 Market 句柄（Md / Td / Ss / Ts / 合并器 / 仿真 Md、Td，均为 shared_ptr<sender_i>*）。 */
+    // 登记 Market 句柄（Md / Td / Ss / Ts / 合并器 / 仿真 Md、Td，均为 shared_ptr<sender_i>*）。
     C_MOD_API bool engine_add_sender(void* engine, int role, void* handle, const char* name)
     {
         return engine_add_handle<sender_i>(engine, role, handle, name);
     }
 
-    /** 登记 Pricer 句柄（Strategy、TdConsole 等，shared_ptr<receptor_i>*）。 */
+    // 登记 Pricer 句柄（Strategy、TdConsole 等，shared_ptr<receptor_i>*）。
     C_MOD_API bool engine_add_receptor(void* engine, int role, void* handle, const char* name)
     {
         return engine_add_handle<receptor_i>(engine, role, handle, name);
     }
 
-    /** 关停全部登记的组件；幂等。不得在被登记组件自己的线程上调用（如策略回调里）。 */
+    // 关停全部登记的组件；幂等。不得在被登记组件自己的线程上调用（如策略回调里）。
     C_MOD_API void engine_shutdown(void* engine)
     {
         if (engine) static_cast<engine_t*>(engine)->shutdown();

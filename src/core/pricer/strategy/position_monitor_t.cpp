@@ -48,7 +48,7 @@ std::string position_monitor_t::commission_formula(int64_t volume, double price)
     return fmt::format("{}*{}*{}*{}", commission_rate_, std::abs(volume), price, multiplier_);
 }
 
-/** ORD_STS 终态：更新 current/theo 持仓、均价、已实现/浮动盈亏。 */
+// ORD_STS 终态：更新 current/theo 持仓、均价、已实现/浮动盈亏。
 position_monitor_t::fill_fee_t position_monitor_t::on_trade_done(int64_t filled_volume, int64_t cancel_volume, double filled_price,
     double order_price)
 {

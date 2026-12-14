@@ -33,7 +33,7 @@ using ploutus::protobuf::subscription_t;
 
 namespace
 {
-    /** TickDumper that keys FileSysDb paths on trading_day(), not md.tradingday(). */
+    // tick 落盘：FileSysDb 路径按 trading_day() 分，不用行情里的 md.tradingday()
     class tick_dumper_day_t final : public i::receptor_i
     {
         public:

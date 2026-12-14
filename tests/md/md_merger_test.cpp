@@ -34,7 +34,7 @@ using ploutus::protobuf::unsubscription_t;
 
 namespace
 {
-    /** 可控的假行情源：记录订阅，手动推 tick、手动或自动回 ACK。 */
+    // 可控的假行情源：记录订阅，手动推 tick、手动或自动回 ACK。
     class fake_source_t : public sender_i
     {
         public:
@@ -124,7 +124,7 @@ namespace
             int unsubscribes_ = 0;
     };
 
-    /** 下游（相当于 Ss / map_reducer）：记录 ACK 与收到的 tick。 */
+    // 下游（相当于 Ss / map_reducer）：记录 ACK 与收到的 tick。
     class sink_t : public receptor_i
     {
         public:
@@ -186,7 +186,7 @@ namespace
             int akus_ = 0;
     };
 
-    /** 今天（本地时区）hh:mm:ss.ms 的纳秒时间戳，day_offset 用来模拟柜台日期口径不同。 */
+    // 今天（本地时区）hh:mm:ss.ms 的纳秒时间戳，day_offset 用来模拟柜台日期口径不同。
     uint64_t local_ns(int hour, int minute, int second, int millis = 0, int day_offset = 0)
     {
         std::time_t now = std::time(nullptr);
@@ -217,7 +217,7 @@ namespace
         return data;
     }
 
-    /** 第 i 个 tick：10:00:00 起每 500ms 一个，成交量逐个增加。 */
+    // 第 i 个 tick：10:00:00 起每 500ms 一个，成交量逐个增加。
     market_data_t nth_tick(const std::string& contract, int i)
     {
         return make_tick(contract, local_ns(10, 0, 0) + static_cast<uint64_t>(i) * 500000000ULL, 100 + i, 3000 + i);

@@ -18,7 +18,7 @@ using ploutus::time::nano_to_string;
 using ploutus::utils::strategy_parser_t;
 using namespace ploutus::pricer::strategy;
 
-/** SWING pricer 专用：take / stop_loss / take_profit，trailing_px 运行时更新。 */
+// SWING pricer 专用：take / stop_loss / take_profit，trailing_px 运行时更新。
 void swing_mode_t::init_swing_param(const std::string& strategy, swing_param_t& param)
 {
     strategy_parser_t::require_param(strategy, "take");
@@ -30,7 +30,7 @@ void swing_mode_t::init_swing_param(const std::string& strategy, swing_param_t& 
     param.trailing_px = NAN;
 }
 
-/** PUB_MKT：状态校验 → 信号/bigsig 更新 → swing_trading_logic。 */
+// PUB_MKT：状态校验 → 信号/bigsig 更新 → swing_trading_logic。
 void swing_mode_t::swing_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -76,10 +76,8 @@ void swing_mode_t::swing_md_logic()
     return;
 }
 
-/**
- * 持仓管理：bigsig 方向+价格满足 take 偏移时开仓；持仓中 trailing_stop 或 theo_u_pnl 达 take_profit 平仓。
- * 同一 bigsig 不重复下单（last_order_time < bigsig_time）。
- */
+// 持仓管理：bigsig 方向+价格满足 take 偏移时开仓；持仓中 trailing_stop 或 theo_u_pnl 达 take_profit 平仓。
+// 同一 bigsig 不重复下单（last_order_time < bigsig_time）。
 void swing_mode_t::swing_trading_logic()
 {
     auto& param  = mode_param_;

@@ -10,7 +10,7 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 
-/** 每 tick：bid/ask 量经 calc/pwr 后 add 至 datum_。 */
+// 每 tick：bid/ask 量经 calc/pwr 后 add 至 datum_。
 void bd_t::process(const market_data_t& md)
 {
     if (!protobuf::is_valid(md)) return;
@@ -23,7 +23,7 @@ void bd_t::process(const market_data_t& md)
     datum_.add(data);
 }
 
-/** post_func 聚合 bid/ask 量窗口。 */
+// post_func 聚合 bid/ask 量窗口。
 double bd_t::get_val()
 {
     assert(is_ready());
@@ -37,7 +37,7 @@ double bd_t::get_val()
     }
 }
 
-//bd always has "shift" as post_func, so keep_extra is always 1
+// bd 的 post_func 固定是 shift，所以 keep_extra 恒为 1
 bd_t::bd_t(pwr_func_t pwr, post_func_t post, int64_t seconds)
   : pwr_(pwr),
     post_(post),

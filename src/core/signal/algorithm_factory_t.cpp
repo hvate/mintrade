@@ -48,11 +48,9 @@ using ploutus::protobuf::market_data_t;
 
 namespace
 {
-    /**
-     * tv calc=TYPE：按本 tick 成交均价相对上一 mid 的方向给成交量加权。
-     * vol_diff==0 → (0,0)；均价>mid → (+vol_diff,|vol_diff|)；均价<mid → 负向。
-     * 返回 (带符号权重, 绝对权重)，供 tv_t 累积后算 sqrt(v1/v2)。
-     */
+    // tv calc=TYPE：按本 tick 成交均价相对上一 mid 的方向给成交量加权。
+    // vol_diff==0 → (0,0)；均价>mid → (+vol_diff,|vol_diff|)；均价<mid → 负向。
+    // 返回 (带符号权重, 绝对权重)，供 tv_t 累积后算 sqrt(v1/v2)。
     std::pair<double, double> _type(double lastprice, double avg_px, double previous_mid_px, double vol_diff)
     {
         if (vol_diff == 0.0) return std::make_pair(0.0, 0.0);
@@ -70,10 +68,8 @@ namespace
         return std::make_pair(weight, std::abs(weight));
     }
 
-    /**
-     * tv calc=PXDIFF：有成交时权重为 (lastprice, avg_px)，供窗口内累积价差。
-     * vol_diff==0 时返回 (0,0)，与 TYPE 一致跳过无成交 tick。
-     */
+    // tv calc=PXDIFF：有成交时权重为 (lastprice, avg_px)，供窗口内累积价差。
+    // vol_diff==0 时返回 (0,0)，与 TYPE 一致跳过无成交 tick。
     std::pair<double, double> _pxdiff(double lastprice, double avg_px, double previous_mid_px, double vol_diff)
     {
         if (vol_diff == 0.0) return std::make_pair(0.0, 0.0);
@@ -81,37 +77,33 @@ namespace
         return std::make_pair(lastprice, avg_px);
     }
 
-    /** bv calc=RATIO：v1/v2 再除以 tick（盘口有效 spread tick，见 bv_t）。 */
+    // bv calc=RATIO：v1/v2 再除以 tick（盘口有效 spread tick，见 bv_t）。
     double _ratio(double v1, double v2, double tick)
     {
         return v1 / v2 / tick;
     }
 
-    /** bv calc=DIFF：(v1−v2)/tick，量差按 spread tick 归一。 */
+    // bv calc=DIFF：(v1−v2)/tick，量差按 spread tick 归一。
     double _diff(double v1, double v2, double tick)
     {
         return (v1 - v2) / tick;
     }
 
-    /** pwr=LINEAR：中间量原样透传。 */
+    // pwr=LINEAR：中间量原样透传。
     double _linear(double v)
     {
         return v;
     }
 
-    /**
-     * pwr=SQRT：保留符号的开方；负数对 |v| 开方后取负。
-     * 用于压缩大中间量，避免极值主导窗口。
-     */
+    // pwr=SQRT：保留符号的开方；负数对 |v| 开方后取负。
+    // 用于压缩大中间量，避免极值主导窗口。
     double _sqrt(double v)
     {
         return v < 0 ? -std::sqrt(-v) : std::sqrt(v);
     }
 
-    /**
-     * pwr=LOG：对 |v|>1 取自然对数（负数同理取负 log）；|v|≤1 返回 0，避免 log(0) 与近零爆炸。
-     * rel 因子工厂固定使用本函数，忽略配置中的 pwr。
-     */
+    // pwr=LOG：对 |v|>1 取自然对数（负数同理取负 log）；|v|≤1 返回 0，避免 log(0) 与近零爆炸。
+    // rel 因子工厂固定使用本函数，忽略配置中的 pwr。
     double _log(double v)
     {
         if (v < 1 && v >= 0)
@@ -128,10 +120,8 @@ namespace
         }
     }
 
-    /**
-     * bv/bd 配 pwr=LOG 时使用 log(√|v|)（非普通 log）；v==0 或 |v|≤1 返回 0。
-     * do 因子在 create() 中写死注入本函数，不可通过配置更换 pwr。
-     */
+    // bv/bd 配 pwr=LOG 时使用 log(√|v|)（非普通 log）；v==0 或 |v|≤1 返回 0。
+    // do 因子在 create() 中写死注入本函数，不可通过配置更换 pwr。
     double _log_sqrt(double v)
     {
         if (v == 0.0) return 0.0;
@@ -150,28 +140,26 @@ namespace
         }
     }
  
-    /** tv PXDIFF + LINEAR：窗口累积 (last,avg) 差分后除以 ticksize。 */
+    // tv PXDIFF + LINEAR：窗口累积 (last,avg) 差分后除以 ticksize。
     double _linear_tv_pxdiff(double v1, double v2, double tick)
     {
         return _linear((v1-v2)/tick);
     }
 
-    /** tv PXDIFF + SQRT：同上差分再 _sqrt。 */
+    // tv PXDIFF + SQRT：同上差分再 _sqrt。
     double _sqrt_tv_pxdiff(double v1, double v2, double tick)
     {
         return _sqrt((v1-v2)/tick);
     }
 
-    /** tv PXDIFF + LOG：同上差分再 _log_sqrt。 */
+    // tv PXDIFF + LOG：同上差分再 _log_sqrt。
     double _log_sqrt_tv_pxdiff(double v1, double v2, double tick)
     {
         return _log_sqrt((v1-v2)/tick);
     }
   
-    /**
-     * tv calc=TYPE 的聚合：sqrt(v1/v2)；分母 v2==0 时返回 0（无成交方向量）。
-     * TYPE 模式不使用 signals.conf 的 mode 字段。
-     */
+    // tv calc=TYPE 的聚合：sqrt(v1/v2)；分母 v2==0 时返回 0（无成交方向量）。
+    // TYPE 模式不使用 signals.conf 的 mode 字段。
     double _sqrt_tv_type(double v1, double v2, double tick)
     {
         if (v1 == 0.0 || v2 == 0.0) return 0.0;
@@ -179,45 +167,39 @@ namespace
         return _sqrt(v1/v2);
     }
 
-    /** mode=SELF：窗口就绪后只取最新样本，不看历史变化。 */
+    // mode=SELF：窗口就绪后只取最新样本，不看历史变化。
     double _self(double newest, double, double, size_t)
     {
         return newest;
     }
 
-    /**
-     * mode=SHIFT：最新 − 最旧；需 datum_t keep_extra=1 在队首多留锚点样本。
-     * bd_t 在工厂侧写死使用本函数，忽略配置 mode。
-     */
+    // mode=SHIFT：最新 − 最旧；需 datum_t keep_extra=1 在队首多留锚点样本。
+    // bd_t 在工厂侧写死使用本函数，忽略配置 mode。
     double _shift(double newest, double oldest, double, size_t)
     {
         return newest - oldest;
     }
 
-    /**
-     * mode=AVG：最新 − 窗口内样本均值（sum/size，含最新 tick）。
-     * 用于衡量当前水平相对近期平均的偏离。
-     */
+    // mode=AVG：最新 − 窗口内样本均值（sum/size，含最新 tick）。
+    // 用于衡量当前水平相对近期平均的偏离。
     double _avg(double newest, double, double sum, size_t size)
     {
         return newest - sum / size;
     }
 
-    /** field=lastprice：从行情取最新成交价。 */
+    // field=lastprice：从行情取最新成交价。
     double _lastprice(const market_data_t& md)
     {
         return md.lastprice();
     }
 
-    /** field=mid：买一卖一中间价，用于 return/vi/wd/ts 等。 */
+    // field=mid：买一卖一中间价，用于 return/vi/wd/ts 等。
     double _mid(const market_data_t& md)
     {
         return (md.bid(0).price() + md.ask(0).price())/2;
     }
 
-    /**
-     * 解析 signals.conf 的 field → field_func_t；未知 field 返回空函数。
-     */
+    // 解析 signals.conf 的 field → field_func_t；未知 field 返回空函数。
     field_func_t _get_field(const std::string& signal)
     {
         auto field = signal_parser_t::get_field(signal);
@@ -228,10 +210,8 @@ namespace
         return nullptr;
     }
 
-    /**
-     * 解析 calc → calc_func_t，供 bv 等盘口量因子。
-     * 仅支持 DIFF / RATIO，其余返回空函数；TYPE / PXDIFF 走 _get_weight / _get_tv_pwr_from_calc。
-     */
+    // 解析 calc → calc_func_t，供 bv 等盘口量因子。
+    // 仅支持 DIFF / RATIO，其余返回空函数；TYPE / PXDIFF 走 _get_weight / _get_tv_pwr_from_calc。
     calc_func_t _get_calc(const std::string& signal)
     {
         auto calc = signal_parser_t::get_calc(signal);
@@ -242,9 +222,7 @@ namespace
         return nullptr;
     }
 
-    /**
-     * tv 专用：calc=TYPE / PXDIFF → weight_func_t（每 tick 产出带符号权重对）；其余返回空函数。
-     */
+    // tv 专用：calc=TYPE / PXDIFF → weight_func_t（每 tick 产出带符号权重对）；其余返回空函数。
     weight_func_t _get_weight(const std::string& signal)
     {
         auto calc = signal_parser_t::get_calc(signal);
@@ -255,9 +233,7 @@ namespace
         return nullptr;
     }
 
-    /**
-     * tv 窗口满后的聚合函数：TYPE → _sqrt_tv_type；PXDIFF 再按 pwr 选 LINEAR/SQRT/LOG；其余返回空函数。
-     */
+    // tv 窗口满后的聚合函数：TYPE → _sqrt_tv_type；PXDIFF 再按 pwr 选 LINEAR/SQRT/LOG；其余返回空函数。
     tv_pwr_func_t _get_tv_pwr_from_calc(const std::string& signal)
     {
         auto calc = signal_parser_t::get_calc(signal);
@@ -276,10 +252,8 @@ namespace
         return nullptr;
     }
 
-    /**
-     * 解析 pwr → pwr_func_t（单参数中间量变换）。
-     * rel 忽略配置，固定 _log；bv/bd 配 LOG 时用 _log_sqrt 而非 _log；未知 pwr 返回空函数。
-     */
+    // 解析 pwr → pwr_func_t（单参数中间量变换）。
+    // rel 忽略配置，固定 _log；bv/bd 配 LOG 时用 _log_sqrt 而非 _log；未知 pwr 返回空函数。
     pwr_func_t _get_pwr(const std::string& signal)
     {
         if (signal_parser_t::get_var(signal) == "rel") return _log;
@@ -304,10 +278,8 @@ namespace
         return nullptr;
     }
 
-    /**
-     * 解析 mode → post_func_t（SELF / SHIFT / AVG）。
-     * 与 _get_keep_extra 配合：SHIFT 时 keep_extra=1，窗口多留 1 个最旧样本供 _shift 做首尾差分；未知 mode 返回空函数。
-     */
+    // 解析 mode → post_func_t（SELF / SHIFT / AVG）。
+    // 与 _get_keep_extra 配合：SHIFT 时 keep_extra=1，窗口多留 1 个最旧样本供 _shift 做首尾差分；未知 mode 返回空函数。
     post_func_t _get_post(const std::string& signal)
     {
         auto mode = signal_parser_t::get_mode(signal);
@@ -320,10 +292,8 @@ namespace
         return nullptr;
     }
     
-    /**
-     * datum_t 队首额外保留样本数：mode==SHIFT → 1，否则 0。
-     * return/dv/ov/do/bd/rel 等在各自 *_t 构造里写死 keep_extra=1，不经此函数。
-     */
+    // datum_t 队首额外保留样本数：mode==SHIFT → 1，否则 0。
+    // return/dv/ov/do/bd/rel 等在各自 *_t 构造里写死 keep_extra=1，不经此函数。
     size_t _get_keep_extra(const std::string& signal)
     {
         return (signal_parser_t::get_mode(signal) == "SHIFT" ? 1 : 0);
@@ -370,10 +340,8 @@ namespace
     };
 } // namespace
 
-/**
- * 按 var 分派 12 种因子算法；各分支从 signal_parser_t / symbol_parser_t 取参并注入上节函数对象。
- * 先把要用的配置都取出来检查，有不认识的取值就返回空，不构造算法。
- */
+// 按 var 分派 12 种因子算法；各分支从 signal_parser_t / symbol_parser_t 取参并注入上节函数对象。
+// 先把要用的配置都取出来检查，有不认识的取值就返回空，不构造算法。
 std::shared_ptr<algorithm_i> algorithm_factory_t::try_create(const std::string& signal)
 {
     config_check_t check(signal);

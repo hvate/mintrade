@@ -36,7 +36,7 @@ void bartop_mode_t::init_bartop_param(const std::string& strategy, bartop_param_
     param.top_size = strategy_parser_t::get_uint64_param(strategy, "top_size");
 }
 
-/** PUB_MKT：聚合 bar；新 bar → trading_logic，bar 内 → 采样 + check_limit。 */
+// PUB_MKT：聚合 bar；新 bar → trading_logic，bar 内 → 采样 + check_limit。
 void bartop_mode_t::bartop_md_logic()
 {
     uint64_t stime = trading_hours_.get_stime();
@@ -104,7 +104,7 @@ void bartop_mode_t::bartop_md_logic()
     }
 }
 
-/** bar 收盘：top_pos/top_neg 比值与 take、hl_ratio 联合决定 target_qty，smart_market 调仓。 */
+// bar 收盘：top_pos/top_neg 比值与 take、hl_ratio 联合决定 target_qty，smart_market 调仓。
 void bartop_mode_t::bartop_trading_logic()
 {
     auto position = order_handler_->get_position();
@@ -191,7 +191,7 @@ void bartop_mode_t::bartop_trading_logic()
     }
 }
 
-/** bar 内持仓：theo_u_pnl 触 take_profit 或 stop_loss 时市价平仓。 */
+// bar 内持仓：theo_u_pnl 触 take_profit 或 stop_loss 时市价平仓。
 void bartop_mode_t::bartop_check_limit()
 {
     const auto& param = mode_param_;

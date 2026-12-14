@@ -34,15 +34,17 @@ namespace ploutus
     namespace exchange
     {
         /**
-        * PATS 仿真柜台：send 入队或挂 results_，PUB_MKT 触价撮合，process_orders 推送回报。
-        * 相对 td_market_t 读 bid/ask 盘口并区分 IOC/GFD；相对 td_rander_t 经 td_sim_i 收行情驱动。
-        *
-        * 链路：Ts PLC_ORD → send → NEW/ACCEPT → PUB_MKT 触价 → process_orders → FILLED/CANCEL → Ts。
-        */
+         * PATS 仿真柜台：send 入队或挂 results_，PUB_MKT 触价撮合，process_orders 推送回报。
+         * 相对 td_market_t 读 bid/ask 盘口并区分 IOC/GFD；相对 td_rander_t 经 td_sim_i 收行情驱动。
+         *
+         * 链路：Ts PLC_ORD → send → NEW/ACCEPT → PUB_MKT 触价 → process_orders → FILLED/CANCEL → Ts。
+         */
         class td_pats_t : public td_sim_i
         {
             public:
-                /** @param md_server SUB_SYM 目标；PUB_MKT 驱动 recv 内触价撮合。 */
+                /**
+                 * @param md_server SUB_SYM 目标；PUB_MKT 驱动 recv 内触价撮合。
+                 */
                 explicit td_pats_t(std::shared_ptr<ploutus::i::sender_i> md_server);
                 ~td_pats_t();
 

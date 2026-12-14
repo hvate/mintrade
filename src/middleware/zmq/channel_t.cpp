@@ -106,7 +106,7 @@ void channel_t::send(const msg_t& msg, const void* buf, size_t len, bool more)
     send(buf, len, more);
 }
 
-/** 发送单帧；EAGAIN（HWM/非阻塞）重试一次，仍失败则 LOGW 并丢弃；其它错误 LOGE，不 exit。 */
+// 发送单帧；EAGAIN（HWM/非阻塞）重试一次，仍失败则 LOGW 并丢弃；其它错误 LOGE，不 exit。
 static bool _send_frame(void* sock, const void* buf, size_t len, int flags)
 {
     int res = zmq_send(sock, buf, len, flags);
@@ -140,7 +140,7 @@ void channel_t::on_recv(const msg_t&, const void*, size_t)
     PLOUTUS_UNREACHABLE("zmq::channel_t::on_recv: override in subclass");
 }
 
-/** 构造 SUBSCRIBE/UNSUBSCRIBE 前缀：4 字节小端帧头 + 可选 body 前缀。 */
+// 构造 SUBSCRIBE/UNSUBSCRIBE 前缀：4 字节小端帧头 + 可选 body 前缀。
 static inline void _construct_filvec(std::vector<uint8_t>& filvec, const msg_t& msg, const void* buf, size_t len)
 {
     const frame_head_t head = encode_head(msg);
@@ -163,7 +163,7 @@ void channel_t::unfilter(const msg_t& msg, const void* buf, size_t len)
     die_on_error(zmq_setsockopt(sock_, ZMQ_UNSUBSCRIBE, &filvec[0], filvec.size()), "unfilter()");
 }
 
-/** 循环 zmq_recv 直至 ZMQ_RCVMORE==0，拼成完整多帧消息；res<=0 表示对端关闭或 ctx term。 */
+// 循环 zmq_recv 直至 ZMQ_RCVMORE==0，拼成完整多帧消息；res<=0 表示对端关闭或 ctx term。
 int channel_t::do_recv()
 {
     int size = 0;

@@ -21,7 +21,9 @@ namespace ploutus
         class regression_t
         {
             public:
-                /** @param input_param 策略配置字符串（含 strategy 名等）。 */
+                /**
+                 * @param input_param 策略配置字符串（含 strategy 名等）。
+                 */
                 explicit regression_t(const std::string& input_param);
                 regression_t(const regression_t&) = delete;
                 regression_t& operator = (const regression_t&) = delete;
@@ -36,7 +38,7 @@ namespace ploutus
                 /**
                  * 注入 protobuf 序列化消息；type 为 msg_t 枚举。
                  * 副作用：strategy_->recv() 驱动 pricer regression 逻辑。
-                */
+                 */
                 void feed(int type, const std::string& buffer);
 
                 /** 委托 strategy_->is_stop()。 */

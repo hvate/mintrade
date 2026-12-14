@@ -26,7 +26,7 @@ td_sim_i::~td_sim_i()
 {
 }
 
-/** 构造 SUB_SYM 并 send 至 md_server_；is_local=true 表示仿真本地行情。 */
+// 构造 SUB_SYM 并 send 至 md_server_；is_local=true 表示仿真本地行情。
 void td_sim_i::subscribe(const std::string& symbol)
 {
     subscription_t sub_mkt;
@@ -39,7 +39,7 @@ void td_sim_i::subscribe(const std::string& symbol)
     ss->send(mkt_msg, shared_from_this());
 }
 
-/** 构造 UNS_SYM 退订全部仿真行情订阅。 */
+// 构造 UNS_SYM 退订全部仿真行情订阅。
 void td_sim_i::unsubscribe()
 {
     unsubscription_t uns;
@@ -50,7 +50,7 @@ void td_sim_i::unsubscribe()
     ss->send(msg, shared_from_this());
 }
 
-/** 按 contract 将 rejected/filled/cancel 四类统计 entry 置零。 */
+// 按 contract 将 rejected/filled/cancel 四类统计 entry 置零。
 void td_sim_i::reset_stat(const std::string& contract)
 {
     rejected_order_[contract] = 0;
@@ -59,7 +59,7 @@ void td_sim_i::reset_stat(const std::string& contract)
     filled_qty_[contract] = 0;
 }
 
-/** 遍历 rejected_order_ 求各合约 entry 之和。 */
+// 遍历 rejected_order_ 求各合约 entry 之和。
 int64_t td_sim_i::get_rejected_order()
 {
     auto ret = std::accumulate(
@@ -74,7 +74,7 @@ int64_t td_sim_i::get_rejected_order()
     return ret;
 }
 
-/** 遍历 filled_order_ 求各合约完全成交单数之和。 */
+// 遍历 filled_order_ 求各合约完全成交单数之和。
 int64_t td_sim_i::get_filled_order()
 {
     int64_t ret = 0;
@@ -85,7 +85,7 @@ int64_t td_sim_i::get_filled_order()
     return ret;
 }
 
-/** 遍历 cancel_qty_ 求各合约累计撤单量之和。 */
+// 遍历 cancel_qty_ 求各合约累计撤单量之和。
 int64_t td_sim_i::get_cancel_qty()
 {
     int64_t ret = 0;
@@ -96,7 +96,7 @@ int64_t td_sim_i::get_cancel_qty()
     return ret;
 }
 
-/** 遍历 filled_qty_ 求各合约累计成交量之和。 */
+// 遍历 filled_qty_ 求各合约累计成交量之和。
 int64_t td_sim_i::get_filled_qty()
 {
     int64_t ret = 0;

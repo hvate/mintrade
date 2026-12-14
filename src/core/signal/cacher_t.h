@@ -29,7 +29,7 @@ namespace ploutus
                  * 因子 ACK 缓存：ACK_SIG 写 name / contract / is_accept 后把 signal_ 交给策略；
                  * PUB_SIG 按 seqlock 更新 value / time / local_time，配合 pinger_t::bingo 在批结束时提醒策略。
                  * PUB_SIG 由 calc_t 持锁送进来，这里不往外调。
-                */
+                 */
                 cacher_t(const std::shared_ptr<i::receptor_i>& receptor, const std::shared_ptr<pinger_t>& pinger);
                 ~cacher_t(void);
                 cacher_t(const cacher_t&) = delete;
@@ -45,9 +45,9 @@ namespace ploutus
         };
 
         /**
-        * 行情 ACK 缓存：PUB_MKT 更新 md_，ACK_MKT 用缓存快照回填再转发策略。
-        * 与 cacher_t 对称，用于 signal_server get_mcacher 包装 SUB_SYM 路径。
-        */
+         * 行情 ACK 缓存：PUB_MKT 更新 md_，ACK_MKT 用缓存快照回填再转发策略。
+         * 与 cacher_t 对称，用于 signal_server get_mcacher 包装 SUB_SYM 路径。
+         */
         class md_cacher_t final : public i::receptor_i
         {
             public:

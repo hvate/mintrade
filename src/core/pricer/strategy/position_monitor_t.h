@@ -42,13 +42,13 @@ namespace ploutus
                         double   total_theo_commission =0.0;   // 理论手续费累计
                         double   avg_slippage = 0.0;           // 平均滑点（tick）；每笔成交更新
 
-                        /** 已实现 + 未实现 − 实际手续费。 */
+                        // 已实现 + 未实现 − 实际手续费。
                         double get_total_pnl() const
                         {
                             return realized_pnl + unrealized_pnl - total_commission;
                         }
 
-                        /** 理论 PnL 减理论手续费。 */
+                        // 理论 PnL 减理论手续费。
                         double get_total_theo_pnl() const
                         {
                             return theo_r_pnl + theo_u_pnl - total_theo_commission;
@@ -73,7 +73,7 @@ namespace ploutus
                      * @param commission_rate 费率或每手费用
                      * @param ticksize        滑点 tick 对齐
                      * @param multiplier      合约乘数，proportional 用
-                    */
+                     */
                     position_monitor_t(const std::string& contract, const std::string& commission_mode, double commission_rate, double ticksize, double multiplier);
 
                     /** 线程安全拷贝当前 position_。 */
@@ -85,7 +85,7 @@ namespace ploutus
                     /**
                      * 每 tick 更新 unrealized/theo_u_pnl（mid_px 标记市值）。
                      * 副作用：不改变 current_position。
-                    */
+                     */
                     void on_price_updated(double mid_px);
 
                     /** 拒单：回滚 on_order_placed 的理论持仓增量。 */
@@ -97,7 +97,7 @@ namespace ploutus
                     /**
                      * place_limit_order 前调用：更新 theo_position、theo_price。
                      * @param volume 带符号目标量
-                    */
+                     */
                     void on_order_placed(int64_t volume, double price);
 
                     /**
@@ -105,7 +105,7 @@ namespace ploutus
                      * @param cancel_volume 未成交撤单量
                      * @param order_price 这笔成交所属委托的价格（回报的 target_px），作为理论价；
                      *                    不是正的有限值（市价单、来源不明的成交）时按成交价算，滑点记 0
-                    */
+                     */
                     fill_fee_t on_trade_done(int64_t filled_volume, int64_t cancel_volume, double filled_price, double order_price);
 
                     /** 手续费算式，日志用：fixed 为 "费率*手数"，按成交额为 "费率*手数*价格*乘数"。 */

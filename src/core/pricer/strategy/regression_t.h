@@ -63,7 +63,7 @@ namespace ploutus
                     /**
                      * 工厂：读 strategy_info.conf，init → setup_order_chain，返回 shared_ptr。
                      * @param tradingday 回测/实盘交易日，传入 init 做 bar/日频参数对齐
-                    */
+                     */
                     static std::shared_ptr<regression_t> new_strategy(const std::string& strategy_name, const std::string& tradingday, std::shared_ptr<ploutus::i::sender_i> trade_server, std::shared_ptr<ploutus::i::sender_i> signal_server);
 
                     ~regression_t(void);
@@ -73,7 +73,7 @@ namespace ploutus
                     /**
                      * 消息入口：PUB_MKT → mode_->on_market；PUB_SIG → 更新 signals_ 后 mode_->on_signal；
                      * ORD_STS → order_handler 链回到 mode_->on_result。
-                    */
+                     */
                     virtual void recv(const ploutus::protobuf::msg_t& msg) override final;
 
                     /** 打印 realized/unrealized PnL（use_losswin 时汇总 bracket 单）。 */
@@ -153,7 +153,7 @@ namespace ploutus
                     /** 根据 trading_hours_ 更新 stat_.time_status；PSEUDO_TRADING 到期恢复 TRADING。 */
                     void update_time_status();
 
-                    /*
+                    /**
                      * 行情过期：开了 max_md_delay_ms、处于 TRADING_HOUR、且本地收到时间 − 交易所时间超过阈值。
                      * 过期的 tick 不交给交易模式；强平时段（CLOSE_TIME）不拦，保证收盘前一定能平仓。
                      */
@@ -214,12 +214,10 @@ namespace ploutus
                     md_delay_monitor_t md_delay_;                          // 行情延迟统计与过期区间日志（max_md_delay_ns_ > 0 时才记）
                     std::vector<bar_t> bar_data_;                          // BAR_INTERVAL/VOLUME_BAR 等模式的 K 线缓冲
                     uint64_t max_md_delay_ns_ = 0;                         // max_md_delay_ms 换算；0 表示不做行情过期保护
-                    /*
-                     * 行情：shared_market_data_ 是 Ss 的共享行情，md 线程逐字段写；策略逻辑只读 market_data_，
-                     * 它指向本策略的私有副本 market_copy_，在持策略锁的 PUB_MKT / PUB_SIG 入口一致地刷新
-                     * （market_data_t::copy_from 的 seqlock 读），一次处理里看到的买卖价、时间戳属于同一条 tick。
-                     * 下游 order_handler / losswin 仍拿共享行情，它们在 Ts 回报线程里也会读，自己取快照。
-                     */
+                    // 行情：shared_market_data_ 是 Ss 的共享行情，md 线程逐字段写；策略逻辑只读 market_data_，
+                    // 它指向本策略的私有副本 market_copy_，在持策略锁的 PUB_MKT / PUB_SIG 入口一致地刷新
+                    // （market_data_t::copy_from 的 seqlock 读），一次处理里看到的买卖价、时间戳属于同一条 tick。
+                    // 下游 order_handler / losswin 仍拿共享行情，它们在 Ts 回报线程里也会读，自己取快照。
                     ploutus::types::market_data_t* market_data_;                    // ACK_MKT 后指向 market_copy_；各模式读盘口
                     ploutus::types::market_data_t* shared_market_data_ = nullptr;   // ACK_MKT 绑定的 Ss 共享行情
                     ploutus::types::market_data_t market_copy_;                     // 策略私有的一致副本；仅持策略锁时读写

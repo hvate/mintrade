@@ -69,7 +69,7 @@ void bar_interval_mode_t::init_bar_interval_param(const std::string& strategy, b
     param.market_px = NAN;
 }
 
-/** PUB_MKT：flat_time/STOPPED 处理 → 采样 → checkpoint 到期调用 checkpoint_logic。 */
+// PUB_MKT：flat_time/STOPPED 处理 → 采样 → checkpoint 到期调用 checkpoint_logic。
 void bar_interval_mode_t::bar_interval_md_logic()
 {
     auto& param = mode_param_;
@@ -147,10 +147,8 @@ void bar_interval_mode_t::bar_interval_md_logic()
     }
 }
 
-/**
- * checkpoint 交易：top 样本算 signal_value，结合 current_px vs market_px 决定 OPEN/REVERSE/FLAT；
- * 平仓 stop_order；开仓按 adjust[] 挂 limit/market bracket。
- */
+// checkpoint 交易：top 样本算 signal_value，结合 current_px vs market_px 决定 OPEN/REVERSE/FLAT；
+// 平仓 stop_order；开仓按 adjust[] 挂 limit/market bracket。
 void bar_interval_mode_t::bar_interval_checkpoint_logic()
 {
     auto& param = mode_param_;

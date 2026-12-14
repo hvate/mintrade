@@ -40,7 +40,7 @@ namespace ploutus
     using ploutus::protobuf::query_position_t;
     using ploutus::protobuf::query_customercapital_t;
 
-    /* ---------------- 唯一账本 ---------------- */
+    // ---------------- 唯一账本 ----------------
 
     struct strategy_position_state_t
     {
@@ -66,10 +66,10 @@ namespace ploutus
         public:
             order_ledger_t(bool allow_close_today, const risk_config_t& config);
 
-            /* 换成新的风控配置：限额、保证金率、涨跌停整表替换，删掉的条目回到默认值。不动持仓。 */
+            /** 换成新的风控配置：限额、保证金率、涨跌停整表替换，删掉的条目回到默认值。不动持仓。 */
             void reload_config(const risk_config_t& config);
 
-            /* 按配置里的启动持仓（long_yesterday 等）重灌持仓数量。 */
+            /** 按配置里的启动持仓（long_yesterday 等）重灌持仓数量。 */
             void reload_position(const risk_config_t& config);
 
             void reset_margin(const long diff);
@@ -84,12 +84,12 @@ namespace ploutus
 
             int64_t strategy_inflight_volume(const uint64_t owner, const std::string& contract) const;
 
-            /* 一次原子提交：在途量 + 完整订单记录 */
+            /** 一次原子提交：在途量 + 完整订单记录 */
             void place(const uint64_t id, const decision_t& decision,
                 const place_order_t& order, const order_result_t& initial_result,
                 const uint64_t owner = 0);
 
-            /* 校验累计量并返回给策略的订单状态。本次成交、撤单量以账本实际增量为准。 */
+            /** 校验累计量并返回给策略的订单状态。本次成交、撤单量以账本实际增量为准。 */
             std::optional<order_result_t> apply_report(uint64_t ts_id, const order_result_t& incoming);
 
             void apply_position_snapshot(const query_position_t& position);
@@ -106,14 +106,14 @@ namespace ploutus
             /** risk.conf capital_check_seconds：盘中查资金的间隔（秒），0 表示不查。 */
             int capital_check_seconds() const;
 
-            /* 绑定 Td 单号与 Ts 单号；任一方已绑定到别的单号时返回 false。 */
+            /** 绑定 Td 单号与 Ts 单号；任一方已绑定到别的单号时返回 false。 */
             bool bind_ids(uint64_t td_id, uint64_t ts_id);
 
             uint64_t find_ts_id(const uint64_t td_id) const;
 
             bool find_td_id(const uint64_t ts_id, uint64_t& td_id) const;
 
-            /* 订单完结：删除在途记录与单号映射。 */
+            /** 订单完结：删除在途记录与单号映射。 */
             void remove_order(uint64_t ts_id);
 
             order_result_t order_result(const uint64_t ts_id) const;
@@ -128,10 +128,10 @@ namespace ploutus
             void apply_external_order(const std::string& contract, const std::string& exchange_id,
                 double price, int64_t remain_volume, bool done, bool from_snapshot);
 
-            // 仍在盘口的外部挂单数
+            /** 仍在盘口的外部挂单数 */
             std::size_t live_external_order_count() const;
 
-            // 把交易所委托标记为本 Ts 的委托（重启接管的旧单），不再计入外部挂单
+            /** 把交易所委托标记为本 Ts 的委托（重启接管的旧单），不再计入外部挂单 */
             void mark_own_order(const std::string& contract, const std::string& exchange_id);
 
             /**
@@ -141,10 +141,10 @@ namespace ploutus
              */
             void adopt_order(uint64_t id, const place_order_t& order, const order_result_t& current, uint64_t owner);
 
-            // 订单改由 owner 管理（策略认领时）
+            /** 订单改由 owner 管理（策略认领时） */
             void set_order_owner(uint64_t id, uint64_t owner);
 
-            // 策略认领时写入其当日持仓（来自订单流水 + 柜台最终状态）
+            /** 策略认领时写入其当日持仓（来自订单流水 + 柜台最终状态） */
             void set_strategy_position(uint64_t owner, const std::string& contract, const strategy_position_state_t& state);
 
         private:
@@ -208,11 +208,11 @@ namespace ploutus
             void log_position_against_snapshot(const std::string& contract, const position_t& current, const position_t& reported,
                                                const ctp_margin_rate_t& ctp_rate) const;
 
-            /* 登记在途单（place / adopt_order 共用）：写订单记录，按 reserve_volume 预占仓位；返回该合约持仓。 */
+            /** 登记在途单（place / adopt_order 共用）：写订单记录，按 reserve_volume 预占仓位；返回该合约持仓。 */
             position_t& track_order_no_lock(uint64_t id, uint64_t owner, place_order_t::direction_t direction,
                 const place_order_t& order, const order_result_t& result, int64_t reserve_volume);
 
-            /* 交易所委托是本 Ts 自己的：不再当外部挂单参与自成交检查。 */
+            /** 交易所委托是本 Ts 自己的：不再当外部挂单参与自成交检查。 */
             void mark_own_order_no_lock(const std::string& contract, const std::string& exchange_id);
 
         private:

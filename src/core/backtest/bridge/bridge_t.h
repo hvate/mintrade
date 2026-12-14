@@ -29,19 +29,19 @@ namespace ploutus
 
     namespace bridge
     {
-        /**
-        * 回测桥接抽象：持有 td_sim 与 regression_t 列表，run 返回最后行情时间戳。
-        */
+        /** 回测桥接抽象：持有 td_sim 与 regression_t 列表，run 返回最后行情时间戳。 */
         class bridge_t : public i::lifecycle_i
         {
             public:
                 using strat_t = ploutus::pricer::strategy::regression_t;
 
-                /** @param td 仿真柜台，与所有策略共享。 */
+                /**
+                 * @param td 仿真柜台，与所有策略共享。
+                 */
                 bridge_t(std::shared_ptr<ploutus::exchange::td_sim_i> td);
                 bridge_t(const bridge_t&) = delete;
                 bridge_t& operator = (const bridge_t&) = delete;
-                // 调 shutdown（异常只记日志）
+                /** 调 shutdown（异常只记日志） */
                 virtual ~bridge_t();
 
                 /** 关停各策略，再关停它们的 Ts（执行完已入队的命令后 join）。幂等；不得在 Ts 工作线程上调用。 */

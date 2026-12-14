@@ -56,7 +56,7 @@ namespace
     }
 } // namespace
 
-/** 主构造函数：only_chain_traded_ 默认 true，与 regression 直连链一致。 */
+// 主构造函数：only_chain_traded_ 默认 true，与 regression 直连链一致。
 order_handler_t::order_handler_t(
     const std::string& contract, 
     const std::string& strat_name, 
@@ -80,7 +80,7 @@ order_handler_t::order_handler_t(
     PLOUTUS_LOGI("{} find ticksize={}->{}", tag_, contract, ticksize);
 }
 
-/** 策略工厂入口：从 strategy_name 解析 trade_symbol 并新建独立 position_monitor_。 */
+// 策略工厂入口：从 strategy_name 解析 trade_symbol 并新建独立 position_monitor_。
 order_handler_t::order_handler_t(const std::string& strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
   : order_handler_t(symbol_parser_t::get_contract(trade_symbol(strategy_name)),
       strategy_name,
@@ -93,13 +93,13 @@ order_handler_t::~order_handler_t()
 {
 }
 
-/** SUB_SYM(is_local=true)：Ss 推送 ACK_MKT/PUB_MKT 至 shared_from_this()->recv。 */
+// SUB_SYM(is_local=true)：Ss 推送 ACK_MKT/PUB_MKT 至 shared_from_this()->recv。
 void order_handler_t::subscribe()
 {
     subscribe_market(shared_from_this());
 }
 
-/** losswin 模式：行情订阅挂在 losswin_handler 上，ORD_STS 仍先经 order_handler 再 chain。 */
+// losswin 模式：行情订阅挂在 losswin_handler 上，ORD_STS 仍先经 order_handler 再 chain。
 void order_handler_t::subscribe_from_losswin(std::shared_ptr<i::receptor_i> receptor)
 {
     subscribe_market(std::move(receptor));
@@ -133,11 +133,9 @@ void order_handler_t::send_to_signal_server(msg_t& msg, std::shared_ptr<i::recep
     ss->send(msg, receptor);
 }
 
-/**
- * 重启恢复：向 Ts 认领本策略在本合约上当日已成交的持仓和仍在柜台挂着的旧单。
- * 回调在 Ts 工作线程执行（与 ORD_STS 同一线程）：先采纳持仓，再按旧单登记理论持仓，
- * 随后 Ts 推送的 ACCEPT 把旧单放回挂单表，之后的成交 / 撤单照常处理。
- */
+// 重启恢复：向 Ts 认领本策略在本合约上当日已成交的持仓和仍在柜台挂着的旧单。
+// 回调在 Ts 工作线程执行（与 ORD_STS 同一线程）：先采纳持仓，再按旧单登记理论持仓，
+// 随后 Ts 推送的 ACCEPT 把旧单放回挂单表，之后的成交 / 撤单照常处理。
 void order_handler_t::recover_orders()
 {
     if (orders_recovered_.exchange(true)) return;
@@ -214,19 +212,17 @@ static std::string _status_name(const order_result_t& result, const std::string&
     }
 }
 
-/**
- * 统一消息处理入口。
- *
- * ACK_MKT：绑定 market_data_ 指针（Ss 侧缓存，生命周期由 Ss 管理）。
- * AKU_MKT：退订确认，仅日志。
- * PUB_MKT：用 mid 价刷新 position_monitor_ 浮动盈亏。
- * ORD_STS（需已 ACK_MKT）：
- *   · NEW：非终态时 only_chain_traded_==false 转发 losswin
- *   · REJECT：风控/柜台拒单，on_order_rejected 后 chain_recv
- *   · ACCEPT：upsert_order 写入挂单表（local_id 为 Ts 在 PLC_ORD 时分配的策略 id）
- *   · 非终态 PARTIAL 等：同样 upsert_order（第一条回报可能就是它：CTP 进场即部分成交、或成交回报先于委托回报到达）
- *   · 终态：done 时 order_number_++、remove_order；按 IOC/GFD 分支 record_trade（记仓位、手续费）；必 chain_recv
- */
+// 统一消息处理入口。
+//
+// ACK_MKT：绑定 market_data_ 指针（Ss 侧缓存，生命周期由 Ss 管理）。
+// AKU_MKT：退订确认，仅日志。
+// PUB_MKT：用 mid 价刷新 position_monitor_ 浮动盈亏。
+// ORD_STS（需已 ACK_MKT）：
+//   · NEW：非终态时 only_chain_traded_==false 转发 losswin
+//   · REJECT：风控/柜台拒单，on_order_rejected 后 chain_recv
+//   · ACCEPT：upsert_order 写入挂单表（local_id 为 Ts 在 PLC_ORD 时分配的策略 id）
+//   · 非终态 PARTIAL 等：同样 upsert_order（第一条回报可能就是它：CTP 进场即部分成交、或成交回报先于委托回报到达）
+//   · 终态：done 时 order_number_++、remove_order；按 IOC/GFD 分支 record_trade（记仓位、手续费）；必 chain_recv
 void order_handler_t::recv(const msg_t& msg)
 {
     switch (msg.type)
@@ -281,10 +277,8 @@ void order_handler_t::recv(const msg_t& msg)
     }
 }
 
-/**
- * 判断 ORD_STS 是否为已处理过的完全相同回报；不是则登记。
- * 订单完结（done）后清掉该单的签名集合，只保留最后一条签名，用于识别完结后的重复推送。
- */
+// 判断 ORD_STS 是否为已处理过的完全相同回报；不是则登记。
+// 订单完结（done）后清掉该单的签名集合，只保留最后一条签名，用于识别完结后的重复推送。
 bool order_handler_t::is_duplicate_result(const order_result_t& result)
 {
     std::string sig;
@@ -487,11 +481,9 @@ void order_handler_t::on_ord_terminal(const msg_t& msg, const order_result_t& re
     chain_recv(msg);
 }
 
-/**
- * 非终态回报（ACCEPT / PARTIAL 等）：订单还挂着，登记或刷新挂单表。
- * target_volume 正负区分 bid/ask 表；remain_volume 写入 order_info.volume。
- * 已有记录时保留 stat：撤单已发出后到的成交回报不能清掉"撤单中"，否则会重复撤。
- */
+// 非终态回报（ACCEPT / PARTIAL 等）：订单还挂着，登记或刷新挂单表。
+// target_volume 正负区分 bid/ask 表；remain_volume 写入 order_info.volume。
+// 已有记录时保留 stat：撤单已发出后到的成交回报不能清掉"撤单中"，否则会重复撤。
 bool order_handler_t::upsert_order(const order_result_t& result)
 {
     auto& orders = order_target_volume(result) > 0 ? bid_orders_ : ask_orders_;
@@ -540,11 +532,9 @@ order_handler_t::order_info_t* order_handler_t::find_order_no_lock(uint64_t loca
     return it == ask_orders_.end() ? nullptr : &it->second;
 }
 
-/**
- * 挂单表里还没有的单收到第一条回报（ACCEPT / PARTIAL / 终态 / 拒单）：从"已发出未确认"里扣掉。
- * 回报不带发单顺序，按 Ts 先收先回处理：确认前就被要求撤的单，依次落在最早发出的那几张上。
- * 重启接管的旧单不是本次发出的，不计数。
- */
+// 挂单表里还没有的单收到第一条回报（ACCEPT / PARTIAL / 终态 / 拒单）：从"已发出未确认"里扣掉。
+// 回报不带发单顺序，按 Ts 先收先回处理：确认前就被要求撤的单，依次落在最早发出的那几张上。
+// 重启接管的旧单不是本次发出的，不计数。
 bool order_handler_t::on_first_report(const order_result_t& result)
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
@@ -604,11 +594,6 @@ void order_handler_t::gfd_limit_order(uint64_t timestamp, int64_t volume, double
     place_limit_order(timestamp, volume, price, place_order_t::GFD);
 }
 
-/**
- * 单笔撤单：查本地挂单表取 exchange_id，发 ABT_ORD 至 trade_server_。
- * 首次撤单将 order_info.stat 置 -1；已在撤单中则跳过，避免重复 ABT_ORD。
- * Ts 将策略 local_id 反查为 Td local_id 后转发柜台（见 trade_server_t::recv ABT_ORD）。
- */
 void order_handler_t::shutdown()
 {
     if (!shut_down_.exchange(true))
@@ -617,6 +602,9 @@ void order_handler_t::shutdown()
     }
 }
 
+// 单笔撤单：查本地挂单表取 exchange_id，发 ABT_ORD 至 trade_server_。
+// 首次撤单将 order_info.stat 置 -1；已在撤单中则跳过，避免重复 ABT_ORD。
+// Ts 将策略 local_id 反查为 Td local_id 后转发柜台（见 trade_server_t::recv ABT_ORD）。
 void order_handler_t::cancel_limit_order(uint64_t local_id)
 {
     if (shut_down_)
@@ -711,7 +699,7 @@ void order_handler_t::cancel_all_orders()
     cancel_all_asks();
 }
 
-/** 批量撤单：收集 id 后逐笔 cancel_limit_order（由后者置 stat=-1 并发 ABT_ORD；可能重入 mutex）。 */
+// 批量撤单：收集 id 后逐笔 cancel_limit_order（由后者置 stat=-1 并发 ABT_ORD；可能重入 mutex）。
 void order_handler_t::cancel_all_bids()
 {
     cancel_where(true, [](const order_info_t&) { return true; });
@@ -803,8 +791,7 @@ static double _pick_price(int64_t volume, const ploutus::types::market_snapshot_
     return volume > 0 ? md.ask[0].price + 2 * ticksize : md.bid[0].price - 2 * ticksize;
 }
 
-// buy at ask1 + 2 ticks
-// sell at bid1 - 2 ticks
+// IOC 限价：买 ask1 + 2 tick，卖 bid1 - 2 tick
 void order_handler_t::smart_market_order(uint64_t timestamp, int64_t volume)
 {
     // 共享行情在 md 线程里被逐字段改写，定价和日志用同一份快照
@@ -829,10 +816,8 @@ void order_handler_t::smart_limit_order(uint64_t timestamp, int64_t volume)
     place_limit_order(timestamp, volume, price, place_order_t::IOC);
 }
 
-/**
- * 激进 IOC：若 abs(volume) 超过对手档量或 (bv*bv)/av 启发式，买价+1tick / 卖价-1tick。
- * exec_mode=AGGRESSIVE_LIMIT 时 regression 调用。
- */
+// 激进 IOC：若 abs(volume) 超过对手档量或 (bv*bv)/av 启发式，买价+1tick / 卖价-1tick。
+// exec_mode=AGGRESSIVE_LIMIT 时 regression 调用。
 void order_handler_t::aggressive_limit_order(uint64_t timestamp, int64_t volume)
 {
     const auto md = market_data_->snapshot();
@@ -853,11 +838,9 @@ void order_handler_t::aggressive_limit_order(uint64_t timestamp, int64_t volume)
     place_limit_order(timestamp, volume, adjust_price, place_order_t::IOC);
 }
 
-/**
- * 发单路径：on_order_placed 预扣理论持仓 → 构造 place_order_t → trade_server_->send(PLC_ORD)。
- * TS recv 侧分配 local_id（通常纳秒时间戳），NEW/ACCEPT 回报中带同一 id；本类不在发单前知晓 local_id。
- * 策略账为本地权威：各自按 PLC_ORD / ORD_STS 增量维护，不回头查询 Ts。
- */
+// 发单路径：on_order_placed 预扣理论持仓 → 构造 place_order_t → trade_server_->send(PLC_ORD)。
+// TS recv 侧分配 local_id（通常纳秒时间戳），NEW/ACCEPT 回报中带同一 id；本类不在发单前知晓 local_id。
+// 策略账为本地权威：各自按 PLC_ORD / ORD_STS 增量维护，不回头查询 Ts。
 void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond)
 {
     if (shut_down_)

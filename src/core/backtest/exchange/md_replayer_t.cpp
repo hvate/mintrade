@@ -32,7 +32,7 @@ md_replayer_t::~md_replayer_t()
 {
 }
 
-/** SUB_MKT/UNS_MKT：订阅/退订入队，由 process_subs 批量 ACK 并注册 receptor。 */
+// SUB_MKT/UNS_MKT：订阅/退订入队，由 process_subs 批量 ACK 并注册 receptor。
 void md_replayer_t::send(msg_t& msg, std::shared_ptr<receptor_i> receptor)
 {
     assert(msg.type == msg_t::SUB_MKT || msg.type == msg_t::UNS_MKT);

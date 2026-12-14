@@ -19,13 +19,13 @@ namespace ploutus
     {
         namespace detail
         {
-            // Ts 单号：进程内唯一、单调递增
+            /** Ts 单号：进程内唯一、单调递增 */
             uint64_t next_order_id();
 
-            // 让下一个 Ts 单号不小于 next（打开订单流水后续编）
+            /** 让下一个 Ts 单号不小于 next（打开订单流水后续编） */
             void seed_order_ids(uint64_t next);
 
-            // 回报经转发接收方时，按原下单者归属订单
+            /** 回报经转发接收方时，按原下单者归属订单 */
             std::shared_ptr<i::receptor_i> order_owner(const std::shared_ptr<i::receptor_i>& receptor);
         } // namespace detail
 

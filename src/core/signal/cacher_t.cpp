@@ -24,10 +24,8 @@ using ploutus::protobuf::subscription_result_t;
 
 static const char* const k_log_tag = "[signal_cacher]";
 
-/**
- * 把本条 tick 的档位写进 dst，返回写入的档位数。
- * 本条比上一条（prev_depth 档）少的档位清回默认值（价 0、量 0），不留上一条的旧盘口。
- */
+// 把本条 tick 的档位写进 dst，返回写入的档位数。
+// 本条比上一条（prev_depth 档）少的档位清回默认值（价 0、量 0），不留上一条的旧盘口。
 template<typename level_t, size_t N, typename src_levels_t>
 static size_t copy_levels(level_t (&dst)[N], size_t prev_depth, const src_levels_t& src)
 {

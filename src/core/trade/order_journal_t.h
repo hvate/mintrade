@@ -33,7 +33,7 @@ namespace ploutus
         using ploutus::protobuf::place_order_t;
         using ploutus::protobuf::order_result_t;
 
-        // 一笔订单在流水中的最后已知状态
+        /** 一笔订单在流水中的最后已知状态 */
         struct journal_order_t
         {
             uint64_t ts_id = 0;
@@ -65,12 +65,12 @@ namespace ploutus
                 order_journal_t(const order_journal_t&) = delete;
                 order_journal_t& operator = (const order_journal_t&) = delete;
 
-                // 读回已有内容并以追加方式打开；失败返回 false
+                /** 读回已有内容并以追加方式打开；失败返回 false */
                 bool open(const std::string& path);
                 bool is_open() const { return file_ != nullptr; }
                 const std::string& path() const { return path_; }
 
-                // 打开时读回的订单（按 Ts 单号）
+                /** 打开时读回的订单（按 Ts 单号） */
                 const std::map<uint64_t, journal_order_t>& orders() const { return orders_; }
                 uint64_t max_ts_id() const { return max_ts_id_; }
 
@@ -79,10 +79,10 @@ namespace ploutus
                 void record_report(uint64_t ts_id, const order_result_t& result);
                 void record_cancel(uint64_t ts_id);
 
-                // 解析一行；不认识的行返回 false（供单测使用）
+                /** 解析一行；不认识的行返回 false（供单测使用） */
                 static bool apply_line(const std::string& line, std::map<uint64_t, journal_order_t>& orders);
 
-                // 去掉首尾空白，内部空白和 '=' 换成 '_'；流水里的字符串值都经过它（如 CTP 的 OrderSysID 带前导空格）
+                /** 去掉首尾空白，内部空白和 '=' 换成 '_'；流水里的字符串值都经过它（如 CTP 的 OrderSysID 带前导空格） */
                 static std::string clean(const std::string& value);
 
             private:

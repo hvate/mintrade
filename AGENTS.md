@@ -20,7 +20,7 @@
 ### 工具
 
 ```bash
-python3 scripts/format-cpp.py          # 批量应用（含 Type& / Type* 附着）
+python3 scripts/format-cpp.py          # 批量应用（含 Type& / Type* 附着、函数注释统一）
 python3 scripts/check-cpp-format.py    # 检查（CI 同款）
 ```
 

@@ -716,13 +716,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       virtual bool do_td2proto_result(const order_ex_t& order, const rsp_info_t& resp, order_result_t& result) override final
       {
           result.set_exchange_id(order.m_MarketOrderId);
-          /*
-          if(resp.ErrorID!=0)
-          {
-              result.set_cancel_volume(result.remain_volume());
-              result.set_remain_volume(0);
-          }
-          */
+          // if(resp.ErrorID!=0)
+          // {
+          // result.set_cancel_volume(result.remain_volume());
+          // result.set_remain_volume(0);
+          // }
           return true;
       }
 

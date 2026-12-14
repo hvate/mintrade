@@ -35,14 +35,14 @@ using ploutus::types::market_data_update_t;
 
 namespace
 {
-    /** 测试不走订阅流程（不调 run()），Ss 收到什么都不回。 */
+    // 测试不走订阅流程（不调 run()），Ss 收到什么都不回。
     class silent_ss_t final : public sender_i
     {
         public:
             void send(msg_t&, std::shared_ptr<receptor_i>) override {}
     };
 
-    /** 临时输出文件，析构时删除。 */
+    // 临时输出文件，析构时删除。
     struct temp_output_t
     {
         temp_output_t()
@@ -60,7 +60,7 @@ namespace
         boost::filesystem::path path;
     };
 
-    /** 已经收过行情的因子缓冲：时间非 0。 */
+    // 已经收过行情的因子缓冲：时间非 0。
     void fill_signal(ploutus::signal::signal_t& signal, const std::string& name)
     {
         signal.name = name;
@@ -70,10 +70,8 @@ namespace
         signal.is_accept = true;
     }
 
-    /**
-     * 重复两次 ACK_SIG（断线重订时 Ss 会再发一次）后因子缓冲原样不动。
-     * 订阅者会留着这个指针，signal 要比 subscriber 活得久。
-     */
+    // 重复两次 ACK_SIG（断线重订时 Ss 会再发一次）后因子缓冲原样不动。
+    // 订阅者会留着这个指针，signal 要比 subscriber 活得久。
     void check_ack_sig_leaves_buffer(receptor_i& subscriber, ploutus::signal::signal_t& signal, const std::string& name)
     {
         fill_signal(signal, name);

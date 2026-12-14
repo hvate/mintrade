@@ -74,7 +74,7 @@ namespace ploutus
                 void send_unsent_orders_before(uint64_t time);
                 void on_forwarded_report(self_id_t self_id, const protobuf::order_result_t& result);
                 void relay_result(const protobuf::order_result_t& result);
-                // 内部撮合：收集本地买卖单 → 按价格排序 → 从最优价开始成交
+                /** 内部撮合：收集本地买卖单 → 按价格排序 → 从最优价开始成交 */
                 void collect_unsent_buys_sells(std::vector<self_id_t>& buy_ids, std::vector<self_id_t>& sell_ids);
                 void sort_by_match_priority(std::vector<self_id_t>& buy_ids, std::vector<self_id_t>& sell_ids);
                 void add_record(self_id_t self_id, const protobuf::place_order_t& place_order, const protobuf::order_result_t& order_result);

@@ -373,6 +373,37 @@ def check_single_statement_if(lines):
     ]
 
 
+_COMMENTS_FMT = None
+
+
+def _comments_formatter():
+    global _COMMENTS_FMT
+    if _COMMENTS_FMT is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "format_comments",
+            Path(__file__).resolve().parent / "format-comments.py",
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _COMMENTS_FMT = mod
+    return _COMMENTS_FMT
+
+
+def check_comments(path, text):
+    """函数 / 类型注释：头文件 /** */、.cpp //、块排版对齐（see format-comments.py）。"""
+    new_text, _ = _comments_formatter().transform(text, path.suffix in (".h", ".hpp"))
+    if new_text == text:
+        return []
+    old_lines = text.splitlines()
+    new_lines = new_text.splitlines()
+    for i, (a, b) in enumerate(zip(old_lines, new_lines)):
+        if a != b:
+            return [(i + 1, "comment not in project style (run scripts/format-comments.py)")]
+    return [(min(len(old_lines), len(new_lines)) + 1, "comment not in project style (run scripts/format-comments.py)")]
+
+
 def audit_file(path):
     text = path.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
@@ -401,6 +432,7 @@ def audit_file(path):
     issues.extend(check_sibling_if(lines))
     issues.extend(check_single_statement_if(lines))
     issues.extend(check_ptr_ref_attach(lines))
+    issues.extend(check_comments(path, text))
     return issues
 
 

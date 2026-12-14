@@ -21,8 +21,10 @@ namespace ploutus
             public:
                 virtual ~td_session_source_i() = default;
 
-                // 柜台只保存弱引用；状态以 TD_SESSION（td_session_t）推送，可能来自柜台回调线程。
-                // 登记时柜台已有状态的，立即推一次当前状态
+                /**
+                 * 柜台只保存弱引用；状态以 TD_SESSION（td_session_t）推送，可能来自柜台回调线程。
+                 * 登记时柜台已有状态的，立即推一次当前状态
+                 */
                 virtual void set_session_receptor(const std::shared_ptr<receptor_i>& receptor) = 0;
         };
     } // namespace i

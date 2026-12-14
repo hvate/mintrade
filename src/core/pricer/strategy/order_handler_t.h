@@ -48,19 +48,19 @@ namespace ploutus
         namespace strategy
         {
             /**
-            * 策略合约级的下单执行器：维护 GFD 挂单表、驱动 position_monitor_、收发 Ts/Ss 消息。
-            *
-            * 生命周期（典型 NEXT_TICK_MR tick）：
-            *   1. regression 在 PUB_MKT 后调用 smart_limit_order / gfd_limit_order
-            *   2. place_limit_order → position_monitor_::on_order_placed → trade_server_::send(PLC_ORD)
-            *   3. Ts 分配 local_id（纳秒时间戳），风控通过后转发 Td；拒单则 ORD_STS/REJECT+done
-            *   4. recv(ORD_STS)：ACCEPT / PARTIAL 等非终态写入 bid_orders_/ask_orders_；终态移出、更新持仓并 chain_recv
-            *
-            * 示例（买入 1 手 GFD @3200）：
-            *   place_limit_order(t, +1, 3200, GFD) → Ts local_id=1000000000
-            *   ORD_STS ACCEPT local_id=1000000000 → bid_orders_[1000000000]
-            *   部分成交后 FILLED done → remove_order → position_monitor_ 更新 → chain → regression
-            */
+             * 策略合约级的下单执行器：维护 GFD 挂单表、驱动 position_monitor_、收发 Ts/Ss 消息。
+             *
+             * 生命周期（典型 NEXT_TICK_MR tick）：
+             *   1. regression 在 PUB_MKT 后调用 smart_limit_order / gfd_limit_order
+             *   2. place_limit_order → position_monitor_::on_order_placed → trade_server_::send(PLC_ORD)
+             *   3. Ts 分配 local_id（纳秒时间戳），风控通过后转发 Td；拒单则 ORD_STS/REJECT+done
+             *   4. recv(ORD_STS)：ACCEPT / PARTIAL 等非终态写入 bid_orders_/ask_orders_；终态移出、更新持仓并 chain_recv
+             *
+             * 示例（买入 1 手 GFD @3200）：
+             *   place_limit_order(t, +1, 3200, GFD) → Ts local_id=1000000000
+             *   ORD_STS ACCEPT local_id=1000000000 → bid_orders_[1000000000]
+             *   部分成交后 FILLED done → remove_order → position_monitor_ 更新 → chain → regression
+             */
             class order_handler_t : public i::receptor_wchain_i, public i::order_owner_name_i,
                 public std::enable_shared_from_this<order_handler_t>
             {
@@ -71,7 +71,7 @@ namespace ploutus
                     /**
                      * 显式注入合约元数据与 position_monitor（可多个 handler 共享同一 monitor）。
                      * trade_server_：发 PLC_ORD/ABT_ORD；signal_server_：发 SUB_SYM/UNS_SYM 订阅行情。
-                    */
+                     */
                     order_handler_t(
                         const std::string& contract,
                         const std::string& log_tag,
@@ -114,12 +114,12 @@ namespace ploutus
                      * 设置 ORD_STS 下游链；only_chain_traded 控制 NEW/ACCEPT 是否立即 chain_recv。
                      * true（默认）：仅终态（FILLED/CANCEL/REJECT 等 done）转发，避免 regression 过早看到挂单中间态。
                      * false：losswin 场景，NEW/ACCEPT 也转发供 bracket 跟踪。
-                    */
+                     */
                     void set_chain(std::shared_ptr<i::receptor_i> receptor, bool only_chain_traded = true);
                     /**
                      * 发单核心：先更新 position_monitor_ 理论持仓，再 trade_server_->send(PLC_ORD)。
                      * local_id 由 Ts 在 recv 侧分配（非本类生成）；回报 ORD_STS 中带 Ts 填写的 local_id。
-                    */
+                     */
                     void place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond);
 
                     /** 重启认领已完成（或无需认领）：此前 place_limit_order 直接丢弃，避免先发单导致恢复的持仓采纳失败。 */
@@ -151,7 +151,7 @@ namespace ploutus
                     /**
                      * 消息入口：ACK_MKT（绑定 market_data_）、PUB_MKT（刷新 mid 价）、ORD_STS（订单生命周期）。
                      * ORD_STS 处理顺序：更新挂单表 → position_monitor_ → 终态递增 order_number_ → chain_recv。
-                    */
+                     */
                     virtual void recv(const ploutus::protobuf::msg_t& msg) override;
 
                     /** 打印挂单表与 order_number_/cancel_count_。 */

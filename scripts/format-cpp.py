@@ -23,6 +23,7 @@ STEPS = [
     ("if-blank-line", [sys.executable, str(ROOT / "format-if-blank-line.py")]),
     ("header-no-blank", [sys.executable, str(ROOT / "format-header-blank.py")]),
     ("ptr-ref-attach", [sys.executable, str(ROOT / "format-ptr-ref-attach.py")]),
+    ("comments", [sys.executable, str(ROOT / "format-comments.py")]),
 ]
 
 

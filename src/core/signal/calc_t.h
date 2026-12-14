@@ -31,7 +31,7 @@ namespace ploutus
                 /**
                  * 按 signal_name 构造 algorithm_* 与 signal_t 模板；
                  * 无 dep 的因子构造即 kDepReady。
-                */
+                 */
                 explicit calc_t(const std::string& signal_name);
                 ~calc_t(void);
                 calc_t(const calc_t&) = delete;
@@ -48,13 +48,13 @@ namespace ploutus
                  * @param receptor 下游（merger 或 cacher）
                  * @return 已就绪 kAccepted、已出错 kRejected：调用方放锁后把 ACK_SIG 交给 receptor；
                  *         kPending 表示行情 ACK 齐了由本节点统一回
-                */
+                 */
                 ack_state_t add(const std::shared_ptr<i::receptor_i>& receptor);
 
                 /**
                  * 消息入口：ACK_MKT 更新订阅态；PUB_MKT 驱动 algorithm::process，
                  * is_ready 后写 signal_t 并向所有 receptor 广播 PUB_SIG。
-                */
+                 */
                 virtual void recv(const protobuf::msg_t& msg) override final;
 
                 /** 批量移除 receptor；空时 calc 可被 signal_server 回收。 */

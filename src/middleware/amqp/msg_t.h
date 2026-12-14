@@ -37,7 +37,7 @@ namespace amqp
             /**
              * 消息属性子集；当前仅封装 delivery_mode（持久化）。
              * to_amqp() 在 _flags==0 时返回 nullptr，表示不附带属性帧。
-            */
+             */
             class prop_t
             {
                 public:
@@ -64,7 +64,7 @@ namespace amqp
             /**
              * 消息体：仅持有指针与长度，不拷贝内容。
              * 调用方须保证 content 在 produce 完成前有效（通常为栈上 std::string 或序列化缓冲）。
-            */
+             */
             class body_t
             {
                 public:

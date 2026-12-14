@@ -65,7 +65,7 @@ namespace amqp
             /**
              * @param host  broker 主机，可带 /vhost 后缀
              * @param port  AMQP 端口（通常 5672）
-            */
+             */
             channel_t(const std::string& host, const int& port, const std::string& user, const std::string& password);
             channel_t(const channel_t&) = delete;
             channel_t& operator = (const channel_t&) = delete;
@@ -74,12 +74,12 @@ namespace amqp
             /**
              * basic.publish；conn_ 由本对象独占，produce 与 consume 线程共享同一连接。
              * 调用方须保证 msg body 指针在 publish 返回前有效。
-            */
+             */
             void produce(const char* exchange, const char* route, const msg_t& msg);
             /**
              * 注册消费者；首次调用启动后台线程。
              * 新 (exchange,route) 在 do_thread 中 declare 队列并 bind，已存在则只更新 consumers_ 映射。
-            */
+             */
             void add_consumer(const char* exchange, const char* route, std::shared_ptr<consumer_i> consumer);
 
         private:

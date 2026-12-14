@@ -63,7 +63,7 @@ void daily_mode_t::init_daily_param(const std::string& strategy, daily_param_t& 
     param.done = false;
 }
 
-/** 按 capital/multiplier/fund_bias 计算目标手数（日频仓位 sizing）。 */
+// 按 capital/multiplier/fund_bias 计算目标手数（日频仓位 sizing）。
 static int64_t _get_target_qty(double px_enter, double capital, double multiplier, int64_t fund_bias, bool is_long)
 {
     double size = std::floor((capital * 0.01) / (px_enter * 0.01 * multiplier));
@@ -88,7 +88,7 @@ static int64_t _get_target_qty(double px_enter, double capital, double multiplie
     }
 }
 
-/** PUB_MKT：stop_loss 监控 → exec_time 到达后一次性 daily_plain_trading_logic。 */
+// PUB_MKT：stop_loss 监控 → exec_time 到达后一次性 daily_plain_trading_logic。
 void daily_mode_t::daily_plain_md_logic()
 {
     daily_param_t& param = mode_param_;
@@ -143,7 +143,7 @@ void daily_mode_t::daily_plain_md_logic()
     }
 }
 
-/** score 与 take/low_take 比较：开仓/反向/flatten，输出 SUMMARY 日志。 */
+// score 与 take/low_take 比较：开仓/反向/flatten，输出 SUMMARY 日志。
 void daily_mode_t::daily_plain_trading_logic()
 {
     daily_param_t& param = mode_param_;
@@ -187,7 +187,7 @@ void daily_mode_t::daily_plain_trading_logic()
         stat_.strategy_name, param.pos+trade_qty, param.px_enter, param.px_exit, param.capital, param.score);
 }
 
-/** 从 md 字段计算 ma5_ratio、volume_ratio、bar，合成 param.score。 */
+// 从 md 字段计算 ma5_ratio、volume_ratio、bar，合成 param.score。
 void daily_mode_t::daily_plain_calc_score()
 {
     daily_param_t& param = mode_param_;
@@ -250,7 +250,7 @@ void daily_mode_t::daily_plain_calc_score()
         tag_, volume_ratio1, volume_ratio2, param.volume_ratio, ma5_ratio1, ma5_ratio, bar, param.score);
 }
 
-/** ORD_STS：更新 param.pos / px_enter / px_exit（日频状态持久化用）。 */
+// ORD_STS：更新 param.pos / px_enter / px_exit（日频状态持久化用）。
 void daily_mode_t::on_result(int64_t filled_volume, double filled_price)
 {
     daily_param_t& param = mode_param_;

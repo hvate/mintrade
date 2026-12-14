@@ -46,7 +46,7 @@ namespace amqp
             /**
              * 仅处理 SUB_MKT；req.buf 为 subscription_t*，使用 name() 作合约键与 routing key。
              * 副作用：register_receptor + 可能 add_consumer + produce 订阅通知。
-            */
+             */
             virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) final;
 
         private:

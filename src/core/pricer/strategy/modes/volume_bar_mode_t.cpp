@@ -67,7 +67,7 @@ void volume_bar_mode_t::init_volume_bar_param(const std::string& strategy, volum
     if (trade_logic.find("top") != std::string::npos) param.trade_logic |= volume_bar_param_t::Top;
 }
 
-/** PUB_MKT：量 bar 阈值检测 → checkpoint_logic；flat_time 强平。 */
+// PUB_MKT：量 bar 阈值检测 → checkpoint_logic；flat_time 强平。
 void volume_bar_mode_t::volume_bar_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -167,7 +167,7 @@ void volume_bar_mode_t::volume_bar_md_logic()
     }
 }
 
-/** 量 bar 收盘：trade_logic 位掩码组合 mean/px/std 信号，开平并更新 param.position。 */
+// 量 bar 收盘：trade_logic 位掩码组合 mean/px/std 信号，开平并更新 param.position。
 void volume_bar_mode_t::volume_bar_checkpoint_logic()
 {
     auto& param = mode_param_;

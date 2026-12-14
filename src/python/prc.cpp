@@ -38,7 +38,7 @@ extern "C"
         delete static_cast<std::shared_ptr<ploutus::i::receptor_i>*>(pricer);
     }
 
-    /** PricerX：不经 Ts，PLC_ORD 直接发到 Td；ORD_STS 由回调交回 Python。 */
+    // PricerX：不经 Ts，PLC_ORD 直接发到 Td；ORD_STS 由回调交回 Python。
     C_MOD_API void * new_cb_pricer(void* md, void* td, void (*callback)(uint32_t, const char*, size_t))
     {
         auto market = *(static_cast<std::shared_ptr<sender_i>*>(md));
@@ -154,7 +154,7 @@ extern "C"
         return trader;
     }
 
-    /** 返回 cond_trader_t::status_t；句柄无效时返回 -1。 */
+    // 返回 cond_trader_t::status_t；句柄无效时返回 -1。
     C_MOD_API int cond_trader_status(void* trader)
     {
         assert(trader);
@@ -162,7 +162,7 @@ extern "C"
         return pricer ? static_cast<int>(pricer->status()) : -1;
     }
 
-    /** 已成交手数（绝对值）；句柄无效时返回 -1。 */
+    // 已成交手数（绝对值）；句柄无效时返回 -1。
     C_MOD_API int64_t cond_trader_filled(void* trader)
     {
         assert(trader);
@@ -170,7 +170,7 @@ extern "C"
         return pricer ? pricer->filled_volume() : -1;
     }
 
-    /** 仅 Td 模式：td 为 trade sender（sender_i）。 */
+    // 仅 Td 模式：td 为 trade sender（sender_i）。
     C_MOD_API void * new_td_console(void* td)
     {
         assert(td);
@@ -180,7 +180,7 @@ extern "C"
         return td_con;
     }
 
-    /** Ss+Td 模式：ss 为 new_signal_server 的句柄（shared_ptr<sender_i>*），td 为 trade sender。 */
+    // Ss+Td 模式：ss 为 new_signal_server 的句柄（shared_ptr<sender_i>*），td 为 trade sender。
     C_MOD_API void * new_td_console_md(void* ss, void* td)
     {
         assert(td);
@@ -324,7 +324,7 @@ extern "C"
         d->print_stat();
     }
 
-    /** Strategy：经 Ts 下单；回报由每次 send 传入的 receptor 按单路由。 */
+    // Strategy：经 Ts 下单；回报由每次 send 传入的 receptor 按单路由。
     C_MOD_API void * new_strategy(const char* strategy_name, const char* tradingday, void* ts, void* ss)
     {
         assert(ts);
@@ -370,7 +370,7 @@ extern "C"
         strategy->show_status();
     }
 
-    /** 仅展示策略本地 position_monitor_t 账，不向 Ts 查询仓位。 */
+    // 仅展示策略本地 position_monitor_t 账，不向 Ts 查询仓位。
     C_MOD_API void show_strategy_position(void* strat)
     {
         assert(strat);

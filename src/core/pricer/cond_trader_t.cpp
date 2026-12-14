@@ -150,10 +150,8 @@ void cond_trader_t::do_deduce_upper_low()
     }
 }
 
-/**
- * 激进委托价：涨停（UPPER）/ 跌停价；行情未带涨跌停时退而用对手一档价。
- * 都拿不到时返回 false，本笔行情不触发，等待下一笔。
- */
+// 激进委托价：涨停（UPPER）/ 跌停价；行情未带涨跌停时退而用对手一档价。
+// 都拿不到时返回 false，本笔行情不触发，等待下一笔。
 bool cond_trader_t::do_resolve_limit_price(const market_data_t& md)
 {
     const bool upper = flags_ & UPPER_BIT;

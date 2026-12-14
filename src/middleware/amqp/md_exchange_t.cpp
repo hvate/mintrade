@@ -28,11 +28,9 @@ namespace
 class md_exchange_t::exchange_imp_t
 {
     private:
-        /**
-         * AMQP 消费回调 + 线程池 + md_monitor_t。
-         * routing key 即合约名（与 ZMQ 的 contract.type 键不同）。
-         * 同一合约固定到同一 worker（dist_thread_pool 按 key 分发），保证 tick 顺序。
-         */
+        // AMQP 消费回调 + 线程池 + md_monitor_t。
+        // routing key 即合约名（与 ZMQ 的 contract.type 键不同）。
+        // 同一合约固定到同一 worker（dist_thread_pool 按 key 分发），保证 tick 顺序。
         class md_listener_t final : public channel_t::consumer_i, public dist_thread_pool<context_t>, public md_monitor_t
         {
             private:
@@ -52,7 +50,7 @@ class md_exchange_t::exchange_imp_t
                     kill_all();
                 }
 
-                /** body 为 market_data_t 序列化；按 contract() 查 receptor 并入队。 */
+                // body 为 market_data_t 序列化；按 contract() 查 receptor 并入队。
                 virtual void consume(const msg_t& msg) override
                 {
                     size_t len = 0;

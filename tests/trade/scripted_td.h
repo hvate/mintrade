@@ -29,7 +29,7 @@ namespace ts_test
 
     using ploutus::protobuf::td_session_t;
 
-    // 策略替身：收下所有 ORD_STS 和 TD_SESSION
+    /** 策略替身：收下所有 ORD_STS 和 TD_SESSION */
     class collector_t final : public ploutus::i::receptor_i
     {
         public:
@@ -49,7 +49,7 @@ namespace ts_test
             std::vector<td_session_t::state_t> sessions;
     };
 
-    // 柜台替身：记下报单和撤单，不自动回报；Td 单号从 901 起
+    /** 柜台替身：记下报单和撤单，不自动回报；Td 单号从 901 起 */
     class scripted_td_t : public ploutus::i::sender_i
     {
         public:
@@ -76,7 +76,7 @@ namespace ts_test
                 }
             }
 
-            // 按第 index 笔报单推一条回报：filled / canceled 为不带符号的累计手数
+            /** 按第 index 笔报单推一条回报：filled / canceled 为不带符号的累计手数 */
             void report(const std::size_t index, const order_result_t::status_t status, const int64_t filled, const int64_t canceled,
                         const double price = 0.0, const double avg_px = 0.0)
             {
@@ -94,7 +94,7 @@ namespace ts_test
                 deliver(index, result);
             }
 
-            // 第 index 笔报单的撤单被柜台拒绝
+            /** 第 index 笔报单的撤单被柜台拒绝 */
             void cancel_rejected(const std::size_t index)
             {
                 order_result_t result = base_result(index, order_result_t::CANCEL_REJECTED);
@@ -137,7 +137,7 @@ namespace ts_test
             uint64_t clock_ = 1000;
     };
 
-    // 带连接状态和查单的柜台替身：push 推一条 TD_SESSION，reconcile_order 只记下 Td 单号
+    /** 带连接状态和查单的柜台替身：push 推一条 TD_SESSION，reconcile_order 只记下 Td 单号 */
     class session_td_t final : public scripted_td_t, public ploutus::i::td_session_source_i,
         public ploutus::i::order_recovery_i
     {

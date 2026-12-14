@@ -86,7 +86,7 @@ namespace
         return duration_cast<nanoseconds>(value).count();
     }
 
-    /** 同一 tick 的指纹：不含日期（各柜台日期口径不一），只用所有柜台都有的字段。 */
+    // 同一 tick 的指纹：不含日期（各柜台日期口径不一），只用所有柜台都有的字段。
     struct tick_key_t
     {
         int64_t session_ms = 0;
@@ -109,11 +109,9 @@ namespace
         }
     };
 
-    /**
-     * 累计成交量。各适配器口径不一：FTDC / DCE L2 的 volume 就是累计量、不填 total_volume；
-     * oescap / sipui / remd 和回放样例的 volume 是单笔量，累计量在 total_volume。
-     * 有 total_volume 就用它，否则用 volume。
-     */
+    // 累计成交量。各适配器口径不一：FTDC / DCE L2 的 volume 就是累计量、不填 total_volume；
+    // oescap / sipui / remd 和回放样例的 volume 是单笔量，累计量在 total_volume。
+    // 有 total_volume 就用它，否则用 volume。
     int64_t cumulative_volume(const market_data_t& data)
     {
         return data.has_total_volume() ? data.total_volume() : data.volume();
@@ -170,7 +168,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
     public:
         struct feed_t;
 
-        /** 每路每个订阅一个 leg：作为该路的 receptor，把回调转给 impl_t。 */
+        // 每路每个订阅一个 leg：作为该路的 receptor，把回调转给 impl_t。
         class leg_t final : public receptor_i
         {
             public:
@@ -246,7 +244,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             }
         }
 
-        /** 析构前退掉各路订阅，各路之后的回调因 owner 失效被忽略。 */
+        // 析构前退掉各路订阅，各路之后的回调因 owner 失效被忽略。
         void shutdown()
         {
             std::vector<std::shared_ptr<feed_t>> feeds;
@@ -397,7 +395,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             }
         }
 
-        /** 已有订阅：已接受则立即回 ACK，等待中则排队，已拒绝则回拒绝。订阅已关闭时返回 false。 */
+        // 已有订阅：已接受则立即回 ACK，等待中则排队，已拒绝则回拒绝。订阅已关闭时返回 false。
         bool add_receptor(feed_t& feed, const std::shared_ptr<receptor_i>& receptor)
         {
             std::lock_guard<std::mutex> deliver(feed.deliver_mutex);
@@ -472,7 +470,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             if (it != feeds_.end() && it->second == feed) feeds_.erase(it);
         }
 
-        /** 与 FTDC 行情一致：退掉该 receptor 的全部订阅，回一条 AKU_MKT。 */
+        // 与 FTDC 行情一致：退掉该 receptor 的全部订阅，回一条 AKU_MKT。
         void unsubscribe(const unsubscription_t& uns, const std::shared_ptr<receptor_i>& receptor)
         {
             std::vector<std::shared_ptr<feed_t>> feeds;
@@ -586,7 +584,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             if (it != feeds_.end() && it->second.get() == &feed) feeds_.erase(it);
         }
 
-        /** 记录到达时间，检查其他路是否断流、本路是否恢复。 */
+        // 记录到达时间，检查其他路是否断流、本路是否恢复。
         void note_arrival(size_t index, int64_t now)
         {
             auto& me = *sources_[index];
@@ -748,7 +746,7 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             return verdict_t::forward;
         }
 
-        /** 只收到旧 tick 且已有 stall_reset 没下发任何 tick：认为基准被坏数据污染。 */
+        // 只收到旧 tick 且已有 stall_reset 没下发任何 tick：认为基准被坏数据污染。
         bool stalled(feed_t& feed, int64_t now) const
         {
             if (feed.stale_since_ns == 0) feed.stale_since_ns = now;

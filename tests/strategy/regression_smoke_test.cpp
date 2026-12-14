@@ -420,10 +420,8 @@ TEST_CASE("regression_t trade_server zero max_size rejects order", "[regression]
 
 namespace
 {
-    /**
-     * FAST 模式：喂 tick_count 个间隔 1ms 的 tick，after_ticks 在发完 tick 后立即执行（下单还在等 late_exec），
-     * 再等 wait_ms 让 FAST 执行线程把到点的单发出，返回发出的所有下单。
-     */
+    // FAST 模式：喂 tick_count 个间隔 1ms 的 tick，after_ticks 在发完 tick 后立即执行（下单还在等 late_exec），
+    // 再等 wait_ms 让 FAST 执行线程把到点的单发出，返回发出的所有下单。
     std::vector<place_order_t> run_fast(const std::string& strategy_name,
                                         int tick_count,
                                         int wait_ms,
@@ -508,11 +506,9 @@ TEST_CASE("regression_t FAST supports late_exec of one second or more", "[regres
     REQUIRE(!run_fast("regression.fast_slow", 1, 1600).empty());
 }
 
-/*
- * 三路线程同时进入策略：本线程推行情/信号（模拟 Ss 行情线程），fake td 在自己的线程里回报成交（模拟 Ts 工作线程），
- * 另一个线程反复调用控制与查询接口（模拟控制台 / Python）。用 ThreadSanitizer 构建运行时不应报数据竞争；
- * 普通构建下检查 stop() 之后不会被行情线程改回交易状态。
- */
+// 三路线程同时进入策略：本线程推行情/信号（模拟 Ss 行情线程），fake td 在自己的线程里回报成交（模拟 Ts 工作线程），
+// 另一个线程反复调用控制与查询接口（模拟控制台 / Python）。用 ThreadSanitizer 构建运行时不应报数据竞争；
+// 普通构建下检查 stop() 之后不会被行情线程改回交易状态。
 TEST_CASE("regression_t serializes market data, order reports and control calls", "[regression][concurrency]")
 {
     config_t::init_conf();
@@ -561,7 +557,7 @@ TEST_CASE("regression_t serializes market data, order reports and control calls"
 
 namespace
 {
-    /** 盘口固定 3196/3213（测试配置里 rb 一跳 17，价差一跳）；两路因子同值 v 时合成信号为 0.8v 跳。 */
+    // 盘口固定 3196/3213（测试配置里 rb 一跳 17，价差一跳）；两路因子同值 v 时合成信号为 0.8v 跳。
     struct book_ticks_t
     {
         regression_t& strategy;
@@ -605,10 +601,8 @@ namespace
 
 namespace
 {
-    /**
-     * 撤单立即确认的 Ts 替身：包在 fake td 外面，ABT_ORD 一发出就回 CANCEL。
-     * 被撤的单在策略算下一笔量之前就没了，cap_by_open_orders 看不到它，测的是 prepare_take_order 自己的判断。
-     */
+    // 撤单立即确认的 Ts 替身：包在 fake td 外面，ABT_ORD 一发出就回 CANCEL。
+    // 被撤的单在策略算下一笔量之前就没了，cap_by_open_orders 看不到它，测的是 prepare_take_order 自己的判断。
     class instant_cancel_ts_t : public sender_i
     {
         public:

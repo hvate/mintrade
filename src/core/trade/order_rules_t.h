@@ -37,7 +37,7 @@ namespace ploutus
     using ploutus::protobuf::query_position_t;
     using ploutus::protobuf::query_customercapital_t;
 
-    /* ---------------- 纯规则 ---------------- */
+    // ---------------- 纯规则 ----------------
 
     class order_rule_i
     {

@@ -21,9 +21,9 @@ namespace ploutus
     namespace i
     {
         /**
-        * 异步请求发送方：构造 msg_t 后调用 send，对端处理完毕回调 receptor->recv(resp)。
-        * 实现方：Md/Td 适配器、Signal Server、Trade Server、MdReplayer、Bridge 等。
-        */
+         * 异步请求发送方：构造 msg_t 后调用 send，对端处理完毕回调 receptor->recv(resp)。
+         * 实现方：Md/Td 适配器、Signal Server、Trade Server、MdReplayer、Bridge 等。
+         */
         class sender_i
         {
             public:

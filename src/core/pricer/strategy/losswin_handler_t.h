@@ -33,15 +33,15 @@ namespace ploutus
         namespace strategy
         {
             /**
-            * 止盈止损处理器：receptor_wchain_i，NEW/ACCEPT 也 chain 供 regression 跟踪 bracket。
-            *
-            * 生命周期：place_limit_order 建 record → ORD_STS 更新 → 触发 profit/loss/flat 子单。
-            *
-            * 锁与发单：mutex_ 内只改状态，下单 / 撤单先记进 outbox_，放锁后由 flush_orders 发出。
-            * 持锁调 order_handler 会和柜台锁（如 FTDC plc_mutex_，持锁回调 NEW 进来）形成锁序环。
-            * NEW 回报按 pending_keys_ 的先后绑定，所以真正发单的顺序必须与登记顺序一致：
-            * 同一时刻只有一个线程在发，其它线程（或发单时同步回调进来的本线程）登记的单交给它按序发完。
-            */
+             * 止盈止损处理器：receptor_wchain_i，NEW/ACCEPT 也 chain 供 regression 跟踪 bracket。
+             *
+             * 生命周期：place_limit_order 建 record → ORD_STS 更新 → 触发 profit/loss/flat 子单。
+             *
+             * 锁与发单：mutex_ 内只改状态，下单 / 撤单先记进 outbox_，放锁后由 flush_orders 发出。
+             * 持锁调 order_handler 会和柜台锁（如 FTDC plc_mutex_，持锁回调 NEW 进来）形成锁序环。
+             * NEW 回报按 pending_keys_ 的先后绑定，所以真正发单的顺序必须与登记顺序一致：
+             * 同一时刻只有一个线程在发，其它线程（或发单时同步回调进来的本线程）登记的单交给它按序发完。
+             */
             class losswin_handler_t : public i::receptor_wchain_i, public std::enable_shared_from_this<losswin_handler_t>
             {
                 private:
@@ -74,7 +74,9 @@ namespace ploutus
                         double flat_qty;
                     };
 
-                    /** @param order_handler 实际发单的 order_handler_t；本类代其 subscribe 并 chain ORD_STS。 */
+                    /**
+                     * @param order_handler 实际发单的 order_handler_t；本类代其 subscribe 并 chain ORD_STS。
+                     */
                     explicit losswin_handler_t(std::shared_ptr<order_handler_t> order_handler);
                     /** 同上，multiplier 用于 PnL/价位 tick 换算。 */
                     losswin_handler_t(std::shared_ptr<order_handler_t> order_handler, double multiplier);
@@ -92,7 +94,7 @@ namespace ploutus
                     /**
                      * 下 target GFD + 关联 profit/loss 限价单。
                      * @return 主单 local_id（Ts 分配）
-                    */
+                     */
                     uint64_t place_limit_order(uint64_t timestamp, int64_t volume, double target_px, double profit_px, double loss_px);
 
                     /** IOC 主单 + profit/loss bracket；定价由 order_handler smart_market 规则。 */
@@ -106,7 +108,7 @@ namespace ploutus
                     /**
                      * 按 adjust[5] 五档价位批量下 bracket 组；order_id 输出各单 local_id。
                      * @param adjust 由 utils::init_adjust 填充的目标/止盈/止损价位数组
-                    */
+                     */
                     void place_adjust_orders(uint64_t timestamp, int64_t volume, double target_px, double take_profit, double stop_loss, double ticksize, double (&adjust)[5], std::vector<uint64_t>& order_id, const std::string& tag);
                     /** 撤销指定 local_id 及其关联 profit/loss 单。 */
                     void stop_order(uint64_t local_id);
@@ -120,7 +122,7 @@ namespace ploutus
                     /**
                      * ORD_STS 入口：更新 records_，触发 profit/loss/flat；
                      * chain_recv 转发至 regression（含 NEW/ACCEPT）。
-                    */
+                     */
                     virtual void recv(const ploutus::protobuf::msg_t& msg) override;
 
                 private:

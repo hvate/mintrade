@@ -54,7 +54,7 @@ namespace
         return calendar_time_t::local_time().nano_since_epoch();
     }
 
-    /** 一行持仓的净量（多正空负）。有 position 用它：CTP 的 YdPosition 是昨日静态量，不随今天平仓减少。 */
+    // 一行持仓的净量（多正空负）。有 position 用它：CTP 的 YdPosition 是昨日静态量，不随今天平仓减少。
     int64_t row_position(const query_position_t::info_t& info)
     {
         return info.has_position() ? info.position() : info.ydposition() + info.todayposition();
@@ -107,10 +107,8 @@ namespace
     }
 } // namespace
 
-/**
- * 订阅行情时挂在 Ss 上的 receptor：每个合约一个。
- * ACK_MKT / PUB_MKT 先交给 handler，再通知控制台，控制台据此下单时 handler 已经处理过这笔行情。
- */
+// 订阅行情时挂在 Ss 上的 receptor：每个合约一个。
+// ACK_MKT / PUB_MKT 先交给 handler，再通知控制台，控制台据此下单时 handler 已经处理过这笔行情。
 class td_console_t::md_tap_t final : public receptor_i
 {
     public:

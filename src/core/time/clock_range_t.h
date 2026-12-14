@@ -27,7 +27,9 @@ namespace ploutus
                  */
                 clock_range_t(const std::string& start, const std::string& end);
 
-                /** @param start_end "HH:MM:SS-HH:MM:SS" 或 "HH:MM-HH:MM" */
+                /**
+                 * @param start_end "HH:MM:SS-HH:MM:SS" 或 "HH:MM-HH:MM"
+                 */
                 clock_range_t(const std::string& start_end = "00:00:00-00:00:00");
 
                 /** 时刻的钟点晚于终点。 */

@@ -34,7 +34,7 @@ using ploutus::signal::signal_server_t;
 
 namespace
 {
-    /** 行情源：订阅时同步回 ACK，tick() 把一笔盘口推给该合约的所有订阅者。 */
+    // 行情源：订阅时同步回 ACK，tick() 把一笔盘口推给该合约的所有订阅者。
     class md_t final : public sender_i
     {
         public:
@@ -86,7 +86,7 @@ namespace
             uint64_t exchange_time_ = 1000;
     };
 
-    /** 柜台：记下所有报单；持仓查询按 positions 回 POS_STS。 */
+    // 柜台：记下所有报单；持仓查询按 positions 回 POS_STS。
     class td_t final : public sender_i
     {
         public:

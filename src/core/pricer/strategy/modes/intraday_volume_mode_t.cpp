@@ -101,10 +101,8 @@ void intraday_volume_mode_t::init_intraday_volume_param(const std::string& strat
     param.done = false;
 }
 
-/**
- * PUB_MKT：stage 状态机（0~5）；checkpoint 时比较 period 成交量、OI、价格方向，
- * 满足 volume_thresh 则按 stops_sizes 多档挂 limit bracket。
- */
+// PUB_MKT：stage 状态机（0~5）；checkpoint 时比较 period 成交量、OI、价格方向，
+// 满足 volume_thresh 则按 stops_sizes 多档挂 limit bracket。
 void intraday_volume_mode_t::intraday_volume_md_logic()
 {
     auto& param = mode_param_;

@@ -1,10 +1,8 @@
 #pragma once
-/*
- * 2026 Hvate
- * All rights reserved.
- *
- * ini_file — OES 风格 INI 配置文件读取。
- */
+// 2026 Hvate
+// All rights reserved.
+//
+// ini_file — OES 风格 INI 配置文件读取。
 #include <fstream>
 #include <map>
 #include <optional>

@@ -30,7 +30,7 @@ namespace ploutus
                 using job_t = std::function<void()>;
                 using clock_t = std::chrono::steady_clock;
 
-                // log_tag 用于工作线程里任务抛异常时的日志
+                /** log_tag 用于工作线程里任务抛异常时的日志 */
                 explicit actor_t(std::string log_tag);
                 ~actor_t();
 
@@ -49,7 +49,7 @@ namespace ploutus
                  */
                 void stop();
 
-                // 投递任务；已关停时返回 false
+                /** 投递任务；已关停时返回 false */
                 bool post(job_t job);
 
                 /**
@@ -60,7 +60,7 @@ namespace ploutus
                 void cancel(const std::string& name);
                 bool scheduled(const std::string& name) const;
 
-                // 阻塞到 mailbox 清空且没有任务在执行（不等还没到期的定时任务）；在工作线程上调用抛 std::logic_error
+                /** 阻塞到 mailbox 清空且没有任务在执行（不等还没到期的定时任务）；在工作线程上调用抛 std::logic_error */
                 void wait_idle();
 
                 bool on_worker() const;
@@ -88,7 +88,7 @@ namespace ploutus
                 };
 
                 void run();
-                // 持锁调用：取下一个要执行的任务，没有就等；关停且 mailbox 已空时返回 false
+                /** 持锁调用：取下一个要执行的任务，没有就等；关停且 mailbox 已空时返回 false */
                 bool next_job(std::unique_lock<std::mutex>& lock, job_t& job);
 
                 const std::string tag_;

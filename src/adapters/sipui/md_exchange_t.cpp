@@ -577,9 +577,7 @@ namespace
             std::condition_variable cv_;
             std::map<std::string, int64_t> instr2total_volume_;
             std::map<std::string, int64_t> instr2total_value_;
-            /*
-        private:
-            */
+            // private:
     }; // end class _spi_i
 
     int32 _spi_i::ProcessL1SHMarketData(const T_SIPTAGMSG* ptag)

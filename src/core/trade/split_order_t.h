@@ -47,9 +47,9 @@ namespace ploutus
                 const place_order_t& order() const { return order_; }
                 const std::vector<leg_t>& legs() const { return legs_; }
                 bool owned_by(const std::shared_ptr<i::receptor_i>& owner) const;
-                // 所有子单都已结束
+                /** 所有子单都已结束 */
                 bool done() const;
-                // 打日志用：方向:手数:子单号，逗号分隔
+                /** 打日志用：方向:手数:子单号，逗号分隔 */
                 std::string describe_legs() const;
 
                 /**
@@ -64,7 +64,7 @@ namespace ploutus
 
             private:
                 order_result_t report_header(const order_result_t& leg_report) const;
-                // 本次成交价：有逐笔价用逐笔价，否则由该子单成交均价的变化反推
+                /** 本次成交价：有逐笔价用逐笔价，否则由该子单成交均价的变化反推 */
                 static double fill_price(const leg_t& leg, const order_result_t& result);
 
                 uint64_t parent_id_ = 0;

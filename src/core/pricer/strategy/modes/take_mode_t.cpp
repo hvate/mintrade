@@ -34,7 +34,7 @@ using ploutus::utils::strategy_parser_t;
 using namespace ploutus::pricer::strategy;
 using ploutus::time::nano_to_string;
 
-/** 从 strategy 名读取 take/low_take；late_exec 缺省 450（供 fast_trading_logic 使用）。 */
+// 从 strategy 名读取 take/low_take；late_exec 缺省 450（供 fast_trading_logic 使用）。
 void take_mode_t::init_take_param(const std::string& strategy, take_param_t& param)
 {
     strategy_parser_t::require_param(strategy, "take");
@@ -57,10 +57,8 @@ void take_mode_t::init_take_param(const std::string& strategy, take_param_t& par
     }
 }
 
-/**
- * PUB_MKT 主入口（NEXT_TICK_MR）：校验 trading/time/mkt 状态 → 更新 cmpl_signal → take_trading_logic。
- * 非交易时段：STOPPED+空仓 unsubscribe；actual≠theo 强平；theo≠0 撤全部挂单。
- */
+// PUB_MKT 主入口（NEXT_TICK_MR）：校验 trading/time/mkt 状态 → 更新 cmpl_signal → take_trading_logic。
+// 非交易时段：STOPPED+空仓 unsubscribe；actual≠theo 强平；theo≠0 撤全部挂单。
 void take_mode_t::take_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -113,7 +111,7 @@ void take_mode_t::take_md_logic()
     return;
 }
 
-/** SAME_TICK_TAKER：同一 PUB_MKT tick 内若信号更新则立即 take_trading_logic。 */
+// SAME_TICK_TAKER：同一 PUB_MKT tick 内若信号更新则立即 take_trading_logic。
 void same_tick_mode_t::same_tick_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -159,7 +157,7 @@ void same_tick_mode_t::same_tick_md_logic()
     }
 }
 
-/** PUB_SIG 先于 PUB_MKT 到达时：same_tick 路径下仅信号更新触发交易。 */
+// PUB_SIG 先于 PUB_MKT 到达时：same_tick 路径下仅信号更新触发交易。
 void same_tick_mode_t::same_tick_signal_logic()
 {
     if (!market_data_) return;
@@ -185,10 +183,8 @@ void same_tick_mode_t::same_tick_signal_logic()
     take_trading_logic();
 }
 
-/**
- * 根据 prepare_take_order 输出的 volume/cancel 执行撤单与下单。
- * cancel≠0 时先 cancel_all（GFD_LIMIT 换向）；volume 经 cap_by_open_orders 收紧后按 exec_mode 选 smart/aggressive/market/gfd。
- */
+// 根据 prepare_take_order 输出的 volume/cancel 执行撤单与下单。
+// cancel≠0 时先 cancel_all（GFD_LIMIT 换向）；volume 经 cap_by_open_orders 收紧后按 exec_mode 选 smart/aggressive/market/gfd。
 void take_mode_t::take_trading_logic()
 {
     std::unique_lock<std::recursive_mutex> lock(strategy_mutex_);
@@ -234,11 +230,9 @@ void take_mode_t::take_trading_logic()
 }
 
 
-/*
- * theo_position 是买卖在途量的代数和：反向单还没撤掉、或者刚发出还没收到回报（挂单表里没有，撤不到）时，
- * 买卖相抵会把总挂单量藏起来，按它算出的量再下单，实际挂单会超过 size。
- * 这里按最坏情况再收一次：已有的同向在途单全部成交、这笔也成交后，持仓不超过 size；超出的部分本 tick 不下。
- */
+// theo_position 是买卖在途量的代数和：反向单还没撤掉、或者刚发出还没收到回报（挂单表里没有，撤不到）时，
+// 买卖相抵会把总挂单量藏起来，按它算出的量再下单，实际挂单会超过 size。
+// 这里按最坏情况再收一次：已有的同向在途单全部成交、这笔也成交后，持仓不超过 size；超出的部分本 tick 不下。
 int64_t take_mode_t::cap_by_open_orders(int64_t volume)
 {
     const int64_t size = stat_.size;
@@ -265,10 +259,8 @@ int64_t take_mode_t::cap_by_open_orders(int64_t volume)
 }
 
 
-/**
- * 核心定价：tgt_px = signal_value*ticksize + mid_px，与 buy/sell take/low_take 档位比较。
- * 输出 volume（目标手数）与 cancel（需撤销的 theo 挂单量）；受 max_size 与 curr/theo 约束。
- */
+// 核心定价：tgt_px = signal_value*ticksize + mid_px，与 buy/sell take/low_take 档位比较。
+// 输出 volume（目标手数）与 cancel（需撤销的 theo 挂单量）；受 max_size 与 curr/theo 约束。
 void take_mode_t::prepare_take_order(int64_t& volume, int64_t& cancel)
 {
     volume = 0;

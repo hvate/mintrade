@@ -395,7 +395,7 @@ namespace fake
                 _load_conf("strategy", strategy);
             }
 
-            /** Same as init_conf but max_size / max_net_size default to 0 (Ts risk rejects). */
+            /** 同 init_conf，但 max_size / max_net_size 默认 0（Ts 风控会拒单） */
             static void init_conf_zero_risk()
             {
                 init_conf();

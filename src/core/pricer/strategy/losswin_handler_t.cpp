@@ -92,7 +92,7 @@ void losswin_handler_t::unsubscribe()
     order_handler_->unsubscribe_from_losswin(shared_from_this());
 }
 
-/** TOP/BAR_INTERVAL 等模式：按 adjust[0..4] 分批挂 limit/market bracket，id 写入 order_id。 */
+// TOP/BAR_INTERVAL 等模式：按 adjust[0..4] 分批挂 limit/market bracket，id 写入 order_id。
 void losswin_handler_t::place_adjust_orders(uint64_t timestamp, int64_t volume, double target_px, double take_profit, double stop_loss, double ticksize, double (&adjust)[5], std::vector<uint64_t>& order_id, const std::string& tag)
 {
     PLOUTUS_LOGD("{}[debug_adjust_orders] exch_time {} volume {} target_px {} take_profit {} stop_loss {} ticksize {} adjust[0] {}", tag, nano_to_string(timestamp), volume, target_px, take_profit, stop_loss, ticksize, adjust[0]);
@@ -854,11 +854,9 @@ static bool is_risk_control_reject(const order_result_t& result)
     }
 }
 
-/**
- * Ts 不向策略转发 Td 的 NEW，策略收到的第一条回报可能已是 ACCEPT/成交。
- * 单号还不认识且有待确认的下单时，按下单顺序用这条回报绑定，累计量从零算起，
- * 后续 handle_base_order 才能按差额补止盈。
- */
+// Ts 不向策略转发 Td 的 NEW，策略收到的第一条回报可能已是 ACCEPT/成交。
+// 单号还不认识且有待确认的下单时，按下单顺序用这条回报绑定，累计量从零算起，
+// 后续 handle_base_order 才能按差额补止盈。
 void losswin_handler_t::bind_if_first_report(const order_result_t& result)
 {
     const auto rid = result.local_id();

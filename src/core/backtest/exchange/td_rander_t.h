@@ -25,11 +25,11 @@ namespace ploutus
     namespace exchange
     {
         /**
-        * 随机成交/撤单仿真 Td：实现 sender_i，收到 PLC_ORD 后立即推送完整 ORD_STS 序列。
-        * 用于 Trade Server + 策略联调时压测拒单/撤单/成交路径；mkt.Ts 对 TdRander 跳过 init_query。
-        *
-        * 链路：Ts PLC_ORD → send → NEW → ACCEPT → FILLED|CANCEL，或 NEW → REJECT → Ts（同线程同步回调）。
-        */
+         * 随机成交/撤单仿真 Td：实现 sender_i，收到 PLC_ORD 后立即推送完整 ORD_STS 序列。
+         * 用于 Trade Server + 策略联调时压测拒单/撤单/成交路径；mkt.Ts 对 TdRander 跳过 init_query。
+         *
+         * 链路：Ts PLC_ORD → send → NEW → ACCEPT → FILLED|CANCEL，或 NEW → REJECT → Ts（同线程同步回调）。
+         */
         class td_rander_t : public i::sender_i
         {
             public:

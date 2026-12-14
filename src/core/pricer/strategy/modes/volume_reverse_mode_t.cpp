@@ -72,7 +72,7 @@ void volume_reverse_mode_t::init_volume_reverse_param(const std::string& strateg
     param.start_checkpoint = false;
 }
 
-/** PUB_MKT：base_volume 初始化 → checkpoint 采样/触发 reverse_checkpoint_logic。 */
+// PUB_MKT：base_volume 初始化 → checkpoint 采样/触发 reverse_checkpoint_logic。
 void volume_reverse_mode_t::volume_reverse_md_logic()
 {
     auto position = order_handler_->get_position();
@@ -175,7 +175,7 @@ void volume_reverse_mode_t::volume_reverse_md_logic()
     }
 }
 
-/** checkpoint：period 成交量超阈值且 composite signal 同向时 OPEN/REVERSE，adjust[] 挂 bracket。 */
+// checkpoint：period 成交量超阈值且 composite signal 同向时 OPEN/REVERSE，adjust[] 挂 bracket。
 void volume_reverse_mode_t::volume_reverse_checkpoint_logic()
 {
     auto& param = mode_param_;

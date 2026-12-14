@@ -16,13 +16,13 @@ static double _log(double v)
     return std::log(v);
 }
 
-//ret is a SHIFT signal, keep_extra is always 1
+// ret 是 SHIFT 类信号，keep_extra 恒为 1
 ret_t::ret_t(field_func_t field_func, int64_t seconds)
   : field_func_(field_func), datum_(seconds, 1)
 {
 }
 
-/** 每 tick：field_func(last/mid) 入 datum_。 */
+// 每 tick：field_func(last/mid) 入 datum_。
 void ret_t::process(const market_data_t& md)
 {
     if (!protobuf::is_valid(md)) return;
@@ -31,7 +31,7 @@ void ret_t::process(const market_data_t& md)
     datum_.add(data);
 }
 
-/** 1000×log(back/front) 对数收益率（SHIFT）。 */
+// 1000×log(back/front) 对数收益率（SHIFT）。
 double ret_t::get_val()
 {
     assert(is_ready());

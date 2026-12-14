@@ -190,7 +190,7 @@ class map_reducer_t::inline_dispatcher_t
         }
 
     protected:
-        /** 一次分发的订阅者表；建好后只读，分发线程拿着引用放锁回调。 */
+        // 一次分发的订阅者表；建好后只读，分发线程拿着引用放锁回调。
         struct subscribers_t
         {
             std::vector<std::shared_ptr<receptor_i>> rcvs;     // 去重后的 calc

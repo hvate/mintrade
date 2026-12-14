@@ -19,16 +19,16 @@ namespace ploutus
     using ploutus::protobuf::place_order_t;
     using ploutus::protobuf::order_result_t;
 
-    /* ---------------- 决策与只读上下文 ---------------- */
+    // ---------------- 决策与只读上下文 ----------------
 
-    /* 拆单的一段：开平方向与带符号手数（买正卖负） */
+    /** 拆单的一段：开平方向与带符号手数（买正卖负） */
     struct order_leg_t
     {
         place_order_t::direction_t direction = place_order_t::OPEN;
         int64_t volume = 0;
     };
 
-    /* 下单中开仓部分的带符号手数：拆单时取开仓段之和；不拆时开仓取整笔，平仓为 0 */
+    /** 下单中开仓部分的带符号手数：拆单时取开仓段之和；不拆时开仓取整笔，平仓为 0 */
     int64_t open_volume(const std::vector<order_leg_t>& legs, place_order_t::direction_t direction, int64_t volume);
 
     struct decision_t
@@ -46,10 +46,10 @@ namespace ploutus
 
             order_result_t::reject_reason_t reason() const;
 
-            // 不拆单时为落定的开平方向；拆单时只用于日志：有开仓段为 OPEN，只有平仓段为 CLOSE
+            /** 不拆单时为落定的开平方向；拆单时只用于日志：有开仓段为 OPEN，只有平仓段为 CLOSE */
             place_order_t::direction_t direction() const;
 
-            // 拆单时的各段（先平后开），不拆时为空；被拒时为拒单前已算出的拆法（打日志用）
+            /** 拆单时的各段（先平后开），不拆时为空；被拒时为拒单前已算出的拆法（打日志用） */
             const std::vector<order_leg_t>& legs() const;
 
             int64_t open_volume(int64_t volume) const;
@@ -61,7 +61,8 @@ namespace ploutus
             std::vector<order_leg_t> legs_;
     };
 
-    /* 多头 / 买方向（+）
+    /**
+     * 多头 / 买方向（+）
      * 空头 / 卖方向（−）
      */
     struct position_snapshot_t
@@ -86,7 +87,8 @@ namespace ploutus
         bool    already_open = false;   // 本合约是否开仓
     };
 
-    /* has_buy   是否存在剩余量 > 0 的未成交买单（本 Ts 在途 + 外部挂单）
+    /**
+     * has_buy   是否存在剩余量 > 0 的未成交买单（本 Ts 在途 + 外部挂单）
      * best_buy  这些买单中的最高买价
      * has_sell  是否存在剩余量 < 0 的未成交卖单
      * best_sell 这些卖单中的最低卖价
@@ -116,7 +118,8 @@ namespace ploutus
         as_requested = 10,
     };
 
-    /* margin_budget     全局总保证金预算
+    /**
+     * margin_budget     全局总保证金预算
      * total_margin_cost 所有合约当前保证金占用之和
      * margin_rate       本合约保证金率
      * multiplier        合约乘数，用于把价格×手数换算成金额
@@ -143,9 +146,11 @@ namespace ploutus
         const ledger_view_t& ledger;
     };
 
-    /* 由 direction_rule_t 写入，max_size_rule_t / margin_rule_t 读取；规则链按声明顺序执行。
+    /**
+     * 由 direction_rule_t 写入，max_size_rule_t / margin_rule_t 读取；规则链按声明顺序执行。
      * 昨仓、今仓都平不完整笔时，direction_rule_t 把订单拆成几段写进 legs（先平后开），
-     * 此时 direction 有开仓段为 OPEN、只有平仓段为 CLOSE；legs 为空时整笔按 direction 下。 */
+     * 此时 direction 有开仓段为 OPEN、只有平仓段为 CLOSE；legs 为空时整笔按 direction 下。
+     */
     struct decision_state_t
     {
         place_order_t::direction_t direction = place_order_t::OPEN;
@@ -154,10 +159,10 @@ namespace ploutus
 
     double contract_margin_cost(const position_snapshot_t& position, double rate, double multiplier);
     double estimate_margin(const ledger_view_t& view, const place_order_t& order);
-    /* 按 price、带符号手数 volume 新开仓后的总保证金占用 */
+    /** 按 price、带符号手数 volume 新开仓后的总保证金占用 */
     double estimate_margin(const ledger_view_t& view, double price, int64_t volume);
 
-    /* 在途预占：开仓记 buying / shorting 和委托估值，平今 / 平昨记对应的平仓在途。volume 带符号（买正卖负）。 */
+    /** 在途预占：开仓记 buying / shorting 和委托估值，平今 / 平昨记对应的平仓在途。volume 带符号（买正卖负）。 */
     void reserve_order(position_snapshot_t& position, place_order_t::direction_t direction, double price, int64_t volume);
 
     } // namespace trade

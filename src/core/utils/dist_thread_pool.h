@@ -25,12 +25,14 @@ namespace ploutus
 {
     namespace utils
     {
-        // 多个单线程 lf_thread_pool 子池，每个子池 FIFO、有界阻塞（见 lf_thread_pool.h）。
-        // notify_task(key, task)：按 key 固定子池，同一 key 的任务在同一线程上按入队顺序执行。
-        //   行情等有顺序要求的任务必须用这个（key 取合约哈希，见 key_of）。
-        // notify_task(task)：round-robin 选子池，不保证任务之间的顺序，只用于互相独立的任务。
-        // try_notify_task(key, task)：同 notify_task(key, task)，但子池队列满时不阻塞、返回 false。
-        // kill/kill_all/spawn/start_all 在 shared_timed_mutex 下操作 threads_ 向量。
+        /**
+         * 多个单线程 lf_thread_pool 子池，每个子池 FIFO、有界阻塞（见 lf_thread_pool.h）。
+         * notify_task(key, task)：按 key 固定子池，同一 key 的任务在同一线程上按入队顺序执行。
+         *   行情等有顺序要求的任务必须用这个（key 取合约哈希，见 key_of）。
+         * notify_task(task)：round-robin 选子池，不保证任务之间的顺序，只用于互相独立的任务。
+         * try_notify_task(key, task)：同 notify_task(key, task)，但子池队列满时不阻塞、返回 false。
+         * kill/kill_all/spawn/start_all 在 shared_timed_mutex 下操作 threads_ 向量。
+         */
         template <typename task_T>
         class dist_thread_pool
         {

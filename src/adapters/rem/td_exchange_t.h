@@ -26,9 +26,9 @@ namespace rem
             td_exchange_t& operator = (const td_exchange_t&) = delete;
             ~td_exchange_t();
             virtual void send(ploutus::protobuf::msg_t& req, std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
-            // 断开柜台 API 并停掉本适配器的线程（FTDC 模板 shutdown）；幂等，不得在柜台回调线程上调用
+            /** 断开柜台 API 并停掉本适配器的线程（FTDC 模板 shutdown）；幂等，不得在柜台回调线程上调用 */
             void shutdown() override;
-            // 连上前置、登录成功 / 失败、断线时推 TD_SESSION（FTDC 模板）
+            /** 连上前置、登录成功 / 失败、断线时推 TD_SESSION（FTDC 模板） */
             void set_session_receptor(const std::shared_ptr<ploutus::i::receptor_i>& receptor) override;
 
         private:

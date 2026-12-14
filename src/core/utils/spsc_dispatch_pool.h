@@ -152,7 +152,7 @@ namespace ploutus
 
                 static constexpr unsigned kSpinsBeforeSleep = 4096;   // post 等空位时先忙等这么多轮，再改成每轮睡 50 微秒
 
-                // 一个分发线程。sleeping 投递方每条都读、分发线程只在睡前睡后写，单独占一条缓存行
+                /** 一个分发线程。sleeping 投递方每条都读、分发线程只在睡前睡后写，单独占一条缓存行 */
                 struct worker_t
                 {
                     worker_t()
@@ -202,7 +202,7 @@ namespace ploutus
                     }
                 }
 
-                // 队列空了：按 spin_us_ 先忙等，还没活就睡。拿到任务返回 true，要停了返回 false
+                /** 队列空了：按 spin_us_ 先忙等，还没活就睡。拿到任务返回 true，要停了返回 false */
                 bool wait_for_task(worker_t& worker, task_T& task)
                 {
                     if (spin_us_ < 0)
@@ -240,7 +240,7 @@ namespace ploutus
                     return got;
                 }
 
-                // 投递后调：分发线程在睡就叫醒。一直忙等的分发线程不会睡，连屏障都省掉
+                /** 投递后调：分发线程在睡就叫醒。一直忙等的分发线程不会睡，连屏障都省掉 */
                 void wake_if_sleeping(worker_t& worker)
                 {
                     if (spin_us_ < 0) return;

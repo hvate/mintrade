@@ -126,11 +126,9 @@ namespace ploutus
             return { false, order_result_t::POSITION_MISMATCH, origin };
         }
 
-        /**
-         * 开仓单遇反向持仓：按顺序有一个方向平得完整笔就整笔平（不拆）；
-         * 都平不完时按顺序平完各方向、剩下的开仓（反手拆单），刚好平完时没有开仓段、方向记为 CLOSE。
-         * 一手都平不了时保持整笔开仓。
-         */
+        // 开仓单遇反向持仓：按顺序有一个方向平得完整笔就整笔平（不拆）；
+        // 都平不完时按顺序平完各方向、剩下的开仓（反手拆单），刚好平完时没有开仓段、方向记为 CLOSE。
+        // 一手都平不了时保持整笔开仓。
         void decide_reversal(const close_order_t& order, const int64_t lots, const int64_t sign, const closable_t& closable,
                              decision_state_t& state)
         {

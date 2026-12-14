@@ -22,7 +22,7 @@ namespace remd
             md_exchange_t& operator = (const md_exchange_t&) = delete;
             ~md_exchange_t();
             virtual void send(ploutus::protobuf::msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
-            // 断开柜台 API 并停掉本适配器的线程（FTDC 模板 shutdown）；幂等，不得在柜台回调线程上调用
+            /** 断开柜台 API 并停掉本适配器的线程（FTDC 模板 shutdown）；幂等，不得在柜台回调线程上调用 */
             void shutdown() override;
 
         private:
