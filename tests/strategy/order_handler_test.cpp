@@ -9,10 +9,16 @@
 #include <protobuf/order_t.pb.h>
 #include <ploutus/protobuf/msg_t.h>
 #include "pricer/strategy/order_handler_t.h"
+#include <ploutus/log/logger_t.h>
 
+#include <chrono>
+#include <cstdio>
+#include <fstream>
 #include <limits>
 #include <memory>
+#include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 #include <catch.hpp>
 
@@ -257,6 +263,73 @@ TEST_CASE("order_handler_t reject rolls back theoretical position", "[order_hand
     REQUIRE(oh.get_position().current_position == 0);
     REQUIRE(oh.get_position().theo_position == 0);
     REQUIRE(oh.get_order_number() == 1);
+}
+
+// 策略被拒后每个 tick 重发同样的单：每笔拒单照常处理（理论持仓回滚、单数递增），[order_rejected] 日志按原因 10 秒内只打一条
+TEST_CASE("order_handler_t throttles repeated reject logs", "[order_handler]")
+{
+    const string path = "order_handler_reject_log_test.log";
+    std::remove(path.c_str());
+    ploutus::log::logger_t::reset(path, ploutus::log::logger_t::level_t::INFO);
+
+    auto td = make_shared<fake_td_t>();
+    auto fake_md = make_shared<fake_md_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto poh = make_shared<order_handler_t>("c", "c log", 2, pm, td, fake_md);
+    order_handler_t& oh = *poh;
+
+    ploutus::types::market_data_t md;
+    msg_t msg{msg_t::ACK_MKT, &md};
+    oh.recv(msg);
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 30;
+
+    for (uint64_t local_id = 0; local_id < 3; ++local_id)
+    {
+        oh.gfd_limit_order(12345, 100, 25);
+        REQUIRE(oh.get_position().theo_position == 100);
+
+        order_result_t reject;
+        reject.set_local_id(local_id);
+        reject.set_contract("c");
+        reject.set_status(order_result_t::REJECT);
+        reject.set_reason(order_result_t::EXCEED_ORDER_LIMIT);
+        reject.set_done(true);
+        reject.set_target_px(25.0);
+        reject.set_target_vo(100);
+        reject.set_remain_volume(0);
+        reject.set_filled_volume(0);
+        reject.set_cancel_volume(0);
+        reject.set_time_condition(place_order_t::GFD);
+        msg_t reject_msg{msg_t::ORD_STS, &reject};
+        oh.recv(reject_msg);
+        REQUIRE(oh.get_position().theo_position == 0);
+    }
+    REQUIRE(oh.get_order_number() == 3);
+
+    // 日志由后台线程写：打一行标记，等它落盘，之前的日志也都在文件里了
+    PLOUTUS_LOGI("[test] order handler reject marker");
+    string content;
+    const auto deadline = chrono::steady_clock::now() + chrono::seconds(2);
+    while (content.find("[test] order handler reject marker") == string::npos && chrono::steady_clock::now() < deadline)
+    {
+        ploutus::log::logger_t::print("", ploutus::log::logger_t::level_t::NONE);
+        this_thread::sleep_for(chrono::milliseconds(5));
+        ifstream in(path);
+        stringstream buffer;
+        buffer << in.rdbuf();
+        content = buffer.str();
+    }
+    REQUIRE(content.find("[test] order handler reject marker") != string::npos);
+
+    size_t logged = 0;
+    const string needle = "[order_rejected] order_num=";
+    for (auto at = content.find(needle); at != string::npos; at = content.find(needle, at + 1)) ++logged;
+    CHECK(logged == 1u);
+    CHECK(content.find("suppressed=0") != string::npos);
+
+    ploutus::log::logger_t::reset("", ploutus::log::logger_t::level_t::INFO);
+    std::remove(path.c_str());
 }
 
 TEST_CASE("order_handler_t processes reject before market data", "[order_handler]")

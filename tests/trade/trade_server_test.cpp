@@ -2875,6 +2875,54 @@ TEST_CASE("ledger logs effective limits and warns when a risk.conf entry is remo
     std::remove(path.c_str());
 }
 
+// 一个进程跑多个账户：Ts、账本的日志标签和告警来源带上账户名；同一合约同一原因的拒单 10 秒内只打一条日志
+TEST_CASE("trade_server tags logs with the account name and throttles repeated rejects", "[trade][trade_server][log]")
+{
+    const string path = "trade_server_account_tag_log_test.log";
+    std::remove(path.c_str());
+    log::logger_t::reset(path, log::logger_t::level_t::INFO);
+
+    config_t::init_conf();
+    config_t::_load_conf("risk", R"({"total_margin": 100, "default_max_size": 100, "default_max_net_size": 100,
+        "margin": {"rb": 0.14}})");
+    auto td = make_shared<recording_td_t>();
+    auto ts = trade_server_t::new_trade_server(td, true, "acct_x");
+    auto strat = make_shared<strategy_collector_t>();
+    CHECK(ts->account_state().source == "ts:acct_x");
+
+    // 预算 100 不够开 1 手（100 × 0.14 × 乘数 19 = 266）：策略连发 3 笔同样的单
+    for (int i = 0; i < 3; ++i)
+    {
+        auto order = make_order("rb1705", 1, 100.0);
+        msg_t msg = {msg_t::PLC_ORD, &order};
+        ts->send(msg, strat);
+    }
+    ts->wait_idle();
+    // 拒单回报照常每笔都给策略，只是日志限频
+    REQUIRE(strat->results().size() == 3u);
+    for (const auto& result : strat->results()) CHECK(result.reason() == order_result_t::EXCEED_MARGIN);
+
+    // 日志由后台线程写：打一行标记，等它落盘，之前的日志也都在文件里了
+    PLOUTUS_LOGI("[test] account tag marker");
+    REQUIRE(log_contains(path, "[test] account tag marker"));
+    ifstream in(path);
+    stringstream buffer;
+    buffer << in.rdbuf();
+    const string content = buffer.str();
+
+    const string reject_line = "[trade_server:acct_x] order rejected reason=EXCEED_MARGIN contract=rb1705";
+    size_t rejects = 0;
+    for (auto at = content.find(reject_line); at != string::npos; at = content.find(reject_line, at + 1)) ++rejects;
+    CHECK(rejects == 1u);
+    CHECK(content.find("suppressed=0") != string::npos);
+    CHECK(content.find("[trade_server] order rejected") == string::npos);
+    CHECK(content.find("[order_ledger:acct_x][limit] defaults") != string::npos);
+    CHECK(content.find("[order_ledger:acct_x][margin] budget source=risk.conf total_margin=100.00") != string::npos);
+
+    log::logger_t::reset("", log::logger_t::level_t::INFO);
+    std::remove(path.c_str());
+}
+
 namespace
 {
     void report_capital(const shared_ptr<trade_server_t>& ts, double available, double curr_margin, double commission)

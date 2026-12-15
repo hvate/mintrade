@@ -11,6 +11,7 @@
 #define __PLOUTUS_EXCHANGE_FTDC_MD_EXCHANGE_IMP_T__
 
 #include "ploutus/log/logger_t.h"
+#include "ploutus/utils/gbk_to_utf8.h"
 #include "ploutus/monitor/alert_center_t.h"
 #include "ploutus/utils/cstr_copy.h"
 #include "ploutus/protobuf/msg_t.h"
@@ -295,7 +296,7 @@ namespace ploutus
                             {
                                 PLOUTUS_LOGE("[ftdc_md] OnRspSubMarketData: error without instrument (ErrorID={} {}), pending={} wait for their own responses",
                                     pRspInfo->ErrorID,
-                                    pRspInfo->ErrorMsg,
+                                    ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg),
                                     subscribing_.size());
                             }
                             else
@@ -322,7 +323,7 @@ namespace ploutus
                                 PLOUTUS_LOGE("[ftdc_md] Subscription of {} failed: Error Code - {} Error Message - {}",
                                     instrument,
                                     pRspInfo->ErrorID,
-                                    pRspInfo->ErrorMsg);
+                                    ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg));
                                 // 断线前订上的合约补订失败：不再算「已订上」，新来的订阅照常发给柜台；
                                 // 已登记的 receptor 留着，下次重新登录时再补订
                                 if (resubscribed && subscribed_.erase(instrument) != 0)

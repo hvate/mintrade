@@ -85,7 +85,7 @@ ledger_->view(contract) → rules_.check(context) → 柜台已登录？ → gua
 | **`EXT_ABT`** | 按 `exchange_id` 外部撤单；**不**查映射表，原样转发 Td；**`receptor` 透传**（调用方 receptor，非 Ts）。未知交易所单号时 Td 记入 `ext2receptor_`，回报可**绕过** Ts |
 | **`QUE_ORD`** | 查询请求 **透传** Td（`QueryDumper`、手工查询） |
 
-日志前缀：`[trade_server]`。
+日志前缀：`[trade_server]`；构造时给了账户名（`new_trade_server(td, true, "account_a")`、`new_trade_server_with_config(td, source, true, "account_a")`，`demo_ctp_live` 用 `ctp_config.json` 里的账户名）时是 `[trade_server:account_a]`，账本和账户关卡同样是 `[order_ledger:account_a]`、`[account_guard:account_a]`，告警来源为 `ts:account_a`。下文日志表里统一写不带账户名的形式。
 
 ---
 
@@ -290,7 +290,7 @@ ts.reset_margin(0)
 
 | 日志 | 含义 |
 |------|------|
-| WARN `[trade_server] order rejected by account guard reason=… orders=… cancels=… halt_reason=…` | 关卡拒单，带该合约已用的笔数 |
+| WARN `[trade_server] order rejected by account guard reason=… orders=… cancels=… halt_reason=… suppressed=…` | 关卡拒单，带该合约已用的笔数；同一合约同一原因 10 秒内只打一条，`suppressed` 是上一条之后压掉的条数 |
 | ERROR `[account_guard] cancel count reached limit, new orders on this contract are rejected contract=… cancels=… max_cancels=…` | 撤单笔数刚到上限 |
 | ERROR `[trade_server] trading halted, only close orders are accepted until resume_trading cancels_sent=… cancels_deferred=… reason=…` | 停止交易；亏损熔断的原因是 `daily loss limit reached pnl=… max_daily_loss=…` |
 | WARN `[trade_server] trading resumed halt_reason=…` | 恢复交易 |
@@ -463,7 +463,7 @@ engine.shutdown()                      # 忘了调时 atexit 兜底
 | 规则链之后 | `TD_DISCONNECTED` | 柜台未登录，见 [§柜台连接状态](#柜台连接状态) |
 | 规则链之后 | `TRADING_HALTED` / `EXCEED_ORDER_LIMIT` / `EXCEED_CANCEL_LIMIT` | 账户级关卡，见 [§账户级关卡](#账户级关卡) |
 
-每次拒单打一行 `[trade_server] order rejected reason=…`，带规则链定的方向和拆单段（`legs=`，`none` 表示没拆单），以及判断用到的账本数字（`margin_estimate`、`margin_budget`、`total_margin_cost`、`margin_rate`、持仓、`max_size` 等）；`EXCEED_MARGIN` 估不出保证金时另带 `hint=` 说明原因。
+拒单打一行 `[trade_server] order rejected reason=…`，带规则链定的方向和拆单段（`legs=`，`none` 表示没拆单），以及判断用到的账本数字（`margin_estimate`、`margin_budget`、`total_margin_cost`、`margin_rate`、持仓、`max_size` 等）；`EXCEED_MARGIN` 估不出保证金时另带 `hint=` 说明原因。策略被拒后常在下一个 tick 重发同样的单，所以准入拒单的日志（含上面账户关卡和 `Td not logged in` 两种）按（合约，原因）限频：10 秒内只打第一条，之后的下一条带 `suppressed=` 压掉的条数；拒单回报照常每笔发给策略。
 
 详见 [CONFIG.md](CONFIG.md) 与 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。
 

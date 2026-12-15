@@ -73,7 +73,11 @@ namespace ploutus
                  */
                 capital_check_t check_capital(const protobuf::query_customercapital_t& capital, double ledger_margin);
 
+                /* 日志标签（账本的标签，带账户名）；在打任何日志之前设置。 */
+                void set_log_tag(const std::string& tag) { tag_ = tag; }
+
             private:
+                std::string tag_ = "[order_ledger]";
                 double budget_ = 0.0;                       // 本系统可用的总保证金预算（不是柜台 Available）
                 bool budget_from_conf_ = false;             // 预算来自 risk.conf total_margin
                 std::map<std::string, double> rates_;       // 合约 → 保证金率

@@ -31,10 +31,12 @@
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
 #include "ploutus/interface/order_owner_name_i.h"
+#include "ploutus/log/log_throttle_t.h"
 
 #include <map>
 #include <mutex>
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <string>
@@ -292,7 +294,9 @@ namespace ploutus
                     std::string price_log_prefix_;            // 每条 PUB_MKT 打持仓日志的前缀；构造时拼好，免得每个 tick 分配
                     std::string contract_;                    // symbol_parser 合约名，PLC_ORD.contract
                     std::string strategy_name_;                  // strategy_info.conf 策略名，日志与 Ts 注册
-                    std::recursive_mutex mutex_;              // 保护 bid_orders_/ask_orders_
+                    std::recursive_mutex mutex_;              // 保护 bid_orders_/ask_orders_、reject_logs_
+                    // [order_rejected] 日志按拒单原因限频：被拒后每个 tick 重发同样的单时 10 秒内只打一条
+                    ploutus::log::log_throttle_t<int> reject_logs_{ std::chrono::seconds(10) };
                     std::map<uint64_t, order_info_t> bid_orders_;  // local_id → 买单（volume>0 侧）
                     std::map<uint64_t, order_info_t> ask_orders_;  // local_id → 卖单
                     // 完全相同的重复 ORD_STS 只处理一次。在途订单保留全部回报签名，

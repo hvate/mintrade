@@ -23,8 +23,6 @@ using ploutus::i::receptor_i;
 
 namespace
 {
-    const char* k_log_tag = "[trade_server]";
-
     // 初始持仓查询：发出后多久无应答即重发；查询失败后多久重发
     constexpr std::chrono::seconds kSnapshotResponseTimeout{10};
     constexpr std::chrono::seconds kSnapshotFailureRetry{5};
@@ -46,14 +44,14 @@ void trade_server_t::retry_snapshots()
 {
     if (awaiting_position_snapshot_)
     {
-        PLOUTUS_LOGW("{} position snapshot not ready, query again", k_log_tag);
+        PLOUTUS_LOGW("{} position snapshot not ready, query again", tag_);
         request_initial_position_snapshot();
         return;
     }
 
     if (awaiting_open_orders_snapshot_)
     {
-        PLOUTUS_LOGW("{} open orders snapshot not ready, query again", k_log_tag);
+        PLOUTUS_LOGW("{} open orders snapshot not ready, query again", tag_);
         request_open_orders_snapshot();
     }
 }
@@ -74,7 +72,7 @@ void trade_server_t::on_position_report(const query_position_t& position)
     // 启动快照用上之后再来的持仓应答是盘中定时查询的
     if (position_snapshot_applied_)
     {
-        if (position.has_succeed() && !position.succeed()) PLOUTUS_LOGW("{}[position_check] position query failed, wait for the next check", k_log_tag);
+        if (position.has_succeed() && !position.succeed()) PLOUTUS_LOGW("{}[position_check] position query failed, wait for the next check", tag_);
 
         on_position_checked(ledger_->check_positions(position));
         return;
@@ -84,7 +82,7 @@ void trade_server_t::on_position_report(const query_position_t& position)
     {
         if (awaiting_position_snapshot_)
         {
-            PLOUTUS_LOGW("{} position query failed, retry in {}s", k_log_tag, kSnapshotFailureRetry.count());
+            PLOUTUS_LOGW("{} position query failed, retry in {}s", tag_, kSnapshotFailureRetry.count());
             arm_snapshot_retry(kSnapshotFailureRetry);
         }
 
@@ -139,7 +137,7 @@ void trade_server_t::on_capital_report(const query_customercapital_t& capital)
 
     if (failed)
     {
-        PLOUTUS_LOGW("{}[capital_check] capital query failed, wait for the next check", k_log_tag);
+        PLOUTUS_LOGW("{}[capital_check] capital query failed, wait for the next check", tag_);
         return;
     }
     on_capital_checked(ledger_->check_capital(capital));
@@ -192,7 +190,7 @@ void trade_server_t::schedule_capital_check()
 
 void trade_server_t::run_capital_check()
 {
-    PLOUTUS_LOGD("{}[capital_check] query capital", k_log_tag);
+    PLOUTUS_LOGD("{}[capital_check] query capital", tag_);
     request_capital_snapshot();
     schedule_capital_check();
 }
@@ -212,7 +210,7 @@ void trade_server_t::schedule_position_check(const bool first)
 
 void trade_server_t::run_position_check()
 {
-    PLOUTUS_LOGD("{}[position_check] query position", k_log_tag);
+    PLOUTUS_LOGD("{}[position_check] query position", tag_);
     query_order_t query;
     query.set_contract("");
     query.set_kind(query_order_t::POSITION);
@@ -279,7 +277,7 @@ void trade_server_t::request_open_orders_snapshot()
     {
         awaiting_open_orders_snapshot_ = false;
         PLOUTUS_LOGE("{} open orders snapshot unavailable after {} attempts, "
-            "self-trade check misses orders placed before start", k_log_tag, open_orders_attempts_);
+            "self-trade check misses orders placed before start", tag_, open_orders_attempts_);
         recover_from_snapshot(nullptr);
         return;
     }
@@ -300,7 +298,7 @@ void trade_server_t::on_open_orders_report(const query_placeorder_t& orders)
 
     if (orders.has_succeed() && !orders.succeed())
     {
-        PLOUTUS_LOGW("{} open orders query failed, retry in {}s", k_log_tag, kSnapshotFailureRetry.count());
+        PLOUTUS_LOGW("{} open orders query failed, retry in {}s", tag_, kSnapshotFailureRetry.count());
         arm_snapshot_retry(kSnapshotFailureRetry);
         return;
     }
@@ -313,7 +311,7 @@ void trade_server_t::on_open_orders_report(const query_placeorder_t& orders)
             info.remain_volume(), info.done(), true);
     }
     recover_from_snapshot(&orders);
-    PLOUTUS_LOGI("{} open orders snapshot applied rows={} live_external={}", k_log_tag, orders.info_size(),
+    PLOUTUS_LOGI("{} open orders snapshot applied rows={} live_external={}", tag_, orders.info_size(),
         ledger_->live_external_order_count());
 }
 

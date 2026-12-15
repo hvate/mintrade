@@ -18,6 +18,7 @@ set(_ploutus_core_srcs
     utils/conf_parser_t.cpp
     utils/data_analyzer_t.cpp
     utils/closure_t.cpp
+    utils/gbk_to_utf8.cpp
     exchange/md_monitor_t.cpp
     db/filesys/db_t.cpp
     db/filesys/storage_t.cpp

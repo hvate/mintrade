@@ -27,8 +27,6 @@ using ploutus::time::calendar_time_t;
 
 namespace
 {
-    const char* k_log_tag = "[trade_server]";
-
     std::string owner_contract_key(const std::string& owner, const std::string& contract)
     {
         return owner + "|" + contract;
@@ -130,7 +128,7 @@ std::string trade_server_t::open_daily_journal(const std::string& dir, const std
 
         if (std::chrono::steady_clock::now() >= deadline)
         {
-            PLOUTUS_LOGE("{} no trading day from Td within {} ms, order journal not opened dir={} account={}", k_log_tag,
+            PLOUTUS_LOGE("{} no trading day from Td within {} ms, order journal not opened dir={} account={}", tag_,
                 wait.count(), dir, account);
             post([this, waited = wait.count(), account]
             {
@@ -157,13 +155,13 @@ void trade_server_t::on_trading_day(const std::string& day)
     // 第一次登录：按交易日的流水由 open_daily_journal 打开
     if (previous.empty()) return;
 
-    PLOUTUS_LOGW("{} trading day changed {} -> {} live_orders={} halted={}", k_log_tag, previous, day, orders_.size(), guard_.halted());
+    PLOUTUS_LOGW("{} trading day changed {} -> {} live_orders={} halted={}", tag_, previous, day, orders_.size(), guard_.halted());
     if (!journal_dir_.empty())
     {
         const auto path = daily_journal_path(journal_dir_, journal_account_, day);
         if (load_journal(path, false)) return;
 
-        PLOUTUS_LOGE("{} cannot open order journal of the new trading day, still writing the old one path={}", k_log_tag, path);
+        PLOUTUS_LOGE("{} cannot open order journal of the new trading day, still writing the old one path={}", tag_, path);
         alert(monitor::severity_t::critical, "journal_open_failed", "cannot open order journal of the new trading day, still writing the old one path=" + path);
     }
     guard_.start_trading_day({});
@@ -215,7 +213,7 @@ bool trade_server_t::load_journal(const std::string& path, const bool recover)
     {
         guard_.start_trading_day(sent);
     }
-    PLOUTUS_LOGI("{} journal opened path={} orders={} unfinished={} next_order_id={} contracts={} recover={}", k_log_tag, path,
+    PLOUTUS_LOGI("{} journal opened path={} orders={} unfinished={} next_order_id={} contracts={} recover={}", tag_, path,
         journal->orders().size(), unfinished, journal->max_ts_id() + 1, sent.size(), recover);
     journal_ = std::move(journal);
     return true;
@@ -261,7 +259,7 @@ void trade_server_t::recover_from_snapshot(const query_placeorder_t* orders)
     if (!orders)
     {
         PLOUTUS_LOGE("{} cannot verify {} unfinished orders from last run without open orders snapshot, "
-            "they are not adopted", k_log_tag, recovery_candidates_.size());
+            "they are not adopted", tag_, recovery_candidates_.size());
         alert(monitor::severity_t::critical, "recovery_mismatch", fmt::format("cannot verify {} unfinished orders from last run "
             "without open orders snapshot, they are not adopted; check the counter by hand", recovery_candidates_.size()));
     }
@@ -288,7 +286,7 @@ void trade_server_t::recover_from_snapshot(const query_placeorder_t* orders)
             {
                 // 查询只返回当日委托：查不到说明柜台没收到，或已不在当日（不会再变化）
                 PLOUTUS_LOGW("{} order from last run not found at counter, treat as done ts_id={} td_id={} "
-                    "exch_id={} filled={}", k_log_tag, entry.ts_id, entry.td_id, entry.exch_id, entry.filled);
+                    "exch_id={} filled={}", tag_, entry.ts_id, entry.td_id, entry.exch_id, entry.filled);
                 order_result_t final_result;
                 final_result.set_status(order_result_t::CANCEL);
                 final_result.set_filled_volume(entry.filled);
@@ -314,7 +312,7 @@ void trade_server_t::recover_from_snapshot(const query_placeorder_t* orders)
                 if (row->has_avg_filled_px()) final_result.set_avg_filled_px(row->avg_filled_px());
                 final_result.set_exchange_id(row->exchange_id());
                 journal_->record_report(entry.ts_id, final_result);
-                PLOUTUS_LOGI("{} order from last run finished while offline ts_id={} filled={}", k_log_tag,
+                PLOUTUS_LOGI("{} order from last run finished while offline ts_id={} filled={}", tag_,
                     entry.ts_id, row->filled_volume());
                 continue;
             }
@@ -337,7 +335,7 @@ void trade_server_t::adopt_recovered_order(const journal_order_t& entry, const q
     if (row.has_target_vo() && row.target_vo() != entry.volume)
     {
         PLOUTUS_LOGE("{} order from last run does not match counter, not adopted ts_id={} volume={} counter_volume={}",
-            k_log_tag, entry.ts_id, entry.volume, row.target_vo());
+            tag_, entry.ts_id, entry.volume, row.target_vo());
         alert(monitor::severity_t::critical, "recovery_mismatch", fmt::format("order from last run does not match counter, not adopted "
             "ts_id={} contract={} volume={} counter_volume={}", entry.ts_id, entry.contract, entry.volume, row.target_vo()));
         return;
@@ -387,7 +385,7 @@ void trade_server_t::adopt_recovered_order(const journal_order_t& entry, const q
     adopted_orders_[entry.ts_id] = std::move(adopted);
 
     journal_->record_report(entry.ts_id, current);
-    PLOUTUS_LOGI("{} adopted order from last run ts_id={} owner={} contract={} remain={} exch_id={}", k_log_tag,
+    PLOUTUS_LOGI("{} adopted order from last run ts_id={} owner={} contract={} remain={} exch_id={}", tag_,
         entry.ts_id, entry.owner, entry.contract, row.remain_volume(), order_journal_t::clean(row.exchange_id()));
 }
 
@@ -445,11 +443,11 @@ void trade_server_t::cancel_adopted_order(const uint64_t ts_id, order_state_t&)
     }
     catch (const std::exception& error)
     {
-        PLOUTUS_LOGE("{} cancel of adopted order failed ts_id={} error={}", k_log_tag, ts_id, error.what());
+        PLOUTUS_LOGE("{} cancel of adopted order failed ts_id={} error={}", tag_, ts_id, error.what());
     }
     catch (...)
     {
-        PLOUTUS_LOGE("{} cancel of adopted order failed ts_id={}", k_log_tag, ts_id);
+        PLOUTUS_LOGE("{} cancel of adopted order failed ts_id={}", tag_, ts_id);
     }
 }
 
@@ -462,7 +460,7 @@ void trade_server_t::handle_adopted_cancel_rejected(const order_result_t& report
 
         if (!orders_.contains(entry.first)) return;
 
-        PLOUTUS_LOGW("{} cancel of adopted order rejected ts_id={} exch_id={}", k_log_tag, entry.first, exch_id);
+        PLOUTUS_LOGW("{} cancel of adopted order rejected ts_id={} exch_id={}", tag_, entry.first, exch_id);
         auto rejected = ledger_->order_result(entry.first);
         rejected.set_status(order_result_t::CANCEL_REJECTED);
         rejected.set_done(false);
@@ -509,7 +507,7 @@ void trade_server_t::complete_claim(pending_claim_t& claim)
         claimed.push_back(entry.first);
     }
 
-    PLOUTUS_LOGI("{} orders claimed owner={} contract={} position={} live_orders={}", k_log_tag, claim.owner,
+    PLOUTUS_LOGI("{} orders claimed owner={} contract={} position={} live_orders={}", tag_, claim.owner,
         claim.contract, state.volume, state.live_orders.size());
     claim.on_claimed(state);
 

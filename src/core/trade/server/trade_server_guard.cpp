@@ -15,11 +15,6 @@
 using namespace ploutus::trade;
 using namespace ploutus::protobuf;
 
-namespace
-{
-    const char* k_log_tag = "[trade_server]";
-} // namespace
-
 void trade_server_t::halt_trading(const std::string& reason)
 {
     post([this, reason]
@@ -27,7 +22,7 @@ void trade_server_t::halt_trading(const std::string& reason)
         if (!guard_.halt(reason))
         {
             PLOUTUS_LOGW("{} trading already halted, cancel live orders again reason={} first_reason={}",
-                k_log_tag, reason, guard_.halt_reason());
+                tag_, reason, guard_.halt_reason());
         }
         on_trading_halted();
     });
@@ -40,11 +35,11 @@ void trade_server_t::resume_trading()
         const std::string reason = guard_.halt_reason();
         if (guard_.resume())
         {
-            PLOUTUS_LOGW("{} trading resumed halt_reason={}", k_log_tag, reason);
+            PLOUTUS_LOGW("{} trading resumed halt_reason={}", tag_, reason);
             alert(monitor::severity_t::info, "trading_resumed", "trading resumed, halt_reason=" + reason);
             return;
         }
-        PLOUTUS_LOGI("{} resume_trading ignored, trading is not halted", k_log_tag);
+        PLOUTUS_LOGI("{} resume_trading ignored, trading is not halted", tag_);
     });
 }
 
@@ -77,7 +72,7 @@ void trade_server_t::on_trading_halted()
     }
 
     PLOUTUS_LOGE("{} trading halted, only close orders are accepted until resume_trading cancels_sent={} "
-        "cancels_deferred={} reason={}", k_log_tag, sent, deferred, guard_.halt_reason());
+        "cancels_deferred={} reason={}", tag_, sent, deferred, guard_.halt_reason());
     alert(monitor::severity_t::critical, "trading_halted", fmt::format("trading halted, only close orders accepted reason={} "
         "cancels_sent={} cancels_deferred={}", guard_.halt_reason(), sent, deferred));
 }

@@ -9,6 +9,7 @@ set(_ut_srcs
     core/spsc_dispatch_pool_test.cpp
     core/closure_test.cpp
     core/logger_test.cpp
+    core/log_throttle_test.cpp
     core/market_data_test.cpp
     conf/conf_test.cpp
     conf/ctp_config_test.cpp
@@ -40,6 +41,7 @@ set(_ut_srcs
     utils/signal_parser_test.cpp
     utils/cstr_copy_test.cpp
     utils/parse_number_test.cpp
+    utils/gbk_to_utf8_test.cpp
     signal/bv_test.cpp
     strategy/position_monitor_test.cpp
     strategy/order_handler_test.cpp

@@ -269,19 +269,20 @@ namespace
             std::cout << "\n--- account " << account.name << " ---\n";
 
             auto td = engine.add(engine_t::role_t::td, make_ctp_td(account.td), "ctp_td:" + account.name);
+            // 账户名进 Ts / 账本 / 账户关卡的日志标签（"[trade_server:<账户>]"）和告警来源（"ts:<账户>"）
             if (risk_paths[i].empty())
             {
-                run.ts = trade_server_t::new_trade_server(td);
+                run.ts = trade_server_t::new_trade_server(td, true, account.name);
                 std::cout << "risk conf      : " << CONFIG_DIR << "risk.conf (global)\n";
             }
             else
             {
                 const auto risk_path = risk_paths[i];
-                run.ts = trade_server_t::new_trade_server_with_config(td, [risk_path] { return risk_config_t::from_file(risk_path); });
+                run.ts = trade_server_t::new_trade_server_with_config(td, [risk_path] { return risk_config_t::from_file(risk_path); }, true,
+                    account.name);
                 std::cout << "risk conf      : " << risk_path << "\n";
             }
             engine.add(engine_t::role_t::trade, run.ts, "ts:" + account.name);
-            run.ts->set_alert_source("ts:" + account.name);
 
             // 等 Td 登录拿到交易日（夜盘属于下一个交易日）再开流水；之后换交易日重新登录时 Ts 自动换文件
             const auto journal_path = run.ts->open_daily_journal(journal_dir, account.td.user, login_wait);

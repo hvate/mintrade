@@ -27,7 +27,7 @@ vendor SDK 不在范围内（排除规则同 [`CPP_STYLE.md`](CPP_STYLE.md)）�
   - 柜台适配器用目录名：`[ctp]`、`[rem]`、`[xtp]`、`[ustp]`……（几个柜台的源文件都叫 `td_exchange_t.cpp`，只看文件名分不出来）；
   - FTDC 公共模板：`[ftdc_td]`、`[ftdc_md]`；
   - 其他文件用文件名去掉 `_t`：`[trade_server]`、`[order_handler]`、`[signal_server]`、`[cond_trader]`。
-- 需要区分实例时用 `[模块:实例]`：`[order_handler:rb_strat]`、`[regression:rb_strat]`。
+- 需要区分实例时用 `[模块:实例]`：`[order_handler:rb_strat]`、`[regression:rb_strat]`。一个进程跑多个账户时，Ts 和它的账本、账户关卡带账户名：`[trade_server:account_a]`、`[order_ledger:account_a]`、`[account_guard:account_a]`（构造 Ts 时给 `account_name`，没给时是不带实例的 `[trade_server]`）。按账户筛日志用 `grep "\[trade_server:account_a\]"`，筛全部账户用 `grep "\[trade_server[]:]"`。
 - 模块内的子流程用第二个标签：`[ftdc_td][cancel_order]`、`[ctp][query]`。最多两层。
 - 文件内多次使用的标签写成常量，名字统一为 `k_log_tag`（不要用 `_LOG` 这类保留标识符）：
 
@@ -41,11 +41,13 @@ PLOUTUS_LOGW("{} position query failed, retry in {}s", k_log_tag, delay);
 PLOUTUS_LOGD("{}[place_order] contract={} volume={}", k_log_tag, contract, volume);   // 带子标签时贴紧
 ```
 
+- 标签带实例名时放在成员 `tag_` 里，构造时用 `ploutus::log::instance_tag("模块", 实例名)` 生成（实例名为空时就是 `[模块]`），之后不改，哪个线程读都不用加锁。
+
 ### 2. 字段
 
 - 变量值写成 `key=value`，字段之间一个空格；不用 `key: value`、`key:value`、`key {}`、` / ` 分隔。
 - key 用小写 snake_case，与代码中的字段名一致：`local_id`、`exch_id`、`order_ref`、`error_id`、`error_msg`。
-- 柜台错误统一写 `error_id={} error_msg={}`。
+- 柜台错误统一写 `error_id={} error_msg={}`。CTP 等 FTDC 系柜台的 `ErrorMsg` 是 GBK 编码，写日志前用 `ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg)` 转成 UTF-8（纯 ASCII 原样返回，转不了时原样输出），否则日志里是乱码。
 
 ```cpp
 // 好
@@ -71,6 +73,8 @@ PLOUTUS_LOGW("CTP Server disconnected - login (broker & user): {} & {} - reason:
 | `C` | 同时输出到控制台的关键提示 | 启动参数、致命配置错误 |
 
 成功的常规应答（如撤单请求被柜台接受）用 `D`，不要用 `I` 刷屏。
+
+会随每个 tick 重复的 `W` / `E`（如策略被拒后下一个 tick 重发同样的单）用 `ploutus::log::log_throttle_t`（`ploutus/log/log_throttle_t.h`）限频：每个键第一条照打，之后间隔内的只计数，过了间隔的下一条照打并带 `suppressed=压掉的条数`。Ts 的准入拒单按（合约，拒单原因）每 10 秒最多一条，策略 `order_handler_t` 的 `[order_rejected]` 按拒单原因同样限频；拒单回报本身照常每笔发给策略、照常处理。不加锁，只在一个线程上用。
 
 ### 5. 参数只在级别开着时求值
 

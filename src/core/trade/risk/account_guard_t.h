@@ -47,6 +47,8 @@ namespace ploutus
                 explicit account_guard_t(const risk_config_t& config);
 
                 void reload(const risk_config_t& config);
+                /* 日志标签带上账户名（"[account_guard:<账户>]"）；在打任何日志之前设置。 */
+                void set_log_name(const std::string& name);
 
                 /*
                  * 下单准入。opens：这笔单是否含开仓量；exchange_orders：要发往柜台的笔数（反手拆单为段数）。
@@ -86,6 +88,7 @@ namespace ploutus
                 static int64_t limit_of(const std::map<std::string, int>& by_contract, int fallback,
                                         const std::string& contract);
 
+                std::string tag_ = "[account_guard]";
                 risk_config_t config_;
                 std::map<std::string, counters_t> counters_;
                 std::optional<double> daily_pnl_;

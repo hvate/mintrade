@@ -17,8 +17,6 @@ namespace ploutus
     {
     namespace
     {
-        const char* const k_log_tag = "[order_ledger]";
-
         // 盘中资金对账：risk.conf 没配 capital_check_tolerance 时的相对容差；容差至少 1 元，避开取整误差
         constexpr double k_default_capital_check_tolerance = 0.05;
         constexpr double k_min_capital_check_tolerance = 1.0;
@@ -35,19 +33,19 @@ namespace ploutus
             // 整表替换：从 risk.conf 删掉的条目，重载后回到默认值
             rates_ = config.margin_rate;
 
-            PLOUTUS_LOGI("{}[margin] budget source={} total_margin={:.2f}", k_log_tag, budget_from_conf_ ? "risk.conf" : "ctp_capital_snapshot", budget_);
+            PLOUTUS_LOGI("{}[margin] budget source={} total_margin={:.2f}", tag_, budget_from_conf_ ? "risk.conf" : "ctp_capital_snapshot", budget_);
             for (const auto& [contract, rate] : rates_)
             {
-                PLOUTUS_LOGI("{}[margin] rate contract={} rate={} multiplier={}", k_log_tag, contract, rate, symbol_parser_t::get_multiplier(contract));
+                PLOUTUS_LOGI("{}[margin] rate contract={} rate={} multiplier={}", tag_, contract, rate, symbol_parser_t::get_multiplier(contract));
             }
 
-            PLOUTUS_LOGI("{}[capital_check] config interval_seconds={} tolerance={}", k_log_tag, capital_check_seconds_, capital_check_tolerance_);
+            PLOUTUS_LOGI("{}[capital_check] config interval_seconds={} tolerance={}", tag_, capital_check_seconds_, capital_check_tolerance_);
         }
 
         void margin_book_t::adjust_budget(const long diff)
         {
             budget_ += diff;
-            PLOUTUS_LOGI("{}[margin] budget adjusted diff={} budget={:.2f}", k_log_tag, diff, budget_);
+            PLOUTUS_LOGI("{}[margin] budget adjusted diff={} budget={:.2f}", tag_, diff, budget_);
         }
 
         double margin_book_t::rate(const std::string& contract) const
@@ -90,13 +88,13 @@ namespace ploutus
 
             PLOUTUS_LOGI("{}[margin] capital snapshot available={:.2f} ctp_curr_margin={:.2f} ctp_frozen_margin={:.2f} "
                 "ctp_commission={:.2f} ctp_frozen_commission={:.2f} ledger_margin={:.2f} budget={:.2f} budget_source={}",
-                k_log_tag, available, info.has_currmargin() ? info.currmargin() : NAN, info.frozonmargin(),
+                tag_, available, info.has_currmargin() ? info.currmargin() : NAN, info.frozonmargin(),
                 info.has_commission() ? info.commission() : NAN, info.frozoncommission(), occupied,
                 budget_, budget_from_conf_ ? "risk.conf" : "CTP");
             if (budget_from_conf_ && std::isfinite(counter_budget) && budget_ > counter_budget)
             {
                 PLOUTUS_LOGW("{}[margin] risk.conf total_margin={:.2f} exceeds ctp_available_plus_margin={:.2f}: "
-                    "Ts may accept opens that CTP rejects for insufficient funds", k_log_tag, budget_, counter_budget);
+                    "Ts may accept opens that CTP rejects for insufficient funds", tag_, budget_, counter_budget);
             }
         }
 
@@ -105,7 +103,7 @@ namespace ploutus
             capital_check_t result;
             if (capital.info_size() == 0)
             {
-                PLOUTUS_LOGW("{}[capital_check] capital report has no rows", k_log_tag);
+                PLOUTUS_LOGW("{}[capital_check] capital report has no rows", tag_);
                 return result;
             }
 
@@ -121,7 +119,7 @@ namespace ploutus
 
             PLOUTUS_LOGI("{}[capital_check] available={:.2f} ctp_margin={:.2f} ctp_curr_margin={:.2f} ctp_frozen_margin={:.2f} "
                 "ledger_margin={:.2f} margin_diff={:.2f} budget={:.2f} ledger_headroom={:.2f} ctp_commission={:.2f} "
-                "ctp_commission_delta={:.2f}", k_log_tag, available, ctp_margin, info.has_currmargin() ? info.currmargin() : NAN,
+                "ctp_commission_delta={:.2f}", tag_, available, ctp_margin, info.has_currmargin() ? info.currmargin() : NAN,
                 info.frozonmargin(), ledger_margin, margin_diff, budget_, headroom, commission, commission_delta);
 
             const double ratio = capital_check_tolerance_;
@@ -131,7 +129,7 @@ namespace ploutus
             if (margin_mismatch_streak_ >= 2)
             {
                 PLOUTUS_LOGW("{}[capital_check] ledger margin differs from ctp ledger_margin={:.2f} ctp_margin={:.2f} "
-                    "diff={:.2f} tolerance={:.2f} checks={}", k_log_tag, ledger_margin, ctp_margin, margin_diff,
+                    "diff={:.2f} tolerance={:.2f} checks={}", tag_, ledger_margin, ctp_margin, margin_diff,
                     margin_tolerance, margin_mismatch_streak_);
             }
 
@@ -141,7 +139,7 @@ namespace ploutus
             if (headroom_shortfall_streak_ >= 2)
             {
                 PLOUTUS_LOGW("{}[capital_check] ledger headroom exceeds ctp available ledger_headroom={:.2f} available={:.2f} "
-                    "tolerance={:.2f} checks={}: Ts may accept opens that CTP rejects for insufficient funds", k_log_tag,
+                    "tolerance={:.2f} checks={}: Ts may accept opens that CTP rejects for insufficient funds", tag_,
                     headroom, available, headroom_tolerance, headroom_shortfall_streak_);
             }
 

@@ -9,6 +9,7 @@
 #include "ctp_order_report.h"
 #include "ThostFtdcTraderApi.h"
 #include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
+#include "ploutus/utils/gbk_to_utf8.h"
 
 #include <boost/filesystem.hpp>
 
@@ -199,7 +200,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             }
             else
             {
-                PLOUTUS_LOGE("[ctp][auth] authenticate failed error_id={}", pRspInfo ? pRspInfo->ErrorID : -1);
+                PLOUTUS_LOGE("[ctp][auth] authenticate failed error_id={} error_msg={}", pRspInfo ? pRspInfo->ErrorID : -1,
+                    pRspInfo ? ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg) : std::string("null pRspInfo"));
                 fail_login(pRspInfo ? pRspInfo->ErrorID : -1, "authenticate failed");
             }
         }
@@ -213,7 +215,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
         {
             if (pRspInfo && pRspInfo->ErrorID != 0)
             {
-                PLOUTUS_LOGW("[ctp] OnRspError error_id={} error_msg={} request_id={}", pRspInfo->ErrorID, pRspInfo->ErrorMsg, nRequestID);
+                PLOUTUS_LOGW("[ctp] OnRspError error_id={} error_msg={} request_id={}", pRspInfo->ErrorID,
+                    ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg), nRequestID);
             }
 
             if (bIsLast)
@@ -939,7 +942,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             const int error_id = info ? info->ErrorID : 0;
             if (last && error_id != 0)
             {
-                PLOUTUS_LOGW("[ctp][query] {} failed error_id={} error_msg={}", name, error_id, info->ErrorMsg);
+                PLOUTUS_LOGW("[ctp][query] {} failed error_id={} error_msg={}", name, error_id, ploutus::utils::gbk_to_utf8(info->ErrorMsg));
             }
             complete_query(request_id, last, error_id);
         }

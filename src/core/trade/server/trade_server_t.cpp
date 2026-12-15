@@ -46,8 +46,6 @@ using ploutus::protobuf::query_customercapital_t;
 
 namespace
 {
-    const char* k_log_tag = "[trade_server]";
-
     // Ts 单号：进程内唯一；打开订单流水后从流水中最大值之后继续，重启不重号
     std::atomic<uint64_t> g_order_sequence{1};
 
@@ -100,9 +98,9 @@ namespace
         return text;
     }
 
-    // Ts 准入拒单：打出原因名称和判断用到的账本数字，不必再去翻代码
-    void log_reject(const place_order_t& order, const ledger_view_t& view, const decision_t& decision,
-                    const order_result_t::reject_reason_t reason)
+    // Ts 准入拒单：打出原因名称和判断用到的账本数字，不必再去翻代码；suppressed 是限频压掉的同类拒单条数
+    void log_reject(const std::string& tag, const place_order_t& order, const ledger_view_t& view, const decision_t& decision,
+                    const order_result_t::reject_reason_t reason, const uint64_t suppressed)
     {
         const position_snapshot_t& pos = view.pos;
         // 拆单时保证金只算开仓那一段
@@ -111,13 +109,13 @@ namespace
         PLOUTUS_LOGW("{} order rejected reason={} contract={} volume={} price={} direction={} legs={} "
             "margin_estimate={:.2f} margin_budget={:.2f} total_margin_cost={:.2f} margin_rate={} "
             "position long_yd/td={}/{} short_yd/td={}/{} long_margin_known={} short_margin_known={} "
-            "max_size={} max_net_size={} price_limit={}-{}{}",
-            k_log_tag, order_result_t::reject_reason_t_Name(reason), order.contract(), order.volume(), order.price(),
+            "max_size={} max_net_size={} price_limit={}-{} suppressed={}{}",
+            tag, order_result_t::reject_reason_t_Name(reason), order.contract(), order.volume(), order.price(),
             place_order_t::direction_t_Name(decision.direction()), describe_legs(decision.legs()),
             margin, view.margin_budget, view.total_margin_cost, view.margin_rate,
             pos.bought_yesterday, pos.bought, pos.shorten_yesterday, pos.shorten,
             pos.long_margin_known, pos.short_margin_known,
-            view.max_size, view.max_net_size, view.min_price, view.max_price,
+            view.max_size, view.max_net_size, view.min_price, view.max_price, suppressed,
             reason == order_result_t::EXCEED_MARGIN ? margin_hint(view, margin) : "");
     }
 } // namespace
@@ -141,12 +139,20 @@ std::shared_ptr<receptor_i> ploutus::trade::detail::order_owner(const std::share
     return forwarded ? forwarded->order_owner() : receptor;
 }
 
-trade_server_t::trade_server_t(std::shared_ptr<i::sender_i> td, risk_config_source_t risk_config, const bool allow_close_today)
-  : td_adapter_(std::move(td)), risk_config_source_(std::move(risk_config)), allow_close_today_(allow_close_today)
+trade_server_t::trade_server_t(std::shared_ptr<i::sender_i> td, risk_config_source_t risk_config, const bool allow_close_today, const std::string& account_name)
+  : tag_(ploutus::log::instance_tag("trade_server", account_name)), td_adapter_(std::move(td)),
+    risk_config_source_(std::move(risk_config)), allow_close_today_(allow_close_today)
 {
+    if (!account_name.empty())
+    {
+        alert_source_ = "ts:" + account_name;
+        alert_source_set_ = true;
+    }
+
     order_refs_ = dynamic_cast<i::order_ref_source_i*>(td_adapter_.get());
     const risk_config_t config = risk_config_source_();
-    ledger_ = std::make_shared<order_ledger_t>(allow_close_today_, config);
+    ledger_ = std::make_shared<order_ledger_t>(allow_close_today_, config, account_name);
+    guard_.set_log_name(account_name);
     guard_.reload(config);
     router_ = std::make_shared<order_router_t>();
 
@@ -157,23 +163,27 @@ trade_server_t::trade_server_t(std::shared_ptr<i::sender_i> td, risk_config_sour
     rules_.add(std::make_unique<self_trade_rule_t>());
 }
 
-std::shared_ptr<trade_server_t> trade_server_t::new_trade_server(std::shared_ptr<i::sender_i> td, const bool allow_close_today)
+std::shared_ptr<trade_server_t> trade_server_t::new_trade_server(std::shared_ptr<i::sender_i> td, const bool allow_close_today,
+                                                                 const std::string& account_name)
 {
-    return new_trade_server_with_config(std::move(td), &risk_config_t::from_conf, allow_close_today);
+    return new_trade_server_with_config(std::move(td), &risk_config_t::from_conf, allow_close_today, account_name);
 }
 
 std::shared_ptr<trade_server_t> trade_server_t::new_trade_server_with_config(std::shared_ptr<i::sender_i> td,
                                                                              risk_config_source_t risk_config,
-                                                                             const bool allow_close_today)
+                                                                             const bool allow_close_today,
+                                                                             const std::string& account_name)
 {
     // 公开句柄的最后一个持有者触发关停。线程单独持有运行对象，直到已入队的工作执行完毕。
-    auto runtime = std::shared_ptr<trade_server_t>(new trade_server_t(std::move(td), std::move(risk_config), allow_close_today));
+    auto runtime = std::shared_ptr<trade_server_t>(new trade_server_t(std::move(td), std::move(risk_config), allow_close_today,
+        account_name));
     auto self = std::shared_ptr<trade_server_t>(runtime.get(), [runtime](trade_server_t*) mutable
     {
         runtime->stop();
         runtime.reset();
     });
     runtime->self_weak_ = self;
+    const std::string& tag = runtime->tag_;
     runtime->snapshot_receptor_ = std::make_shared<td_receptor_t>(self, td_receptor_t::role_t::snapshot);
     runtime->adopted_cancel_receptor_ = std::make_shared<td_receptor_t>(self, td_receptor_t::role_t::adopted_cancel);
     if (auto* source = dynamic_cast<i::external_order_source_i*>(runtime->td_adapter_.get()))
@@ -182,7 +192,7 @@ std::shared_ptr<trade_server_t> trade_server_t::new_trade_server_with_config(std
     }
     else
     {
-        PLOUTUS_LOGW("{} Td does not report external orders, self-trade check only sees orders of this Ts", k_log_tag);
+        PLOUTUS_LOGW("{} Td does not report external orders, self-trade check only sees orders of this Ts", tag);
     }
 
     if (auto* source = dynamic_cast<i::td_session_source_i*>(runtime->td_adapter_.get()))
@@ -192,7 +202,7 @@ std::shared_ptr<trade_server_t> trade_server_t::new_trade_server_with_config(std
     }
     else
     {
-        PLOUTUS_LOGI("{} Td does not report session state, treated as logged in", k_log_tag);
+        PLOUTUS_LOGI("{} Td does not report session state, treated as logged in", tag);
     }
     runtime->actor_.start(runtime);
     return self;
@@ -208,9 +218,9 @@ void trade_server_t::stop()
 void trade_server_t::shutdown()
 {
     if (actor_.on_worker()) throw std::logic_error("trade_server_t::shutdown must not be called from the Ts worker thread");
-    PLOUTUS_LOGI("{} shutdown: draining queued commands", k_log_tag);
+    PLOUTUS_LOGI("{} shutdown: draining queued commands", tag_);
     actor_.stop();
-    PLOUTUS_LOGI("{} shutdown: worker joined", k_log_tag);
+    PLOUTUS_LOGI("{} shutdown: worker joined", tag_);
 }
 
 bool trade_server_t::post(std::function<void()> job)
@@ -271,7 +281,7 @@ void trade_server_t::send(msg_t& msg, std::shared_ptr<receptor_i> receptor)
         }
 
         default:
-            PLOUTUS_LOGW("{} send: unexpected msg type={}", k_log_tag, msg.type);
+            PLOUTUS_LOGW("{} send: unexpected msg type={}", tag_, msg.type);
             break;
     }
 }
@@ -281,7 +291,7 @@ void trade_server_t::recv(const msg_t& msg)
     switch (msg.type)
     {
         case msg_t::ORD_STS:
-            PLOUTUS_LOGW("{} ignored order report without its submission receptor", k_log_tag);
+            PLOUTUS_LOGW("{} ignored order report without its submission receptor", tag_);
             break;
         case msg_t::POS_STS:
         {
@@ -308,7 +318,7 @@ void trade_server_t::recv(const msg_t& msg)
             break;
         }
         default:
-            PLOUTUS_LOGW("{} unexpected msg type={}", k_log_tag, msg.type);
+            PLOUTUS_LOGW("{} unexpected msg type={}", tag_, msg.type);
             break;
     }
 }
@@ -325,7 +335,7 @@ uint64_t trade_server_t::submit_order(const place_order_t& order, std::shared_pt
     });
     if (!queued)
     {
-        PLOUTUS_LOGE("{} order dropped after shutdown contract={} volume={} price={}", k_log_tag, order.contract(), order.volume(), order.price());
+        PLOUTUS_LOGE("{} order dropped after shutdown contract={} volume={} price={}", tag_, order.contract(), order.volume(), order.price());
         return 0;
     }
     return ts_id;
@@ -383,7 +393,7 @@ void trade_server_t::log_position(const std::string& contract)
         const auto& pos = view.pos;
         PLOUTUS_LOGI("{} position contract={} long_yd={} short_yd={} long_td={} short_td={} "
             "buying={} shorting={} selling_yd={} covering_yd={} selling_td={} covering_td={} "
-            "margin_cost={} total_margin_cost={} margin_budget={}", k_log_tag, contract,
+            "margin_cost={} total_margin_cost={} margin_budget={}", tag_, contract,
             pos.bought_yesterday, pos.shorten_yesterday, pos.bought, pos.shorten,
             pos.buying, pos.shorting, pos.selling_yesterday, pos.covering_yesterday, pos.selling, pos.covering,
             pos.margin_cost, view.total_margin_cost, view.margin_budget);
@@ -475,13 +485,13 @@ void trade_server_t::send_to_td(uint64_t ts_id, msg_t& request, const order_stat
     }
     catch (const std::exception& error)
     {
-        PLOUTUS_LOGE("{} Td request outcome unknown ts_id={} type={} error={}", k_log_tag, ts_id, request.type, error.what());
+        PLOUTUS_LOGE("{} Td request outcome unknown ts_id={} type={} error={}", tag_, ts_id, request.type, error.what());
         alert(monitor::severity_t::warning, "request_outcome_unknown", fmt::format("Td request outcome unknown, reconcile by query "
             "ts_id={} type={} error={}", ts_id, static_cast<int>(request.type), error.what()));
     }
     catch (...)
     {
-        PLOUTUS_LOGE("{} Td request outcome unknown ts_id={} type={}", k_log_tag, ts_id, request.type);
+        PLOUTUS_LOGE("{} Td request outcome unknown ts_id={} type={}", tag_, ts_id, request.type);
         alert(monitor::severity_t::warning, "request_outcome_unknown", fmt::format("Td request outcome unknown, reconcile by query "
             "ts_id={} type={}", ts_id, static_cast<int>(request.type)));
     }
@@ -543,7 +553,7 @@ void trade_server_t::send_cancel(uint64_t ts_id, const cancel_order_t& cancel, o
     uint64_t td_id = 0;
     if (!ledger_->find_td_id(ts_id, td_id))
     {
-        PLOUTUS_LOGW("{} missing Td order id for cancel ts_id={}", k_log_tag, ts_id);
+        PLOUTUS_LOGW("{} missing Td order id for cancel ts_id={}", tag_, ts_id);
         return;
     }
 
@@ -569,7 +579,7 @@ void trade_server_t::handle_order_report(uint64_t ts_id, const order_result_t& t
     auto* const order = orders_.find(ts_id);
     if (order == nullptr)
     {
-        PLOUTUS_LOGW("{} report has no active order ts_id={} td_id={}", k_log_tag, ts_id, td_report.local_id());
+        PLOUTUS_LOGW("{} report has no active order ts_id={} td_id={}", tag_, ts_id, td_report.local_id());
         return;
     }
 
@@ -579,13 +589,13 @@ void trade_server_t::handle_order_report(uint64_t ts_id, const order_result_t& t
     {
         if (!ledger_->bind_ids(td_report.local_id(), ts_id))
         {
-            PLOUTUS_LOGW("{} conflicting order ids ts_id={} td_id={}", k_log_tag, ts_id, td_report.local_id());
+            PLOUTUS_LOGW("{} conflicting order ids ts_id={} td_id={}", tag_, ts_id, td_report.local_id());
             return;
         }
     }
     else if (!adopted && (td_report.status() != order_result_t::REJECT || !td_report.done()))
     {
-        PLOUTUS_LOGW("{} report missing Td order id ts_id={}", k_log_tag, ts_id);
+        PLOUTUS_LOGW("{} report missing Td order id ts_id={}", tag_, ts_id);
         return;
     }
 
@@ -658,22 +668,27 @@ std::optional<decision_t> trade_server_t::admit_order(const place_order_t& order
 
     if (reason != order_result_t::NO_ERROR)
     {
-        if (reason == order_result_t::TD_DISCONNECTED)
+        // 策略被拒后常在下一个 tick 重发同样的单：同一合约同一原因 10 秒内只打一条
+        uint64_t suppressed = 0;
+        if (reject_logs_.allow({ order.contract(), static_cast<int>(reason) }, std::chrono::steady_clock::now(), suppressed))
         {
-            PLOUTUS_LOGW("{} order rejected, Td not logged in contract={} volume={} price={} td_state={}", k_log_tag,
-                order.contract(), order.volume(), order.price(), td_session_t::state_t_Name(td_state_));
-        }
-        else if (decision.accept() && reason != order_result_t::POSITION_NOT_READY)
-        {
-            const auto used = guard_.counters(order.contract());
-            PLOUTUS_LOGW("{} order rejected by account guard reason={} contract={} volume={} price={} legs={} "
-                "orders={} cancels={} halt_reason={}",
-                k_log_tag, order_result_t::reject_reason_t_Name(reason), order.contract(), order.volume(), order.price(),
-                describe_legs(decision.legs()), used.orders, used.cancels, guard_.halt_reason());
-        }
-        else
-        {
-            log_reject(order, view, decision, reason);
+            if (reason == order_result_t::TD_DISCONNECTED)
+            {
+                PLOUTUS_LOGW("{} order rejected, Td not logged in contract={} volume={} price={} td_state={} suppressed={}", tag_,
+                    order.contract(), order.volume(), order.price(), td_session_t::state_t_Name(td_state_), suppressed);
+            }
+            else if (decision.accept() && reason != order_result_t::POSITION_NOT_READY)
+            {
+                const auto used = guard_.counters(order.contract());
+                PLOUTUS_LOGW("{} order rejected by account guard reason={} contract={} volume={} price={} legs={} "
+                    "orders={} cancels={} halt_reason={} suppressed={}",
+                    tag_, order_result_t::reject_reason_t_Name(reason), order.contract(), order.volume(), order.price(),
+                    describe_legs(decision.legs()), used.orders, used.cancels, guard_.halt_reason(), suppressed);
+            }
+            else
+            {
+                log_reject(tag_, order, view, decision, reason, suppressed);
+            }
         }
         const order_result_t reject = make_reject_result(id, order, reason);
         receptor->recv(msg_t{ msg_t::ORD_STS, const_cast<order_result_t*>(&reject) });

@@ -103,7 +103,11 @@ namespace ploutus
                 /* 策略持仓按成交增量更新：同向加仓加权平均，反向减仓均价不变，穿过 0 时按成交价重新开始。 */
                 void apply_strategy_fill(uint64_t owner, const std::string& contract, int64_t delta, double price);
 
+                /* 日志标签（账本的标签，带账户名）；在打任何日志之前设置。 */
+                void set_log_tag(const std::string& tag) { tag_ = tag; }
+
             private:
+                std::string tag_ = "[order_ledger]";
                 std::map<std::string, position_t> positions_;                                           // 合约 → 持仓
                 std::map<uint64_t, std::map<std::string, strategy_position_state_t>> strategy_positions_; // 策略编号 → 合约 → 当日持仓
                 std::map<std::string, int> mismatch_streak_;                                            // 合约 → 盘中对账连续对不上次数

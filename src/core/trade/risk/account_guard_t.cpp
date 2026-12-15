@@ -16,17 +16,17 @@ namespace ploutus
 {
     namespace trade
     {
-    namespace
-    {
-        const char* const k_log_tag = "[account_guard]";
-    } // namespace
-
         using ploutus::protobuf::order_result_t;
         using ploutus::protobuf::query_customercapital_t;
 
         account_guard_t::account_guard_t(const risk_config_t& config)
           : config_(config)
         {
+        }
+
+        void account_guard_t::set_log_name(const std::string& name)
+        {
+            tag_ = ploutus::log::instance_tag("account_guard", name);
         }
 
         void account_guard_t::reload(const risk_config_t& config)
@@ -69,7 +69,7 @@ namespace ploutus
             if (max_cancels > 0 && used.cancels == max_cancels)
             {
                 PLOUTUS_LOGE("{} cancel count reached limit, new orders on this contract are rejected contract={} "
-                    "cancels={} max_cancels={}", k_log_tag, contract, used.cancels, max_cancels);
+                    "cancels={} max_cancels={}", tag_, contract, used.cancels, max_cancels);
             }
         }
 
@@ -112,7 +112,7 @@ namespace ploutus
                 {
                     pnl_unsupported_logged_ = true;
                     PLOUTUS_LOGW("{} max_daily_loss is set but the Td does not report close/position profit, "
-                        "daily loss limit is not checked max_daily_loss={}", k_log_tag, config_.max_daily_loss);
+                        "daily loss limit is not checked max_daily_loss={}", tag_, config_.max_daily_loss);
                 }
                 return false;
             }

@@ -14,6 +14,7 @@
 #include "protobuf/order_t.pb.h"
 #include "protobuf/query_t.pb.h"
 #include "ploutus/log/logger_t.h"
+#include "ploutus/utils/gbk_to_utf8.h"
 #include "ploutus/protobuf/msg_t.h"
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/interface/receptor_i.h"
@@ -470,7 +471,8 @@ namespace ploutus
 
                         if (pRspInfo->ErrorID != 0) 
                         {
-                            PLOUTUS_LOGW("[ftdc_td][cancel_order] cancel rejected error_id={} error_msg={}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+                            PLOUTUS_LOGW("[ftdc_td][cancel_order] cancel rejected error_id={} error_msg={}", pRspInfo->ErrorID,
+                                ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg));
                         }
                         else 
                         {
@@ -559,7 +561,7 @@ namespace ploutus
                         else
                         {
                             PLOUTUS_LOGE("[ftdc_td] login failed error_id={} error_msg={}",
-                                pRspInfo ? pRspInfo->ErrorID : -1, pRspInfo ? pRspInfo->ErrorMsg : "null pRspInfo");
+                                pRspInfo ? pRspInfo->ErrorID : -1, pRspInfo ? ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg) : std::string("null pRspInfo"));
                         }
                         complete_login_attempt(ok);
 

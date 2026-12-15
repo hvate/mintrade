@@ -16,8 +16,6 @@ namespace ploutus
     {
     namespace
     {
-        const char* const k_log_tag = "[order_ledger]";
-
         // 平仓成交后按剩余手数比例释放持仓保证金；反向穿过 0 时保证金未知
         void release_position_margin(const int64_t previous, const int64_t remaining, double& margin, bool& known)
         {
@@ -93,7 +91,7 @@ namespace ploutus
                     {
                         PLOUTUS_LOGW("{} risk.conf {} {} = {}: {} positions must be {} 0 (e.g. {}); "
                             "this position will never match CTP and opening orders on {} will be rejected (EXCEED_MARGIN)",
-                            k_log_tag, key, contract, restored, is_short ? "short" : "long", is_short ? "<=" : ">=",
+                            tag_, key, contract, restored, is_short ? "short" : "long", is_short ? "<=" : ">=",
                             -restored, contract);
                     }
 
@@ -110,7 +108,7 @@ namespace ploutus
             restore("short_yesterday", config.short_yesterday, &position_t::shorten_yesterday, &position_t::short_margin_known);
 
             from_conf_ = config.has_conf_positions();
-            if (from_conf_) PLOUTUS_LOGI("{} position quantities come from risk.conf; the CTP position snapshot will not override them", k_log_tag);
+            if (from_conf_) PLOUTUS_LOGI("{} position quantities come from risk.conf; the CTP position snapshot will not override them", tag_);
 
             for (auto& [contract, position] : positions_)
             {
@@ -239,7 +237,7 @@ namespace ploutus
 
                 const bool match = row.ledger_long == row.counter_long && row.ledger_short == row.counter_short;
                 PLOUTUS_LOGI("{}[position_check] contract={} ledger_long={} ledger_short={} counter_long={} counter_short={} match={}",
-                    k_log_tag, contract, row.ledger_long, row.ledger_short, row.counter_long, row.counter_short, match);
+                    tag_, contract, row.ledger_long, row.ledger_short, row.counter_long, row.counter_short, match);
                 if (match) continue;
 
                 const auto previous = mismatch_streak_.find(contract);
@@ -248,7 +246,7 @@ namespace ploutus
                 if (row.checks < k_mismatch_checks) continue;
 
                 PLOUTUS_LOGW("{}[position_check] ledger position differs from counter contract={} ledger_long={} ledger_short={} "
-                    "counter_long={} counter_short={} checks={}", k_log_tag, contract, row.ledger_long, row.ledger_short,
+                    "counter_long={} counter_short={} checks={}", tag_, contract, row.ledger_long, row.ledger_short,
                     row.counter_long, row.counter_short, row.checks);
                 result.mismatches.push_back(std::move(row));
             }

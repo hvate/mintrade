@@ -178,6 +178,7 @@ sequenceDiagram
 - **receptor 抛异常**：在分发线程（`PUB_MKT`）和柜台回调线程 / 订阅线程（`ACK_MKT`、拒绝）上回调时，异常记 ERROR（带合约）后接着推下一个，不让它漏到这些线程上把进程带走；`ACK_MKT` 里抛的照常登记。在调用方自己线程上回的 `AKU_MKT` 不拦，异常回到调用方。
 - **绑核**：配置的核超出 `CPU_SETSIZE` 或机器核数时记 ERROR 跳过，全不能用就按没配置自动分；`pthread_setaffinity_np` 失败记 WARN，线程照常跑。
 - **构造失败**：API 工厂为空抛 `std::invalid_argument`，工厂返回空指针抛 `std::runtime_error`；登录后起分发线程 / 订阅线程失败时先收掉已起的线程、Release API 再抛。登录日志不带经纪商、用户代码。
+- **错误信息编码**：CTP 等 FTDC 系柜台的 `ErrorMsg` 是 GBK，交易 / 行情模板和 CTP 适配器写日志前用 `utils::gbk_to_utf8` 转成 UTF-8（撤单被拒、登录 / 认证失败、`OnRspError`、查询失败、订阅失败），只在出错路径上转，不影响行情和报单路径。
 - Signal Server 向 Md 发 **`SUB_MKT`**；策略本地行情缓存走 Ss 的 **`SUB_SYM`**（`is_local=true`），不直连 Md——见 [SENDER_RECEPTOR.md §本地 vs 远程](../../../docs/SENDER_RECEPTOR.md#本地-vs-远程订阅)。
 
 ### 4.2 交易：`PLC_ORD` → `ORD_STS`

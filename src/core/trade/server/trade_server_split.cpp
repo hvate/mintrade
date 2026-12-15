@@ -14,11 +14,6 @@ using namespace ploutus::trade::detail;
 using namespace ploutus::protobuf;
 using ploutus::i::receptor_i;
 
-namespace
-{
-    const char* k_log_tag = "[trade_server]";
-} // namespace
-
 void trade_server_t::place_split_order(const uint64_t parent_id, const place_order_t& order, const decision_t& decision,
                                        const uint64_t now, const std::shared_ptr<receptor_i>& receptor,
                                        const std::shared_ptr<receptor_i>& owner)
@@ -38,7 +33,7 @@ void trade_server_t::place_split_order(const uint64_t parent_id, const place_ord
     }
 
     PLOUTUS_LOGI("{} order split ts_id={} contract={} volume={} price={} direction={} legs={}",
-        k_log_tag, parent_id, order.contract(), order.volume(), order.price(),
+        tag_, parent_id, order.contract(), order.volume(), order.price(),
         place_order_t::direction_t_Name(order.direction()), split.describe_legs());
 
     orders_.add_split(std::move(split));
@@ -81,7 +76,7 @@ void trade_server_t::deliver_report(const uint64_t ts_id, const uint64_t parent_
     auto* const split = orders_.find_split(parent_id);
     if (split == nullptr)
     {
-        PLOUTUS_LOGW("{} split leg report has no parent ts_id={} parent_ts_id={}", k_log_tag, ts_id, parent_id);
+        PLOUTUS_LOGW("{} split leg report has no parent ts_id={} parent_ts_id={}", tag_, ts_id, parent_id);
         return;
     }
 
@@ -91,7 +86,7 @@ void trade_server_t::deliver_report(const uint64_t ts_id, const uint64_t parent_
     if (split->done())
     {
         PLOUTUS_LOGI("{} split order done ts_id={} contract={} status={} filled={} canceled={} avg_filled_px={}",
-            k_log_tag, parent_id, report->contract(), order_result_t::status_t_Name(report->status()),
+            tag_, parent_id, report->contract(), order_result_t::status_t_Name(report->status()),
             report->filled_volume(), report->cancel_volume(), report->avg_filled_px());
         orders_.remove_split(parent_id);   // split 随之失效
     }

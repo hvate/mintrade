@@ -17,11 +17,6 @@ using namespace ploutus::trade;
 using namespace ploutus::protobuf;
 using ploutus::i::receptor_i;
 
-namespace
-{
-    const char* k_log_tag = "[trade_server]";
-} // namespace
-
 td_session_t::state_t trade_server_t::td_session_state()
 {
     return call_on_worker([this] { return td_state_; });
@@ -38,7 +33,7 @@ void trade_server_t::on_session_report(const td_session_t& session)
     td_state_ = session.state();
     if (td_state_ == td_session_t::LOGGED_IN)
     {
-        PLOUTUS_LOGW("{} Td logged in, new orders accepted again previous={} live_orders={}", k_log_tag,
+        PLOUTUS_LOGW("{} Td logged in, new orders accepted again previous={} live_orders={}", tag_,
             td_session_t::state_t_Name(previous), orders_.size());
         alert(monitor::severity_t::info, "td_logged_in", fmt::format("Td logged in, new orders accepted again previous={} live_orders={}",
             td_session_t::state_t_Name(previous), orders_.size()));
@@ -47,7 +42,7 @@ void trade_server_t::on_session_report(const td_session_t& session)
     else
     {
         PLOUTUS_LOGE("{} Td not logged in, new orders rejected until login state={} code={} live_orders={} message={}",
-            k_log_tag, td_session_t::state_t_Name(td_state_), session.code(), orders_.size(), session.message());
+            tag_, td_session_t::state_t_Name(td_state_), session.code(), orders_.size(), session.message());
         alert(monitor::severity_t::critical, "td_disconnected", fmt::format("Td not logged in, new orders rejected state={} code={} "
             "live_orders={} message={}", td_session_t::state_t_Name(td_state_), session.code(), orders_.size(), session.message()));
     }
@@ -69,7 +64,7 @@ void trade_server_t::reconcile_after_login()
 
     // 资金也再查一次：对账、亏损熔断都看它
     if (capital_reported_) request_capital_snapshot();
-    PLOUTUS_LOGI("{} reconcile after login orders_to_query={} capital_query={}", k_log_tag, queued, capital_reported_);
+    PLOUTUS_LOGI("{} reconcile after login orders_to_query={} capital_query={}", tag_, queued, capital_reported_);
 }
 
 void trade_server_t::remember_session_listener(const std::shared_ptr<receptor_i>& receptor)

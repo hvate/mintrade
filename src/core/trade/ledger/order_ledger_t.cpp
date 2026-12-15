@@ -19,8 +19,6 @@ namespace ploutus
     {
     namespace
     {
-        const char* const k_log_tag = "[order_ledger]";
-
         template <typename T>
         T find_or(const std::map<std::string, T>& values, const std::string& key, const T fallback)
         {
@@ -32,9 +30,11 @@ namespace ploutus
         constexpr int k_default_close_order = static_cast<int>(close_policy_t::margin_short_yesterday_first);
     } // namespace
 
-        order_ledger_t::order_ledger_t(const bool allow_close_today, const risk_config_t& config)
-          : allow_close_today_(allow_close_today)
+        order_ledger_t::order_ledger_t(const bool allow_close_today, const risk_config_t& config, const std::string& log_name)
+          : tag_(ploutus::log::instance_tag("order_ledger", log_name)), allow_close_today_(allow_close_today)
         {
+            positions_.set_log_tag(tag_);
+            margin_.set_log_tag(tag_);
             reload_config(config);
             reload_position(config);
         }
@@ -59,7 +59,7 @@ namespace ploutus
                 refresh_margin_cost(contract, position);
             }
 
-            PLOUTUS_LOGI("{}[position_check] config interval_seconds={}", k_log_tag, risk_limits_.position_check_seconds);
+            PLOUTUS_LOGI("{}[position_check] config interval_seconds={}", tag_, risk_limits_.position_check_seconds);
             log_limits_no_lock(limits_loaded_ ? &previous : nullptr);
             limits_loaded_ = true;
         }
@@ -81,17 +81,17 @@ namespace ploutus
         void order_ledger_t::log_limits_no_lock(const risk_limits_t* previous) const
         {
             const auto& current = risk_limits_;
-            PLOUTUS_LOGI("{}[limit] defaults default_max_size={} default_max_net_size={} default_close_order={}", k_log_tag,
+            PLOUTUS_LOGI("{}[limit] defaults default_max_size={} default_max_net_size={} default_close_order={}", tag_,
                 current.default_max_size, current.default_max_net_size, k_default_close_order);
             if (previous && previous->default_max_size != current.default_max_size)
             {
-                PLOUTUS_LOGI("{}[limit] default changed field=default_max_size from={} to={}", k_log_tag,
+                PLOUTUS_LOGI("{}[limit] default changed field=default_max_size from={} to={}", tag_,
                     previous->default_max_size, current.default_max_size);
             }
 
             if (previous && previous->default_max_net_size != current.default_max_net_size)
             {
-                PLOUTUS_LOGI("{}[limit] default changed field=default_max_net_size from={} to={}", k_log_tag,
+                PLOUTUS_LOGI("{}[limit] default changed field=default_max_net_size from={} to={}", tag_,
                     previous->default_max_net_size, current.default_max_net_size);
             }
 
@@ -116,17 +116,17 @@ namespace ploutus
                 contracts.insert(entry.first);
             }
 
-            const auto log_change = [](const std::string& contract, const char* field, int from, int to, bool removed)
+            const auto log_change = [this](const std::string& contract, const char* field, int from, int to, bool removed)
             {
                 if (from == to) return;
 
                 if (removed)
                 {
                     PLOUTUS_LOGW("{}[limit] conf entry removed, default applies contract={} field={} from={} to={}",
-                        k_log_tag, contract, field, from, to);
+                        tag_, contract, field, from, to);
                     return;
                 }
-                PLOUTUS_LOGI("{}[limit] changed contract={} field={} from={} to={}", k_log_tag, contract, field, from, to);
+                PLOUTUS_LOGI("{}[limit] changed contract={} field={} from={} to={}", tag_, contract, field, from, to);
             };
 
             for (const auto& contract : contracts)
@@ -143,7 +143,7 @@ namespace ploutus
                     from_default += field;
                 }
                 PLOUTUS_LOGI("{}[limit] effective contract={} max_size={} max_net_size={} close_order={} from_default={}",
-                    k_log_tag, contract, now.max_size, now.max_net_size, now.close_order,
+                    tag_, contract, now.max_size, now.max_net_size, now.close_order,
                     from_default.empty() ? std::string("none") : from_default);
 
                 if (!previous) continue;
@@ -182,14 +182,14 @@ namespace ploutus
             std::unique_lock<std::mutex> lock(mutex_);
             if (!types::valid_price_limits(max_price, min_price))
             {
-                if (market_price_limits_.erase(contract)) PLOUTUS_LOGW("{}[price_limit] contract={} invalid limits {}-{}, use configured ones", k_log_tag, contract, min_price, max_price);
+                if (market_price_limits_.erase(contract)) PLOUTUS_LOGW("{}[price_limit] contract={} invalid limits {}-{}, use configured ones", tag_, contract, min_price, max_price);
                 return;
             }
 
             auto& limit = market_price_limits_[contract];
             if (limit.max_price == max_price && limit.min_price == min_price) return;
 
-            PLOUTUS_LOGI("{}[price_limit] contract={} {}-{} -> {}-{}", k_log_tag, contract, limit.min_price, limit.max_price, min_price, max_price);
+            PLOUTUS_LOGI("{}[price_limit] contract={} {}-{} -> {}-{}", tag_, contract, limit.min_price, limit.max_price, min_price, max_price);
             limit.max_price = max_price;
             limit.min_price = min_price;
         }
@@ -285,7 +285,7 @@ namespace ploutus
                 const double multiplier = symbol_parser_t::get_multiplier(order.contract());
                 PLOUTUS_LOGI("{}[margin] reserve ts_id={} contract={} volume={} price={} rate={} multiplier={} "
                     "order_margin={:.2f} contract_margin={:.2f}->{:.2f} total_margin={:.2f}->{:.2f} budget={:.2f}",
-                    k_log_tag, id, order.contract(), order.volume(), order.price(), rate, multiplier,
+                    tag_, id, order.contract(), order.volume(), order.price(), rate, multiplier,
                     std::abs(static_cast<double>(order.volume())) * order.price() * rate * multiplier,
                     contract_before, position.margin_cost, total_before, total_before - contract_before + position.margin_cost,
                     margin_.budget());
@@ -368,7 +368,7 @@ namespace ploutus
                 PLOUTUS_LOGI("{}[margin] update ts_id={} contract={} direction={} filled={} canceled={} order_price={} "
                     "fill_price={} long_margin={:.2f}->{:.2f} short_margin={:.2f}->{:.2f} contract_margin={:.2f}->{:.2f} "
                     "total_margin={:.2f}->{:.2f} budget={:.2f} margin_known={}",
-                    k_log_tag, ts_id, record.contract, place_order_t::direction_t_Name(record.direction),
+                    tag_, ts_id, record.contract, place_order_t::direction_t_Name(record.direction),
                     filled_volume_delta, canceled_volume_delta, record.place_order.price(), fill_price,
                     before.long_margin, position.long_margin, before.short_margin, position.short_margin,
                     before.margin_cost, position.margin_cost, total_before, total_before - before.margin_cost + position.margin_cost,
@@ -400,7 +400,7 @@ namespace ploutus
                 log_position_against_snapshot(contract, current, it == reported.end() ? k_empty : it->second);
             }
             PLOUTUS_LOGI("{}[margin] position snapshot applied rows={} quantities_from={} total_margin={:.2f} budget={:.2f}",
-                k_log_tag, position.info_size(), positions_.from_conf() ? "risk.conf" : "CTP", total_margin_cost(), margin_.budget());
+                tag_, position.info_size(), positions_.from_conf() ? "risk.conf" : "CTP", total_margin_cost(), margin_.budget());
         }
 
 
@@ -418,7 +418,7 @@ namespace ploutus
             const double rate = margin_.rate(contract);
             PLOUTUS_LOGI("{}[margin] position contract={} ledger long_yd/td={}/{} short_yd/td={}/{} ctp long_yd/td={}/{} short_yd/td={}/{} "
                 "ctp_use_margin long={:.2f} short={:.2f} contract_margin={:.2f} rate={} ctp_rate_by_money={} ctp_rate_by_volume={}",
-                k_log_tag, contract, current.bought_yesterday, current.bought, current.shorten_yesterday, current.shorten,
+                tag_, contract, current.bought_yesterday, current.bought, current.shorten_yesterday, current.shorten,
                 reported.bought_yesterday, reported.bought, reported.shorten_yesterday, reported.shorten,
                 current.long_margin, current.short_margin, current.margin_cost, rate, counter.rate_by_money, counter.rate_by_volume);
 
@@ -426,24 +426,24 @@ namespace ploutus
             {
                 PLOUTUS_LOGW("{} position {} from risk.conf does not match CTP on the {} side: its margin is unknown, "
                     "opening orders on {} will be rejected (EXCEED_MARGIN); remove the position entries from risk.conf to use CTP positions",
-                    k_log_tag, contract, !long_match && !short_match ? "long and short" : (!long_match ? "long" : "short"), contract);
+                    tag_, contract, !long_match && !short_match ? "long and short" : (!long_match ? "long" : "short"), contract);
             }
             else if (!current.long_margin_known || !current.short_margin_known)
             {
                 PLOUTUS_LOGW("{} position {} CTP reported no usable margin (long_known={} short_known={}): "
                     "opening orders on {} will be rejected (EXCEED_MARGIN)",
-                    k_log_tag, contract, current.long_margin_known, current.short_margin_known, contract);
+                    tag_, contract, current.long_margin_known, current.short_margin_known, contract);
             }
 
             if (rate < 0.0)
             {
                 PLOUTUS_LOGW("{}[margin] no margin rate for {} in risk.conf: opening orders on it will be rejected (EXCEED_MARGIN)",
-                    k_log_tag, contract);
+                    tag_, contract);
             }
             else if (counter.rate_by_money > 0.0 && rate < counter.rate_by_money - 1e-9)
             {
                 PLOUTUS_LOGW("{}[margin] risk.conf rate={} for {} is below CTP rate_by_money={}: "
-                    "the ledger underestimates the margin of new opens", k_log_tag, rate, contract, counter.rate_by_money);
+                    "the ledger underestimates the margin of new opens", tag_, rate, contract, counter.rate_by_money);
             }
         }
 

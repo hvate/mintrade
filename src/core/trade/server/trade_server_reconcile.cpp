@@ -19,11 +19,6 @@ using namespace ploutus::trade;
 using namespace ploutus::trade::detail;
 using namespace ploutus::protobuf;
 
-namespace
-{
-    const char* k_log_tag = "[trade_server]";
-} // namespace
-
 std::map<uint64_t, trade_server_t::pending_request_t> trade_server_t::pending_requests()
 {
     return call_on_worker([this] { return orders_.pending_requests(); });
@@ -71,7 +66,7 @@ void trade_server_t::reconcile_next_order()
             const auto info = describe_unresolved(*next);
             PLOUTUS_LOGE("{} order still unresolved after inconsistent terminal report, margin stays reserved ts_id={} "
                 "contract={} seconds={:.0f} attempts={} reconcile={} known_filled={} original={}",
-                k_log_tag, *next, info.contract, info.seconds_unresolved, entry.attempts,
+                tag_, *next, info.contract, info.seconds_unresolved, entry.attempts,
                 recovery ? "query" : "unsupported", info.known_filled, info.original);
             alert(monitor::severity_t::critical, "order_unresolved", fmt::format("order still unresolved, check the counter and "
                 "force_complete_order ts_id={} contract={} seconds={:.0f} attempts={}", *next, info.contract, info.seconds_unresolved,
@@ -139,7 +134,7 @@ bool trade_server_t::force_complete_now(const uint64_t ts_id, const int64_t fill
     auto* const context = orders_.find(ts_id);
     if (context == nullptr || !ledger_->has_order(ts_id))
     {
-        PLOUTUS_LOGE("{} force_complete_order rejected, no live order ts_id={}", k_log_tag, ts_id);
+        PLOUTUS_LOGE("{} force_complete_order rejected, no live order ts_id={}", tag_, ts_id);
         return false;
     }
 
@@ -151,14 +146,14 @@ bool trade_server_t::force_complete_now(const uint64_t ts_id, const int64_t fill
     {
         PLOUTUS_LOGE("{} force_complete_order rejected, filled lots out of range ts_id={} filled_lots={} "
             "known_filled={} known_cancel={} original={}",
-            k_log_tag, ts_id, filled_lots, known.filled_volume(), known.cancel_volume(), original);
+            tag_, ts_id, filled_lots, known.filled_volume(), known.cancel_volume(), original);
         return false;
     }
 
     if (filled_lots > known_filled_lots && std::isnan(avg_filled_px))
     {
         PLOUTUS_LOGE("{} force_complete_order rejected, avg_filled_px required for fills beyond the ledger ts_id={} "
-            "filled_lots={} known_filled={}", k_log_tag, ts_id, filled_lots, known.filled_volume());
+            "filled_lots={} known_filled={}", tag_, ts_id, filled_lots, known.filled_volume());
         return false;
     }
 
@@ -174,7 +169,7 @@ bool trade_server_t::force_complete_now(const uint64_t ts_id, const int64_t fill
 
     PLOUTUS_LOGW("{} order force-completed by operator ts_id={} contract={} status={} filled={}->{} cancel={}->{} "
         "original={} avg_filled_px={}",
-        k_log_tag, ts_id, known.contract(), static_cast<int>(report.status()), known.filled_volume(), filled,
+        tag_, ts_id, known.contract(), static_cast<int>(report.status()), known.filled_volume(), filled,
         known.cancel_volume(), report.cancel_volume(), original, report.avg_filled_px());
 
     if (adopted_orders_.count(ts_id) != 0)
@@ -184,7 +179,7 @@ bool trade_server_t::force_complete_now(const uint64_t ts_id, const int64_t fill
     }
     else if (!apply_order_report(ts_id, *context, report))
     {
-        PLOUTUS_LOGE("{} force_complete_order rejected by ledger ts_id={}", k_log_tag, ts_id);
+        PLOUTUS_LOGE("{} force_complete_order rejected by ledger ts_id={}", tag_, ts_id);
         return false;
     }
 
@@ -199,7 +194,7 @@ void trade_server_t::on_rejected_report(const uint64_t ts_id, const order_result
         // 未完结回报对不上多半是乱序到达的旧回报，订单仍按已确认的累计量继续
         PLOUTUS_LOGW("{} inconsistent cumulative order result ts_id={} status={} filled={} cancel={} remain={} "
             "known_filled={} known_cancel={} original={}",
-            k_log_tag, ts_id, static_cast<int>(td_report.status()), td_report.filled_volume(), td_report.cancel_volume(),
+            tag_, ts_id, static_cast<int>(td_report.status()), td_report.filled_volume(), td_report.cancel_volume(),
             td_report.remain_volume(), known.filled_volume(), known.cancel_volume(), known.target_vo());
         return;
     }
@@ -214,7 +209,7 @@ void trade_server_t::on_rejected_report(const uint64_t ts_id, const order_result
     PLOUTUS_LOGE("{} terminal report inconsistent with ledger, order and margin stay reserved until reconciled "
         "or force_complete_order ts_id={} contract={} status={} filled={} cancel={} remain={} known_filled={} "
         "known_cancel={} original={} reconcile={}",
-        k_log_tag, ts_id, known.contract(), static_cast<int>(td_report.status()), td_report.filled_volume(),
+        tag_, ts_id, known.contract(), static_cast<int>(td_report.status()), td_report.filled_volume(),
         td_report.cancel_volume(), td_report.remain_volume(), known.filled_volume(), known.cancel_volume(),
         known.target_vo(), can_query ? "query" : "unsupported");
     if (inserted)

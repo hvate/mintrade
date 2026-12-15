@@ -284,7 +284,7 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 
 ### `log/`
 
-`logger_t`：对 **spdlog 1.15** 的封装（异步线程池 + `spdlog/fmt` 格式化，含枚举 formatter）。Python `ploutus.log` 对应 C++ 侧绑定。
+`logger_t`：对 **spdlog 1.15** 的封装（异步线程池 + `spdlog/fmt` 格式化，含枚举 formatter）。Python `ploutus.log` 对应 C++ 侧绑定。`instance_tag("模块", 实例名)` 生成带实例的标签（如 `[trade_server:account_a]`）。`log_throttle_t.h`：按键限频的日志闸门，给会随 tick 重复的拒单日志用，见 [docs/LOGGING.md](../../docs/LOGGING.md)。
 
 ### `utils/`
 
@@ -297,6 +297,7 @@ Python：`prc.Strategy`、`prc.PricerX`、`prc.TickDumper` 等。
 | 数据分析 | `data_analyzer_t`（bridge / 回测统计） |
 | 并发 | `lf_thread_pool.h`（`boost::circular_buffer`）、`dist_thread_pool.h`（ZMQ / AMQP 行情）、`spsc_dispatch_pool.h`（FTDC 行情，每个分发线程一条 SPSC 无锁队列）、`worker_count.h` |
 | 字节序 | `endian_t.h`（项目内实现，替代原 compat endian） |
+| 编码 | `gbk_to_utf8`：柜台 GBK 文本（CTP `ErrorMsg` 等）转 UTF-8 写日志，iconv，每线程一个句柄，只用在出错路径 |
 | 其他 | `csv_t`（内联 tokenizer）、`closure_t`、`obj_pool.h`、`container_monitor.h` |
 
 ### `os/`

@@ -9,6 +9,7 @@
 #define __PLOUTUS_LOG_LOGGER_T__
 
 #include <memory>
+#include <string>
 #include <exception>
 #include <type_traits>
 #include <spdlog/spdlog.h>
@@ -121,6 +122,12 @@ namespace ploutus
                     console_impl(spdlog::source_loc{file, line, func}, paras...);
                 }
         };
+
+        /* 日志标签：实例名为空时是 "[module]"，否则 "[module:instance]"（如 "[trade_server:account_a]"）。 */
+        inline std::string instance_tag(const char* module, const std::string& instance)
+        {
+            return instance.empty() ? "[" + std::string(module) + "]" : "[" + std::string(module) + ":" + instance + "]";
+        }
     }
 }
 

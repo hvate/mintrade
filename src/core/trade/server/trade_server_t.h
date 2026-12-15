@@ -17,6 +17,7 @@
 
 
 #include "ploutus/runtime/actor_t.h"
+#include "ploutus/log/log_throttle_t.h"
 #include "ploutus/monitor/alert_center_t.h"
 #include "ploutus/trade/risk/account_guard_t.h"
 #include "ploutus/trade/ledger/order_types_t.h"
@@ -45,6 +46,7 @@
 #include <string>
 #include <thread>
 #include <cstdint>
+#include <utility>
 #include <optional>
 #include <functional>
 #include <condition_variable>
@@ -106,14 +108,20 @@ namespace ploutus
             public:
                 using claim_callback_t = std::function<void(const recovered_owner_state_t&)>;
 
-                /* 风控配置取自全局配置（risk.conf / symbol），单账户进程用这个 */
-                static std::shared_ptr<trade_server_t> new_trade_server(std::shared_ptr<i::sender_i> td, bool allow_close_today = true);
+                /*
+                 * 风控配置取自全局配置（risk.conf / symbol），单账户进程用这个。
+                 * account_name：账户名，非空时 Ts 和账本、账户关卡的日志标签带上它（如 "[trade_server:account_a]"），
+                 * 告警来源设成 "ts:<账户名>"；一个进程跑多个账户时靠它分清日志。
+                 */
+                static std::shared_ptr<trade_server_t> new_trade_server(std::shared_ptr<i::sender_i> td, bool allow_close_today = true,
+                    const std::string& account_name = {});
                 /*
                  * 风控配置由 risk_config 提供：构造时取一次，reload_config() / reload_position() 时再取。
                  * 一个进程跑多个账户时每个 Ts 给自己的来源，如 [path] { return risk_config_t::from_file(path); }。
+                 * account_name 同 new_trade_server。
                  */
                 static std::shared_ptr<trade_server_t> new_trade_server_with_config(std::shared_ptr<i::sender_i> td,
-                    risk_config_source_t risk_config, bool allow_close_today = true);
+                    risk_config_source_t risk_config, bool allow_close_today = true, const std::string& account_name = {});
                 ~trade_server_t();
 
                 trade_server_t(const trade_server_t&) = delete;
@@ -233,7 +241,7 @@ namespace ploutus
 
                 /*
                  * 告警来源名，报到 monitor::alert_center_t 的告警都带上它（source 字段）。默认 "ts"；
-                 * open_daily_journal 没设过时自动设成 "ts:<账户>"。一个进程跑多个账户时各 Ts 用不同的名字。
+                 * 构造时给了账户名则为 "ts:<账户名>"；都没设过时 open_daily_journal 自动设成 "ts:<账户>"。一个进程跑多个账户时各 Ts 用不同的名字。
                  * 告警码：td_disconnected / td_logged_in、trading_halted / trading_resumed、request_outcome_unknown、
                  * order_report_inconsistent / order_unresolved、margin_mismatch / headroom_shortfall（及对应 _cleared）、
                  * position_mismatch / position_mismatch_cleared、recovery_mismatch、journal_open_failed。
@@ -267,7 +275,8 @@ namespace ploutus
                     claim_callback_t on_claimed;
                 };
 
-                trade_server_t(std::shared_ptr<i::sender_i> td, risk_config_source_t risk_config, bool allow_close_today);
+                trade_server_t(std::shared_ptr<i::sender_i> td, risk_config_source_t risk_config, bool allow_close_today,
+                               const std::string& account_name);
 
                 /* 公开句柄释放时调用；可能在工作线程上（此时只能分离线程），所以进程退出前要先 shutdown() */
                 void stop();
@@ -362,6 +371,7 @@ namespace ploutus
                 void alert(monitor::severity_t severity, const char* code, std::string message);
 
             private:
+                std::string tag_ = "[trade_server]";        // 日志标签，构造时带上账户名，之后不变
                 std::shared_ptr<i::sender_i> td_adapter_;
                 i::order_ref_source_i* order_refs_ = nullptr;   // td_adapter_ 能预取柜台单号时指向它，否则为空
                 std::string reserved_session_;                    // 预取单号时取回的会话，只在工作线程用，复用不重新分配
@@ -396,6 +406,9 @@ namespace ploutus
                 bool margin_alert_active_ = false;
                 bool headroom_alert_active_ = false;
                 bool position_alert_active_ = false;    // 持仓对账告警中
+
+                // 准入拒单日志按（合约，原因）限频：每 10 秒最多一条，带出压掉的条数（只在工作线程触碰）
+                ploutus::log::log_throttle_t<std::pair<std::string, int>> reject_logs_{ std::chrono::seconds(10) };
 
                 // 告警来源名（只在工作线程触碰）；alert_source_set_ 为真表示调用方设过，open_daily_journal 不再改
                 std::string alert_source_ = "ts";

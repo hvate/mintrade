@@ -369,9 +369,20 @@ void order_handler_t::on_ord_new(const msg_t& msg, const order_result_t& result)
 
 void order_handler_t::on_ord_reject(const msg_t& msg, const order_result_t& result)
 {
-    PLOUTUS_LOGW("{}[order_rejected] order_num={} reason={} px={} qty={} md time={}",
-        tag_, order_number_, result.reason(), result.target_px(),
-        result.target_vo(), format_last_md_time());
+    uint64_t suppressed = 0;
+    bool log_it = false;
+    {
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        log_it = reject_logs_.allow(static_cast<int>(result.reason()), std::chrono::steady_clock::now(), suppressed);
+    }
+
+    if (log_it)
+    {
+        PLOUTUS_LOGW("{}[order_rejected] order_num={} reason={} px={} qty={} md time={} suppressed={}",
+            tag_, order_number_, result.reason(), result.target_px(),
+            result.target_vo(), format_last_md_time(), suppressed);
+    }
+
     if (result.reason() == order_result_t::TD_DISCONNECTED)
     {
         // 还没收到过 TD_SESSION（断线前没下过单）时靠拒单得知

@@ -84,7 +84,8 @@ namespace ploutus
     class order_ledger_t final
     {
         public:
-            order_ledger_t(bool allow_close_today, const risk_config_t& config);
+            /* log_name：账户名，日志标签带上它（"[order_ledger:<账户>]"）；空时为 "[order_ledger]"。 */
+            order_ledger_t(bool allow_close_today, const risk_config_t& config, const std::string& log_name = {});
 
             /* 换成新的风控配置：限额、保证金率、配置里的涨跌停整表替换，删掉的条目回到默认值。不动持仓和行情给的涨跌停。 */
             void reload_config(const risk_config_t& config);
@@ -239,6 +240,7 @@ namespace ploutus
             void mark_own_order_no_lock(const std::string& contract, const std::string& exchange_id);
 
         private:
+            std::string tag_;               // 日志标签，构造后不变
             mutable std::mutex mutex_;
             risk_limits_t risk_limits_;
             std::map<std::string, risk_config_t::price_limit_t> market_price_limits_;  // 行情给的当日涨跌停，优先于配置

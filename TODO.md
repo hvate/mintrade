@@ -59,7 +59,7 @@
 - **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
 - **C++ demo**：`src/examples/cpp/` **37** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
-- **单测**：`ploutus_ut` 默认选项 **414** 例（另开 REM 为 416），加隐藏用例再多 3 个（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **64** 例（`[trade_server]` **52**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**、`[actor]` **7**、`[alert]` **4**、`[strategy_engine]` **6**；`[order_handler]` **10**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
+- **单测**：`ploutus_ut` 默认选项 **424** 例（另开 REM 为 426），加隐藏用例再多 3 个（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **64** 例（`[trade_server]` **52**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**、`[actor]` **7**、`[alert]` **4**、`[strategy_engine]` **6**；`[order_handler]` **10**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 - **示例覆盖率**：10 个适配器的最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/adapters/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
@@ -139,7 +139,7 @@ cd ploutus
 ./ut "[split]"                   # 8：反手拆单（平仓段 + 开仓段、父子单回报与撤单）
 ./ut "[account_guard]"           # 6：报单 / 撤单笔数、亏损熔断、停止交易
 ./ut "[td_session]"              # 11：柜台断线拒单、重连核对挂单、流水按交易日命名 / 换文件、策略暂停下单
-./ut "[order_handler]"           # 10：策略侧下单 / 拒单回滚 / 撤单 / 断线暂停 / 按 logical_id 认领回报 / 涨跌停截价
+./ut "[order_handler]"           # 11：策略侧下单 / 拒单回滚 / 撤单 / 断线暂停 / 按 logical_id 认领回报 / 涨跌停截价 / 拒单日志限频
 ./ut "[price_limit]"             # 2：报价截到涨跌停内、PRC_LMT 只在变化时发；Ts 优先用行情给的涨跌停
 ./ut "[strat_position]"          # 3：position_monitor_t 本地账
 ./ut "[logger][core]"            # logger 单测
