@@ -22,7 +22,7 @@ flowchart LR
     subgraph Core["账户交易核心 · 单线程（trade_server_t 工作线程，每个账户一个）"]
         TS["Trade Server\ntrade_server_t"]
         Risk["Risk Engine\nrule_chain_t + account_guard_t"]
-        OM["Order Manager\norder_ledger_t + order_router_t"]
+        OM["Order Manager\norder_manager_t + order_ledger_t + order_router_t"]
         Recon["Reconciliation\n查单核对 + 资金 / 持仓对账"]
         AS["Account State\naccount_state_t"]
         RM["Recovery Manager\n重启接管旧单"]
@@ -58,7 +58,7 @@ flowchart LR
 | 交易命令队列 | Ts 的 [`runtime::actor_t`](../src/core/runtime/actor_t.h) mailbox | 投递方：策略线程、柜台回调线程 | 双缓冲批处理，见 [§交易命令队列](#交易命令队列) |
 | Trade Server | [`trade_server_t`](../src/core/trade/server/trade_server_t.h) | Ts 工作线程（每个账户一个） | 下单 / 撤单 / 回报 / 查询的编排 |
 | Risk Engine | [`rule_chain_t`](../src/core/trade/risk/order_rules_t.h)（价格、开平、持仓上限、保证金、自成交）+ [`account_guard_t`](../src/core/trade/risk/account_guard_t.h)（笔数、亏损熔断、停止交易） | Ts 工作线程 | 准入顺序：规则链 → 柜台已登录 → 账户关卡 |
-| Order Manager | [`order_ledger_t`](../src/core/trade/ledger/order_ledger_t.h)（在途订单、单号映射、外部挂单簿、限额）+ [`order_router_t`](../src/core/trade/order/order_router_t.h)（回报路由）+ [`split_order_t`](../src/core/trade/order/split_order_t.h)（反手拆单） | Ts 工作线程 | 一笔回报的校验、落仓、算保证金在账本的同一次加锁里完成 |
+| Order Manager | [`order_manager_t`](../src/core/trade/order/order_manager_t.h)（Ts 侧订单生命周期：在管订单、撤单挂起、发送结果未知 / 待核对的订单）+ [`order_ledger_t`](../src/core/trade/ledger/order_ledger_t.h)（在途订单、单号映射、外部挂单簿、限额）+ [`order_router_t`](../src/core/trade/order/order_router_t.h)（回报路由）+ [`split_order_t`](../src/core/trade/order/split_order_t.h)（反手拆单） | Ts 工作线程 | 一笔回报的校验、落仓、算保证金在账本的同一次加锁里完成 |
 | Position Manager | [`position_book_t`](../src/core/trade/ledger/position_book_t.h) | Ts 工作线程（账本锁内） | 今昨仓、在途开平、策略持仓、柜台持仓汇总、盘中持仓对账 |
 | Margin Manager | [`margin_book_t`](../src/core/trade/ledger/margin_book_t.h) | Ts 工作线程（账本锁内） | 预算、保证金率、占用计算、资金快照、盘中资金对账 |
 | Reconciliation | [`trade_server_reconcile.cpp`](../src/core/trade/server/trade_server_reconcile.cpp)（发送结果未知、终态回报对不上的订单逐笔查单）+ [`trade_server_snapshot.cpp`](../src/core/trade/server/trade_server_snapshot.cpp)（`capital_check_seconds` 资金对账、`position_check_seconds` 持仓对账） | Ts 工作线程（命名定时任务） | 对不上时报告警，不改账本 |

@@ -26,13 +26,13 @@ namespace
 
 std::map<uint64_t, trade_server_t::pending_request_t> trade_server_t::pending_requests()
 {
-    return call_on_worker([this] { return pending_requests_; });
+    return call_on_worker([this] { return orders_.pending_requests(); });
 }
 
 void trade_server_t::arm_reconciliation(const std::chrono::steady_clock::time_point when, const bool force)
 {
     static const std::string timer = "reconcile";
-    if (pending_requests_.empty() && suspect_orders_.empty())
+    if (!orders_.needs_reconciliation())
     {
         actor_.cancel(timer);
         return;
@@ -46,7 +46,7 @@ void trade_server_t::arm_reconciliation(const std::chrono::steady_clock::time_po
 
 void trade_server_t::run_reconciliation()
 {
-    if (pending_requests_.empty() && suspect_orders_.empty()) return;
+    if (!orders_.needs_reconciliation()) return;
 
     // 每 3 秒查一笔
     next_reconciliation_ = std::chrono::steady_clock::now() + std::chrono::seconds(3);
@@ -57,28 +57,14 @@ void trade_server_t::run_reconciliation()
 void trade_server_t::reconcile_next_order()
 {
     // 结果未知的请求和待核对订单一起轮询，按 Ts 单号轮转
-    const auto first_after = [this](const uint64_t last, const bool inclusive) -> std::optional<uint64_t>
-    {
-        std::optional<uint64_t> best;
-        const auto pending = inclusive ? pending_requests_.lower_bound(last) : pending_requests_.upper_bound(last);
-        if (pending != pending_requests_.end()) best = pending->first;
-
-        const auto suspect = inclusive ? suspect_orders_.lower_bound(last) : suspect_orders_.upper_bound(last);
-        if (suspect != suspect_orders_.end() && (!best || suspect->first < *best)) best = suspect->first;
-        return best;
-    };
-
-    auto next = first_after(last_reconciled_id_, false);
-    if (!next) next = first_after(0, true);
-
+    const auto next = orders_.next_to_reconcile();
     if (!next) return;
-    last_reconciled_id_ = *next;
 
     auto* recovery = dynamic_cast<i::order_recovery_i*>(td_adapter_.get());
-    const auto suspect = suspect_orders_.find(*next);
-    if (suspect != suspect_orders_.end())
+    auto* const suspect = orders_.find_suspect(*next);
+    if (suspect != nullptr)
     {
-        auto& entry = suspect->second;
+        auto& entry = *suspect;
         ++entry.attempts;
         if (entry.attempts % 20 == 0)
         {
@@ -96,11 +82,10 @@ void trade_server_t::reconcile_next_order()
     if (!recovery) return;
 
     uint64_t td_id = 0;
-    const auto context = orders_.find(*next);
-    if (context != orders_.end() && ledger_->find_td_id(*next, td_id))
+    const auto* const context = orders_.find(*next);
+    if (context != nullptr && ledger_->find_td_id(*next, td_id))
     {
-        recovery->reconcile_order(td_id, context->second.broker_session, ledger_->order_result(*next).contract(),
-            context->second.receptor);
+        recovery->reconcile_order(td_id, context->broker_session, ledger_->order_result(*next).contract(), context->receptor);
     }
 }
 
@@ -108,12 +93,12 @@ trade_server_t::unresolved_order_t trade_server_t::describe_unresolved(const uin
 {
     unresolved_order_t info;
     info.ts_id = ts_id;
-    const auto suspect = suspect_orders_.find(ts_id);
-    if (suspect != suspect_orders_.end())
+    const auto* const suspect = orders_.find_suspect(ts_id);
+    if (suspect != nullptr)
     {
-        info.rejected_report = suspect->second.last_report;
-        info.reconcile_attempts = suspect->second.attempts;
-        info.seconds_unresolved = std::chrono::duration<double>(std::chrono::steady_clock::now() - suspect->second.since).count();
+        info.rejected_report = suspect->last_report;
+        info.reconcile_attempts = suspect->attempts;
+        info.seconds_unresolved = std::chrono::duration<double>(std::chrono::steady_clock::now() - suspect->since).count();
     }
 
     if (ledger_->has_order(ts_id))
@@ -132,7 +117,8 @@ std::vector<trade_server_t::unresolved_order_t> trade_server_t::unresolved_order
     return call_on_worker([this]
     {
         std::vector<unresolved_order_t> orders;
-        for (const auto& entry : suspect_orders_)
+        orders.reserve(orders_.suspect_orders().size());
+        for (const auto& entry : orders_.suspect_orders())
         {
             orders.push_back(describe_unresolved(entry.first));
         }
@@ -150,8 +136,8 @@ bool trade_server_t::force_complete_order(const uint64_t ts_id, const int64_t fi
 
 bool trade_server_t::force_complete_now(const uint64_t ts_id, const int64_t filled_lots, const double avg_filled_px)
 {
-    const auto context = orders_.find(ts_id);
-    if (context == orders_.end() || !ledger_->has_order(ts_id))
+    auto* const context = orders_.find(ts_id);
+    if (context == nullptr || !ledger_->has_order(ts_id))
     {
         PLOUTUS_LOGE("{} force_complete_order rejected, no live order ts_id={}", k_log_tag, ts_id);
         return false;
@@ -196,13 +182,13 @@ bool trade_server_t::force_complete_now(const uint64_t ts_id, const int64_t fill
         // 接管的旧单另有恢复持仓、交易所编号索引要清，走它自己的回报入口
         handle_adopted_report(ts_id, report);
     }
-    else if (!apply_order_report(ts_id, context->second, report))
+    else if (!apply_order_report(ts_id, *context, report))
     {
         PLOUTUS_LOGE("{} force_complete_order rejected by ledger ts_id={}", k_log_tag, ts_id);
         return false;
     }
 
-    return orders_.find(ts_id) == orders_.end();
+    return !orders_.contains(ts_id);
 }
 
 void trade_server_t::on_rejected_report(const uint64_t ts_id, const order_result_t& td_report)
@@ -221,13 +207,8 @@ void trade_server_t::on_rejected_report(const uint64_t ts_id, const order_result
     // 终态回报对不上：不按它结单（订单可能其实还挂着，之后的成交还要落账），保留订单和保证金占用，
     // 向柜台查询核对；查不回来就等人工结单。策略这期间收不到终态
     const auto now = std::chrono::steady_clock::now();
-    const auto [suspect, inserted] = suspect_orders_.try_emplace(ts_id);
-    if (inserted)
-    {
-        suspect->second.since = now;
-        arm_reconciliation(now, true);
-    }
-    suspect->second.last_report = td_report;
+    const bool inserted = orders_.mark_suspect(ts_id, td_report, now);
+    if (inserted) arm_reconciliation(now, true);
 
     const bool can_query = dynamic_cast<i::order_recovery_i*>(td_adapter_.get()) != nullptr;
     PLOUTUS_LOGE("{} terminal report inconsistent with ledger, order and margin stay reserved until reconciled "

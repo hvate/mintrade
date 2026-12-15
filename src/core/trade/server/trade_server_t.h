@@ -24,6 +24,7 @@
 #include "ploutus/trade/ledger/order_ledger_t.h"
 #include "ploutus/trade/order/order_router_t.h"
 #include "ploutus/trade/order/order_journal_t.h"
+#include "ploutus/trade/order/order_manager_t.h"
 #include "ploutus/trade/order/split_order_t.h"
 #include "protobuf/msg_t.h"
 #include "protobuf/order_t.pb.h"
@@ -140,7 +141,7 @@ namespace ploutus
 
                 /* 返回入队的系统订单号，策略仍通过 ORD_STS 获知风控和柜台结果。 */
                 uint64_t submit_order(const place_order_t& order, std::shared_ptr<receptor_i> receptor);
-                enum class pending_request_t { place, cancel };
+                using pending_request_t = order_manager_t::pending_request_t;
                 std::map<uint64_t, pending_request_t> pending_requests();
 
                 virtual void recv(const protobuf::msg_t& msg) override final;
@@ -245,17 +246,7 @@ namespace ploutus
             private:
                 class td_receptor_t;
 
-                struct order_state_t
-                {
-                    std::shared_ptr<receptor_i> receptor; // 柜台实现可只保留接收者的弱引用。
-                    std::weak_ptr<receptor_i> owner;
-                    std::optional<cancel_order_t> deferred_cancel;
-                    bool ready_to_cancel = false;
-                    bool cancel_in_flight = false;
-                    std::string broker_session;
-                    bool journal_bound = false;          // 已在流水中记下 Td 单号
-                    bool journal_session_bound = false;  // 已在流水中记下下单会话
-                };
+                using order_state_t = order_manager_t::order_state_t;
 
                 /* 重启接管的旧单：Td 没有它的跟踪记录，回报走外部委托路径，撤单走 EXT_ABT */
                 struct adopted_order_t
@@ -360,8 +351,8 @@ namespace ploutus
                     const std::shared_ptr<receptor_i>& owner);
                 void place_split_order(uint64_t parent_id, const place_order_t& order, const decision_t& decision, uint64_t now,
                     const std::shared_ptr<receptor_i>& receptor, const std::shared_ptr<receptor_i>& owner);
-                /* 账本已接受的回报交给策略：子单回报先合成父单回报 */
-                void deliver_report(uint64_t ts_id, const order_result_t& result);
+                /* 账本已接受的回报交给策略：子单（parent_id 非 0）回报先合成父单回报 */
+                void deliver_report(uint64_t ts_id, uint64_t parent_id, const order_result_t& result);
                 void cancel_split_order(const split_order_t& split, const cancel_order_t& cancel);
                 /* 撤单发往柜台前：计入撤单笔数并记流水 */
                 void note_cancel_sent(uint64_t ts_id, const std::string& contract);
@@ -385,20 +376,9 @@ namespace ploutus
                 td_session_t::state_t td_state_ = td_session_t::LOGGED_IN;
                 std::map<const receptor_i*, std::weak_ptr<receptor_i>> session_listeners_;
 
-                std::map<uint64_t, order_state_t> orders_;
-                std::map<uint64_t, split_order_t> split_orders_;   // 父单号 → 拆单
-                std::map<uint64_t, uint64_t> split_parent_;        // 未结束的子单号 → 父单号
-                std::map<uint64_t, pending_request_t> pending_requests_;
-                uint64_t last_reconciled_id_ = 0;
-                std::chrono::steady_clock::time_point next_reconciliation_{};
-
-                struct suspect_order_t
-                {
-                    std::chrono::steady_clock::time_point since;
-                    unsigned attempts = 0;
-                    order_result_t last_report;
-                };
-                std::map<uint64_t, suspect_order_t> suspect_orders_;   // 终态回报被拒收、待核对的订单（只在工作线程触碰）
+                // 在管订单、拆单、发送结果未知的请求、待核对的订单（只在工作线程触碰）
+                order_manager_t orders_;
+                std::chrono::steady_clock::time_point next_reconciliation_{};   // 下一次查单核对的时间（每 3 秒一笔）
 
                 // 只在工作线程触碰
                 bool position_snapshot_applied_ = false;

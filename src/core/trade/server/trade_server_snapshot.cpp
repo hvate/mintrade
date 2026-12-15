@@ -259,8 +259,8 @@ account_state_t trade_server_t::account_state()
         state.guard = guard_.status();
         state.ledger = ledger_->state();
         state.live_orders = orders_.size();
-        state.pending_requests = pending_requests_.size();
-        state.unresolved_orders = suspect_orders_.size();
+        state.pending_requests = orders_.pending_requests().size();
+        state.unresolved_orders = orders_.suspect_orders().size();
         state.adopted_orders = adopted_orders_.size();
         state.position_snapshot_ready = position_snapshot_applied_;
         state.capital_snapshot_ready = capital_snapshot_applied_;

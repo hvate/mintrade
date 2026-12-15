@@ -27,9 +27,10 @@ flowchart LR
 |------|------|------|
 | `rule_chain_t` | `risk/order_rules_t.*` | 准入规则链：价格限制 → 开平方向和可平量 → 持仓上限 → 保证金 → 自成交 |
 | `account_guard_t` | `risk/account_guard_t.*` | 账户级关卡：按合约的报单 / 撤单笔数、当日亏损熔断、停止交易，见 [§账户级关卡](#账户级关卡) |
-| `order_ledger_t` | `ledger/order_ledger_t.*` | **唯一权威账本**（Order Manager）：在途单、Td 单号映射、下单方编号、外部挂单簿、限额与涨跌停；对外一把锁，持仓和保证金交给下面两块 |
+| `order_ledger_t` | `ledger/order_ledger_t.*` | **唯一权威账本**：在途单、Td 单号映射、下单方编号、外部挂单簿、限额与涨跌停；对外一把锁，持仓和保证金交给下面两块 |
 | `position_book_t` | `ledger/position_book_t.*` | 持仓（Position Manager）：今昨仓、在途开平、按 owner 的策略持仓、柜台持仓汇总、盘中持仓对账。不带锁，在账本锁里调用 |
 | `margin_book_t` | `ledger/margin_book_t.*` | 保证金（Margin Manager）：预算、保证金率、合约 / 账户占用计算、资金快照、盘中资金对账。不带锁，在账本锁里调用 |
+| `order_manager_t` | `order/order_manager_t.*` | Ts 侧订单生命周期表：在管订单（撤单挂起 / 在途、下单会话、流水绑定、所属父单）、反手拆单父单、发送结果未知的请求、待核对订单与查单轮询游标。只管状态转移，发单、落账、记流水、告警由 Ts 按它的结果做；只在工作线程上用，不加锁 |
 | `order_router_t` | `order/order_router_t.*` | `local_id → receptor` 回报路由（weak_ptr 表 + 锁外回调） |
 | `split_order_t` | `order/split_order_t.*` | 反手拆单的父单：各段子单的回报合成一笔父单回报 |
 | `order_journal_t` | `order/order_journal_t.*` | 订单流水：重启接管旧单，恢复本交易日的报单 / 撤单笔数 |

@@ -23,6 +23,7 @@ set(_ut_srcs
     trade/order_ledger_invariant_test.cpp
     trade/order_recovery_test.cpp
     trade/order_split_test.cpp
+    trade/order_manager_test.cpp
     trade/risk_config_test.cpp
     trade/position_margin_book_test.cpp
     runtime/actor_test.cpp

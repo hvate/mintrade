@@ -96,6 +96,7 @@ set(_ploutus_core_srcs
     trade/ledger/margin_book_t.cpp
     trade/order/order_journal_t.cpp
     trade/order/order_router_t.cpp
+    trade/order/order_manager_t.cpp
     trade/server/trade_server_t.cpp
     trade/server/trade_server_snapshot.cpp
     trade/server/trade_server_recovery.cpp

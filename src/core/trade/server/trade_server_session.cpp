@@ -61,15 +61,8 @@ void trade_server_t::reconcile_after_login()
     size_t queued = 0;
     if (dynamic_cast<i::order_recovery_i*>(td_adapter_.get()) != nullptr)
     {
-        for (const auto& entry : orders_)
-        {
-            // 接管的旧单由挂单快照核对，不走这里
-            if (adopted_orders_.count(entry.first) == 0
-                && pending_requests_.emplace(entry.first, pending_request_t::place).second)
-            {
-                ++queued;
-            }
-        }
+        // 接管的旧单由挂单快照核对，不走这里
+        queued = orders_.queue_live_orders([this](const uint64_t ts_id) { return adopted_orders_.count(ts_id) != 0; });
     }
 
     if (queued != 0) arm_reconciliation(std::chrono::steady_clock::now(), true);

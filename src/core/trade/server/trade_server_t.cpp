@@ -463,7 +463,7 @@ trade_server_t::order_state_t& trade_server_t::track_order(const uint64_t id, pl
 
     fresh.receptor = std::make_shared<td_receptor_t>(self_weak_, td_receptor_t::role_t::order, id);
     fresh.owner = owner;
-    return orders_.emplace(id, std::move(fresh)).first->second;
+    return orders_.add(id, std::move(fresh));
 }
 
 void trade_server_t::send_to_td(uint64_t ts_id, msg_t& request, const order_state_t& context)
@@ -485,7 +485,7 @@ void trade_server_t::send_to_td(uint64_t ts_id, msg_t& request, const order_stat
         alert(monitor::severity_t::warning, "request_outcome_unknown", fmt::format("Td request outcome unknown, reconcile by query "
             "ts_id={} type={}", ts_id, static_cast<int>(request.type)));
     }
-    pending_requests_[ts_id] = request.type == msg_t::PLC_ORD ? pending_request_t::place : pending_request_t::cancel;
+    orders_.mark_pending(ts_id, request.type == msg_t::PLC_ORD ? pending_request_t::place : pending_request_t::cancel);
     arm_reconciliation(std::max(std::chrono::steady_clock::now(), next_reconciliation_));
 }
 
@@ -498,18 +498,18 @@ void trade_server_t::handle_cancel_request(cancel_order_t& cancel, std::shared_p
         return;
     }
 
-    const auto context = orders_.find(cancel.local_id());
     if (!receptor) return;
 
     const auto owner = order_owner(receptor);
-    const auto split = split_orders_.find(cancel.local_id());
-    if (split != split_orders_.end() && split->second.owned_by(owner))
+    const auto* const split = orders_.find_split(cancel.local_id());
+    if (split != nullptr && split->owned_by(owner))
     {
-        cancel_split_order(split->second, cancel);
+        cancel_split_order(*split, cancel);
         return;
     }
 
-    if (context == orders_.end() || !owner || context->second.owner.lock() != owner)
+    auto* const order = orders_.find(cancel.local_id());
+    if (order == nullptr || !owner || order->owner.lock() != owner)
     {
         order_result_t reject;
         reject.set_local_id(cancel.local_id());
@@ -528,15 +528,8 @@ void trade_server_t::handle_cancel_request(cancel_order_t& cancel, std::shared_p
         return;
     }
 
-    if (context->second.cancel_in_flight) return;
-
-    if (!context->second.ready_to_cancel)
-    {
-        context->second.deferred_cancel = cancel;
-        return;
-    }
-
-    send_cancel(context->first, cancel, context->second);
+    // 撤单在途的不重复发；柜台还没给撤单所需编号的先挂起，等 ACCEPT 到了再撤
+    if (order_manager_t::prepare_cancel(*order, cancel) == order_manager_t::cancel_step_t::send) send_cancel(cancel.local_id(), cancel, *order);
 }
 
 void trade_server_t::send_cancel(uint64_t ts_id, const cancel_order_t& cancel, order_state_t& context)
@@ -573,8 +566,8 @@ void trade_server_t::forward_query(query_order_t& query, std::shared_ptr<recepto
 
 void trade_server_t::handle_order_report(uint64_t ts_id, const order_result_t& td_report)
 {
-    const auto context = orders_.find(ts_id);
-    if (context == orders_.end())
+    auto* const order = orders_.find(ts_id);
+    if (order == nullptr)
     {
         PLOUTUS_LOGW("{} report has no active order ts_id={} td_id={}", k_log_tag, ts_id, td_report.local_id());
         return;
@@ -598,12 +591,12 @@ void trade_server_t::handle_order_report(uint64_t ts_id, const order_result_t& t
 
     if (!td_report.broker_session().empty())
     {
-        auto& session = context->second.broker_session;
+        auto& session = order->broker_session;
         if (!session.empty() && session != td_report.broker_session()) return;
         session = td_report.broker_session();
     }
 
-    auto& bound = context->second;
+    auto& bound = *order;
     if (journal_ && td_report.has_local_id()
         && (!bound.journal_bound || (!bound.journal_session_bound && !bound.broker_session.empty())))
     {
@@ -625,33 +618,20 @@ bool trade_server_t::apply_order_report(const uint64_t ts_id, order_state_t& ord
 
     if (journal_) journal_->record_report(ts_id, *result);
 
-    const auto pending = pending_requests_.find(ts_id);
-    if (pending != pending_requests_.end() && (pending->second == pending_request_t::place
-        || result->done() || result->status() == order_result_t::CANCEL_REJECTED))
-    {
-        pending_requests_.erase(pending);
-    }
+    orders_.settle_request(ts_id, *result);
 
     if (result->done())
     {
-        // 只有真正结单才离开待核对表：重复的旧回报、撤单拒绝通知也能通过账本校验，但说明不了订单的去向
-        suspect_orders_.erase(ts_id);
+        // 真正结单才离开订单表和待核对表
         ledger_->remove_order(ts_id);
-        orders_.erase(ts_id);   // order 引用随之失效，下面不再使用
-        deliver_report(ts_id, *result);
+        const uint64_t parent_id = orders_.complete(ts_id);   // order 引用随之失效，下面不再使用
+        deliver_report(ts_id, parent_id, *result);
         return true;
     }
 
-    order.ready_to_cancel = td_report.cancel_ready();
-    if (result->status() == order_result_t::CANCEL_REJECTED) order.cancel_in_flight = false;
-
-    if (order.ready_to_cancel && order.deferred_cancel)
-    {
-        auto cancel = std::move(*order.deferred_cancel);
-        order.deferred_cancel.reset();
-        send_cancel(ts_id, cancel, order);
-    }
-    deliver_report(ts_id, *result);
+    const uint64_t parent_id = order.parent_id;
+    if (auto cancel = order_manager_t::on_live_report(order, td_report.cancel_ready(), result->status())) send_cancel(ts_id, *cancel, order);
+    deliver_report(ts_id, parent_id, *result);
     return true;
 }
 

@@ -32,8 +32,7 @@ void trade_server_t::place_split_order(const uint64_t parent_id, const place_ord
         child.set_volume(leg.volume);
         child.set_direction(leg.direction);
         const uint64_t child_id = next_order_id();
-        track_order(child_id, child, decision_t(leg.direction), now, owner);
-        split_parent_[child_id] = parent_id;
+        track_order(child_id, child, decision_t(leg.direction), now, owner).parent_id = parent_id;
         split.add_leg(child_id, leg);
         children.emplace_back(child_id, std::move(child));
     }
@@ -42,16 +41,16 @@ void trade_server_t::place_split_order(const uint64_t parent_id, const place_ord
         k_log_tag, parent_id, order.contract(), order.volume(), order.price(),
         place_order_t::direction_t_Name(order.direction()), split.describe_legs());
 
-    split_orders_.emplace(parent_id, std::move(split));
+    orders_.add_split(std::move(split));
     router_->add(parent_id, receptor);
     for (auto& [child_id, child] : children)
     {
         // 前一笔子单的同步回报可能已经让这笔离开订单表，按单号重新找
-        const auto context = orders_.find(child_id);
-        if (context != orders_.end())
+        const auto* const context = orders_.find(child_id);
+        if (context != nullptr)
         {
             msg_t request = { msg_t::PLC_ORD, &child };
-            send_to_td(child_id, request, context->second);
+            send_to_td(child_id, request, *context);
         }
     }
 }
@@ -61,49 +60,40 @@ void trade_server_t::cancel_split_order(const split_order_t& split, const cancel
     // 每笔子单按自己的状态撤：已结束、撤单在途的跳过，还没拿到柜台单号的先挂起
     for (const auto& leg : split.legs())
     {
-        const auto context = orders_.find(leg.ts_id);
-        if (leg.done || context == orders_.end() || context->second.cancel_in_flight) continue;
+        auto* const order = leg.done ? nullptr : orders_.find(leg.ts_id);
+        if (order == nullptr || order->cancel_in_flight) continue;
 
         cancel_order_t child = cancel;
         child.set_local_id(leg.ts_id);
         child.set_exchange_id("");
-        if (!context->second.ready_to_cancel)
-        {
-            context->second.deferred_cancel = child;
-            continue;
-        }
-        send_cancel(leg.ts_id, child, context->second);
+        if (order_manager_t::prepare_cancel(*order, child) == order_manager_t::cancel_step_t::send) send_cancel(leg.ts_id, child, *order);
     }
 }
 
-void trade_server_t::deliver_report(const uint64_t ts_id, const order_result_t& result)
+void trade_server_t::deliver_report(const uint64_t ts_id, const uint64_t parent_id, const order_result_t& result)
 {
-    const auto parent = split_parent_.find(ts_id);
-    if (parent == split_parent_.end())
+    if (parent_id == 0)
     {
         router_->route(result);
         return;
     }
 
-    const uint64_t parent_id = parent->second;
-    if (result.done()) split_parent_.erase(parent);
-
-    const auto split = split_orders_.find(parent_id);
-    if (split == split_orders_.end())
+    auto* const split = orders_.find_split(parent_id);
+    if (split == nullptr)
     {
         PLOUTUS_LOGW("{} split leg report has no parent ts_id={} parent_ts_id={}", k_log_tag, ts_id, parent_id);
         return;
     }
 
-    const auto report = split->second.on_leg_report(ts_id, result);
+    const auto report = split->on_leg_report(ts_id, result);
     if (!report) return;
 
-    if (split->second.done())
+    if (split->done())
     {
         PLOUTUS_LOGI("{} split order done ts_id={} contract={} status={} filled={} canceled={} avg_filled_px={}",
             k_log_tag, parent_id, report->contract(), order_result_t::status_t_Name(report->status()),
             report->filled_volume(), report->cancel_volume(), report->avg_filled_px());
-        split_orders_.erase(split);
+        orders_.remove_split(parent_id);   // split 随之失效
     }
     router_->route(*report);
 }

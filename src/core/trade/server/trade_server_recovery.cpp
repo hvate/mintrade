@@ -375,7 +375,7 @@ void trade_server_t::adopt_recovered_order(const journal_order_t& entry, const q
     context.broker_session = row.broker_session();
     context.journal_bound = true;          // 流水里已有 bind 行
     context.journal_session_bound = true;
-    orders_[entry.ts_id] = std::move(context);
+    orders_.add(entry.ts_id, std::move(context));
 
     adopted_order_t adopted;
     adopted.owner = entry.owner;
@@ -420,7 +420,7 @@ void trade_server_t::handle_adopted_report(const uint64_t ts_id, order_result_t 
     }
 
     handle_order_report(ts_id, report);
-    if (report.done() && orders_.find(ts_id) == orders_.end())
+    if (report.done() && !orders_.contains(ts_id))
     {
         adopted_by_exch_.erase(exchange_key(adopted->second.contract, adopted->second.exch_id));
         adopted_orders_.erase(adopted);
@@ -460,7 +460,7 @@ void trade_server_t::handle_adopted_cancel_rejected(const order_result_t& report
     {
         if (order_journal_t::clean(entry.second.exch_id) != exch_id) continue;
 
-        if (orders_.find(entry.first) == orders_.end()) return;
+        if (!orders_.contains(entry.first)) return;
 
         PLOUTUS_LOGW("{} cancel of adopted order rejected ts_id={} exch_id={}", k_log_tag, entry.first, exch_id);
         auto rejected = ledger_->order_result(entry.first);
@@ -496,12 +496,12 @@ void trade_server_t::complete_claim(pending_claim_t& claim)
         auto& adopted = entry.second;
         if (adopted.claimed || adopted.owner != claim.owner || adopted.contract != claim.contract) continue;
 
-        const auto context = orders_.find(entry.first);
-        if (context == orders_.end()) continue;
+        auto* const context = orders_.find(entry.first);
+        if (context == nullptr) continue;
 
         adopted.claimed = true;
         ledger_->set_order_owner(entry.first, owner_id);
-        context->second.owner = owner;
+        context->owner = owner;
         router_->add(entry.first, claim.receptor);
 
         const auto latest = ledger_->order_result(entry.first);

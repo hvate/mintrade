@@ -55,32 +55,24 @@ account_guard_t::status_t trade_server_t::account_status()
 
 void trade_server_t::on_trading_halted()
 {
-    // 先收集单号：柜台可能在 send 里同步回报，回报会改 orders_
-    std::vector<uint64_t> ids;
-    ids.reserve(orders_.size());
-    for (const auto& entry : orders_)
-    {
-        ids.push_back(entry.first);
-    }
-
+    // 先收集单号：柜台可能在 send 里同步回报，回报会改订单表
     size_t sent = 0;
     size_t deferred = 0;
-    for (const auto id : ids)
+    for (const auto id : orders_.ids())
     {
-        const auto context = orders_.find(id);
-        if (context == orders_.end() || context->second.cancel_in_flight) continue;
+        auto* const order = orders_.find(id);
+        if (order == nullptr || order->cancel_in_flight) continue;
 
         cancel_order_t cancel;
         cancel.set_local_id(id);
-        if (!context->second.ready_to_cancel)
+        // 柜台还没给撤单所需的编号：先挂起，等 ACCEPT 到了再撤，和策略的撤单一样
+        if (order_manager_t::prepare_cancel(*order, cancel) == order_manager_t::cancel_step_t::deferred)
         {
-            // 柜台还没给撤单所需的编号：等 ACCEPT 到了再撤，和策略的撤单一样
-            context->second.deferred_cancel = cancel;
             ++deferred;
             continue;
         }
 
-        send_cancel(id, cancel, context->second);
+        send_cancel(id, cancel, *order);
         ++sent;
     }
 

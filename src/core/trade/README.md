@@ -19,7 +19,8 @@
 | [`risk/`](risk/) | `risk_config_t.*` | `risk.conf` 解析结果（注入给账本和规则链，不读全局配置） |
 | | `order_rules_t.*` | 准入规则链：价格限制 → 开平方向和可平量 → 持仓上限 → 保证金 → 自成交 |
 | | `account_guard_t.*` | 账户级关卡：报撤单笔数、当日亏损熔断、停止交易 |
-| [`order/`](order/) | `order_router_t.*` | 按单登记的回报路由（`local_id → receptor`） |
+| [`order/`](order/) | `order_manager_t.*` | Ts 侧订单生命周期表：在管订单、拆单父单、发送结果未知的请求、待核对订单与查单轮询（只管状态，工作线程上用） |
+| | `order_router_t.*` | 按单登记的回报路由（`local_id → receptor`） |
 | | `order_journal_t.*` | 订单流水读写（重启接管用） |
 | | `split_order_t.*` | 反手单拆成平仓段 + 开仓段、合成父单回报 |
 | [`self_trade/`](self_trade/) | `self_trader_t.*` | 本地撮合层：策略单先在本地按中间价撮合，剩余的再转发 Ts（不经 Ts 风控） |
