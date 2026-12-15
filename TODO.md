@@ -8,7 +8,6 @@
 
 > 本节仅列 **仍开放** 项。
 
-- [ ] **其余模块按 §注释 统一**：目前只改了 time 模块；其他模块中英混写、`/** */` 与 `//` 混用、部分 `.cpp` 缺职责描述、`@param` 与形参对不上，按模块逐个改
 - [ ] **录播样本合约与示例 conf 对不上**：`demo_generate_replay_sample` / `generate_replay_sample.py` / `run-cpp-demos.sh` 默认 rb1705，`config/symbol_list.conf` 把 rb 映射到 rb2610，策略和因子订阅不到样本行情：`demo_model_dumper` 写不出数据（退出码 1），回测类 demo 不下单。生成样本时设 `PLOUTUS_REPLAY_CONTRACT=rb2610` 可绕过。改默认合约会动 CI 回放基线，待定
 - [ ] **回放样例累计量会回退**：`demo_generate_replay_sample.cpp` 里 `cum_vol = (i+1)*vol_delta` 不单调（2,6,12,20,10…），`total_volume` 应为逐笔累加；改它会变 `rb20161111.new` 与 CI 回放基线，待定
 
