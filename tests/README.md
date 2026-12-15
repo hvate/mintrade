@@ -76,7 +76,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | *(根)* | `main.cpp`、`tsan_suppressions.cpp` | Catch2 入口；TSan 构建内置的误报抑制（见 [CATCH2.md](../docs/CATCH2.md) §3.4） |
 | *(根)* | `config_fake.h`、`fakeit.hpp` | 内存注入 `conf_t`；FakeIt（GCC/Clang） |
 | `time/` | `time_test.cpp`、`clock_range_test.cpp`、`trading_hours_test.cpp`、`utils_test.cpp` | 交易日历（解析、格式化分别与原 `get_time` + `mktime`、`put_time` 写法逐位对比）、`clock_range_t`、交易时段、时间工具 |
-| `core/` | `closure_test.cpp`、`lf_test.cpp`、`spsc_dispatch_pool_test.cpp`、`logger_test.cpp`、`market_data_test.cpp` | 闭包、无锁队列 / 线程池、SPSC 行情分发池、`logger_t` 文件 sink、行情一致快照 |
+| `core/` | `closure_test.cpp`、`lf_test.cpp`、`spsc_dispatch_pool_test.cpp`、`logger_test.cpp`、`market_data_test.cpp` | 闭包、无锁队列 / 线程池、SPSC 行情分发池、`logger_t` 文件 sink 与按级别跳过参数求值、行情一致快照 |
 | `conf/` | `conf_test.cpp`、`json_test.cpp`、`ctp_config_test.cpp` | `conf_t` 配置加载；`ploutus::json`（simdjson 封装）的取值转换、重复键、注释 / 末尾逗号 / BOM、解析失败、写出与合并；`demo_ctp_live` 的 CTP 账号文件（单账户 / 多账户、账户冲突检查） |
 | `trade/` | `td_test.cpp`、`trade_server_test.cpp`、`order_ledger_invariant_test.cpp`、`order_recovery_test.cpp`、`order_split_test.cpp`、`order_manager_test.cpp`、`risk_config_test.cpp`、`position_margin_book_test.cpp`、`account_guard_test.cpp`、`td_session_test.cpp`、`self_trader_test.cpp`、`td_console_test.cpp`、`td_fake.*`、`scripted_td.h` | TD 抽象、`trade_server_t`、账本随机不变量、订单日志与重启接管、反手拆单、Ts 订单生命周期表、风控配置注入、账本的持仓 / 保证金两块、账户级关卡、柜台连接状态、自成交、控制台；`scripted_td.h` 是回报由测试逐条推送的柜台替身（可带连接状态和查单） |
 | `runtime/` | `actor_test.cpp`、`engine_test.cpp` | 单工作线程执行器（Ts、FAST 模式共用）、`engine_t` 按依赖顺序关停 |
@@ -143,7 +143,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[callback]` | `strategy/callback_forward_test.cpp` | Python 桥接 `callback_trader_t` / `callback_pricer_t` 把 `TD_SESSION` 序列化交给回调（**2** 例） |
 | `[td]` `[md]` `[ss]` | `trade/`、`md/`、`signal/` | 柜台与行情、Ss |
 | `[order_handler]` `[losswin]` | `strategy/` | 订单与止盈止损 |
-| `[logger]` | `core/logger_test.cpp` | `logger_t` 文件 sink |
+| `[logger]` | `core/logger_test.cpp` | `logger_t` 文件 sink；`PLOUTUS_LOG*` 关掉的级别不求参数、宏仍可当表达式用（**2** 例） |
 | `[strategy_parser]` 等 | `utils/` | 配置解析 |
 | `[zmq][middleware]` `[amqp][middleware]` | `middleware/` | 条件编译 |
 | `[fix][market_data]` | `fix/market_data_request_test.cpp` | FIX 行情消息头 |
@@ -336,8 +336,8 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（默认选项：开 ZMQ/AMQP 与 CTP，不含 `[hide]`） | **408**（另开 REM 再多 2 个） |
-| 含 `[hide][perf]` 等性能用例 | **411** |
+| 默认 `ploutus_ut`（默认选项：开 ZMQ/AMQP 与 CTP，不含 `[hide]`） | **409**（另开 REM 再多 2 个） |
+| 含 `[hide][perf]` 等性能用例 | **412** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **22** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **34** |

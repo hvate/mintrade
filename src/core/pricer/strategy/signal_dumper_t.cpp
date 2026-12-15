@@ -202,7 +202,7 @@ void signal_dumper_t::update_signals()
         PLOUTUS_LOGI("[signal_dumper] {} lines have been processed", count_);
     }
 
-    PLOUTUS_LOGD("[signal_dumper] market_update contract {} signal size {}", market_update.mutable_market_data()->contract(), market_update.signals_size());
+    PLOUTUS_LOGD("[signal_dumper] market_update contract {} signal size {}", market_update.market_data().contract(), market_update.signals_size());
     storage_->append(market_update);
 
     if (contract2count_.find(contract) == contract2count_.end())

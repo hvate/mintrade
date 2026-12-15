@@ -259,7 +259,7 @@ cmake --build . --target ut
 ctest --output-on-failure -R ploutus_ut
 ```
 
-默认选项 **408** 个用例（开 ZMQ/AMQP 与 CTP，不含 `[hide]` 性能项；另开 `-DPLOUTUS_BUILD_REM=ON` 再多 2 个，共 410）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（34）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（56，`trade_server_test.cpp` 共 64 例）、`./ut "[split]"`（8）、`./ut "[order_manager]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（11）、`./ut "[ftdc]"`（34）、`./ut "[spsc]"`（5）、`./ut "[ctp][td]"`（21）、`./ut "[ctp_config]"`（4）、`./ut "[risk_config]"`（5）、`./ut "[actor]"`（7）、`./ut "[engine]"`（9）、`./ut "[shutdown]"`（7）、`./ut "[capital_check]"`（3）、`./ut "[position_check]"`（2）、`./ut "[alert]"`（4）、`./ut "[strategy_engine]"`（6）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（10）、`./ut "[strat_position]"`（3）。
+默认选项 **409** 个用例（开 ZMQ/AMQP 与 CTP，不含 `[hide]` 性能项；另开 `-DPLOUTUS_BUILD_REM=ON` 再多 2 个，共 411）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（34）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（56，`trade_server_test.cpp` 共 64 例）、`./ut "[split]"`（8）、`./ut "[order_manager]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（11）、`./ut "[ftdc]"`（34）、`./ut "[spsc]"`（5）、`./ut "[ctp][td]"`（21）、`./ut "[ctp_config]"`（4）、`./ut "[risk_config]"`（5）、`./ut "[actor]"`（7）、`./ut "[engine]"`（9）、`./ut "[shutdown]"`（7）、`./ut "[capital_check]"`（3）、`./ut "[position_check]"`（2）、`./ut "[alert]"`（4）、`./ut "[strategy_engine]"`（6）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（10）、`./ut "[strat_position]"`（3）。
 
 完整说明（`regression_fixture.h`、`config_fake::init_conf_zero_risk`、目录布局）：[tests/README.md](../tests/README.md)。
 

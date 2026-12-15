@@ -25,7 +25,6 @@
 - [ ] **REM 断线后不重新登录**（实盘只用 CTP，暂缓）：SDK 没说会自动重连。做法：`needs_reconnect()` 为真，`do_reconnect()` 先 `DisConnServer` 再 `ConnServer`；`OnConnection` 带错误码按断线处理；本地主动断开（`LOCAL_DISCONN_SERVER`）不算断线
 - [ ] **XTP / REM 行情 API 断线后不重新登录**（实盘只用 CTP，暂缓）：这两种行情 API 不自动重连，行情模板没有重连线程，重订阅用不上，那一路要重启才恢复
 - [ ] **FTDC 行情：重新登录失败后不再重试**：`OnFrontConnected` 里登录请求没发出去、或登录应答失败，都只记日志；连接还在就不会再来 `OnFrontConnected`，这一路一直连着却没有行情，md 也没有状态推送。CTP 行情前置基本不校验账号，概率低。做法：订阅线程每秒醒来时，连着但没登录就带退避重发登录
-- [ ] **`PLOUTUS_LOGD` 的参数总会求值**：宏展开成函数调用，`nano_to_string` 之类的参数不开 debug 也会算。改成先判级别再求值（宏之后不能再当表达式用）
 - [ ] **USTP FAK 部分成交的订单回报**（实盘只用 CTP，暂缓）：`PartTradedNotQueueing` 把剩余量直接设成 `VolumeTraded`，只在成交回报晚于订单回报时才对；成交回报先到时剩余量算错、订单不结束。应改成和「已撤且有成交」分支一样按已累计的量扣减
 - [ ] **XTP 成交 / 撤单回报记不进 Ts 账本**（股票，不在使用范围，暂不修）：订单事件的 `volume` 填累计成交量（应为本次增量），没填 `filled_volume` / `cancel_volume`，撤单时 `remain_volume` 填的是撤单量；成交回报直接丢弃。账本的累计量检查不过，订单和冻结资金一直挂着
 
@@ -61,7 +60,7 @@
 - **CI 流水线**：`ci.yml` — **`check-cpp-format.py`** → build → RPM smoke/artifact/verify → C++ demo `backtest` → Python/Replay smoke → `ploutus_ut`；步骤索引见 [`scripts/README.md`](scripts/README.md) §与 CI 的对应关系
 - **第三方依赖**：默认 **vendored** — `PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_LIBS=OFF`（`cmake/PloutusThirdparty.cmake`）；离线拉取 `bash thirdparty/fetch-vendor.sh`；EL7 系统 `librabbitmq-devel` 见 `cmake/rabbitmq-c-system-compat`
 - **C++ demo**：`src/examples/cpp/` **37** 个可执行 `demo_*`（含条件编译 XTP/REM/USTP/L2 Md dump）；离线 **24** 个（`run-cpp-demos.sh core`）
-- **单测**：`ploutus_ut` 默认选项 **408** 例（另开 REM 为 410），加隐藏用例再多 3 个（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **64** 例（`[trade_server]` **52**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**、`[actor]` **7**、`[alert]` **4**、`[strategy_engine]` **6**；`[order_handler]` **10**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
+- **单测**：`ploutus_ut` 默认选项 **409** 例（另开 REM 为 411），加隐藏用例再多 3 个（随 CTP/REM/ZMQ/AMQP 条件编入增减）；`[regression]` **34**（策略 25 + bridge 9）、`[bridge]` **14**；`tests/trade/trade_server_test.cpp` **64** 例（`[trade_server]` **52**、`[self_trade]` **8**、`[margin]` **9**）；`[engine]` **9**、`[shutdown]` **7**、`[actor]` **7**、`[alert]` **4**、`[strategy_engine]` **6**；`[order_handler]` **10**、`[strat_position]` **3**；[`tests/README.md`](tests/README.md)
 - **C++ 排版**：见 [`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)；本地 `python3 scripts/format-cpp.py` / `python3 scripts/check-cpp-format.py`
 - **未编入 `ploutus_core` 的 `.cpp`**：仅 [`broker_t.cpp`](src/core/pricer/broker_t.cpp)（FIX 实验，默认不编入；见 [`src/core/README.md`](src/core/README.md) §未编入 ploutus_core）
 - **示例覆盖率**：10 个适配器的最小 Md 接入示例已齐（Python + C++ 或 `demo_md_l2_dump`）；L2 通用模板 [`md_l2_template.py`](src/examples/python/adapters/md_l2_template.py) + [ADAPTERS.md](docs/ADAPTERS.md)
