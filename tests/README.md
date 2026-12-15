@@ -56,7 +56,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 ./ut "[bridge][regression][feed]"   # bridge feed/spit 行为 5 例
 ./ut "[bridge][regressionv3]"       # regressionv3_t + td_sim 2 例
 ./ut "[bridge][aggregate]"          # bridge_t PnL/lastupdate 聚合 3 例
-./ut "[exchange]"            # 20：md_replayer + td_rander + td_pats + td_console
+./ut "[exchange]"            # 29：md_replayer 3 + td_rander 12 + td_pats 2 + td_console 12
 ./ut "[adapter][ctp]"         # CTP tick 映射与回报（需 CTP SDK 已编入）
 ./ut "[adapter][rem]"         # REM EES tick 映射（需 -DPLOUTUS_BUILD_REM=ON 且 REM SDK 在树内）
 ./ut "[zmq][middleware]"     # 需 cmake 时 PLOUTUS_BUILD_ZMQ=ON
@@ -128,7 +128,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[order_handler]` | `strategy/order_handler_test.cpp` | 策略本地仓位账：PLC_ORD 预扣、ORD_STS 增量更新、不向 Ts 查询；第一条回报按 `logical_id` 认领未确认单（乱序、迟到回报）；报价按当日涨跌停截、涨跌停变化时发 `PRC_LMT` |
 | `[price_limit]` | `trade/risk_config_test.cpp`、`strategy/order_handler_test.cpp` | 当日涨跌停：策略买价不高于涨停、卖价不低于跌停，变化时先发 `PRC_LMT` 再发单；Ts 用行情给的涨跌停拒界外价格，`reload_config` 不清掉，无效值回到配置（**2** 例，分别也带 `[risk_config]`、`[order_handler]`） |
 | `[exchange]` `[md_replayer]` | `backtest/md_replayer_test.cpp` | 录播 `SUB_MKT` → `ACK_MKT` → `PUB_MKT` 步进；回调里关停当前这条推完就返回、别的线程关停等回放返回（**3** 例，2 例也带 `[shutdown]`） |
-| `[exchange]` `[td_rander]` | `backtest/td_rander_test.cpp` | 放行率 / 拒单率边界、固定 seed 可复现、拒单累计量自洽（**5** 例；Ts 记账另 1 例在 `trade_server_test.cpp`） |
+| `[exchange]` `[td_rander]` | `backtest/td_rander_test.cpp` | 放行率 / 拒单率边界、固定 seed 可复现、拒单累计量自洽；订阅行情后按盘口撮合：不穿价 GFD 挂着等行情走到、穿价按对手价成交、IOC 不穿价撤单、涨跌停价上的止盈单挂着直到撤单、市价单看对手侧有没有量、没有行情的合约仍按委托价成交、`watch_market` 订阅（**12** 例；Ts 记账另 1 例在 `trade_server_test.cpp`） |
 | `[exchange]` `[td_pats]` | `backtest/td_pats_test.cpp` | PATS 仿真撮合（**2** 例） |
 | `[exchange]` `[td_console]` | `trade/td_console_test.cpp` | 控制台：按合约路由、盘口定价单等行情、一键平仓 / 换仓按真实行情链路触发、发单时不持锁（**12** 例） |
 | `[md_merger]` | `md/md_merger_test.cpp` | 多路行情去重、主备切换、跨交易日 |
@@ -338,10 +338,10 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（默认选项：开 ZMQ/AMQP 与 CTP，不含 `[hide]`） | **424**（另开 REM 再多 2 个） |
-| 含 `[hide][perf]` 等性能用例 | **427** |
+| 默认 `ploutus_ut`（默认选项：开 ZMQ/AMQP 与 CTP，不含 `[hide]`） | **431**（另开 REM 再多 2 个） |
+| 含 `[hide][perf]` 等性能用例 | **434** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
-| `./ut "[exchange]"` | **22** |
+| `./ut "[exchange]"` | **29** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **34** |
 | `./ut "[bridge]"` | **14** |
 | `./ut "[trade_server]"` | **57**（`trade_server_test.cpp` 53 例 + `order_split_test.cpp` 4 例；`trade_server_test.cpp` 共 65 例） |

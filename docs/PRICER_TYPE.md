@@ -266,12 +266,14 @@ Bar 聚合辅助：[`utils.h`](../src/core/pricer/strategy/utils.h) 的 `update_
 | **中文** | 日内量价 + 持仓量（OI）突破 |
 | **触发** | **PUB_MKT**；**5 段 `check_points`** + `volume_thresholds` map（stage 0~5 状态机） |
 | **校准** | `open_volume_time` 记 open_volume；`base_volume_time` 前持续更新 `base_volume` |
-| **决策** | checkpoint 满足：**区间成交量 > thresh×base_volume** 且 **OI 增加**（`oi_close > oi_open`）且 **价格有方向**（`px_close ≠ px_open`）→ 按 `stops_sizes` 多档 `place_limit_order` bracket；`flat_time` 后 `terminate` |
+| **决策** | 第 1 个 checkpoint 只定起点；之后每个 checkpoint 看上一段：**区间成交量 > thresh×base_volume** 且 **OI 增加**（`oi_close > oi_open`）且 **价格有变动**（`px_close ≠ px_open`）→ 顺价格方向按 `stops_sizes` 多档 `place_limit_order` bracket，**当天不再开仓** |
+| **下单** | 开仓 GFD 被动挂单：多挂买一、空挂卖一；每档止损 = `stops_sizes` 的键（tick）；止盈固定 10000 tick（截到涨跌停），等于不止盈 |
+| **收盘** | `flat_time`（交易时段内）或 CLOSE_TIME → `losswin_handler::terminate(terminate)`：撤未成交单，分 `terminate` 个 tick 平仓，之后 STOPPED |
 | **因子** | **不订阅** Signal Server（`use_signal=false`，`signal_ready=0`） |
 | **配置** | `checkpoints`, `volume_thresholds`, `stops_sizes`, `open_volume_time`, `base_volume_time`, `flat_time`, `terminate` |
 | **代码** | [`modes/intraday_volume_mode_t.cpp`](../src/core/pricer/strategy/modes/intraday_volume_mode_t.cpp) |
 
-**vs VOLUME_***：纯行情量价/OI，**无因子**；多档 bracket 由 `stops_sizes`/`take_profit`/`stop_loss` 数组定义。
+**vs VOLUME_***：纯行情量价/OI，**无因子**；多档 bracket 由 `stops_sizes` 定义（每档手数 + 止损 tick，无止盈）。配置注意事项见 [CONFIG.md §4.10](CONFIG.md#410-intraday_volume)。
 
 ### 6.4 成交量系对比
 
@@ -280,7 +282,7 @@ Bar 聚合辅助：[`utils.h`](../src/core/pricer/strategy/utils.h) 的 `update_
 | 触发 | checkpoint 时刻 + 区间放量 | 量 bar 阈值 | checkpoint + 量 + OI + 价 |
 | 因子 | ✓ | ✓ | ✗ |
 | signal 合成 | Mean/Px/Std 位掩码 | Mean/Px/TopStd | 价格方向 |
-| 交易次数 | `one_reverse` 可选 | `max_trades` 递减 | 每 stage 一次 |
+| 交易次数 | `one_reverse` 可选 | `max_trades` 递减 | 每天最多开仓一次 |
 
 ---
 

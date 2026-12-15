@@ -6,6 +6,8 @@
  *
  * MdReplayer（*.new tick 流水）-> Ss（实时算因子）-> Ts
  * -> regression 策略。与 src/examples/python/backtest/run_factor_replay.py 同一条链路。
+ * 柜台是 td_rander：订阅交易合约的行情，按买一卖一撮合，不穿价的 GFD 挂着等行情走到（止盈单挂在涨跌停价上不会成交）。
+ * 每推一个 tick 等 Ts 处理完，策略因这个 tick 发的单在下一个 tick 之前到柜台。
  *
  * 先准备 tick 文件（在仓库根目录执行）：
  *   bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
@@ -20,6 +22,8 @@
 #include <ploutus/backtest/exchange/md_replayer_t.h>
 #include <ploutus/pricer/strategy/regression_t.h>
 #include <ploutus/runtime/engine_t.h>
+#include <ploutus/utils/strategy_parser_t.h>
+#include <ploutus/utils/symbol_parser_t.h>
 
 using namespace ploutus;
 using namespace ploutus::examples;
@@ -60,15 +64,23 @@ int main(int argc, char** argv)
     engine_t engine;
     auto td = engine.add(engine_t::role_t::td, std::make_shared<td_rander_t>(seed, pass_rate), "td_rander");
     auto md = engine.add(engine_t::role_t::md, std::make_shared<md_replayer_t>(files), "md_replayer");
+    // td 先于 Ss 订阅：同一个 tick 先更新柜台盘口，策略因这个 tick 发的单按这个 tick 的盘口撮合
+    const auto contract = ploutus::utils::symbol_parser_t::get_contract(ploutus::utils::strategy_parser_t::get_string_param(strategy_name(), "trade_symbol"));
+    td->watch_market(md, contract);
     auto ss = engine.add(engine_t::role_t::signal, signal_server_t::new_signal_server(md, false), "ss");
     auto ts = engine.add(engine_t::role_t::trade, trade_server_t::new_trade_server(td), "ts");
     auto strat = engine.add(engine_t::role_t::strategy,
                             regression_t::new_strategy(strategy_name(), trading_day(), ts, ss), strategy_name());
 
     strat->start();
-    const size_t ticks = md->run(0);
-    // 回放在本线程同步推送，Ts 在自己的线程上处理订单：等它处理完排队的单和回报，汇总才完整
-    ts->wait_idle();
+    // 回放在本线程同步推送，Ts 在自己的线程上处理订单：每个 tick 之后等它处理完排队的单和回报，
+    // 下一个 tick 才推给柜台撮合，汇总也才完整
+    size_t ticks = 0;
+    while (md->run(1) > 0)
+    {
+        ++ticks;
+        ts->wait_idle();
+    }
 
     std::cout << "--- result ---\n";
     std::cout << "ticks replayed : " << ticks << "\n";

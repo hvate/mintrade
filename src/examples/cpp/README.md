@@ -534,6 +534,8 @@ build/bin/demo_bar_factor
 
 **链路**：`MdReplayer` → `Signal Server`（实时算因子）→ `Trade Server` + `TdRander` → `regression` 策略。
 
+`TdRander` 订阅交易合约的行情（先于 Ss 订阅，同一个 tick 先更新柜台盘口），按买一卖一撮合：穿价单按对手价成交，不穿价的 GFD 挂到行情走到委托价为止，IOC 不穿价撤单。回放每推一个 tick 等 Ts 处理完，策略因这个 tick 发的单在下一个 tick 之前到柜台。`PLOUTUS_TD_PASS_RATE` < 1 时部分单在柜台被随机撤掉。
+
 ```bash
 export PLOUTUS_REPLAY_DIR=src/examples/python/replayed_futures
 build/bin/demo_historical_tick_replay

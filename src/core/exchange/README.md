@@ -34,7 +34,7 @@ src/core/exchange/（本目录，实盘侧，无厂商 SDK）
 src/core/backtest/exchange/（回测 / 联调用，命名空间同为 ploutus::exchange）
     md_replayer_t          ← 离线 Md，替代实盘
     td_sim_i + td_market_t / td_pats_t   ← bridge 仿真 Td
-    td_rander_t            ← 即时 synthetic 回报（压测）
+    td_rander_t            ← 随机回报；可订阅行情按盘口撮合（压测、单遍回放）
 ```
 
 ```mermaid
@@ -104,7 +104,7 @@ src/core/backtest/exchange/
 ├── td_sim_i.*            # 仿真 Td 抽象：SUB_SYM、统计、process_orders 钩子
 ├── td_market_t.*         # 即时全成 + slippage（回测默认）
 ├── td_pats_t.*           # PATS 风格撮合（细粒度排队模型）
-└── td_rander_t.*         # 随机拒单/撤单装饰（Ts 压测）
+└── td_rander_t.*         # 随机拒单/撤单；订阅行情后按盘口撮合（Ts 压测、单遍回放）
 ```
 
 | 录播格式 | 使用方 | 说明 |
@@ -123,7 +123,7 @@ src/core/backtest/exchange/
 | `td_sim_i` | `sender_i` + `receptor_i` | 仿真柜台基类：`subscribe` 向 Md 发 **`SUB_SYM`**；子类实现 `send(PLC_ORD)`、`recv(PUB_MKT)`、`process_orders()`；汇总拒单/成交统计 |
 | `td_market_t` | `public td_sim_i` | tick 末 **process_orders** 即时全成；成交价 = 限价 ± **slippage（tick）**；不读 bid/ask、不区分 IOC/GFD；回报 NEW → ACCEPT → FILLED |
 | `td_pats_t` | `public td_sim_i` | PATS 语义：原生 `types::market_data_t` 缓存、本地 `local_id` 分配；适合替换 `td_market_t` 做更细撮合实验 |
-| `td_rander_t` | `public sender_i` | 收到 `PLC_ORD` 后**立即**合成 `ORD_STS` 链：NEW → ACCEPT → FILLED / CANCEL，或 NEW → REJECT。每单抽一次 u：`u < reject_` 拒单（默认 0，即不拒单），否则 `u >= pass_` 撤单，其余成交；拒单整单作撤、累计量自洽。**不**读行情、**不**用于 bridge 回测 |
+| `td_rander_t` | `public sender_i`, `public receptor_i` | 收到 `PLC_ORD` 后同步合成 `ORD_STS` 链：NEW → ACCEPT → FILLED / CANCEL / 挂着，或 NEW → REJECT。每单抽一次 u：`u < reject_` 拒单（默认 0，即不拒单），否则 `u >= pass_` 撤单，其余放行；拒单整单作撤、累计量自洽。放行的单：没有该合约行情时按委托价全部成交；`watch_market(md, contract)` 订阅之后按买一卖一撮合（见下）。**不**用于 bridge 回测 |
 | `ftdc::md_exchange_imp_t<…>` | SPI + 线程池 + `md_monitor_t` | CTP 风格 Md：登录、`SubscribeMarketData`、深度回调 → `market_data_t` → `PUB_MKT` |
 | `ftdc::td_exchange_imp_t<…>` | SPI | CTP 风格 Td：`PLC_ORD` → `ReqOrderInsert`；`OnRtnOrder/Trade` → `ORD_STS`；查询 → `QUE_ORD` 各类 `*_STS` |
 
@@ -131,12 +131,22 @@ src/core/backtest/exchange/
 
 | | `td_market_t` | `td_pats_t` | `td_rander_t` |
 |--|---------------|-------------|---------------|
-| 行情依赖 | 是（`SUB_SYM` + 每 tick `process_orders`） | 是 | 否 |
-| 撮合模型 | tick 末即时全成 + slippage | PATS 排队/成交 | 即时 synthetic 回报 |
+| 行情依赖 | 是（`SUB_SYM` + 每 tick `process_orders`） | 是 | 可选（`watch_market` 后按盘口撮合） |
+| 撮合模型 | tick 末即时全成 + slippage | PATS 排队/成交 | 无行情：即时按委托价成交；有行情：按买一卖一撮合 |
 | bridge 回测 | **推荐默认**（`TdMarket(slippage)`） | 可选（`demo_bridge_marketdata`） | **勿用**（见 BACKTEST 说明） |
 | Python | `simulator.TdMarket(md, slippage)` | `simulator.TdPats(md)` | `mkt.TdRander(seed, pass_rate, reject_rate)` |
 
-`td_rander_t` 用于 **Trade Server + 策略** 联调时模拟拒单/撤单路径；拒单概率为构造参数 `td_rander_t(seed, pass, reject)`，Python 为 `mkt.TdRander(seed, pass_rate, reject_rate)`。`mkt.Ts` 构造时对 `TdRander` **跳过** `init_query`（无真实持仓查询）。
+`td_rander_t` 用于 **Trade Server + 策略** 联调时模拟拒单/撤单路径，以及 `demo_historical_tick_replay` 单遍回放；拒单概率为构造参数 `td_rander_t(seed, pass, reject)`，Python 为 `mkt.TdRander(seed, pass_rate, reject_rate)`。
+
+`watch_market(md, contract)` 之后，放行的单按该合约最新买一卖一撮合：
+
+- 买价 ≥ 卖一（卖价 ≤ 买一）且对手侧有量：立即按对手价全部成交；市价单只要对手侧有量就按对手价成交
+- 不穿价的 GFD 挂着，后续 tick 卖一降到买价（买一升到卖价）时按委托价全部成交；挂在涨跌停价上的止盈单因此不会成交
+- 不穿价的 IOC、对手侧没量的市价单撤单
+- `ABT_ORD` 撤挂着的单；已成交、已撤的单不回
+- 不模拟部分成交和排队；成交回报同时填 `price` 和 `avg_filled_px`（策略按后者记 IOC 成交）
+
+挂单成交的回报在行情线程上发出（Ts 收回报会投递到自己的工作线程）。Python 的 `mkt.TdRander` 没有绑定 `watch_market`，仍是发单即成交。`mkt.Ts` 构造时对 `TdRander` **跳过** `init_query`（无真实持仓查询）。
 
 ---
 

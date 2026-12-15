@@ -76,7 +76,7 @@ build/bin/demo_live_trading_system
 | 变量 | 默认 | 说明 |
 |------|------|------|
 | `PLOUTUS_TD_SIM` | `rander` | `rander` = `TdRander`；`market` = `TdMarket`（需 tick 定价） |
-| `PLOUTUS_TD_PASS_RATE` | `1.0` | `TdRander` 成交率 |
+| `PLOUTUS_TD_PASS_RATE` | `1.0` | `TdRander` 放行率（其余随机撤单）；C++ `demo_historical_tick_replay` 里放行的单按盘口撮合，Python `mkt.TdRander` 放行即成交 |
 | `PLOUTUS_SLIPPAGE` | `0.0` | `TdMarket` 滑点（tick 数） |
 
 实盘替换：仅将 `md_replayer_t` 换为交易所 `Md` 适配器；`Ss` / `Ts` / `regression_t::new_strategy` 组装不变。仿真 Td 换为真实 `Td` 连柜台。
@@ -446,7 +446,7 @@ JSON **对象**，由 [`risk_config_t::parse`](../src/core/trade/risk/risk_confi
 | `PLOUTUS_CONFIG_DIR` | conf 目录（默认仓库根 `config/`） |
 | `PLOUTUS_REPLAY_TICKS` | 自动生成小样 tick 条数（默认 `200`） |
 | `PLOUTUS_REPLAY_BASE_PX` | 小样基准价（默认 `3200`，rb） |
-| `PLOUTUS_TD_PASS_RATE` | `TdRander` 成交率（路径 A，默认 `1.0`） |
+| `PLOUTUS_TD_PASS_RATE` | `TdRander` 放行率（路径 A，默认 `1.0`；C++ demo 放行的单按盘口撮合） |
 | `PLOUTUS_SLIPPAGE` | `TdMarket` 滑点（路径 B，默认 `0.0`） |
 
 示例：

@@ -509,16 +509,27 @@ Bar / TOP / losswin 系、`DAILY_PLAIN`、`INTRADAY_VOLUME` **无** bigsig。
 
 | 字段 | 必填 | 类型 | 说明 |
 |------|:----:|------|------|
-| `volume_thresholds` | 是 | map | **5 个** checkpoint 时刻 → 放量倍数；键须与 `checkpoints` 一致 |
-| `checkpoints` | 是 | string[] | **5 个**时刻 |
-| `stops_sizes` | 是 | map | 止损 tick → 手数；**1–5** 档 |
-| `terminate` | 是 | uint | 终止阶段编号 |
-| `flat_time` | 是 | string | 日末强平 |
+| `volume_thresholds` | 是 | map | **5 个** checkpoint 时刻 → 放量倍数；键须与 `checkpoints` 逐个相同。某个键对不上时，该检查点的倍数按 0 处理（等于不看放量），启动时不报错 |
+| `checkpoints` | 是 | string[] | **5 个**时刻。第 1 个只是第一段的起点，它在 `volume_thresholds` 里的倍数用不到；后 4 个各结束一段并做一次判断 |
+| `stops_sizes` | 是 | map | 止损 tick → 手数；**1–5** 档，每档一张开仓单、各自止损。止盈固定 10000 tick（截到涨跌停价挂着），等于不止盈 |
+| `terminate` | 是 | uint | 到 `flat_time` 后分几个 tick 平完：前 N−1 个 tick 把仓位大致均分着平（IOC，挂对手价），最后一个 tick 把剩余全部按对手价 ±2 tick 的 IOC 平掉；IOC 没成交的部分加回待平量，下个 tick 再平。填 1 就是一次全平 |
+| `flat_time` | 是 | string | 收盘前停止：撤掉未成交的开仓单和止盈单，按 `terminate` 平仓，然后策略停止（当天不再交易） |
 | `open_volume` / `base_volume` | 否 | uint | 开盘 / 基准量初值 |
-| `open_volume_time` | 否 | string | 默认 `"09:00:00"` |
-| `base_volume_time` | 否 | string | 默认 `"09:30:00"` |
+| `open_volume_time` | 否 | string | 默认 `"09:00:00"`；此后第一个 tick 的累计成交量记为 open_volume |
+| `base_volume_time` | 否 | string | 默认 `"09:30:00"`；`open_volume_time` 到此时刻的成交量就是基准量 |
 
-**不需要** `signals`。逻辑见 [PRICER_TYPE.md §7](PRICER_TYPE.md#7-intraday_volume值-12)。
+**不需要** `signals`。逻辑见 [PRICER_TYPE.md §6.3](PRICER_TYPE.md#63-intraday_volume值-12)。通用字段里的 `size` 在这个模式不决定手数（手数看 `stops_sizes`），只用来换算 `max_loss` / `unrealized_max_loss`，建议填各档手数之和。
+
+配置时注意：
+
+- **一次运行只管一个时段。** 到 `flat_time` 停止只比较一天里的时刻：日盘写 `flat_time = "14:55:00"`，如果 `trading_hours` 里也有夜盘，21:00 的行情一来就算"已过 14:55"，策略直接停止，第二天日盘也不交易。所以要么只写日盘时段，要么所有时刻（`open_volume_time`、`base_volume_time`、`checkpoints`、`flat_time`）都按夜盘写。
+- **不要只配 `force_flat_seconds` 不配 `force_flat_times`。** 那样每段交易时间的收盘（如 10:15、11:30）前都会进入 CLOSE_TIME，这个模式遇到 CLOSE_TIME 就平仓停止，10:15 之前就停了。收盘平仓交给 `flat_time` 即可。
+- **进程要在 `open_volume_time` 之前启动。** 晚于它启动，open_volume 取的是启动后第一个 tick，基准量偏小；晚于 `base_volume_time` 才启动、又没配 `base_volume`，基准量是 0，放量条件恒成立。
+- **每天最多开一次仓。** 某个检查点条件满足就按各档开仓，当天不再开新仓。开仓单是被动挂单：开多挂买一价、开空挂卖一价，行情直接跑走时可能不成交，到 `flat_time` 撤掉。
+- 用日盘配置时，进程不要跨夜盘运行：夜盘的每个 tick 都在 `stime`～`etime` 之外，会各打一条 WARN。
+- **账户风控里这个合约的 `close_order` 要配 3（平今优先）。** 这个模式当天开仓、当天止损或收盘平仓，平的都是今仓。配 2（有昨仓才平昨）或缺省 0 时，Ts 把止损和收盘的卖单（买单）落成反向开仓，账户留下多空锁仓：一天一次 2 手的交易收盘后是多 2 手、空 2 手，手续费和保证金都多一份。见 [`close_order`](#riskconf)。
+
+示例：[`config/strategy_info.conf`](../config/strategy_info.conf) 里的 `rb.intraday_volume`（rb 日盘，基准量取 09:00～09:30，之后每 30 分钟交易时间判断一次，倍数 1.0 只是起步值，未经回测）。可以用 `PLOUTUS_STRATEGY=rb.intraday_volume` 跑 `demo_historical_tick_replay` 回放一天 tick，看开仓、止损、收盘平仓的委托和回报。
 
 #### 4.11 `DAILY_PLAIN`
 
