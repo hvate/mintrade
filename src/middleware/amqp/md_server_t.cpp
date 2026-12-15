@@ -79,13 +79,13 @@ class md_server_t::server_imp_t
         };
 
     public:
-    	server_imp_t(const std::string& host, const int& port, const std::string& user, const std::string& password, std::shared_ptr<sender_i> exchange)
-       : channel_(host, port, user, password), exchange_(exchange)
-    	{
+        server_imp_t(const std::string& host, const int& port, const std::string& user, const std::string& password, std::shared_ptr<sender_i> exchange)
+          : channel_(host, port, user, password), exchange_(exchange)
+        {
             std::shared_ptr<fanout_t> fanout(new fanout_t(host, port, user, password));
             std::shared_ptr<subscriber_t> subscriber(new subscriber_t(exchange, fanout));
             channel_.add_consumer(channel_t::AMQ_DIRECT, "", subscriber);
-    	}
+        }
 
         void send(ploutus::protobuf::msg_t& req, std::shared_ptr<receptor_i> recptor)
         {

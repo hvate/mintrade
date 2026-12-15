@@ -28,9 +28,9 @@ namespace ploutus
         {
             public:
                 /* 发送请求；receptor 用于接收该请求对应的下行响应（ACK、PUB、ORD_STS 等）。 */
-       		    virtual void send(protobuf::msg_t& req, std::shared_ptr<receptor_i> receptor) = 0;
-       		    virtual ~sender_i() {}
-       };
+                virtual void send(protobuf::msg_t& req, std::shared_ptr<receptor_i> receptor) = 0;
+                virtual ~sender_i() {}
+        };
     }
 }
 

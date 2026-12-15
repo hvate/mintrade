@@ -66,8 +66,8 @@ namespace ploutus
                     weight_func_t weight_func_;  // TYPE 或 PXDIFF 买卖侧权重
                     tv_pwr_func_t tv_pwr_;       // 最终 sqrt(v1/v2) 类组合函数
                     double multiplier_;          // 成交量缩放（signals.conf）
-                    		            double ticksize_;            // tv_pwr 第三参数；合约 tick
-                    datum_t<data_t> datum_;        // zero_valfunc；仅计数与 cum_val 首尾差
+                    double ticksize_;            // tv_pwr 第三参数；合约 tick
+                    datum_t<data_t> datum_;      // zero_valfunc；仅计数与 cum_val 首尾差
             };
         }
     }

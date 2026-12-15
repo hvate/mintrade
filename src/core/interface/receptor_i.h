@@ -20,14 +20,14 @@ namespace ploutus
 {
     namespace i
     {
-        	/* 下行消息回调：与 sender_i 配对，recv 处理推送或应答。 */
-        	class receptor_i
-        	{
-            	public:
-            		/* 处理下行 msg_t（PUB_MKT / PUB_SIG / ORD_STS 等）；type 决定 buf 指向的 protobuf 类型。 */
-            		virtual void recv(const protobuf::msg_t& resp) = 0;
-            		virtual ~receptor_i() {}
-        	};
+            /* 下行消息回调：与 sender_i 配对，recv 处理推送或应答。 */
+            class receptor_i
+            {
+                public:
+                    /* 处理下行 msg_t（PUB_MKT / PUB_SIG / ORD_STS 等）；type 决定 buf 指向的 protobuf 类型。 */
+                    virtual void recv(const protobuf::msg_t& resp) = 0;
+                    virtual ~receptor_i() {}
+            };
 
             /*
              * 强引用责任链：chain_ 持有 shared_ptr，适合长期固定的下游（如 order_handler → regression）。

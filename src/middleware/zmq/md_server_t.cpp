@@ -99,10 +99,10 @@ class md_server_t::server_imp_t
         };
 
     public:
-    	server_imp_t(const std::string& svr_addr, const std::string& pub_addr, std::shared_ptr<ploutus::i::sender_i> exchange)
-       : puller_(svr_addr, pub_addr, exchange)
-    	{
-    	}
+        server_imp_t(const std::string& svr_addr, const std::string& pub_addr, std::shared_ptr<ploutus::i::sender_i> exchange)
+          : puller_(svr_addr, pub_addr, exchange)
+        {
+        }
 
     private:
         puller_t puller_;
