@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 用 USTP 的 MduserApi（经 md_api_t 包一层）实例化 FTDC 行情模板。
  */
 #include "md_exchange_t.h"
 #include "USTPFtdcMduserApi.h"

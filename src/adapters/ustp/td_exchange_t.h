@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * td_exchange_t — ustp 交易 adapter，报单/撤单/查询转发至柜台。
+ * td_exchange_t — USTP 期货交易适配器，报单、撤单、查询转发到柜台。
  */
 #ifndef __USTP_TD_EXCHANGE_T__
 #define __USTP_TD_EXCHANGE_T__

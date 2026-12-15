@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 把 SIPUI 接口包成 FTDC 行情模板要的 API / SPI：按消息类型解析各市场行情，再实例化模板。
  */
 
 #include <ploutus/utils/cstr_copy.h>
@@ -373,36 +375,36 @@ namespace
         static const char* pnull = "NULL";
         static const struct MSGCODE 
         {
-            T_I32		icode;	///< ´íÎóÂë
-            const char* sdes;	///< ´íÎóÃèÊö
+            T_I32 icode;        // 错误码
+            const char* sdes;   // 错误描述
         }errcode[] =
         {
-            //¹«ÓÃ
+            // 公用
             { SIPE_OK, "OK" },
             { SIPE_ERR, "ERROR" },
             { SIPE_ERRHANDLE, "INVALID_SIPHANDLE" },
      
-            //TCPÍ¨Ñ¶²ã
+            // TCP 通讯层
             { SIPE_TCPCONNECTERR, "SIPE_TCPCONNECTERR" },
             { SIPE_PROXY_CONNECTERR, "SIPE_PROXY_CONNECTERR" },
             { SIPE_PROXY_AUTHERR, "SIPE_PROXY_AUTHERR" },
             { SIPE_DISCONNECT, "SIPE_DISCONNECT" },
             { SIPE_TCPIOERR, "SIPE_TCPIOERR" },
      
-            //TCPÏûÏ¢²ã
+            // TCP 消息层
             { SIPE_TCPMSGERR, "SIPE_TCPMSGERR" },
             { SIPE_TIMEOUT, "SIPE_TIMEOUT" },
      
-            //ÏûÏ¢´«Êä²ã´íÎó
+            // 消息传输层错误
             { SIPE_PKGFMT, "SIPE_PKGFMT" },
      
-            //Ð­Òé²ã
+            // 协议层
             { SIPE_PKGCODE, "SIPE_PKGCODE" },
             { SIPE_PKGDATA, "SIPE_PKGDATA" },
             { SIPE_ASYNCONNECTOK, "SIPE_ASYNCONNECTOK" },
             { SIPE_ASYNCONNECTERR, "SIPE_ASYNCONNECTERR" },
      
-            //Ó¦ÓÃ²ã
+            // 应用层
             { SIPE_VERSION, "SIPE_VERSION" },
             { SIPE_NOUSER, "SIPE_NOUSER" },
             { SIPE_USERAUTH, "SIPE_USERAUTH" },
@@ -428,8 +430,6 @@ namespace
             { SIPE_ERRARGS, "SIPE_ERRARGS" },
             { SIPE_DSLMAINEXIST, "SISIPE_DSLMAINEXIST" },
             { SIPE_SVRMEMERR, "SIPE_SVRMEMERR" },
-     
-           // { SIPE_USEREXDATE ,"SIPE_USEREXDATE"},
      
             { SIPE_SVREXIST, "SIPE_SVREXIST" },
      
@@ -577,8 +577,7 @@ namespace
             std::condition_variable cv_;
             std::map<std::string, int64_t> instr2total_volume_;
             std::map<std::string, int64_t> instr2total_value_;
-            // private:
-    }; // end class _spi_i
+    }; // class _spi_i 结束
 
     int32 _spi_i::ProcessL1SHMarketData(const T_SIPTAGMSG* ptag)
     {
@@ -1296,8 +1295,7 @@ namespace
         }
         else if (ptag->MsgType == 997)
         {
-            //std::string sHeartBeat((char*)&ptag->MsgData,ptag->MsgDataSize);
-            //PLOUTUS_LOGD("[sipui][do_msg] heart beat={}", sHeartBeat);
+            // 心跳，不处理
             return;
         }
 
@@ -1624,7 +1622,7 @@ namespace
                 break;
             }
 
-            case 10003://hk HL HK.JPY-HKD.HL todo
+            case 10003://hk HL HK.JPY-HKD.HL（汇率，只打日志）
             {
                 OMDMSG_CURRENCERATE* d = reinterpret_cast<OMDMSG_CURRENCERATE*>(pDataContent);
                 PLOUTUS_LOGD("[sipui] HK HL, 1 {} = {} HKD", d->sCurrencyCode, d->uCurrencyRate / float(10000));
@@ -1681,9 +1679,8 @@ namespace
                 break;
             }
 
-            case 11002://szop L1
+            case 11002://szop L1（未处理）
             {
-                //PSZOP_MARKETDATA d = reinterpret_cast<PSZOP_MARKETDATA>(pDataContent);
                 break;
             }
 
@@ -1720,7 +1717,7 @@ namespace
                 break;
             }
 
-            case 14001://INE JC todo
+            case 14001://INE JC（未处理）
             {
                 break;
             }
@@ -1769,7 +1766,7 @@ namespace
                 PLOUTUS_LOGW("[sipui] unknown msg type in DoMsg, type={}", ptag->MsgType);
                 break;
             }
-        }//end switch
+        } // switch 结束
     }
 
     void _spi_i::OnNotifyMsg(TPKG_SIP* pPkg) 
@@ -1812,12 +1809,11 @@ namespace
         {
             PLOUTUS_LOGD("[sipui][on_notify] PkgCode={} PkgSize={}\n", pPkg->PkgCode, pPkg->PkgSize);
         }
-    } // end OnNotifyMsg
+    } // OnNotifyMsg 结束
 
     class _api_t
     {
         public:
-            // check
             _api_t()
               : spi_(nullptr),
                 heartbeat_(0),
@@ -1825,19 +1821,16 @@ namespace
                 asyn_(false)
             {
             }
-            // check
             ~_api_t()
             {
                 UI_UnSubscribeAll(*handle_);
                 UI_Disconnect(*handle_);
                 UI_Close(*handle_);
             }
-            // check
             void Init()
             {
                 spi_->OnFrontConnected();
             }
-            // check
             void RegisterSpi(_spi_i* pspi)
             {
                 spi_ = pspi;
@@ -1850,7 +1843,6 @@ namespace
                 handle_.reset(&handle);
                 if (!handle_.get()) PLOUTUS_LOGW("[sipui][md] ui open error");
             }
-            // check
             void RegisterFront(char* pszFrontAddress)
             {
                 std::string ip = pszFrontAddress;
@@ -1865,10 +1857,9 @@ namespace
                 port_ = stoi(port);
             }
 
-            // check
             int SubscribeMarketData(char** ppInstrumentID, int nCount)
             {
-                // 每个code最多可能有五个订阅标签
+                // 每个代码最多五个订阅标签
                 std::vector<T_SSCTAG> subTags(static_cast<size_t>(5 * nCount + 1));
                 memset(subTags.data(), 0, subTags.size() * sizeof(T_SSCTAG));
                 int gtag_count = 0;
@@ -1913,7 +1904,6 @@ namespace
                 return 0;
             }
 
-            // check
             int UnSubscribeMarketData(char* ppInstrumentID[], int nCount)
             {
                 std::vector<T_SSCTAG> subTags(static_cast<size_t>(nCount + 1));
@@ -1925,8 +1915,7 @@ namespace
 
                     auto code_exch = sepstr(&ppInstrumentID[i][start], ".");
                     assert(code_exch.size() == 2);
-                    //string code = vec[0]
-                    //string exch = vec[1]
+                    // code_exch[0] 为代码，code_exch[1] 为交易所
                     std::string tag = code_exch[1] + "." + code_exch[0] + ".";
                     if (start == 0) 
                     {
@@ -1955,13 +1944,11 @@ namespace
                 return 0;
             }
 
-            // check
             void Release()
             {
                 delete this;
             }
 
-            // check
             int ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
             {
                 auto rt = UI_SetKeepAlive(*handle_,heartbeat_,30,1,3);
@@ -1970,7 +1957,7 @@ namespace
                 PLOUTUS_LOGI("[sipui][md] connect ret::{}, {}, asyn_={}", rt, GetErrDes(rt), (asyn_?"true":"false"));
                 if (rt != SIPE_OK) 
                 {
-                    PLOUTUS_LOGW("[sipui][md] ui login error! code:", GetErrDes(rt));
+                    PLOUTUS_LOGW("[sipui][md] ui login error! code={}, {}", rt, GetErrDes(rt));
                 }
                 else 
                 {
@@ -1992,7 +1979,7 @@ namespace
             int heartbeat_;
             int mode_;
             bool asyn_;
-    }; // end class _api_t
+    }; // class _api_t 结束
 
     typedef md_exchange_imp_t<_api_t, _spi_i, login_field_t, loginrsp_field_t, instr_field_t, md_data_t, rsp_info_t, to_market_data_t<md_data_t>> _imp_t;
 } // namespace

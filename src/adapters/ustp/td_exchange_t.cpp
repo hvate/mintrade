@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_exchange_t — 用 USTP 的 TraderApi 实例化 FTDC 交易模板：报单字段转换、本地报单号、委托状态映射、持仓查询。
  */
 #include <ploutus/utils/cstr_copy.h>
 #include "td_exchange_t.h"
@@ -338,7 +340,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               case USTP_FTDC_OS_Canceled:
                   if (order.VolumeTraded == 0)
                   {
-                      //CANCELLED and NO FILLED
+                      // 已撤且没有成交
                       result.set_status(order_result_t::CANCEL);
                       result.set_cancel(order.VolumeRemain * sign);
                       result.set_cancel_volume(order.VolumeRemain * sign);
@@ -348,18 +350,15 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                   }
                   else
                   {
-                      // In practice, SHFE send CANCEL msg when IOC order is partially filled
-                      // We ignore VolumeTraded since TRADE message should take care of it later
+                      // 实际上 IOC 单部分成交时上期所也会推撤单回报；成交量不在这里算，留给之后的成交回报
                       result.set_cancel(order.VolumeRemain * sign);
                       result.set_cancel_volume(result.cancel_volume() + result.cancel());
                       result.set_remain_volume(result.remain_volume() - result.cancel());
                       break;
                   }
               case USTP_FTDC_OS_PartTradedNotQueueing:
-                  // We don't set done as true
-                  // since a TRADE message should end this order
-                  // otherwise, order result will be deleted in TD
-                  // and we will miss the TRADE messsage
+                  // 不置 done：这笔委托要由之后的成交回报收尾；
+                  // 这里置了 done，Td 会删掉委托结果，后到的成交回报就找不到它了
                   result.set_remain_volume(order.VolumeTraded * sign);
                   result.set_cancel_volume(order.VolumeRemain * sign);
                   result.set_cancel(order.VolumeRemain * sign);

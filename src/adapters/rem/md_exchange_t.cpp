@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 把 REM 的 EESQuoteApi 包成 FTDC 行情模板要的 API / SPI，再实例化模板；字段映射见 md_mapping_t.h。
  */
 
 #include <ploutus/utils/cstr_copy.h>

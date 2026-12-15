@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_exchange_t — 把 REM 的 EesTraderApi 包成 FTDC 交易模板要的 API / SPI，再实例化模板；应答不带请求号的查询按发查询时记下的请求号归位。
  */
 
 #include <ploutus/utils/cstr_copy.h>
@@ -660,9 +662,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           ploutus::utils::copy_cstr(to.m_Account, account_);
           auto side = do_proto2td_direction(from, 1, 2);
           auto direct = do_proto2td_offsetflag(from, 0, 2, 2, 2);
-          // BUY 1 SELL 2
-          // OPEN 0 CLOSE 2 CLOSE_TODAY 2
-          // m_side: BUY_OPEN 1 BUY_CLOSE 3 SELL_OPEN 4 SELL_CLOSE 2
+          // side：买 1、卖 2；direct：开 0、平 / 平今 2
+          // m_Side 取值：买开 1、买平 3、卖开 4、卖平 2。side + direct 得 1 / 3 / 2 / 4，再把 2 和 4 对调
           to.m_Side = side + direct;
           if (to.m_Side == 2)
           {
@@ -681,7 +682,6 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           to.m_Qty = std::abs(from.volume());
           to.m_OptExecFlag = EES_ForceCloseType_not_force_close;
           to.m_Tif = do_proto2td_timecond(from, EES_OrderTif_IOC, EES_OrderTif_Day);
-          //to.m_Tif = EES_OrderTif_IOC;
           to.m_MinQty = 0;
           to.m_MarketSessionId = 0;
           to.m_HedgeFlag = EES_HedgeFlag_Speculation;
@@ -716,11 +716,6 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       virtual bool do_td2proto_result(const order_ex_t& order, const rsp_info_t& resp, order_result_t& result) override final
       {
           result.set_exchange_id(order.m_MarketOrderId);
-          // if(resp.ErrorID!=0)
-          // {
-          // result.set_cancel_volume(result.remain_volume());
-          // result.set_remain_volume(0);
-          // }
           return true;
       }
 

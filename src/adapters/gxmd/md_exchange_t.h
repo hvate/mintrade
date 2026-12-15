@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * md_exchange_t — gxmd 行情 adapter，订阅/接收 tick 并发布 market_data。
+ * md_exchange_t — 国信期货行情适配器（USTP / CFFEX 风格五档），订阅、接收 tick 并发布 market_data。
  */
 #pragma once
 

@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * md_exchange_t — dcel2 行情 adapter，订阅/接收 tick 并发布 market_data。
+ * md_exchange_t — 大商所 L2 行情适配器（DFITC L2），订阅、接收 tick 并发布 market_data。
  */
 #pragma once
 

@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 把 USTP L2 的 MdApi 包成 FTDC 行情模板要的 API / SPI，再实例化模板（五档映射用 to_l5_market_data_t）。
  */
 
 #include <ploutus/utils/cstr_copy.h>

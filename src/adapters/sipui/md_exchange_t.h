@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * md_exchange_t — sipui 行情 adapter，订阅/接收 tick 并发布 market_data。
+ * md_exchange_t — SIPUI 沪深 L2 行情适配器，订阅、接收 tick 并发布 market_data。
  */
 #pragma once
 

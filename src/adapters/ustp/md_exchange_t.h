@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * md_exchange_t — ustp 行情 adapter，订阅/接收 tick 并发布 market_data。
+ * md_exchange_t — USTP 期货行情适配器，订阅、接收 tick 并发布 market_data。
  */
 #ifndef __USTP_MD_EXCHANGE_T__
 #define __USTP_MD_EXCHANGE_T__

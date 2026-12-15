@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * md_exchange_t — xtp 行情 adapter，订阅/接收 tick 并发布 market_data。
+ * md_exchange_t — 中泰 XTP 行情适配器，订阅、接收 tick 并发布 market_data。
  */
 #ifndef __XTP_MD_EXCHANGE_T__
 #define __XTP_MD_EXCHANGE_T__
@@ -25,8 +25,7 @@ namespace xtp
             ~md_exchange_t();
 
             virtual void send(ploutus::protobuf::msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) override final;
-            // 断开柜台 API 并停掉本适配器的线程（FTDC 模板 shutdown）；幂等，不得在柜台回调线程上调用
-
+            /** 断开柜台 API 并停掉本适配器的线程（FTDC 模板 shutdown）；幂等，不得在柜台回调线程上调用 */
             void shutdown() override;
 
         private:

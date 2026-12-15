@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 把大商所 L2（DFITC）的 MdApi 包成 FTDC 行情模板要的 API / SPI，再实例化模板。
  */
 
 #include <ploutus/utils/cstr_copy.h>

@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 把 REMD 证券 L2 接口包成 FTDC 行情模板要的 API / SPI：快照、指数等消息转成统一行情结构，再实例化模板。
  */
 
 #include <ploutus/utils/cstr_copy.h>
@@ -395,9 +397,8 @@ namespace
                 double RATIO = 10000.0;
                 md.SnapShot.LastPrice = index->nLastIndex / RATIO;
                 md.SnapShot.TotalVolume = index->iTotalVolume;
-                // turnover不用除以ratio，和sipui一样
+                // 成交额不用除以 RATIO，与 sipui 相同
                 md.SnapShot.TotalTurnover = index->iTurnover;
-                //md.SnapShot.PrevClosePx = index->nPreCloseIndex / RATIO;
 
                 ftdc_write_yyyymmdd(md.TradingDay, index->nTradingDay);
                 ftdc_write_yyyymmdd(md.ActionDay, index->nActionDay);
@@ -426,7 +427,6 @@ namespace
                 md.SnapShot.LastPrice = ss->nMatch / RATIO;
                 md.SnapShot.TotalVolume = ss->iVolume;
                 md.SnapShot.TotalTurnover = ss->iTurnover;
-                //md.SnapShot.PrevClosePx = ss->nPreClose / RATIO;
                 std::string sub_instr = std::string(ss->szCode) + exchange + ".20";
                 if (volume_process(sub_instr, ss->iVolume, volume)) md.SnapShot.Volume = volume;
 
@@ -630,7 +630,6 @@ namespace
                     case REMD_SYS_TCP_RETRANSMIT_CONNECTED:
                         pConnect = static_cast<decltype(pConnect)>(msg->pData);
                         PLOUTUS_LOGW("[remd] remd sys tcp retransmit connected, svr_addr={} svr_port={} result={}", std::string(pConnect->szAddress), pConnect->nPort, pConnect->nConnectResult);
-                        //spi_->OnFrontConnected();
                         break;
 
                     case REMD_SYS_TCP_RETRANSMIT_DISCONNECTED:

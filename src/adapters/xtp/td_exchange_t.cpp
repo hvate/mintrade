@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_exchange_t — 把 XTP 的 TraderApi 包成 FTDC 交易模板要的 API / SPI，再实例化模板；断线后由模板的重连线程重新 Login。
  */
 
 #include <ploutus/utils/cstr_copy.h>

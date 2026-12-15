@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * md_exchange_t — remd 行情 adapter，订阅/接收 tick 并发布 market_data。
+ * md_exchange_t — 盛立 REM 证券深度行情适配器（REMD），订阅、接收 tick 并发布 market_data。
  */
 #pragma once
 

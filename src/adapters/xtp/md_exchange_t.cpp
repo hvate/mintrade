@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 把 XTP 的 QuoteApi 包成 FTDC 行情模板要的 API / SPI，再实例化模板。
  */
 
 #include "md_exchange_t.h"
