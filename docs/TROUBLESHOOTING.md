@@ -24,6 +24,17 @@ flowchart TD
 
 ## 构建阶段
 
+### 跑脚本报 `$'\r': 未找到命令` / `set: pipefail: 无效的选项名`
+
+脚本是 Windows 换行（CRLF）：多半是在 Windows 上用 `core.autocrlf=true` 检出后拷到 Linux。仓库里的 `.sh` 都是 LF，`.gitattributes` 也规定了 `*.sh` 一律按 LF 检出。已经拷过来的，在仓库根目录把脚本的 `\r` 去掉再跑（脚本用 bash 跑，不要用 `sh`）：
+
+```bash
+find . -type f -name '*.sh' -exec sed -i 's/\r$//' {} +
+bash thirdparty/fetch-vendor.sh --required
+```
+
+以后直接在 Linux 上 `git clone`，或在 Windows 上设 `git config --global core.autocrlf input` 再检出。
+
 ### `Skipping <name> adapter: vendor SDK missing`
 
 | 原因 | 处理 |

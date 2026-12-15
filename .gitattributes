@@ -1,0 +1,2 @@
+# Shell 脚本一律用 LF 检出：Windows 上 core.autocrlf=true 检出后拷到 Linux，脚本里的 \r 会让 bash 报 $'\r': 未找到命令
+*.sh text eol=lf
