@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * optional_field_t — 本模块核心类型声明。
+ * optional_field_t — 可选的 FIX 字段：独占持有一个值，没设置时为空。
  */
 #ifndef __PLOUTUS_FIX_TYPES_OPTIONAL_FIELD_T__
 #define __PLOUTUS_FIX_TYPES_OPTIONAL_FIELD_T__

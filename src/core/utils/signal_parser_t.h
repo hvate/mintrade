@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * signal_parser_t — 解析相关配置/输入文本。
+ * signal_parser_t — 读 signal 配置：按因子名取端口、合约、窗口长度、计算方式等参数，并做启动校验。
  */
 #ifndef __PLOUTUS_UTILS_SIGNAL_PARSER_T__
 #define __PLOUTUS_UTILS_SIGNAL_PARSER_T__

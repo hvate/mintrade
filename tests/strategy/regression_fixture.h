@@ -43,8 +43,12 @@ namespace regression_test
         md.bid[0].volume = 10;
         md.ask[0].price = ask;
         md.ask[0].volume = 10;
-        md.max_price = ask + 500.0;
-        md.min_price = bid - 500.0;
+        // 涨跌停一个交易日内不变：第一次填时按盘口 ±500 定下，之后不动
+        if (!(md.max_price > 0.0))
+        {
+            md.max_price = ask + 500.0;
+            md.min_price = bid - 500.0;
+        }
         md.lastprice = (bid + ask) * 0.5;
     }
 
@@ -117,6 +121,9 @@ namespace regression_test
                     md.contract = ploutus::utils::symbol_parser_t::get_contract(sub.name());
                     md.is_accept = true;
                     fill_native_md(md, md.contract, 3200.0, 3210.0, session_exchange_ns(9, 30));
+                    // 涨跌停由第一条行情定
+                    md.max_price = 0.0;
+                    md.min_price = 0.0;
                     receptor->recv(msg_t{msg_t::ACK_MKT, &md});
                 }
                 else if (msg.type == msg_t::SUB_SIG)
@@ -152,13 +159,11 @@ namespace regression_test
                 signal_md_[name].time = time;
             }
 
-            void update_md(const std::string& port, double bid, double ask, uint64_t exchange_ns)
+            /** dataserver_ns 为本地收到时间；0 表示 exchange_ns + 1ms。 */
+            void update_md(const std::string& port, double bid, double ask, uint64_t exchange_ns, uint64_t dataserver_ns = 0)
             {
                 auto* md = md_for_port(port);
-                if (md)
-                {
-                    fill_native_md(*md, md->contract, bid, ask, exchange_ns);
-                }
+                if (md) fill_native_md(*md, md->contract, bid, ask, exchange_ns, dataserver_ns);
             }
 
         private:

@@ -2,13 +2,13 @@
 
 > **本文件是 ploutus 运行时配置的权威说明**：四类 JSON conf（`signals` / `symbol` / `strategy` / `risk`）、CTP 连接 JSON、辅助模板与 fixtures。回测上下文与对齐清单见 [BACKTEST.md](BACKTEST.md) §7。
 
-示例与默认配置目录：**[`config/`](../config/)**（2026-06 自 `src/examples/python/` 迁出）。Python 通过 `ploutus_env.config_path(...)` 解析路径；C++ demo 通过 `PLOUTUS_CONFIG_DIR` 或 `demo_common.hpp` 相对路径解析。
+示例配置目录：**[`config/`](../config/)**。Python 通过 `ploutus_env.config_path(...)`、C++ demo 通过 `demo_common.hpp` 的 `config_dir()` 解析路径，两者默认都是仓库根 `config/`，换目录时设 `PLOUTUS_CONFIG_DIR`。
 
 ---
 
 ## config 目录总览
 
-本表仅列 **可提交 Git 的模板**（`*.example.*` 及 JSON 参考模板）。复制改名后填入本地值即可生成运行时 conf；**生产 JSON 须删除 `_meta` 块**。运行时文件（`signals.conf`、`ctp_config.json`、`instrs.txt`、`fixtures/` 等）的加载方式见 [路径解析与加载方式](#路径解析与加载方式)，字段说明见下文各专章。
+本表仅列 **可提交 Git 的模板**（`*.example.*`）。复制改名后填入本地值即可生成运行时 conf；**生产 JSON 须删除 `_meta` 块**。运行时文件（`signals.conf`、`ctp_config.json`、`instrs.txt`、`fixtures/` 等）的加载方式见 [路径解析与加载方式](#路径解析与加载方式)，字段说明见下文各专章。
 
 | 模板文件 | 复制为 | 用途 |
 |----------|--------|------|
@@ -17,10 +17,9 @@
 | [`strategy_info.example.conf`](../config/strategy_info.example.conf) | `strategy_info.conf` | 完整策略参数（回测/联调首选） |
 | [`strategy.example.conf`](../config/strategy.example.conf) | `strategy.conf` | 最小 Ts 骨架 stub（`rb.1`） |
 | [`risk.example.conf`](../config/risk.example.conf) | `risk.conf` | Trade Server 风控与保证金 |
-| [`ctp_config.example.json`](../config/ctp_config.example.json) | 任意路径（如 `ctp_config.json`） | CTP Md/Td 连接占位符；经 `PLOUTUS_CTP_CONFIG` 加载 |
+| [`ctp_config.example.json`](../config/ctp_config.example.json) | `config/ctp_config.json`（`chmod 600`，不进 git） | 柜台账号文件：C++ CTP demo 与 Python [`ploutus.accounts`](#ctp_configjson) 共用；见 [ctp_config.json](#ctp_configjson) |
+| [`ctp_config.multi.example.json`](../config/ctp_config.multi.example.json) | 同上 | 多个交易账户的写法（`run.accounts`），见 [多个交易账户](#多个交易账户c-demo_ctp_live) |
 | [`instrs.example.txt`](../config/instrs.example.txt) | `instrs.txt` | 中间件 Md 订阅合约列表（每行一个合约代码） |
-| [`ploutus.json`](../config/ploutus.json) | — | 旧版 ploutus 运行时 JSON **参考模板**（exchanges/pricers/dbs/run；不经 `conf.add`） |
-| [`template.json`](../config/template.json) | — | 更完整的 ploutus 运行时 JSON **参考模板**（含 LTS/AMQ、`run.instruments_file`） |
 
 ```bash
 cp config/signals.example.conf config/signals.conf
@@ -28,7 +27,7 @@ cp config/symbol_list.example.conf config/symbol_list.conf
 cp config/strategy_info.example.conf config/strategy_info.conf
 cp config/risk.example.conf config/risk.conf
 cp config/instrs.example.txt config/instrs.txt
-cp config/ctp_config.example.json /path/to/my_ctp.json   # export PLOUTUS_CTP_CONFIG=...
+cp config/ctp_config.example.json config/ctp_config.json && chmod 600 config/ctp_config.json   # 填真实账号
 ```
 
 ### 模板 vs 运行时配置
@@ -36,12 +35,12 @@ cp config/ctp_config.example.json /path/to/my_ctp.json   # export PLOUTUS_CTP_CO
 | 模式 | 文件 | 建议 |
 |------|------|------|
 | **可提交 Git 的模板** | `*.example.conf`、`*.example.json` | 保留占位符（`YOUR_*`）；`_meta` 块仅供阅读，**生产 JSON 须删除** |
-| **本地运行时** | `signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`risk.conf`、`ctp_config.json`、`ploutus.json`、`template.json` | 含真实合约/限额/凭证；根 [`.gitignore`](../.gitignore) **已忽略** `ctp_config.json` / `ploutus.json` / `template.json` |
+| **本地运行时** | `signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`risk.conf`、`ctp_config.json` | 含真实合约/限额/账号；账号文件 `ctp_config.json` 被根 [`.gitignore`](../.gitignore) 忽略，权限须为 600 |
 | **演示 stub** | `strategy.conf` 内 `rb.1` / `rb.test` | 缺 `trading_hours` 等字段，**勿作生产模板** |
 
 ### `.gitignore`（凭证 JSON）
 
-根目录 [`.gitignore`](../.gitignore) 已忽略下列本地运行时副本（模板 [`ctp_config.example.json`](../config/ctp_config.example.json) 仍跟踪）：
+根目录 [`.gitignore`](../.gitignore) 忽略下列本地文件（模板 [`ctp_config.example.json`](../config/ctp_config.example.json) 仍跟踪）：
 
 ```gitignore
 /config/ctp_config.json
@@ -49,7 +48,7 @@ cp config/ctp_config.example.json /path/to/my_ctp.json   # export PLOUTUS_CTP_CO
 /config/template.json
 ```
 
-若历史上已提交含真实 `user`/`password` 的文件，须 `git rm --cached` 后轮换口令；`risk.conf` / `symbol_list.conf` 等可按需自行追加忽略规则。
+这三个文件以前被 git 跟踪、含真实账号密码，示例脚本和 `tool.py` 里也写死过账号；现已从仓库删除，账号改由本地账号文件或环境变量提供（见 [ctp_config.json](#ctp_configjson)）。**旧密码仍在 git 历史和远端仓库里，必须到柜台改密码**。`risk.conf` / `symbol_list.conf` 等可按需自行追加忽略规则。
 
 ---
 
@@ -65,7 +64,7 @@ ploutus_env.setup()
 from ploutus import conf
 
 # 推荐：指向仓库 config/
-export PLOUTUS_CONFIG_DIR=config   # 或绝对路径
+export PLOUTUS_CONFIG_DIR=/path/to/conf   # 可选，默认仓库根 config/
 
 conf.add("signal", ploutus_env.config_path("signals.conf"))
 conf.add("symbol", ploutus_env.config_path("symbol_list.conf"))
@@ -75,10 +74,10 @@ conf.add("risk", ploutus_env.config_path("risk.conf"))
 
 | 环境变量 | 默认 | 说明 |
 |----------|------|------|
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python/`（相对示例脚本目录） | **推荐设为 `config` 或绝对路径**；勿指向 `build/ploutus` |
+| `PLOUTUS_CONFIG_DIR` | 仓库根 `config/` | 换一套 conf 时设为其目录；勿指向 `build/ploutus` |
 | `PLOUTUS_CTP_CONFIG` | — | CTP JSON 路径（见 [ctp_config.json](#ctp_configjson)）；不经 `conf.add` |
 
-C++ demo 默认 `PLOUTUS_CONFIG_DIR=src/examples/python`；使用 [`config/`](../config/) 时须 `export PLOUTUS_CONFIG_DIR=config`（见 [`demo_common.hpp`](../src/examples/cpp/demo_common.hpp)）。
+C++ demo 默认同样是仓库根 `config/`（见 [`demo_common.hpp`](../src/examples/cpp/demo_common.hpp)；相对路径按 cwd → 仓库根解析，从 `build/bin/` 运行也能找到）。录播目录与 conf 目录无关：默认 `src/examples/python/replayed_futures`，`PLOUTUS_REPLAY_DIR` 可改。
 
 ### `conf.add` 注册名与解析器
 
@@ -87,10 +86,26 @@ C++ demo 默认 `PLOUTUS_CONFIG_DIR=src/examples/python`；使用 [`config/`](..
 | `signal` | `signals.conf` | `signal_parser_t` | Signal Server（`signal_server_t`） |
 | `symbol` | `symbol_list.conf` | `symbol_parser_t` | Ss、regression、`order_ledger_t`（Ts 限价配置） |
 | `strategy` | `strategy_info.conf` / `strategy.conf` | `strategy_parser_t` | `regression_t::init()`、`prc.Strategy` |
-| `risk` | `risk.conf` | `risk_parser_t` | `order_ledger_t`（Ts 账本 / 风控配置） |
+| `risk` | `risk.conf` | `risk_config_t::parse` | Ts：`order_ledger_t`（账本 / 规则链）、`account_guard_t`（账户关卡） |
 | `vars` | `all_vars_list.conf` | 通用 `conf_t` | 仅 `test_conf.py` 演示 `conf.dump` |
 
-`conf.merge(name, path)` 可叠加同名校验块；`conf.dump(name, path)` 导出合并结果（见 [`test_conf.py`](../src/examples/python/test_conf.py)）。
+`conf.merge(name, path)` 可叠加同名校验块；`conf.dump(name, path)` 导出合并结果（见 [`test_conf.py`](../src/examples/python/tools/test_conf.py)）。
+
+### JSON 解析规则
+
+C++ 侧所有 conf 与 CTP JSON 都经 `ploutus::json`（仓库自带 simdjson 5.4.1，见 [`src/core/json/json.h`](../src/core/json/json.h)）读入。为兼容原 jsoncpp 的写法，读入时：
+
+| 写法 | 处理 |
+|------|------|
+| UTF-8 BOM | 去掉 |
+| `//` 行注释、`/* */` 块注释 | 当作空白 |
+| 对象/数组末尾多余的逗号 | 去掉 |
+| 同一对象里重复的键 | **后出现的覆盖前面的**，并打 WARN（带键路径），便于找出写重的地方 |
+| 根值之后还有别的内容（如两个对象首尾相接） | **解析失败**（jsoncpp 会忽略后面的内容，现在更严格） |
+
+解析失败时 `conf_t` 打 WARN `Failed to load configuration file=... error=...`，按空对象处理（取值全部落到默认值）；CTP demo 读 `ctp_config.json` 失败会直接报错退出。
+
+取值沿用 jsoncpp 规则：缺键或 `null` 给默认值；实数转整数截断、超出范围抛异常；bool 与数值互转；数值转字符串用最短的往返表示。字符串转数值、对象/数组转标量会抛 `std::runtime_error`，日志里能看到出错的键。`conf.dump` 按键名排序输出（3 空格缩进）。
 
 ### 四类 conf 与 CTP / 其它文件的关系
 
@@ -104,12 +119,8 @@ flowchart TB
     end
 
     subgraph env["环境变量 / 直读"]
-        ctp["ctp_config.json\nPLOUTUS_CTP_CONFIG"]
+        ctp["ctp_config.json（600）\nPLOUTUS_CTP_CONFIG"]
         instrs["instrs.txt\nopen()"]
-    end
-
-    subgraph legacy["参考模板（不经 conf.add）"]
-        tpl["template.json / ploutus.json"]
     end
 
     tick["tick / 实盘行情\nmarket_data.contract"]
@@ -122,13 +133,12 @@ flowchart TB
     strat --> sig
     strat --> sl
     risk --> sl
-    tpl -.->|"exchanges 布局参考"| ctp
 ```
 
 要点：
 
 - **策略全链路**（Ss → Strategy → Ts）只需四类 conf + 录播 tick；**不**读取 `ctp_config.json`。
-- **实盘/CTP demo** 额外需要 `PLOUTUS_CTP_CONFIG`（或 `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*` 环境变量）；JSON 布局与 `template.json` 的 `exchanges` / `run` 段一致。
+- **实盘/CTP demo** 额外需要账号：C++ demo 读 `PLOUTUS_CTP_CONFIG`（或 `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*` 环境变量），Python 柜台脚本经 `ploutus.accounts` 读同一个账号文件（或 `PLOUTUS_ACCOUNT_*` 环境变量）；布局见 [`ctp_config.example.json`](../config/ctp_config.example.json)。
 - **`instrs.txt`** 供 `zmqmd.py`、`amqmd.py` 等订阅列表，**不**经过 `conf_parser_t`。
 - **`all_vars_list.conf`** 与四类 conf 无交叉引用，仅演示配置合并。
 
@@ -238,7 +248,7 @@ JSON **对象**：顶层 **键 = port 名**（如 `rb`）。解析器：[`symbol
 | `commission` | 是 | 手续费率或固定费（见 `mode`） |
 | `mode` | 是 | `percentage`（费率 × 名义）或 `fixed`（费率 × 成交量） |
 | `symbol` | 否 | 品种代码（**解析器不读**；常与 port 相同，便于人工阅读） |
-| `max_price` / `min_price` | 否 | 涨跌停；缺省 **NaN**；策略设 `has_max_min` 时建议填写；**Trade Server** `price_limit_rule_t` 读 `order_ledger_t` 快照，在二者均有效时拒单（`EXCEED_PRICE_LIMIT`） |
+| `max_price` / `min_price` | 否 | 涨跌停；缺省 **NaN**；只在行情没给涨跌停时用：策略收到带涨跌停的行情后改用行情的，**Trade Server** 收到策略发来的 `PRC_LMT` 后也改用行情的；二者均有效时 `price_limit_rule_t` 拒掉界外价格（`EXCEED_PRICE_LIMIT`） |
 
 **使用者**：Ss 订阅、`regression` 换算 tick/乘数、`order_ledger_t` 持仓/保证金/限价快照（`order_rules_t` 规则链消费）、`td_console` 手续费 PnL。
 
@@ -269,7 +279,7 @@ JSON **对象**：顶层 **键 = 策略名**（如 `regression.smoke`），传�
 
 **关联 conf**：[`signals.conf`](#signalsconf)（`signals` 键名）、[`symbol_list.conf`](#symbol_listconf)（`trade_symbol` port）、[`risk.conf`](#riskconf)（同 port 限额）。跨文件一致性见 [跨文件依赖](#跨文件依赖四类-conf)。`pricer_type` 行为与路由见 [PRICER_TYPE.md](PRICER_TYPE.md)（本文只列字段，不重复决策逻辑）。
 
-**模板**：[`strategy_info.example.conf`](../config/strategy_info.example.conf)（含 `_meta` 注释；复制后删除 `_meta`）。`rb.1`、`rb.test`（[`strategy.conf`](../config/strategy.conf)）为 **最小 stub**，缺 `trading_hours` 等，勿作生产模板。[`fixtures/model_dumper/strategy_info.conf`](../config/fixtures/model_dumper/strategy_info.conf) 仅含单个 `regression.smoke`，供 C++ `demo_model_dumper` 使用。
+**模板**：[`strategy_info.example.conf`](../config/strategy_info.example.conf)（含 `_meta` 注释；复制后删除 `_meta`）。`rb.1`、`rb.test`（[`strategy.conf`](../config/strategy.conf)）为 **最小 stub**，缺 `trading_hours` 等，勿作生产模板。C++ `demo_model_dumper` 默认读 `src/examples/cpp/fixtures/model_dumper/strategy_info.conf`，该文件不在仓库里，需用 `PLOUTUS_MODEL_DUMPER_STRATEGY_CONF` 另行指定。
 
 ### 带注释示例
 
@@ -392,8 +402,9 @@ JSON **对象**：顶层 **键 = 策略名**（如 `regression.smoke`），传�
 | `trading_hours` | 是 | string[] | 有效交易段，如 `"09:00-10:15"` |
 | `exec_mode` | 是* | string | `GFD_LIMIT`、`LIMIT`、`AG_LIMIT`、`MARKET`；仅 take 系读取，见 [PRICER_TYPE.md §8](PRICER_TYPE.md#8-exec_mode-适用范围) |
 | `force_flat_seconds` | 否 | uint | 各段收盘前强平提前秒数 |
-| `force_flat_times` | 否 | string[] | 与上配合：仅在列出时刻前 `force_flat_seconds` 秒强平 |
+| `force_flat_times` | 否 | string[] | 与上配合：从列出时刻前 `force_flat_seconds` 秒起只平不开，直到该时刻所在交易段收盘 |
 | `has_max_min` | 否 | bool | 启用涨跌停逻辑；须 `symbol_list` 配 `max_price` / `min_price` |
+| `max_md_delay_ms` | 否 | uint | 行情过期保护：交易时段内本地收到时间 − 交易所时间超过此值的 tick 不进交易逻辑，并按分钟打延迟统计；不配或 0 为关闭 |
 | `group` | 否 | string[] | 缺字段时从组内策略名**顺序**继承 |
 
 #### 4.2 因子与信号（`use_signal=true` 时）
@@ -498,16 +509,27 @@ Bar / TOP / losswin 系、`DAILY_PLAIN`、`INTRADAY_VOLUME` **无** bigsig。
 
 | 字段 | 必填 | 类型 | 说明 |
 |------|:----:|------|------|
-| `volume_thresholds` | 是 | map | **5 个** checkpoint 时刻 → 放量倍数；键须与 `checkpoints` 一致 |
-| `checkpoints` | 是 | string[] | **5 个**时刻 |
-| `stops_sizes` | 是 | map | 止损 tick → 手数；**1–5** 档 |
-| `terminate` | 是 | uint | 终止阶段编号 |
-| `flat_time` | 是 | string | 日末强平 |
+| `volume_thresholds` | 是 | map | **5 个** checkpoint 时刻 → 放量倍数；键须与 `checkpoints` 逐个相同。某个键对不上时，该检查点的倍数按 0 处理（等于不看放量），启动时不报错 |
+| `checkpoints` | 是 | string[] | **5 个**时刻。第 1 个只是第一段的起点，它在 `volume_thresholds` 里的倍数用不到；后 4 个各结束一段并做一次判断 |
+| `stops_sizes` | 是 | map | 止损 tick → 手数；**1–5** 档，每档一张开仓单、各自止损。止盈固定 10000 tick（截到涨跌停价挂着），等于不止盈 |
+| `terminate` | 是 | uint | 到 `flat_time` 后分几个 tick 平完：前 N−1 个 tick 把仓位大致均分着平（IOC，挂对手价），最后一个 tick 把剩余全部按对手价 ±2 tick 的 IOC 平掉；IOC 没成交的部分加回待平量，下个 tick 再平。填 1 就是一次全平 |
+| `flat_time` | 是 | string | 收盘前停止：撤掉未成交的开仓单和止盈单，按 `terminate` 平仓，然后策略停止（当天不再交易） |
 | `open_volume` / `base_volume` | 否 | uint | 开盘 / 基准量初值 |
-| `open_volume_time` | 否 | string | 默认 `"09:00:00"` |
-| `base_volume_time` | 否 | string | 默认 `"09:30:00"` |
+| `open_volume_time` | 否 | string | 默认 `"09:00:00"`；此后第一个 tick 的累计成交量记为 open_volume |
+| `base_volume_time` | 否 | string | 默认 `"09:30:00"`；`open_volume_time` 到此时刻的成交量就是基准量 |
 
-**不需要** `signals`。逻辑见 [PRICER_TYPE.md §7](PRICER_TYPE.md#7-intraday_volume值-12)。
+**不需要** `signals`。逻辑见 [PRICER_TYPE.md §6.3](PRICER_TYPE.md#63-intraday_volume值-12)。通用字段里的 `size` 在这个模式不决定手数（手数看 `stops_sizes`），只用来换算 `max_loss` / `unrealized_max_loss`，建议填各档手数之和。
+
+配置时注意：
+
+- **一次运行只管一个时段。** 到 `flat_time` 停止只比较一天里的时刻：日盘写 `flat_time = "14:55:00"`，如果 `trading_hours` 里也有夜盘，21:00 的行情一来就算"已过 14:55"，策略直接停止，第二天日盘也不交易。所以要么只写日盘时段，要么所有时刻（`open_volume_time`、`base_volume_time`、`checkpoints`、`flat_time`）都按夜盘写。
+- **不要只配 `force_flat_seconds` 不配 `force_flat_times`。** 那样每段交易时间的收盘（如 10:15、11:30）前都会进入 CLOSE_TIME，这个模式遇到 CLOSE_TIME 就平仓停止，10:15 之前就停了。收盘平仓交给 `flat_time` 即可。
+- **进程要在 `open_volume_time` 之前启动。** 晚于它启动，open_volume 取的是启动后第一个 tick，基准量偏小；晚于 `base_volume_time` 才启动、又没配 `base_volume`，基准量是 0，放量条件恒成立。
+- **每天最多开一次仓。** 某个检查点条件满足就按各档开仓，当天不再开新仓。开仓单是被动挂单：开多挂买一价、开空挂卖一价，行情直接跑走时可能不成交，到 `flat_time` 撤掉。
+- 用日盘配置时，进程不要跨夜盘运行：夜盘的每个 tick 都在 `stime`～`etime` 之外，会各打一条 WARN。
+- **账户风控里这个合约的 `close_order` 要配 3（平今优先）。** 这个模式当天开仓、当天止损或收盘平仓，平的都是今仓。配 2（有昨仓才平昨）或缺省 0 时，Ts 把止损和收盘的卖单（买单）落成反向开仓，账户留下多空锁仓：一天一次 2 手的交易收盘后是多 2 手、空 2 手，手续费和保证金都多一份。仓库里的 [`config/risk.conf`](../config/risk.conf) 已给 rb 配 3；多账户时每个账户的风控文件要各自改。见 [`close_order` 取值](#close_order-取值)。
+
+示例：[`config/strategy_info.conf`](../config/strategy_info.conf) 里的 `rb.intraday_volume`（rb 日盘，基准量取 09:00～09:30，之后每 30 分钟交易时间判断一次，倍数 1.0 只是起步值，未经回测）。可以用 `PLOUTUS_STRATEGY=rb.intraday_volume` 跑 `demo_historical_tick_replay` 回放一天 tick，看开仓、止损、收盘平仓的委托和回报。
 
 #### 4.11 `DAILY_PLAIN`
 
@@ -579,7 +601,10 @@ Bar / TOP / losswin 系、`DAILY_PLAIN`、`INTRADAY_VOLUME` **无** bigsig。
 
 ## risk.conf
 
-JSON **对象**；[`order_ledger_t::reload_config`](../src/core/trade/order_ledger_t.cpp) 读取。解析器：[`risk_parser_t`](../src/core/utils/risk_parser_t.cpp)。
+JSON **对象**；由 [`risk_config_t::parse`](../src/core/trade/risk/risk_config_t.cpp) 解析成 `risk_config_t`，按值交给 Ts 的账本、规则链和账户关卡，它们不读全局配置。
+
+- `trade_server_t::new_trade_server(td)`：用全局配置的 `risk`（本文件）和 `symbol`。
+- `trade_server_t::new_trade_server_with_config(td, source)`：用调用方给的来源。一个进程跑多个账户时每个 Ts 一份，如 `[path] { return risk_config_t::from_file(path); }`（`symbol` 仍用全局配置；文件读不了时打 ERROR、返回空配置）。
 
 ### 字段
 
@@ -592,28 +617,48 @@ JSON **对象**；[`order_ledger_t::reload_config`](../src/core/trade/order_ledg
 | `max_net_size` | 否 | map | **port → 最大净持仓** |
 | `margin` | 否 | map | **port → 保证金率** |
 | `close_order` | 否 | map | **port → 平仓顺序类型**（见下表） |
+| `capital_check_seconds` | 否 | int | 盘中定时查资金、与柜台对账的间隔（秒）；缺省 **0** 不查。实盘建议 30–60，太短会撞柜台查询流控。见 [TRADE_SERVER.md § 盘中定时查资金对账](TRADE_SERVER.md#盘中定时查资金对账) |
+| `capital_check_tolerance` | 否 | number | 对账容差（相对值）；缺省 **0.05** |
+| `position_check_seconds` | 否 | int | 盘中定时查持仓、与 Ts 账本比多头 / 空头手数的间隔（秒）；缺省 **0** 不查。连续两次对不上报告警 `position_mismatch`。第一次多等半个间隔，和资金查询错开。见 [TRADE_SERVER.md § 盘中定时查持仓对账](TRADE_SERVER.md#盘中定时查持仓对账) |
+| `default_max_orders` | 否 | int | 每个合约本交易日 Ts 报单笔数上限（反手拆单每段算一笔）；缺省 **0** 不限。超了拒 `EXCEED_ORDER_LIMIT` |
+| `max_orders` | 否 | map | **port → 报单笔数上限**，覆盖 `default_max_orders` |
+| `default_max_cancels` | 否 | int | 每个合约本交易日 Ts 撤单笔数上限；缺省 **0** 不限。到了上限拒新单 `EXCEED_CANCEL_LIMIT`，撤单本身不拦 |
+| `max_cancels` | 否 | map | **port → 撤单笔数上限**，覆盖 `default_max_cancels` |
+| `max_daily_loss` | 否 | number | 当日亏损熔断额（元，正数）；缺省 **0** 不查。按资金回报算「平仓盈亏 + 持仓盈亏 − 手续费」，亏损达到它时停止交易（只接受纯平仓）。要同时配 `capital_check_seconds`，目前只有 CTP 报盈亏 |
 | `long_yesterday` / `long_today` | 否 | map | **contract → 多头持仓**（启动灌入，≥ 0） |
 | `short_yesterday` / `short_today` | 否 | map | **contract → 空头持仓**（≤ 0） |
 
 ### `close_order` 取值
 
-| 值 | 行为 |
-|----|------|
-| `0` / `1` | 保证金不足时反向开平 |
-| `2` / `3` | 直接平今 / 平昨（上期所等常用 **2**） |
-| `10` | 不改 direction |
+策略下开仓单（`OPEN`）、手上有反向持仓时，按这个值决定是否先平。「保证金不够」指按整笔开仓估的保证金超过预算。
+
+| 值 | 保证金不够 | 保证金够 |
+|----|------------|----------|
+| `0` | 先平昨、再平今 | 整笔开仓（锁仓） |
+| `1` | 先平今、再平昨 | 整笔开仓（锁仓） |
+| `2` | 先平昨、再平今 | 本合约今天还没开过仓才平昨（上期所等常用） |
+| `3` | 先平今、再平昨 | 平今 |
+| `10` | 不改方向 | 不改方向 |
+
+2 的用意是本合约今天开过仓后不再平今、改为锁仓，适合隔夜持仓、平今手续费高的品种；当天开仓当天平仓的策略（日内止损、收盘平仓）要用 3，否则卖单（买单）会落成反向开仓，留下锁仓。
+
+反向持仓平不完整笔时，Ts 把单拆成平仓段和开仓段（反手拆单），策略仍只看到一笔单；`max_size` 和保证金只按开仓段算。拆法、回报和撤单见 [TRADE_SERVER.md § 开平方向与反手拆单](TRADE_SERVER.md#开平方向与反手拆单)。
 
 > 缺 `default_max_*` 或未出现在 `max_size` map 中的 port → **max_size=0 → 拒单**（`EXCEED_MAX_POS`）。回测 PnL=0 常见原因之一。详见 [`risk.example.conf`](../config/risk.example.conf) 的 `_meta.note_*`。
+
+> 报单 / 撤单笔数和亏损熔断见 [TRADE_SERVER.md § 账户级关卡](TRADE_SERVER.md#账户级关卡)。笔数按订单流水在重启后接着算；上限按交易所报撤单监管阈值留余量配。
+
+> 运行中重载（`trade_server_t::reload_config`）时，`max_size` / `max_net_size` / `close_order` / `margin` 都按当前 `risk.conf` 整表重建：改了的值立即生效，**删掉的条目回到默认值**，结果与用同一份文件重启一致。加载和重载后都会打 `[order_ledger][limit]` 日志列出每个合约生效的限额，删条目导致值变化时打 WARN，见 [TRADE_SERVER.md](TRADE_SERVER.md#保证金与手续费日志)。
 
 ### 仓库示例（[`config/risk.conf`](../config/risk.conf)）
 
 ```json
 {
     "total_margin": 600000,
-    "default_max_size": 60,
+    "default_max_size": 50,
     "default_max_net_size": 50,
-    "max_size": { "rb": 30 },
-    "close_order": { "rb": 2 },
+    "max_size": { "rb": 20 },
+    "close_order": { "rb": 3 },
     "margin": { "rb": 0.1 }
 }
 ```
@@ -622,71 +667,99 @@ JSON **对象**；[`order_ledger_t::reload_config`](../src/core/trade/order_ledg
 
 ## ctp_config.json
 
-CTP **Md/Td 连接** JSON，由 C++ demo 经环境变量 **`PLOUTUS_CTP_CONFIG`** 加载（[`demo_ctp_config.hpp`](../src/examples/cpp/demo_ctp_config.hpp)），**不经** `conf.add`。Python CTP 脚本亦可指向同一路径。
+**柜台账号文件**（含密码）：放本地 `config/ctp_config.json`，**权限必须是 600**（组或其他用户有任何权限时 C++ 和 Python 都拒绝读取），被 [`.gitignore`](../.gitignore) 忽略，不进 git。不经 `conf.add`。读它的有两处：
 
-### 解析顺序
+| 读取方 | 文件位置 | 没有文件时 |
+|--------|----------|------------|
+| C++ CTP demo（[`demo_ctp_config.hpp`](../src/examples/cpp/demo_ctp_config.hpp)） | 环境变量 `PLOUTUS_CTP_CONFIG`（`demo_ctp_live` 固定读 `/shared/ctp_config.json`） | `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*` 环境变量 |
+| Python 柜台脚本（[`ploutus.accounts`](../src/python/scripts/accounts.py)：示例脚本、`tool.get_td/get_md`） | `PLOUTUS_CTP_CONFIG`；没设时从当前目录、再从 `ploutus` 包所在目录逐级往上找 `config/ctp_config.json` | `PLOUTUS_ACCOUNT_<名字>_<字段>` 环境变量 |
 
-1. `PLOUTUS_CTP_CONFIG` → JSON 文件
-2. 否则 `PLOUTUS_CTP_MD_*` / `PLOUTUS_CTP_TD_*` 环境变量
-
-可选覆盖 exchange 键名：`PLOUTUS_CTP_MD_KEY`、`PLOUTUS_CTP_TD_KEY`。
+C++ demo 可选覆盖 exchange 键名：`PLOUTUS_CTP_MD_KEY`、`PLOUTUS_CTP_TD_KEY`。
 
 ### 顶层结构
 
 | 键 | 必填 | 说明 |
 |----|------|------|
 | `name` | 否 | 描述（仅阅读） |
-| `exchanges` | 是 | 命名 exchange 对象集合 |
-| `run` | 推荐 | 指定默认 Md/Td exchange 名 |
+| `exchanges` | 是 | 按名字放各个账号 |
+| `run` | 推荐 | C++ demo 默认用的 Md/Td 账号名 |
 
-### `exchanges.<name>`（`type: "ctp"`）
+### `exchanges.<name>`
 
 | 字段 | Md | Td | 说明 |
 |------|:--:|:--:|------|
-| `type` | 是 | 是 | 须为 `"ctp"` |
+| `type` | 是 | 是 | `ctp` / `ustp` / `rem` / `xtp` 等，对应 `mkt.Md` / `mkt.Td` 的同名类型（C++ demo 只收 `ctp`） |
 | `ip` | 是 | 是 | Front 地址，如 `tcp://182.254.243.31:30011` |
-| `broker` | 是 | 是 | 经纪商代码 |
+| `broker` | 是 | 是 | 经纪商代码（XTP 行情填 client id） |
 | `user` | 是 | 是 | 登录名 |
 | `password` | 是 | 是 | 登录密码 |
 | `appid` | 否 | 是* | 穿透式监管 appid（SimNow：`simnow_client_test`） |
 | `authcode` | 否 | 是* | 穿透式 authcode |
+| `flow_path` | 否 | 否 | C++ CTP 交易流文件目录（私有流断点续传位置）；不写 = `ctp_flow/td_<broker>_<user>/`（相对当前目录），每个账户一个，不存在就建 |
+| `location` / `product` / `auth` / `investor` | 否 | 否 | 非 CTP 柜台的附加参数，原样传给 `mkt.Md` / `mkt.Td`（Md 只用 `location`） |
 
-### `run` 段
+### 账号命名（Python）
+
+行情账号叫 `md_<名字>`，交易账号叫 `td_<名字>`：`accounts.md("md_ctp")`、`accounts.td("td_ctp")`；`tool.get_td("CTP")` 读 `td_CTP`、`tool.get_md("CTP")` 读 `md_CTP`。名字区分大小写。示例脚本用到的名字见各脚本里的 `accounts.md/td(...)` 调用。
+
+环境变量 `PLOUTUS_ACCOUNT_<名字>_<字段>` 覆盖文件里的同名字段（名字保持大小写、非字母数字换成下划线，字段大写），如 `PLOUTUS_ACCOUNT_td_ctp_PASSWORD`；没有账号文件时也可以全部用环境变量给（至少 `TYPE`、`IP`、`USER`、`PASSWORD`）。
+
+### `run` 段（C++ demo）
 
 | 字段 | 说明 |
 |------|------|
 | `md_exchange` | `exchanges` 中的 Md 键名（默认回退 `md_ctp`） |
-| `td_exchange` | `exchanges` 中的 Td 键名（默认回退 `td_ctp`） |
+| `td_exchange` | `exchanges` 中的 Td 键名（默认回退 `td_ctp`）；有 `accounts` 时不用 |
+| `accounts` | 多个交易账户，见下节；没有时只有 `td_exchange` 一个账户 |
+
+### 多个交易账户（C++ `demo_ctp_live`）
+
+`run.accounts` 每项一个账户，模板见 [`ctp_config.multi.example.json`](../config/ctp_config.multi.example.json)：
+
+| 字段 | 必填 | 说明 |
+|------|:----:|------|
+| `td_exchange` | 是 | `exchanges` 里这个账户的 Td 条目名 |
+| `strategies` | 多账户时是 | 这个账户跑的策略（`strategy_info.conf` 里的名字）；策略只往本账户下单 |
+| `risk_conf` | 多账户时是 | 这个账户的风控文件（格式同 `risk.conf`，含限额和启动持仓）；相对路径相对配置目录（`demo_ctp_live` 为 `/shared/`） |
+
+- 每个账户一套 Td + Ts + 订单流水（`journal/orders_<账户>_<交易日>.log`，交易日取 CTP 登录给的，夜盘属于下一个交易日），行情 Md 和信号 Ss 共用。
+- 启动时拒绝：同一 Td 条目写两次、两个条目是同一经纪商 + 账户、两个账户 `flow_path` 相同、两个账户共用一份风控文件、同一策略写在两个账户下；不止一个账户时缺 `strategies` 或 `risk_conf`。报错只带条目名，不带账户号。
+- 同一套策略参数要跑两个账户：在 `strategy_info.conf` 里复制一份换个名字。
+- 自成交检查和账户级风控都按账户算，不跨账户合并。
+- 设了 `PLOUTUS_CTP_TD_KEY` 时只用它指的那一个账户（忽略 `accounts`）；`demo_ctp_live` 启动时清掉这个变量。
 
 ### 使用方式
 
 ```bash
-cp config/ctp_config.example.json /path/to/my_ctp.json   # 填入 SimNow/券商参数
-export PLOUTUS_CTP_CONFIG=/path/to/my_ctp.json
-export PLOUTUS_CONFIG_DIR=config
+cp config/ctp_config.example.json config/ctp_config.json   # 填入 SimNow/券商参数
+chmod 600 config/ctp_config.json
+export PLOUTUS_CTP_CONFIG=$PWD/config/ctp_config.json     # C++ demo 需要；Python 不设也能找到
 ./build/ploutus/demo_ctp_live    # 或 demo_zmqsvr_ctp、demo_amqsvr_ctp
 ```
 
-[`ctp_config.example.json`](../config/ctp_config.example.json) 为可提交模板；本地 `ctp_config.json` 副本由 [`.gitignore`](../.gitignore) 忽略，勿推送远程。
+[`scripts/generate_live_configs.py`](../scripts/generate_live_configs.py) 交互生成时密码不回显、打印时遮掉，写出的 `ctp_config.json` 权限为 600。
+
+### 从旧仓库迁移账号
+
+以前写在仓库里的账号（旧 `config/ctp_config.json`、`config/ploutus.json`，以及示例脚本和 `tool.py` 里写死的账号）已从仓库删除。拉取前先备份本地 `config/ctp_config.json`、`ploutus.json`、`template.json`（拉取会删掉这几个被跟踪的文件；本地改过时 git 会拒绝拉取）。拉取后在仓库根目录运行：
+
+```bash
+python3 scripts/migrate_accounts.py      # python2 也可
+```
+
+它从删除这些文件之前的提交里读出全部账号，按上面的命名写进 `config/ctp_config.json`（权限 600；文件已存在时只补没有的账号，已有的不动），只打印账号名。旧 `ploutus.json` 里的 `md_ctp` 改名为 `md_ctp_zmq`（`zmqsvr.py` 用），`td_ctp1` 保留原名。**旧密码在 git 历史和远端仓库里仍能看到，迁移后必须到柜台改密码，再改本地账号文件。**
 
 ---
 
 ## ploutus.json 与 template.json
 
-历史 **ploutus 运行时** 配置（ exchanges / pricers / dbs / run ），**不**通过 `conf.add` 加载。用途：
-
-| 文件 | 说明 |
-|------|------|
-| [`ploutus.json`](../config/ploutus.json) | 含 CTP + 多个 `sim*` exchange、`pricers`（short_momentum 等）、`dbs.filesys` |
-| [`template.json`](../config/template.json) | 更全模板：CTP、LTS、AMQ、`pricers` 多种类型、`run.instruments_file` → `instrs.txt` |
-
-[`demo_ctp_config.hpp`](../src/examples/cpp/demo_ctp_config.hpp) 仅读取 **`exchanges` + `run`** 子集；完整 `ploutus.json` 布局供旧版运行时或其它工具参考。新建 CTP 连接请优先复制 **`ctp_config.example.json`**（字段更少、意图更清晰）。
+历史 ploutus 运行时配置（exchanges / pricers / dbs / run），含真实账号，已从仓库删除并加入 `.gitignore`。仓库内代码不读这两个文件；其中的账号由 [`scripts/migrate_accounts.py`](../scripts/migrate_accounts.py) 迁到 `ctp_config.json`。新建账号文件请复制 [`ctp_config.example.json`](../config/ctp_config.example.json)。
 
 ---
 
 ## all_vars_list.conf
 
-**TSV**（制表符分隔）：`因子名\t{JSON}`。供 [`test_conf.py`](../src/examples/python/test_conf.py) 演示：
+**TSV**（制表符分隔）：`因子名\t{JSON}`。供 [`test_conf.py`](../src/examples/python/tools/test_conf.py) 演示：
 
 ```python
 conf.add("vars", ploutus_env.config_path("all_vars_list.conf"))
@@ -703,9 +776,9 @@ conf.dump("vars", ploutus_env.config_path("new.conf"))  # 导出合并结果
 
 | 消费者 | 用法 |
 |--------|------|
-| [`zmqmd.py`](../src/examples/python/zmqmd.py) | ZMQ 行情订阅列表 |
-| [`amqmd.py`](../src/examples/python/amqmd.py) | AMQP 行情订阅 |
-| [`rem.py`](../src/examples/python/rem.py)、[`xtp.py`](../src/examples/python/xtp.py) 等 | 各柜台 Md 示例 |
+| [`zmqmd.py`](../src/examples/python/live/zmqmd.py) | ZMQ 行情订阅列表 |
+| [`amqmd.py`](../src/examples/python/live/amqmd.py) | AMQP 行情订阅 |
+| [`rem.py`](../src/examples/python/adapters/rem.py)、[`xtp.py`](../src/examples/python/adapters/xtp.py) 等 | 各柜台 Md 示例 |
 | C++ `demo_zmqmd` 等 | `PLOUTUS_INSTRS_FILE` 或默认 `PLOUTUS_CONFIG_DIR/instrs.txt` |
 
 与 `symbol_list.conf` 的 **`contract`** 应对同一套标的，但文件格式与加载路径独立。
@@ -724,7 +797,7 @@ conf.dump("vars", ploutus_env.config_path("new.conf"))  # 导出合并结果
 | 4 | `strategy_info.trade_symbol` ∈ `symbol_list` |
 | 5 | tick 时间戳 ∈ `trading_hours` |
 | 6 | `risk.conf` 对 trade port 配置了合理 `max_size` / `max_net_size` |
-| 7 | CTP 实盘：`PLOUTUS_CTP_CONFIG` 中 Md/Td front 与账号有效，且 **未提交** 含口令的 JSON |
+| 7 | CTP 实盘：账号文件中 Md/Td front 与账号有效，权限 600，且 **未提交** 进 git |
 
 ---
 

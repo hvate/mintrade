@@ -4,8 +4,7 @@
 
 修改 `src/` 或 `tests/` 下 C++ 时，遵循项目排版与注释规范：
 
-- **总览（始终生效）**：`.cursor/rules/cpp-style.mdc`
-- **详细文档**：[`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)
+- **规范文档**：[`docs/CPP_STYLE.md`](docs/CPP_STYLE.md)
 
 ### 第三方 SDK — 不管
 
@@ -21,7 +20,7 @@
 ### 工具
 
 ```bash
-python3 scripts/format-cpp.py          # 批量应用（含 Type& / Type* 附着）
+python3 scripts/format-cpp.py          # 批量应用（含 Type& / Type* 附着、函数注释统一）
 python3 scripts/check-cpp-format.py    # 检查（CI 同款）
 ```
 

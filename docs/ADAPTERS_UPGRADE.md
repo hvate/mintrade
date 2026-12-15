@@ -35,8 +35,6 @@ src/adapters/ctp/<新版本>/     # 例如 v6.7.2
     └── LinuxDataCollect.so    # 以 CMake 列表为准
 ```
 
-**DFITC** 等需**多个版本子目录**的适配器：三个 `*VER` 变量（`DFITCVER`、`X1FITCVER`、`L2FITCVER`）须**同时**齐备，见 `src/adapters/dfitc/CMakeLists.txt`。
-
 ### 3. 修改 CMake 版本变量
 
 编辑 `src/adapters/<name>/CMakeLists.txt`，更新 `*VER` 及（若需要）`VENDOR_LIBS`：
@@ -65,10 +63,7 @@ ploutus_adapter_module(
 | `ustpl2/` | `USTPL2VER` |
 | `rem/` | `REMVER` |
 | `remd/` | `REMDVER` |
-| `oes/` | `MDSVER` |
-| `oescap/` | `OESVER` |
 | `sipui/` | `SIPUIVER` |
-| `dfitc/` | `DFITCVER`、`X1FITCVER`、`L2FITCVER` |
 | `gxmd/` | `GXMDVER` |
 | `gxl2p/` | `GXL2VER` |
 | `dcel2/` | `DCEL2VER` |
@@ -101,7 +96,7 @@ cmake .. -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchains/centos7-devtoolset-10.cmake
 cmake --build . --target ploutus
 ```
 
-配置阶段应**不再**出现 `Skipping <name> adapter`（除非故意 `-DPLOUTUS_BUILD_<NAME>=OFF`）。
+除 CTP 外的适配器默认不编：升级的是它们时，上面的 `cmake ..` 要加 `-DPLOUTUS_BUILD_<NAME>=ON`。配置阶段应**不再**出现 `Skipping <name> adapter`。
 
 **CTP 链接提示**：`thost*.so` 无 `lib` 前缀时，CMake 会在同目录生成 `libthost*.so` 符号链接；若链接仍失败，见 [VENDOR_SDK.md 自检清单](VENDOR_SDK.md#自检清单)。
 

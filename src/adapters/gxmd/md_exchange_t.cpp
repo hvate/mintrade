@@ -1,8 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 把国信期货的 MdApi 包成 FTDC 行情模板要的 API / SPI，再实例化模板（五档映射用 to_l5_market_data_t）。
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "md_exchange_t.h"
 
 #include <MdApi.h>
@@ -125,6 +128,7 @@ namespace
             _spi_i() {}
             virtual ~_spi_i() {}
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRtnDepthMarketData(CUstpFtdcDepthMarketDataField* pDepthMarketData) = 0;
             virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspSubMarketData(instr_field_t* pSpecificInstrument, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
@@ -163,16 +167,10 @@ namespace
             {
                 std::string ip = pszFrontAddress;
                 std::string port = "";
-                if (ip.substr(0, 6) == "udp://")
-                {
-                    ip = ip.substr(6);
-                }
+                if (ip.substr(0, 6) == "udp://") ip = ip.substr(6);
 
                 auto pos = ip.find(':');
-                if (pos != std::string::npos)
-                {
-                    port = ip.substr(pos + 1);
-                }
+                if (pos != std::string::npos) port = ip.substr(pos + 1);
 
                 ip = ip.substr(0, pos);
                 udp_addr_ = ip;
@@ -184,9 +182,9 @@ namespace
                 for (int i = 0; i < nCount; ++i)
                 {
                     instr_field_t instr;
-                    strcpy(instr.InstrumentID, ppInstrumentID[i]);
-                    rsp_info_t rsp{0};
-                    strcpy(rsp.ErrorMsg, "ok");
+                    ploutus::utils::copy_cstr(instr.InstrumentID, ppInstrumentID[i]);
+                    rsp_info_t rsp{};
+                    ploutus::utils::copy_cstr(rsp.ErrorMsg, "ok");
                     spi_->OnRspSubMarketData(&instr, &rsp, 0, true);
                 }
                 return 0;
@@ -240,6 +238,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
         {
         }
         using _imp_t::send;
+        using _imp_t::shutdown;
 };
 
 md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
@@ -249,6 +248,11 @@ md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, c
 
 md_exchange_t::~md_exchange_t()
 {
+}
+
+void md_exchange_t::shutdown()
+{
+    impl_->shutdown();
 }
 
 void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)

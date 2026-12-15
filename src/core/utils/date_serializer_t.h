@@ -2,7 +2,8 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * date_serializer_t — 本模块核心类型声明。
+ * date_serializer_t / date_deserializer_t — 按日期分文件的文本记录读写：每条记录的第一个字符串字段是日期，
+ * 日期变了就换到 <日期>[.tag].txt；读时打开指定日期的文件。
  */
 #ifndef __PLOUTUS_UTILS_DATE_SERIALIZER_T__
 #define __PLOUTUS_UTILS_DATE_SERIALIZER_T__

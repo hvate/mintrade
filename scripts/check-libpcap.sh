@@ -1,5 +1,5 @@
 #!/bin/bash
-# Check libpcap availability for gxl2p/oescap vendor libs (libpcap.so.0.8 soname).
+# Check libpcap availability for the gxl2p vendor lib (libpcap.so.0.8 soname).
 # Usage: bash scripts/check-libpcap.sh [--warn-only] [--fix]
 #   --warn-only: exit 0 on warnings (CI)
 #   --fix: run scripts/fix-libpcap-soname.sh before checking
@@ -61,7 +61,7 @@ else
     _warn=1
 fi
 
-for _lib in libcffexl2_api.so liboescap_api.so; do
+for _lib in libcffexl2_api.so; do
     _path="${RUNTIME}/${_lib}"
     if [[ ! -f "${_path}" ]]; then
         continue

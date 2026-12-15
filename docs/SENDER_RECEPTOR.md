@@ -63,6 +63,10 @@ public:
 
 常见实现：`regression_t`（策略）、`trade_server_t`（同时是 sender 也是 receptor）、`cacher_t` / `md_cacher_t`（本地订阅缓存）、`order_handler_t` 等。
 
+### `lifecycle_i` — 关停
+
+定义于 [`src/core/interface/lifecycle_i.h`](../src/core/interface/lifecycle_i.h)：有后台线程的组件（Ts、策略、Md、Ss、Td 适配器）实现 `shutdown()`，停掉自己的线程并在调用线程上 join；幂等，不得在组件自己的线程上调用。进程里一般不直接调，而是把组件登记到运行时 `engine_t`（Python `mkt.Engine`），由它按 策略 → Md → Ss → Ts → Td 的顺序统一关停，见 [runtime/README.md](../src/core/runtime/README.md)。
+
 ### 链式包装（了解即可）
 
 `receptor_chain_i` / `receptor_wchain_i` 可把多个 receptor 串成链，用于转发或组合回调。日常读代码时知道「消息可以经中间层再转给下一级」即可。
@@ -265,11 +269,13 @@ Python 侧：`mkt.Md` / `mkt.Td` / `mkt.Ss` / `mkt.Ts` 包装上述 C++ 对象�
 | 类型码 | 名称 | 说明 |
 |--------|------|------|
 | `0x1000` | `PLC_ORD` | 下单 |
-| `0x1100` | `BAT_PLC_ORD` | 批量下单（`msg_t.h`：仅 WIND；本仓库 FTDC/CTP 默认不插入） |
+| `0x1100` | `BAT_PLC_ORD` | 批量下单（FTDC 柜台逐笔按 `PLC_ORD` 发，各自回报） |
 | `0x1001` | `ABT_ORD` | 按 local_id 撤单 |
 | `0x1002` | `EXT_ABT` | 按 exchange_id 撤单 |
 | `0x1003` | `ORD_STS` | 委托/成交回报 |
 | `0x1004`–`0x1011` | `QUE_ORD` … `MONEY_TRANS_ORD` | 查询与证券资金划转（并非所有柜台支持） |
+| `0x1013` | `PRC_LMT` | 当日涨跌停（`price_limit_t`）：策略 → Ts，只在涨跌停变化时发（通常一天一次）；仿真柜台收到直接忽略 |
+| `0x1012` | `TD_SESSION` | 柜台连接状态（`td_session_t`）：Td → Ts → 下过单的策略；柜台实现 `td_session_source_i` 时才有（CTP、REM、USTP、XTP） |
 
 ### 信号 Ss（`0x200x`）
 

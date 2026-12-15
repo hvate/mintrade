@@ -60,7 +60,7 @@ file(MAKE_DIRECTORY "${PLOUTUS_BIN_DIR}")
 function(ploutus_ensure_public_include_symlinks)
     set(_modules
         time interface log exchange signal trade protobuf utils
-        pricer bridge conf types console
+        pricer conf types tools runtime backtest json monitor
     )
     set(_ploutus_inc "${PLOUTUS_PUBLIC_INCLUDE_DIR}/ploutus")
     file(MAKE_DIRECTORY "${_ploutus_inc}")
@@ -72,7 +72,10 @@ function(ploutus_ensure_public_include_symlinks)
             continue()
         endif()
         if(EXISTS "${_link}" AND NOT IS_SYMLINK "${_link}")
-            message(FATAL_ERROR "${_link} exists but is not a symlink to ${_src}")
+            # Windows 上检出（core.symlinks=false）时 git 的符号链接会变成内容为目标路径的小文本文件
+            message(FATAL_ERROR "${_link} exists but is not a symlink to ${_src}. "
+                "A checkout made on Windows turns git symlinks into small text files: restore them with "
+                "'git config core.symlinks true' and re-checkout, see docs/TROUBLESHOOTING.md")
         endif()
         if(NOT EXISTS "${_link}")
             file(RELATIVE_PATH _rel "${_ploutus_inc}" "${_src}")
@@ -105,30 +108,15 @@ function(ploutus_set_cpp_demo_vendor target)
     target_link_libraries(${target} PRIVATE stdc++)
 endfunction()
 
-# Link a vendor .so into a demo/c_mod target (rpath-link vendor dir + dfitc/x1 extras).
+# Link a vendor .so into a demo/c_mod target (rpath-link vendor dir).
 function(ploutus_link_vendor_so target so_path)
     ploutus_resolve_vendor_link_path("${so_path}" _resolved)
     if(NOT _resolved)
         return()
     endif()
     get_filename_component(_libdir "${_resolved}" DIRECTORY)
-    get_filename_component(_name "${_resolved}" NAME)
     target_link_options(${target} PRIVATE "-Wl,-rpath-link,${_libdir}")
     target_link_libraries(${target} PRIVATE "${_resolved}")
-    if(_name MATCHES "x1_dfitc|DFITC|dfitc|level2Api")
-        if(DL_LIBRARY)
-            target_link_libraries(${target} PRIVATE ${DL_LIBRARY})
-        else()
-            target_link_libraries(${target} PRIVATE dl)
-        endif()
-    endif()
-    if(_name MATCHES "x1_dfitc")
-        if(UUID_LIBRARY)
-            target_link_libraries(${target} PRIVATE ${UUID_LIBRARY})
-        else()
-            target_link_libraries(${target} PRIVATE uuid)
-        endif()
-    endif()
 endfunction()
 
 define_property(GLOBAL PROPERTY PLOUTUS_VENDOR_LIBS
@@ -148,9 +136,23 @@ function(ploutus_resolve_vendor_link_path so_path out_var)
         return()
     endif()
     set(_link "${_dir}/lib${_name}")
+    # 仓库里的 lib*.so 是符号链接；Windows 上检出后变成只有几十字节的文本文件，链接器会把它当链接脚本报错，这里先拦下
+    if(EXISTS "${_link}" AND NOT IS_SYMLINK "${_link}" AND NOT IS_DIRECTORY "${_link}")
+        file(SIZE "${_link}" _link_size)
+        if(_link_size LESS 256)
+            message(FATAL_ERROR "${_link} is a ${_link_size}-byte file, not a symlink to ${_name}. "
+                "A checkout made on Windows turns git symlinks into small text files: restore them with "
+                "'git config core.symlinks true' and re-checkout, see docs/TROUBLESHOOTING.md")
+        endif()
+    endif()
+    # 悬空链接（例如指向别的机器上的绝对路径）EXISTS 为假，先删掉再建
+    if(IS_SYMLINK "${_link}" AND NOT EXISTS "${_link}")
+        file(REMOVE "${_link}")
+    endif()
     if(NOT EXISTS "${_link}")
+        # 相对链接：仓库换目录/换机器仍然有效
         execute_process(
-            COMMAND ${CMAKE_COMMAND} -E create_symlink "${_abs}" "${_link}"
+            COMMAND ${CMAKE_COMMAND} -E create_symlink "${_name}" "${_link}"
             RESULT_VARIABLE _symlink_rc
         )
         if(NOT _symlink_rc EQUAL 0)
@@ -180,9 +182,12 @@ function(ploutus_apply_common_compile_options target)
         -pthread
         -pedantic
         -Wall
+        -Wextra
+        # 交易所 SPI 回调大量重写只用到部分参数，逐个标注收益低
+        -Wno-unused-parameter
         -Wno-unused-local-typedefs
         -Wno-long-long
-        -Wno-unused-variable
+        # GCC 对 protobuf/spdlog 内联代码误报 stringop-overflow
         -Wno-stringop-overflow
         -fPIC
     )
@@ -207,14 +212,18 @@ function(ploutus_add_adapter_static)
 
     add_library(${ARG_NAME} STATIC ${ARG_SRCS})
     ploutus_apply_common_compile_options(${ARG_NAME})
+    # INCS 是厂商 SDK 头文件目录：按 SYSTEM 引入，不对第三方头文件报告警。
+    if(ARG_INCS)
+        target_include_directories(${ARG_NAME} SYSTEM PUBLIC ${ARG_INCS})
+    endif()
     target_include_directories(${ARG_NAME} PUBLIC
-        ${ARG_INCS}
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${PLOUTUS_PUBLIC_INCLUDE_DIR}
         ${PLOUTUS_CORE_DIR}
         ${CMAKE_BINARY_DIR}/ploutus_core
     )
-    target_link_libraries(${ARG_NAME} PUBLIC ploutus_core)
+    # 适配器和行情中间件都属实盘侧：链 ploutus_live（它再带上 ploutus_core）
+    target_link_libraries(${ARG_NAME} PUBLIC ploutus_live)
 endfunction()
 
 function(ploutus_add_vendor_copy_target)

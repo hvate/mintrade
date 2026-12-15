@@ -1,8 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * td_exchange_t — 把 REM 的 EesTraderApi 包成 FTDC 交易模板要的 API / SPI，再实例化模板；应答不带请求号的查询按发查询时记下的请求号归位。
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "EesTraderApi.h"
 #include "td_exchange_t.h"
 #include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
@@ -77,8 +80,8 @@ namespace
             td_api_t(const std::string& exchange, const std::string& broker, const std::string& appid, const std::string& authcode)
               : phost_(CreateEESTraderApi())
             {
-                strcpy(appid_, appid.c_str());
-                strcpy(authcode_, authcode.c_str());
+                ploutus::utils::copy_cstr(appid_, appid);
+                ploutus::utils::copy_cstr(authcode_, authcode);
                 getIpAndPortFromAddr(broker.c_str(), qIp_, &qPort_);
 
                 if (exchange == "sh")
@@ -107,7 +110,7 @@ namespace
                 }
                 else
                 {
-                    PLOUTUS_LOGE("UNKOWN Exchange: {}", exchange);
+                    PLOUTUS_LOGE("[rem] UNKOWN Exchange={}", exchange);
                     market_ = EES_ExchangeID_done_away;
                 }
             }
@@ -128,14 +131,14 @@ namespace
 
             int ReqOrderInsert(order_ex_t* pInsertOrderData, int)
             {
-                PLOUTUS_LOGD("[REM] ReqOrderInsert");
+                PLOUTUS_LOGD("[rem] ReqOrderInsert");
                 pInsertOrderData->m_Exchange = market_;
                 return phost_->EnterOrder(pInsertOrderData);
             }
 
             int ReqOrderAction(EES_CancelOrder* pCancelOrderData, int)
             {
-                PLOUTUS_LOGD("[REM] ReqOrderAction {} {}", pCancelOrderData->m_MarketOrderToken, pCancelOrderData->m_Account);
+                PLOUTUS_LOGD("[rem] ReqOrderAction {} {}", pCancelOrderData->m_MarketOrderToken, pCancelOrderData->m_Account);
                 return phost_->CancelOrder(pCancelOrderData);
             }
 
@@ -147,7 +150,7 @@ namespace
             void Init();
             void RegisterFront(char* pszFrontAddress)
             {
-                PLOUTUS_LOGI("[REM] RegisterFront {}", pszFrontAddress);
+                PLOUTUS_LOGI("[rem] RegisterFront {}", pszFrontAddress);
                 getIpAndPortFromAddr(pszFrontAddress, ip_, &port_);
                
             }
@@ -161,7 +164,7 @@ namespace
             {
                 EES_ClientToken token;
                 phost_->GetMaxToken(&token);
-                PLOUTUS_LOGD("[REM] maxtoken {}", token);
+                PLOUTUS_LOGD("[rem] maxtoken {}", token);
                 return token;
             }
 
@@ -206,17 +209,11 @@ namespace
             void getIpAndPortFromAddr(const char* pszFrontAddress, std::string& ip, int* port)
             {
                 ip = pszFrontAddress;
-                if (ip.substr(0, 6) == "tcp://")
-                {
-                    ip = ip.substr(6);
-                }
+                if (ip.substr(0, 6) == "tcp://") ip = ip.substr(6);
 
                 *port = 6001;
                 auto pos = ip.find(':');
-                if (pos != std::string::npos)
-                {
-                    *port = stoi(ip.substr(pos + 1));
-                }
+                if (pos != std::string::npos) *port = stoi(ip.substr(pos + 1));
 
                 ip = ip.substr(0, pos);
             }
@@ -251,6 +248,7 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRtnTrade(trade_t* pTrade) = 0;
             virtual void OnRtnOrder(EES_OrderMarketRejectField* pOrder) = 0;
             virtual void OnRspOrderInsert(order_ex_t* pInputAction, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
@@ -261,14 +259,14 @@ namespace
             {
                 if(pAccept->m_UserID != login_id)
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderAccept here is not this id {} {}",pAccept->m_UserID, login_id);
+                    PLOUTUS_LOGD("[rem] OnOrderAccept here is not this id {} {}",pAccept->m_UserID, login_id);
                     return;
                 }
 
                 std::unique_lock<std::mutex> lock(mutex_);
                 token_id.insert(std::unordered_map<EES_MarketToken,int>::value_type(pAccept->m_MarketOrderToken,login_id));
-                PLOUTUS_LOGD("[REM] OnOrderAccept clientToken: {} marketToken: {} acceptTime: {} userid: {} "
-                    "account: {} exchange: {} symbol: {} secType: {} side: {} price: {} qty: {} sessionId: {} ",
+                PLOUTUS_LOGD("[rem] OnOrderAccept clientToken={} marketToken={} acceptTime={} userid={} "
+                    "account={} exchange={} symbol={} secType={} side={} price={} qty={} sessionId={}",
                     pAccept->m_ClientOrderToken, pAccept->m_MarketOrderToken, pAccept->m_AcceptTime, pAccept->m_UserID,
                     pAccept->m_Account, int(pAccept->m_Exchange), pAccept->m_Symbol, int(pAccept->m_SecType),
                     int(pAccept->m_Side), pAccept->m_Price, pAccept->m_Qty, int(pAccept->m_MarketSessionId));
@@ -280,11 +278,11 @@ namespace
             {
                 if(pReject->m_Userid != login_id)
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderReject here is not this id {} {}",pReject->m_Userid, login_id);
+                    PLOUTUS_LOGD("[rem] OnOrderReject here is not this id {} {}",pReject->m_Userid, login_id);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderReject userid:{} timestamp: {} clientToken: {} rejectedMan: {} "
-                    "reasonCode: {} grammerResult: {} riskResult: {} grammerResultText: {} riskResultText: {}",
+                PLOUTUS_LOGD("[rem] OnOrderReject userid={} timestamp={} clientToken={} rejectedMan={} "
+                    "reasonCode={} grammerResult={} riskResult={} grammerResultText={} riskResultText={}",
                     pReject->m_Userid, pReject->m_Timestamp, pReject->m_ClientOrderToken, int(pReject->m_RejectedMan),
                     int(pReject->m_ReasonCode), pReject->m_GrammerResult, pReject->m_RiskResult, pReject->m_GrammerText, pReject->m_RiskText);
 
@@ -301,10 +299,10 @@ namespace
                 auto f = token_id.find(pAccept->m_MarketOrderToken);
                 if(f == token_id.end())
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderMarketAccept here is not this id {} {}", pAccept->m_MarketOrderToken, pAccept->m_MarketOrderId);
+                    PLOUTUS_LOGD("[rem] OnOrderMarketAccept here is not this id {} {}", pAccept->m_MarketOrderToken, pAccept->m_MarketOrderId);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderMarketAccept accout: {} marketToken: {} orderId: {} marketTime: {} ",
+                PLOUTUS_LOGD("[rem] OnOrderMarketAccept accout={} marketToken={} orderId={} marketTime={}",
                     pAccept->m_Account, pAccept->m_MarketOrderToken, pAccept->m_MarketOrderId, pAccept->m_MarketTime);
 
                 order_ex_t order;
@@ -321,11 +319,11 @@ namespace
                 auto f = token_id.find(pReject->m_MarketOrderToken);
                 if(f == token_id.end())
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderMarketReject here is not this id {} {}", pReject->m_MarketOrderToken,pReject->m_ReasonText);
+                    PLOUTUS_LOGD("[rem] OnOrderMarketReject here is not this id {} {}", pReject->m_MarketOrderToken,pReject->m_ReasonText);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderMarketReject account: {} " 
-                    "marketToken:{} marketTime: {} clientToken: {} reason: {}",
+                PLOUTUS_LOGD("[rem] OnOrderMarketReject account={} " 
+                    "marketToken={} marketTime={} clientToken={} reason={}",
                     pReject->m_Account, pReject->m_MarketOrderToken, pReject->m_MarketTimestamp,
                     market2client_[pReject->m_MarketOrderToken], pReject->m_ReasonText);
                                   
@@ -340,11 +338,11 @@ namespace
             {
                 if(pExec->m_Userid != login_id)
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderExecution here is not this id {} {}",pExec->m_Userid, login_id);
+                    PLOUTUS_LOGD("[rem] OnOrderExecution here is not this id {} {}",pExec->m_Userid, login_id);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderExecution userid: {} timestamp: {} "
-                    "clientToken: {} marketToken: {} price: {} qty: {} executionId: {} marketExecId: {} ",
+                PLOUTUS_LOGD("[rem] OnOrderExecution userid={} timestamp={} "
+                    "clientToken={} marketToken={} price={} qty={} executionId={} marketExecId={}",
                     pExec->m_Userid, pExec->m_Timestamp, pExec->m_ClientOrderToken, pExec->m_MarketOrderToken,
                     pExec->m_Price, pExec->m_Quantity, pExec->m_ExecutionID, pExec->m_MarketExecID);
 
@@ -358,11 +356,11 @@ namespace
             {
                 if(pCxled->m_Userid != login_id)
                 {
-                    PLOUTUS_LOGD("[REM] OnOrderCxled here is not this id {} {}",pCxled->m_Userid, login_id);
+                    PLOUTUS_LOGD("[rem] OnOrderCxled here is not this id {} {}",pCxled->m_Userid, login_id);
                     return;
                 }
-                PLOUTUS_LOGD("[REM] OnOrderCxled userid: {} timestamp: {} "
-                    "clientToken: {} marketToken: {} m_Decrement: {} reason: {}",
+                PLOUTUS_LOGD("[rem] OnOrderCxled userid={} timestamp={} "
+                    "clientToken={} marketToken={} m_Decrement={} reason={}",
                     pCxled->m_Userid, pCxled->m_Timestamp, pCxled->m_ClientOrderToken,
                     pCxled->m_MarketOrderToken, pCxled->m_Decrement, int(pCxled->m_Reason));
 
@@ -378,11 +376,11 @@ namespace
                 auto f = token_id.find(pReject->m_MarketOrderToken);
                 if(f == token_id.end())
                 {
-                    PLOUTUS_LOGD("[REM] OnCxlOrderReject here is not this id {} {} {}", pReject->m_MarketOrderToken, pReject->m_ReasonCode, pReject->m_ReasonText);
+                    PLOUTUS_LOGD("[rem] OnCxlOrderReject here is not this id {} {} {}", pReject->m_MarketOrderToken, pReject->m_ReasonCode, pReject->m_ReasonText);
                     return;
                 }
 
-                PLOUTUS_LOGD("[REM] OnCxlOrderReject");
+                PLOUTUS_LOGD("[rem] OnCxlOrderReject");
                 EES_CancelOrder action;
                 action.m_MarketOrderToken = pReject->m_MarketOrderToken;
                 rsp_info_t rsp {-1, "rejected"};
@@ -392,6 +390,11 @@ namespace
             virtual void OnConnection(ERR_NO errNo, const char* pErrStr )
             {
                 OnFrontConnected();
+            }
+
+            virtual void OnDisConnection(ERR_NO errNo, const char* pErrStr)
+            {
+                OnFrontDisconnected(errNo);
             }
 
             virtual void OnUserLogon(EES_LogonResponse* pLogon)
@@ -411,13 +414,13 @@ namespace
 
     void td_api_t::Init()
     {
-        PLOUTUS_LOGI("[REM] Init {} {} {} {}", ip_, port_, qIp_, qPort_);
+        PLOUTUS_LOGI("[rem] Init {} {} {} {}", ip_, port_, qIp_, qPort_);
         phost_->ConnServer(ip_.c_str(), port_, spi_, qIp_.c_str(), qPort_);
     }
 
     int td_api_t::ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
     {
-        PLOUTUS_LOGI("[REM] ReqUserLogin {}, appid {}, authcode {}", pReqUserLoginField->UserID, appid_, authcode_);
+        PLOUTUS_LOGI("[rem] ReqUserLogin user={} appid={}", pReqUserLoginField->UserID, appid_);
         return phost_->UserLogon(pReqUserLoginField->UserID, pReqUserLoginField->Password, appid_, authcode_);
     }
 
@@ -439,20 +442,26 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       exchange_imp_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const std::string& investor, const std::string& appid, const std::string& authcode)
         : _imp_t(ip, broker, user, password, int(0), [exchange, broker, appid, authcode, this]() { auto api = new td_api_t(exchange,broker, appid, authcode); this->api_ = api; return api; }, false), id_(0), account_(investor) {}
       using _imp_t::send;
+      using _imp_t::shutdown;
       using _imp_t::run;
+      using _imp_t::set_session_receptor;
 
    private:
       virtual void OnQueryAccountPosition(const char* pAccount, EES_AccountPosition* pInv, int nReqId, bool bFinish)
       {
+          auto position = pending_result<query_position_t>(nReqId);
+          if (!position)
+          {
+              PLOUTUS_LOGW("[rem] OnQueryAccountPosition unknown request_id={}", nReqId);
+              return;
+          }
+
           if(pInv && std::string(pInv->m_Symbol) != "")
           {
               int flag = 1;
-              if(pInv->m_PosiDirection == 5)
-              {
-                  flag = -1;
-              }
+              if(pInv->m_PosiDirection == 5) flag = -1;
 
-              auto bid = position_data->add_info();
+              auto bid = position->add_info();
               bid->set_contract(pInv->m_Symbol);
               bid->set_ydposition(flag * int(pInv->m_OvnQty));
               bid->set_todayposition(flag * int(pInv->m_TodayQty));
@@ -460,21 +469,23 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               bid->set_opencost(pInv->m_PositionCost);
           } 
 
-          if(bFinish)
-          {
-              std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-              q->type = query_result_impt_t::POSITION;
-              q->position = position_data;
-              q->id = std::to_string(nReqId);
-              OnRtnQueryResult(q);
-          }
+          complete_query(nReqId, bFinish, 0);
       }  
 
+      // 柜台的费率应答不带请求号：按发查询时记下的请求号找缓冲，只取查询的那个合约
       virtual void OnQueryAccountTradeFee(const char* pAccount, EES_AccountFee* pInv, bool bFinish) override final
       {
+        const int request_id = commiss_query_id_;
+        auto commission = pending_result<query_commission_result>(request_id);
+        if (!commission)
+        {
+            PLOUTUS_LOGW("[rem] OnQueryAccountTradeFee without pending COMMISS query");
+            return;
+        }
+
         if(pInv)
         {
-            PLOUTUS_LOGD("OnQueryAccountTradeFee sectype {} symbol {} exchangeid {} " 
+            PLOUTUS_LOGD("[rem] OnQueryAccountTradeFee sectype {} symbol {} exchangeid {} " 
                 "prodid {} openrationbymoeny {} openrationbyvolume {} closeyesterrationbymoney {} " 
                 "closeyesterrationbyvolume {} closetodayratiobymoney {} closetodayratiobyvolume {} positiondir {}",
                 pInv->m_SecType, pInv->m_symbol, pInv->m_ExchangeID, pInv->m_ProdID,
@@ -482,58 +493,62 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                 pInv->m_CloseYesterdayRatioByVolume, pInv->m_CloseTodayRatioByMoney,
                 pInv->m_CloseTodayRatioByVolume, pInv->m_PositionDir);
 
-            if (!bFinish && std::string(pInv->m_symbol) == commiss_data.first)
+            if (!bFinish && std::string(pInv->m_symbol) == commission->contract())
             {
-                commiss_data.second->set_contract(pInv->m_symbol);
-                commiss_data.second->set_openratiobymoney(pInv->m_OpenRatioByMoney);
-                commiss_data.second->set_openratiobyvolume(pInv->m_OpenRatioByVolume);
-                commiss_data.second->set_closeratiobymoney(pInv->m_CloseYesterdayRatioByMoney);
-                commiss_data.second->set_closeratiobyvolume(pInv->m_CloseYesterdayRatioByVolume);
-                commiss_data.second->set_closetodayratiobymoney(pInv->m_CloseTodayRatioByMoney);
-                commiss_data.second->set_closetodayratiobyvolume(pInv->m_CloseTodayRatioByVolume);
-                commiss_data.second->set_succeed(false);
+                commission->set_openratiobymoney(pInv->m_OpenRatioByMoney);
+                commission->set_openratiobyvolume(pInv->m_OpenRatioByVolume);
+                commission->set_closeratiobymoney(pInv->m_CloseYesterdayRatioByMoney);
+                commission->set_closeratiobyvolume(pInv->m_CloseYesterdayRatioByVolume);
+                commission->set_closetodayratiobymoney(pInv->m_CloseTodayRatioByMoney);
+                commission->set_closetodayratiobyvolume(pInv->m_CloseTodayRatioByVolume);
             }
         }
 
-        if (bFinish)
+        if (!bFinish) return;
+
+        // 没有这个合约的费率：按查询失败交付（succeed=false），不交一份全 0 的费率
+        if (!commission->has_openratiobymoney())
         {
-            std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-            q->type = query_result_impt_t::COMMISS;
-            q->commission = commiss_data.second;
-            q->id = std::to_string(commiss_query_id_);
-            q->commission->set_succeed(true);
-            OnRtnQueryResult(q);
+            PLOUTUS_LOGW("[rem] OnQueryAccountTradeFee no fee for contract={}", commission->contract());
+            fail_query_rsp(request_id, -1);
+            return;
         }
+        finish_query(request_id);
       }
 
       virtual void OnQueryAccountBP(const char* pAccount, EES_AccountBP* pInv, int nReqId) override final
       {
+          auto capital = pending_result<query_customercapital_t>(nReqId);
+          if (!capital)
+          {
+              PLOUTUS_LOGW("[rem] OnQueryAccountBP unknown request_id={}", nReqId);
+              return;
+          }
+
           if (pInv)
           {
-              auto data = customercapital_data->add_info();
+              auto data = capital->add_info();
               data->set_availablecapital(pInv->m_AvailableBp);
               data->set_frozoncapital(0);
               data->set_marketvalue(0);
           }
-
-          std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-          q->type = query_result_impt_t::CUSTOMERCAPITAL;
-          q->customercapital = customercapital_data;
-          q->id = std::to_string(nReqId);
-          OnRtnQueryResult(q);
+          finish_query(nReqId);
       }
 
+      // 合约应答不带请求号：按发查询时记下的请求号找缓冲
       virtual void OnQuerySymbol(EES_SymbolField* pSymbol, bool bFinish) override final
       {
-          if (!instr_data_)
+          const int request_id = instr_query_id_;
+          auto instruments = pending_result<query_instrument_result>(request_id);
+          if (!instruments)
           {
-              PLOUTUS_LOGW("[REM] OnQuerySymbol without pending INSTR query");
+              PLOUTUS_LOGW("[rem] OnQuerySymbol without pending INSTR query");
               return;
           }
 
           if (pSymbol && std::string(pSymbol->m_symbol) != "")
           {
-              auto data = instr_data_->add_data();
+              auto data = instruments->add_data();
               data->set_contract(pSymbol->m_symbol);
               data->set_volumemultiple(pSymbol->m_VolumeMultiple);
               data->set_pricetick(pSymbol->m_PriceTick);
@@ -542,21 +557,17 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               data->set_startdelivdate(rem_uint_date(pSymbol->m_StartDelivDate));
           }
 
-          if (bFinish)
-          {
-              std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-              q->type = query_result_impt_t::INSTRU;
-              q->instru = instr_data_;
-              q->id = std::to_string(instr_query_id_);
-              OnRtnQueryResult(q);
-          }
+          complete_query(request_id, bFinish, 0);
       }
 
+      // 委托应答不带请求号：按发查询时记下的请求号找缓冲
       virtual void OnQueryTradeOrder(const char* pAccount, EES_QueryAccountOrder* pQueryOrder, bool bFinish) override final
       {
-          if (!placeorder_data_)
+          const int request_id = placeorder_query_id_;
+          auto orders = pending_result<query_placeorder_t>(request_id);
+          if (!orders)
           {
-              PLOUTUS_LOGW("[REM] OnQueryTradeOrder without pending PLACEORDER query");
+              PLOUTUS_LOGW("[rem] OnQueryTradeOrder without pending PLACEORDER query");
               return;
           }
 
@@ -578,7 +589,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                   remain = qty > filled ? qty - filled : 0;
               }
 
-              auto data = placeorder_data_->add_info();
+              auto data = orders->add_info();
               data->set_contract(pQueryOrder->m_symbol);
               data->set_target_px(pQueryOrder->m_Price);
               data->set_target_vo(sign * static_cast<int64_t>(qty));
@@ -590,59 +601,41 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               data->set_done(closed);
           }
 
-          if (bFinish)
-          {
-              std::shared_ptr<query_result_impt_t> q(new query_result_impt_t);
-              q->type = query_result_impt_t::PLACEORDER;
-              q->placeorder = placeorder_data_;
-              q->id = std::to_string(placeorder_query_id_);
-              OnRtnQueryResult(q);
-          }
+          complete_query(request_id, bFinish, 0);
       }
 
+      // 结果缓冲由模板按请求号建好；应答不带请求号的几种查询在这里记下请求号
       virtual int do_query_action_with_id(query_order_t& query, td_api_t* api, int id) override final
       {
-          if(query.kind() == query_order_t::POSITION)
-          {
-              position_data.reset(new query_position_t);
-              return api->QueryAccountPosition(account_.c_str(), id);
-          }
+          if(query.kind() == query_order_t::POSITION) return api->QueryAccountPosition(account_.c_str(), id);
 
           if (query.kind() == query_order_t::COMMISS)
           {
-              commiss_data.first = query.contract();
-              commiss_data.second.reset(new query_commission_result);
               commiss_query_id_ = id;
               return api->QueryAccountTradeFee(account_.c_str());
           }
 
-          if (query.kind() == query_order_t::CUSTOMERCAPITAL)
-          {
-              customercapital_data.reset(new query_customercapital_t);
-              return api->QueryAccountBP(account_.c_str(), id);
-          }
+          if (query.kind() == query_order_t::CUSTOMERCAPITAL) return api->QueryAccountBP(account_.c_str(), id);
 
           if (query.kind() == query_order_t::INSTR)
           {
-              instr_data_.reset(new query_instrument_result);
               instr_query_id_ = id;
               return api->QuerySymbolList();
           }
 
           if (query.kind() == query_order_t::PLACEORDER)
           {
-              placeorder_data_.reset(new query_placeorder_t);
               placeorder_query_id_ = id;
               return api->QueryAccountOrder(account_.c_str());
           }
 
           if (query.kind() == query_order_t::DEPTH)
           {
-              PLOUTUS_LOGW("[REM] DEPTH query is not supported on Td; use Md subscription (mkt.Md.REM for L5 depth, mkt.Md.REMD for L2)");
+              PLOUTUS_LOGW("[rem] DEPTH query is not supported on Td; use Md subscription (mkt.Md.REM for L5 depth, mkt.Md.REMD for L2)");
               return -1;
           }
 
-          PLOUTUS_LOGW("[REM] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
+          PLOUTUS_LOGW("[rem] unsupported query kind {} id {}", static_cast<int>(query.kind()), id);
           return -1;
       }
 
@@ -653,7 +646,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               auto it = client2market_.find(static_cast<int>(from.local_id()));
               if (it == client2market_.end())
               {
-                  PLOUTUS_LOGW("[REM] do_proto2td_action unknown local_id {}", from.local_id());
+                  PLOUTUS_LOGW("[rem] do_proto2td_action unknown local_id {}", from.local_id());
               }
               else
               {
@@ -661,17 +654,16 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               }
           }
           to.m_Quantity = 0;
-          strcpy(to.m_Account, account_.c_str());
+          ploutus::utils::copy_cstr(to.m_Account, account_);
       }
 
       virtual std::string do_proto2td_order(const place_order_t& from, order_ex_t& to) override final
       {
-          strcpy(to.m_Account, account_.c_str());
+          ploutus::utils::copy_cstr(to.m_Account, account_);
           auto side = do_proto2td_direction(from, 1, 2);
           auto direct = do_proto2td_offsetflag(from, 0, 2, 2, 2);
-          // BUY 1 SELL 2
-          // OPEN 0 CLOSE 2 CLOSE_TODAY 2
-          // m_side: BUY_OPEN 1 BUY_CLOSE 3 SELL_OPEN 4 SELL_CLOSE 2
+          // side：买 1、卖 2；direct：开 0、平 / 平今 2
+          // m_Side 取值：买开 1、买平 3、卖开 4、卖平 2。side + direct 得 1 / 3 / 2 / 4，再把 2 和 4 对调
           to.m_Side = side + direct;
           if (to.m_Side == 2)
           {
@@ -682,7 +674,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               to.m_Side = 2;
           }
 
-          strcpy(to.m_Symbol, from.contract().c_str());
+          ploutus::utils::copy_field(to.m_Symbol, from.contract(), "m_Symbol");
           id_ = (id_ == 0 ? api_->ReqMaxToken() : id_) + 1;
           to.m_ClientOrderToken = id_;
           to.m_SecType = EES_SecType_fut;
@@ -690,7 +682,6 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           to.m_Qty = std::abs(from.volume());
           to.m_OptExecFlag = EES_ForceCloseType_not_force_close;
           to.m_Tif = do_proto2td_timecond(from, EES_OrderTif_IOC, EES_OrderTif_Day);
-          //to.m_Tif = EES_OrderTif_IOC;
           to.m_MinQty = 0;
           to.m_MarketSessionId = 0;
           to.m_HedgeFlag = EES_HedgeFlag_Speculation;
@@ -725,22 +716,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       virtual bool do_td2proto_result(const order_ex_t& order, const rsp_info_t& resp, order_result_t& result) override final
       {
           result.set_exchange_id(order.m_MarketOrderId);
-          /*
-          if(resp.ErrorID!=0)
-          {
-              result.set_cancel_volume(result.remain_volume());
-              result.set_remain_volume(0);
-          }
-          */
           return true;
       }
 
       virtual bool do_td2proto_result(const trade_t& trade, order_result_t& result) override final
       {
-          if (result.done())
-          {
-              return false;
-          }
+          if (result.done()) return false;
 
           int64_t current = 0;
           if (trade.type == trade_t::EXE)
@@ -762,11 +743,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
           result.set_remain_volume(result.remain_volume() - current);
           
-          PLOUTUS_LOGD("[REM]: current {} remain {} filled {} cancel {}", current, result.remain_volume(), result.filled_volume(), result.cancel_volume());
-          if (result.remain_volume() != 0)
-          {
-              return true;
-          }
+          PLOUTUS_LOGD("[rem] current {} remain {} filled {} cancel {}", current, result.remain_volume(), result.filled_volume(), result.cancel_volume());
+          if (result.remain_volume() != 0) return true;
 
           result.set_done(true);
           if (result.filled_volume() == 0)
@@ -800,15 +778,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       std::mutex mutex_;
       EES_ClientToken id_;
       std::string account_;
-      int instr_query_id_ = 0;
-      int placeorder_query_id_ = 0;
-      int commiss_query_id_ = 0;
-      std::shared_ptr<query_position_t> position_data;
-      std::shared_ptr<query_instrument_result> instr_data_;
-      std::shared_ptr<query_placeorder_t> placeorder_data_;
+      // 应答不带请求号的查询：发查询时记下请求号（发送线程写、回调线程读）
+      std::atomic<int> instr_query_id_{ -1 };
+      std::atomic<int> placeorder_query_id_{ -1 };
+      std::atomic<int> commiss_query_id_{ -1 };
       std::map<EES_ClientToken, EES_MarketToken> client2market_;
-      std::shared_ptr<query_customercapital_t> customercapital_data;
-      std::pair<std::string, std::shared_ptr<query_commission_result>> commiss_data;
 };
 
 void td_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
@@ -824,4 +798,14 @@ td_exchange_t::td_exchange_t(const std::string& ip, const std::string& broker, c
 
 td_exchange_t::~td_exchange_t()
 {
+}
+
+void td_exchange_t::shutdown()
+{
+    impl_->shutdown();
+}
+
+void td_exchange_t::set_session_receptor(const std::shared_ptr<receptor_i>& receptor)
+{
+    impl_->set_session_receptor(receptor);
 }

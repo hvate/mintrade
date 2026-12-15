@@ -1,9 +1,14 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * csv_t 实现 — 行切分与按列取值，列号越界时抛 std::out_of_range。
  */
  
 #include "csv_t.h"
+#include "parse_number.h"
+
+#include <stdexcept>
 #include <fstream>
 #include <sstream>
 
@@ -20,10 +25,7 @@ namespace
         {
             if (i == line.size() || line[i] == delim) 
             {
-                if (keep_empty || !token.empty()) 
-                {
-                    tokens.push_back(token);
-                }
+                if (keep_empty || !token.empty()) tokens.push_back(token);
 
                 token.clear();
             } 
@@ -56,28 +58,31 @@ size_t csv_t::row_t::col_num() const
     return columns_.size();
 }
 
+// 始终检查列号：assert 在 Release 下不生效，越界列会直接读出界
+static void check_column(size_t col, size_t col_num)
+{
+    if (col >= col_num) throw std::out_of_range("csv column " + std::to_string(col) + " out of range, row has " + std::to_string(col_num) + " columns");
+}
+
 double csv_t::row_t::as_double(size_t col) const
 {
-    assert(col < col_num());
-    return std::stod(columns_[col]);
+    check_column(col, col_num());
+    return ploutus::utils::parse_double(columns_[col], "csv column " + std::to_string(col));
 }
 
 uint64_t csv_t::row_t::as_uint(size_t col) const
 {
-    assert(col < col_num());
-    return std::stoull(columns_[col]);
+    check_column(col, col_num());
+    return ploutus::utils::parse_uint64(columns_[col], "csv column " + std::to_string(col));
 }
 
 std::string csv_t::row_t::as_string(size_t col) const
 {
-    assert(col < col_num());
+    check_column(col, col_num());
     auto raw = columns_[col];
     const auto WHITES = " \t";
     auto beg = raw.find_first_not_of(WHITES);
-    if (beg == std::string::npos)
-    {
-        return std::string();
-    }
+    if (beg == std::string::npos) return std::string();
 
     auto end = raw.find_last_not_of(WHITES);
     return raw.substr(beg, end - beg + 1);
@@ -103,10 +108,7 @@ csv_t::csv_t(const std::string& str)
 csv_t::row_t csv_t::next_row()
 {
     std::string line;
-    if (std::getline(*ifs_, line))
-    {
-        return row_t(line);
-    }
+    if (std::getline(*ifs_, line)) return row_t(line);
 
     return row_t();
 }

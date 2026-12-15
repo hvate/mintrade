@@ -37,10 +37,7 @@ void subscriber_t::subscribe_symbol(const std::string& symbol, std::shared_ptr<p
     sub_mkt.set_is_local(true);
     msg_t mkt_msg = { msg_t::SUB_SYM, &sub_mkt };
     auto ss = signal_server_.lock();
-    if (!ss)
-    {
-        return;
-    }
+    if (!ss) return;
     ss->send(mkt_msg, receptor);
 }
 
@@ -51,10 +48,7 @@ void subscriber_t::subscribe_signal(const std::string& signal, std::shared_ptr<p
     sub_signal.set_is_local(true);
     msg_t sig_msg = { msg_t::SUB_SIG, &sub_signal };
     auto ss = signal_server_.lock();
-    if (!ss)
-    {
-        return;
-    }
+    if (!ss) return;
     ss->send(sig_msg, receptor);
 }
 
@@ -63,10 +57,7 @@ void subscriber_t::unsubscribe_symbol(std::shared_ptr<ploutus::i::receptor_i> re
     unsubscription_t uns;
     msg_t msg = { msg_t::UNS_SYM, &uns };
     auto ss = signal_server_.lock();
-    if (!ss)
-    {
-        return;
-    }
+    if (!ss) return;
     ss->send(msg, receptor);
 }
 
@@ -75,10 +66,7 @@ void subscriber_t::unsubscribe_signal(std::shared_ptr<ploutus::i::receptor_i> re
     unsubscription_t uns;
     msg_t msg = { msg_t::UNS_SIG, &uns };
     auto ss = signal_server_.lock();
-    if (!ss)
-    {
-        return;
-    }
+    if (!ss) return;
     ss->send(msg, receptor);
 }
 
@@ -87,10 +75,7 @@ void subscriber_t::unsubscribe_all(std::shared_ptr<ploutus::i::receptor_i> recep
     unsubscription_t uns;
     msg_t msg = { msg_t::UNS_SYM, &uns };
     auto ss = signal_server_.lock();
-    if (!ss)
-    {
-        return;
-    }
+    if (!ss) return;
     ss->send(msg, receptor);
     msg.type = msg_t::UNS_SIG;
     ss->send(msg, receptor);

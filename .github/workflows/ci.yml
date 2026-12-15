@@ -1,5 +1,5 @@
 # Build ploutus on CentOS 7 (matches scripts/bootstrap-centos7.sh + build-centos7.sh).
-# Full build: scripts/build-centos7.sh (ZMQ/AMQP ON, gxmd/gxl2p/ustpl2/dcel2/oescap OFF on EL7).
+# Full build: scripts/build-centos7.sh (ZMQ/AMQP ON, gxmd/gxl2p/ustpl2/dcel2 OFF on EL7).
 # Fast CTP-only: scripts/build-minimal.sh. Replay (no middleware): scripts/build-replay.sh.
 # C++ demo smoke: incremental PLOUTUS_BUILD_CPP_EXAMPLES=ON + scripts/run-cpp-demos.sh backtest.
 # Vendor SDKs under src/adapters/*/lib/ are optional: CMake skips adapters when .so are missing.
@@ -32,6 +32,9 @@ jobs:
 
       - name: C++ format check (vendor SDK excluded)
         run: python3 scripts/check-cpp-format.py
+
+      - name: Log message format check (docs/LOGGING.md)
+        run: python3 scripts/format-log-messages.py --check
 
       - name: Install build dependencies
         run: bash scripts/bootstrap-centos7.sh
@@ -109,7 +112,7 @@ jobs:
           g.write_replay(ploutus_env.replay_file(), 40, 3200.0)
           print('OK: wrote', ploutus_env.replay_file())
           "
-          bash scripts/run-ploutus.sh python2 src/examples/python/verify_replay_sample.py
+          bash scripts/run-ploutus.sh python2 src/examples/python/backtest/verify_replay_sample.py
           bash scripts/run-ploutus.sh python2 -c "
           import sys
           sys.path.insert(0, 'src/examples/python')
@@ -139,7 +142,6 @@ jobs:
             -DPLOUTUS_BUILD_GXL2P=OFF \
             -DPLOUTUS_BUILD_USTPL2=OFF \
             -DPLOUTUS_BUILD_DCEL2=OFF \
-            -DPLOUTUS_BUILD_OESCAP=OFF \
             -DPLOUTUS_BUILD_TESTS=ON
           cmake --build . --target ut -j"$(nproc)"
           ctest --output-on-failure -R ploutus_ut

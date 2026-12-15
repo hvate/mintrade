@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * journal_t — 本模块核心类型声明。
+ * filesys::journal_t — 用文件系统实现的流水：一个日期一个文本文件（YYYYMMDD[.tag].txt），追加写入，tail 从最新的日期往前读。
  */
 #ifndef __PLOUTUS_DB_FILE_SYS_JOURNAL_I__
 #define __PLOUTUS_DB_FILE_SYS_JOURNAL_I__

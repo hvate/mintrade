@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * storage_i — 抽象接口定义。
+ * storage_i — 一个合约的存储：按记录类型取（第一次时新建）journal_i。
  */
 #ifndef __PLOUTUS_DB_STORAGE_I__
 #define __PLOUTUS_DB_STORAGE_I__

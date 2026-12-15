@@ -5,6 +5,7 @@
 #include "md_fake.h"
 
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
+#include "os/string_s.h"     // strcpy_s
 
 using namespace std;
 using namespace fake;
@@ -73,6 +74,7 @@ namespace
                     int nRequestID,
                     bool bIsLast) = 0;
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRspUserLogin(
                     md_loginrsp_field_t* pRspUserLogin,
                     md_rsp_field_t* pRspInfo,

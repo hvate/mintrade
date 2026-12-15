@@ -10,13 +10,10 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 
-/** 每 tick：时间戳差分（turnover/volume 等 field）入 datum_。 */
+// 每 tick：时间戳差分（turnover/volume 等 field）入 datum_。
 void ts_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data = 
     {
@@ -27,7 +24,7 @@ void ts_t::process(const market_data_t& md)
     skew_ = (ticksize_ != 0.0) ? std::sqrt(((md.ask(0).price()+md.bid(0).price())/2 - md.bid(0).price()) / ticksize_) : 0.0;
 }
 
-/** 窗口内首尾 timestamp 差（秒）。 */
+// 窗口内首尾 timestamp 差（秒）。
 double ts_t::get_val()
 {
     assert(is_ready());

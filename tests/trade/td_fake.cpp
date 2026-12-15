@@ -61,6 +61,7 @@ namespace
              }
 
              virtual void OnFrontConnected() = 0;
+             virtual void OnFrontDisconnected(int) = 0;
              virtual void OnRspUserLogin(
                      rsp_login_t* pRspUserLogin,
                      rsp_t* pRspInfo,
@@ -82,8 +83,9 @@ namespace
      class api_t
      {
          public:
-             void ReqUserLogin(req_login_t*, int)
+             int ReqUserLogin(req_login_t*, int)
              {
+                 return 0;
              }
 
              void RegisterSpi(spi_t* spi)
@@ -103,16 +105,18 @@ namespace
              {
              }
 
-             void ReqOrderInsert(order_t* order, int)
+             int ReqOrderInsert(order_t* order, int)
              {
                  rsp_t rsp = {};
                  spi_->OnRspOrderInsert(order, &rsp, 0, false);
+                 return 0;
              }
 
-             void ReqOrderAction(action_t* act, int)
+             int ReqOrderAction(action_t* act, int)
              {
                  rsp_t rsp = {};
                  spi_->OnRspOrderAction(act, &rsp, 0, false);
+                 return 0;
              }
 
              void Init()
@@ -180,10 +184,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               const cancel_order_t& from,
               action_t& to) override final
       {
-          if (from.local_id())
-          {
-              to.UserOrderLocalID = from.local_id();
-          }
+          if (from.local_id()) to.UserOrderLocalID = from.local_id();
       }
       virtual string do_proto2td_order(
               const place_order_t& from,

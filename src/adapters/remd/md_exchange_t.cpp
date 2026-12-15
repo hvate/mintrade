@@ -1,8 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 把 REMD 证券 L2 接口包成 FTDC 行情模板要的 API / SPI：快照、指数等消息转成统一行情结构，再实例化模板。
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "REMDApi.h"
 #include "REMDApiStruct.h"
 #include "md_exchange_t.h"
@@ -310,6 +313,7 @@ namespace
             _spi_i() {}
             virtual ~_spi_i() {}
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRtnDepthMarketData(mds_data_t* pDepthMarketData) = 0;
             virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspSubMarketData(instr_field_t* pSpecificInstrument, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
@@ -337,14 +341,14 @@ namespace
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_volume_.find(instr) != instr2total_volume_.end())
                 {
-                    PLOUTUS_LOGD("found {}, total_volume {}", instr, total_volume);
+                    PLOUTUS_LOGD("[remd] found {}, total_volume {}", instr, total_volume);
                     if (instr2total_volume_[instr] == 0)
                     {
                         instr2total_volume_[instr] = total_volume;
                         return false;
                     }
 
-                    PLOUTUS_LOGD("found twice {}", instr);
+                    PLOUTUS_LOGD("[remd] found twice {}", instr);
                     volume = total_volume - instr2total_volume_[instr];
                     instr2total_volume_[instr] = total_volume;
                     return true;
@@ -357,14 +361,14 @@ namespace
                 std::unique_lock<std::mutex> lock(mutex_);
                 if (instr2total_value_.find(instr) != instr2total_value_.end())
                 {
-                    PLOUTUS_LOGD("found {}, total_value {}", instr, total_value);
+                    PLOUTUS_LOGD("[remd] found {}, total_value {}", instr, total_value);
                     if (instr2total_value_[instr] == 0)
                     {
                         instr2total_value_[instr] = total_value;
                         return false;
                     }
 
-                    PLOUTUS_LOGD("found twice {}", instr);
+                    PLOUTUS_LOGD("[remd] found twice {}", instr);
                     value = total_value - instr2total_value_[instr];
                     instr2total_value_[instr] = total_value;
                     return true;
@@ -389,13 +393,12 @@ namespace
                 REMD_IndexSnapShot* index = static_cast<decltype(index)>(data);
                 std::string exchange = index->nMarket == '1' ? ".SH" : ".SZ";
                 std::string instr = "i"+std::string(index->szCode)+exchange;
-                strcpy(md.InstrumentID, instr.c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, instr);
                 double RATIO = 10000.0;
                 md.SnapShot.LastPrice = index->nLastIndex / RATIO;
                 md.SnapShot.TotalVolume = index->iTotalVolume;
-                // turnover不用除以ratio，和sipui一样
+                // 成交额不用除以 RATIO，与 sipui 相同
                 md.SnapShot.TotalTurnover = index->iTurnover;
-                //md.SnapShot.PrevClosePx = index->nPreCloseIndex / RATIO;
 
                 ftdc_write_yyyymmdd(md.TradingDay, index->nTradingDay);
                 ftdc_write_yyyymmdd(md.ActionDay, index->nActionDay);
@@ -408,7 +411,7 @@ namespace
                 ftdc_write_hms(md.UpdateTime, hour, min, sec);
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
-                PLOUTUS_LOGD("inst: {},\nprice: {},\nvolume: {},\nday: {},\ntime: {},\nmili: {}\n", md.InstrumentID, md.SnapShot.LastPrice, md.SnapShot.TotalVolume, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
+                PLOUTUS_LOGD("[remd] inst={},\nprice={},\nvolume={},\nday={},\ntime={},\nmili={}\n", md.InstrumentID, md.SnapShot.LastPrice, md.SnapShot.TotalVolume, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
             }
 
             void ProcessL2SnapData(void* data)
@@ -417,24 +420,17 @@ namespace
                 mds_data_t md;
                 md.DataType = MDS_L2_SNAPSHOT;
                 std::string exchange = ss->nMarket == '1' ? ".SH" : ".SZ";
-                strcpy(md.InstrumentID, (std::string(ss->szCode)+exchange).c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, std::string(ss->szCode)+exchange);
                 double RATIO = 10000.0;
                 int64_t volume = 0;
                 int64_t turnover = 0;
                 md.SnapShot.LastPrice = ss->nMatch / RATIO;
                 md.SnapShot.TotalVolume = ss->iVolume;
                 md.SnapShot.TotalTurnover = ss->iTurnover;
-                //md.SnapShot.PrevClosePx = ss->nPreClose / RATIO;
                 std::string sub_instr = std::string(ss->szCode) + exchange + ".20";
-                if (volume_process(sub_instr, ss->iVolume, volume)) 
-                {
-                    md.SnapShot.Volume = volume;
-                }
+                if (volume_process(sub_instr, ss->iVolume, volume)) md.SnapShot.Volume = volume;
 
-                if (value_process(sub_instr, ss->iTurnover, turnover)) 
-                {
-                    md.SnapShot.Turnover = turnover / RATIO;
-                }
+                if (value_process(sub_instr, ss->iTurnover, turnover)) md.SnapShot.Turnover = turnover / RATIO;
                 md.L2SnapShot.TotalBidQty = ss->nTotalBidVol;
                 md.L2SnapShot.TotalOfferQty = ss->nTotalAskVol;
                 md.L2SnapShot.WeightedAvgBidPrice = ss->nWeightedAvgBidPrice;
@@ -463,8 +459,8 @@ namespace
                 ftdc_write_hms(md.UpdateTime, hour, min, sec);
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
-                PLOUTUS_LOGD("inst: {},\nprice: {},\ntotal_volume: {},\n"
-                    "total_turnover: {},\nvolume: {},\nturnover: {},\nday: {},\ntime: {},\nmili: {}\n",
+                PLOUTUS_LOGD("[remd] inst={},\nprice={},\ntotal_volume={},\n"
+                    "total_turnover={},\nvolume={},\nturnover={},\nday={},\ntime={},\nmili={}\n",
                     md.InstrumentID,
                     md.SnapShot.LastPrice,
                     md.SnapShot.TotalVolume,
@@ -482,9 +478,9 @@ namespace
                 mds_data_t md;
                 md.DataType = MDS_L2_ORDER;
                 std::string exchange = od->nMarket == '1' ? ".SH" : ".SZ";
-                strcpy(md.InstrumentID, (std::string(od->szCode)+exchange).c_str());
-                strcpy(md.L2Order.Side, std::string(1, od->nOrderSide).c_str());
-                strcpy(md.L2Order.OrderType, std::string(1, od->nOrderType).c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, std::string(od->szCode)+exchange);
+                ploutus::utils::copy_cstr(md.L2Order.Side, od->nOrderSide);
+                ploutus::utils::copy_cstr(md.L2Order.OrderType, od->nOrderType);
                 md.L2Order.SeqNum = od->nOrder;
                 double RATIO = 10000.0;
                 md.L2Order.Price = od->nPrice / RATIO;
@@ -501,7 +497,7 @@ namespace
                 ftdc_write_hms(md.UpdateTime, hour, min, sec);
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
-                PLOUTUS_LOGD("inst: {},\nday: {},\ntime: {},\nmili: {}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
+                PLOUTUS_LOGD("[remd] inst={},\nday={},\ntime={},\nmili={}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
             }
 
             void ProcessTradeDetail(void* data)
@@ -511,8 +507,8 @@ namespace
                 md.DataType = MDS_L2_TRADE;
                 double RATIO = 10000.0;
                 std::string exchange = td->nMarket == '1' ? ".SH" : ".SZ";
-                strcpy(md.InstrumentID, (std::string(td->szCode)+exchange).c_str());
-                strcpy(md.L2Trade.ExecType, std::string(1, td->nExecType).c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, std::string(td->szCode)+exchange);
+                ploutus::utils::copy_cstr(md.L2Trade.ExecType, td->nExecType);
                 md.L2Trade.TradePrice = td->nPrice / RATIO;
                 md.L2Trade.TradeQty = td->nVolume;
                 md.L2Trade.TradeMoney = td->nTurnover / RATIO;
@@ -531,7 +527,7 @@ namespace
                 ftdc_write_hms(md.UpdateTime, hour, min, sec);
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
-                PLOUTUS_LOGD("inst: {},\nday: {},\ntime: {},\nmili: {}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
+                PLOUTUS_LOGD("[remd] inst={},\nday={},\ntime={},\nmili={}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
             }
 
             void ProcessOrderQueue(void* data)
@@ -540,7 +536,7 @@ namespace
                 mds_data_t md;
                 md.DataType = MDS_L2_BEST_ORDER;
                 std::string exchange = oq->nMarket == '1' ? ".SH" : ".SZ";
-                strcpy(md.InstrumentID, (std::string(oq->szCode)+exchange).c_str());
+                ploutus::utils::copy_cstr(md.InstrumentID, std::string(oq->szCode)+exchange);
                 double RATIO = 10000.0;
                 if (oq->nSide == 'B')
                 {
@@ -572,7 +568,7 @@ namespace
                 ftdc_write_hms(md.UpdateTime, hour, min, sec);
                 md.UpdateMillisec = time % 1000;
                 OnRtnDepthMarketData(&md);
-                PLOUTUS_LOGD("inst: {},\nday: {},\ntime: {},\nmili: {}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
+                PLOUTUS_LOGD("[remd] inst={},\nday={},\ntime={},\nmili={}\n", md.InstrumentID, md.TradingDay, md.UpdateTime, md.UpdateMillisec);
             }
 
         private:
@@ -586,7 +582,6 @@ namespace
         public:
             static void DataHandle(REMDHandle h, const REMD_MSG* msg) 
             {
-                void* data = nullptr;
                 assert(h && msg && msg->pData);
                 switch (msg->nDataType)
                 {
@@ -629,35 +624,34 @@ namespace
                 {
                     case REMD_SYS_UDP_REALTIME_TIMEOUT:
                         pConnect = static_cast<decltype(pConnect)>(msg->pData);
-                        PLOUTUS_LOGW("remd sys udp realtime timeout, svr_addr: {}, svr_port: {}, result: {}", std::string(pConnect->szAddress), pConnect->nPort, pConnect->nConnectResult);
+                        PLOUTUS_LOGW("[remd] remd sys udp realtime timeout, svr_addr={} svr_port={} result={}", std::string(pConnect->szAddress), pConnect->nPort, pConnect->nConnectResult);
                         break;
 
                     case REMD_SYS_TCP_RETRANSMIT_CONNECTED:
                         pConnect = static_cast<decltype(pConnect)>(msg->pData);
-                        PLOUTUS_LOGW("remd sys tcp retransmit connected, svr_addr: {}, svr_port: {}, result: {}", std::string(pConnect->szAddress), pConnect->nPort, pConnect->nConnectResult);
-                        //spi_->OnFrontConnected();
+                        PLOUTUS_LOGW("[remd] remd sys tcp retransmit connected, svr_addr={} svr_port={} result={}", std::string(pConnect->szAddress), pConnect->nPort, pConnect->nConnectResult);
                         break;
 
                     case REMD_SYS_TCP_RETRANSMIT_DISCONNECTED:
                         pDisconnect = static_cast<decltype(pDisconnect)>(msg->pData);
-                        PLOUTUS_LOGW("remd sys tcp retransmit connected, svr_addr: {}, svr_port: {}", std::string(pDisconnect->szAddress), pDisconnect->nPort);
+                        PLOUTUS_LOGW("[remd] remd sys tcp retransmit connected, svr_addr={} svr_port={}", std::string(pDisconnect->szAddress), pDisconnect->nPort);
                         break;
 
                     case REMD_SYS_SERVER_LOGIN:
                         pLogin = static_cast<decltype(pLogin)>(msg->pData);
-                        PLOUTUS_LOGI("remd sys server login, svr_addr: {}, svr_port: {}, result: {}", std::string(pLogin->szAddress), pLogin->nPort, pLogin->nLoginResult);
+                        PLOUTUS_LOGI("[remd] remd sys server login, svr_addr={} svr_port={} result={}", std::string(pLogin->szAddress), pLogin->nPort, pLogin->nLoginResult);
                         rsp_info.ErrorID = pLogin->nLoginResult;
-                        strcpy(rsp_info.ErrorMsg, std::string(pLogin->szInfo).c_str());
+                        ploutus::utils::copy_cstr(rsp_info.ErrorMsg, pLogin->szInfo);
                         spi_->OnRspUserLogin(&login_rsp, &rsp_info, 0, true);
                         break;
 
                     case REMD_SYS_CODE_TABLE_UPDATED:
-                        PLOUTUS_LOGI("remd sys code table update");
+                        PLOUTUS_LOGI("[remd] remd sys code table update");
                         break;
 
                     case REMD_SYS_DATA_REBUILD:
                         pRebuild = static_cast<decltype(pRebuild)>(msg->pData);
-                        PLOUTUS_LOGI("remd sys data rebuild, start: {}, end: {}, status: {}", pRebuild->Start, pRebuild->End, pRebuild->Status);
+                        PLOUTUS_LOGI("[remd] remd sys data rebuild, start={} end={} status={}", pRebuild->Start, pRebuild->End, pRebuild->Status);
                         break;
 
                     default:
@@ -691,17 +685,11 @@ namespace
                 std::string port = "";
                 std::string ip = pszFrontAddress;
 
-                if (ip.substr(0, 6) == "tcp://")
-                {
-                    ip = ip.substr(6);
-                }
+                if (ip.substr(0, 6) == "tcp://") ip = ip.substr(6);
 
                 auto pos = ip.find(':');
 
-                if (pos != std::string::npos)
-                {
-                    port = ip.substr(pos + 1);
-                }
+                if (pos != std::string::npos) port = ip.substr(pos + 1);
 
                 ip = ip.substr(0, pos);
                 tcp_addr_ = ip;
@@ -731,30 +719,30 @@ namespace
                     *list += &ppInstrumentID[i][start];
                 }
 
-                PLOUTUS_LOGI("stock_string: {}", stock_string);
-                PLOUTUS_LOGI("index_string: {}", index_string);
+                PLOUTUS_LOGI("[remd] stock_string={}", stock_string);
+                PLOUTUS_LOGI("[remd] index_string={}", index_string);
 
                 REMD_ERROR result = REMD_ERR_SUCCESS;
                 if (!stock_string.empty())
                 {
                     result = REMD_UpdateSubscription(handle_, REMD_ADD, stock_string.c_str());
-                    PLOUTUS_LOGI("subscribe stock by string result: {}", result);
+                    PLOUTUS_LOGI("[remd] subscribe stock by string result={}", result);
                     result = REMD_UpdateSubscription(handle_, REMD_DEL, "510050.sh;");
-                    PLOUTUS_LOGI("delete origin subscribe : {}", result);
+                    PLOUTUS_LOGI("[remd] delete origin subscribe={}", result);
                 }
 
                 if (!index_string.empty())
                 {
                     result = REMD_UpdateSubscription(handle_, REMD_ADD, index_string.c_str());
-                    PLOUTUS_LOGI("subscribe index by string result: {}", result);
+                    PLOUTUS_LOGI("[remd] subscribe index by string result={}", result);
                 }
 
                 for (int i = 0; i < nCount; ++i)
                 {
                     instr_field_t instr;
-                    strcpy(instr.InstrumentID, ppInstrumentID[i]);
-                    rsp_info_t rsp{result};
-                    strcpy(rsp.ErrorMsg, RemdErrDesc(result).c_str());
+                    ploutus::utils::copy_cstr(instr.InstrumentID, ppInstrumentID[i]);
+                    rsp_info_t rsp{result, {}};
+                    ploutus::utils::copy_cstr(rsp.ErrorMsg, RemdErrDesc(result));
                     spi_->enqueue_subscribe(instr);
                     spi_->OnRspSubMarketData(&instr, &rsp, 0, true);
                 }
@@ -785,15 +773,9 @@ namespace
                 }
 
                 bool result = true;
-                if (!stock_string.empty())
-                {
-                    result = REMD_UpdateSubscription(handle_, REMD_DEL, stock_string.c_str());
-                }
+                if (!stock_string.empty()) result = REMD_UpdateSubscription(handle_, REMD_DEL, stock_string.c_str());
 
-                if (!index_string.empty())
-                {
-                    result = REMD_UpdateSubscription(handle_, REMD_DEL, index_string.c_str());
-                }
+                if (!index_string.empty()) result = REMD_UpdateSubscription(handle_, REMD_DEL, index_string.c_str());
 
                 if (result)
                 {
@@ -814,16 +796,10 @@ namespace
             {
                 std::string ip = std::string(pReqUserLoginField->BrokerID);
                 std::string udp_port = "";
-                if (ip.substr(0, 6) == "udp://")
-                {
-                    ip = ip.substr(6);
-                }
+                if (ip.substr(0, 6) == "udp://") ip = ip.substr(6);
 
                 auto pos = ip.find(':');
-                if (pos != std::string::npos)
-                {
-                    udp_port = ip.substr(pos + 1);
-                }
+                if (pos != std::string::npos) udp_port = ip.substr(pos + 1);
 
                 ip = ip.substr(0, pos);
                 int port = stoi(udp_port);
@@ -841,13 +817,13 @@ namespace
                     open_setting.SubscribedDataType = REMD_DATA_TYPE_SNAPSHOT;
                 }
 
-                strcpy(open_setting.MulitcastInterface, pReqUserLoginField->UserID);
-                strcpy(open_setting.MulitcastIP, ip.c_str());
+                ploutus::utils::copy_cstr(open_setting.MulitcastInterface, pReqUserLoginField->UserID);
+                ploutus::utils::copy_cstr(open_setting.MulitcastIP, ip);
                 open_setting.MulitcastPort = port;
-                strcpy(open_setting.RetransmitAddr, tcp_addr_.c_str());
+                ploutus::utils::copy_cstr(open_setting.RetransmitAddr, tcp_addr_);
                 open_setting.RetransmitPort = tcp_port_;
-                strcpy(open_setting.UserName, pReqUserLoginField->Password);
-                strcpy(open_setting.Password, pReqUserLoginField->Password);
+                ploutus::utils::copy_cstr(open_setting.UserName, pReqUserLoginField->Password);
+                ploutus::utils::copy_cstr(open_setting.Password, pReqUserLoginField->Password);
                 open_setting.SubscribedCodes = "510050.sh;";
                 open_setting.DataHandler = DataHandle;
                 open_setting.SystemHandler = SystemHandle;
@@ -885,6 +861,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
         {
         }
         using _imp_t::send;
+        using _imp_t::shutdown;
 };
 
 md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, const std::string& user, const std::string& password, const std::string& exchange, const size_t& thread) 
@@ -894,6 +871,11 @@ md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, c
 
 md_exchange_t::~md_exchange_t()
 {
+}
+
+void md_exchange_t::shutdown()
+{
+    impl_->shutdown();
 }
 
 void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)

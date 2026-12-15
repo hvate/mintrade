@@ -8,6 +8,7 @@
 #include <string>
 #include <cmath>
 #include <map>
+#include <mutex>
 #include <queue>
 
 using namespace ploutus::exchange::ftdc;
@@ -78,6 +79,7 @@ namespace
              }
 
              virtual void OnFrontConnected() = 0;
+             virtual void OnFrontDisconnected(int) = 0;
              virtual void OnRspUserLogin(
                      rsp_login_t* pRspUserLogin,
                      rsp_t* pRspInfo,
@@ -100,8 +102,9 @@ namespace
      class api_t
      {
          public:
-             void ReqUserLogin(req_login_t*, int)
+             int ReqUserLogin(req_login_t*, int)
              {
+                 return 0;
              }
 
              void RegisterSpi(spi_t* spi)
@@ -121,16 +124,18 @@ namespace
              {
              }
 
-             void ReqOrderInsert(order_t* order, int)
+             int ReqOrderInsert(order_t* order, int)
              {
                  rsp_t rsp = {};
                  spi_->OnRspOrderInsert(order, &rsp, 0, false);
+                 return 0;
              }
 
-             void ReqOrderAction(action_t* act, int)
+             int ReqOrderAction(action_t* act, int)
              {
                  rsp_t rsp = {};
                  spi_->OnRspOrderAction(act, &rsp, 0, false);
+                 return 0;
              }
 
              void Init()
@@ -224,6 +229,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       void send(msg_t& msg, shared_ptr<receptor_i> recptor)
       {
           _imp_t::send(msg, recptor);
+          // FAST 策略在后台线程下单，测试主线程同时 dequeue，队列要加锁。
+          std::lock_guard<std::mutex> lock(queue_mutex_);
           if (msg.type == msg_t::PLC_ORD)
           {
               places_.push(*static_cast<place_order_t*>(msg.buf));
@@ -236,6 +243,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
       bool dequeue(place_order_t& place)
       {
+          std::lock_guard<std::mutex> lock(queue_mutex_);
           if (places_.size())
           {
               place = places_.front();
@@ -247,6 +255,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
       bool dequeue(cancel_order_t& abort)
       {
+          std::lock_guard<std::mutex> lock(queue_mutex_);
           if (aborts_.size())
           {
               abort = aborts_.front();
@@ -258,6 +267,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       using _imp_t::run;
 
    private:
+      std::mutex queue_mutex_;
       queue<place_order_t> places_;
       queue<cancel_order_t> aborts_;
       bool auto_accept_;
@@ -271,10 +281,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               const cancel_order_t& from,
               action_t& to) override final
       {
-          if (from.local_id())
-          {
-              to.UserOrderLocalID = from.local_id();
-          }
+          if (from.local_id()) to.UserOrderLocalID = from.local_id();
       }
       virtual string do_proto2td_order(
               const place_order_t& from,

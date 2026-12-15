@@ -12,7 +12,7 @@
 
 | 脚本 | 权限 | 作用 |
 |------|------|------|
-| [`bootstrap-centos7.sh`](bootstrap-centos7.sh) | **root** | `yum` 安装 devtoolset-10、编译工具、Python2、libpcap；**默认 vendored 构建**仍需要 openssl/boost 等；`jsoncpp-devel` / `zeromq-devel` / `librabbitmq-devel` / `protobuf-devel` 供 **系统库覆盖**（`-DPLOUTUS_USE_SYSTEM_LIBS=ON`，含 CI `build-ut/`）；pip 安装 cmake；调用 `fix-libpcap-soname.sh` |
+| [`bootstrap-centos7.sh`](bootstrap-centos7.sh) | **root** | `yum` 安装 devtoolset-10、编译工具、Python2、libpcap；**默认 vendored 构建**仍需要 openssl/boost 等；`zeromq-devel` / `librabbitmq-devel` / `protobuf-devel` 供 **系统库覆盖**（`-DPLOUTUS_USE_SYSTEM_LIBS=ON`，含 CI `build-ut/`）；pip 安装 cmake；调用 `fix-libpcap-soname.sh` |
 
 ```bash
 sudo bash scripts/bootstrap-centos7.sh
@@ -27,8 +27,8 @@ scl enable devtoolset-10 bash   # 或依赖 build-centos7.sh 自动选 toolset
 
 | 脚本 | 输出 | 说明 |
 |------|------|------|
-| [`build-centos7.sh`](build-centos7.sh) | `build/ploutus/` | **默认全量**：vendored thirdparty + 各 `PLOUTUS_BUILD_*` 适配器 + ZMQ/AMQP；SDK 缺失时 CMake **跳过** 该适配器 |
-| [`build-minimal.sh`](build-minimal.sh) | 同上 | **CTP + 核心 + ZMQ/AMQP**；关闭高 GLIBCXX 柜台（ustp/rem/xtp/oes/L2 等） |
+| [`build-centos7.sh`](build-centos7.sh) | `build/ploutus/` | **默认**：vendored thirdparty + CTP + ZMQ/AMQP；其余适配器默认 OFF，追加 `-DPLOUTUS_BUILD_<名字>=ON` 打开；SDK 缺失时 CMake **跳过** 该适配器 |
+| [`build-minimal.sh`](build-minimal.sh) | 同上 | **CTP + 核心 + ZMQ/AMQP**；显式关闭其余柜台（与现在的默认选项一致） |
 | [`build-replay.sh`](build-replay.sh) | 同上 + `demo_*` | **回放/回测**：核心 + CTP + C++ demo；**无** ZMQ/AMQP；其余柜台 OFF |
 
 ### 常用环境变量
@@ -76,11 +76,11 @@ ls build/ploutus/*.so    # 含拷贝的厂商库（若 SDK 在树内）
 
 ```bash
 # 运行示例
-bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
 
 # 仅导出环境（当前 shell）
 source scripts/run-ploutus.sh
-python2 src/examples/python/replay.py
+python2 src/examples/python/backtest/replay.py
 
 # 冒烟
 bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
@@ -94,16 +94,25 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 
 示例内路径解析见 [`src/examples/python/ploutus_env.py`](../src/examples/python/ploutus_env.py)（`PLOUTUS_REPLAY_*`、`PLOUTUS_CONFIG_DIR`）。
 
+### 柜台账号
+
+| 脚本 | 作用 |
+|------|------|
+| [`generate_live_configs.py`](generate_live_configs.py) | 交互生成 `demo_ctp_live` 的 5 个配置；密码不回显、打印遮掉，`ctp_config.json` 写成 600 |
+| [`migrate_accounts.py`](migrate_accounts.py) | 一次性：把以前写在仓库里的账号从历史提交搬进本地 `config/ctp_config.json`（600），只打印账号名 |
+
+账号文件格式、命名和环境变量见 [CONFIG.md § ctp_config.json](../docs/CONFIG.md#ctp_configjson)。
+
 ---
 
 ## C++ demo
 
 | 脚本 | 作用 |
 |------|------|
-| [`run-cpp-demos.sh`](run-cpp-demos.sh) | 若无 `demo_*` 则 `build-replay.sh`；按 **分组** 串行跑 C++ demo（默认 `core` = 25 个离线；`backtest` = 3 个快烟；`list` 查看全部分组） |
+| [`run-cpp-demos.sh`](run-cpp-demos.sh) | 若无 `demo_*` 则 `build-replay.sh`；按 **分组** 串行跑 C++ demo（默认 `core` = 24 个离线；`backtest` = 3 个快烟；`list` 查看全部分组） |
 
 ```bash
-bash scripts/run-cpp-demos.sh              # 默认 core：25 个离线 demo
+bash scripts/run-cpp-demos.sh              # 默认 core：24 个离线 demo
 bash scripts/run-cpp-demos.sh backtest     # 快烟：3 个因子 / regression demo
 bash scripts/run-cpp-demos.sh list         # 打印分组与 demo 名
 ```
@@ -117,7 +126,7 @@ bash scripts/run-cpp-demos.sh list         # 打印分组与 demo 名
 | 脚本 | 权限 | 作用 |
 |------|------|------|
 | [`create-include-symlinks.sh`](create-include-symlinks.sh) | 普通用户 | 维护 `include/ploutus/` → `src/core/` 符号链接（CMake 也会自动维护） |
-| [`check-libpcap.sh`](check-libpcap.sh) | 普通用户 | 检查 `libpcap.so.0.8`（gxl2p/oescap 等）；`--fix` 调用 fix 脚本；`--warn-only` 供 CI |
+| [`check-libpcap.sh`](check-libpcap.sh) | 普通用户 | 检查 `libpcap.so.0.8`（gxl2p）；`--fix` 调用 fix 脚本；`--warn-only` 供 CI |
 | [`fix-libpcap-soname.sh`](fix-libpcap-soname.sh) | 常需 **root** | 在 `/lib64` 与 `build/ploutus/` 创建 `libpcap.so.0.8` 兼容 symlink |
 
 ```bash
@@ -135,6 +144,7 @@ sudo bash scripts/fix-libpcap-soname.sh
 |------|------|
 | [`format-cpp.py`](format-cpp.py) | **批量应用** C++ 排版（版权头、继承冒号、namespace、函数/if 空行等）；**跳过** vendor SDK（见 [`cpp_format_common.py`](cpp_format_common.py)） |
 | [`check-cpp-format.py`](check-cpp-format.py) | CI / 本地检查，有问题 exit 1 |
+| [`format-log-messages.py`](format-log-messages.py) | 日志格式（[`docs/LOGGING.md`](../docs/LOGGING.md)）：`--check` 检查 / `--diff` 预览 / `--apply` 修正 |
 | [`audit-cpp-format.py`](audit-cpp-format.py) | 同上，输出详细违规列表 |
 | [`check-unused-includes.py`](check-unused-includes.py) | 扫描 C++ 未使用 `#include`（需 `compile_commands.json`） |
 | [`apply-unused-includes.py`](apply-unused-includes.py) | 批量移除未使用 include（慎用，需 review） |

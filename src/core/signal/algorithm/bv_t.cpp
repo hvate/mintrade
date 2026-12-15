@@ -20,13 +20,10 @@ bv_t::bv_t(calc_func_t calc, pwr_func_t pwr, post_func_t post, size_t keep_extra
 {
 }
 
-/** 每 tick：spread tick 与 calc/pwr 中间量入 datum_，就绪后 post_func 聚合。 */
+// 每 tick：spread tick 与 calc/pwr 中间量入 datum_，就绪后 post_func 聚合。
 void bv_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     double tick = (ticksize_ != 0.0) ? std::sqrt((md.ask(0).price() - md.bid(0).price()) / ticksize_) : 0.0;
     datum_t<>::data_t data = 
@@ -35,9 +32,9 @@ void bv_t::process(const market_data_t& md)
         pwr_(calc_(md.bid(0).volume(), md.ask(0).volume(), tick))
     };
 
-    PLOUTUS_LOGD("[bv_t] add {} bv1 {} av1 {}", data.val, int(md.bid(0).volume()), int(md.ask(0).volume()));
+    PLOUTUS_LOGD("[bv] add {} bv1 {} av1 {}", data.val, int(md.bid(0).volume()), int(md.ask(0).volume()));
     datum_.add(data);
-    PLOUTUS_LOGD("[bv_t] sum {} size {} front {} back {}", datum_.get_sum(), datum_.get_size(), datum_.front().val, datum_.back().val);
+    PLOUTUS_LOGD("[bv] sum {} size {} front {} back {}", datum_.get_sum(), datum_.get_size(), datum_.front().val, datum_.back().val);
 }
 
 double bv_t::get_val()

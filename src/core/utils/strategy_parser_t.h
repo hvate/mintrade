@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * strategy_parser_t — 解析相关配置/输入文本。
+ * strategy_parser_t — 读 strategy 配置：参数先在策略自身找，再按 group 继承链依次找；必需参数缺失时 require_param 抛异常。
  */
 #ifndef __PLOUTUS_UTILS_STRATEGY_PARSER_T__
 #define __PLOUTUS_UTILS_STRATEGY_PARSER_T__
@@ -25,7 +25,7 @@ namespace ploutus
             public:
                 static std::vector<std::string> get_all_strategy();
                 static bool has_param(const std::string& strategy, const std::string& param);
-                /**
+                /*
                  * 启动期必需参数校验：参数须在策略自身或其 group 继承链中存在。
                  * 缺失则记 ERROR 日志（含策略名与参数名）并抛 std::runtime_error，
                  * 发布构建（NDEBUG）下同样生效，避免 assert 被编译掉后带错配置启动。

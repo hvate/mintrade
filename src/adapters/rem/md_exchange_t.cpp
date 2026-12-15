@@ -1,8 +1,11 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 把 REM 的 EESQuoteApi 包成 FTDC 行情模板要的 API / SPI，再实例化模板；字段映射见 md_mapping_t.h。
  */
 
+#include <ploutus/utils/cstr_copy.h>
 #include "EESQuoteApi.h"
 #include "md_mapping_t.h"
 #include "md_exchange_t.h"
@@ -65,20 +68,14 @@ namespace
               void RegisterFront(char* pszFrontAddress)
               {
                   std::string ip = pszFrontAddress;
-                  if (ip.substr(0, 6) == "tcp://")
-                  {
-                      ip = ip.substr(6);
-                  }
+                  if (ip.substr(0, 6) == "tcp://") ip = ip.substr(6);
 
                   uint16_t port = 40006;
                   auto pos = ip.find(':');
-                  if (pos != std::string::npos)
-                  {
-                      port = stoi(ip.substr(pos + 1));
-                  }
+                  if (pos != std::string::npos) port = stoi(ip.substr(pos + 1));
 
                   ip = ip.substr(0, pos);
-                  strcpy(tcp_.m_eqsIp, ip.c_str());
+                  ploutus::utils::copy_cstr(tcp_.m_eqsIp, ip);
                   tcp_.m_eqsPort = port;
               }
 
@@ -115,6 +112,7 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRtnDepthMarketData(EESMarketDepthQuoteData* pDepthMarketData) = 0;
             virtual void OnRspSubMarketData(instr_field_t* pSpecificInstrument, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, rsp_info_t* pRspInfo, int nRequestID, bool bIsLast) = 0;
@@ -123,7 +121,7 @@ namespace
             {
                 rsp_info_t rsp{bSuccess ? 0 : -1, ""};
                 instr_field_t instr{};
-                strcpy(instr.InstrumentID, pSymbol);
+                ploutus::utils::copy_cstr(instr.InstrumentID, pSymbol);
                 OnRspSubMarketData(&instr, &rsp, 0, true);
             }
 
@@ -137,13 +135,19 @@ namespace
                 OnFrontConnected();
             }
 
+            // 断线通知不带原因码，按 -1 转给模板；再连上时会重新登录，模板据此补订
+            virtual void OnEqsDisconnected() override
+            {
+                OnFrontDisconnected(-1);
+            }
+
             virtual void OnLoginResponse(bool bSuccess, const char* pReason) override
             {
                 rsp_info_t rsp{bSuccess ? 0 : -1, ""};
                 loginrsp_field_t loginrsp{};
                 if (!bSuccess)
                 {
-                    PLOUTUS_LOGE("Rem Loggin Failed: Error Message - {}", pReason);
+                    PLOUTUS_LOGE("[rem] Rem Loggin Failed: Error Message - {}", pReason);
                 }
 
                 OnRspUserLogin(&loginrsp, &rsp, 0, true);
@@ -159,8 +163,8 @@ namespace
     int md_api_t::ReqUserLogin(login_field_t* pReqUserLoginField, int nRequestID)
     {
         EqsLoginParam param;
-        strcpy(param.m_loginId, pReqUserLoginField->UserID);
-        strcpy(param.m_password, pReqUserLoginField->Password);
+        ploutus::utils::copy_cstr(param.m_loginId, pReqUserLoginField->UserID);
+        ploutus::utils::copy_cstr(param.m_password, pReqUserLoginField->Password);
         phost_->LoginToEqs(param);
         return 0;
     }
@@ -185,6 +189,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
     	}
 
         using _imp_t::send;
+        using _imp_t::shutdown;
 };
 
 void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
@@ -199,4 +204,9 @@ md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, c
 
 md_exchange_t::~md_exchange_t()
 {
+}
+
+void md_exchange_t::shutdown()
+{
+    impl_->shutdown();
 }

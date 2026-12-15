@@ -29,7 +29,7 @@ namespace ploutus
     {
         namespace strategy
         {
-            /** 按模型名聚合 signal_stat_t / market_stat_t，定时 flush 到 output 文件。 */
+            /* 按模型名聚合 signal_stat_t / market_stat_t，定时写入输出文件。 */
             class model_dumper_t : public ploutus::i::receptor_i, public subscriber_t, public std::enable_shared_from_this<model_dumper_t>
             {
 
@@ -58,7 +58,7 @@ namespace ploutus
                     std::map<std::string, std::string> model2contract_;      // 模型 → trade_symbol
                     std::shared_ptr<ploutus::protobuf::storage_t> storage_;  // 模型特征落盘输出
                     std::map<std::string, ploutus::signal::signal_t*> signals_;      // 因子名 → 绑定指针
-                    std::map<std::string, ploutus::types::market_data_t*> mds_;     // 模型 → 行情指针
+                    std::map<std::string, ploutus::types::market_data_t*> model2md_;     // 模型 → 行情指针
                     std::map<std::string, std::vector<std::string>> model2signals_;  // 模型 → 依赖因子名
                     std::map<std::string, std::map<std::string, double>> coeffmap_;  // 模型 → 因子系数表
 

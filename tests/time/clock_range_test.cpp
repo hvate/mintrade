@@ -1,5 +1,8 @@
 /*
- * Unit tests for ploutus::time::clock_range_t.
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * clock_range_test — clock_range_t 单测：区间判定、跨零点夜盘、非法区间、性能（隐藏）。
  */
 
 #include <ploutus/time/clock_range_t.h>

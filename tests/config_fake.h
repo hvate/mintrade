@@ -154,12 +154,87 @@ namespace fake
                             "rb_tv_TYPE_5s": 0.3
                         }
                     },
+                    "regression.smoke.stale": {
+                        "pricer_type": "NEXT_TICK_MR",
+                        "trade_symbol": "rb",
+                        "size": 1,
+                        "max_loss": 3000.0,
+                        "unrealized_max_loss": 1000.0,
+                        "freeze_seconds": 300,
+                        "take": 0.8,
+                        "low_take": 0.4,
+                        "model_type": "delta",
+                        "big_sig_pos": 1.0,
+                        "big_sig_neg": -1.0,
+                        "big_sig_type": "fixed",
+                        "stime": "09:00:00",
+                        "etime": "15:00:00",
+                        "trading_hours": ["09:00-10:15", "10:15-10:30", "13:30-15:00"],
+                        "exec_mode": "GFD_LIMIT",
+                        "soft_alert": 10,
+                        "hard_alert": 5,
+                        "max_md_delay_ms": 3000,
+                        "signals": {
+                            "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5,
+                            "rb_tv_TYPE_5s": 0.3
+                        }
+                    },
+                    "regression.smoke.flat": {
+                        "pricer_type": "NEXT_TICK_MR",
+                        "trade_symbol": "rb",
+                        "size": 1,
+                        "max_loss": 3000.0,
+                        "unrealized_max_loss": 1000.0,
+                        "freeze_seconds": 300,
+                        "take": 0.8,
+                        "low_take": 0.4,
+                        "model_type": "delta",
+                        "big_sig_pos": 1.0,
+                        "big_sig_neg": -1.0,
+                        "big_sig_type": "fixed",
+                        "stime": "09:00:00",
+                        "etime": "15:00:00",
+                        "trading_hours": ["09:00-10:15", "10:15-10:30", "13:30-15:00"],
+                        "force_flat_seconds": 60,
+                        "force_flat_times": ["14:57:00"],
+                        "exec_mode": "GFD_LIMIT",
+                        "soft_alert": 10,
+                        "hard_alert": 5,
+                        "signals": {
+                            "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5,
+                            "rb_tv_TYPE_5s": 0.3
+                        }
+                    },
                     "regression.stop.mr": {
                         "pricer_type": "NEXT_TICK_MR",
                         "trade_symbol": "rb",
                         "size": 1,
                         "max_loss": 3000.0,
                         "unrealized_max_loss": 1000.0,
+                        "freeze_seconds": 300,
+                        "take": 0.8,
+                        "low_take": 0.4,
+                        "model_type": "delta",
+                        "big_sig_pos": 1.0,
+                        "big_sig_neg": -1.0,
+                        "big_sig_type": "fixed",
+                        "stime": "09:00:00",
+                        "etime": "15:00:00",
+                        "trading_hours": ["09:00-10:15", "10:15-10:30", "13:30-15:00"],
+                        "exec_mode": "GFD_LIMIT",
+                        "soft_alert": 10,
+                        "hard_alert": 5,
+                        "signals": {
+                            "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5,
+                            "rb_tv_TYPE_5s": 0.3
+                        }
+                    },
+                    "regression.gfd.size2": {
+                        "pricer_type": "NEXT_TICK_MR",
+                        "trade_symbol": "rb",
+                        "size": 2,
+                        "max_loss": 3000000.0,
+                        "unrealized_max_loss": 1000000.0,
                         "freeze_seconds": 300,
                         "take": 0.8,
                         "low_take": 0.4,
@@ -227,6 +302,70 @@ namespace fake
                             "rb_tv_TYPE_5s": 0.3
                         }
                     },
+                    "regression.unknown_pricer": {
+                        "pricer_type": "NO_SUCH_PRICER",
+                        "trade_symbol": "rb",
+                        "size": 1,
+                        "max_loss": 3000.0,
+                        "unrealized_max_loss": 1000.0,
+                        "freeze_seconds": 300,
+                        "stime": "09:00:00",
+                        "etime": "15:00:00",
+                        "trading_hours": ["09:00-10:15"],
+                        "exec_mode": "GFD_LIMIT",
+                        "soft_alert": 10,
+                        "hard_alert": 5
+                    },
+                    "regression.fast": {
+                        "pricer_type": "EARLY_NEXT_TICK_MR",
+                        "trade_symbol": "rb",
+                        "size": 1,
+                        "max_loss": 3000.0,
+                        "unrealized_max_loss": 1000.0,
+                        "freeze_seconds": 300,
+                        "take": 0.8,
+                        "low_take": 0.4,
+                        "late_exec": 100000000,
+                        "model_type": "delta",
+                        "big_sig_pos": 1.0,
+                        "big_sig_neg": -1.0,
+                        "big_sig_type": "fixed",
+                        "stime": "09:00:00",
+                        "etime": "15:00:00",
+                        "trading_hours": ["09:00-10:15", "10:15-10:30", "13:30-15:00"],
+                        "exec_mode": "GFD_LIMIT",
+                        "soft_alert": 10,
+                        "hard_alert": 5,
+                        "signals": {
+                            "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5,
+                            "rb_tv_TYPE_5s": 0.3
+                        }
+                    },
+                    "regression.fast_slow": {
+                        "pricer_type": "EARLY_NEXT_TICK_MR",
+                        "trade_symbol": "rb",
+                        "size": 1,
+                        "max_loss": 3000.0,
+                        "unrealized_max_loss": 1000.0,
+                        "freeze_seconds": 300,
+                        "take": 0.8,
+                        "low_take": 0.4,
+                        "late_exec": 1200000000,
+                        "model_type": "delta",
+                        "big_sig_pos": 1.0,
+                        "big_sig_neg": -1.0,
+                        "big_sig_type": "fixed",
+                        "stime": "09:00:00",
+                        "etime": "15:00:00",
+                        "trading_hours": ["09:00-10:15", "10:15-10:30", "13:30-15:00"],
+                        "exec_mode": "GFD_LIMIT",
+                        "soft_alert": 10,
+                        "hard_alert": 5,
+                        "signals": {
+                            "rb_bv_DIFF_LINEAR_SHIFT_1s": 0.5,
+                            "rb_tv_TYPE_5s": 0.3
+                        }
+                    },
                     "regression.same_tick": {
                         "pricer_type": "SAME_TICK_TAKER",
                         "trade_symbol": "rb",
@@ -256,7 +395,7 @@ namespace fake
                 _load_conf("strategy", strategy);
             }
 
-            /** Same as init_conf but max_size / max_net_size default to 0 (Ts risk rejects). */
+            /** 同 init_conf，但 max_size / max_net_size 默认 0（Ts 风控会拒单） */
             static void init_conf_zero_risk()
             {
                 init_conf();

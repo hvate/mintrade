@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * md_exchange_t — 把 XTP 的 QuoteApi 包成 FTDC 行情模板要的 API / SPI，再实例化模板。
  */
 
 #include "md_exchange_t.h"
@@ -62,19 +64,13 @@ namespace ploutus
                         to.set_turnover(from.Turnover);
                         to.set_openinterest(from.OpenInterest);
 
-                        if (to.bid_size() > 1)
-                        {
-                            to.clear_bid();
-                        }
+                        if (to.bid_size() > 1) to.clear_bid();
 
                         auto bid = to.bid_size() > 0 ? to.mutable_bid(0) : to.add_bid();
                         bid->set_price(from.BidPrice1);
                         bid->set_volume(from.BidVolume1);
 
-                        if (to.ask_size() > 1)
-                        {
-                            to.clear_ask();
-                        }
+                        if (to.ask_size() > 1) to.clear_ask();
 
                         auto ask = to.ask_size() > 0 ? to.mutable_ask(0) : to.add_ask();
                         ask->set_price(from.AskPrice1);
@@ -135,17 +131,11 @@ namespace
               void RegisterFront(char* pszFrontAddress)
               {
                   ip_ = pszFrontAddress;
-                  if (ip_.substr(0, 6) == "tcp://")
-                  {
-                      ip_ = ip_.substr(6);
-                  }
+                  if (ip_.substr(0, 6) == "tcp://") ip_ = ip_.substr(6);
 
                   port_ = 6001;
                   auto pos = ip_.find(':');
-                  if (pos != std::string::npos)
-                  {
-                      port_ = stoi(ip_.substr(pos + 1));
-                  }
+                  if (pos != std::string::npos) port_ = stoi(ip_.substr(pos + 1));
 
                   ip_ = ip_.substr(0, pos);
               }
@@ -174,16 +164,14 @@ namespace
     {
         public:
             virtual void OnFrontConnected() = 0;
+            virtual void OnFrontDisconnected(int nReason) = 0;
             virtual void OnRtnDepthMarketData(XTPMD* pDepthMarketData) = 0;
             virtual void OnRspSubMarketData(XTPST* pSpecificInstrument, XTPRI* pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnRspUserLogin(loginrsp_field_t* pRspUserLogin, XTPRI* pRspInfo, int nRequestID, bool bIsLast) = 0;
             virtual void OnSubMarketData(XTPST* ticker, XTPRI* error_info, bool is_last) final
             {
                 static XTPRI noError{};
-                if (!error_info)
-                {
-                    error_info = &noError;
-                }
+                if (!error_info) error_info = &noError;
 
                 OnRspSubMarketData(ticker, error_info, 0, is_last);
             };
@@ -191,6 +179,12 @@ namespace
             virtual void OnMarketData(XTPMD* market_data) final
             {
                 OnRtnDepthMarketData(market_data);
+            }
+
+            // XTP 行情 API 断线后不会自己重连（要重新 Login），这里只转给模板记日志
+            virtual void OnDisconnected(int reason) final
+            {
+                OnFrontDisconnected(reason);
             }
     };
 
@@ -220,6 +214,7 @@ class md_exchange_t::exchange_imp_t : private _imp_t
     	}
 
         using _imp_t::send;
+        using _imp_t::shutdown;
 };
 
 void md_exchange_t::send(msg_t& req, std::shared_ptr<receptor_i> recptor)
@@ -234,4 +229,9 @@ md_exchange_t::md_exchange_t(const std::string& ip, const std::string& broker, c
 
 md_exchange_t::~md_exchange_t()
 {
+}
+
+void md_exchange_t::shutdown()
+{
+    impl_->shutdown();
 }

@@ -6,7 +6,7 @@
 #
 # Default ploutus build is vendored thirdparty (see scripts/build-centos7.sh:
 # PLOUTUS_USE_THIRDPARTY=ON, PLOUTUS_USE_SYSTEM_LIBS=OFF, PLOUTUS_USE_SYSTEM_PROTOBUF=OFF).
-# jsoncpp/zeromq/rabbitmq-c/protobuf -devel below are for optional system-lib override
+# zeromq/rabbitmq-c/protobuf -devel below are for optional system-lib override
 # (-DPLOUTUS_USE_SYSTEM_LIBS=ON -DPLOUTUS_USE_THIRDPARTY=OFF), including CI unit-test job.
 
 set -euo pipefail
@@ -36,7 +36,6 @@ yum install -y \
     zlib-devel \
     boost-devel \
     protobuf-devel \
-    jsoncpp-devel \
     zeromq-devel \
     librabbitmq-devel \
     libpcap \
@@ -83,9 +82,9 @@ echo "Done. Before building:"
 echo "  scl enable devtoolset-10 bash"
 echo "  cd $(dirname "$0")/.. && bash scripts/build-centos7.sh"
 echo ""
-echo "Default build: vendored jsoncpp / zeromq / rabbitmq-c / protobuf (scripts/build-centos7.sh;"
-echo "  auto-runs thirdparty/fetch-vendor.sh for missing trees). Logging always uses bundled spdlog."
-echo "Fresh clone (optional prefetch): bash thirdparty/fetch-vendor.sh --spdlog-only"
+echo "Default build: vendored zeromq / rabbitmq-c / protobuf (scripts/build-centos7.sh;"
+echo "  auto-runs thirdparty/fetch-vendor.sh for missing trees). spdlog and simdjson are always bundled."
+echo "Fresh clone (optional prefetch): bash thirdparty/fetch-vendor.sh --required"
 echo "System package override: -DPLOUTUS_USE_SYSTEM_LIBS=ON -DPLOUTUS_USE_THIRDPARTY=OFF"
 echo "  (yum -devel packages above; CI build-ut/ uses this mode)."
 echo "Catch2 (unit tests): bash thirdparty/fetch-vendor.sh --catch-only"

@@ -76,7 +76,7 @@ ss -tlnp | grep -E '5672|15672'
 
 ## 示例连接参数
 
-`src/examples/python/amqsvr.py` / `amqmd.py` 中 RabbitMQ 相关字段（请按环境修改，勿提交真实 CTP 密码）：
+`src/examples/python/live/amqsvr.py` / `amqmd.py` 中 RabbitMQ 相关字段（请按环境修改，勿提交真实 CTP 密码）：
 
 | 参数 | 示例值 |
 |------|--------|
@@ -93,10 +93,10 @@ ss -tlnp | grep -E '5672|15672'
 
 ```bash
 # 终端 1：行情转发到 RabbitMQ（需可连通的 CTP 或改为你的 Md）
-bash scripts/run-ploutus.sh python2 src/examples/python/amqsvr.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/amqsvr.py
 
 # 终端 2：从 RabbitMQ 落盘（需 instrs.txt）
-bash scripts/run-ploutus.sh python2 src/examples/python/amqmd.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/amqmd.py
 ```
 
 仅导出环境：`source scripts/run-ploutus.sh`（见脚本注释）。
@@ -126,4 +126,4 @@ bash scripts/run-ploutus.sh python2 src/examples/python/amqmd.py
 | **学习路径** | [LEARNING.md](LEARNING.md) |
 | **文档总索引** | [docs/README.md](README.md) |
 
-示例：`src/examples/python/amqsvr.py`、`amqmd.py`；中间件：`src/middleware/amqp/`。
+示例：`src/examples/python/live/amqsvr.py`、`amqmd.py`；中间件：`src/middleware/amqp/`。

@@ -6,28 +6,14 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib" CACHE PATH "" FORCE
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib" CACHE PATH "" FORCE)
 
 # Vendored dependencies under thirdparty/<name>/
-# Built from source when present: jsoncpp, zeromq, protobuf, rabbitmq-c, spdlog.
+# Built from source when present: zeromq, protobuf, rabbitmq-c (spdlog and simdjson are added
+# from the root CMakeLists.txt via ploutus_add_bundled_spdlog / ploutus_add_bundled_simdjson).
 # Run thirdparty/fetch-vendor.sh to download sources (symlinks or versioned dirs).
 
 if(PLOUTUS_USE_THIRDPARTY AND NOT PLOUTUS_USE_SYSTEM_LIBS)
     # spdlog 1.15.0 is always built via ploutus_add_bundled_spdlog() in root CMakeLists.txt
-    # Static jsoncpp/protobuf must be PIC when linked into libc_mod.so (Python extension).
+    # Static protobuf must be PIC when linked into libc_mod.so (Python extension).
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-
-    # --- jsoncpp (static) ---
-    set(JSONCPP_WITH_TESTS OFF CACHE BOOL "Disable jsoncpp tests when built as ploutus subdir" FORCE)
-    set(JSONCPP_WITH_POST_BUILD_UNITTEST OFF CACHE BOOL "" FORCE)
-    set(JSONCPP_WITH_PKGCONFIG_SUPPORT OFF CACHE BOOL "" FORCE)
-    set(JSONCPP_WITH_CMAKE_PACKAGE OFF CACHE BOOL "" FORCE)
-    set(BUILD_SHARED_LIBS OFF CACHE BOOL "Static jsoncpp for ploutus" FORCE)
-    set(BUILD_STATIC_LIBS ON CACHE BOOL "" FORCE)
-    set(PLOUTUS_VENDORED_JSONCPP ON CACHE INTERNAL "")
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/jsoncpp/CMakeLists.txt")
-        add_subdirectory(jsoncpp)
-    set(PLOUTUS_VENDORED_JSONCPP ON CACHE INTERNAL "")
-    elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/jsoncpp-1.9.5/CMakeLists.txt")
-        add_subdirectory(jsoncpp-1.9.5)
-    endif()
 
     # --- zeromq ---
     set(_ploutus_saved_cxx "${CMAKE_CXX_COMPILER}")

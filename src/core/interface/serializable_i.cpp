@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * serializable_i 实现 — 默认的整条记录读写：开始记录、读写字段、结束记录。
  */
 
 #include "serializable_i.h"

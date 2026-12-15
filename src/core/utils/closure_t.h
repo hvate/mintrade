@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * closure_t — 本模块核心类型声明。
+ * closure_t — 用 libffi 生成 C 函数指针：把带用户数据的回调包装成指定签名的裸函数指针（get_raw），交给只收函数指针的 C 接口。
  */
 #include <ffi.h>
 #include <vector>

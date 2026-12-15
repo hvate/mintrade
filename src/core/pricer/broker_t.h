@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * broker_t — 本模块核心类型声明。
+ * broker_t — 用 FIX 风格消息下单的简单经纪：open / close 发 NewOrderSingle，收到 ExecutionReport 后把成交结果通知 client_i。
  */
 #ifndef __PLOUTUS_PRICER_BROKER_T__
 #define __PLOUTUS_PRICER_BROKER_T__

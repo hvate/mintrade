@@ -6,7 +6,7 @@
 
 | Location | Contents |
 |----------|----------|
-| **`libs/`** (this directory) | Static libraries: `libploutus.a`, adapter archives (`libctp.a`, …) |
+| **`libs/`** (this directory) | Static libraries: `libploutus_core.a`, `libploutus_live.a`, `libploutus_backtest.a`, the combined `libploutus.a`, adapter archives (`libctp.a`, …) |
 | **`build/ploutus/`** | Runtime artifacts: `libc_mod.so`, vendor `.so` copies, Python package tree |
 
 Shared libraries and executables use `PLOUTUS_RUNTIME_DIR` (`build/ploutus/` by default).

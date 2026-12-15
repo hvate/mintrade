@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * 模拟 Td：响应 query_dumper_t 的 QUE_ORD（COMMISS / POSITION），无需 CTP 凭证。
+ * demo_query_mock_td — 模拟 Td：响应 query_dumper_t 的 QUE_ORD（COMMISS / POSITION），无需 CTP 凭证。
  * 供 demo_query_dumper_* 在无柜台环境下落盘查询结果。
  */
 #ifndef PLOUTUS_EXAMPLES_DEMO_QUERY_MOCK_TD_HPP

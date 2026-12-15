@@ -13,13 +13,10 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 
-/** 每 tick 向 datum1_/datum2_ 写入 {exchange_time, volume}。 */
+// 每 tick 向 datum1_/datum2_ 写入 {exchange_time, volume}。
 void dv_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data = 
     {
@@ -30,7 +27,7 @@ void dv_t::process(const market_data_t& md)
     datum2_.add(data);
 }
 
-/** 短窗增量 / 长窗增量；长窗无增量时 NAN。 */
+// 短窗增量 / 长窗增量；长窗无增量时 NAN。
 double dv_t::get_val()
 {
     assert(is_ready());
@@ -48,7 +45,7 @@ double dv_t::get_val()
     }
 }
 
-//dv is a SHIFT signal, keep_extra is always 1
+// dv 是 SHIFT 类信号，keep_extra 恒为 1
 dv_t::dv_t(int64_t seconds)
   : datum1_(seconds, 1),
     datum2_(seconds*3, 1)

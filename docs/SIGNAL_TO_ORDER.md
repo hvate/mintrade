@@ -42,7 +42,9 @@ flowchart LR
     Td -->|"ORD_STS"| OH
 ```
 
-下面以 `regression.smoke`（`NEXT_TICK_MR`）为主说明。其它 `pricer_type` 的路由与决策差异见 [PRICER_TYPE.md](PRICER_TYPE.md)。示例配置见 [`strategy_info.conf`](../src/examples/python/strategy_info.conf)。
+实盘时 `PUB_SIG` / `PUB_MKT` / `ORD_STS` 先排进策略自己的事件队列，由策略事件线程按到达顺序处理（见 [pricer/strategy/README.md § 策略事件线程](../src/core/pricer/strategy/README.md#21-策略事件线程strategy-engine)）；下面的逻辑与线程无关。
+
+下面以 `regression.smoke`（`NEXT_TICK_MR`）为主说明。其它 `pricer_type` 的路由与决策差异见 [PRICER_TYPE.md](PRICER_TYPE.md)。示例配置见 [`strategy_info.conf`](../config/strategy_info.conf)。
 
 ---
 
@@ -80,7 +82,7 @@ flowchart LR
 
 ### 1.3 `take_md_logic` → `prepare_take_order`（NEXT_TICK_MR）
 
-[`regression_t_take_logic.cpp`](../src/core/pricer/strategy/regression_t_take_logic.cpp)：
+[`modes/take_mode_t.cpp`](../src/core/pricer/strategy/modes/take_mode_t.cpp)：
 
 **`take_md_logic`** 先做「能不能交易」的检查：
 
@@ -118,8 +120,10 @@ tgt_px = signal_value × ticksize + signal.mid_px
 |------|------|
 | `tgt_px > buy_take_px` 且未超最大多头 | **买入开仓**，手数 = 还能买多少 |
 | `tgt_px < sell_take_px` 且未超最大空头 | **卖出开仓（做空）** |
-| 有多头且 `tgt_px < sell_low_take_px` | **平多**（卖出当前持仓） |
-| 有空头且 `tgt_px > buy_low_take_px` | **平空**（买入回补） |
+| `tgt_px < sell_low_take_px`，且持仓加在途为多 | 在途买单撤掉；**有多头才平多**（卖出当前持仓，已在途的卖单扣减）。空仓或持空时只撤单，不买 |
+| `tgt_px > buy_low_take_px`，且持仓加在途为空 | 在途卖单撤掉；**有空头才平空**（买入回补，已在途的买单扣减）。空仓或持多时只撤单，不卖 |
+
+无论哪条规则，发单前还要按最坏情况收一次量：已有的同向在途单（含撤单中、还没回报的）全部成交后再加上这笔，持仓不能超过 `size`，超出部分这个 tick 不下（日志 `[take] volume X capped to Y`）。
 
 **`NEXT_TICK_MR_BIG_SIG`**：在上面基础上还要参考 `bigsig`（大信号方向），开仓更严、平仓更宽。详见 [PRICER_TYPE.md §3.3](PRICER_TYPE.md#33-next_tick_mr_big_sig)。
 
@@ -132,11 +136,11 @@ tgt_px = signal_value × ticksize + signal.mid_px
 
 ## 2. 下单价格怎么定
 
-**决策阶段只比较 `tgt_px` 和阈值，不直接当下单价。** 真正发单价格在 `order_handler_t`（[`order_handler_t.cpp`](../src/core/pricer/strategy/order_handler_t.cpp)），由 **`exec_mode`**（[`strategy_info.conf`](../src/examples/python/strategy_info.conf) 字段，枚举见 [`regression_stat_t.h`](../src/core/pricer/strategy/regression_stat_t.h)）决定。
+**决策阶段只比较 `tgt_px` 和阈值，不直接当下单价。** 真正发单价格在 `order_handler_t`（[`order_handler_t.cpp`](../src/core/pricer/strategy/order_handler_t.cpp)），由 **`exec_mode`**（[`strategy_info.conf`](../config/strategy_info.conf) 字段，枚举见 [`regression_stat_t.h`](../src/core/pricer/strategy/regression_stat_t.h)）决定。
 
 ### 2.1 策略执行模式，不是柜台「订单类型」菜单
 
-`exec_mode` 是 **ploutus 策略层** 的发单方式，控制 `regression_t::take_trading_logic`（[`regression_t_take_logic.cpp`](../src/core/pricer/strategy/regression_t_take_logic.cpp)）调用 `order_handler_t` 的哪条分支。**四种模式最终都走 `place_limit_order()`**，区别在 **`time_condition`（IOC / GFD）** 和 **定价规则**，并非交易所原生「市价单 / 限价单」菜单名称。
+`exec_mode` 是 **ploutus 策略层** 的发单方式，控制 `regression_t::take_trading_logic`（[`modes/take_mode_t.cpp`](../src/core/pricer/strategy/modes/take_mode_t.cpp)）调用 `order_handler_t` 的哪条分支。**四种模式最终都走 `place_limit_order()`**，区别在 **`time_condition`（IOC / GFD）** 和 **定价规则**，并非交易所原生「市价单 / 限价单」菜单名称。
 
 路由关系：
 
@@ -161,17 +165,22 @@ tgt_px = signal_value × ticksize + signal.mid_px
 - **`LIMIT` / `MARKET`**：共用 `_pick_price()`——买 `ask[0] + 2×ticksize`，卖 `bid[0] − 2×ticksize`（注释：IOC 限价穿透价）。两者仅日志 tag 不同（`smart_limit_order` vs `smart_market_order`），**当前实现价格完全一致**。
 - **`AG_LIMIT`**：默认买 `ask[0]`、卖 `bid[0]`；当 `abs(volume)` 大于对手档量 **或** 大于启发式 `(av×av)/bv`（买）/ `(bv×bv)/av`（卖）时，买价 +1 tick、卖价 −1 tick，便于大单穿透。
 - **`GFD_LIMIT`**：买挂 `bid[0]`，卖挂 `ask[0]`，在己方盘口排队。
+- **涨跌停**：以上各路最后都经 `place_limit_order`，按行情里的当日涨跌停截价——买价不高于涨停、卖价不低于跌停（贴近涨跌停时 `_pick_price()` 会越界，截到界上仍按原方向尽量成交）；另一侧越界的不动，由 Ts 拒。涨跌停和上次发给 Ts 的不同时先发 `PRC_LMT`。
 
 ### 2.3 与 take 决策的交互差异
 
-除定价外，`exec_mode` 还影响 **`take_md_logic` 是否在挂单未了结时继续算信号**（[`regression_t_take_logic.cpp`](../src/core/pricer/strategy/regression_t_take_logic.cpp)）：
+除定价外，`exec_mode` 还影响 **`take_md_logic` 是否在挂单未了结时继续算信号**（[`modes/take_mode_t.cpp`](../src/core/pricer/strategy/modes/take_mode_t.cpp)）：
 
 | exec_mode | `theo_position ≠ 0` 时 | 换向 / 平仓 |
 |-----------|------------------------|-------------|
 | `LIMIT` / `AG_LIMIT` / `MARKET` | **跳过** take 逻辑，等 IOC 回报结束 | IOC 当 tick 内了结，`theo_position` 应很快归零 |
 | `GFD_LIMIT` | **继续** take 逻辑，允许场上有未成交挂单 | `prepare_take_order` 输出 `cancel ≠ 0`（方向与 `theo_position` 相反）时，`take_trading_logic` 先 **`cancel_all_orders()`** 再挂新单 |
 
-`theo_position` 由 `position_monitor_t` 维护（见 §3.3）：发单即计入预期持仓，成交/撤单后修正。
+`theo_position` 由 `position_monitor_t` 维护（见 §3.3）：发单即计入预期持仓，成交/撤单后修正。它是买卖在途量的**代数和**，买单和卖单会相互抵掉，所以不能单凭它判断还能下多少：`take_trading_logic` 另按 `order_handler_t::open_buy_volume()` / `open_sell_volume()`（挂单表剩余量 + 已发出未回报的量）收紧下单量。
+
+Ts 收单后异步处理，策略在第一条回报（通常是 ACCEPT）到达前不知道单号，这类单不在挂单表里。`cancel_all_orders()` 撤不到它们时会逐张记下来，等它们的第一条回报一到就补撤（日志 `was asked to cancel before it was confirmed, cancel now`）；在 `cancel_all_orders()` 之后才发出的单不受影响。
+
+第一条回报靠 `logical_id` 认出是哪张单：`order_handler_t` 发单时给每张单取一个本 handler 内唯一的号（从 1 递增），Ts 在每条回报里原样带回（本地风控拒单也带，柜台回报不带时由 Ts 按下单请求补上）。不能按回报先后对：Ts 本地拒单不等柜台，后发单的拒单会越过先发单的柜台确认先到。回报不带 `logical_id`（发单方没回传）时退回按发单先后认领，WARN `report without logical_id` 只打一次。止盈止损（`losswin_handler_t`）登记 bracket 时也用同一个号绑定第一条回报；没发出去的单（关停、重启认领未完成、柜台未登录）当场从待绑定表里删掉。
 
 ### 2.4 怎么选 exec_mode（简要）
 
@@ -210,15 +219,15 @@ tgt_px = signal_value × ticksize + signal.mid_px
 
 ### 3.2 风控层：`risk.conf`（`order_ledger_t` + `rule_chain_t`）
 
-即使策略想下单，`trade_server_t` 还会过一层规则链（[`order_rules_t.cpp`](../src/core/trade/order_rules_t.cpp)，配置快照来自 [`order_ledger_t.cpp`](../src/core/trade/order_ledger_t.cpp)）：
+即使策略想下单，`trade_server_t` 还会过一层规则链（[`order_rules_t.cpp`](../src/core/trade/risk/order_rules_t.cpp)，配置快照来自 [`order_ledger_t.cpp`](../src/core/trade/ledger/order_ledger_t.cpp)）：
 
-- **`price_limit_rule_t`**：`max_price` / `min_price` 涨跌停校验
-- **`max_size_rule_t`**：`max_size` 单边持仓（如 rb 最多 22 手）与 `max_net_size` 净持仓上限
-- **`direction_rule_t`**：开仓 / 平今 / 平昨方向校验
+- **`price_limit_rule_t`**：涨跌停校验；涨跌停来自行情（`order_handler_t` 发单前发现变化就发 `PRC_LMT`），行情没给时用 symbol 配置的 `max_price` / `min_price`
+- **`direction_rule_t`**：开仓 / 平今 / 平昨方向校验；开仓单遇反向持仓按 `close_order` 先平，平不完整笔时拆成平仓段 + 开仓段（[反手拆单](TRADE_SERVER.md#开平方向与反手拆单)）
+- **`max_size_rule_t`**：`max_size` 单边持仓（如 rb 最多 22 手，拆单只算开仓段）与 `max_net_size` 净持仓上限
 - **`margin_rule_t`**：`total_margin` / `margin` 保证金是否够用
 - **`self_trade_rule_t`**：按合约做自成交检查
 
-任一规则失败 → `REJECT` + `done`（测试里 `init_conf_zero_risk` 把 max_size 设为 0，策略有信号也发不出去）。Ts 准入是单次加锁的原子边界：`view() → rules_.check() → place() → router_->add()`。Trade Server 行为见 [TRADE_SERVER.md](TRADE_SERVER.md)。
+任一规则失败 → `REJECT` + `done`（测试里 `init_conf_zero_risk` 把 max_size 设为 0，策略有信号也发不出去）。Ts 准入在唯一工作线程上一次做完：`view() → rules_.check() → place() → router_->add()`。Trade Server 行为见 [TRADE_SERVER.md](TRADE_SERVER.md)。
 
 ### 3.3 策略内持仓跟踪：position_monitor_t
 
@@ -231,7 +240,7 @@ tgt_px = signal_value × ticksize + signal.mid_px
 
 `prepare_take_order` 用 `current_position + theo_position` 判断是否还能开仓。
 
-**策略账是本地权威**：只按 `PLC_ORD` / `ORD_STS` 增量维护，不再回头向 Ts 查询仓位。
+**策略账是本地权威**：只按 `PLC_ORD` / `ORD_STS` 增量维护，不向 Ts 查询仓位。
 
 ---
 
@@ -243,24 +252,24 @@ flowchart TB
     OH1["order_handler_t\nsmart_limit / gfd_limit / ..."]
     OH2["order_handler_t::place_limit_order\nmsg PLC_ORD"]
     Ts["trade_server_t::send"]
-    Chain["rule_chain_t\nprice_limit → max_size → direction\n→ margin → self_trade"]
+    Chain["rule_chain_t\nprice_limit → direction → max_size\n→ margin → self_trade"]
     Ledger["order_ledger_t + order_router_t"]
     Td["td 交易所接口"]
     Rpt["ORD_STS 回报"]
-    Result["regression_t::take_result_logic"]
+    Result["regression_t → mode_->on_result"]
 
     Reg --> OH1 --> OH2 --> Ts
     Ts --> Chain --> Ledger --> Td
     Td --> Rpt --> Result
 ```
 
-`order_ledger_t`（[`order_ledger_t.cpp`](../src/core/trade/order_ledger_t.cpp)）是 Ts 唯一权威账本，维护在途量、合约持仓与策略持仓；`order_router_t` 维护 `local_id → 回报 receptor` 映射并在 `done()` 后清理。两者都**不做拆单**。
+`order_ledger_t`（[`order_ledger_t.cpp`](../src/core/trade/ledger/order_ledger_t.cpp)）是 Ts 唯一权威账本，维护在途量、合约持仓与策略持仓；`order_router_t` 维护 `local_id → 回报 receptor` 映射并在 `done()` 后清理。两者都**不做拆单**。
 
 ---
 
 ## 5. regression.smoke 配置摘要
 
-文件：[`src/examples/python/strategy_info.conf`](../src/examples/python/strategy_info.conf)
+文件：[`config/strategy_info.conf`](../config/strategy_info.conf)
 
 | 字段 | 值 | 含义 |
 |------|-----|------|

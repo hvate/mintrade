@@ -1,6 +1,6 @@
 # 带因子的完整回测指南（BACKTEST）
 
-> **本文件是带因子回测（路径 A/B、配置对齐、C++ demo 对照）的权威说明。** bridge C++ 内部见 [bridge/README.md](../src/core/bridge/README.md)；示例脚本索引见 [examples/README.md](../src/examples/README.md)。
+> **本文件是带因子回测（路径 A/B、配置对齐、C++ demo 对照）的权威说明。** bridge C++ 内部见 [bridge/README.md](../src/core/backtest/bridge/README.md)；示例脚本索引见 [examples/README.md](../src/examples/README.md)。
 
 带 Signal Server 因子的策略回测实操指南（路径 A/B、配置对齐、C++ demo）。全链路七阶段与实盘差异见 [E2E_PIPELINE.md](E2E_PIPELINE.md)；模块术语见 [MODULES.md](MODULES.md)。
 
@@ -26,7 +26,7 @@
 
 **路径 A**：`*.new` tick → `MdReplayer` → Ss **实时算因子** → Ts + 仿真 Td → `regression_t`（`strategy_info.conf` 阈值）。**路径 B**：Ss + `SignalDumper` → `*.market_update`（tick + `signals[]`）→ `RegressionFast`（bridge + `td_sim_i`）。
 
-C++：`src/core/signal/`、`pricer/strategy/`、`bridge/regression_fast_t`、`signal_dumper_t`；Python：`mkt.Ss`、`prc.Strategy`、`prc.SignalDumper`、`backtest.RegressionFast`。Signal Server 细节见 [signal/README.md](../src/core/signal/README.md)；bridge 内部见 [bridge/README.md](../src/core/bridge/README.md)。
+C++：`src/core/signal/`、`pricer/strategy/`、`bridge/regression_fast_t`、`signal_dumper_t`；Python：`mkt.Ss`、`prc.Strategy`、`prc.SignalDumper`、`backtest.RegressionFast`。Signal Server 细节见 [signal/README.md](../src/core/signal/README.md)；bridge 内部见 [bridge/README.md](../src/core/backtest/bridge/README.md)。
 
 ---
 
@@ -40,7 +40,7 @@ C++：`src/core/signal/`、`pricer/strategy/`、`bridge/regression_fast_t`、`si
 
 ## 4. C++ 示例（与 Python 路径等价）
 
-构建与 **`run-cpp-demos.sh`** 见 [scripts/README.md](../scripts/README.md)。**全部 38 个 `demo_*` 对照表、环境变量与中间件 demo** 见 **[src/examples/cpp/README.md](../src/examples/cpp/README.md)**（C++ demo 权威索引）。
+构建与 **`run-cpp-demos.sh`** 见 [scripts/README.md](../scripts/README.md)。**全部 37 个 `demo_*` 对照表、环境变量与中间件 demo** 见 **[src/examples/cpp/README.md](../src/examples/cpp/README.md)**（C++ demo 权威索引）。
 
 回测相关三件套（路径 A/B）：
 
@@ -69,7 +69,6 @@ C++：`src/core/signal/`、`pricer/strategy/`、`bridge/regression_fast_t`、`si
 
 ```bash
 bash scripts/build-replay.sh
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_REPLAY_DIR=src/examples/python/replayed_futures
 build/bin/demo_live_trading_system
 ```
@@ -77,10 +76,12 @@ build/bin/demo_live_trading_system
 | 变量 | 默认 | 说明 |
 |------|------|------|
 | `PLOUTUS_TD_SIM` | `rander` | `rander` = `TdRander`；`market` = `TdMarket`（需 tick 定价） |
-| `PLOUTUS_TD_PASS_RATE` | `1.0` | `TdRander` 成交率 |
+| `PLOUTUS_TD_PASS_RATE` | `1.0` | `TdRander` 放行率（其余随机撤单）；C++ `demo_historical_tick_replay` 里放行的单按盘口撮合，Python `mkt.TdRander` 放行即成交 |
 | `PLOUTUS_SLIPPAGE` | `0.0` | `TdMarket` 滑点（tick 数） |
 
 实盘替换：仅将 `md_replayer_t` 换为交易所 `Md` 适配器；`Ss` / `Ts` / `regression_t::new_strategy` 组装不变。仿真 Td 换为真实 `Td` 连柜台。
+
+各组件登记到运行时 `engine_t`：回放结束后先 `ts->wait_idle()` 等 Ts 处理完排队的单和回报（汇总才完整），退出前 `engine.shutdown()` 按 策略 → Md → Ss → Ts → Td 关停并 join 线程，见 [runtime/README.md](../src/core/runtime/README.md)。
 
 ---
 
@@ -89,7 +90,7 @@ build/bin/demo_live_trading_system
 **适用**：有 tick 录播，希望在回放时 **由 Ss 实时计算因子** 并驱动 regression，无需先录制 `market_update`。
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/run_factor_replay.py
 ```
 
 脚本行为：
@@ -110,7 +111,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_replay.py
 ### 5.1 阶段 1 — 录制 market_update（tick + 因子）
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/dump_market_update.py
 ```
 
 默认输出：`src/examples/python/replayed_futures/20161111.market_update`。
@@ -122,7 +123,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py
 ### 5.2 阶段 2 — RegressionFast
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_backtest.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/run_factor_backtest.py
 ```
 
 默认读取上一步的 `20161111.market_update`，使用 `simulator.TdMarket` + `backtest.RegressionFast.run("regression.smoke")`，打印 PnL、成交/拒单、滑点等。
@@ -139,10 +140,10 @@ bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_backtest.py
 
 | 文件 | 作用 |
 |------|------|
-| [`signals.conf`](../src/examples/python/signals.conf) | 因子定义（`rb_bv_DIFF_LINEAR_SHIFT_1s`、`rb_tv_TYPE_5s` 等） |
-| [`symbol_list.conf`](../src/examples/python/symbol_list.conf) | 品种 port → 合约（如 `rb` → `rb1705`） |
-| [`strategy_info.conf`](../src/examples/python/strategy_info.conf) | 策略参数、**signals 系数与阈值**、`trading_hours` |
-| [`risk.conf`](../src/examples/python/risk.conf) | 风控、保证金、`max_size` / `max_net_size` |
+| [`signals.conf`](../config/signals.conf) | 因子定义（`rb_bv_DIFF_LINEAR_SHIFT_1s`、`rb_tv_TYPE_5s` 等） |
+| [`symbol_list.conf`](../config/symbol_list.conf) | 品种 port → 合约（如 `rb` → `rb1705`） |
+| [`strategy_info.conf`](../config/strategy_info.conf) | 策略参数、**signals 系数与阈值**、`trading_hours` |
+| [`risk.conf`](../config/risk.conf) | 风控、保证金、`max_size` / `max_net_size` |
 
 加载方式（示例脚本中）：
 
@@ -202,7 +203,7 @@ JSON **对象**：顶层 **键 = 因子名**（全局唯一，策略 `signals` �
 
 因子算法细节见 [signal/README.md](../src/core/signal/README.md)（架构）、[algorithm/README.md](../src/core/signal/algorithm/README.md)（12 种 `var`）。
 
-**示例**（[`signals.conf`](../src/examples/python/signals.conf)）：
+**示例**（[`signals.conf`](../config/signals.conf)）：
 
 ```json
 {
@@ -241,7 +242,7 @@ JSON **对象**：顶层 **键 = port 名**（如 `rb`），与 `signals.conf` �
 - **regression 策略**：`trade_symbol` → contract / ticksize / multiplier / soft_alert·hard_alert 换算；
 - **order_ledger_t**：`risk.conf` 中 port → contract，查保证金率与持仓上限（Ts 规则链消费其快照）。
 
-**示例**（[`symbol_list.conf`](../src/examples/python/symbol_list.conf)）：
+**示例**（[`symbol_list.conf`](../config/symbol_list.conf)）：
 
 ```json
 {
@@ -288,7 +289,8 @@ JSON **对象**：顶层 **键 = 策略名**（如 `regression.smoke`），传�
 | `etime` | 是 | 日盘结束时间，如 `"15:00:00"` |
 | `trading_hours` | 是 | 字符串数组，各段 `"HH:MM-HH:MM"`，供 `trading_hours_t` 判定 tick 是否在交易时段 |
 | `force_flat_seconds` | 否 | 收盘前强制平仓提前秒数 |
-| `force_flat_times` | 否 | 指定强制平仓时刻列表；缺省则在各 `trading_hours` 段结束前 `force_flat_seconds` 秒平仓 |
+| `force_flat_times` | 否 | 指定强制平仓时刻列表：从该时刻前 `force_flat_seconds` 秒起只平不开，直到该时刻所在交易段收盘；缺省则在各 `trading_hours` 段结束前 `force_flat_seconds` 秒平仓 |
+| `max_md_delay_ms` | 否 | 行情过期保护阈值（毫秒），见 [CONFIG.md](CONFIG.md)；回测数据的本地时间戳若不可信，不要配 |
 | `signal_time` | 否 | `"exchange"`（默认）或其他；控制信号时间戳来源 |
 | `late_exec` | 否 | take 模型延迟执行（纳秒级 sleep，默认 `450`） |
 | `has_max_min` | 否 | 为 true 时启用涨跌停价逻辑（需 `symbol_list` 提供 max/min_price） |
@@ -333,7 +335,7 @@ Ss 按 signals.conf 计算各因子
 }
 ```
 
-**完整 `regression.smoke` 示例**（[`strategy_info.conf`](../src/examples/python/strategy_info.conf)）：
+**完整 `regression.smoke` 示例**（[`strategy_info.conf`](../config/strategy_info.conf)）：
 
 ```json
 {
@@ -368,7 +370,7 @@ Ss 按 signals.conf 计算各因子
 
 ### 7.4 risk.conf
 
-JSON **对象**，由 `order_ledger_t::reload_config` 读取（[`order_ledger_t.cpp`](../src/core/trade/order_ledger_t.cpp)）。解析器：`risk_parser_t`。
+JSON **对象**，由 [`risk_config_t::parse`](../src/core/trade/risk/risk_config_t.cpp) 解析后交给 Ts 账本（`order_ledger_t::reload_config`）和账户关卡。字段全集见 [CONFIG.md § risk.conf](CONFIG.md#riskconf)。
 
 | 字段 | 必填 | 说明 |
 |------|------|------|
@@ -384,7 +386,7 @@ JSON **对象**，由 `order_ledger_t::reload_config` 读取（[`order_ledger_t.
 | `short_yesterday` | 否 | map：`contract → 昨空头持仓` |
 | `short_today` | 否 | map：`contract → 今空头持仓` |
 
-> **注意**：示例 [`risk.conf`](../src/examples/python/risk.conf) 未配置 `default_max_*` 与 `max_net_size`，运行时二者为 **0**；若某合约未出现在 `max_size` map 中，也会回落到 `default_max_size=0`，导致 **拒单**（`EXCEED_MAX_POS`）。路径 B 小样 PnL=0 常见原因之一。
+> **注意**：示例 [`risk.conf`](../config/risk.conf) 未配置 `default_max_*` 与 `max_net_size`，运行时二者为 **0**；若某合约未出现在 `max_size` map 中，也会回落到 `default_max_size=0`，导致 **拒单**（`EXCEED_MAX_POS`）。路径 B 小样 PnL=0 常见原因之一。
 
 **示例**：
 
@@ -422,7 +424,7 @@ JSON **对象**，由 `order_ledger_t::reload_config` 读取（[`order_ledger_t.
 ### 7.1 tick 录播格式
 
 - 文件：**4 字节小端长度 + `market_data_t` protobuf**（与 `MdReplayer` 一致）。
-- 生成小样：`bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py [条数] [输出路径]`
+- 生成小样：`bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py [条数] [输出路径]`
 - 校验：`verify_replay_sample.py`
 - **时间戳**：策略 `trading_hours` 使用 C++ `nano_in_day`；`generate_replay_sample.py` 默认从 **09:00** 日内时间起算（见该脚本 `_session_base_ns()`）。自备数据须落在策略配置的交易时段内（如 `09:00–15:00`）。
 
@@ -441,10 +443,10 @@ JSON **对象**，由 `order_ledger_t::reload_config` 读取（[`order_ledger_t.
 | `PLOUTUS_MARKET_UPDATE_FILE` | `market_update` 输出/输入路径 |
 | `PLOUTUS_TRADING_DAY` | 交易日（默认 `20161111`） |
 | `PLOUTUS_STRATEGY` | 策略名（默认 `regression.smoke`） |
-| `PLOUTUS_CONFIG_DIR` | conf 目录（默认 `src/examples/python`） |
+| `PLOUTUS_CONFIG_DIR` | conf 目录（默认仓库根 `config/`） |
 | `PLOUTUS_REPLAY_TICKS` | 自动生成小样 tick 条数（默认 `200`） |
 | `PLOUTUS_REPLAY_BASE_PX` | 小样基准价（默认 `3200`，rb） |
-| `PLOUTUS_TD_PASS_RATE` | `TdRander` 成交率（路径 A，默认 `1.0`） |
+| `PLOUTUS_TD_PASS_RATE` | `TdRander` 放行率（路径 A，默认 `1.0`；C++ demo 放行的单按盘口撮合） |
 | `PLOUTUS_SLIPPAGE` | `TdMarket` 滑点（路径 B，默认 `0.0`） |
 
 示例：
@@ -455,8 +457,8 @@ export PLOUTUS_MARKET_UPDATE_FILE=/data/20161111.market_update
 export PLOUTUS_TRADING_DAY=20161111
 export PLOUTUS_STRATEGY=rb.1
 
-bash scripts/run-ploutus.sh python2 src/examples/python/dump_market_update.py
-bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_backtest.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/dump_market_update.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/run_factor_backtest.py
 ```
 
 ---
@@ -488,14 +490,17 @@ conf.add("symbol", ploutus_env.config_path("symbol_list.conf"))
 conf.add("strategy", ploutus_env.config_path("strategy_info.conf"))
 conf.add("risk", ploutus_env.config_path("risk.conf"))
 
-td = mkt.TdRander(pass_rate=1.0)
-md = mkt.MdReplayer([tick_file])
-ss = mkt.Ss(md, multithread=False)
-ts = mkt.Ts(td)
-strat = prc.Strategy("regression.smoke", "20161111", ts, ss)
+engine = mkt.Engine()      # 结束时按 策略 -> Md -> Ss -> Ts -> Td 关停
+td = engine.add_td(mkt.TdRander(pass_rate=1.0))
+md = engine.add_md(mkt.MdReplayer([tick_file]))
+ss = engine.add_ss(mkt.Ss(md, multithread=False))
+ts = engine.add_ts(mkt.Ts(td))
+strat = engine.add_strategy(prc.Strategy("regression.smoke", "20161111", ts, ss))
 
 strat.start()
 md.run(0)
+ts.wait_idle()             # Ts 在自己的线程上处理订单：等它处理完，PnL 才完整
+engine.shutdown()
 strat.show_pnl()
 ```
 
@@ -523,14 +528,14 @@ pnl, filled, rejected, filled_qty, cancel_qty, last_ts, slip = rf.get_stat()
 
 ## 11. C++ 阅读顺序（深入）
 
-1. [`src/core/exchange/md_replayer_t.h`](../src/core/exchange/md_replayer_t.h) — tick 回放  
+1. [`src/core/backtest/exchange/md_replayer_t.h`](../src/core/backtest/exchange/md_replayer_t.h) — tick 回放  
 2. [`src/core/signal/signal_server_t.h`](../src/core/signal/signal_server_t.h) — 因子服务  
 3. [`src/core/pricer/strategy/regression_t.h`](../src/core/pricer/strategy/regression_t.h) — 策略核心  
 4. [`src/core/pricer/strategy/signal_dumper_t.h`](../src/core/pricer/strategy/signal_dumper_t.h) — `market_update` 落盘  
-5. [`src/core/bridge/regression_fast_t.h`](../src/core/bridge/regression_fast_t.h) — bridge 回测  
+5. [`src/core/backtest/bridge/regression_fast_t.h`](../src/core/backtest/bridge/regression_fast_t.h) — bridge 回测  
 6. [`src/python/scripts/backtest.py`](../src/python/scripts/backtest.py) — Python ctypes 封装  
 
-注意命名空间：`ploutus::bridge::regression_t`（回测包装）与 `ploutus::pricer::strategy::regression_t`（策略实现）**不是同一个类**。
+注意命名空间：`ploutus::bridge::regression_host_t`（回测包装）与 `ploutus::pricer::strategy::regression_t`（策略实现）**不是同一个类**（回测包装以前也叫 `regression_t`，已改名）。
 
 ---
 
@@ -551,9 +556,9 @@ pnl, filled, rejected, filled_qty, cancel_qty, last_ts, slip = rf.get_stat()
 ## 13. 与 CI / 单测
 
 - 本地构建回测：[`scripts/build-replay.sh`](../scripts/build-replay.sh)  
-- 单测说明（约 **~77** 例、`build-ut`）：[tests/README.md](../tests/README.md)  
-- bridge（**14** 例，4 个源文件）：[`tests/bridge/`](../tests/bridge/) — `cd build-ut/ploutus && ./ut "[bridge]"`  
-- 策略 regression（**11** 例）：[`regression_smoke_test.cpp`](../tests/strategy/regression_smoke_test.cpp) — `./ut "[regression]"`（含 bridge 共 **20** 例）  
+- 单测说明（用例清单、`build-ut`）：[tests/README.md](../tests/README.md)  
+- bridge（**14** 例，4 个源文件）：[`tests/backtest/`](../tests/backtest/) — `cd build-ut/ploutus && ./ut "[bridge]"`  
+- 策略 regression（**17** 例）：[`regression_smoke_test.cpp`](../tests/strategy/regression_smoke_test.cpp) — `./ut "[regression]"`（含 golden、订阅 ACK 与 bridge 共 **28** 例）  
 
 ---
 
@@ -562,7 +567,7 @@ pnl, filled, rejected, filled_qty, cancel_qty, last_ts, slip = rf.get_stat()
 | 主题 | 文档 |
 |------|------|
 | **文档总索引** | [docs/README.md](README.md) |
-| **bridge C++ 内部** | [src/core/bridge/README.md](../src/core/bridge/README.md) |
+| **bridge C++ 内部** | [src/core/backtest/bridge/README.md](../src/core/backtest/bridge/README.md) |
 | **四类 JSON 配置** | [CONFIG.md](CONFIG.md) |
 | **全链路（路径 A）** | [E2E_PIPELINE.md](E2E_PIPELINE.md) |
 | **学习路径 Phase 7** | [LEARNING.md](LEARNING.md#phase-7bridge-回测与-python-扩展) |

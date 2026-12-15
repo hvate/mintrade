@@ -19,16 +19,13 @@ channel_t::consumer_i::~consumer_i()
 const char* const channel_t::AMQ_DIRECT = "amq.direct";
 const char* const channel_t::AMQ_TOPIC = "amq.topic";
 
-/** 从 "host/vhost" 拆出 TCP 域名与 AMQP virtual host。 */
+// 从 "host/vhost" 拆出 TCP 域名与 AMQP 虚拟主机（vhost）。
 void _split(const std::string& host, std::string& domain, std::string& vt)
 {
     auto pos = host.find('/');
     domain = host.substr(0, pos);
     vt = host.substr(pos == std::string::npos ? host.size() : (pos + 1));
-    if (vt.empty())
-    {
-        vt = "/";
-    }
+    if (vt.empty()) vt = "/";
 }
 
 channel_t::channel_t(const std::string& host, const int& port, const std::string& user, const std::string& password)
@@ -40,15 +37,9 @@ channel_t::channel_t(const std::string& host, const int& port, const std::string
     _split(host, domain, vt);
     conn_ = amqp_new_connection();
     auto socket = amqp_tcp_socket_new(conn_);
-    if (!socket)
-    {
-        die("Creating TCP socket");
-    }
+    if (!socket) die("Creating TCP socket");
 
-    if (amqp_socket_open(socket, domain.c_str(), port))
-    {
-        die("Opening TCP socket");
-    }
+    if (amqp_socket_open(socket, domain.c_str(), port)) die("Opening TCP socket");
 
     die_on_amqp_error(amqp_login(conn_, vt.c_str(), 0, 131072, 0, AMQP_SASL_METHOD_PLAIN, user.c_str(), password.c_str()), "Logging in");
     amqp_channel_open(conn_, 1);
@@ -87,20 +78,14 @@ void channel_t::do_add_consumer(const exchange_route_t& key, std::shared_ptr<con
 {
     bool exist = (consumers_.find(key) != consumers_.end());
     consumers_[key] = consumer;
-    if (exist)
-    {
-        return;
-    }
+    if (exist) return;
 
     if (!queue_name_.bytes)
     {
         auto r = amqp_queue_declare(conn_, 1, amqp_empty_bytes, 0, 0, 0, 1, amqp_empty_table);
         die_on_amqp_error(amqp_get_rpc_reply(conn_), "Declaring queue");
         queue_name_ = amqp_bytes_malloc_dup(r->queue);
-        if (queue_name_.bytes == nullptr)
-        {
-            throw std::bad_alloc();
-        }
+        if (queue_name_.bytes == nullptr) throw std::bad_alloc();
     }
 
     amqp_queue_bind(conn_, 1, queue_name_, amqp_cstring_bytes(key.first.c_str()), amqp_cstring_bytes(key.second.c_str()), amqp_empty_table);
@@ -130,17 +115,11 @@ void channel_t::do_thread()
             amqp_maybe_release_buffers(conn_);
             amqp_envelope_t envelope;
             timeval tv = { 0, 100000 };  // 100ms 超时，便于处理新 add_consumer 与优雅退出
-            if (AMQP_RESPONSE_NORMAL != amqp_consume_message(conn_, &envelope, &tv, 0).reply_type)
-            {
-                continue;
-            }
+            if (AMQP_RESPONSE_NORMAL != amqp_consume_message(conn_, &envelope, &tv, 0).reply_type) continue;
 
             auto key = std::make_pair(std::string(static_cast<char*>(envelope.exchange.bytes), envelope.exchange.len), std::string(static_cast<char*>(envelope.routing_key.bytes), envelope.routing_key.len));
             auto it = consumers_.find(key);
-            if (it != consumers_.end())
-            {
-                (*it).second->consume(msg_t(envelope.message));
-            }
+            if (it != consumers_.end()) (*it).second->consume(msg_t(envelope.message));
 
             amqp_destroy_envelope(&envelope);
         }
@@ -155,10 +134,7 @@ channel_t::~channel_t()
         thread_->join();
     }
 
-    if (queue_name_.bytes)
-    {
-        amqp_bytes_free(queue_name_);
-    }
+    if (queue_name_.bytes) amqp_bytes_free(queue_name_);
 
     die_on_amqp_error(amqp_channel_close(conn_, 1, AMQP_REPLY_SUCCESS), "Closing channel");
     die_on_amqp_error(amqp_connection_close(conn_, AMQP_REPLY_SUCCESS), "Closing connection");

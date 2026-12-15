@@ -11,13 +11,10 @@
 using ploutus::protobuf::market_data_t;
 using namespace ploutus::signal::algorithm;
 
-/** 每 tick：加权 depth（wd）中间量入 datum_。 */
+// 每 tick：加权 depth（wd）中间量入 datum_。
 void wd_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data =
     {
@@ -26,7 +23,7 @@ void wd_t::process(const market_data_t& md)
     datum_.add(data);
 }
 
-/** 加权 depth 窗口 post 输出。 */
+// 加权 depth 窗口 post 输出。
 double wd_t::get_val()
 {
     if (datum_.empty())

@@ -32,7 +32,7 @@ flowchart LR
     subgraph client["zmq::md_exchange_t（订阅端 connect）"]
         PUSH["PUSHER @ SVR_ADDR<br/>发 SUBSCRIBE_REQ"]
         SUB["SUBSCRIBER @ PUB_ADDR<br/>收 MARKET_DATA"]
-        Pool["lf_thread_pool × 96"]
+        Pool["dist_thread_pool × N（默认按 CPU 核数；按 contract.type 固定 worker）"]
         SUB --> Pool
     end
 
@@ -55,7 +55,7 @@ flowchart LR
 
 ### 默认地址（`zmqaddr.py`）
 
-[`src/examples/python/zmqaddr.py`](../src/examples/python/zmqaddr.py) 定义两个常量，C++ demo 与 Python 示例共用同一命名：
+[`src/examples/python/live/zmqaddr.py`](../src/examples/python/live/zmqaddr.py) 定义两个常量，C++ demo 与 Python 示例共用同一命名：
 
 | 常量 | 默认 | 环境变量 | 说明 |
 |------|------|----------|------|
@@ -76,7 +76,7 @@ flowchart LR
 
 ### 各 socket 在代码中的映射
 
-[`channel_t.cpp`](../middleware/zmq/channel_t.cpp) 将 `channel_t::mode_t` 映射为 libzmq 类型：
+[`channel_t.cpp`](../src/middleware/zmq/channel_t.cpp) 将 `channel_t::mode_t` 映射为 libzmq 类型：
 
 | `channel_t::mode_t` | libzmq | 服务端 (`is_svr=true`) | 客户端 (`is_svr=false`) |
 |---------------------|--------|------------------------|-------------------------|
@@ -91,7 +91,7 @@ flowchart LR
 
 ## 消息格式与类型
 
-ZMQ 帧格式（[`msg_t.h`](../middleware/zmq/msg_t.h) + [`channel_t.cpp`](../middleware/zmq/channel_t.cpp)）：
+ZMQ 帧格式（[`msg_t.h`](../src/middleware/zmq/msg_t.h) + [`channel_t.cpp`](../src/middleware/zmq/channel_t.cpp)）：
 
 1. **第 1 帧**：4 字节小端 `zmq::msg_t` 枚举值（`native_to_little_inplace` 后发送）。
 2. **第 2 帧**（可选）：payload 字节串。
@@ -104,7 +104,7 @@ ZMQ 帧格式（[`msg_t.h`](../middleware/zmq/msg_t.h) + [`channel_t.cpp`](../mi
 
 SUB 端通过 `filter(MARKET_DATA)` 设置 `ZMQ_SUBSCRIBE` 前缀过滤，只接收带 `MARKET_DATA` 头的帧。
 
-合约 **level** 路由键（如 `rb1705.1` = L1）由 [`md_t` 枚举](../middleware/zmq/msg_t.h) 与 [`md_exchange_t.cpp`](../middleware/zmq/md_exchange_t.cpp) 的 `encode_instrs` / `on_recv` 共同决定；与 [PROTOBUF.md](PROTOBUF.md) 中 `SUB_MKT` / `PUB_MKT` 说明一致。
+合约 **level** 路由键（如 `rb1705.1` = L1）由 [`md_t` 枚举](../src/middleware/zmq/msg_t.h) 与 [`md_exchange_t.cpp`](../src/middleware/zmq/md_exchange_t.cpp) 的 `encode_instrs` / `on_recv` 共同决定；与 [PROTOBUF.md](PROTOBUF.md) 中 `SUB_MKT` / `PUB_MKT` 说明一致。
 
 ---
 
@@ -112,14 +112,14 @@ SUB 端通过 `filter(MARKET_DATA)` 设置 `ZMQ_SUBSCRIBE` 前缀过滤，只接
 
 ### 1. 发布端启动
 
-**Python**（[`zmqsvr.py`](../src/examples/python/zmqsvr.py)）：
+**Python**（[`zmqsvr.py`](../src/examples/python/live/zmqsvr.py)）：
 
 ```python
 md = mkt.Md(ip=..., broker=..., user=..., password=..., type=mkt.Md.CTP)
 svr = mkt.ZmqSvr(md, SVR_ADDR, PUB_ADDR)  # bind PULL + PUB
 ```
 
-**C++ 录播**（[`demo_zmqsvr.cpp`](../src/examples/cpp/demo_zmqsvr.cpp)）：
+**C++ 录播**（[`demo_zmqsvr.cpp`](../src/examples/cpp/live/demo_zmqsvr.cpp)）：
 
 ```cpp
 auto md = std::make_shared<md_replayer_t>(replay_files(...));
@@ -133,14 +133,14 @@ auto server = std::make_unique<zmq::md_server_t>(svr_addr, pub_addr, md);
 
 ### 2. 订阅端建连
 
-**Python**（[`zmqmd.py`](../src/examples/python/zmqmd.py)）：
+**Python**（[`zmqmd.py`](../src/examples/python/live/zmqmd.py)）：
 
 ```python
 md = mkt.ZmqMd(PUB_ADDR, SVR_ADDR)
 time.sleep(1)  # 等待 bind 方就绪，等价于 PLOUTUS_ZMQ_CONNECT_DELAY
 ```
 
-**C++**（[`demo_zmqmd.cpp`](../src/examples/cpp/demo_zmqmd.cpp)）：
+**C++**（[`demo_zmqmd.cpp`](../src/examples/cpp/live/demo_zmqmd.cpp)）：
 
 ```cpp
 auto md = std::make_shared<zmq::md_exchange_t>(pub_addr, svr_addr);
@@ -149,7 +149,7 @@ auto md = std::make_shared<zmq::md_exchange_t>(pub_addr, svr_addr);
 
 构造 `md_exchange_t` 时 **不会订阅任何合约**，仅：
 
-- `md_subscriber_t`：`SUBSCRIBER` connect `pub_addr`，`filter(MARKET_DATA)`，启动 96 个工作线程（默认）。
+- `md_subscriber_t`：`SUBSCRIBER` connect `pub_addr`，`filter(MARKET_DATA)`，默认按 CPU 核数启动工作线程。
 - `channel_t PUSHER`：connect `svr_addr`。
 
 ### 3. 订阅合约
@@ -177,7 +177,7 @@ publisher_.send(msg_t::MARKET_DATA, data.c_str(), data.size());
 
 1. `ParseFromString` → `market_data_t`。
 2. 根据 `bid_size` / L2 字段推断 level，组成 `instr = contract + "." + level`。
-3. `find_receptors(instr)` → `notify_task` 到线程池。
+3. `find_receptors(instr)` → `notify_task(key_of(instr), …)` 到线程池；同一路由键固定到同一 worker，tick 按到达顺序处理。
 4. 工作线程：`receptor->recv({ PUB_MKT, market_data })` → `tick_dumper_t` 写入 `FileSysDb`。
 
 ```mermaid
@@ -219,7 +219,7 @@ sequenceDiagram
 | 作用 | ZMQ **订阅端**，等价于 `zmq::md_exchange_t(pub_addr, svr_addr)` |
 | 参数 | `pub_addr`：SUB connect 地址；`svr_addr`：PUSH connect 地址 |
 | 构造后 | 仅建连 + 收包线程；**需**再调用 `prc.TickDumper(md, db, instr, level)` 才会 PUSH 订阅 |
-| 线程数 | C++ 默认 96（Python 绑定未暴露该参数） |
+| 线程数 | C++ 默认 0 = 按 CPU 核数（`resolve_worker_count`；Python 绑定未暴露该参数） |
 | 前置条件 | `PLOUTUS_BUILD_ZMQ=ON` 且 `libc_mod` 已链接 `zmq_svr` |
 
 ### `mkt.ZmqSvr(market, svr_addr, pub_addr)`
@@ -248,7 +248,7 @@ sequenceDiagram
 
 ### `channel_t`
 
-[`channel_t.h`](../middleware/zmq/channel_t.h) / [`channel_t.cpp`](../middleware/zmq/channel_t.cpp)
+[`channel_t.h`](../src/middleware/zmq/channel_t.h) / [`channel_t.cpp`](../src/middleware/zmq/channel_t.cpp)
 
 - 封装单 socket + 可选收包线程；`send(msg_t, buf, len)` 自动加 4 字节小端头。
 - `filter` / `unfilter`：SUB 专用，按「头 + payload 前缀」设置 `ZMQ_SUBSCRIBE`。
@@ -256,7 +256,7 @@ sequenceDiagram
 
 ### `md_server_t`
 
-[`md_server_t.h`](../middleware/zmq/md_server_t.h) / [`md_server_t.cpp`](../middleware/zmq/md_server_t.cpp)
+[`md_server_t.h`](../src/middleware/zmq/md_server_t.h) / [`md_server_t.cpp`](../src/middleware/zmq/md_server_t.cpp)
 
 - 继承 `ploutus::i::sender_i`，但对外 `send()` **不可调用**——误调时 `PLOUTUS_UNREACHABLE`（`PLOUTUS_LOGE` + `std::terminate`，Debug/Release 均终止）；仅作为 **上游行情的 receptor**（`fanout_t`），订阅由 PULL 收 ZMQ 请求触发。
 - 单地址构造 `md_server_t(addr, exchange)` 等价于 pub/svr 同址（一般不用于示例）。
@@ -264,11 +264,11 @@ sequenceDiagram
 
 ### `md_exchange_t`
 
-[`md_exchange_t.h`](../middleware/zmq/md_exchange_t.h) / [`md_exchange_t.cpp`](../middleware/zmq/md_exchange_t.cpp)
+[`md_exchange_t.h`](../src/middleware/zmq/md_exchange_t.h) / [`md_exchange_t.cpp`](../src/middleware/zmq/md_exchange_t.cpp)
 
 - 客户端 `sender_i`：`send(SUB_MKT, receptor)` 注册 receptor 并 PUSH 订阅。
-- 双地址构造：`md_exchange_t(sub_addr, svr_addr, threads=96)`。
-- 内部 `md_subscriber_t` 同时继承 `channel_t`、`lf_thread_pool`、`md_monitor_t`。
+- 双地址构造：`md_exchange_t(sub_addr, svr_addr, threads=0)`（0 = 按 CPU 核数）。
+- 内部 `md_subscriber_t` 同时继承 `channel_t`、`dist_thread_pool`、`md_monitor_t`。
 
 ---
 
@@ -284,7 +284,7 @@ auto md = std::make_shared<zmq::md_exchange_t>(pub_addr, svr_addr);
 
 ```mermaid
 flowchart TD
-    A["make_shared&lt;md_exchange_t&gt;(pub_addr, svr_addr)"] --> B["md_exchange_t 构造<br/>threads 默认 96"]
+    A["make_shared&lt;md_exchange_t&gt;(pub_addr, svr_addr)"] --> B["md_exchange_t 构造<br/>threads 默认 0 = 按核数"]
     B --> C["impl_ = new exchange_imp_t"]
 
     C --> D["md_subscriber_t(pub_addr)"]
@@ -295,7 +295,7 @@ flowchart TD
         D1 --> D2["zmq_connect(pub_addr)"]
         D2 --> D3["filter(MARKET_DATA)"]
         D3 --> D4["启动 recv 线程 do_thread"]
-        D4 --> D5["lf_thread_pool spawn × 96"]
+        D4 --> D5["dist_thread_pool spawn × N"]
     end
 
     subgraph PUSH["订阅控制 PUSH → svr_addr"]
@@ -322,7 +322,7 @@ option(PLOUTUS_BUILD_ZMQ "Build ZeroMQ market-data server" ON)
 | 依赖 | **libzmq**（默认 `thirdparty/zeromq-4.1.6`；可选 `zeromq-devel`），由 [`cmake/PloutusThirdparty.cmake`](../cmake/PloutusThirdparty.cmake) 探测 |
 | 探测顺序 | 1) thirdparty 内 `libzmq` target；2) `pkg-config libzmq`；3) `find_library(zmq)` |
 | 找不到时 | CMake `WARNING "ZeroMQ not found — disabling PLOUTUS_BUILD_ZMQ"`，不编译 `src/middleware/zmq/` |
-| 产物 | 静态库 `zmq_svr`（[`src/middleware/zmq/CMakeLists.txt`](../middleware/zmq/CMakeLists.txt)）；链入 `libc_mod.so`（[`src/python/CMakeLists.txt`](../src/python/CMakeLists.txt)） |
+| 产物 | 静态库 `zmq_svr`（[`src/middleware/zmq/CMakeLists.txt`](../src/middleware/zmq/CMakeLists.txt)）；链入 `libc_mod.so`（[`src/python/CMakeLists.txt`](../src/python/CMakeLists.txt)） |
 | C++ demo | `demo_zmqsvr`、`demo_zmqmd`、`demo_zmqsvr_ctp`（需 `PLOUTUS_BUILD_CPP_EXAMPLES=ON`） |
 
 CentOS 7：默认 vendored（`build-centos7.sh` 自动 `fetch-vendor`）；改回系统包时 `sudo yum install -y zeromq-devel`（或 `scripts/bootstrap-centos7.sh`）并 `-DPLOUTUS_USE_SYSTEM_LIBS=ON -DPLOUTUS_USE_THIRDPARTY=OFF`。
@@ -352,8 +352,8 @@ cmake --build build --target demo_zmqsvr demo_zmqmd -j
 
 1. 已完成构建且 `PLOUTUS_BUILD_ZMQ=ON`（`cmake -L build | grep PLOUTUS_BUILD_ZMQ`）。`build-replay.sh` 默认 **OFF**，须 `-DPLOUTUS_BUILD_ZMQ=ON` 后 `cmake --build build --target demo_zmqsvr demo_zmqmd -j`（或 `cpp_demos`）。
 2. CTP 发布端另需 `PLOUTUS_BUILD_CTP=ON` 与 CTP SDK（`demo_zmqsvr_ctp`）。
-3. 订阅端合约列表：默认 `src/examples/python/instrs.txt`，或 `export PLOUTUS_INSTRS_FILE=/path/to/instrs.txt`（**须 export**）。
-4. C++ demo 路径解析（`demo_common.hpp`）：可从仓库根或 `build/ploutus/` 运行；相对路径按 cwd → 仓库根 → 可执行文件目录解析；`instrs.txt` 可回退 `build/ploutus/instrs.txt`。**`PLOUTUS_CONFIG_DIR` 须为 `src/examples/python`（或绝对路径），勿设为 `build/ploutus`。**
+3. 订阅端合约列表：默认 `config/instrs.txt`，或 `export PLOUTUS_INSTRS_FILE=/path/to/instrs.txt`（**须 export**）。
+4. C++ demo 路径解析（`demo_common.hpp`）：可从仓库根或 `build/ploutus/` 运行；相对路径按 cwd → 仓库根 → 可执行文件目录解析；`instrs.txt` 可回退 `build/ploutus/instrs.txt`。`PLOUTUS_CONFIG_DIR` 默认仓库根 `config/`，一般不用设；**勿设为 `build/ploutus`**。
 5. 录播发布端需要 tick 文件（见 [CI_REPLAY.md](CI_REPLAY.md)）；默认 `rb20161111.new`，可用 `PLOUTUS_REPLAY_FILE` 覆盖。
 
 ### 落盘输出
@@ -364,13 +364,13 @@ cmake --build build --target demo_zmqsvr demo_zmqmd -j
 
 ```bash
 # 终端 1 — 发布：CTP Md → ZmqSvr
-bash scripts/run-ploutus.sh python2 src/examples/python/zmqsvr.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/zmqsvr.py
 
 # 终端 2 — 订阅：ZmqMd → TickDumper → zmq_futures/<day>/
-bash scripts/run-ploutus.sh python2 src/examples/python/zmqmd.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/zmqmd.py
 ```
 
-修改连接地址：编辑 [`zmqaddr.py`](../src/examples/python/zmqaddr.py) 或导出 `PLOUTUS_ZMQ_PUB_ADDR` / `PLOUTUS_ZMQ_SVR_ADDR`。  
+修改连接地址：编辑 [`zmqaddr.py`](../src/examples/python/live/zmqaddr.py) 或导出 `PLOUTUS_ZMQ_PUB_ADDR` / `PLOUTUS_ZMQ_SVR_ADDR`。  
 修改 CTP 参数：编辑 `zmqsvr.py` 中 `mkt.Md(...)`（勿提交真实密码）。
 
 ### C++（录播上游，无需 CTP）
@@ -379,7 +379,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/zmqmd.py
 
 ```bash
 # 可选：生成录播小样
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 
 # 终端 1
 build/ploutus/demo_zmqsvr
@@ -403,7 +403,6 @@ cd build/ploutus
 **仓库根目录**：
 
 ```bash
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_CTP_CONFIG=$PWD/my_ctp_md.json   # 或 PLOUTUS_CTP_MD_IP / BROKER / USER / PASSWORD
 build/ploutus/demo_zmqsvr_ctp   # 终端 1
 build/ploutus/demo_zmqmd         # 终端 2
@@ -412,7 +411,6 @@ build/ploutus/demo_zmqmd         # 终端 2
 **从 `build/ploutus/`**：
 
 ```bash
-export PLOUTUS_CONFIG_DIR=/root/mintrade-main/src/examples/python
 export PLOUTUS_CTP_CONFIG=/path/to/my_ctp_md.json
 cd build/ploutus && ./demo_zmqsvr_ctp   # 终端 1
 ./demo_zmqmd                             # 终端 2
@@ -433,7 +431,7 @@ cd build/ploutus && ./demo_zmqsvr_ctp   # 终端 1
 | `PLOUTUS_ZMQ_CONNECT_DELAY` | `1` | 客户端建连后等待秒数（`demo_zmqmd`） |
 | `PLOUTUS_ZMQ_DB` | `zmq_futures` | TickDumper 落盘根目录；写入 `<db>/<YYYYMMDD>/` |
 | `PLOUTUS_TRADING_DAY` | C++ `demo_zmqmd`：本地当天 | 落盘子目录名；`demo_zmqsvr` 默认 `20161111`（录播文件名） |
-| `PLOUTUS_CONFIG_DIR` | `src/examples/python` | 含 `instrs.txt`；**勿**设为 `build/ploutus` |
+| `PLOUTUS_CONFIG_DIR` | 仓库根 `config/` | 含 `instrs.txt`；**勿**设为 `build/ploutus` |
 | `PLOUTUS_INSTRS_FILE` | `<config>/instrs.txt` | 订阅合约列表；**须 `export` 或命令前内联** |
 | `PLOUTUS_DUMP_LEVEL` | `1` | L1 snapshot（见 `md_t::L1_SNAPSHOT`） |
 | `PLOUTUS_REPLAY_FILE` | `rb<day>.new` | `demo_zmqsvr` 录播 tick 路径 |
@@ -467,7 +465,7 @@ cd build/ploutus && ./demo_zmqsvr_ctp   # 终端 1
 |------|----------|------|
 | 客户端无 tick | 服务端未启动或地址不一致 | 先起 `demo_zmqsvr` / `zmqsvr.py`；核对 `PUB_ADDR`/`SVR_ADDR` 与 `zmqaddr.py` |
 | 订阅后仍无数据 | `instrs.txt` 合约与 tick 中 `contract` 不一致 | 对齐录播合约（如 `rb1705`）；检查 `PLOUTUS_DUMP_LEVEL` |
-| `Missing instrs file` | `PLOUTUS_CONFIG_DIR` 指向错误目录 | 设为 `src/examples/python` 或绝对路径；**勿用** `build/ploutus`；或 `export PLOUTUS_INSTRS_FILE=...` |
+| `Missing instrs file` | `PLOUTUS_CONFIG_DIR` 指向错误目录 | 不设（默认 `config/`）或设为含 `instrs.txt` 的目录；**勿用** `build/ploutus`；或 `export PLOUTUS_INSTRS_FILE=...` |
 | `CTP Md config error` | 未配置 CTP | `export PLOUTUS_CTP_CONFIG=...` 或完整 `PLOUTUS_CTP_MD_*`（须 `export`） |
 | 环境变量未生效 | 未 export | 使用 `export VAR=value` 或 `VAR=value command` |
 | `Missing tick replay file` | 无录播文件 | 运行 `generate_replay_sample.py` 或 `export PLOUTUS_REPLAY_FILE=...` |

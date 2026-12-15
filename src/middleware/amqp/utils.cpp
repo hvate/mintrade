@@ -1,45 +1,41 @@
 /* vim:set ft=c ts=2 sw=2 sts=2 et cindent: */
-/*
- * ***** BEGIN LICENSE BLOCK *****
- * Version: MIT
- *
- * Portions created by Alan Antonuk are Copyright (c) 2012-2013
- * Alan Antonuk. All Rights Reserved.
- *
- * Portions created by VMware are Copyright (c) 2007-2012 VMware, Inc.
- * All Rights Reserved.
- *
- * Portions created by Tony Garnock-Jones are Copyright (c) 2009-2010
- * VMware, Inc. and Tony Garnock-Jones. All Rights Reserved.
- *
- * Permission is hereby granted, free of charge, to any person
- * obtaining a copy of this software and associated documentation
- * files (the "Software"), to deal in the Software without
- * restriction, including without limitation the rights to use, copy,
- * modify, merge, publish, distribute, sublicense, and/or sell copies
- * of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be
- * included in all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
- * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
- * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
- * BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
- * ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
- * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE.
- * ***** END LICENSE BLOCK *****
- */
+// ***** BEGIN LICENSE BLOCK *****
+// Version: MIT
+//
+// Portions created by Alan Antonuk are Copyright (c) 2012-2013
+// Alan Antonuk. All Rights Reserved.
+//
+// Portions created by VMware are Copyright (c) 2007-2012 VMware, Inc.
+// All Rights Reserved.
+//
+// Portions created by Tony Garnock-Jones are Copyright (c) 2009-2010
+// VMware, Inc. and Tony Garnock-Jones. All Rights Reserved.
+//
+// Permission is hereby granted, free of charge, to any person
+// obtaining a copy of this software and associated documentation
+// files (the "Software"), to deal in the Software without
+// restriction, including without limitation the rights to use, copy,
+// modify, merge, publish, distribute, sublicense, and/or sell copies
+// of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be
+// included in all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+// NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+// BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+// ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+// CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+// ***** END LICENSE BLOCK *****
 
-/*
- * 2026 Hvate
- * All rights reserved.
- *
- * utils 实现 — rabbitmq-c 致命错误处理与调试 dump（源自 librabbitmq 示例，接入 PLOUTUS_LOGE）。
- */
+// 2026 Hvate
+// All rights reserved.
+//
+// utils 实现 — rabbitmq-c 致命错误处理与调试 dump（源自 librabbitmq 示例，接入 PLOUTUS_LOGE）。
 
 #include <stdarg.h>
 #include "ploutus/log/logger_t.h"
@@ -57,7 +53,7 @@ namespace amqp
         va_start(ap, fmt);
         vsnprintf(buf, sizeof(buf), fmt, ap);
         va_end(ap);
-        PLOUTUS_LOGE("{}", buf);
+        PLOUTUS_LOGE("[amqp_utils] {}", buf);
         exit(1);
     }
 
@@ -65,7 +61,7 @@ namespace amqp
     {
         if (x < 0) 
         {
-            PLOUTUS_LOGE("{}: {}", context, amqp_error_string2(x));
+            PLOUTUS_LOGE("[amqp_utils] {}: {}", context, amqp_error_string2(x));
             exit(1);
         }
     }
@@ -78,11 +74,11 @@ namespace amqp
                 return;
 
             case AMQP_RESPONSE_NONE:
-                PLOUTUS_LOGE("{}: missing RPC reply type!", context);
+                PLOUTUS_LOGE("[amqp_utils] {}: missing RPC reply type!", context);
                 break;
 
             case AMQP_RESPONSE_LIBRARY_EXCEPTION:
-                PLOUTUS_LOGE("{}: {}", context, amqp_error_string2(x.library_error));
+                PLOUTUS_LOGE("[amqp_utils] {}: {}", context, amqp_error_string2(x.library_error));
                 break;
 
             case AMQP_RESPONSE_SERVER_EXCEPTION:
@@ -94,7 +90,7 @@ namespace amqp
                         const std::string message(
                             static_cast<char*>(m->reply_text.bytes),
                             static_cast<size_t>(m->reply_text.len));
-                        PLOUTUS_LOGE("{}: server connection error {}, message: {}",
+                        PLOUTUS_LOGE("[amqp_utils] {}: server connection error {}, message={}",
                             context, m->reply_code, message);
                       }
                       break;
@@ -105,13 +101,13 @@ namespace amqp
                         const std::string message(
                             static_cast<char*>(m->reply_text.bytes),
                             static_cast<size_t>(m->reply_text.len));
-                        PLOUTUS_LOGE("{}: server channel error {}, message: {}",
+                        PLOUTUS_LOGE("[amqp_utils] {}: server channel error {}, message={}",
                             context, m->reply_code, message);
                       }
                       break;
 
                     default:
-                        PLOUTUS_LOGE("{}: unknown server error, method id 0x{:08X}", context, x.reply.id);
+                        PLOUTUS_LOGE("[amqp_utils] {}: unknown server error, method id 0x{:08X}", context, x.reply.id);
                         break;
                   }
                   break;
@@ -128,20 +124,14 @@ namespace amqp
         {
             for (int i = 0; i < numinrow; i++) 
             {
-                if (i == 8) 
-                {
-                    offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " :");
-                }
+                if (i == 8) offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " :");
 
                 offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " %02X", chs[i]);
             }
 
             for (int i= numinrow; i < 16; i++) 
             {
-                if (i == 8) 
-                {
-                    offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " :");
-                }
+                if (i == 8) offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), " :");
 
                 offset += snprintf(buf + offset, sizeof(buf) - static_cast<size_t>(offset), "   ");
             }
@@ -160,17 +150,14 @@ namespace amqp
             }
         }
 
-        PLOUTUS_LOGD("{}", buf);
+        PLOUTUS_LOGD("[amqp_utils] {}", buf);
     }
 
     static int rows_eq(int* a, int* b)
     {
         for (int i = 0; i < 16; i++)
         {
-            if (a[i] != b[i]) 
-            {
-                return 0;
-            }
+            if (a[i] != b[i]) return 0;
         }
         return 1;
     }
@@ -196,7 +183,7 @@ namespace amqp
                     if (!showed_dots) 
                     {
                         showed_dots = 1;
-                        PLOUTUS_LOGD("          .. .. .. .. .. .. .. .. : .. .. .. .. .. .. .. ..");
+                        PLOUTUS_LOGD("[amqp_utils]           .. .. .. .. .. .. .. .. : .. .. .. .. .. .. .. ..");
                     }
                 } 
                 else 
@@ -219,7 +206,7 @@ namespace amqp
 
         if (numinrow != 0) 
         {
-            PLOUTUS_LOGD("{:08lX}:", count);
+            PLOUTUS_LOGD("[amqp_utils] {:08lX}:", count);
         }
     }
 }

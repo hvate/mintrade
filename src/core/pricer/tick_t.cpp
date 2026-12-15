@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * tick_t 实现 — 字段读写、相等比较、记录类型。
  */
 
 #include "tick_t.h"

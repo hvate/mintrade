@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * csv_t — 本模块核心类型声明。
+ * csv_t — 逐行读 CSV（文件或字符串），每行按逗号切成列，按列号取 double / uint64 / 字符串。
  */
 #ifndef __PLOUTUS_UTILS_CSV_T__
 #define __PLOUTUS_UTILS_CSV_T__

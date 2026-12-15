@@ -8,6 +8,8 @@
 #include "signal/signal_server_t.h"
 #include "signal/signal_t.h"
 #include "types/market_data_t.h"
+#include <chrono>
+#include <memory>
 #include <thread>
 
 #include <catch.hpp>
@@ -35,10 +37,7 @@ namespace
                 }
                 else if (msg.type == msg_t::PUB_MKT)
                 {
-                    if (msg.buf == nullptr)
-                    {
-                        return;
-                    }
+                    if (msg.buf == nullptr) return;
 
                     data = *static_cast<const market_data_t*>(msg.buf);
                 }
@@ -49,10 +48,7 @@ namespace
                 }
                 else if (msg.type == msg_t::PUB_SIG)
                 {
-                    if (msg.buf == nullptr && signal_ptr_ != nullptr)
-                    {
-                        copy_signal_from(signal_ptr_);
-                    }
+                    if (msg.buf == nullptr && signal_ptr_ != nullptr) copy_signal_from(signal_ptr_);
                 }
                 else if (msg.type == msg_t::AKU_MKT)
                 {
@@ -90,10 +86,7 @@ namespace
                 {
                     std::this_thread::sleep_for(
                             std::chrono::seconds(1));
-                    if (++time > timeout)
-                    {
-                        break;
-                    }
+                    if (++time > timeout) break;
                 }
                 return is_recv;
             }
@@ -105,10 +98,7 @@ namespace
         private:
             void copy_signal_from(const ss_t* src)
             {
-                if (src == nullptr)
-                {
-                    return;
-                }
+                if (src == nullptr) return;
                 signal_storage_.name = src->name;
                 signal_storage_.value.store(src->value.load());
                 signal_storage_.time.store(src->time.load());
@@ -406,5 +396,51 @@ TEST_CASE("ss", "[ss]")
         REQUIRE(rc2->get_signal().time == 7000000000+2000);
         REQUIRE(rc3->get_signal().time == 6000000000+2000);
         REQUIRE(md->get_uns().size() == 1);
+    }
+}
+
+TEST_CASE("ss shutdown stops updating factors and ignores new requests", "[ss][shutdown]")
+{
+    config_t::init_conf();
+    using fake_md_t = fake::md_exchange_t;
+    for (const bool multithread : { false, true })
+    {
+        CAPTURE(multithread);
+        auto md = make_shared<fake_md_t>();
+        auto ss = signal_server_t::new_signal_server(md, multithread);
+        auto rc = make_shared<fake_receiver_t>();
+        subscription_signal_t sub;
+        sub.set_is_local(true);
+        sub.mutable_subscription()->set_name("rb_tv_TYPE_5s");
+        msg_t msg = {msg_t::SUB_SIG, &sub};
+        rc->clear_recv();
+        ss->send(msg, rc);
+        _validate_result(rc, "rb_tv_TYPE_5s");
+
+        // 与上面 "test sub/uns signals" 同样的节奏：第 5 秒的行情出第一个因子值
+        auto data = _init_data();
+        rc->clear_recv();
+        for (uint64_t second = 0; second <= 5; ++second)
+        {
+            data.mutable_timestamps()->set_exchange(second * 1000000000 + 1000);
+            md->on_data(data);
+        }
+        REQUIRE(rc->wait_recv(1));
+        REQUIRE(rc->get_signal().time == 5000000000 + 1000);
+
+        ss->shutdown();
+        ss->shutdown();
+
+        // 关停后行情不再进因子计算，新订阅不受理
+        rc->clear_recv();
+        data.mutable_timestamps()->set_exchange(6000000000 + 2000);
+        md->on_data(data);
+        auto rc2 = make_shared<fake_receiver_t>();
+        rc2->clear_recv();
+        ss->send(msg, rc2);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        REQUIRE_FALSE(rc->wait_recv(0));
+        REQUIRE_FALSE(rc2->wait_recv(0));
+        REQUIRE(rc->get_signal().time == 5000000000 + 1000);
     }
 }

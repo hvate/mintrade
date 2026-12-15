@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * line_serializer_t 实现 — 延迟以追加方式打开、关闭时删掉空文件、读的文件打不开时记错误日志。
  */
 
 #include "line_serializer_t.h"
@@ -25,10 +27,7 @@ line_serializer_t::~line_serializer_t()
     {
         auto size = ofs_.tellp();
         ofs_.close();
-        if (size == std::streamoff(0))
-        {
-            remove(file_);
-        }
+        if (size == std::streamoff(0)) remove(file_);
     }
 }
 
@@ -47,7 +46,7 @@ line_deserializer_t::line_deserializer_t(const path& f)
     ifs_.open(f.string());
     if (!ifs_)
     {
-        PLOUTUS_LOGE("[line_deserializer] failed to open {}: {} ({})", f.string(), std::strerror(errno), errno);
+        PLOUTUS_LOGE("[line_serializer][line_deserializer] failed to open {}: {} ({})", f.string(), std::strerror(errno), errno);
     }
 
     assert(ifs_);

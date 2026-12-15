@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * storage_t — 本模块核心类型声明。
+ * filesys::storage_t — 用文件系统实现的 storage_i：一个合约目录下按记录类型建 journal_t。
  */
 #ifndef __PLOUTUS_DB_FILESYS_STORAGE_T__
 #define __PLOUTUS_DB_FILESYS_STORAGE_T__

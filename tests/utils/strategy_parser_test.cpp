@@ -54,7 +54,7 @@ TEST_CASE("strategy_parser require_param fails fast on missing param", "[strateg
 {
     config_t::init_conf();
     REQUIRE_NOTHROW(strategy_parser_t::require_param("rb.1", "freeze_seconds"));
-    REQUIRE_THROWS_AS(strategy_parser_t::require_param("rb.1", "nonexistent_param"), std::runtime_error);
+    REQUIRE_THROWS_AS(strategy_parser_t::require_param("rb.1", "nonexistent_param"), const std::runtime_error&);
 }
 
 TEST_CASE("strategy_parser performance", "[hide][perf]")

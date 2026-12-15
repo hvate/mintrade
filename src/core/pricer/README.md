@@ -27,19 +27,13 @@ Python 绑定在 [`prc.py`](../../python/scripts/prc.py)（`Strategy`、`PricerX
 ```
 src/core/pricer/
 ├── tick_t.* / bar_t.*           # Tick / Bar 结构
-├── tick_dumper_t.*              # tick journal 落盘（replay.py 路径）
-├── query_dumper_t.*             # 查询结果落盘
-├── cond_trader_t.*              # 条件单
-├── callback_pricer_t.*          # 回调式 Pricer（Python PricerX）
-├── callback_market_t.* / callback_trader_t.*
 ├── broker_t.*                   # FIX 风格辅助（未编入 ploutus_core，见 §5）
 ├── signal_tester_t.cpp          # FIX 实验（未编入构建）
 └── strategy/                    # Strategy 执行层 → strategy/README.md
-    ├── regression_t.* + regression_t_*_{logic,init}.cpp
+    ├── regression_t.* + pricer_mode_t.* + modes/*_mode_t.cpp
     ├── order_handler_t.* / losswin_handler_t.*
     ├── position_monitor_t.* / subscriber_t.*
-    ├── signal_dumper_t.* / model_dumper_t.*
-    └── delay_test_t.* / test_place_order_t.*
+    └── signal_dumper_t.* / model_dumper_t.*
 ```
 
 公共头文件 symlink：`include/ploutus/pricer/`（运行 `scripts/create-include-symlinks.sh` 后可用）。
@@ -86,6 +80,8 @@ C++ 对等：`regression_t::new_strategy(name, day, ts, ss)` → `start()` → `
 
 ## 4. 非 strategy 工具类
 
+`tick_dumper_t`、`query_dumper_t`、`cond_trader_t`、`callback_*` 已移到 [`src/core/tools/`](../tools/)（命名空间仍是 `ploutus::pricer`，头文件写 `#include <ploutus/tools/...>`）；`signal_dumper_t`、`model_dumper_t` 还在本目录。
+
 | 类 | 用途 | Python | 示例 |
 |----|------|--------|------|
 | `tick_dumper_t` | tick → FileSysDb | `prc.TickDumper` | `replay.py`、`demo_tick_replay_dump` |
@@ -119,7 +115,7 @@ Strategy 与 dumper 依赖 [CONFIG.md](../../../docs/CONFIG.md) 四类 JSON（�
 | `signal` | `signals.conf` | `signal_parser_t` |
 | `symbol` | `symbol_list.conf` | `symbol_parser_t` |
 | `strategy` | `strategy.conf` / `strategy_info.conf` | `strategy_parser_t` |
-| `risk` | `risk.conf` | `risk_parser_t` |
+| `risk` | `risk.conf` | `trade/risk/risk_config_t`（Ts 构造 / `reload_config` 时读） |
 
 C++ demo 通过 [`demo_common.hpp`](../../examples/cpp/demo_common.hpp) 的 `load_backtest_configs()` / `load_signal_configs()` 加载。
 
@@ -131,9 +127,9 @@ C++ demo 通过 [`demo_common.hpp`](../../examples/cpp/demo_common.hpp) 的 `loa
 
 | 可执行文件 | 说明 |
 |------------|------|
-| [`demo_regression_construct`](../../examples/cpp/demo_regression_construct.cpp) | 仅构造 `regression_t`（smoke，不跑 Md） |
-| [`demo_pricer_order_handler`](../../examples/cpp/demo_pricer_order_handler.cpp) | `order_handler_t` 本地订阅 + 短回放 + 报单 |
-| [`demo_strategy_dry_run`](../../examples/cpp/demo_strategy_dry_run.cpp) | 全链路回放，Td dry-run（只打日志、拒单） |
+| [`demo_regression_construct`](../../examples/cpp/backtest/demo_regression_construct.cpp) | 仅构造 `regression_t`（smoke，不跑 Md） |
+| [`demo_pricer_order_handler`](../../examples/cpp/backtest/demo_pricer_order_handler.cpp) | `order_handler_t` 本地订阅 + 短回放 + 报单 |
+| [`demo_strategy_dry_run`](../../examples/cpp/backtest/demo_strategy_dry_run.cpp) | 全链路回放，Td dry-run（只打日志、拒单） |
 | `demo_historical_tick_replay` | 完整回放 + TdRander 成交 |
 | `demo_live_trading_system` | 同上 + 监控输出 / `TdMarket` 选项 |
 | `demo_pricerx_callback` | `callback_pricer_t`（非 regression） |
@@ -146,11 +142,11 @@ C++ demo 通过 [`demo_common.hpp`](../../examples/cpp/demo_common.hpp) 的 `loa
 |------|------|
 | `trade_server.py`、`run_factor_replay.py` | [BACKTEST.md](../../../docs/BACKTEST.md) |
 | `dump_market_update.py` → `run_factor_backtest.py` | 路径 B（`SignalDumper` + bridge） |
-| bridge 回测 | [bridge/README.md](../bridge/README.md) |
+| bridge 回测 | [bridge/README.md](../backtest/bridge/README.md) |
 
 ### 单测
 
-[`tests/strategy/`](../../tests/strategy/)：`[regression]`、`[order_handler]` 等标签；见 [strategy/README.md §9](strategy/README.md#9-测试)。
+[`tests/strategy/`](../../../tests/strategy/)：`[regression]`、`[order_handler]` 等标签；见 [strategy/README.md §9](strategy/README.md#9-测试)。
 
 ---
 

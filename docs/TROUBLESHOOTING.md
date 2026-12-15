@@ -24,6 +24,31 @@ flowchart TD
 
 ## 构建阶段
 
+### 跑脚本报 `$'\r': 未找到命令` / `set: pipefail: 无效的选项名`
+
+脚本是 Windows 换行（CRLF）：多半是在 Windows 上用 `core.autocrlf=true` 检出后拷到 Linux。仓库里的 `.sh` 都是 LF，`.gitattributes` 也规定了 `*.sh` 一律按 LF 检出。已经拷过来的，在仓库根目录把脚本的 `\r` 去掉再跑（脚本用 bash 跑，不要用 `sh`）：
+
+```bash
+find . -type f -name '*.sh' -exec sed -i 's/\r$//' {} +
+bash thirdparty/fetch-vendor.sh --required
+```
+
+以后直接在 Linux 上 `git clone`，或在 Windows 上设 `git config --global core.autocrlf input` 再检出。
+
+### `include/ploutus/<模块> exists but is not a symlink` / `lib<名字>.so is a N-byte file, not a symlink`
+
+`include/ploutus/*` 和 CTP 的 `lib/libthost*.so`、`libLinuxDataCollect.so` 在仓库里是符号链接（共 23 个）。在 Windows 上检出（`core.symlinks=false`）后它们变成内容为目标路径的小文本文件，拷到 Linux 还是文本文件。在仓库根目录让 git 按符号链接重新检出这 23 个文件（删掉的只是这些占位文本文件，`checkout` 马上按链接重建）：
+
+```bash
+git config core.symlinks true
+git ls-files -s | awk '$1=="120000"{print $4}' > /tmp/ploutus_links.txt
+xargs rm -f < /tmp/ploutus_links.txt
+xargs git checkout -- < /tmp/ploutus_links.txt
+ls -l include/ploutus/time src/adapters/ctp/v6.3.15/lib/
+```
+
+`ls -l` 里看到 `time -> ../../src/core/time`、`libthosttraderapi_se.so -> thosttraderapi_se.so` 这样的箭头就对了。Windows 检出的副本换行也是 CRLF（见上一节），最省事的是直接在 Linux 上重新 `git clone`，再把本地的 `config/*.json` 拷过去。
+
 ### `Skipping <name> adapter: vendor SDK missing`
 
 | 原因 | 处理 |
@@ -59,9 +84,9 @@ bash scripts/build-centos7.sh
 
 若仅有 devtoolset-7，脚本会警告且可能 C++17 编译失败。
 
-### 找不到 jsoncpp / zeromq 等系统库
+### 找不到 simdjson / zeromq 等库
 
-**jsoncpp** 默认 bundled：运行 `bash thirdparty/fetch-vendor.sh --jsoncpp-only` 后重新配置；或 `-DPLOUTUS_USE_BUNDLED_JSONCPP=OFF` 改用系统 `jsoncpp-devel`。
+**simdjson** 始终 bundled（不用系统包）：CMake 报 `thirdparty/simdjson-5.4.1/simdjson.h` 缺失时，运行 `bash thirdparty/fetch-vendor.sh --simdjson-only`（或 `--required`，连同 spdlog 一起拉）后重新配置。不再需要 `jsoncpp-devel`。
 
 **zeromq / rabbitmq-c** 默认 vendored：`bash scripts/build-centos7.sh` 会自动 `fetch-vendor` 缺失树；若改回系统包，安装对应 `-devel` 并 `-DPLOUTUS_USE_SYSTEM_LIBS=ON -DPLOUTUS_USE_THIRDPARTY=OFF`。
 
@@ -91,7 +116,7 @@ CTP SDK 的 `thostmduserapi_se.so` / `thosttraderapi_se.so` **无 `lib` 前缀**
 
 ### C++ vendor demo 链接报 `GLIBCXX_3.4.21` / `dlopen` / `uuid_generate`
 
-厂商预编译 `.so`（oescap、ustpl2、dfitc/x1 等）在 **链接阶段** 需要 devtoolset 的 `libstdc++.so.6`；dfitc/x1 还需 `-ldl`、`-luuid`。`ploutus_set_cpp_demo_vendor` 与 `ploutus_link_vendor_so`（见 `cmake/PloutusCommon.cmake`）已自动处理；请用 devtoolset-10 编译：
+厂商预编译 `.so`（ustpl2、gxmd 等）在 **链接阶段** 需要 devtoolset 的 `libstdc++.so.6`。`ploutus_set_cpp_demo_vendor` 与 `ploutus_link_vendor_so`（见 `cmake/PloutusCommon.cmake`）已自动处理；请用 devtoolset-10 编译：
 
 ```bash
 scl enable devtoolset-10 bash
@@ -101,9 +126,9 @@ cmake --build build --target demo_md_l2_dump -j
 
 运行 C++ demo 时仍建议 `bash scripts/run-ploutus.sh build/bin/demo_*`（见上文 libstdc++ 小节）。
 
-### 启用 gxl2p / oescap 后链接或运行报 libpcap
+### 启用 gxl2p 后链接或运行报 libpcap
 
-见 [§ libpcap.so.0.8](#libpcapso08-gxl2p--oescap)。
+见 [§ libpcap.so.0.8](#libpcapso08gxl2p)。
 
 ---
 
@@ -123,9 +148,9 @@ bash scripts/run-ploutus.sh python2 -c "from ploutus import c_mod; print('ok')"
 `libc_mod.so` 由 **devtoolset-10** 的 GCC 链接，运行时需要 devtoolset 的 `libstdc++.so.6`。推荐：
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
 # 或先 source 再手动运行：
-# source scripts/run-ploutus.sh && python2 src/examples/python/replay.py
+# source scripts/run-ploutus.sh && python2 src/examples/python/backtest/replay.py
 ```
 
 `run-ploutus.sh` 会启用 devtoolset-10（若已安装）、将 `build/ploutus`（或 `PLOUTUS_HOME`）与 devtoolset 的 lib 目录加入 `LD_LIBRARY_PATH`。勿仅用 `export PYTHONPATH=build/ploutus` 而忽略动态库路径。
@@ -137,8 +162,9 @@ bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
 | `mkt.Td` / `mkt.Md` 为 **NULL**（适配器未编入） | 看构建日志 `Skipping`；CTP 用 `build-minimal.sh` + SDK；**Md** 会 `_require_handle` 抛错，**Td 不会** |
 | 混用系统旧版 `site-packages/ploutus` | 只用 `build/ploutus` + `run-ploutus.sh` |
 | CTP 厂商 `.so` 未在 `LD_LIBRARY_PATH` | `run-ploutus.sh` 或 `ploutus_env.setup()` |
+| **退出时**偶发崩溃（脚本 / demo 已经打完汇总） | Ts 工作线程、FAST 执行线程或行情线程在进程退出时还在跑，碰到已析构的全局配置。把 Md / Td / Ss / Ts / 策略登记到 `mkt.Engine`（C++ 用 `runtime::engine_t`），结束前先 `ts.wait_idle()` 再 `engine.shutdown()`；Python 忘了调时 `atexit` 会兜底关停。见 [TRADE_SERVER.md](TRADE_SERVER.md)「关停」 |
 
-日志关键词：`MD adapter not built`、`TD adapter not built`、`fail_td`。
+日志关键词：`MD adapter not built`、`TD adapter not built`、`fail_td`；退出时看 `[engine] shutdown done`、`order dropped after shutdown`。
 
 ### `ImportError: No module named ploutus`
 
@@ -155,7 +181,7 @@ export PYTHONPATH="$(pwd)/build/ploutus:${PYTHONPATH}"
 
 ### 查询无响应 / REM 上 abort
 
-各 TD 对 `query_order_t.kind` 支持不同；**CTP 最全**；**XTP** / **DFITC X1** 已实现 Pos·Cap·Ord（及 X1 Instr），Comm/Depth 等须换柜台或 Md。见 [VENDOR_SDK.md § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
+各 TD 对 `query_order_t.kind` 支持不同；**CTP 最全**；**XTP** 已实现 Pos·Cap·Ord，Comm/Depth 等须换柜台或 Md。见 [VENDOR_SDK.md § 查询](VENDOR_SDK.md#查询query_t与持仓--资金)。
 
 ### Ts 启动后持仓仍为 0
 
@@ -173,7 +199,7 @@ export PYTHONPATH="$(pwd)/build/ploutus:${PYTHONPATH}"
 完整步骤见 [CI_REPLAY.md](CI_REPLAY.md)。快速：
 
 ```bash
-bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py
 # 或设置 PLOUTUS_REPLAY_DIR / PLOUTUS_REPLAY_FILE
 ```
 
@@ -182,6 +208,30 @@ bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.p
 ### 回测 PnL=0 / 全部拒单
 
 常见原因：[CONFIG.md](CONFIG.md) / [BACKTEST.md](BACKTEST.md) — `risk.conf` 缺 `default_max_size` / `max_net_size`（默认 **0** → `EXCEED_MAX_POS`）；`strategy_info.signals` 键与 `signals.conf` 不一致；tick 不在 `trading_hours` 内。
+
+实盘中突然全部拒单，先看拒单的 `reason`（[PROTOBUF.md](PROTOBUF.md) 有全表）：
+
+| reason | 查什么 |
+|--------|--------|
+| `TD_DISCONNECTED` | 柜台断线或在重连登录：`grep 'Td not logged in\|Td logged in\|front disconnected' trade.log`。重新登录后自动恢复（REM 不会重连，要重启） |
+| `TRADING_HALTED` | 人工 `halt_trading` 或当日亏损熔断：`grep 'trading halted' trade.log` 看 `reason=`；恢复见 [TRADE_SERVER.md § 账户级关卡](TRADE_SERVER.md#账户级关卡) |
+| `EXCEED_ORDER_LIMIT` / `EXCEED_CANCEL_LIMIT` | 该合约本交易日报单 / 撤单笔数到了 `risk.conf` 的上限：`grep 'rejected by account guard' trade.log` 看 `orders=` `cancels=`。计数按订单流水在重启后接着算，换交易日（新流水文件）才清零 |
+
+### 日志里出现 `[alert]` / 告警文件有新行
+
+每条告警一行：`[alert] <级别> source=<来源> code=<告警码> suppressed=<被压掉的次数> <说明>`；设了 `PLOUTUS_ALERT_FILE` 时同一条也按 JSON 追加到该文件。全部告警码和处理办法见 [monitor/README.md](../src/core/monitor/README.md)，常见的：
+
+| code | 查什么 |
+|------|--------|
+| `td_disconnected` / `trading_halted` | 同上表 `TD_DISCONNECTED` / `TRADING_HALTED` |
+| `position_mismatch` | 盘中查持仓连续两次和 Ts 账本对不上：说明里列了合约和双方多空手数。先看是否有别的程序在同一账户下单（Ts 不知道的成交），再看 `[position_check]` 日志；确认柜台为准后可 `reload_position()` |
+| `margin_mismatch` / `headroom_shortfall` | 资金对账：本地算的占用保证金和柜台差太多，或本地余量比柜台可用资金还多；查 `risk.conf` 保证金率和 `total_margin` |
+| `order_unresolved` | 有单结果不明（发单 / 撤单后柜台没回、查不到），Ts 一直在查；用 `unresolved_orders()` 看是哪些，必要时 `force_complete_order` |
+| `md_source_silent` / `md_disconnected` | 行情源没数据或断线；主备切换见 [exchange/README.md](../src/core/exchange/README.md) |
+| `md_login_failed` / `md_login_gave_up` | 行情前置连着但登录没成：`grep '\[ftdc_md\] login' trade.log` 看 `cause`（`rejected` 被拒，`code` 是柜台错误码；`not_sent` 请求没发出去；`no_answer` 10 秒没应答）。模板按 2、4、8 秒重试 3 次，还不成报 `md_login_gave_up` 后不再发，等 API 下次重连从头再来；前置一直连着就要查原因后重启进程 |
+| `strategy_queue_full` | 策略事件线程处理不过来，Ts / Ss 在等它腾格子：看策略是否卡住、必要时加大 `strategy_engine_config_t::capacity`（默认 4096 格） |
+
+同一来源同一告警码 5 秒内只送一次，`suppressed` 是这段时间被压掉的次数。
 
 ### `Strategy` / conf 加载失败
 
@@ -207,7 +257,7 @@ bash scripts/build-centos7.sh -DPLOUTUS_BUILD_ZMQ=ON -DPLOUTUS_BUILD_AMQP=ON
 
 ---
 
-## libpcap.so.0.8（gxl2p / oescap）
+## libpcap.so.0.8（gxl2p）
 
 部分厂商库硬编码旧 soname **`libpcap.so.0.8`**。`sudo bash scripts/bootstrap-centos7.sh` 会安装 **`libpcap`** 并运行 **`scripts/fix-libpcap-soname.sh`**（系统 `/lib64` 与 `build/ploutus/` 本地 symlink）。
 
@@ -235,7 +285,7 @@ cmake --build . --target ut
 ctest --output-on-failure -R ploutus_ut
 ```
 
-默认约 **~77** 个用例（不含 `[hide]` 性能项）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（20）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（29，`trade_server_test.cpp` 共 33 例）、`./ut "[self_trade]"`（3）、`./ut "[margin]"`（4）、`./ut "[order_handler]"`（4）、`./ut "[strat_position]"`（1）。
+默认选项 **431** 个用例（开 ZMQ/AMQP 与 CTP，不含 `[hide]` 性能项；另开 `-DPLOUTUS_BUILD_REM=ON` 再多 2 个，共 433）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（34）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（56，`trade_server_test.cpp` 共 64 例）、`./ut "[split]"`（8）、`./ut "[order_manager]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（11）、`./ut "[ftdc]"`（34）、`./ut "[spsc]"`（5）、`./ut "[ctp][td]"`（21）、`./ut "[ctp_config]"`（4）、`./ut "[risk_config]"`（5）、`./ut "[actor]"`（7）、`./ut "[engine]"`（9）、`./ut "[shutdown]"`（7）、`./ut "[capital_check]"`（3）、`./ut "[position_check]"`（2）、`./ut "[alert]"`（4）、`./ut "[strategy_engine]"`（6）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（10）、`./ut "[strat_position]"`（3）。
 
 完整说明（`regression_fixture.h`、`config_fake::init_conf_zero_risk`、目录布局）：[tests/README.md](../tests/README.md)。
 

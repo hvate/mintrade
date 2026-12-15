@@ -20,11 +20,8 @@ foreach(_pair
     "PLOUTUS_BUILD_AMQP;amqp_svr"
     "PLOUTUS_BUILD_CTP;ctp"
     "PLOUTUS_BUILD_USTP;ustp"
-    "PLOUTUS_BUILD_DFITC;dfitc"
     "PLOUTUS_BUILD_REM;rem"
     "PLOUTUS_BUILD_XTP;xtp"
-    "PLOUTUS_BUILD_OES;oes"
-    "PLOUTUS_BUILD_OESCAP;oescap"
     "PLOUTUS_BUILD_SIPUI;sipui"
     "PLOUTUS_BUILD_REMD;remd"
     "PLOUTUS_BUILD_GXMD;gxmd"
@@ -59,9 +56,6 @@ endif()
 if(RABBITMQ_FOUND)
     ploutus_link_rabbitmq(c_mod PRIVATE)
 endif()
-if(TARGET jsoncpp::jsoncpp)
-    target_link_libraries(c_mod PRIVATE jsoncpp::jsoncpp)
-endif()
 if(UUID_LIBRARY)
     target_link_libraries(c_mod PRIVATE ${UUID_LIBRARY})
 endif()
@@ -73,9 +67,6 @@ if(DL_LIBRARY)
 endif()
 
 # Vendor .so: link-time search only; runtime loads from build/ploutus via $ORIGIN
-if(PLOUTUS_BUILD_OES)
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/oes/v0.15.5.4-20180222/lib/liboes_api.so")
-endif()
 if(PLOUTUS_BUILD_SIPUI)
     ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/sipui/sipui_20190118/lib/libsipui2x64.so")
 endif()
@@ -94,9 +85,6 @@ endif()
 if(PLOUTUS_BUILD_DCEL2)
     ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/dcel2/v0.1/lib/libdcel2_api.so")
 endif()
-if(PLOUTUS_BUILD_OESCAP)
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/oescap/v0.1/lib/liboescap_api.so")
-endif()
 if(PLOUTUS_BUILD_REM)
     ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/lib/libEESTraderApi.so")
     ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/rem/v2.0.3.51/lib/libEESQuoteApi.so")
@@ -112,12 +100,6 @@ endif()
 if(PLOUTUS_BUILD_USTP)
     ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/ustp/v2.00-P01/lib/libUSTPmduserapi.so")
     ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/ustp/v2.00-P01/lib/libUSTPtraderapi.so")
-endif()
-if(PLOUTUS_BUILD_DFITC)
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCMdApi_EN.so")
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/dfitc/v1.4.1.5/lib/libDFITCTraderApi_EN.so")
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/dfitc/x1v1.5.0.11/lib/libx1_dfitc_api.so")
-    ploutus_link_vendor_so(c_mod "${PLOUTUS_ADAPTERS_DIR}/dfitc/l2v1.1.5.1/lib/liblevel2Api.so")
 endif()
 
 set_target_properties(c_mod PROPERTIES

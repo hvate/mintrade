@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * CTP depth tick -> protobuf field mapping (testable without linking vendor MdApi).
+ * md_mapping_t — CTP 深度行情到 protobuf 五档行情的字段映射（单测不用链接柜台的 MdApi）。
  */
 #ifndef __CTP_MD_MAPPING_T__
 #define __CTP_MD_MAPPING_T__

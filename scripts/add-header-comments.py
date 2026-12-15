@@ -112,7 +112,7 @@ def infer_description(name, path):
     if "md_exchange" in name:
         prefix = (vendor + " ") if vendor else ""
         return "{0} — {1}行情 adapter，订阅/接收 tick 并发布 market_data。".format(name, prefix)
-    if "td_exchange" in name or name == "x1td_exchange_t":
+    if "td_exchange" in name:
         prefix = (vendor + " ") if vendor else ""
         return "{0} — {1}交易 adapter，报单/撤单/查询转发至柜台。".format(name, prefix)
     if name.endswith("_i"):
@@ -121,8 +121,6 @@ def infer_description(name, path):
         return "{0} — 解析相关配置/输入文本。".format(name)
     if "mapping" in rel or "Mapping" in name:
         return "{0} — 柜台字段与 protobuf 之间的映射（可单测，无需链 vendor SDK）。".format(name)
-    if name == "ini_file":
-        return "ini_file — OES 风格 INI 配置文件读取。"
     if name == "strcpy_s":
         return "strcpy_s — 平台字符串拷贝函数指针（运行时注入）。"
     if "fixture" in rel or "Fixture" in name:

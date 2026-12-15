@@ -3,19 +3,20 @@
  * All rights reserved.
  *
  * prc.cpp — pricer 层 C ABI：callback_pricer（PricerX）、交易控制台（Tcon）、
- * regression 策略（Strategy）及 Dumper / DelayTester。
+ * regression 策略（Strategy）及 Dumper。
  *
  * PricerX 不经 Ts，PLC_ORD 直接到 Td；Strategy 经 Ts，回报按 send(..., receptor) 按单路由。
  * 策略账由 position_monitor_t 本地增量维护。
  */
 #include "export.h"
-#include "ploutus/pricer/tick_dumper_t.h"
-#include "ploutus/pricer/cond_trader_t.h"
-#include "console/td_console_t.h"
-#include "ploutus/pricer/query_dumper_t.h"
-#include "ploutus/pricer/callback_pricer_t.h"
+#include "ploutus/log/logger_t.h"
+#include "ploutus/tools/tick_dumper_t.h"
+#include "ploutus/tools/cond_trader_t.h"
+#include "ploutus/tools/td_console_t.h"
+#include "ploutus/tools/query_dumper_t.h"
+#include "ploutus/signal/signal_server_t.h"
+#include "ploutus/tools/callback_pricer_t.h"
 #include "ploutus/pricer/strategy/regression_t.h"
-#include "ploutus/pricer/strategy/delay_test_t.h"
 #include "ploutus/pricer/strategy/model_dumper_t.h"
 #include "ploutus/pricer/strategy/signal_dumper_t.h"
 
@@ -27,7 +28,6 @@ using ploutus::console::td_console_t;
 using ploutus::protobuf::query_order_t;
 using ploutus::signal::signal_server_t;
 using ploutus::pricer::strategy::regression_t;
-using ploutus::pricer::strategy::delay_test_t;
 using ploutus::pricer::strategy::model_dumper_t;
 using ploutus::pricer::strategy::signal_dumper_t;
 
@@ -38,7 +38,7 @@ extern "C"
         delete static_cast<std::shared_ptr<ploutus::i::receptor_i>*>(pricer);
     }
 
-    /** PricerX：不经 Ts，PLC_ORD 直接发到 Td；ORD_STS 由回调交回 Python。 */
+    // PricerX：不经 Ts，PLC_ORD 直接发到 Td；ORD_STS 由回调交回 Python。
     C_MOD_API void * new_cb_pricer(void* md, void* td, void (*callback)(uint32_t, const char*, size_t))
     {
         auto market = *(static_cast<std::shared_ptr<sender_i>*>(md));
@@ -142,12 +142,35 @@ extern "C"
         assert(md && td);
         auto md_mkt = *(static_cast<std::shared_ptr<sender_i>*>(md));
         auto td_mkt = *(static_cast<std::shared_ptr<sender_i>*>(td));
+        auto pricer = cond_trader_t::new_cond_trader(md_mkt, td_mkt, instr, price_cond, volume, trade_price, mode);
+        if (!pricer)
+        {
+            // 参数无效或 td 不是 Ts：交给 Python 层抛异常
+            return nullptr;
+        }
+
         auto trader = new std::shared_ptr<ploutus::i::receptor_i>;
-        *trader = cond_trader_t::new_cond_trader(md_mkt, td_mkt, instr, price_cond, volume, trade_price, mode);
+        *trader = pricer;
         return trader;
     }
 
-    /** 仅 Td 模式：td 为 trade sender（sender_i）。 */
+    // 返回 cond_trader_t::status_t；句柄无效时返回 -1。
+    C_MOD_API int cond_trader_status(void* trader)
+    {
+        assert(trader);
+        auto pricer = std::dynamic_pointer_cast<cond_trader_t>(*(static_cast<std::shared_ptr<receptor_i>*>(trader)));
+        return pricer ? static_cast<int>(pricer->status()) : -1;
+    }
+
+    // 已成交手数（绝对值）；句柄无效时返回 -1。
+    C_MOD_API int64_t cond_trader_filled(void* trader)
+    {
+        assert(trader);
+        auto pricer = std::dynamic_pointer_cast<cond_trader_t>(*(static_cast<std::shared_ptr<receptor_i>*>(trader)));
+        return pricer ? pricer->filled_volume() : -1;
+    }
+
+    // 仅 Td 模式：td 为交易端句柄（shared_ptr<sender_i>*）。
     C_MOD_API void * new_td_console(void* td)
     {
         assert(td);
@@ -157,12 +180,17 @@ extern "C"
         return td_con;
     }
 
-    /** Ss+Td 模式：ss 为 signal_server_t，td 为 trade sender。 */
+    // Ss+Td 模式：ss 为 new_signal_server 的句柄（shared_ptr<sender_i>*），td 为交易端句柄。
     C_MOD_API void * new_td_console_md(void* ss, void* td)
     {
         assert(td);
         assert(ss);
-        auto ss_mkt = *(static_cast<std::shared_ptr<signal_server_t>*>(ss));
+        auto ss_mkt = std::dynamic_pointer_cast<signal_server_t>(*(static_cast<std::shared_ptr<sender_i>*>(ss)));
+        if (!ss_mkt)
+        {
+            PLOUTUS_LOGE("[py_prc] new_td_console_md: handle is not a signal server");
+            return nullptr;
+        }
         auto td_mkt = *(static_cast<std::shared_ptr<sender_i>*>(td));
         auto td_con = new std::shared_ptr<receptor_i>;
         *td_con = td_console_t::new_console(ss_mkt,td_mkt);
@@ -296,20 +324,7 @@ extern "C"
         d->print_stat();
     }
 
-    C_MOD_API void * new_delay_tester(void* ts, void* ss, const char* symbol, int delay, int interval, int total_ticks, int order_per_tick)
-    {
-        assert(ts);
-        auto t_server = *(static_cast<std::shared_ptr<sender_i>*>(ts));
-        auto s_server = *(static_cast<std::shared_ptr<sender_i>*>(ss));
-        auto strat = new std::shared_ptr<receptor_i>;
-        *strat = delay_test_t::new_delay_tester(t_server, s_server, symbol, delay, interval, total_ticks, order_per_tick);
-
-        auto tester = std::dynamic_pointer_cast<delay_test_t>(*(static_cast<std::shared_ptr<receptor_i>*>(strat)));
-        tester->subscribe_symbol(symbol);
-        return strat;
-    }
-
-    /** Strategy：经 Ts 下单；回报由每次 send 传入的 receptor 按单路由。 */
+    // Strategy：经 Ts 下单；回报由每次 send 传入的 receptor 按单路由。
     C_MOD_API void * new_strategy(const char* strategy_name, const char* tradingday, void* ts, void* ss)
     {
         assert(ts);
@@ -355,7 +370,7 @@ extern "C"
         strategy->show_status();
     }
 
-    /** 仅展示策略本地 position_monitor_t 账，不向 Ts 查询仓位。 */
+    // 仅展示策略本地 position_monitor_t 账，不向 Ts 查询仓位。
     C_MOD_API void show_strategy_position(void* strat)
     {
         assert(strat);

@@ -22,7 +22,7 @@ TEST_CASE("CTP OrderRef parse_order_ref_id decimal", "[adapter][ctp][orderref]")
 
 TEST_CASE("CTP OrderRef hex mismatch guard", "[adapter][ctp][orderref]")
 {
-    // 十进制 10 必须不是旧版 stoull(..., 16) 的 0x10=16
+    // OrderRef 按十进制解析："10" 是 10，不能按十六进制读成 16
     REQUIRE(parse_order_ref_id("        10") != 16u);
 }
 
@@ -103,4 +103,29 @@ TEST_CASE("CTP trade reconciliation checks the exchange order identity", "[adapt
     std::strcpy(trade.TradingDay, order.TradingDay);
     std::strcpy(trade.ExchangeID, "DCE");
     REQUIRE_FALSE(ctp::belongs_to_exchange_order(order, trade));
+}
+
+TEST_CASE("CTP order report must come from the session that placed the order", "[adapter][ctp][session]")
+{
+    const std::string session = "20261209/3/123456";
+
+    REQUIRE(ctp::order_session_matches(session, 3, 123456));
+    // 同一 OrderRef 来自其他终端或重连前的旧会话
+    REQUIRE_FALSE(ctp::order_session_matches(session, 3, 654321));
+    REQUIRE_FALSE(ctp::order_session_matches(session, 4, 123456));
+    // 后缀相同但数字不同，不能误判
+    REQUIRE_FALSE(ctp::order_session_matches(session, 3, 23456));
+    // 未登记会话的订单无从核对
+    REQUIRE(ctp::order_session_matches("", 3, 654321));
+}
+
+TEST_CASE("CTP trade report must match the order's exchange order id", "[adapter][ctp][session]")
+{
+    REQUIRE(ctp::trade_matches_order("      1001", "SHFE", "      1001", "SHFE"));
+    REQUIRE(ctp::trade_matches_order("      1001", "SHFE", "      1001", ""));
+    // 其他会话撞上 OrderRef 的成交
+    REQUIRE_FALSE(ctp::trade_matches_order("      2002", "SHFE", "      1001", "SHFE"));
+    REQUIRE_FALSE(ctp::trade_matches_order("      1001", "DCE", "      1001", "SHFE"));
+    // 交易所订单号尚未登记时无法确认归属
+    REQUIRE_FALSE(ctp::trade_matches_order("      1001", "SHFE", "", ""));
 }

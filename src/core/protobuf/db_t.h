@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * db_t — 本模块核心类型声明。
+ * protobuf::db_t — protobuf 消息落盘库：根目录下一个日期一个文件，同一日期共用一个 storage_t（弱引用缓存，没人用时关闭文件）。
  */
 #ifndef __PLOUTUS_PROTOBUF_DB_T__
 #define __PLOUTUS_PROTOBUF_DB_T__

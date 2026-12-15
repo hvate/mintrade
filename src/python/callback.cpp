@@ -6,8 +6,8 @@
  */
 #include "export.h"
 #include "protobuf/query_t.pb.h"
-#include <ploutus/pricer/callback_market_t.h>
-#include <ploutus/pricer/callback_trader_t.h>
+#include <ploutus/tools/callback_market_t.h>
+#include <ploutus/tools/callback_trader_t.h>
 
 using namespace ploutus::i;
 using namespace ploutus::protobuf;

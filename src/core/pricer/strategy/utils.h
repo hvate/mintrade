@@ -26,13 +26,13 @@ namespace ploutus
     {
         namespace strategy
         {
-            /** 买卖一均有效（价量 > 0）。 */
+            /* 买卖一均有效（价量 > 0）。 */
             static inline bool is_valid(ploutus::types::market_data_t* md)
             {
                 return (md->bid[0].price > 0 && md->ask[0].price > 0 && md->bid[0].volume > 0 && md->ask[0].volume > 0);
             }
             
-            /** 有效时用买卖中间价；否则退化为单边价；均无效返回 NAN。 */
+            /* 有效时用买卖中间价；否则退化为单边价；均无效返回 NAN。 */
             static inline double get_mid_px(ploutus::types::market_data_t* md)
             {
                 if (is_valid(md))
@@ -49,42 +49,60 @@ namespace ploutus
                 }
                 else
                 {
-                    // should be an error
+                    // 买卖一档都无效：返回 NAN，调用方按没有价格处理
                     return NAN;
                 }
             }
 
-            /** 从配置向量填充 adjust[5]（不足填 NAN）。 */
+            /* 同 is_valid，读一致快照（跨线程读共享行情时先 snapshot()）。 */
+            static inline bool is_valid(const ploutus::types::market_snapshot_t& md)
+            {
+                return (md.bid[0].price > 0 && md.ask[0].price > 0 && md.bid[0].volume > 0 && md.ask[0].volume > 0);
+            }
+
+            /* 同 get_mid_px，读一致快照。 */
+            static inline double get_mid_px(const ploutus::types::market_snapshot_t& md)
+            {
+                if (is_valid(md))
+                {
+                    return (md.bid[0].price + md.ask[0].price) / 2;
+                }
+                else if (md.bid[0].price > 0 && md.bid[0].volume > 0)
+                {
+                    return md.bid[0].price;
+                }
+                else if (md.ask[0].price > 0 && md.ask[0].volume > 0)
+                {
+                    return md.ask[0].price;
+                }
+                return NAN;
+            }
+
+            /* 从配置向量填充 adjust[5]（不足填 NAN）。 */
             static inline void init_adjust(double (&adjust)[5], std::vector<double>& inputs)
             {
                 std::fill_n(adjust, 5, NAN);
                 for (unsigned i = 0; i < inputs.size(); i++)
                 {
-                    if (i >= 5)
-                    {
-                        break;
-                    }
+                    if (i >= 5) break;
                     adjust[i] = inputs.at(i);
                 }
             }
 
-            /** 从 HH:MM:SS 字符串向量填充日内 checkpoint 纳秒时间（最多 10 个）。 */
+            /* 从 HH:MM:SS 字符串向量填充日内 checkpoint 纳秒时间（最多 10 个）。 */
             static inline void init_checkpoints(uint64_t (&checkpoints)[10], std::vector<std::string>& inputs)
             {
                 std::fill(std::begin(checkpoints), std::end(checkpoints), 0ULL);
                 for (unsigned i = 0; i < inputs.size(); i++)
                 {
-                    if (i >= 10)
-                    {
-                        break;
-                    }
+                    if (i >= 10) break;
 
                     checkpoints[i] = ploutus::time::str2nano(inputs.at(i));
                 }
             }
 
-            /** 样本量 > 50 时分别求正/负 signal 均值（缺侧时用极小值占位）。 */
-            static inline void get_mean_sample(const std::vector<double>& samples, double& pos_mean, double& neg_mean, std::string& tag)
+            /* 样本量 > 50 时分别求正/负 signal 均值（缺侧时用极小值占位）。 */
+            static inline void get_mean_sample(const std::vector<double>& samples, double& pos_mean, double& neg_mean, const std::string& tag)
             {
                 pos_mean = 0.0;
                 neg_mean = 0.0;
@@ -92,7 +110,7 @@ namespace ploutus
 
                 if (size <= 50)
                 {
-                    PLOUTUS_LOGE("{} [get_mean_sample] not enough sample size {}" , tag, size);
+                    PLOUTUS_LOGE("{}[get_mean_sample] not enough sample size {}" , tag, size);
                     return;
                 }
 
@@ -116,7 +134,7 @@ namespace ploutus
 
                 if (pos_size == 0)
                 {
-                    PLOUTUS_LOGE("{} [get_mean_sample] NO pos signal", tag);
+                    PLOUTUS_LOGE("{}[get_mean_sample] NO pos signal", tag);
                     pos_mean =  0.00000001;
                 }
                 else
@@ -126,19 +144,19 @@ namespace ploutus
 
                 if (neg_size == 0)
                 {
-                    PLOUTUS_LOGE("{} [get_mean_sample] NO neg signal", tag);
+                    PLOUTUS_LOGE("{}[get_mean_sample] NO neg signal", tag);
                     neg_mean = -0.000000001;
                 }
                 else
                 {
                     neg_mean = total_neg/neg_size;
                 }
-                PLOUTUS_LOGW("{} [get_mean_sample] sample_size {} pos_mean {} pos_size {} neg_mean {} neg_size {}",
+                PLOUTUS_LOGW("{}[get_mean_sample] sample_size {} pos_mean {} pos_size {} neg_mean {} neg_size {}",
                 tag, samples.size(), pos_mean, pos_size, neg_mean, neg_size);
             }
                                                    
-            /** 排序后取 top_size 个最大正样本与最小负样本均值。 */
-            static inline void get_top_sample(std::vector<double>& samples, uint64_t top_size, double& top_pos, double& top_neg, std::string& tag)
+            /* 排序后取 top_size 个最大正样本与最小负样本均值。 */
+            static inline void get_top_sample(std::vector<double>& samples, uint64_t top_size, double& top_pos, double& top_neg, const std::string& tag)
             {
                 top_pos = 0.0;
                 top_neg = 0.0;
@@ -146,12 +164,12 @@ namespace ploutus
 
                 if (size <= 50*int64_t(top_size))
                 {
-                    PLOUTUS_LOGE("{} [get_top_sample] not enough sample size {} top_size {}", tag, size, top_size);
+                    PLOUTUS_LOGE("{}[get_top_sample] not enough sample size {} top_size {}", tag, size, top_size);
                     return;
                 }
 
                 std::sort(samples.begin(), samples.end());
-                PLOUTUS_LOGW("{} [get_top_sample] sample_size {} top_size {} max {} min {}",
+                PLOUTUS_LOGW("{}[get_top_sample] sample_size {} top_size {} max {} min {}",
                     tag, size, top_size, samples.at(size-1), samples.at(0));
 
                 for (uint64_t i = 0; i < top_size;i++)
@@ -160,20 +178,20 @@ namespace ploutus
                     top_neg += samples.at(i);
                     if (samples.at(size-1-i) < 0 || samples.at(i) > 0)
                     {
-                        PLOUTUS_LOGE("{} [get_top_sample] not enough pos/neg sample top_size {} top_pos {} top_neg {}",
+                        PLOUTUS_LOGE("{}[get_top_sample] not enough pos/neg sample top_size {} top_pos {} top_neg {}",
                             tag, top_size, samples.at(size-1-i), samples.at(i));
                         return;
                     }
 
-                    PLOUTUS_LOGD("{} [get_top_sample] top {} pos {} neg {}", tag, i+1, samples.at(size-1-i), samples.at(i));
+                    PLOUTUS_LOGD("{}[get_top_sample] top {} pos {} neg {}", tag, i+1, samples.at(size-1-i), samples.at(i));
                 }
 
                 top_pos = top_pos / double(top_size);
                 top_neg = top_neg / double(top_size);
             }
 
-            /** 正负样本分别标准化后取 top_size 极值的 z-score 均值。 */
-            static inline void get_top_sample_std(std::vector<double>& samples, uint64_t top_size, double& top_pos, double& top_neg, std::string& tag)
+            /* 正负样本分别标准化后取 top_size 极值的 z-score 均值。 */
+            static inline void get_top_sample_std(std::vector<double>& samples, uint64_t top_size, double& top_pos, double& top_neg, const std::string& tag)
             {
                 top_pos = 0.0;
                 top_neg = 0.0;
@@ -181,7 +199,7 @@ namespace ploutus
                 int64_t sample_size = samples.size();
                 if (sample_size <= 50*int64_t(top_size))
                 {
-                    PLOUTUS_LOGE("{} [get_top_sample] not enough sample size {} top_size {}", tag, sample_size, top_size);
+                    PLOUTUS_LOGE("{}[get_top_sample] not enough sample size {} top_size {}", tag, sample_size, top_size);
                     return;
                 }
                 
@@ -211,7 +229,7 @@ namespace ploutus
 
                 if (pos_count < int64_t(top_size)*50 || neg_count < int64_t(top_size)*50)
                 {
-                    PLOUTUS_LOGE("{} [get_top_sample] not enough pos/neg sample top_size {} pos_count {} neg_count {}",
+                    PLOUTUS_LOGE("{}[get_top_sample] not enough pos/neg sample top_size {} pos_count {} neg_count {}",
                         tag, top_size, pos_count, neg_count);
                     return;
                 }
@@ -233,7 +251,7 @@ namespace ploutus
                 }
 
                 double neg_std = std::sqrt(sum/(neg_signal.size()-1));
-                PLOUTUS_LOGE("{} [get_top_sample_std] sample_size {} pos_count {}" 
+                PLOUTUS_LOGE("{}[get_top_sample_std] sample_size {} pos_count {}" 
                     "pos_mean {} pos_std {} neg_count {} neg_mean {} neg_std {}",
                     tag, samples.size(), pos_count, pos_mean, pos_std, neg_count, neg_mean, neg_std);
 
@@ -247,14 +265,14 @@ namespace ploutus
                     top_pos += (raw_pos-pos_mean)/pos_std;
                     double raw_neg = neg_signal.at(i);
                     top_neg += (raw_neg-neg_mean)/neg_std;
-                    PLOUTUS_LOGD("{} [get_top_sample_std] top {} pos {} {} neg {} {}", tag, i+1, raw_pos, (raw_pos-pos_mean)/pos_std, raw_neg, (raw_neg-neg_mean)/neg_std);
+                    PLOUTUS_LOGD("{}[get_top_sample_std] top {} pos {} {} neg {} {}", tag, i+1, raw_pos, (raw_pos-pos_mean)/pos_std, raw_neg, (raw_neg-neg_mean)/neg_std);
                 }
 
                 top_pos = top_pos / double(top_size);
                 top_neg = top_neg / double(top_size);
             }
             
-            /** 价差 > 1 tick 用中间价，否则按量加权（take/fast 定价）。 */
+            /* 价差 > 1 tick 用中间价，否则按量加权（take/fast 定价）。 */
             static inline double get_weighted_px(ploutus::types::market_data_t* md, double ticksize)
             {
                 double bp = md->bid[0].price;
@@ -279,23 +297,20 @@ namespace ploutus
                 }
             }
 
-            /**
-            * 按 bar_size（秒）滚动更新 bar_data；新 bar 闭合时返回 true。
-            * stime 为首个 bar 的日内起始偏移。
-            */
+            /*
+             * 按 bar_size（秒）滚动更新 bar_data；新 bar 闭合时返回 true。
+             * stime 为首个 bar 的日内起始偏移。
+             */
             static inline bool update_bar_data(std::vector<bar_t>& bar_data, uint64_t stime, uint64_t bar_size, ploutus::types::market_data_t* md)
             {
                 uint64_t volume = md->volume;
                 double lastprice = md->lastprice;
                 uint64_t md_time = ploutus::time::nano_in_day(uint64_t(md->timestamps.exchange));
 
-                if (md_time < stime)
-                {
-                    return false;
-                }
+                if (md_time < stime) return false;
 
                 uint64_t last = (bar_data.empty() ? 0L : bar_data.back().etime);
-                //update current bar
+                // 还在当前 bar 内：更新它
                 if (md_time <= last)
                 {
                     bar_data.back().last_px = lastprice;
@@ -306,7 +321,7 @@ namespace ploutus
                 }
 
                 uint64_t bar_etime = std::max(stime + bar_size * ploutus::time::sec_to_nano, last);
-                //new bar
+                // 开新 bar：找出行情时刻所在 bar 的结束时刻
                 while (md_time > bar_etime)
                 {
                     bar_etime += bar_size * ploutus::time::sec_to_nano;

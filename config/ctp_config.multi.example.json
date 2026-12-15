@@ -1,0 +1,38 @@
+{
+    "name": "CTP multi-account example: one md, two trading accounts",
+    "exchanges": {
+        "md_ctp": {
+            "type": "ctp",
+            "ip": "tcp://<md-front-ip>:<port>",
+            "broker": "<broker_id>",
+            "user": "<investor_id>",
+            "password": "<password>"
+        },
+        "td_account_a": {
+            "type": "ctp",
+            "ip": "tcp://<td-front-ip>:<port>",
+            "broker": "<broker_id>",
+            "user": "<investor_id_a>",
+            "password": "<password_a>",
+            "appid": "<appid>",
+            "authcode": "<authcode>"
+        },
+        "td_account_b": {
+            "type": "ctp",
+            "ip": "tcp://<other-td-front-ip>:<port>",
+            "broker": "<other_broker_id>",
+            "user": "<investor_id_b>",
+            "password": "<password_b>",
+            "appid": "<appid>",
+            "authcode": "<authcode>",
+            "flow_path": "ctp_flow/account_b"
+        }
+    },
+    "run": {
+        "md_exchange": "md_ctp",
+        "accounts": [
+            { "td_exchange": "td_account_a", "strategies": ["<strategy_a>"], "risk_conf": "risk_account_a.conf" },
+            { "td_exchange": "td_account_b", "strategies": ["<strategy_b1>", "<strategy_b2>"], "risk_conf": "risk_account_b.conf" }
+        ]
+    }
+}

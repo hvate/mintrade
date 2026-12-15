@@ -11,13 +11,10 @@
 using ploutus::protobuf::market_data_t;
 using namespace ploutus::signal::algorithm;
 
-/** 每 tick：相对价差或 mid 变化率入 datum_（SHIFT keep_extra=1）。 */
+// 每 tick：相对价差或 mid 变化率入 datum_（SHIFT keep_extra=1）。
 void rel_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data;
     data.time = uint64_t(md.timestamps().exchange());
@@ -34,14 +31,11 @@ void rel_t::process(const market_data_t& md)
     }
 }
 
-/** 窗口首尾 field 比值减 1。 */
+// 窗口首尾 field 比值减 1。
 double rel_t::get_val()
 {
     assert(is_ready());
 
-    //PLOUTUS_LOGI("src back {} src front {} dep back {} dep front {}",
-    //               src_datum_.back().val, src_datum_.front().val,
-    //               dep_datum_.back().val, dep_datum_.front().val);
     if (src_datum_.empty() || dep_datum_.empty())
     {
         return NAN;

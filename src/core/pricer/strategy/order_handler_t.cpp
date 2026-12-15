@@ -19,8 +19,12 @@
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
+#include "ploutus/trade/server/trade_server_t.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <cmath>
+#include <vector>
 
 using namespace ploutus::pricer::strategy;
 using ploutus::i::sender_i;
@@ -33,12 +37,28 @@ using ploutus::utils::strategy_parser_t;
 
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::place_order_t;
+using ploutus::protobuf::price_limit_t;
 using ploutus::protobuf::order_result_t;
 using ploutus::protobuf::cancel_order_t;
 using ploutus::protobuf::subscription_t;
 using ploutus::protobuf::unsubscription_t;
 
-/** 主构造函数：only_chain_traded_ 默认 true，与 regression 直连链一致。 */
+namespace
+{
+    std::string trade_symbol(const std::string& strategy_name)
+    {
+        return strategy_parser_t::get_string_param(strategy_name, "trade_symbol");
+    }
+
+    // 回报对应委托的带符号手数；累计量全为 0（如进场即拒）时取 target_vo
+    int64_t order_target_volume(const order_result_t& result)
+    {
+        const int64_t volume = result.remain_volume() + result.filled_volume() + result.cancel_volume();
+        return volume != 0 ? volume : result.target_vo();
+    }
+} // namespace
+
+// 主构造函数：only_chain_traded_ 默认 true，与 regression 直连链一致。
 order_handler_t::order_handler_t(
     const std::string& contract, 
     const std::string& strat_name, 
@@ -47,9 +67,10 @@ order_handler_t::order_handler_t(
     std::shared_ptr<sender_i> trade_server, 
     std::shared_ptr<sender_i> signal_server)
       : ticksize_(ticksize),
-        tag_("[order_handler " + strat_name + "]"),
+        tag_("[order_handler:" + strat_name + "]"),
+        price_log_prefix_(tag_ + " [update_trading_status]: "),
         contract_(contract),
-        strat_name_(strat_name),
+        strategy_name_(strat_name),
         signal_server_(signal_server),
         trade_server_(trade_server),
         position_monitor_(position_monitor),
@@ -59,15 +80,17 @@ order_handler_t::order_handler_t(
         only_chain_traded_(true),
         last_order_time_(0L)
 {
-    PLOUTUS_LOGI("{} [order_handler] find ticksize: {}->{}", tag_, contract, ticksize);
+    // 同时在途的未确认单通常只有几张，预留后发单路径不再分配内存
+    unconfirmed_.reserve(16);
+    PLOUTUS_LOGI("{} find ticksize={}->{}", tag_, contract, ticksize);
 }
 
-/** 策略工厂入口：从 strategy_name 解析 trade_symbol 并新建独立 position_monitor_。 */
+// 策略工厂入口：从 strategy_name 解析 trade_symbol 并新建独立 position_monitor_。
 order_handler_t::order_handler_t(const std::string& strategy_name, std::shared_ptr<sender_i> trade_server, std::shared_ptr<sender_i> signal_server)
-  : order_handler_t(symbol_parser_t::get_contract(strategy_parser_t::get_string_param(strategy_name, "trade_symbol")),        
+  : order_handler_t(symbol_parser_t::get_contract(trade_symbol(strategy_name)),
       strategy_name,
-      symbol_parser_t::get_ticksize(strategy_parser_t::get_string_param(strategy_name, "trade_symbol")),
-      std::make_shared<position_monitor_t>(symbol_parser_t::get_contract(strategy_parser_t::get_string_param(strategy_name, "trade_symbol"))), trade_server, signal_server)
+      symbol_parser_t::get_ticksize(trade_symbol(strategy_name)),
+      std::make_shared<position_monitor_t>(symbol_parser_t::get_contract(trade_symbol(strategy_name))), trade_server, signal_server)
 {
 }
 
@@ -75,71 +98,120 @@ order_handler_t::~order_handler_t()
 {
 }
 
-/** SUB_SYM(is_local=true)：Ss 推送 ACK_MKT/PUB_MKT 至 shared_from_this()->recv。 */
+// SUB_SYM(is_local=true)：Ss 推送 ACK_MKT/PUB_MKT 至 shared_from_this()->recv。
 void order_handler_t::subscribe()
 {
-    std::string symbol = symbol_parser_t::get_symbol(contract_);
-
-    subscription_t sub_mkt;
-    sub_mkt.set_name(symbol);
-    sub_mkt.set_is_local(true);
-    msg_t mkt_msg = { msg_t::SUB_SYM, &sub_mkt };
-
-    auto ss = signal_server_.lock();
-    if (!ss)
-    {
-        PLOUTUS_LOGE("signal_server expired");
-        return;
-    }
-    ss->send(mkt_msg, shared_from_this());
+    subscribe_market(shared_from_this());
 }
 
-/** losswin 模式：行情订阅挂在 losswin_handler 上，ORD_STS 仍先经 order_handler 再 chain。 */
+// losswin 模式：行情订阅挂在 losswin_handler 上，ORD_STS 仍先经 order_handler 再 chain。
 void order_handler_t::subscribe_from_losswin(std::shared_ptr<i::receptor_i> receptor)
 {
-    std::string symbol = symbol_parser_t::get_symbol(contract_);
+    subscribe_market(std::move(receptor));
+}
 
+void order_handler_t::subscribe_market(std::shared_ptr<i::receptor_i> receptor)
+{
+    recover_orders();
     subscription_t sub_mkt;
-    sub_mkt.set_name(symbol);
+    sub_mkt.set_name(symbol_parser_t::get_symbol(contract_));
     sub_mkt.set_is_local(true);
+    msg_t msg = { msg_t::SUB_SYM, &sub_mkt };
+    send_to_signal_server(msg, std::move(receptor));
+}
 
-    msg_t mkt_msg = { msg_t::SUB_SYM, &sub_mkt };
+void order_handler_t::unsubscribe_market(std::shared_ptr<i::receptor_i> receptor)
+{
+    unsubscription_t uns;
+    msg_t msg = { msg_t::UNS_SYM, &uns };
+    send_to_signal_server(msg, std::move(receptor));
+}
 
+void order_handler_t::send_to_signal_server(msg_t& msg, std::shared_ptr<i::receptor_i> receptor)
+{
     auto ss = signal_server_.lock();
     if (!ss)
     {
-        PLOUTUS_LOGE("signal_server expired");
+        PLOUTUS_LOGE("[order_handler] signal_server expired");
         return;
     }
-    ss->send(mkt_msg, receptor);
+    ss->send(msg, receptor);
+}
+
+// 重启恢复：向 Ts 认领本策略在本合约上当日已成交的持仓和仍在柜台挂着的旧单。
+// 回调和 ORD_STS 在同一线程按序执行（无策略引擎时是 Ts 工作线程，有引擎时是策略线程）：先采纳持仓，
+// 再按旧单登记理论持仓，随后 Ts 推送的 ACCEPT 把旧单放回挂单表，之后的成交 / 撤单照常处理。
+void order_handler_t::recover_orders()
+{
+    if (orders_recovered_.exchange(true)) return;
+
+    auto trade_server = std::dynamic_pointer_cast<trade::trade_server_t>(trade_server_);
+    if (!trade_server) return;
+
+    recovery_done_ = false;
+    std::weak_ptr<order_handler_t> weak = shared_from_this();
+    auto adopt = [weak](const trade::recovered_owner_state_t& state)
+        {
+            auto self = weak.lock();
+            if (!self) return;
+
+            const std::string& tag = self->tag_;
+            if (state.volume != 0 && !self->position_monitor_->adopt_position(state.volume, state.avg_filled_price))
+            {
+                PLOUTUS_LOGW("{}[recover] position not adopted, strategy book not empty volume={}",
+                    tag, state.volume);
+            }
+
+            for (const auto& order : state.live_orders)
+            {
+                self->position_monitor_->on_order_placed(order.remain, order.price);
+                std::unique_lock<std::recursive_mutex> lock(self->mutex_);
+                self->recovered_ids_.insert(order.ts_id);
+            }
+
+            self->recovery_done_ = true;
+            if (state.volume != 0 || !state.live_orders.empty())
+            {
+                PLOUTUS_LOGI("{}[recover] recovered from last run position={} avg_px={} live_orders={}", tag,
+                    state.volume, state.avg_filled_price, state.live_orders.size());
+            }
+        };
+
+    if (!post_job_)
+    {
+        trade_server->claim_orders(strategy_name_, contract_, report_receptor(), adopt);
+        return;
+    }
+
+    // 策略引擎模式：Ts 线程只把认领结果投进策略回报队列，排在随后旧单的 ACCEPT 之前，由策略线程采纳
+    trade_server->claim_orders(strategy_name_, contract_, report_receptor(),
+        [post = post_job_, adopt, tag = tag_](const trade::recovered_owner_state_t& state)
+        {
+            if (!post([adopt, state] { adopt(state); })) PLOUTUS_LOGW("{}[recover] strategy engine stopped, recovered state dropped", tag);
+        });
+}
+
+void order_handler_t::use_strategy_engine(std::shared_ptr<receptor_i> report_receptor, std::function<bool(std::function<void()>)> post)
+{
+    report_receptor_ = std::move(report_receptor);
+    post_job_ = std::move(post);
+}
+
+std::shared_ptr<receptor_i> order_handler_t::report_receptor()
+{
+    if (report_receptor_) return report_receptor_;
+
+    return shared_from_this();
 }
 
 void order_handler_t::unsubscribe()
 {
-    unsubscription_t uns;
-    msg_t msg = { msg_t::UNS_SYM, &uns };
-
-    auto ss = signal_server_.lock();
-    if (!ss)
-    {
-        PLOUTUS_LOGE("signal_server expired");
-        return;
-    }
-    ss->send(msg, shared_from_this());
+    unsubscribe_market(shared_from_this());
 }
 
 void order_handler_t::unsubscribe_from_losswin(std::shared_ptr<i::receptor_i> receptor)
 {
-    unsubscription_t uns;
-    msg_t msg = { msg_t::UNS_SYM, &uns };
-
-    auto ss = signal_server_.lock();
-    if (!ss)
-    {
-        PLOUTUS_LOGE("signal_server expired");
-        return;
-    }
-    ss->send(msg, receptor);
+    unsubscribe_market(std::move(receptor));
 }
 
 void order_handler_t::set_chain(std::shared_ptr<receptor_i> receptor, bool only_chain_traded)
@@ -165,23 +237,22 @@ static std::string _status_name(const order_result_t& result, const std::string&
             return "PARTIAL";
 
         default:
-            PLOUTUS_LOGE("{} [UNEXPECTED status] {} done", tag, int(result.status()));
+            PLOUTUS_LOGE("{}[unexpected_status] {} done", tag, int(result.status()));
             return "UNKNOWN";
     }
 }
 
-/**
- * 统一消息处理入口。
- *
- * ACK_MKT：绑定 market_data_ 指针（Ss 侧缓存，生命周期由 Ss 管理）。
- * AKU_MKT：退订确认，仅日志。
- * PUB_MKT：用 mid 价刷新 position_monitor_ 浮动盈亏。
- * ORD_STS（需已 ACK_MKT）：
- *   · NEW：非终态时 only_chain_traded_==false 转发 losswin
- *   · REJECT：风控/柜台拒单，on_order_rejected 后 chain_recv
- *   · ACCEPT：add_order 写入挂单表（local_id 为 Ts 在 PLC_ORD 时分配的策略 id）
- *   · 终态：done 时 order_number_++、remove_order；按 IOC/GFD 分支 on_trade_done；必 chain_recv
- */
+// 统一消息处理入口。
+//
+// ACK_MKT：绑定 market_data_ 指针（Ss 侧缓存，生命周期由 Ss 管理）。
+// AKU_MKT：退订确认，仅日志。
+// PUB_MKT：用 mid 价刷新 position_monitor_ 浮动盈亏。
+// ORD_STS（需已 ACK_MKT）：
+//   · NEW：非终态时 only_chain_traded_==false 转发 losswin
+//   · REJECT：风控/柜台拒单，on_order_rejected 后 chain_recv
+//   · ACCEPT：upsert_order 写入挂单表（local_id 为 Ts 在 PLC_ORD 时分配的策略 id）
+//   · 非终态 PARTIAL 等：同样 upsert_order（第一条回报可能就是它：CTP 进场即部分成交、或成交回报先于委托回报到达）
+//   · 终态：done 时 order_number_++、remove_order；按 IOC/GFD 分支 record_trade（记仓位、手续费）；必 chain_recv
 void order_handler_t::recv(const msg_t& msg)
 {
     switch (msg.type)
@@ -192,17 +263,21 @@ void order_handler_t::recv(const msg_t& msg)
             return;
 
         case msg_t::AKU_MKT:
-            PLOUTUS_LOGI("{} [unsubscribe market data]", tag_);
+            PLOUTUS_LOGI("{} unsubscribe_market_data", tag_);
             return;
 
         case msg_t::PUB_MKT:
             if (!market_data_)
             {
-                PLOUTUS_LOGE("market data not ready");
+                PLOUTUS_LOGE("[order_handler] market data not ready");
                 return;
             }
-            position_monitor_->on_price_updated(get_mid_px(market_data_));
-            position_monitor_->log(tag_ + " [update_trading_status]: ");
+            position_monitor_->on_price_updated(get_mid_px(market_data_->snapshot()));
+            position_monitor_->log(price_log_prefix_);
+            return;
+
+        case msg_t::TD_SESSION:
+            on_td_session(*static_cast<const ploutus::protobuf::td_session_t*>(msg.buf));
             return;
 
         case msg_t::ORD_STS:
@@ -214,17 +289,12 @@ void order_handler_t::recv(const msg_t& msg)
 
     const auto& result = *static_cast<const order_result_t*>(msg.buf);
 
-    // 去重：key 用 SerializeToString，sig 插入后可 move 掉
+    // 去重：签名用 SerializePartialToString（回报可能缺少 required 字段，完整序列化会抛异常）
+    if (is_duplicate_result(result))
     {
-        std::string sig;
-        result.SerializeToString(&sig);
-        std::unique_lock<std::recursive_mutex> lock(mutex_);
-        if (!processed_results_.insert(std::move(sig)).second)
-        {
-            PLOUTUS_LOGW("{} [duplicate ORD_STS ignored] local_id={} status={}",
-                tag_, result.local_id(), static_cast<int>(result.status()));
-            return;
-        }
+        PLOUTUS_LOGW("{}[duplicate_ord_sts_ignored] local_id={} status={}",
+            tag_, result.local_id(), static_cast<int>(result.status()));
+        return;
     }
 
     switch (result.status())
@@ -237,43 +307,59 @@ void order_handler_t::recv(const msg_t& msg)
     }
 }
 
+// 判断 ORD_STS 是否为已处理过的完全相同回报；不是则登记。
+// 订单完结（done）后清掉该单的签名集合，只保留最后一条签名，用于识别完结后的重复推送。
+bool order_handler_t::is_duplicate_result(const order_result_t& result)
+{
+    std::string sig;
+    result.SerializePartialToString(&sig);
+    const uint64_t id = result.local_id();
+
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    if (const auto done = done_result_sig_.find(id); done != done_result_sig_.end() && done->second == sig) return true;
+
+    auto& sigs = active_result_sigs_[id];
+    if (sigs.count(sig)) return true;
+
+    if (result.done())
+    {
+        active_result_sigs_.erase(id);
+        done_result_sig_[id] = std::move(sig);
+    }
+    else
+    {
+        sigs.insert(std::move(sig));
+    }
+    return false;
+}
 
 void order_handler_t::update_price_if_ready()
 {
     if (market_data_)
-        position_monitor_->on_price_updated(get_mid_px(market_data_));
+        position_monitor_->on_price_updated(get_mid_px(market_data_->snapshot()));
 }
 
 std::string order_handler_t::format_last_md_time() const
 {
     return market_data_
         ? nano_to_string(market_data_->timestamps.exchange.load())
-        : std::string("no_market_data");
+          : std::string("no_market_data");
 }
 
 void order_handler_t::reset_order_stat(uint64_t local_id)
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    if (auto it = bid_orders_.find(local_id); it != bid_orders_.end())
-    {
-        it->second.stat = 0;
-        return;
-    }
-    if (auto ait = ask_orders_.find(local_id); ait != ask_orders_.end())
-        ait->second.stat = 0;
+    if (auto* order = find_order_no_lock(local_id)) order->stat = 0;
 }
 
 void order_handler_t::on_ord_new(const msg_t& msg, const order_result_t& result)
 {
     if (result.done())
     {
-        PLOUTUS_LOGW("{} [order rejected in NEW]: order_num: {} reason: {}, px: {}, qty: {} md time: {}",
+        PLOUTUS_LOGW("{}[order_rejected_in_new] order_num={} reason={} px={} qty={} md time={}",
             tag_, order_number_, result.reason(), result.target_px(),
             result.target_vo(), format_last_md_time());
-        position_monitor_->on_order_rejected(result.target_vo());
-        order_number_++;
-        update_price_if_ready();
-        chain_recv(msg);
+        settle_rejected(msg, result, true);
     }
     else if (!only_chain_traded_)
     {
@@ -283,10 +369,53 @@ void order_handler_t::on_ord_new(const msg_t& msg, const order_result_t& result)
 
 void order_handler_t::on_ord_reject(const msg_t& msg, const order_result_t& result)
 {
-    PLOUTUS_LOGW("{} [order rejected]: order_num: {} reason: {}, px: {}, qty: {} md time: {}",
-        tag_, order_number_, result.reason(), result.target_px(),
-        result.target_vo(), format_last_md_time());
+    uint64_t suppressed = 0;
+    bool log_it = false;
+    {
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        log_it = reject_logs_.allow(static_cast<int>(result.reason()), std::chrono::steady_clock::now(), suppressed);
+    }
+
+    if (log_it)
+    {
+        PLOUTUS_LOGW("{}[order_rejected] order_num={} reason={} px={} qty={} md time={} suppressed={}",
+            tag_, order_number_, result.reason(), result.target_px(),
+            result.target_vo(), format_last_md_time(), suppressed);
+    }
+
+    if (result.reason() == order_result_t::TD_DISCONNECTED)
+    {
+        // 还没收到过 TD_SESSION（断线前没下过单）时靠拒单得知
+        set_td_connected(false, "TD_DISCONNECTED");
+    }
+    // target_vo 为 0 的是 Ts 对撤单请求的拒绝，不是某张单的回报
+    settle_rejected(msg, result, result.target_vo() != 0);
+}
+
+void order_handler_t::on_td_session(const ploutus::protobuf::td_session_t& session)
+{
+    set_td_connected(session.state() == ploutus::protobuf::td_session_t::LOGGED_IN,
+        ploutus::protobuf::td_session_t::state_t_Name(session.state()).c_str());
+}
+
+void order_handler_t::set_td_connected(const bool connected, const char* state)
+{
+    if (td_connected_.exchange(connected) == connected) return;
+
+    if (connected)
+    {
+        PLOUTUS_LOGI("{}[td_session] Td logged in, placing orders again state={}", tag_, state);
+        return;
+    }
+    td_pause_logged_ = false;
+    PLOUTUS_LOGW("{}[td_session] Td not logged in, new orders dropped until login state={}", tag_, state);
+}
+
+void order_handler_t::settle_rejected(const msg_t& msg, const order_result_t& result, const bool own_order)
+{
     position_monitor_->on_order_rejected(result.target_vo());
+    if (own_order && !is_known_order(result.local_id())) on_first_report(result);
+
     if (result.done())
         order_number_++;
     update_price_if_ready();
@@ -295,61 +424,86 @@ void order_handler_t::on_ord_reject(const msg_t& msg, const order_result_t& resu
 
 void order_handler_t::on_ord_accept(const msg_t& msg, const order_result_t& result)
 {
-    const int64_t target_volume =
-        result.remain_volume() + result.filled_volume() + result.cancel_volume();
+    const int64_t target_volume = order_target_volume(result);
     const char* side = target_volume > 0 ? "BUY" : "SELL";
 
-    PLOUTUS_LOGI("{} [receive order response]: order_num: {} type: {} "
-        "symbol: {} side: {} target_px: {} target_qty: {} {} {} {} md timestamp: {}",
+    PLOUTUS_LOGI("{}[receive_order_response] order_num={} type={} "
+        "symbol={} side={} target_px={} target_qty={} {} {} {} md timestamp={}",
         tag_, order_number_, "ACCEPT", result.contract(), side, result.target_px(),
         target_volume, result.remain_volume(), result.filled_volume(),
         result.cancel_volume(), format_last_md_time());
 
-    add_order(result);          // 已经传 const&，全程零 protobuf 拷贝
+    if (upsert_order(result) && on_first_report(result))
+    {
+        PLOUTUS_LOGI("{}[cancel_order] local_id {} was asked to cancel before it was confirmed, cancel now",
+            tag_, result.local_id());
+        cancel_limit_order(result.local_id());
+    }
+
     if (!only_chain_traded_)
         chain_recv(msg);
 }
 
 void order_handler_t::on_ord_cancel_rejected(const msg_t& msg, const order_result_t& result)
 {
-    PLOUTUS_LOGW("{} [cancel rejected] local_id={} still alive, reset cancel flag",
+    PLOUTUS_LOGW("{}[cancel_rejected] local_id={} still alive, reset cancel flag",
         tag_, result.local_id());
     reset_order_stat(result.local_id());
     chain_recv(msg);
 }
 
+void order_handler_t::record_trade(const order_result_t& result, int64_t filled_volume, int64_t cancel_volume, double fill_price)
+{
+    const auto fee = position_monitor_->on_trade_done(filled_volume, cancel_volume, fill_price, result.target_px());
+    if (filled_volume != 0)
+    {
+        PLOUTUS_LOGI("{}[commission] local_id={} contract={} filled={} price={} order_price={} commission={:.4f} formula={} "
+            "theo_commission={:.4f} total_commission={:.4f} total_theo_commission={:.4f}",
+            tag_, result.local_id(), result.contract(), filled_volume, fill_price, result.target_px(), fee.commission,
+            position_monitor_->commission_formula(filled_volume, fill_price), fee.theo_commission,
+            fee.total_commission, fee.total_theo_commission);
+    }
+}
+
 void order_handler_t::on_ord_terminal(const msg_t& msg, const order_result_t& result)
 {
-    const int64_t target_volume =
-        result.remain_volume() + result.filled_volume() + result.cancel_volume();
+    const int64_t target_volume = order_target_volume(result);
     const char* side = target_volume > 0 ? "BUY" : "SELL";
 
-    PLOUTUS_LOGI("{} [receive order response]: order_num: {} local_id: {} type: {} symbol: {} side: {} "
-        "target_price: {} filled_price: {} target_qty: {} filled_qty: {}@{} cancel_qty: {} remain_qty: {} md_timestamp: {}",
+    PLOUTUS_LOGI("{}[receive_order_response] order_num={} local_id={} type={} symbol={} side={} "
+        "target_price={} filled_price={} target_qty={} filled_qty={}@{} cancel_qty={} remain_qty={} md_timestamp={}",
         tag_, order_number_, result.local_id(), _status_name(result, tag_),
         result.contract(), side, result.target_px(), result.avg_filled_px(),
         target_volume, result.filled_volume(), result.avg_filled_px(),
         result.cancel_volume(), result.remain_volume(), format_last_md_time());
 
+    bool cancel_now = false;
     if (result.done())
     {
         order_number_++;
-        remove_order(result.local_id());
+        if (!remove_order(result.local_id())) on_first_report(result);
+    }
+    else
+    {
+        // 第一条回报不一定是 ACCEPT：CTP 进场即部分成交时首条带 OrderSysID 的回报就是 PARTIAL，
+        // 成交回报也可能先于委托回报到达。仍挂着就得在挂单表里，否则撤不掉
+        cancel_now = upsert_order(result) && on_first_report(result);
     }
 
     switch (result.time_condition())
     {
         case place_order_t::IOC:
+            // IOC 只在终态记一次：累计成交量、成交均价
             if (result.done())
-                position_monitor_->on_trade_done(
-                    result.filled_volume(), result.cancel_volume(), result.avg_filled_px());
+                record_trade(result, result.filled_volume(), result.cancel_volume(), result.avg_filled_px());
             break;
         case place_order_t::GFD:
         {
+            // GFD 每条回报记本次增量；有逐笔成交价就用它
             const double trade_price = result.price();
             const double fill_price = std::isfinite(trade_price) && trade_price > 0.0
                 ? trade_price : result.avg_filled_px();
-            position_monitor_->on_trade_done(result.volume(), result.cancel(), fill_price);
+            record_trade(result, result.volume(), result.cancel(), fill_price);
             break;
         }
         default:
@@ -357,119 +511,185 @@ void order_handler_t::on_ord_terminal(const msg_t& msg, const order_result_t& re
                 static_cast<int>(result.time_condition()));
     }
 
+    if (cancel_now)
+    {
+        PLOUTUS_LOGI("{}[cancel_order] local_id {} was asked to cancel before it was confirmed, cancel now",
+            tag_, result.local_id());
+        cancel_limit_order(result.local_id());
+    }
+
     update_price_if_ready();
     chain_recv(msg);
 }
 
-
-/** target_volume 正负区分 bid/ask 表；ACCEPT 时 remain_volume 写入 order_info.volume。 */
-void order_handler_t::add_order(const order_result_t& result)
+// 非终态回报（ACCEPT / PARTIAL 等）：订单还挂着，登记或刷新挂单表。
+// target_volume 正负区分 bid/ask 表；remain_volume 写入 order_info.volume。
+// 已有记录时保留 stat：撤单已发出后到的成交回报不能清掉"撤单中"，否则会重复撤。
+bool order_handler_t::upsert_order(const order_result_t& result)
 {
-    auto target_volume = result.remain_volume() + result.filled_volume() + result.cancel_volume();
-    order_info_t order_info = {
-        result.local_id(),
-        result.exchange_id(),
-        result.remain_volume(),
-        result.target_px(),
-        0
-    };
-
-    auto& orders = target_volume > 0 ? bid_orders_ : ask_orders_;
+    auto& orders = order_target_volume(result) > 0 ? bid_orders_ : ask_orders_;
     std::unique_lock<std::recursive_mutex> lock(mutex_);
-    orders[result.local_id()] = order_info;
+    auto [it, inserted] = orders.try_emplace(result.local_id(),
+        order_info_t{ result.local_id(), result.exchange_id(), result.remain_volume(), result.target_px(), 0 });
+    if (!inserted)
+    {
+        auto& info = it->second;
+        if (!result.exchange_id().empty()) info.exchange_id = result.exchange_id();
+        info.volume = result.remain_volume();
+        info.price = result.target_px();
+    }
+    return inserted;
 }
 
-void order_handler_t::remove_order(uint64_t local_id)
+bool order_handler_t::remove_order(uint64_t local_id)
 {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
     if (auto node = bid_orders_.extract(local_id); !node.empty())
     {
-        PLOUTUS_LOGI("[remove_order]: remove bid {} remain {}", local_id, bid_orders_.size());
+        PLOUTUS_LOGI("[order_handler][remove_order] remove bid {} remain {}", local_id, bid_orders_.size());
+        return true;
     }
     else if (auto node = ask_orders_.extract(local_id); !node.empty())
     {
-        PLOUTUS_LOGI("[remove_order]: remove ask {} remain {}", local_id, ask_orders_.size());
+        PLOUTUS_LOGI("[order_handler][remove_order] remove ask {} remain {}", local_id, ask_orders_.size());
+        return true;
+    }
+
+    PLOUTUS_LOGE("[order_handler][remove_order] CANNOT find local id {}", local_id);
+    return false;
+}
+
+bool order_handler_t::is_known_order(uint64_t local_id)
+{
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    return find_order_no_lock(local_id) != nullptr;
+}
+
+order_handler_t::order_info_t* order_handler_t::find_order_no_lock(uint64_t local_id)
+{
+    if (auto it = bid_orders_.find(local_id); it != bid_orders_.end()) return &it->second;
+
+    auto it = ask_orders_.find(local_id);
+    return it == ask_orders_.end() ? nullptr : &it->second;
+}
+
+// 挂单表里还没有的单收到第一条回报（ACCEPT / PARTIAL / 终态 / 拒单）：按回报里的 logical_id 认领未确认单。
+// 回报先后不一定等于发单先后（Ts 本地拒单会越过前一张单的柜台确认），所以不能按先后对。
+// 回报不带 logical_id（发单方没回传）时退回按发单先后认领最早那张，只在这种情况下可能认错。
+// 重启接管的旧单不是本次发出的，不计数；它们的 Ts 单号不会和本次的重复，留在表里不删。
+bool order_handler_t::on_first_report(const order_result_t& result)
+{
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    if (unconfirmed_.empty() || recovered_ids_.count(result.local_id()) != 0) return false;
+
+    auto it = unconfirmed_.begin();
+    const int32_t logical_id = result.logical_id();
+    if (logical_id > 0)
+    {
+        while (it != unconfirmed_.end() && it->logical_id != logical_id) ++it;
+        // 已认领过的单又来一条回报（IOC 终态后迟到的回报等），不是未确认单
+        if (it == unconfirmed_.end()) return false;
+    }
+    else if (!logical_id_missing_logged_)
+    {
+        logical_id_missing_logged_ = true;
+        PLOUTUS_LOGW("{} report without logical_id local_id={}, match unconfirmed orders by send order", tag_, result.local_id());
+    }
+
+    const bool cancel_pending = it->cancel_pending;
+    if (it->volume > 0)
+    {
+        unconfirmed_buy_ -= it->volume;
     }
     else
     {
-        PLOUTUS_LOGE("[remove_order]: CANNOT find local id {}", local_id);
+        unconfirmed_sell_ += it->volume;
+    }
+    // 按发单先后排，后面通常只剩一两张，搬动比无序删除换来的乱序代价小
+    unconfirmed_.erase(it);
+    return cancel_pending;
+}
+
+int64_t order_handler_t::open_buy_volume()
+{
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    int64_t total = unconfirmed_buy_;
+    for (const auto& kv : bid_orders_)
+    {
+        total += std::max<int64_t>(kv.second.volume, 0);
+    }
+    return total;
+}
+
+int64_t order_handler_t::open_sell_volume()
+{
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    int64_t total = unconfirmed_sell_;
+    for (const auto& kv : ask_orders_)
+    {
+        total += std::max<int64_t>(-kv.second.volume, 0);
+    }
+    return total;
+}
+
+bool order_handler_t::gfd_limit_order(uint64_t timestamp, int64_t volume, double price, int32_t logical_id)
+{
+    PLOUTUS_LOGI("[order_handler][smart_order_gfd] order_num={} symbol={} side={} target_price={} target_qty={} md_timestamp={}",
+        order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), price, volume, nano_to_string(timestamp));
+    return place_limit_order(timestamp, volume, price, place_order_t::GFD, logical_id);
+}
+
+void order_handler_t::shutdown()
+{
+    if (!shut_down_.exchange(true))
+    {
+        PLOUTUS_LOGI("{} shutdown: no more orders or cancels from this strategy", tag_);
     }
 }
 
-void order_handler_t::gfd_limit_order(uint64_t timestamp, int64_t volume, double price)
-{
-    PLOUTUS_LOGI("[smart_order_gfd]: order_num: {} symbol: {} side: {} target_price: {} target_qty: {} md_timestamp: {} ",
-        order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), price, volume, nano_to_string(timestamp));
-    place_limit_order(timestamp, volume, price, place_order_t::GFD);
-}
-
-/**
- * 单笔撤单：查本地挂单表取 exchange_id，发 ABT_ORD 至 trade_server_。
- * 首次撤单将 order_info.stat 置 -1；已在撤单中则跳过，避免重复 ABT_ORD。
- * Ts 将策略 local_id 反查为 Td local_id 后转发柜台（见 trade_server_t::recv ABT_ORD）。
- */
+// 单笔撤单：查本地挂单表取 exchange_id，发 ABT_ORD 至 trade_server_。
+// 首次撤单将 order_info.stat 置 -1；已在撤单中则跳过，避免重复 ABT_ORD。
+// Ts 将策略 local_id 反查为 Td local_id 后转发柜台（见 trade_server_t::recv ABT_ORD）。
 void order_handler_t::cancel_limit_order(uint64_t local_id)
 {
-    double price;
-    int64_t volume;
-    std::string exchange_id;
-    bool already_cancelling = false;
+    if (shut_down_)
     {
-        std::unique_lock<std::recursive_mutex> lock(mutex_);
-        auto it_bid = bid_orders_.find(local_id);
-        if (it_bid != bid_orders_.end())
-        {
-            price  = it_bid->second.price;
-            volume = it_bid->second.volume;
-            exchange_id = it_bid->second.exchange_id;
-            if (it_bid->second.stat == -1)
-            {
-                already_cancelling = true;
-            }
-            else
-            {
-                it_bid->second.stat = -1;
-            }
-        }
-        else
-        {
-            auto it_ask = ask_orders_.find(local_id);
-            if (it_ask != ask_orders_.end())
-            {
-                exchange_id = it_ask->second.exchange_id;
-                price = it_ask->second.price;
-                volume = it_ask->second.volume;
-                if (it_ask->second.stat == -1)
-                {
-                    already_cancelling = true;
-                }
-                else
-                {
-                    it_ask->second.stat = -1;
-                }
-            }
-            else
-            {
-                PLOUTUS_LOGE("[cancel_order]: cannot find local_id {}", local_id);
-                return;
-            }
-        }
-    }
-
-    if (already_cancelling)
-    {
-        PLOUTUS_LOGI("[cancel_order]: local_id {} already cancelling, skip", local_id);
+        PLOUTUS_LOGI("{} cancel dropped after shutdown local_id={}", tag_, local_id);
         return;
     }
 
-    PLOUTUS_LOGI("[cancel_order]: local_id {} exchange_id {} contract {} price {} volume {}", local_id, exchange_id, contract_, price, volume);
+    double price = 0.0;
+    int64_t volume = 0;
+    std::string exchange_id;
+    {
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        auto* order = find_order_no_lock(local_id);
+        if (!order)
+        {
+            // 挂单表里只有未完结的单：找不到说明已经完结（策略已收到终态回报）或单号不是本策略的
+            PLOUTUS_LOGW("[order_handler][cancel_order] local_id {} not live, nothing to cancel", local_id);
+            return;
+        }
+
+        if (order->stat == -1)
+        {
+            PLOUTUS_LOGI("[order_handler][cancel_order] local_id {} already cancelling, skip", local_id);
+            return;
+        }
+        order->stat = -1;
+        price = order->price;
+        volume = order->volume;
+        exchange_id = order->exchange_id;
+    }
+
+    PLOUTUS_LOGI("[order_handler][cancel_order] local_id {} exchange_id {} contract {} price {} volume {}", local_id, exchange_id, contract_, price, volume);
 
     ++cancel_count_;
     cancel_order_t cancel;
     cancel.set_local_id(local_id);
     cancel.set_exchange_id(exchange_id);
     msg_t msg = { msg_t::ABT_ORD, &cancel };
-    trade_server_->send(msg, shared_from_this());
+    trade_server_->send(msg, report_receptor());
 }
 
 std::string order_handler_t::get_tag()
@@ -479,7 +699,7 @@ std::string order_handler_t::get_tag()
 
 std::string order_handler_t::get_strat()
 {
-    return strat_name_;
+    return strategy_name_;
 }
 
 std::string order_handler_t::get_contract()
@@ -497,49 +717,64 @@ void order_handler_t::log()
     std::unique_lock<std::recursive_mutex> lock(mutex_);
     for (auto& it : bid_orders_)
     {
-        PLOUTUS_LOGI("[bid_orders]: contract {} local_id {} exchange_id {} price {} volume {} stat {}",
+        PLOUTUS_LOGI("[order_handler][bid_orders] contract {} local_id {} exchange_id {} price {} volume {} stat {}",
             contract_, it.second.local_id, it.second.exchange_id, it.second.price, it.second.volume, it.second.stat);
     }
 
     for (auto& it : ask_orders_)
     {
-        PLOUTUS_LOGI("[ask_orders]: contract {} local_id {} exchange_id {} price {} volume {} stat {}",
+        PLOUTUS_LOGI("[order_handler][ask_orders] contract {} local_id {} exchange_id {} price {} volume {} stat {}",
             contract_, it.second.local_id, it.second.exchange_id, it.second.price, it.second.volume, it.second.stat);
     }
 }
 
 void order_handler_t::cancel_all_orders()
 {
+    {
+        // 还没回报的单不在挂单表里，这里撤不到：逐张记下，它们的第一条回报到了立即撤
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        size_t marked = 0;
+        for (auto& order : unconfirmed_)
+        {
+            if (order.cancel_pending) continue;
+            order.cancel_pending = true;
+            ++marked;
+        }
+
+        if (marked > 0) PLOUTUS_LOGI("{}[cancel_order] {} order(s) not confirmed yet, cancel each on its first report", tag_, marked);
+    }
     cancel_all_bids();
     cancel_all_asks();
 }
 
-/** 批量撤单：收集 id 后逐笔 cancel_limit_order（由后者置 stat=-1 并发 ABT_ORD；可能重入 mutex）。 */
+// 批量撤单：收集 id 后逐笔 cancel_limit_order（由后者置 stat=-1 并发 ABT_ORD；可能重入 mutex）。
 void order_handler_t::cancel_all_bids()
 {
-    std::vector<uint64_t> ids;
-    {
-        std::unique_lock lock(mutex_);
-        for (const auto& kv : bid_orders_)
-        {
-            ids.push_back(kv.first);
-        }
-    }
-
-    for (auto id : ids)
-    {
-        cancel_limit_order(id);
-    }
+    cancel_where(true, [](const order_info_t&) { return true; });
 }
 
 void order_handler_t::cancel_all_asks()
 {
+    cancel_where(false, [](const order_info_t&) { return true; });
+}
+
+void order_handler_t::cancel_orders(bool is_bid, bool is_greater, double price)
+{
+    const double limit = ticks(price);
+    cancel_where(is_bid, [this, is_greater, limit](const order_info_t& order)
+    {
+        return is_greater ? ticks(order.price) > limit : ticks(order.price) < limit;
+    });
+}
+
+void order_handler_t::cancel_where(const bool is_bid, const std::function<bool(const order_info_t&)>& pred)
+{
     std::vector<uint64_t> ids;
     {
-        std::unique_lock lock(mutex_);
-        for (const auto& kv : ask_orders_)
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        for (const auto& [id, order] : is_bid ? bid_orders_ : ask_orders_)
         {
-            ids.push_back(kv.first);
+            if (pred(order)) ids.push_back(id);
         }
     }
 
@@ -549,29 +784,16 @@ void order_handler_t::cancel_all_asks()
     }
 }
 
-void order_handler_t::cancel_orders(bool is_bid, bool is_greater, double price)
+bool order_handler_t::any_order(const bool is_bid, const std::function<bool(const order_info_t&)>& pred)
 {
-    std::vector<uint64_t> ids;
-    {
-        std::unique_lock<std::recursive_mutex> lock(mutex_);
-        auto& orders = (is_bid ? bid_orders_ : ask_orders_);
-        for (auto& it : orders)
-        {
-            bool condition = is_greater ?
-                (std::round(it.second.price / ticksize_) > std::round(price / ticksize_)) :
-                (std::round(it.second.price / ticksize_) < std::round(price / ticksize_));
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    const auto& orders = is_bid ? bid_orders_ : ask_orders_;
+    return std::any_of(orders.begin(), orders.end(), [&pred](const auto& entry) { return pred(entry.second); });
+}
 
-            if (condition)
-            {
-                ids.push_back(it.first);
-            }
-        }
-    }
-
-    for (auto id : ids)
-    {
-        cancel_limit_order(id);
-    }
+double order_handler_t::ticks(const double price) const
+{
+    return std::round(price / ticksize_);
 }
 
 void order_handler_t::cancel_bid_orders(double best_bid)
@@ -591,15 +813,8 @@ bool order_handler_t::has_bid()
 
 bool order_handler_t::has_bid(double bid)
 {
-    std::unique_lock<std::recursive_mutex> lock(mutex_);
-    for (auto& it : bid_orders_)
-    {
-        if (std::round(it.second.price/ticksize_) >= std::round(bid/ticksize_))
-        {
-            return true;
-        }
-    }
-    return false;
+    const double limit = ticks(bid);
+    return any_order(true, [this, limit](const order_info_t& order) { return ticks(order.price) >= limit; });
 }
 
 bool order_handler_t::has_ask()
@@ -614,78 +829,105 @@ bool order_handler_t::has_order()
 
 bool order_handler_t::has_ask(double ask)
 {
-    std::unique_lock<std::recursive_mutex> lock(mutex_);
-    for (auto& it : ask_orders_)
-    {
-        if (std::round(it.second.price/ticksize_) <= std::round(ask/ticksize_))
-        {
-            return true;
-        }
-    }
-    return false;
+    const double limit = ticks(ask);
+    return any_order(false, [this, limit](const order_info_t& order) { return ticks(order.price) <= limit; });
 }
 
-static double _pick_price(int64_t volume, const ploutus::types::market_data_t* md, double ticksize)
+static double _pick_price(int64_t volume, const ploutus::types::market_snapshot_t& md, double ticksize)
 {
     // 买：ask1+2tick；卖：bid1-2tick，作为 IOC 限价穿透价
-    return volume > 0 ? md->ask[0].price + 2 * ticksize : md->bid[0].price - 2 * ticksize;
+    return volume > 0 ? md.ask[0].price + 2 * ticksize : md.bid[0].price - 2 * ticksize;
 }
 
-// buy at ask1 + 2 ticks
-// sell at bid1 - 2 ticks
-void order_handler_t::smart_market_order(uint64_t timestamp, int64_t volume)
+// IOC 限价：买 ask1 + 2 tick，卖 bid1 - 2 tick
+bool order_handler_t::smart_market_order(uint64_t timestamp, int64_t volume, int32_t logical_id)
 {
-    auto adjust_price = _pick_price(volume, market_data_, ticksize_);
-    //TODA check max/min 
-    PLOUTUS_LOGI("[smart_order_market]: orderNum: {} symbol: {} "
-        "side: {} mktPrice: {} adjustPrice: {} tragetQty: {} md_timestamp: {}",
+    // 共享行情在 md 线程里被逐字段改写，定价和日志用同一份快照
+    const auto md = market_data_->snapshot();
+    // 涨跌停在 place_limit_order 里截
+    auto adjust_price = _pick_price(volume, md, ticksize_);
+    PLOUTUS_LOGI("[order_handler][smart_order_market] orderNum={} symbol={} "
+        "side={} mktPrice={} adjustPrice={} tragetQty={} md_timestamp={}",
         order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), 
-        get_mid_px(market_data_), adjust_price, volume, nano_to_string(timestamp));
+        get_mid_px(md), adjust_price, volume, nano_to_string(timestamp));
 
-    place_limit_order(timestamp, volume, adjust_price, place_order_t::IOC);
+    return place_limit_order(timestamp, volume, adjust_price, place_order_t::IOC, logical_id);
 }
 
 // IOC 限价：_pick_price → 买 ask1+2tick / 卖 bid1-2tick（与 smart_market 同价，日志 tag 不同）
-void order_handler_t::smart_limit_order(uint64_t timestamp, int64_t volume)
+bool order_handler_t::smart_limit_order(uint64_t timestamp, int64_t volume)
 {
-    auto price = _pick_price(volume, market_data_, ticksize_);
-    PLOUTUS_LOGI("[smart_limit_order]: orderNum: {} symbol: {} side: {} targetPrice: {} tragetQty: {} md_timestamp: {}",
+    auto price = _pick_price(volume, market_data_->snapshot(), ticksize_);
+    PLOUTUS_LOGI("[order_handler][smart_limit_order] orderNum={} symbol={} side={} targetPrice={} tragetQty={} md_timestamp={}",
         order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), price, volume, nano_to_string(timestamp));
 
-    place_limit_order(timestamp, volume, price, place_order_t::IOC);
+    return place_limit_order(timestamp, volume, price, place_order_t::IOC);
 }
 
-/**
- * 激进 IOC：若 abs(volume) 超过对手档量或 (bv*bv)/av 启发式，买价+1tick / 卖价-1tick。
- * exec_mode=AGGRESSIVE_LIMIT 时 regression 调用。
- */
-void order_handler_t::aggressive_limit_order(uint64_t timestamp, int64_t volume)
+// 激进 IOC：若 abs(volume) 超过对手档量或 (bv*bv)/av 启发式，买价+1tick / 卖价-1tick。
+// exec_mode=AGGRESSIVE_LIMIT 时 regression 调用。
+bool order_handler_t::aggressive_limit_order(uint64_t timestamp, int64_t volume)
 {
-    auto md = market_data_;
-    int bv = md->bid[0].volume;
-    int av = md->ask[0].volume;
-    double bp = md->bid[0].price;
-    double ap = md->ask[0].price;
+    const auto md = market_data_->snapshot();
+    int bv = md.bid[0].volume;
+    int av = md.ask[0].volume;
+    double bp = md.bid[0].price;
+    double ap = md.ask[0].price;
     bool one_more_tick_sell = (abs(volume) > bv || abs(volume) > (bv * bv) / av);
     bool one_more_tick_buy  = (abs(volume) > av || abs(volume) > (av * av) / bv);
     double adjust_price = (volume > 0) ? ((one_more_tick_buy) ? ap+ticksize_ : ap) : ((one_more_tick_sell) ? bp-ticksize_ : bp);
 
-    PLOUTUS_LOGI("[aggresive_limit_order]: orderNum: {} symbol: {} "
-        "side: {} mktPrice: {} adjustPrice: {} tragetQty: {} md_timestamp: {}",
+    PLOUTUS_LOGI("[order_handler][aggresive_limit_order] orderNum={} symbol={} "
+        "side={} mktPrice={} adjustPrice={} tragetQty={} md_timestamp={}",
         order_number_, contract_,(volume > 0 ? "BUY" : "SELL"),
-        _pick_price(volume, market_data_, ticksize_), adjust_price,
+        _pick_price(volume, md, ticksize_), adjust_price,
         volume, nano_to_string(timestamp));
 
-    place_limit_order(timestamp, volume, adjust_price, place_order_t::IOC);
+    return place_limit_order(timestamp, volume, adjust_price, place_order_t::IOC);
 }
 
-/**
- * 发单路径：on_order_placed 预扣理论持仓 → 构造 place_order_t → trade_server_->send(PLC_ORD)。
- * TS recv 侧分配 local_id（通常纳秒时间戳），NEW/ACCEPT 回报中带同一 id；本类不在发单前知晓 local_id。
- * 策略账为本地权威：各自按 PLC_ORD / ORD_STS 增量维护，不回头查询 Ts。
- */
-void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond)
+// 从 1 起递增，到 INT32_MAX 后回到 1；同时在途的单远少于 2^31，不会撞号。
+int32_t order_handler_t::new_logical_id()
 {
+    const uint32_t n = logical_id_seq_.fetch_add(1, std::memory_order_relaxed);
+    return static_cast<int32_t>(n % static_cast<uint32_t>(INT32_MAX)) + 1;
+}
+
+// 发单路径：on_order_placed 预扣理论持仓 → 构造 place_order_t → trade_server_->send(PLC_ORD)。
+// Ts 在 recv 侧分配 local_id（进程内递增），本类发单前不知道；第一条回报靠 logical_id 认出是哪张单。
+// 策略账为本地权威：各自按 PLC_ORD / ORD_STS 增量维护，不回头查询 Ts。
+bool order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, double price, time_cond_t time_cond, int32_t logical_id)
+{
+    if (shut_down_)
+    {
+        if (!shut_down_logged_.exchange(true))
+        {
+            PLOUTUS_LOGI("{} order dropped after shutdown volume={} price={}", tag_, volume, price);
+        }
+        return false;
+    }
+
+    if (!recovery_done_)
+    {
+        // 理论持仓不动，策略下一次计算会重新发单
+        if (!recovery_wait_logged_.exchange(true))
+        {
+            PLOUTUS_LOGW("{}[recover] orders held until recovery from last run completes", tag_);
+        }
+        PLOUTUS_LOGD("{}[recover] order dropped volume={} price={}", tag_, volume, price);
+        return false;
+    }
+
+    if (!td_connected_)
+    {
+        if (!td_pause_logged_.exchange(true))
+        {
+            PLOUTUS_LOGW("{}[td_session] order dropped while Td is not logged in volume={} price={}", tag_, volume, price);
+        }
+        return false;
+    }
+
+    price = apply_price_limits(volume, price);
     position_monitor_->on_order_placed(volume, price);
     last_order_time_ = timestamp;
     place_order_t new_order;
@@ -695,14 +937,68 @@ void order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, doub
     new_order.set_timestamp(timestamp);
     new_order.set_time_condition(time_cond);
     new_order.set_market_order(false);
+    if (logical_id <= 0) logical_id = new_logical_id();
+    new_order.set_logical_id(logical_id);
 
     msg_t msg = { msg_t::PLC_ORD, &new_order };
 
-    PLOUTUS_LOGI("{} send msg=PLC_ORD orderNum={} contract={} volume={} price={} time_condition={}",
-        tag_, order_number_, contract_, volume, price, static_cast<int>(time_cond));
-    trade_server_->send(msg, shared_from_this());
+    {
+        // 先记账再发：回报可能在 send 返回前就到（同线程的 Ts 替身）
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        unconfirmed_.push_back({logical_id, volume, false});
+        if (volume > 0)
+        {
+            unconfirmed_buy_ += volume;
+        }
+        else
+        {
+            unconfirmed_sell_ -= volume;
+        }
+    }
+
+    PLOUTUS_LOGI("{} send msg=PLC_ORD orderNum={} contract={} volume={} price={} time_condition={} logical_id={}",
+        tag_, order_number_, contract_, volume, price, static_cast<int>(time_cond), logical_id);
+    trade_server_->send(msg, report_receptor());
+    return true;
 }
     
+// 发单路径上只多两次原子读和两次比较；涨跌停变了（通常一天一次）才加锁发 PRC_LMT。
+double order_handler_t::apply_price_limits(const int64_t volume, const double price)
+{
+    if (!market_data_) return price;
+
+    const double max_price = market_data_->max_price.load();
+    const double min_price = market_data_->min_price.load();
+    if (!ploutus::types::valid_price_limits(max_price, min_price)) return price;
+
+    bool changed = false;
+    {
+        std::unique_lock<std::recursive_mutex> lock(mutex_);
+        if (max_price != sent_max_price_ || min_price != sent_min_price_)
+        {
+            sent_max_price_ = max_price;
+            sent_min_price_ = min_price;
+            changed = true;
+        }
+    }
+
+    if (changed)
+    {
+        price_limit_t limit;
+        limit.set_contract(contract_);
+        limit.set_max_price(max_price);
+        limit.set_min_price(min_price);
+        msg_t msg = { msg_t::PRC_LMT, &limit };
+        PLOUTUS_LOGI("{} send msg=PRC_LMT contract={} min_price={} max_price={}", tag_, contract_, min_price, max_price);
+        trade_server_->send(msg, nullptr);
+    }
+
+    // 越界的部分交易所不会成交，截到涨跌停上仍按原方向尽量成交
+    const double clamped = volume > 0 ? std::min(price, max_price) : std::max(price, min_price);
+    if (clamped != price) PLOUTUS_LOGI("{} price {} beyond limit, use {} volume={}", tag_, price, clamped, volume);
+    return clamped;
+}
+
 uint64_t order_handler_t::get_last_order_time()
 {
     return last_order_time_;

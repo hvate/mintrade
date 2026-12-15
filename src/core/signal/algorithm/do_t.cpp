@@ -10,13 +10,10 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 
-/** 每 tick：买卖量差或比值（do 因子）入 datum_。 */
+// 每 tick：买卖量差或比值（do 因子）入 datum_。
 void do_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data = 
     {
@@ -27,7 +24,7 @@ void do_t::process(const market_data_t& md)
     datum2_.add(data);
 }
 
-/** post_func 聚合买卖量差窗口。 */
+// post_func 聚合买卖量差窗口。
 double do_t::get_val()
 {
     assert(is_ready());
@@ -41,7 +38,7 @@ double do_t::get_val()
     }
 }
 
-//do is a SHIFT strategy, keep_extra is always 1
+// do 是 SHIFT 类信号，keep_extra 恒为 1
 do_t::do_t(pwr_func_t pwr, int64_t seconds)
   : pwr_(pwr),
     datum1_(seconds, 1),

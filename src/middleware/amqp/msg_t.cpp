@@ -32,20 +32,14 @@ msg_t::prop_t::prop_t(const prop_t* const prop)
 
 const amqp_basic_properties_t* msg_t::prop_t::to_amqp() const
 {
-    if (is_null())
-    {
-        return nullptr;
-    }
+    if (is_null()) return nullptr;
     return &amqp_prop_;
 }
 
 void msg_t::prop_t::set(const key_t& key, bool enabled, bool value)
 {
     assert(key == PERSISTENT);
-    if (enabled)
-    {
-        amqp_prop_._flags |= AMQP_BASIC_DELIVERY_MODE_FLAG;
-    }
+    if (enabled) amqp_prop_._flags |= AMQP_BASIC_DELIVERY_MODE_FLAG;
 
     amqp_prop_.delivery_mode = (value ? 2 : 1);
 }

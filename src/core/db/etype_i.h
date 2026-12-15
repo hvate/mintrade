@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * etype_i — 抽象接口定义。
+ * etype_i — 记录类型描述：类型标签（决定文件名后缀）、新建空记录、同一时刻是否允许多条。
  */
 #ifndef __PLOUTUS_DB_ETYPE_I__
 #define __PLOUTUS_DB_ETYPE_I__

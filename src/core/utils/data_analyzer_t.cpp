@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * data_analyzer_t 实现 — 加载行情文件、剔除配置不全的合约、逐笔更新统计和窗口数据。
  */
 
 #include "data_analyzer_t.h"
@@ -19,7 +21,7 @@ using ploutus::signal::algorithm::datum_t;
 using boost::filesystem::path;
 using boost::endian::little_to_native_inplace;
 
-static const char* const _LOG = "[data_analyzer_t]: ";
+static const char* const k_log_tag = "[data_analyzer]";
 
 data_analyzer_t::data_analyzer_t(const std::string& filename, const std::string& stime, const std::string& etime)
   : clock_range_(clock_range_t(stime, etime))
@@ -51,7 +53,7 @@ void data_analyzer_t::free_datum_maps()
 
 bool data_analyzer_t::reset(const std::string& filename, const std::string& stime, const std::string& etime)
 {
-    PLOUTUS_LOGD("{} is loading {}", _LOG, filename);
+    PLOUTUS_LOGD("{} is loading {}", k_log_tag, filename);
 
     clock_range_.set_range(stime, etime);
     current_input_ = filename;
@@ -81,28 +83,22 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
         std::string contract = md.contract();
         uint64_t timestamp = md.timestamps().exchange();
         
-        if (!clock_range_.is_within(timestamp))
-        {
-            continue;
-        }
+        if (!clock_range_.is_within(timestamp)) continue;
 
-        if (check_contract(contract, md))
-        {
-            continue;
-        }
+        if (check_contract(contract, md)) continue;
 
         datum_t<>::data_t data = { timestamp, md.lastprice() };
         raw10_[contract]->add(data);
         raw60_[contract]->add(data);
         raw120_[contract]->add(data);
-        PLOUTUS_LOGD("raw add contract {} last {} ", contract, md.lastprice());
+        PLOUTUS_LOGD("[data_analyzer] raw add contract {} last {}", contract, md.lastprice());
         
         if (raw10_[contract]->is_ready())
         {
             datum_t<>::data_t delta10 = {timestamp, raw10_[contract]->back().val-raw10_[contract]->front().val};
             delta10_[contract]->add(delta10);
             
-            PLOUTUS_LOGD("contract {} front {} back {} delta {}",
+            PLOUTUS_LOGD("[data_analyzer] contract {} front {} back {} delta {}",
                 contract, raw10_[contract]->front().val,
                 raw10_[contract]->back().val, delta10_[contract]->back().val);
         }
@@ -119,19 +115,16 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
             delta120_[contract]->add(delta120);
         }
 
-        if (prev_mkt_data_.find(contract)!=prev_mkt_data_.end())
-        {
-            update_stat(contract, prev_mkt_data_[contract], md);
-        }
+        if (prev_mkt_data_.find(contract)!=prev_mkt_data_.end()) update_stat(contract, prev_mkt_data_[contract], md);
         prev_mkt_data_[md.contract()] = md;
     }
 
-    PLOUTUS_LOGD("{} good_contract {} bad_contract {}", _LOG, good_contract_.size(), bad_contract_.size());
+    PLOUTUS_LOGD("{} good_contract {} bad_contract {}", k_log_tag, good_contract_.size(), bad_contract_.size());
 
     for (auto it : stat_)
     {
         double ticksize = good_contract_[it.first].ticksize;
-        PLOUTUS_LOGI("symbol {} contract {} ticksize {} buy {} sell {} max {} ",
+        PLOUTUS_LOGI("[data_analyzer] symbol {} contract {} ticksize {} buy {} sell {} max {}",
             symbol_parser_t::get_symbol(it.first), it.first, ticksize,
             it.second.count_slippage ? double(it.second.total_b_slippage/it.second.count_slippage) : 0.0,
             it.second.count_slippage ? double(it.second.total_s_slippage/it.second.count_slippage) : 0.0,
@@ -141,8 +134,8 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
     for (auto it : stat_)
     {
         double ticksize = good_contract_[it.first].ticksize;
-        PLOUTUS_LOGI("symbol {} contract {} ticksize {} delta_10_mean {} "
-            "delta_10_std {} delta_60_mean {} delta_60_std {} delta_120_mean {} delta_120_std {} ",
+        PLOUTUS_LOGI("[data_analyzer] symbol {} contract {} ticksize {} delta_10_mean {} "
+            "delta_10_std {} delta_60_mean {} delta_60_std {} delta_120_mean {} delta_120_std {}",
             symbol_parser_t::get_symbol(it.first), it.first, ticksize,
             ticksize ? delta10_[it.first]->get_mean()/ticksize : 0.0,
             ticksize ? delta10_[it.first]->get_sample_standard_deviation()/ticksize : 0.0,
@@ -156,20 +149,14 @@ bool data_analyzer_t::reset(const std::string& filename, const std::string& stim
 
 bool data_analyzer_t::check_contract(const std::string& contract, const market_data_t& md)
 {
-    if (bad_contract_.find(contract) != bad_contract_.end())
-    {
-        return true;
-    }
+    if (bad_contract_.find(contract) != bad_contract_.end()) return true;
 
-    if (good_contract_.find(contract) != good_contract_.end())
-    {
-        return false;
-    }
+    if (good_contract_.find(contract) != good_contract_.end()) return false;
 
     
     if (symbol_parser_t::get_symbol(contract) == "")
     {
-        PLOUTUS_LOGD("contract {} cannot find ticksize", contract);
+        PLOUTUS_LOGD("[data_analyzer] contract {} cannot find ticksize", contract);
         bad_contract_.insert(contract);
         return true;
     }
@@ -208,15 +195,9 @@ void data_analyzer_t::update_stat(const std::string& contract, const market_data
         stat_[contract].count_valid_md += 1;
     }
     
-    if (bv1 <= 0 || av1 <= 0 || bv2 <= 0 || av2 <= 0)
-    {
-        return;
-    }
+    if (bv1 <= 0 || av1 <= 0 || bv2 <= 0 || av2 <= 0) return;
 
-    if (prev.timestamps().exchange() < curr.timestamps().exchange()-500000000)
-    {
-        return;
-    }
+    if (prev.timestamps().exchange() < curr.timestamps().exchange()-500000000) return;
 
     double ticksize = good_contract_[contract].ticksize;
     double b_slippage = std::max(ap2-ap1, 0.0)/ticksize;
@@ -232,7 +213,7 @@ void data_analyzer_t::print_md_stat()
 {
     for (auto& it : stat_)
     {
-        PLOUTUS_LOGI("contract {} valid_md {} invalid_md {}", it.first, it.second.count_valid_md, it.second.count_invalid_md);
+        PLOUTUS_LOGI("[data_analyzer] contract {} valid_md {} invalid_md {}", it.first, it.second.count_valid_md, it.second.count_invalid_md);
     }
 }
 
@@ -313,10 +294,7 @@ double data_analyzer_t::get_slippage(const std::string& symbol)
         contract = symbol;
     }
 
-    if (stat_.find(contract) == stat_.end())
-    {
-        return NAN;
-    }
+    if (stat_.find(contract) == stat_.end()) return NAN;
     return stat_[contract].count_slippage ? 
         stat_[contract].total_m_slippage/stat_[contract].count_slippage : NAN;
 }
@@ -333,10 +311,7 @@ double data_analyzer_t::get_buy_slippage(const std::string& symbol)
         contract = symbol;
     }
 
-    if (stat_.find(contract) == stat_.end())
-    {
-        return NAN;
-    }
+    if (stat_.find(contract) == stat_.end()) return NAN;
     return stat_[contract].count_slippage ? 
         stat_[contract].total_b_slippage/stat_[contract].count_slippage : NAN;
 }
@@ -353,9 +328,6 @@ double data_analyzer_t::get_sell_slippage(const std::string& symbol)
         contract = symbol;
     }
 
-    if (stat_.find(contract) == stat_.end())
-    {
-        return NAN;
-    }
+    if (stat_.find(contract) == stat_.end()) return NAN;
     return stat_[contract].count_slippage ? stat_[contract].total_s_slippage/stat_[contract].count_slippage : NAN;
 }

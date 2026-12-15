@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * signal_parser_t 实现 — 各参数的读取，is_valid 在缺端口或端口找不到合约时记错误日志。
  */
 
 #include "conf/conf_t.h"
@@ -10,34 +12,34 @@
 
 using ploutus::conf::conf_t;
 using namespace ploutus::utils;
+namespace json = ploutus::json;
 
 static const char* const _DEP = "dep";
 static const char* const _LEN = "len";
 static const char* const _PORT = "port";
 static const char* const _CONTRACT = "contract";
 
-static const conf_t::json_t& _get_signal_json(const std::string& signal)
+static json::result_t _get_signal_json(const std::string& signal)
 {
     return conf_t::get("signal")[signal];
 }
 
 std::vector<std::string> signal_parser_t::get_all_signals()
 {
-    auto root = conf_t::json_t(conf_t::get("signal"));
-    return root.getMemberNames();
+    return json::member_names(conf_t::json_t(conf_t::get("signal")));
 }
 
 bool signal_parser_t::is_valid(const std::string& signal)
 {
     if (!has_port(signal))
     {
-        PLOUTUS_LOGE("signal {} has NO PORT", signal);
+        PLOUTUS_LOGE("[signal_parser] signal {} has NO PORT", signal);
         return false;
     }
 
     if (!symbol_parser_t::has_contract(get_port(signal)))
     {
-        PLOUTUS_LOGE("CANNOT find contract for PORT symbol {} in signal {}", get_port(signal), signal);
+        PLOUTUS_LOGE("[signal_parser] CANNOT find contract for PORT symbol {} in signal {}", get_port(signal), signal);
         return false;
     }
 
@@ -45,7 +47,7 @@ bool signal_parser_t::is_valid(const std::string& signal)
     {
         if (!symbol_parser_t::has_contract(get_dep(signal)))
         {
-            PLOUTUS_LOGE("CANNOT find contract for DEP symbol {} in signal {}", get_dep(signal), signal);
+            PLOUTUS_LOGE("[signal_parser] CANNOT find contract for DEP symbol {} in signal {}", get_dep(signal), signal);
             return false;
         }
     }
@@ -54,7 +56,7 @@ bool signal_parser_t::is_valid(const std::string& signal)
     if (var != "bv" && var != "rel" && var != "return" && var != "tv" && var != "vi" && 
         var != "wd" && var != "dv" && var != "ov" && var != "do" && var != "ts" && var != "bd" && var != "bo")
     {
-        PLOUTUS_LOGE("CANNOT find signal type {} signal {}", var, signal);
+        PLOUTUS_LOGE("[signal_parser] CANNOT find signal type {} signal {}", var, signal);
         return false;
     }
 
@@ -62,7 +64,7 @@ bool signal_parser_t::is_valid(const std::string& signal)
     {
         if (get_len(signal) < 0)
         {
-            PLOUTUS_LOGE("INVALID len {} signal {}", get_len(signal), signal);
+            PLOUTUS_LOGE("[signal_parser] INVALID len {} signal {}", get_len(signal), signal);
             return false;
         }
     }
@@ -71,66 +73,66 @@ bool signal_parser_t::is_valid(const std::string& signal)
 
 std::string signal_parser_t::get_var(const std::string& signal)
 {
-    return _get_signal_json(signal)["var"].asString();
+    return json::as_string(_get_signal_json(signal)["var"]);
 }
 
 double signal_parser_t::get_beta(const std::string& signal)
 {
-    return _get_signal_json(signal)["beta"].asDouble();
+    return json::as_double(_get_signal_json(signal)["beta"]);
 }
 
 std::string signal_parser_t::get_calc(const std::string& signal)
 {
-    return _get_signal_json(signal)["calc"].asString();
+    return json::as_string(_get_signal_json(signal)["calc"]);
 }
 
 std::string signal_parser_t::get_pwr(const std::string& signal)
 {
-    return _get_signal_json(signal)["pwr"].asString();
+    return json::as_string(_get_signal_json(signal)["pwr"]);
 }
 
 std::string signal_parser_t::get_field(const std::string& signal)
 {
-    return _get_signal_json(signal)["field"].asString();
+    return json::as_string(_get_signal_json(signal)["field"]);
 }
 
 std::string signal_parser_t::get_mode(const std::string& signal)
 {
-    return _get_signal_json(signal)["mode"].asString();
+    return json::as_string(_get_signal_json(signal)["mode"]);
 }
 
 bool signal_parser_t::has_len(const std::string& signal)
 {
-    return _get_signal_json(signal).isMember(_LEN);
+    return json::has(_get_signal_json(signal), _LEN);
 }
 
 int signal_parser_t::get_len(const std::string& signal)
 {
-    return _get_signal_json(signal)["len"].asInt();
+    return json::as_int(_get_signal_json(signal)["len"]);
 }
 
 uint64_t signal_parser_t::get_std(const std::string& signal)
 {
-    return _get_signal_json(signal)["std"].asUInt64();
+    return json::as_uint64(_get_signal_json(signal)["std"]);
 }
 
 std::string signal_parser_t::get_port(const std::string& signal)
 {
-    return _get_signal_json(signal)[_PORT].asString();
+    return json::as_string(_get_signal_json(signal)[_PORT]);
 }
 
 bool signal_parser_t::has_port(const std::string& signal)
 {
-    return _get_signal_json(signal).isMember(_PORT);
+    return json::has(_get_signal_json(signal), _PORT);
 }
 
 std::string signal_parser_t::get_dep(const std::string& signal)
 {
-    return _get_signal_json(signal)[_DEP].asString();
+    return json::as_string(_get_signal_json(signal)[_DEP]);
 }
 
 bool signal_parser_t::has_dep(const std::string& signal)
 {
-    return _get_signal_json(signal).isMember(_DEP);
+    return json::has(_get_signal_json(signal), _DEP);
 }
 

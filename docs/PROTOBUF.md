@@ -51,7 +51,7 @@ Proto：[`market_data_t.proto`](../src/core/protobuf/market_data_t.proto)、[`su
 | `msg_t.type` | payload | 说明 |
 |--------------|---------|------|
 | `PLC_ORD` | `place_order_t` | 下单 |
-| `BAT_PLC_ORD` | `batch_place_order_t` | 批量下单（`msg_t.h`：仅 WIND；本仓库 FTDC/CTP 默认不插入） |
+| `BAT_PLC_ORD` | `batch_place_order_t` | 批量下单（FTDC 柜台逐笔按 `PLC_ORD` 发，各自回报） |
 | `ABT_ORD` | `cancel_order_t` | 按 `local_id` 撤单 |
 | `EXT_ABT` | `cancel_order_t` | 按 `exchange_id` 撤单 |
 | `ORD_STS` | `order_result_t` | 委托/成交回报 |
@@ -61,8 +61,10 @@ Proto：[`market_data_t.proto`](../src/core/protobuf/market_data_t.proto)、[`su
 | `COMIS_STS` | `query_commission_result` | 手续费 |
 | `POS_STS` | `query_position_t` | 持仓 |
 | `PLCORD_STS` | `query_placeorder_t` | 在途单 |
-| `CUSCAP_STS` | `query_customercapital_t` | 资金 |
+| `CUSCAP_STS` | `query_customercapital_t` | 资金；CTP 另填 `currMargin`、`commission`、`close_profit`（平仓盈亏）、`position_profit`（持仓盈亏），Ts 用后两项和手续费算当日盈亏 |
 | `MONEY_TRANS_ORD` | — | 证券资金划转（股票） |
+| `PRC_LMT` | `price_limit_t` | 当日涨跌停（`contract` / `max_price` / `min_price`）：策略的 `order_handler_t` 发单前发现行情里的涨跌停和上次发的不同就发给 Ts，Ts 规则链据此拒掉界外价格；`self_trader_t` 原样转给下游 Ts |
+| `TD_SESSION` | `td_session_t` | 柜台连接状态：`DISCONNECTED` / `CONNECTED` / `LOGGED_IN` / `LOGIN_FAILED`，带 `code`（断开原因 / 错误码）和 `trading_day`（最近一次登录时柜台给的交易日，CTP `TradingDay`；Ts 按它给订单流水命名）。Td → Ts → 下过单的策略，见 [TRADE_SERVER.md § 柜台连接状态](TRADE_SERVER.md#柜台连接状态) |
 
 Proto：[`order_t.proto`](../src/core/protobuf/order_t.proto)、[`query_t.proto`](../src/core/protobuf/query_t.proto)。
 
@@ -70,7 +72,7 @@ Proto：[`order_t.proto`](../src/core/protobuf/order_t.proto)、[`query_t.proto`
 
 ### Python `PricerX.place_order`（直连 Td）
 
-`prc.PricerX`（C++ `callback_pricer_t`）**不经 Trade Server**，直接 `PLC_ORD` 到 Td。实现：[`prc.py`](../src/python/scripts/prc.py) → `cb_place_order`（[`prc.cpp`](../src/python/prc.cpp)）。示例：[`test_ctp.py`](../src/examples/python/test_ctp.py)。经 Ts 的策略下单见 [TRADE_SERVER.md](TRADE_SERVER.md)、[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)。
+`prc.PricerX`（C++ `callback_pricer_t`）**不经 Trade Server**，直接 `PLC_ORD` 到 Td。实现：[`prc.py`](../src/python/scripts/prc.py) → `cb_place_order`（[`prc.cpp`](../src/python/prc.cpp)）。示例：[`test_ctp.py`](../src/examples/python/live/test_ctp.py)。经 Ts 的策略下单见 [TRADE_SERVER.md](TRADE_SERVER.md)、[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)。
 
 ```python
 place_order(contract, price, volume, is_open, is_ioc, is_etf, logical_id=0, direction=5)
@@ -84,7 +86,7 @@ place_order(contract, price, volume, is_open, is_ioc, is_etf, logical_id=0, dire
 | `is_open` | bool | 仅当 `direction==NONE`(5) 时生效：`True`→`OPEN`，`False`→`CLOSE_TODAY` |
 | `is_ioc` | bool | `True`→IOC（立即成交剩余撤销），`False`→GFD（当日有效） |
 | `is_etf` | bool | `True`→ETF 单，期货用 `False`（`NORMAL`） |
-| `logical_id` | int | 策略侧逻辑单号，原样出现在 `order_result_t.logical_id`；**柜台不认，不能用来撤单** |
+| `logical_id` | int | 策略侧逻辑单号，原样出现在 `order_result_t.logical_id`（经 Ts 下单时每条回报都带）；**柜台不认，不能用来撤单**。C++ 策略由 `order_handler_t` 自动分配，用来认领第一条回报 |
 | `direction` | int | 开平枚举，默认 `5`（`NONE`）才看 `is_open`。见下表 |
 
 `place_order_t.direction_t`（开平，**不是买卖**）：
@@ -123,6 +125,21 @@ test.place_order("ag2610", 16000, -6, False, True, False, 14103, 2)
 | `exchange_id` | 交易所 **`OrderSysID`**（`char[21]`，上期所常 12 位左补空格） | 按系统号撤单；比对须与柜台原串一致 |
 
 CTP 结构见 SDK `CThostFtdcInputOrderField` / `CThostFtdcOrderField`（`OrderRef`、`Direction`、`CombOffsetFlag`、`VolumeTotalOriginal`、`OrderSysID`）。空格是定长 `char[]` 填充，不是业务单号的一部分；`local_id` 已解析成整数，`exchange_id` 目前原样保留。
+
+`reason`（`order_result_t.reject_reason_t`，Ts 拒单时填）：
+
+| 值 | 名 | 来源 |
+|----|----|------|
+| 1 | `EXCEED_MARGIN` | 保证金规则 |
+| 2 | `EXCEED_MAX_POS` | 持仓上限规则 |
+| 3 | `SELF_TRADE` | 自成交规则 |
+| 4 | `EXCEED_PRICE_LIMIT` | 涨跌停规则 |
+| 5 | `POSITION_MISMATCH` | 开平方向规则：可平量不够 |
+| 6 | `POSITION_NOT_READY` | 初始持仓快照未就绪，拒开仓 |
+| 7 | `EXCEED_ORDER_LIMIT` | 账户关卡：该合约本交易日报单笔数到上限 |
+| 8 | `EXCEED_CANCEL_LIMIT` | 账户关卡：该合约本交易日撤单笔数到上限（撤单本身不拦） |
+| 9 | `TRADING_HALTED` | 账户关卡：已停止交易（人工或当日亏损熔断），只接受纯平仓 |
+| 10 | `TD_DISCONNECTED` | 柜台未登录（断线或重连登录中） |
 
 其它常用回报字段：`status`（`NEW` 本地已发 / `ACCEPT` 已有系统号 / `FILLED` `PARTIAL` `CANCEL` `REJECT`）、`done`（本单是否结束）、`target_px`/`target_vo`（原委托限价与带符号量）、`remain_volume`/`filled_volume`/`cancel_volume`。`status` 由适配器根据 CTP `OrderStatus` / `OrderSubmitStatus` / `OnRtnTrade` 映射；成功 `OnRspOrderInsert` 默认不推（仅拒单推 `REJECT`）。
 

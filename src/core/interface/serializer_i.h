@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * serializable_i — 抽象接口定义。
+ * serializer_i / deserializer_i — 按字段顺序写、读一条记录的接口：派生类实现 double、int64、uint64、string 四种字段的读写，以及一条记录的开始和结束。
  */
 #ifndef __PLOUTUS_I_SERIALIZER_I__
 #define __PLOUTUS_I_SERIALIZER_I__
@@ -50,10 +50,7 @@ namespace ploutus
                 template <typename V>
                 deserializer_i& absorb(V& v)
                 {
-                    if (!is_end())
-                    {
-                        do_absorb(v);
-                    }
+                    if (!is_end()) do_absorb(v);
                     return *this;
                 }
 

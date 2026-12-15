@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * REM EES depth tick -> protobuf timestamp / trading-day traits.
+ * md_mapping_t — REM EES 深度行情到 protobuf 的时间戳与交易日映射。
  */
 #ifndef __REM_MD_MAPPING_T__
 #define __REM_MD_MAPPING_T__

@@ -347,6 +347,64 @@ def check_ptr_ref_attach(lines):
     return hits
 
 
+_IF_SINGLE_FMT = None
+
+
+def _if_single_formatter():
+    global _IF_SINGLE_FMT
+    if _IF_SINGLE_FMT is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "format_if_single_line",
+            Path(__file__).resolve().parent / "format-if-single-line.py",
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _IF_SINGLE_FMT = mod
+    return _IF_SINGLE_FMT
+
+
+def check_single_statement_if(lines):
+    """块里只有一条单行语句的 if 写成一行（see format-if-single-line.py）。"""
+    return [
+        (i + 1, "`if` with a single one-line statement should be one line (`if (cond) stmt;`)")
+        for i, _ in _if_single_formatter().find_single_statement_ifs(lines)
+    ]
+
+
+_COMMENTS_FMT = None
+
+
+def _comments_formatter():
+    global _COMMENTS_FMT
+    if _COMMENTS_FMT is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "format_comments",
+            Path(__file__).resolve().parent / "format-comments.py",
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _COMMENTS_FMT = mod
+    return _COMMENTS_FMT
+
+
+def check_comments(path, text):
+    """函数 / 类型注释：头文件块注释（src/core 用 /* */，其余 /** */）、.cpp //、块排版对齐（see format-comments.py）。"""
+    fmt = _comments_formatter()
+    new_text, _ = fmt.transform(text, path.suffix in (".h", ".hpp"), fmt.doc_opener(path))
+    if new_text == text:
+        return []
+    old_lines = text.splitlines()
+    new_lines = new_text.splitlines()
+    for i, (a, b) in enumerate(zip(old_lines, new_lines)):
+        if a != b:
+            return [(i + 1, "comment not in project style (run scripts/format-comments.py)")]
+    return [(min(len(old_lines), len(new_lines)) + 1, "comment not in project style (run scripts/format-comments.py)")]
+
+
 def audit_file(path):
     text = path.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
@@ -373,7 +431,9 @@ def audit_file(path):
                 issues.append((i + 1, "use `} // namespace` before TEST_CASE"))
 
     issues.extend(check_sibling_if(lines))
+    issues.extend(check_single_statement_if(lines))
     issues.extend(check_ptr_ref_attach(lines))
+    issues.extend(check_comments(path, text))
     return issues
 
 

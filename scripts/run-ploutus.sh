@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run ploutus Python examples with correct LD_LIBRARY_PATH and devtoolset libstdc++.
 # Usage:
-#   bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+#   bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
 #   source scripts/run-ploutus.sh   # export env only, then run commands in this shell
 set -eo pipefail
 

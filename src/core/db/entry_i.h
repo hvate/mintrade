@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * entry_i — 抽象接口定义。
+ * entry_i — 库里一条记录的基类：带时间戳，序列化时先写日期、时间两列，再写派生类自己的字段。
  */
 #ifndef __PLOUTUS_DB_ENTRY_I__
 #define __PLOUTUS_DB_ENTRY_I__

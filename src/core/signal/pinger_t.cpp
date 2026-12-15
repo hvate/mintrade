@@ -12,7 +12,7 @@ using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using namespace ploutus::signal;
 
-static const char* const _LOG = "[SignalPinger]";
+static const char* const k_log_tag = "[signal_pinger]";
 
 pinger_t::pinger_t(const std::shared_ptr<receptor_i>& receptor)
   : need_ping_(false), op_count_(0), receptor_(receptor)
@@ -39,17 +39,14 @@ void pinger_t::stop()
     uint32_t expected = op_count_.load(std::memory_order_relaxed);
     while (expected > 0)
     {
-        if (op_count_.compare_exchange_weak(expected, expected - 1, std::memory_order_acq_rel, std::memory_order_relaxed))
-        {
-            break;  // 成功; excepted 保持减1之前的旧值
-        }
+        if (op_count_.compare_exchange_weak(expected, expected - 1, std::memory_order_acq_rel, std::memory_order_relaxed)) break;  // 成功; excepted 保持减1之前的旧值
         // CAS 失败，expected 已被 reload，继续重试
     }
 
     if (expected == 0)
     {
         // op_count_ 已经是 0，说明 start/stop 配对失衡
-        PLOUTUS_LOGW("[SignalPinger] stop() called with op_count_ already 0");
+        PLOUTUS_LOGW("[signal_pinger] stop() called with op_count_ already 0");
         return;
     }
 
@@ -63,10 +60,7 @@ void pinger_t::stop()
     if (need_ping_.compare_exchange_strong(expected_ping, false, std::memory_order_acq_rel, std::memory_order_relaxed))
     {
         msg_t ack = { msg_t::PUB_SIG, nullptr };
-        if (auto receptor = receptor_.lock())
-        {
-            receptor->recv(ack);
-        }
+        if (auto receptor = receptor_.lock()) receptor->recv(ack);
     }
 }
 

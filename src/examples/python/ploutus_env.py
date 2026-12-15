@@ -30,9 +30,16 @@ def replay_file(name=None):
     return os.path.join(replay_dir(), filename)
 
 
+def config_dir():
+    """示例 conf 与 instrs.txt 所在目录：PLOUTUS_CONFIG_DIR，默认仓库根 config/。"""
+    override = os.environ.get("PLOUTUS_CONFIG_DIR")
+    if override:
+        return os.path.abspath(override)
+    return os.path.join(_REPO_ROOT, "config")
+
+
 def config_path(name):
-    config_dir = os.environ.get("PLOUTUS_CONFIG_DIR") or _EXAMPLES_DIR
-    return os.path.join(config_dir, name)
+    return os.path.join(config_dir(), name)
 
 
 def _toolset_root():

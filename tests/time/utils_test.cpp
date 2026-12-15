@@ -1,5 +1,8 @@
 /*
- * Unit tests for ploutus::time time utilities.
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * utils_test — time/utils.h 单测：str2nano、nano_in_day 的 6 点规则。
  */
 
 #include <ploutus/time/utils.h>

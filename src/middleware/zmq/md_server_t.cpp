@@ -25,10 +25,8 @@ using proto_msg_t = ploutus::protobuf::msg_t;
 class md_server_t::server_imp_t
 {
     private:
-        /**
-         * 实现 receptor_i：接收本地 exchange 的 ACK_MKT/PUB_MKT，转成 ZMQ 帧广播。
-         * mutex_ 保护 publisher_ 发送（exchange 回调可能与 PULL 线程并发）。
-         */
+        // 实现 receptor_i：接收本地 exchange 的 ACK_MKT/PUB_MKT，转成 ZMQ 帧广播。
+        // mutex_ 保护 publisher_ 发送（exchange 回调可能与 PULL 线程并发）。
         class fanout_t final : public receptor_i
         {
             public:
@@ -64,10 +62,8 @@ class md_server_t::server_imp_t
                 channel_t publisher_;
         };
 
-        /**
-         * PULL 服务端：收 SUBSCRIBE_REQ，首次见到的合约向 exchange 注册 fanout_。
-         * fanout_instrs_ 去重，避免重复 SUB_MKT。
-         */
+        // PULL 服务端：收 SUBSCRIBE_REQ，首次见到的合约向 exchange 注册 fanout_。
+        // fanout_instrs_ 去重，避免重复 SUB_MKT。
         class puller_t final : public channel_t
         {
             public:
@@ -87,10 +83,7 @@ class md_server_t::server_imp_t
                 {
                     assert(msg == msg_t::SUBSCRIBE_REQ);
                     auto instr = std::string(static_cast<const char*>(buf), len);
-                    if (fanout_instrs_.find(instr) != fanout_instrs_.end())
-                    {
-                        return;
-                    }
+                    if (fanout_instrs_.find(instr) != fanout_instrs_.end()) return;
 
                     fanout_instrs_.insert(instr);
                     subscription_t subscription;
@@ -106,10 +99,10 @@ class md_server_t::server_imp_t
         };
 
     public:
-    	server_imp_t(const std::string& svr_addr, const std::string& pub_addr, std::shared_ptr<ploutus::i::sender_i> exchange)
-       : puller_(svr_addr, pub_addr, exchange)
-    	{
-    	}
+        server_imp_t(const std::string& svr_addr, const std::string& pub_addr, std::shared_ptr<ploutus::i::sender_i> exchange)
+          : puller_(svr_addr, pub_addr, exchange)
+        {
+        }
 
     private:
         puller_t puller_;

@@ -10,13 +10,10 @@
 using namespace ploutus::signal::algorithm;
 using ploutus::protobuf::market_data_t;
 
-/** 每 tick：open interest 或 volume 窗口统计。 */
+// 每个 tick：持仓量和成交量分别放进各自的窗口。
 void ov_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     datum_t<>::data_t data1 = 
     {
@@ -33,7 +30,7 @@ void ov_t::process(const market_data_t& md)
     datum2_.add(data2);
 }
 
-/** OI/volume 窗口 post 聚合。 */
+// OI/volume 窗口 post 聚合。
 double ov_t::get_val()
 {
     assert(is_ready());
@@ -52,7 +49,7 @@ double ov_t::get_val()
     }
 }
 
-//ov is a SHIFT signal, keep_extra is always 1
+// ov 是 SHIFT 类信号，keep_extra 恒为 1
 ov_t::ov_t(int64_t seconds)
   : datum1_(seconds, 1), datum2_(seconds * 3, 1)
 {

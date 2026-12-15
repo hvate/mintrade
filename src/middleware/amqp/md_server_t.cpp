@@ -20,10 +20,8 @@ using ploutus::protobuf::subscription_t;
 class md_server_t::server_imp_t
 {
     private:
-        /**
-         * 接收本地 exchange 的 PUB_MKT，序列化后 produce 到 amq.topic/{contract}。
-         * mutex_ 串行化 produce（exchange 回调可能并发）。
-         */
+        // 接收本地 exchange 的 PUB_MKT，序列化后 produce 到 amq.topic/{contract}。
+        // mutex_ 串行化 produce（exchange 回调可能并发）。
         class fanout_t final : public receptor_i
         {
             public:
@@ -47,10 +45,8 @@ class md_server_t::server_imp_t
                 std::mutex mutex_;
         };
 
-        /**
-         * 监听 amq.direct 空 routing key 的订阅消息（body=合约名）。
-         * 首次见到的合约向 exchange 注册 fanout_ 拉行情。
-         */
+        // 监听 amq.direct 空 routing key 的订阅消息（body=合约名）。
+        // 首次见到的合约向 exchange 注册 fanout_ 拉行情。
         class subscriber_t final : public channel_t::consumer_i
         {
             public:
@@ -67,10 +63,7 @@ class md_server_t::server_imp_t
                     msg.get_body().get(content, length);
 
                     auto instr = std::string(static_cast<const char*>(content), length);
-                    if (fanout_instrs_.find(instr) != fanout_instrs_.end())
-                    {
-                        return;
-                    }
+                    if (fanout_instrs_.find(instr) != fanout_instrs_.end()) return;
 
                     fanout_instrs_.insert(instr);
                     subscription_t subscription;
@@ -86,13 +79,13 @@ class md_server_t::server_imp_t
         };
 
     public:
-    	server_imp_t(const std::string& host, const int& port, const std::string& user, const std::string& password, std::shared_ptr<sender_i> exchange)
-       : channel_(host, port, user, password), exchange_(exchange)
-    	{
+        server_imp_t(const std::string& host, const int& port, const std::string& user, const std::string& password, std::shared_ptr<sender_i> exchange)
+          : channel_(host, port, user, password), exchange_(exchange)
+        {
             std::shared_ptr<fanout_t> fanout(new fanout_t(host, port, user, password));
             std::shared_ptr<subscriber_t> subscriber(new subscriber_t(exchange, fanout));
             channel_.add_consumer(channel_t::AMQ_DIRECT, "", subscriber);
-    	}
+        }
 
         void send(ploutus::protobuf::msg_t& req, std::shared_ptr<receptor_i> recptor)
         {

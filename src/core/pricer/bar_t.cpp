@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * bar_t / oibar_t 实现 — 按成交更新 K 线、字段读写、记录类型。
  */
 
 #include "bar_t.h"
@@ -43,7 +45,7 @@ void bar_t::do_absorb(deserializer_i& drlz)
 }
 
 oibar_t::oibar_t(const calendar_time_t& time, const double& open, const double& high, const double& low, const double& close, const uint64_t& volume, const uint64_t& oi)
-  : entry_i(time), open_(open), high_(high), low_(low), close_(close), volume_(volume), oi_(oi)
+  : entry_i(time), open_(open), high_(high), low_(low), close_(close), volume_(volume), open_interest_(oi)
 {
 }
 
@@ -54,7 +56,7 @@ void oibar_t::do_emit(serializer_i& srlz) const
         .emit(high_)
         .emit(low_)
         .emit(volume_)
-        .emit(oi_);
+        .emit(open_interest_);
 }
 
 void oibar_t::do_absorb(deserializer_i& drlz)
@@ -64,14 +66,12 @@ void oibar_t::do_absorb(deserializer_i& drlz)
         .absorb(high_)
         .absorb(low_)
         .absorb(volume_)
-        .absorb(oi_);
+        .absorb(open_interest_);
 }
 
 bar_type_t::bar_type_t(const ploutus::time::minutes_t& inter)
 {
-    std::ostringstream oss;
-    oss << ploutus::time::duration_t(inter).minutes() << "m";
-    tag_ = oss.str();
+    tag_ = std::to_string(ploutus::time::duration_t(inter).minutes()) + "m";
 }
 
 std::string bar_type_t::tag() const

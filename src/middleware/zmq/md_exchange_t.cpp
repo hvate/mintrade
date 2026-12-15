@@ -7,7 +7,7 @@
 #include "channel_t.h"
 #include "md_exchange_t.h"
 #include "protobuf/subscription_t.pb.h"
-#include "ploutus/utils/lf_thread_pool.h"
+#include "ploutus/utils/dist_thread_pool.h"
 #include "ploutus/exchange/md_monitor_t.h"
 
 using namespace zmq;
@@ -27,11 +27,10 @@ namespace
 class md_exchange_t::exchange_imp_t
 {
     private:
-        /**
-         * ZMQ SUB 收包 + lf_thread_pool（阻塞 LIFO 有界队列，非 lock-free）+ 订阅表。
-         * on_recv 在 IO 线程解析 protobuf；handle_task 在 worker 线程调 receptor::recv。
-         */
-        class md_subscriber_t final : public channel_t, public lf_thread_pool<context_t>, public md_monitor_t
+        // ZMQ SUB 收包 + dist_thread_pool（每个 worker 一条 FIFO 有界队列）+ 订阅表。
+        // on_recv 在 IO 线程解析 protobuf；handle_task 在 worker 线程调 receptor::recv。
+        // 同一路由键（contract.type）固定到同一 worker，保证 tick 顺序。
+        class md_subscriber_t final : public channel_t, public dist_thread_pool<context_t>, public md_monitor_t
         {
             private:
                 using md_monitor_t::find_receptors;
@@ -41,7 +40,7 @@ class md_exchange_t::exchange_imp_t
                   : channel_t(sub_addr, channel_t::SUBSCRIBER, false)
                 {
                     filter(msg_t::MARKET_DATA);
-                    for (size_t i = 0; i < threads; ++i)
+                    for (size_t i = 0; i < ploutus::utils::resolve_worker_count(threads); ++i)
                     {
                         spawn();
                     }
@@ -53,10 +52,8 @@ class md_exchange_t::exchange_imp_t
                     kill_all();
                 }
 
-                /**
-                 * MARKET_DATA 帧体为 market_data_t 序列化串。
-                 * 按字段推断 md_t 后缀，拼 instr=contract+"."+type，再 find_receptors 入队。
-                 */
+                // MARKET_DATA 帧体为 market_data_t 序列化串。
+                // 按字段推断 md_t 后缀，拼 instr=contract+"."+type，再 find_receptors 入队。
                 virtual void on_recv(const msg_t& msg, const void* buf, size_t len) final
                 {
                     assert(buf);
@@ -87,13 +84,14 @@ class md_exchange_t::exchange_imp_t
                         instr = market_data->contract() + "." + std::to_string(static_cast<int>(md_t::L1_SNAPSHOT));
                     }
 
+                    const size_t key = key_of(instr);
                     for (auto receptor: find_receptors(instr))
                     {
-                        notify_task(make_pair(market_data, receptor));
+                        notify_task(key, make_pair(market_data, receptor));
                     }
                 }
 
-                /** worker：构造 PUB_MKT 并同步 recv（与 FTDC/bridge 行情路径一致）。 */
+                // worker：构造 PUB_MKT 并同步 recv（与 FTDC/bridge 行情路径一致）。
                 virtual void handle_task(context_t context) override final
                 {
                     auto& market_data = context.first;
@@ -123,8 +121,7 @@ class md_exchange_t::exchange_imp_t
             }
 
             auto& instr = subscription.name();
-            auto size = instr.size();
-            assert(size <= UINT8_MAX);
+            assert(instr.size() <= UINT8_MAX);
             pusher_->send(msg_t::SUBSCRIBE_REQ, instr.c_str(), instr.length());
         }
 
@@ -133,10 +130,8 @@ class md_exchange_t::exchange_imp_t
         }
 
     private:
-        /**
-         * 将 subscription.data_type 转为 md_monitor 路由键列表。
-         * L2_DATA_ALL(0) 展开四路 L2；否则单键 name+"."+type。
-         */
+        // 将 subscription.data_type 转为 md_monitor 路由键列表。
+        // L2_DATA_ALL(0) 展开四路 L2；否则单键 name+"."+type。
         void encode_instrs(const subscription_t& sub, std::vector<std::string>& instrs)
         {
             auto type = sub.data_type();

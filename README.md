@@ -8,7 +8,7 @@
 
 ### 能做什么
 
-- **实盘交易**：对接 **13** 家柜台适配器（CTP、XTP、REM、USTP、DFITC、OES 及 L2/深度等，见 [ADAPTERS.md](docs/ADAPTERS.md)；每家需自备厂商 SDK）。
+- **实盘交易**：对接 **10** 家柜台适配器（CTP、XTP、REM、USTP 及 L2/深度等，见 [ADAPTERS.md](docs/ADAPTERS.md)；每家需自备厂商 SDK）。
 - **行情与信号**：订阅 tick/深度，经 **Signal Server** 计算并推送因子（多算法、订阅合并）。
 - **策略执行**：C++ 侧以 `regression_t` 等回归/量价策略为主；Python 可挂载 `Strategy`、条件单、控制台下单及 `ploutus.strategy` 子包。
 - **行情分发**：可选 ZeroMQ、RabbitMQ，将统一 Protobuf 行情推给外部进程。
@@ -23,10 +23,12 @@
 | **ploutus** | CMake `project` 名、Python 包名、`cmake --build` 默认目标 |
 | **`build/ploutus/`** | 运行时目录（`libc_mod.so`、厂商 `.so` 副本、Python 脚本） |
 | **`build/bin/`** | C++ demo（`demo_*`，`-DPLOUTUS_BUILD_CPP_EXAMPLES=ON` 时） |
-| **`libs/`** | 静态库（`libploutus.a`、各适配器 `.a`） |
+| **`libs/`** | 静态库（`libploutus_core.a` / `libploutus_live.a` / `libploutus_backtest.a`、汇总的 `libploutus.a`、各适配器 `.a`） |
 | **`include/ploutus/`** | 对外稳定 C++ 头文件前缀（symlink → `src/core/`） |
 
 术语（Md/Td/Ss/Ts）见 [MODULES.md](docs/MODULES.md)；`src/core/` 子目录见 [src/core/README.md](src/core/README.md)。
+
+运行时的分层和线程（行情 → 因子 → 策略事件线程 → 交易命令队列 → 每账户一个交易核心，对账、恢复、告警）见 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。下图是代码目录的分层。
 
 ### 架构分层
 
@@ -43,10 +45,10 @@ flowchart TB
     end
 
     subgraph L3["柜台适配器 · src/adapters/"]
-        Adp["CTP · XTP · REM · USTP · OES …<br/>厂商 SDK → md_exchange_t / td_exchange_t"]
+        Adp["CTP · XTP · REM · USTP …<br/>厂商 SDK → md_exchange_t / td_exchange_t"]
     end
 
-    subgraph L4["C++ 核心 · src/core/ → libploutus.a"]
+    subgraph L4["C++ 核心 · src/core/ → libploutus_core / _live / _backtest.a"]
         direction TB
         Ex["exchange<br/>Md / Td · 回放 · 仿真"]
         subgraph svc["服务"]
@@ -83,7 +85,7 @@ CMake 自顶向下：`src/core` → 可选 `middleware/*` → 各 `src/adapters/
 
 **实盘**与回测共用 Protobuf + sender/receptor；差异在 Md/Td 来源（柜台或 ZMQ/AMQP，非 `MdReplayer`）与真实 Td（非 `td_sim_i`）。七阶段业务链、时序图见 **[E2E_PIPELINE.md](docs/E2E_PIPELINE.md)**。
 
-典型组装：`conf.add` 四类 JSON → `mkt.Md` / `mkt.Td`（或 `ZmqMd`）→ `mkt.Ss(md)` + `mkt.Ts(td)` → `prc.Strategy(...)` → `strat.start()` + `md.run()`。骨架：[`trade_server.py`](src/examples/python/trade_server.py)、[`demo_live_trading_system`](src/examples/cpp/demo_live_trading_system.cpp)。配置见 [CONFIG.md](docs/CONFIG.md)、[`ploutus_env.py`](src/examples/python/ploutus_env.py)。
+典型组装：`conf.add` 四类 JSON → `mkt.Md` / `mkt.Td`（或 `ZmqMd`）→ `mkt.Ss(md)` + `mkt.Ts(td)` → `prc.Strategy(...)` → `strat.start()` + `md.run()`。骨架：[`trade_server.py`](src/examples/python/live/trade_server.py)、[`demo_live_trading_system`](src/examples/cpp/live/demo_live_trading_system.cpp)。配置见 [CONFIG.md](docs/CONFIG.md)、[`ploutus_env.py`](src/examples/python/ploutus_env.py)。
 
 **回测**三条路径：
 
@@ -91,7 +93,7 @@ CMake 自顶向下：`src/core` → 可选 `middleware/*` → 各 `src/adapters/
 |------|------|------|------|
 | tick 落盘 | `*.new` | `MdReplayer` → dump，**无策略 PnL** | `replay.py` |
 | **路径 A** 单次回放 | `*.new` | 录播 → Signal Server **实时算因子** → Strategy | [BACKTEST.md](docs/BACKTEST.md)、`run_factor_replay.py` |
-| **路径 B** bridge | `*.market_update` | 预写 tick+因子 → `RegressionFast`（`td_sim_i`） | [BACKTEST.md](docs/BACKTEST.md)、[bridge/README.md](src/core/bridge/README.md) |
+| **路径 B** bridge | `*.market_update` | 预写 tick+因子 → `RegressionFast`（`td_sim_i`） | [BACKTEST.md](docs/BACKTEST.md)、[bridge/README.md](src/core/backtest/bridge/README.md) |
 
 ### 各层索引
 
@@ -102,7 +104,7 @@ CMake 自顶向下：`src/core` → 可选 `middleware/*` → 各 `src/adapters/
 | signal | `src/core/signal/` | [signal/README.md](src/core/signal/README.md) |
 | trade | `src/core/trade/` | [TRADE_SERVER.md](docs/TRADE_SERVER.md) |
 | pricer / 策略 | `src/core/pricer/` | [pricer/strategy/README.md](src/core/pricer/strategy/README.md) |
-| bridge | `src/core/bridge/` | [bridge/README.md](src/core/bridge/README.md) |
+| bridge | `src/core/backtest/bridge/` | [bridge/README.md](src/core/backtest/bridge/README.md) |
 | middleware | `src/middleware/` | [ZMQ.md](docs/ZMQ.md)、[AMQP.md](docs/AMQP.md) |
 | Python 绑定 | `src/python/` | 下文 [Python 用法](#python-用法) |
 | 示例 | `src/examples/` | [examples/README.md](src/examples/README.md)、[cpp/README.md](src/examples/cpp/README.md) |
@@ -127,7 +129,7 @@ mintrade/
     └── examples/           # python/ 联调 + cpp/ demo
 ```
 
-构建产物：**静态库** `libs/`；**运行时** `build/ploutus/`（`libc_mod.so`、Python 包、厂商 `.so`）；**C++ demo** `build/bin/`；**RPM**（可选）`build/dist/`。录播小样在 `src/examples/python/replayed_futures/`；生成：`bash scripts/run-ploutus.sh python2 src/examples/python/generate_replay_sample.py`。
+构建产物：**静态库** `libs/`；**运行时** `build/ploutus/`（`libc_mod.so`、Python 包、厂商 `.so`）；**C++ demo** `build/bin/`；**RPM**（可选）`build/dist/`。录播小样在 `src/examples/python/replayed_futures/`；生成：`bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay_sample.py`。
 
 ### 适用场景
 
@@ -150,24 +152,27 @@ mintrade/
 
 框架级第三方库（解析见 [`cmake/PloutusThirdparty.cmake`](cmake/PloutusThirdparty.cmake)）。**厂商 SDK 不在此列**，须按 [VENDOR_SDK.md](docs/VENDOR_SDK.md) 放入 `src/adapters/*`。
 
-**默认 CMake**：`PLOUTUS_USE_SYSTEM_LIBS=OFF`、`PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_PROTOBUF=OFF`、`PLOUTUS_USE_BUNDLED_JSONCPP=ON`。
+**默认 CMake**：`PLOUTUS_USE_SYSTEM_LIBS=OFF`、`PLOUTUS_USE_THIRDPARTY=ON`、`PLOUTUS_USE_SYSTEM_PROTOBUF=OFF`。spdlog、simdjson 不论哪种方式都用仓库拉下来的固定版本。
 
 | 库 | 版本 | 用途 | 来源（默认） |
 |----|------|------|--------------|
 | spdlog | 1.15.0 | 异步日志 | **始终 bundled** |
-| jsoncpp | 1.9.5 | JSON 配置 | vendored（可改系统） |
+| simdjson | 5.4.1 | JSON 配置与报文（`ploutus/json/json.h` 封装） | **始终 bundled**（单头文件 `simdjson.h` + `simdjson.cpp`，下载时校验 SHA-256） |
+| Disruptor-cpp | commit 7d5b3c2 | 策略事件队列（多生产者环形缓冲，`strategy_engine_t`） | **始终 bundled**（随仓库携带，Apache-2.0；去掉了 Boost 依赖，改动见 [`thirdparty/disruptor-cpp/PLOUTUS.md`](thirdparty/disruptor-cpp/PLOUTUS.md)） |
 | protobuf | 2.6.1 | `msg_t` 线协议 | vendored（可改系统） |
 | libzmq | 4.1.6 | ZMQ 中间件 | vendored |
 | rabbitmq-c | 0.14.0 | AMQP 中间件 | vendored |
 | Boost.Filesystem | 系统 ≥1.53 | 路径/配置 IO | **仅系统** |
 | Catch2 | 1.12.2 | 单测头文件 | 仅测试（`fetch-vendor.sh --catch-only`） |
 
-**离线拉取**（新克隆必做 spdlog）：
+**离线拉取**（新克隆必做 spdlog + simdjson）：
 
 ```bash
-bash thirdparty/fetch-vendor.sh --spdlog-only          # 最小
+bash thirdparty/fetch-vendor.sh --required             # 最小：spdlog + simdjson
 bash thirdparty/fetch-vendor.sh --vendored-only        # 全量 vendored
 ```
+
+simdjson 运行时按 CPU 自动选实现（haswell / icelake 等），不需要 `-march`；要求 GCC ≥ 7.4（推荐的 devtoolset-10 满足）。
 
 参数表与系统包覆盖见 [`thirdparty/fetch-vendor.sh`](thirdparty/fetch-vendor.sh) `--help`；系统 `-devel` 包列表见 `scripts/bootstrap-centos7.sh`（[scripts/README.md](scripts/README.md)）。
 
@@ -202,17 +207,17 @@ pip2 install pyzmq   # bootstrap 已装可跳过
 
 ```bash
 # 录播入门
-bash scripts/run-ploutus.sh python2 src/examples/python/replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py
 
 # Ts + Ss + Strategy（仿真 Td + 回放）
-bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py
+bash scripts/run-ploutus.sh python2 src/examples/python/live/trade_server.py
 
 # 带因子回测（路径 A）
-bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_replay.py
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/run_factor_replay.py
 
 # C++ demo（build-replay.sh 默认编 demo）
 bash scripts/build-replay.sh
-bash scripts/run-cpp-demos.sh              # 25 个离线 demo
+bash scripts/run-cpp-demos.sh              # 24 个离线 demo
 bash scripts/run-cpp-demos.sh backtest       # 3 个因子快烟
 ```
 
@@ -232,7 +237,7 @@ bash scripts/run-cpp-demos.sh backtest       # 3 个因子快烟
 
 > **路径陷阱**：在 `build/` 内执行脚本且未设 `BUILD_DIR` 会产生 `build/build/ploutus/`。始终在仓库根调用，或显式 `BUILD_DIR=...`。
 
-**EL7 与高 GLIBCXX 柜台**：裸 `cmake ..` 默认尝试编 GXMD/GXL2P/USTPL2/DCEL2/OESCAP；`build-centos7.sh` 在 CentOS 7 上对上述及同类柜台预设 **OFF**。需要时手动 `-DPLOUTUS_BUILD_*=ON` 并用 devtoolset 运行。详见 [CONTRIBUTING.md](docs/CONTRIBUTING.md)。
+**EL7 与高 GLIBCXX 柜台**：除 CTP 外的柜台默认不编；GXMD/GXL2P/USTPL2/DCEL2 的厂商 `.so` 还需要较高 GLIBCXX，需要时手动 `-DPLOUTUS_BUILD_*=ON` 并用 devtoolset 运行。详见 [CONTRIBUTING.md](docs/CONTRIBUTING.md)。
 
 **编译与运行**：Python/C++ 均需 devtoolset-10 的 `libstdc++` → 优先 **`run-ploutus.sh`**。libpcap soname、CXXABI 等 → [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)。
 
@@ -264,13 +269,12 @@ cmake --build . --target cpp_demos -j$(nproc)   # 需 -DPLOUTUS_BUILD_CPP_EXAMPL
 |------|------|------|
 | `PLOUTUS_USE_SYSTEM_LIBS` | OFF | OFF → vendored；ON → 系统包 |
 | `PLOUTUS_USE_THIRDPARTY` | ON | 在 `thirdparty/` 编译；须 `PLOUTUS_USE_SYSTEM_LIBS=OFF` |
-| `PLOUTUS_USE_BUNDLED_JSONCPP` | ON | bundled jsoncpp 1.9.5 |
 | `PLOUTUS_USE_SYSTEM_PROTOBUF` | OFF | OFF → vendored protobuf 2.6.1 |
 | `PLOUTUS_BUILD_PYTHON` | ON | 构建 `libc_mod.so` |
 | `PLOUTUS_COPY_PYTHON_SCRIPTS` | ON | 复制 Python 脚本到运行时目录 |
 | `PLOUTUS_BUILD_ZMQ` / `PLOUTUS_BUILD_AMQP` | ON | 中间件 |
 | `PLOUTUS_BUILD_CTP` | ON | CTP 期货 |
-| `PLOUTUS_BUILD_*`（USTP/DFITC/REM/XTP/OES 等） | ON | 各柜台；SDK 缺失时跳过；完整矩阵见 [ADAPTERS.md](docs/ADAPTERS.md) |
+| `PLOUTUS_BUILD_*`（USTP/REM/XTP 等） | OFF | 实盘只用 CTP，其余柜台默认不编，需要时 `=ON`；SDK 缺失时跳过；完整矩阵见 [ADAPTERS.md](docs/ADAPTERS.md) |
 | `PLOUTUS_BUILD_CPP_EXAMPLES` | OFF | C++ demo → `build/bin/demo_*`；`build-replay.sh` 默认 ON |
 | `PLOUTUS_BUILD_TESTS` | OFF | `ut` + `ctest -R ploutus_ut` |
 | `PLOUTUS_BUILD_RPM` | OFF | [packaging/README.md](packaging/README.md) |
@@ -336,14 +340,14 @@ bash scripts/run-ploutus.sh python2 -c "import ploutus_env; ploutus_env.setup();
 
 | 类型 | 位置 | 索引 |
 |------|------|------|
-| Python 联调 | `src/examples/python/`（39 脚本 + conf + 录播小样） | [examples/README.md](src/examples/README.md) |
-| C++ demo | `src/examples/cpp/`（**38** 个可执行 `demo_*`） | [cpp/README.md](src/examples/cpp/README.md) |
+| Python 联调 | `src/examples/python/`（脚本 + 录播目录；示例 conf 在 `config/`） | [examples/README.md](src/examples/README.md) |
+| C++ demo | `src/examples/cpp/`（**37** 个可执行 `demo_*`） | [cpp/README.md](src/examples/cpp/README.md) |
 
-**带因子回测**（路径 A/B 对比、配置对齐、C++ 等价 demo）→ **[BACKTEST.md](docs/BACKTEST.md)**。配置默认目录 `src/examples/python/`（`signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`strategy.conf`、`risk.conf`），字段见 [CONFIG.md](docs/CONFIG.md)。
+**带因子回测**（路径 A/B 对比、配置对齐、C++ 等价 demo）→ **[BACKTEST.md](docs/BACKTEST.md)**。示例 conf 在 `config/`，脚本和 C++ demo 默认就读这里，换目录设 `PLOUTUS_CONFIG_DIR`（`signals.conf`、`symbol_list.conf`、`strategy_info.conf`、`strategy.conf`、`risk.conf`），字段见 [CONFIG.md](docs/CONFIG.md)。
 
 ```bash
 bash scripts/build-replay.sh
-bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_replay.py   # 路径 A
+bash scripts/run-ploutus.sh python2 src/examples/python/backtest/run_factor_replay.py   # 路径 A
 # 路径 B：dump_market_update.py → run_factor_backtest.py（见 BACKTEST.md）
 ```
 
@@ -353,7 +357,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_replay.py   #
 
 SDK 放置与 CMake 跳过 → [VENDOR_SDK.md](docs/VENDOR_SDK.md)。Md/Td/L2 能力矩阵、Python `type` 常量 → [ADAPTERS.md](docs/ADAPTERS.md)。
 
-> **Python `type` 迁移（2026-06）**：`mkt.Md` / `mkt.Td` 已重编号为 **0 起连续整数**（Md 0–13、Td 0–4）。请用 `mkt.Md.CTP`、`mkt.Td.REM` 等命名常量，勿写死旧 magic number。对照表 → [ADAPTERS.md § type 速查](docs/ADAPTERS.md#python-工厂-type-速查)。
+> **Python `type`**：`mkt.Md` / `mkt.Td` 的 `type` 取值见 [ADAPTERS.md § type 速查](docs/ADAPTERS.md#python-工厂-type-速查)（Md 0–13、Td 0–4）。请用 `mkt.Md.CTP`、`mkt.Td.REM` 等命名常量，不要写死整数。
 
 ---
 
@@ -385,11 +389,11 @@ GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 CentOS
 
 | 分类 | 入口 |
 |------|------|
-| 入门 / 架构 | [MODULES.md](docs/MODULES.md)、[LEARNING.md](docs/LEARNING.md)、[core/README.md](src/core/README.md) |
+| 入门 / 架构 | [MODULES.md](docs/MODULES.md)、[ARCHITECTURE.md](docs/ARCHITECTURE.md)、[LEARNING.md](docs/LEARNING.md)、[core/README.md](src/core/README.md) |
 | 全链路 / 消息 | [SENDER_RECEPTOR.md](docs/SENDER_RECEPTOR.md)、[E2E_PIPELINE.md](docs/E2E_PIPELINE.md)、[PROTOBUF.md](docs/PROTOBUF.md) |
 | 信号与策略 | [signal/README.md](src/core/signal/README.md)、[SIGNAL_TO_ORDER.md](docs/SIGNAL_TO_ORDER.md)、[CONFIG.md](docs/CONFIG.md)、[TRADE_SERVER.md](docs/TRADE_SERVER.md) |
 | 因子学习（可选） | [SIGNAL_LEARNING.md](docs/SIGNAL_LEARNING.md) |
-| 回测 | [BACKTEST.md](docs/BACKTEST.md)、[bridge/README.md](src/core/bridge/README.md)、[CI_REPLAY.md](docs/CI_REPLAY.md) |
+| 回测 | [BACKTEST.md](docs/BACKTEST.md)、[bridge/README.md](src/core/backtest/bridge/README.md)、[CI_REPLAY.md](docs/CI_REPLAY.md) |
 | 适配器 / SDK | [ADAPTERS.md](docs/ADAPTERS.md)（13 适配器、Md/Td type 0–13/0–4）、[VENDOR_SDK.md](docs/VENDOR_SDK.md)、[ADAPTERS_UPGRADE.md](docs/ADAPTERS_UPGRADE.md) |
 | 中间件 | [ZMQ.md](docs/ZMQ.md)、[AMQP.md](docs/AMQP.md) |
 | 构建 / 贡献 / 单测 | [CONTRIBUTING.md](docs/CONTRIBUTING.md)、[NAMING.md](docs/NAMING.md)、[scripts/README.md](scripts/README.md)、[tests/README.md](tests/README.md) |
@@ -413,6 +417,7 @@ GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 CentOS
 
 ## 历史说明
 
-- 日志默认 bundled **spdlog 1.15.0**（异步），不再依赖系统 `spdlog-devel`。
+- 日志用仓库自带的 **spdlog 1.15.0**（异步），不需要系统 `spdlog-devel`。
+- JSON 原来用 jsoncpp，已换成仓库自带的 **simdjson 5.4.1**（`src/core/json/` 封装，取值规则沿用 jsoncpp），不再需要 `jsoncpp-devel`。
 - 系统包链接：`-DPLOUTUS_USE_SYSTEM_LIBS=ON -DPLOUTUS_USE_THIRDPARTY=OFF`。
 - `src/core/fix/` 已恢复 FIX 消息类型头，供 `broker_t` WIP；**未编入 `ploutus_core`**。主链路仍走 Protobuf + Signal/Trade Server。

@@ -11,13 +11,10 @@
 using ploutus::protobuf::market_data_t;
 using namespace ploutus::signal::algorithm;
 
-/** 每 tick：volume imbalance 与 mid_px 入扩展 datum_。 */
+// 每个 tick：相对上一笔的价格比和取值字段放进 raw_datum_，就绪后把样本标准差放进外层 datum_。
 void vi_t::process(const market_data_t& md)
 {
-    if (!protobuf::is_valid(md))
-    {
-        return;
-    }
+    if (!protobuf::is_valid(md)) return;
     
     double ret = 1.0;
     if (!raw_datum_.empty())
@@ -27,20 +24,16 @@ void vi_t::process(const market_data_t& md)
     }
 
     data_t data = { md.timestamps().exchange(), ret, field_func_(md) };
-    //PLOUTUS_LOGD("[vi_t] add data. type {} val {}", field_func_(md), ret);
     raw_datum_.add(data);
-    //PLOUTUS_LOGD("[vi_t] front {} back {} size {}", datum_.front().val, datum_.back().val, datum_.get_size());
 
     if (raw_datum_.is_ready())
     {
         datum_t<>::data_t std_data = { md.timestamps().exchange(), raw_datum_.get_sample_standard_deviation() };
-        //PLOUTUS_LOGD("vi_t add std {}", std_data.val);
         datum_.add(std_data);
-        //PLOUTUS_LOGD("vi_t std front {} back {} size {}", datum_.front().val, datum_.back().val, datum_.get_size());
     }
 }
 
-/** vi 窗口聚合（post_func）。 */
+// vi 窗口聚合（post_func）。
 double vi_t::get_val()
 {
     if (datum_.empty())

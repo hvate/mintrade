@@ -1,3 +1,10 @@
+/*
+ * 2026 Hvate
+ * All rights reserved.
+ *
+ * rem_trade_demo — 直接调用 REM EesTraderApi 的独立样例（连接、登录、回调），不经 ploutus，未纳入主工程 CMake（编译方法见同目录 README.md）。
+ */
+
 #include<iostream>
 #include <cstring>
 #include <string>
@@ -139,10 +146,7 @@ class O : public S
             a->Register(this);
             a->Init();
             unique_lock<mutex> lock(mutex_);
-            if(!cmd_success_)
-            {
-                cmd_cv_.wait(lock);
-            }
+            if(!cmd_success_) cmd_cv_.wait(lock);
         }
 
         O(func s):O(s())
@@ -180,10 +184,6 @@ T::T():impl_(new T::exchange_imp_t())
 
 extern "C" void* test()
 {
-
-    //S *s = new S();
-    //return s;
-
     T* a = new T();
     return a;
 

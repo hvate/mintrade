@@ -43,7 +43,7 @@ GitHub Actions job **`build-centos7`** (`.github/workflows/ci.yml`) runs a smoke
 bash scripts/build-rpm-smoke.sh   # reconfigures -DPLOUTUS_BUILD_RPM=ON, builds ploutus_rpm
 ```
 
-Uses the same CentOS 7 container and **minimal vendor adapter set** as `scripts/build-centos7.sh` (gxmd/gxl2p/ustpl2/dcel2/oescap OFF). Triggers on push/PR to `main` or `master`.
+Uses the same CentOS 7 container and **minimal vendor adapter set** as `scripts/build-centos7.sh` (gxmd/gxl2p/ustpl2/dcel2 OFF). Triggers on push/PR to `main` or `master`.
 
 After a successful build:
 

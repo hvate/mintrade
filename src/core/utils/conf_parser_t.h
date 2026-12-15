@@ -2,7 +2,7 @@
  * 2026 Hvate
  * All rights reserved.
  *
- * conf_parser_t — 解析相关配置/输入文本。
+ * conf_parser_t — 按「配置名 / 键 / 参数名」从 conf_t 登记的 JSON 配置里取参数，参数不存在时返回零值或空值。
  */
 #ifndef __PLOUTUS_UTILS_CONF_PARSER_T__
 #define __PLOUTUS_UTILS_CONF_PARSER_T__

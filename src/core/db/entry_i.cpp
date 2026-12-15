@@ -1,6 +1,8 @@
 /*
  * 2026 Hvate
  * All rights reserved.
+ *
+ * entry_i 实现 — 日期、时间两列的读写。
  */
 
 #include "entry_i.h"

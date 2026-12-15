@@ -87,7 +87,7 @@ flowchart TB
     OH --> Reg
 ```
 
-图中 Ts 内部：`Rules`=`rule_chain_t`（5 条准入规则），`Ledger`=`order_ledger_t`（唯一权威账本），`Router`=`order_router_t`（回报路由）。旧的 `sm → pm → sc → om` 装饰器链已删除，文件不参与编译。
+图中 Ts 内部：`Rules`=`rule_chain_t`（5 条准入规则），`Ledger`=`order_ledger_t`（唯一权威账本），`Router`=`order_router_t`（回报路由）。
 
 **要点**：
 
@@ -145,11 +145,11 @@ CTP 五档扩展在适配器里完成：
 | 配置 | 用途 |
 |------|------|
 | `symbol_list.conf` | 合约代码、tick size、乘数等（Md 与 Ss 共用） |
-| CTP 连接 JSON | 模板 [`config/ctp_config.example.json`](../config/ctp_config.example.json)（复制为本地 `ctp_config.json`，经 `PLOUTUS_CTP_CONFIG` 加载；**勿提交真实密码**） |
+| CTP 连接 JSON | 模板 [`config/ctp_config.example.json`](../config/ctp_config.example.json)（复制为本地 `config/ctp_config.json` 并 `chmod 600`，经 `PLOUTUS_CTP_CONFIG` 加载；已被 `.gitignore` 忽略） |
 
 | Demo / 脚本 | 说明 |
 |-------------|------|
-| `src/examples/python/test_ctp.py` | Python CTP 行情 + TickDumper |
+| `src/examples/python/live/test_ctp.py` | Python CTP 行情 + TickDumper |
 | `demo_ctp_live` | C++：`--connect` 连 SimNow，`--strategy` 跑 regression |
 | `zmqsvr.py` / `zmqmd.py` | CTP → ZMQ 发布 / 订阅 |
 | `MdReplayer` + `*.new` | 无柜台联调（与 CTP 后续链路相同） |
@@ -213,7 +213,7 @@ md.run()  # 阻塞，tick 经回调驱动
 - 到达 checkpoint → `bar_interval_checkpoint_logic()` 统计 top 样本 → 决定开/平/反手；
 - 常配合 `losswin_handler_t` 下 GFD 限价 + 止盈止损。
 
-见 `regression_t_bar_interval_logic.cpp`。
+见 `modes/bar_interval_mode_t.cpp`。
 
 ### 2.4 `VOLUME_BAR`：成交量 bar
 
@@ -230,7 +230,6 @@ md.run()  # 阻塞，tick 经回调驱动
 - 并行 `Ss` → `PUB_SIG` 打印 `rb_tv` / `rb_bv` 因子。
 
 ```bash
-PLOUTUS_CONFIG_DIR=src/examples/python \
 PLOUTUS_TRADING_DAY=20161111 \
 ./build/ploutus/demo_bar_factor
 ```
@@ -249,7 +248,7 @@ PLOUTUS_TRADING_DAY=20161111 \
 
 ## 阶段 4：策略决策（`regression_t` / `pricer_type`）
 
-`regression_t::recv` 按消息类型分支：`ACK_SIG`/`ACK_MKT` 完成订阅；`PUB_SIG` 调 `update_signal`；`PUB_MKT` 更新时段/盘口状态并按 `pricer_type` 调 `*_md_logic()`；`ORD_STS` 调 `*_result_logic()`。策略状态：`INIT` → `READY`（订阅 ACK）→ `TRADING`（`start()`）→ `STOPPED` / `PSEUDO_TRADING`；另有 `mkt_status`（涨跌停）与 `time_status`（交易时段）。
+`regression_t::recv` 按消息类型分支：`ACK_SIG`/`ACK_MKT` 完成订阅；`PUB_SIG` 调 `update_signal`；`PUB_MKT` 更新时段/盘口状态后交给本策略的交易模式（按 `pricer_type` 建的 `pricer_mode_t` 子类，见 [`modes/pricer_modes.h`](../src/core/pricer/strategy/modes/pricer_modes.h)）的 `on_market()`；`ORD_STS` 交给 `on_result()`。策略状态：`INIT` → `READY`（订阅 ACK）→ `TRADING`（`start()`）→ `STOPPED` / `PSEUDO_TRADING`；另有 `mkt_status`（涨跌停）与 `time_status`（交易时段）。
 
 **专篇**（`pricer_type` 完整列表、`NEXT_TICK_MR` 阈值与 smoke 数字例、`exec_mode` 定价、手数）：[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md)、[pricer/strategy/README.md](../src/core/pricer/strategy/README.md)。
 
@@ -257,7 +256,7 @@ PLOUTUS_TRADING_DAY=20161111 \
 
 ## 阶段 5：下单（order_handler → Trade Server → Td）
 
-策略经 `order_handler_t` 构造 `PLC_ORD`（`smart_limit_order`、`gfd_limit_order` 等）发给 `trade_server_t`；Ts 分配 **策略 local_id**、过规则链 **`price_limit` → `max_size` → `direction` → `margin` → `self_trade`**，通过后 `ledger_->place` + `router_->add` 再转发 Td；`ORD_STS` 由账本改写 id 后沿 router 回到策略（Td id 在 `NEW` 时映射为策略 id）。风控拒单**不转发**柜台，策略立即收到 `ORD_STS`。
+策略经 `order_handler_t` 构造 `PLC_ORD`（`smart_limit_order`、`gfd_limit_order` 等）发给 `trade_server_t`；Ts 分配 **策略 local_id**、过规则链 **`price_limit` → `direction` → `max_size` → `margin` → `self_trade`**，通过后 `ledger_->place` + `router_->add` 再转发 Td；`ORD_STS` 由账本改写 id 后沿 router 回到策略（Td id 在 `NEW` 时映射为策略 id）。风控拒单**不转发**柜台，策略立即收到 `ORD_STS`。
 
 **专篇**（`exec_mode` 定价、smoke 数字例、local_id 映射、`init_query`）：[SIGNAL_TO_ORDER.md](SIGNAL_TO_ORDER.md) §2–4、[TRADE_SERVER.md](TRADE_SERVER.md)。
 
@@ -269,14 +268,18 @@ PLOUTUS_TRADING_DAY=20161111 \
 
 ### 6.1 职责
 
-`order_ledger_t` 是 Ts 的**唯一权威账本**，维护：
+`order_ledger_t` 是 Ts 的**唯一权威账本**（门面，一把锁），分三块：
 
-| 数据 | 含义 |
-|------|------|
-| `inflight_` | 在途单：策略 local_id、Td id、owner、方向、原始手数、当前 `order_result_t` |
-| `positions_` | 合约总仓 / 保证金视图（今昨仓、在途、占用保证金） |
-| `strategy_positions_` | 按 owner 拆分的策略持仓（有独立测试，但策略侧已不查询） |
-| `idmap_` / `ridmap_` / `id2result_` | 策略 id ↔ Td id 双向映射 |
+| 部分 | 数据 | 含义 |
+|------|------|------|
+| `order_ledger_t` 本身 | `inflight_orders_` | 在途单：Ts 单号、Td 单号、owner、方向、原始手数、当前 `order_result_t` |
+| | `ts_ids_by_td_id_` | Td 单号 → Ts 单号（反方向就是在途记录里的 `td_id`） |
+| | `order_owners_` / `external_orders_` | 策略编号；不是本 Ts 下的盘口委托（自成交检查用） |
+| `position_book_t positions_` | 合约持仓 | 今昨仓、多空、在途、占用保证金；柜台持仓快照；盘中持仓对账 |
+| | 按策略持仓 | owner → 合约 → 当日持仓与均价（有独立测试，策略侧已不查询） |
+| `margin_book_t margin_` | 预算、保证金率 | 按成交计保证金、资金对账（与柜台占用保证金 / 可用资金比） |
+
+两块子账本自己不加锁，只在账本的锁里被调用；账本又只在 Ts 工作线程上改，见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 执行状态的唯一权威是 `inflight_order_t::result`（`order_result_t`）；早期散落的镜像字段（filled/cancel/done）已清理，均价 `last_known_avg_px` 只是粘性回退值。
 
@@ -299,11 +302,11 @@ stateDiagram-v2
 
 每次 `ORD_STS`（非 NEW）进入 `ledger_->apply`：
 
-- 按累计 filled/cancel **差额**幂等更新（重复回报 delta=0，回退回报返回 false 且 Ts 不再路由）；
+- 按累计 filled/cancel **差额**幂等更新（重复回报 delta=0，回退回报返回 false，Ts 不路由该回报）；
 - 更新策略持仓均价（空仓新开 / 同向加仓 / 反向部分平 / 平完 / 反手五类分支）；
 - `result.done()` 后，路由器移除回报接收者，账本通过 `remove_completed_order` 清理映射。
 
-策略侧 `order_handler_t::recv(ORD_STS)` 再更新本地 `position_monitor_t`（theo/current 仓位）并 `chain_recv` 给 `regression_t::*_result_logic`。
+策略侧 `order_handler_t::recv(ORD_STS)` 再更新本地 `position_monitor_t`（theo/current 仓位）并 `chain_recv` 给 `regression_t`，由交易模式的 `on_result` 处理。
 
 ---
 
@@ -327,17 +330,19 @@ stateDiagram-v2
 
 ### 7.2 准入规则链 `rule_chain_t::check`
 
-按注册顺序执行，任一失败即拒单（见 [`order_rules_t.cpp`](../src/core/trade/order_rules_t.cpp)）：
+按注册顺序执行，任一失败即拒单（见 [`order_rules_t.cpp`](../src/core/trade/risk/order_rules_t.cpp)）：
 
 | 顺序 | 规则 | 拒单码 |
 |------|------|--------|
 | 1 | `price_limit_rule_t` | `EXCEED_PRICE_LIMIT` |
-| 2 | `max_size_rule_t` | `EXCEED_MAX_POS` |
-| 3 | `direction_rule_t` | `EXCEED_MAX_POS` |
+| 2 | `direction_rule_t` | `POSITION_MISMATCH` |
+| 3 | `max_size_rule_t` | `EXCEED_MAX_POS` |
 | 4 | `margin_rule_t` | `EXCEED_MARGIN` |
-| 5 | `self_trade_rule_t` | `EXCEED_MAX_POS` |
+| 5 | `self_trade_rule_t` | `SELF_TRADE` |
 
-`decision_t` 同时携带方向决策，经 `decision_state_t` 在规则间传递（规则链按声明顺序执行是隐式契约）。
+`decision_t` 同时携带方向决策和拆单段，经 `decision_state_t` 在规则间传递：`direction_rule_t` 先定方向（反手时拆成平仓段 + 开仓段），后面的持仓上限和保证金只按开仓段算，所以注册顺序不能换。拆单见 [TRADE_SERVER.md § 开平方向与反手拆单](TRADE_SERVER.md#开平方向与反手拆单)。
+
+规则链通过后 Ts 再查三项：柜台未登录拒 `TD_DISCONNECTED`（[§柜台连接状态](TRADE_SERVER.md#柜台连接状态)）；账户级关卡拒 `TRADING_HALTED` / `EXCEED_ORDER_LIMIT` / `EXCEED_CANCEL_LIMIT`（[§账户级关卡](TRADE_SERVER.md#账户级关卡)）；初始持仓快照未就绪时拒开仓 `POSITION_NOT_READY`。
 
 ### 7.3 成交后更新账本 `apply`
 
@@ -412,7 +417,7 @@ sequenceDiagram
         Td->>Ts: ORD_STS ACCEPT / FILLED
         Ts->>Ledger: apply 更新账本
         Ts->>OH: recv ORD_STS（策略 local_id）
-        OH->>Reg: chain_recv → take_result_logic
+        OH->>Reg: chain_recv → mode_->on_result
     end
 ```
 
@@ -421,6 +426,8 @@ sequenceDiagram
 1. 同一 tick 批次内，因子可能多次 `bingo`，**一次** `PUB_SIG` 脉冲；
 2. `PUB_MKT` 与 `PUB_SIG` 顺序依赖 batcher；take 类逻辑在 **MKT** 上读 **已更新** 的因子缓存；
 3. IOC 单可能在同一 tick 内收到 ACCEPT + FILLED。
+
+**线程**（实盘 demo 默认开策略事件线程）：上图 Ss → `regression_t` 的 `PUB_SIG` / `PUB_MKT` 和 Ts → `order_handler_t` 的 `ORD_STS` 都先进策略自己的事件队列（`strategy_engine_t`，入队时拍下行情和因子值），由策略事件线程按到达顺序处理；策略发的 `PLC_ORD` 进 Ts 的命令队列，由该账户唯一的 Ts 工作线程处理。回测、单测、Python 不开事件线程，上图的调用在调用方线程上直接发生。分层和线程见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ---
 
@@ -448,7 +455,6 @@ sequenceDiagram
 ```bash
 bash scripts/build-replay.sh          # 回放 + C++ demo
 # 或 bash scripts/build-centos7.sh    # 全量（含 ZMQ/AMQP）
-export PLOUTUS_CONFIG_DIR=src/examples/python
 export PLOUTUS_TRADING_DAY=20161111
 ```
 
@@ -456,15 +462,15 @@ export PLOUTUS_TRADING_DAY=20161111
 
 | 阶段 | 命令 | 说明 |
 |------|------|------|
-| 1 行情 | `bash scripts/run-ploutus.sh python2 src/examples/python/replay.py` | 录播落盘，无策略 |
-| 1 CTP | `bash scripts/run-ploutus.sh python2 src/examples/python/test_ctp.py` | 需 SimNow 账号 |
+| 1 行情 | `bash scripts/run-ploutus.sh python2 src/examples/python/backtest/replay.py` | 录播落盘，无策略 |
+| 1 CTP | `bash scripts/run-ploutus.sh python2 src/examples/python/live/test_ctp.py` | 需 SimNow 账号 |
 | 2 K线+因子 | `./build/ploutus/demo_bar_factor` | 并行 bar + 因子 |
 | 3 因子 | `./build/ploutus/demo_signal_single_factor` | 单因子远程 SUB_SIG |
-| 3→4 全链 | `bash scripts/run-ploutus.sh python2 src/examples/python/run_factor_replay.py` | 路径 A |
+| 3→4 全链 | `bash scripts/run-ploutus.sh python2 src/examples/python/backtest/run_factor_replay.py` | 路径 A |
 | 4 策略 | `./build/ploutus/demo_historical_tick_replay` | regression + TdRander |
 | 4 实盘骨架 | `./build/ploutus/demo_live_trading_system` | Ss+Ts+regression+PnL |
 | 5–7 下单 | `./build/ploutus/demo_pricer_order_handler` | order_handler 专项 |
-| 5–7 Ts | `bash scripts/run-ploutus.sh python2 src/examples/python/trade_server.py` | Python 组装并回放 |
+| 5–7 Ts | `bash scripts/run-ploutus.sh python2 src/examples/python/live/trade_server.py` | Python 组装并回放 |
 | 中间件 | `zmqsvr.py` + `zmqmd.py` | 见 [ZMQ.md](ZMQ.md) |
 
 ### 单测（回归关键路径）
@@ -485,6 +491,7 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 
 | 主题 | 文档 |
 |------|------|
+| **分层、线程、队列、对账与告警** | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | **通信模型、本地订阅** | [SENDER_RECEPTOR.md](SENDER_RECEPTOR.md) |
 | **类型码与 Protobuf 字段** | [PROTOBUF.md](PROTOBUF.md) |
 | **模块缩写 Md/Td/Ss/Ts** | [MODULES.md](MODULES.md) |
@@ -497,7 +504,7 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | **回测路径 A/B、bridge** | [BACKTEST.md](BACKTEST.md) |
 | **ZMQ / AMQP** | [ZMQ.md](ZMQ.md)、[AMQP.md](AMQP.md) |
 | **柜台能力矩阵** | [ADAPTERS.md](ADAPTERS.md) |
-| **C++ demo 38 个索引** | [cpp/README.md](../src/examples/cpp/README.md) |
+| **C++ demo 37 个索引** | [cpp/README.md](../src/examples/cpp/README.md) |
 | **Python 示例** | [examples/README.md](../src/examples/README.md) |
 | **学习路径 Phase 0–8** | [LEARNING.md](LEARNING.md) |
 | **排错（拒单、构建）** | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
@@ -521,7 +528,7 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | `symbol_list.conf` | `symbol_parser_t` | Md、Ss、策略、风控 |
 | `strategy_info.conf` | `strategy_parser_t` | `regression_t` 系数、`pricer_type` |
 | `strategy.conf` | `strategy_parser_t` | 部分策略参数 |
-| `risk.conf` | `risk_parser_t` | `order_ledger_t` / `margin_rule_t` / `max_size_rule_t` |
+| `risk.conf` | `risk_config_t::parse` | `order_ledger_t` / `margin_rule_t` / `max_size_rule_t` / `account_guard_t` |
 
 | 链路阶段 | 核心源文件 |
 |----------|------------|
@@ -530,10 +537,10 @@ cd build-ut && ctest --output-on-failure -R 'ploutus_ut'
 | 因子计算 | `src/core/signal/calc_t.cpp`、`algorithm/*` |
 | K 线聚合 | `src/core/pricer/strategy/utils.h`（`update_bar_data`） |
 | 策略主类 | `src/core/pricer/strategy/regression_t.cpp` |
-| take 逻辑 | `src/core/pricer/strategy/regression_t_take_logic.cpp` |
-| bar 逻辑 | `regression_t_bar_interval_logic.cpp`、`regression_t_volume_bar_logic.cpp` |
+| take 逻辑 | `src/core/pricer/strategy/modes/take_mode_t.cpp` |
+| bar 逻辑 | `modes/bar_interval_mode_t.cpp`、`modes/volume_bar_mode_t.cpp` |
 | 下单 | `src/core/pricer/strategy/order_handler_t.cpp` |
-| Trade Server | `src/core/trade/trade_server_t.cpp` |
-| 准入规则 | `src/core/trade/order_rules_t.cpp` |
-| 账本 / id 映射 | `src/core/trade/order_ledger_t.cpp` |
-| 回报路由 | `src/core/trade/order_router_t.cpp` |
+| Trade Server | `src/core/trade/server/trade_server_t.cpp` |
+| 准入规则 | `src/core/trade/risk/order_rules_t.cpp` |
+| 账本 / id 映射 | `src/core/trade/ledger/order_ledger_t.cpp` |
+| 回报路由 | `src/core/trade/order/order_router_t.cpp` |
