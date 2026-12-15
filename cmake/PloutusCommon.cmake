@@ -72,7 +72,10 @@ function(ploutus_ensure_public_include_symlinks)
             continue()
         endif()
         if(EXISTS "${_link}" AND NOT IS_SYMLINK "${_link}")
-            message(FATAL_ERROR "${_link} exists but is not a symlink to ${_src}")
+            # Windows 上检出（core.symlinks=false）时 git 的符号链接会变成内容为目标路径的小文本文件
+            message(FATAL_ERROR "${_link} exists but is not a symlink to ${_src}. "
+                "A checkout made on Windows turns git symlinks into small text files: restore them with "
+                "'git config core.symlinks true' and re-checkout, see docs/TROUBLESHOOTING.md")
         endif()
         if(NOT EXISTS "${_link}")
             file(RELATIVE_PATH _rel "${_ploutus_inc}" "${_src}")
@@ -133,6 +136,15 @@ function(ploutus_resolve_vendor_link_path so_path out_var)
         return()
     endif()
     set(_link "${_dir}/lib${_name}")
+    # 仓库里的 lib*.so 是符号链接；Windows 上检出后变成只有几十字节的文本文件，链接器会把它当链接脚本报错，这里先拦下
+    if(EXISTS "${_link}" AND NOT IS_SYMLINK "${_link}" AND NOT IS_DIRECTORY "${_link}")
+        file(SIZE "${_link}" _link_size)
+        if(_link_size LESS 256)
+            message(FATAL_ERROR "${_link} is a ${_link_size}-byte file, not a symlink to ${_name}. "
+                "A checkout made on Windows turns git symlinks into small text files: restore them with "
+                "'git config core.symlinks true' and re-checkout, see docs/TROUBLESHOOTING.md")
+        endif()
+    endif()
     # 悬空链接（例如指向别的机器上的绝对路径）EXISTS 为假，先删掉再建
     if(IS_SYMLINK "${_link}" AND NOT EXISTS "${_link}")
         file(REMOVE "${_link}")

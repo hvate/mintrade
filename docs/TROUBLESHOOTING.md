@@ -35,6 +35,20 @@ bash thirdparty/fetch-vendor.sh --required
 
 以后直接在 Linux 上 `git clone`，或在 Windows 上设 `git config --global core.autocrlf input` 再检出。
 
+### `include/ploutus/<模块> exists but is not a symlink` / `lib<名字>.so is a N-byte file, not a symlink`
+
+`include/ploutus/*` 和 CTP 的 `lib/libthost*.so`、`libLinuxDataCollect.so` 在仓库里是符号链接（共 23 个）。在 Windows 上检出（`core.symlinks=false`）后它们变成内容为目标路径的小文本文件，拷到 Linux 还是文本文件。在仓库根目录让 git 按符号链接重新检出这 23 个文件（删掉的只是这些占位文本文件，`checkout` 马上按链接重建）：
+
+```bash
+git config core.symlinks true
+git ls-files -s | awk '$1=="120000"{print $4}' > /tmp/ploutus_links.txt
+xargs rm -f < /tmp/ploutus_links.txt
+xargs git checkout -- < /tmp/ploutus_links.txt
+ls -l include/ploutus/time src/adapters/ctp/v6.3.15/lib/
+```
+
+`ls -l` 里看到 `time -> ../../src/core/time`、`libthosttraderapi_se.so -> thosttraderapi_se.so` 这样的箭头就对了。Windows 检出的副本换行也是 CRLF（见上一节），最省事的是直接在 Linux 上重新 `git clone`，再把本地的 `config/*.json` 拷过去。
+
 ### `Skipping <name> adapter: vendor SDK missing`
 
 | 原因 | 处理 |
