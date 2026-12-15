@@ -1,6 +1,8 @@
 /*
  * FTDC 行情模板（md_exchange_imp_t）的订阅、补订和通用转换，不依赖任何柜台 SDK：
  *   - 断线（OnFrontDisconnected）后重新登录，断线前订上的合约重新订阅，receptor 不会再收到一次 ACK；
+ *   - 登录请求没发出去、被拒、超时没应答的按间隔重发，登录上后照常补订；重试 3 次还不成就放弃，下次重连从头再来；
+ *     断线中不重发；启动时登录请求没发出去的也重发；
  *   - 发出去还没回音的订阅重发，应答到了照常 ACK 一次；
  *   - 没断过线的重复登录应答不补订，断线期间退订的合约不补订；
  *   - 同一合约几个 receptor 排着时只发一次订阅，都收到 ACK 和 tick；
@@ -22,6 +24,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <stdexcept>
 #include <memory>
@@ -81,6 +84,9 @@ namespace
             virtual void OnRtnDepthMarketData(data_t*) = 0;
     };
 
+    // ReqUserLogin 怎么回：成功、没发出去（返回 -2）、被拒（ErrorID 3）、发出去了一直不应答
+    enum class login_t { ok, not_sent, rejected, silent };
+
     // API 对象由模板 Release，状态放在外面；订阅线程会调 API，读写都加锁
     struct api_state_t
     {
@@ -88,6 +94,19 @@ namespace
         {
             std::lock_guard<std::mutex> lock(mutex);
             return subscribes;
+        }
+
+        // 接下来几次 ReqUserLogin 依次怎么回，用完了都回成功
+        void script_logins(std::initializer_list<login_t> results)
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            logins.assign(results);
+        }
+
+        size_t login_count()
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            return login_calls;
         }
 
         size_t answers()
@@ -102,6 +121,8 @@ namespace
         bool answer = true;                                 // SubscribeMarketData 里是否同步回应答
         std::set<std::string> reject;                       // 同步应答时回失败的合约
         size_t answered = 0;                                // 已回完的逐合约应答
+        std::deque<login_t> logins;                         // 见 script_logins
+        size_t login_calls = 0;                             // ReqUserLogin 调了几次（含启动时那次）
         spi_t* spi = nullptr;
     };
 
@@ -122,8 +143,24 @@ namespace
 
             int ReqUserLogin(login_req_t*, int)
             {
+                login_t result = login_t::ok;
+                {
+                    std::lock_guard<std::mutex> lock(state_.mutex);
+                    ++state_.login_calls;
+                    if (!state_.logins.empty())
+                    {
+                        result = state_.logins.front();
+                        state_.logins.pop_front();
+                    }
+                }
+
+                if (result == login_t::not_sent) return -2;
+
+                if (result == login_t::silent) return 0;
+
                 login_rsp_t login = {};
                 rsp_t rsp = {};
+                rsp.ErrorID = result == login_t::rejected ? 3 : 0;
                 state_.spi->OnRspUserLogin(&login, &rsp, 0, true);
                 return 0;
             }
@@ -204,6 +241,15 @@ namespace
             ~fake_md_t()
             {
                 shutdown();
+            }
+
+            // 登录重试改短：间隔 100、200、400 毫秒，200 毫秒没应答算超时。构造函数里还是模板默认的（2、4、8 秒）
+            login_retry_policy_t login_retry_policy() const override
+            {
+                login_retry_policy_t policy;
+                policy.first_delay = std::chrono::milliseconds(100);
+                policy.answer_timeout = std::chrono::milliseconds(200);
+                return policy;
             }
 
             // API 自动重连：在 API 线程上回调连上 → 模板重新登录
@@ -312,6 +358,96 @@ TEST_CASE("ftdc md: contracts subscribed before a disconnect are subscribed agai
     md.tick("rb2610", 3500.0);
     REQUIRE(wait_until([&] { return sink->tick_list().size() == 1; }));
     CHECK(sink->tick_list()[0] == 3500.0);
+}
+
+TEST_CASE("ftdc md: a login not sent or rejected after a reconnect is retried and the contracts are resubscribed", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto sink = std::make_shared<sink_t>();
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return sink->ack_list().size() == 1; }));
+
+    // 重连后第一次登录请求没发出去，第二次被拒，第三次成功（间隔 100、200 毫秒）
+    api.script_logins({ login_t::not_sent, login_t::rejected });
+    md.OnFrontDisconnected(4097);
+    md.reconnect();
+    REQUIRE(wait_until([&] { return api.subscriptions().size() == 2; }));
+    CHECK(api.login_count() == 4);   // 启动 1 次 + 重连后 3 次
+    CHECK(api.subscriptions() == (batches_t{ { "rb2610" }, { "rb2610" } }));
+    CHECK(sink->ack_list().size() == 1);
+
+    md.tick("rb2610", 3500.0);
+    REQUIRE(wait_until([&] { return sink->tick_list().size() == 1; }));
+}
+
+TEST_CASE("ftdc md: a login left unanswered is sent again after the answer timeout", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto sink = std::make_shared<sink_t>();
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return sink->ack_list().size() == 1; }));
+
+    api.script_logins({ login_t::silent });
+    md.OnFrontDisconnected(4097);
+    md.reconnect();
+    REQUIRE(wait_until([&] { return api.subscriptions().size() == 2; }));
+    CHECK(api.login_count() == 3);
+}
+
+TEST_CASE("ftdc md: login gives up after three retries and starts over at the next reconnect", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+    auto sink = std::make_shared<sink_t>();
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return sink->ack_list().size() == 1; }));
+
+    // 重连后 1 次 + 重试 3 次都被拒，之后不再发
+    api.script_logins({ login_t::rejected, login_t::rejected, login_t::rejected, login_t::rejected });
+    md.OnFrontDisconnected(4097);
+    md.reconnect();
+    REQUIRE(wait_until([&] { return api.login_count() == 5; }));
+    std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+    CHECK(api.login_count() == 5);
+    CHECK(api.subscriptions().size() == 1);
+
+    // 柜台 API 再次重连：从头登录，成功后补订
+    md.OnFrontDisconnected(4097);
+    md.reconnect();
+    REQUIRE(wait_until([&] { return api.subscriptions().size() == 2; }));
+    CHECK(api.login_count() == 6);
+    CHECK(sink->ack_list().size() == 1);
+}
+
+TEST_CASE("ftdc md: a failed login is not retried while the front is disconnected", "[ftdc][md]")
+{
+    api_state_t api;
+    fake_md_t md(api);
+
+    // 被拒后 100 毫秒才重发，这之前就断了线：断线中不发，等重连
+    api.script_logins({ login_t::rejected });
+    md.OnFrontDisconnected(4097);
+    md.reconnect();
+    md.OnFrontDisconnected(4097);
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    CHECK(api.login_count() == 2);
+
+    md.reconnect();
+    CHECK(api.login_count() == 3);
+}
+
+TEST_CASE("ftdc md: a startup login that is not sent is sent again before the constructor returns", "[ftdc][md]")
+{
+    api_state_t api;
+    api.script_logins({ login_t::not_sent });   // 构造函数里用模板默认的间隔：2 秒后重发
+    fake_md_t md(api);
+    CHECK(api.login_count() == 2);
+
+    auto sink = std::make_shared<sink_t>();
+    subscribe(md, sink, "rb2610");
+    REQUIRE(wait_until([&] { return sink->ack_list().size() == 1; }));
 }
 
 TEST_CASE("ftdc md: a subscription unanswered before the disconnect is sent again and acknowledged once", "[ftdc][md]")

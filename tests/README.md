@@ -148,7 +148,7 @@ cd build && ctest --output-on-failure -R ploutus_ut
 | `[zmq][middleware]` `[amqp][middleware]` | `middleware/` | 条件编译 |
 | `[fix][market_data]` | `fix/market_data_request_test.cpp` | FIX 行情消息头 |
 | `[spsc]` | `core/spsc_dispatch_pool_test.cpp` | SPSC 行情分发池：三种等法（马上睡 / 先忙等再睡 / 一直忙等）下同一 key 保序；每投一条都等它处理完，2 万次不漏叫醒；队列满时 `try_post` 失败、`post` 等空位不丢不乱；睡着或忙等时 `stop` 能返回、可重复调、之后投的丢掉；绑核（**5** 例） |
-| `[ftdc][md]` | `adapters/ftdc_md_template_test.cpp` | FTDC 行情模板：断线前订阅的合约在重新登录后重订阅、不再回 ACK，没应答的订阅重发后只 ACK 一次，断线期间退订的不再订阅；同一合约几个 receptor 排着时只发一次订阅、都收到 ACK 和 tick；没人订的合约来了 tick 不会在退订时被一并退掉；补订失败的合约有人再订时真的发给柜台、下次登录再补订，补订没回音时新来的订阅跟着应答 ACK；ACK 里退订的不登记，拒绝里重订会再发给柜台；不带合约的错误应答不动「订阅中」；通用转换的毫秒补零、不带结尾的日期字段、数组字段五档；receptor 在 PUB_MKT / ACK / 拒绝里抛异常不影响别的 receptor 和后面的 tick、ACK 里抛的照常登记；一个 tick 只转换一次、按登记顺序推；慢 receptor 堵满分发队列时 tick 不丢不乱；分发线程一直忙等 / 先忙等再睡时 tick 照样按顺序送到、关停能返回；配置了不存在的核照常收行情；API 工厂为空或返回空指针时构造函数抛异常（**20** 例，不依赖柜台 SDK） |
+| `[ftdc][md]` | `adapters/ftdc_md_template_test.cpp` | FTDC 行情模板：断线前订阅的合约在重新登录后重订阅、不再回 ACK；重连后登录请求没发出去、被拒、超时没应答的按间隔重发，登录上后照常补订，重试 3 次还不成就放弃、下次重连从头再来，断线中不重发，启动时登录请求没发出去的也重发；没应答的订阅重发后只 ACK 一次，断线期间退订的不再订阅；同一合约几个 receptor 排着时只发一次订阅、都收到 ACK 和 tick；没人订的合约来了 tick 不会在退订时被一并退掉；补订失败的合约有人再订时真的发给柜台、下次登录再补订，补订没回音时新来的订阅跟着应答 ACK；ACK 里退订的不登记，拒绝里重订会再发给柜台；不带合约的错误应答不动「订阅中」；通用转换的毫秒补零、不带结尾的日期字段、数组字段五档；receptor 在 PUB_MKT / ACK / 拒绝里抛异常不影响别的 receptor 和后面的 tick、ACK 里抛的照常登记；一个 tick 只转换一次、按登记顺序推；慢 receptor 堵满分发队列时 tick 不丢不乱；分发线程一直忙等 / 先忙等再睡时 tick 照样按顺序送到、关停能返回；配置了不存在的核照常收行情；API 工厂为空或返回空指针时构造函数抛异常（**25** 例，不依赖柜台 SDK） |
 | `[ftdc][td]` | `adapters/ftdc_td_template_test.cpp` | FTDC 交易模板：下单 / 撤单 API 同步返回非 0 转 `REJECT` / `CANCEL_REJECTED`，断线推 `DISCONNECTED`，登录请求发不出去推 `LOGIN_FAILED`，不会自己重连的柜台由重连线程重新登录、关停时停掉重连线程（`[reconnect]` 2 例），本地单号走适配器解析钩子，订单离开跟踪时回调 `do_forget_order`，查询按请求号登记、多包累加、出错 / 发送失败 / 断线时回空结果（**14** 例，不依赖柜台 SDK） |
 | `[ctp][td]` | `adapters/ctp_td_exchange_test.cpp` | 假 `CThostFtdcTraderApi` 驱动真实 CTP 交易适配器：登录与 OrderRef、撤单标识、成交去重与均价、他会话回报、外部撤单（含本地号撞号）、查询（手续费 / 持仓 / 资金 / 挂单）、恢复、断线、关停；交易流文件目录按账户分开、目录建不了时抛异常（**20** 例，需 CTP 适配器编入） |
 | `[ctp_config]` | `conf/ctp_config_test.cpp` | CTP 账号文件：旧的单账户写法、`run.accounts` 多账户、`PLOUTUS_CTP_TD_KEY` 只取一个账户；同一条目 / 同一账户 / 同一流文件目录 / 共用风控文件 / 同一策略、多账户缺策略或风控文件、格式不对时拒绝，报错不带账户号（**4** 例） |
@@ -336,8 +336,8 @@ cd build-ut/ploutus && ./ut "[strat_position]"
 
 | 范围 | 约略 `TEST_CASE` 数 |
 |------|---------------------|
-| 默认 `ploutus_ut`（默认选项：开 ZMQ/AMQP 与 CTP，不含 `[hide]`） | **409**（另开 REM 再多 2 个） |
-| 含 `[hide][perf]` 等性能用例 | **412** |
+| 默认 `ploutus_ut`（默认选项：开 ZMQ/AMQP 与 CTP，不含 `[hide]`） | **414**（另开 REM 再多 2 个） |
+| 含 `[hide][perf]` 等性能用例 | **417** |
 | 其中中间件（`[middleware]`，未开 ZMQ/AMQP 时不编入） | **19** |
 | `./ut "[exchange]"` | **22** |
 | `./ut "[regression]"`（策略 + bridge，均带该标签） | **34** |

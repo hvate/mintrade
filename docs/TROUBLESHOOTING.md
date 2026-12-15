@@ -203,6 +203,7 @@ bash scripts/run-ploutus.sh python2 src/examples/python/backtest/generate_replay
 | `margin_mismatch` / `headroom_shortfall` | 资金对账：本地算的占用保证金和柜台差太多，或本地余量比柜台可用资金还多；查 `risk.conf` 保证金率和 `total_margin` |
 | `order_unresolved` | 有单结果不明（发单 / 撤单后柜台没回、查不到），Ts 一直在查；用 `unresolved_orders()` 看是哪些，必要时 `force_complete_order` |
 | `md_source_silent` / `md_disconnected` | 行情源没数据或断线；主备切换见 [exchange/README.md](../src/core/exchange/README.md) |
+| `md_login_failed` / `md_login_gave_up` | 行情前置连着但登录没成：`grep '\[ftdc_md\] login' trade.log` 看 `cause`（`rejected` 被拒，`code` 是柜台错误码；`not_sent` 请求没发出去；`no_answer` 10 秒没应答）。模板按 2、4、8 秒重试 3 次，还不成报 `md_login_gave_up` 后不再发，等 API 下次重连从头再来；前置一直连着就要查原因后重启进程 |
 | `strategy_queue_full` | 策略事件线程处理不过来，Ts / Ss 在等它腾格子：看策略是否卡住、必要时加大 `strategy_engine_config_t::capacity`（默认 4096 格） |
 
 同一来源同一告警码 5 秒内只送一次，`suppressed` 是这段时间被压掉的次数。
@@ -259,7 +260,7 @@ cmake --build . --target ut
 ctest --output-on-failure -R ploutus_ut
 ```
 
-默认选项 **409** 个用例（开 ZMQ/AMQP 与 CTP，不含 `[hide]` 性能项；另开 `-DPLOUTUS_BUILD_REM=ON` 再多 2 个，共 411）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（34）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（56，`trade_server_test.cpp` 共 64 例）、`./ut "[split]"`（8）、`./ut "[order_manager]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（11）、`./ut "[ftdc]"`（34）、`./ut "[spsc]"`（5）、`./ut "[ctp][td]"`（21）、`./ut "[ctp_config]"`（4）、`./ut "[risk_config]"`（5）、`./ut "[actor]"`（7）、`./ut "[engine]"`（9）、`./ut "[shutdown]"`（7）、`./ut "[capital_check]"`（3）、`./ut "[position_check]"`（2）、`./ut "[alert]"`（4）、`./ut "[strategy_engine]"`（6）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（10）、`./ut "[strat_position]"`（3）。
+默认选项 **414** 个用例（开 ZMQ/AMQP 与 CTP，不含 `[hide]` 性能项；另开 `-DPLOUTUS_BUILD_REM=ON` 再多 2 个，共 416）。局部调试（在 `build-ut/ploutus/` 下）：`./ut "[regression]"`（34）、`./ut "[bridge]"`（14）、`./ut "[trade_server]"`（56，`trade_server_test.cpp` 共 64 例）、`./ut "[split]"`（8）、`./ut "[order_manager]"`（8）、`./ut "[account_guard]"`（6）、`./ut "[td_session]"`（11）、`./ut "[ftdc]"`（34）、`./ut "[spsc]"`（5）、`./ut "[ctp][td]"`（21）、`./ut "[ctp_config]"`（4）、`./ut "[risk_config]"`（5）、`./ut "[actor]"`（7）、`./ut "[engine]"`（9）、`./ut "[shutdown]"`（7）、`./ut "[capital_check]"`（3）、`./ut "[position_check]"`（2）、`./ut "[alert]"`（4）、`./ut "[strategy_engine]"`（6）、`./ut "[self_trade]"`（8）、`./ut "[margin]"`（10）、`./ut "[order_handler]"`（10）、`./ut "[strat_position]"`（3）。
 
 完整说明（`regression_fixture.h`、`config_fake::init_conf_zero_risk`、目录布局）：[tests/README.md](../tests/README.md)。
 

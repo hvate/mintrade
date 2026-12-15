@@ -64,7 +64,8 @@ alert_center_t::instance().add_sink(std::make_shared<jsonl_alert_sink_t>("alerts
 | | `journal_open_failed` | critical | 订单流水打不开（含等不到柜台交易日），重启接管不可用 |
 | `md:<前置>` | `md_disconnected` | warning | 行情前置断线，等 API 自动重连 |
 | | `md_reconnected` | info | 断线后重新登录，开始补订 |
-| | `md_login_failed` | critical | 行情登录失败 |
+| | `md_login_failed` | critical | 行情登录没成（被拒、请求没发出去、10 秒没应答），说明带 `cause` 和几毫秒后重试 |
+| | `md_login_gave_up` | critical | 行情登录重试 3 次还不成，这条连接上不再重发：等 API 重连或人工重启 |
 | | `md_resubscribe_failed` | critical | 断线前订上的合约补订失败，这个合约收不到 tick |
 | `md_merger` | `md_source_silent` / `md_source_recovered` | warning / info | 多路行情里某一路静默（由其他路顶上）/ 恢复 |
 | | `md_subscribe_rejected` | critical | 所有行情源都拒绝了一个订阅 |

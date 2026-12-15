@@ -24,6 +24,7 @@
 
 #include <map>
 #include <set>
+#include <algorithm>
 #include <mutex>
 #include <atomic>
 #include <chrono>
@@ -431,7 +432,8 @@ namespace ploutus
                         }
                     }
 
-                    // 连上前置：柜台回调线程绑核（失败只告警），然后登录。日志不带经纪商、用户代码
+                    // 连上前置：柜台回调线程绑核（失败只告警），然后登录。日志不带经纪商、用户代码。
+                    // 登录没成的按 login_retry_policy() 重发（见 login_failed）；每次重连都从头计
                     virtual void OnFrontConnected() override final
                     {
                         if (CPU_COUNT(&host_cpus_) > 0)
@@ -441,11 +443,13 @@ namespace ploutus
                         }
 
                         PLOUTUS_LOGI("[ftdc_md] front connected server={}, login", ip_);
-                        const int rc = phost_->ReqUserLogin(&login_, 0);
-                        if (rc != 0)
-                        {
-                            PLOUTUS_LOGE("[ftdc_md] login request not sent rc={}", rc);
-                        }
+                        std::unique_lock<std::recursive_mutex> lock(mutex_);
+                        front_connected_ = true;
+                        logged_in_ = false;
+                        login_gave_up_ = false;
+                        login_failures_ = 0;
+                        send_login(lock);
+                        cv_.notify_all();   // 订阅线程按新的应答超时 / 重试时间睡
                     }
 
                     // 断线：记日志，并记下重新登录后要补订。自带重连的 API（CTP、USTP）重连后会再走
@@ -454,6 +458,12 @@ namespace ploutus
                     virtual void OnFrontDisconnected(int nReason) override final
                     {
                         PLOUTUS_LOGW("[ftdc_md] front disconnected server={} reason={}", ip_, nReason);
+                        {
+                            std::lock_guard<std::recursive_mutex> lock(mutex_);
+                            front_connected_ = false;
+                            logged_in_ = false;
+                            login_in_flight_ = false;
+                        }
                         resubscribe_after_login_.store(true);
                         monitor::raise_alert(monitor::severity_t::warning, "md:" + ip_, "md_disconnected",
                             fmt::format("market data front disconnected, waiting for reconnect reason={}", nReason));
@@ -463,16 +473,20 @@ namespace ploutus
                     {
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
                         const bool ok = (pRspInfo) && (pRspInfo->ErrorID == 0);
-                        login_ok_.store(ok);
-                        login_done_.store(true);
-
                         if (!ok)
                         {
-                            PLOUTUS_LOGE("[ftdc_md] Login failed: Error Code - {}", pRspInfo ? pRspInfo->ErrorID : -1);
-                            monitor::raise_alert(monitor::severity_t::critical, "md:" + ip_, "md_login_failed",
-                                fmt::format("market data login failed error={}", pRspInfo ? pRspInfo->ErrorID : -1));
+                            login_failed("rejected", pRspInfo ? pRspInfo->ErrorID : -1);
                         }
-                        else if (resubscribe_after_login_.exchange(false))
+                        else
+                        {
+                            if (login_failures_ != 0) PLOUTUS_LOGI("[ftdc_md] logged in server={} after_failures={}", ip_, login_failures_);
+
+                            login_in_flight_ = false;
+                            logged_in_ = true;
+                            login_failures_ = 0;
+                        }
+
+                        if (ok && resubscribe_after_login_.exchange(false))
                         {
                             queue_resubscribe();
                             monitor::raise_alert(monitor::severity_t::info, "md:" + ip_, "md_reconnected", "market data logged in again, resubscribing");
@@ -528,15 +542,25 @@ namespace ploutus
                         phost_->RegisterFront(const_cast<char*>(ip_.c_str()));
                         phost_->Init();
 
-                        bool answered = false;
+                        // 等登录成功，最多 30 秒。没成的和重连时一样重发（订阅线程还没起，这里自己到点查），重试超限就放弃
+                        bool logged_in = false;
+                        bool gave_up = false;
                         {
                             std::unique_lock<std::recursive_mutex> lock(mutex_);
-                            answered = cv_.wait_for(lock, std::chrono::seconds(30), [this] { return login_done_.load(); });
+                            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+                            while (!logged_in_ && !login_gave_up_)
+                            {
+                                const auto now = std::chrono::steady_clock::now();
+                                if (now >= deadline) break;
+
+                                cv_.wait_until(lock, next_login_check(std::min(deadline, now + std::chrono::seconds(1))));
+                                retry_login(lock);
+                            }
+                            logged_in = logged_in_;
+                            gave_up = login_gave_up_;
                         }
 
-                        if (!answered) abort_login("md_exchange_imp_t: login timeout");
-
-                        if (!login_ok_.load()) abort_login("md_exchange_imp_t: login failed");
+                        if (!logged_in) abort_login(gave_up ? "md_exchange_imp_t: login failed" : "md_exchange_imp_t: login timeout");
 
                         // 先起分发线程再起订阅线程：有了订阅才有 tick，tick 到时分发线程已经在了。
                         // 起线程失败（std::system_error）时构造函数抛出去、不会析构，这里把已起的线程和柜台 API 收掉再抛
@@ -618,6 +642,22 @@ namespace ploutus
                                 PLOUTUS_LOGE("[ftdc_md] Unknown type={}", msg.type);
                                 break;
                         }
+                    }
+
+                protected:
+                    // 登录重试：没成（请求没发出去、被拒、answer_timeout 内没应答）时重发，最多重试 max_retries 次，
+                    // 间隔从 first_delay 起翻倍（默认 2、4、8 秒）；再失败就放弃，等下次重连
+                    struct login_retry_policy_t
+                    {
+                        unsigned max_retries = 3;
+                        std::chrono::milliseconds first_delay{ 2000 };
+                        std::chrono::milliseconds answer_timeout{ 10000 };
+                    };
+
+                    // 只在没登录上时读，不在行情路径上；测试里改短
+                    virtual login_retry_policy_t login_retry_policy() const
+                    {
+                        return {};
                     }
 
                 private:
@@ -900,18 +940,91 @@ namespace ploutus
                         return cpus;
                     }
 
-                    // 订阅线程：每秒醒一次，或待订阅攒够一批、登录成功后被叫醒，先补订再发新订阅
+                    // 订阅线程：每秒醒一次（登录重试到点时提前醒），或待订阅攒够一批、登录有结果时被叫醒；
+                    // 登录没成的到点重发登录，再补订、发新订阅
                     void subscribe_thread_loop()
                     {
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
                         while (subscribe_thread_running_)
                         {
-                            cv_.wait_for(lock, std::chrono::seconds(1));
+                            cv_.wait_until(lock, next_login_check(std::chrono::steady_clock::now() + std::chrono::seconds(1)));
                             if (!subscribe_thread_running_) break;
 
+                            retry_login(lock);
                             send_resubscriptions(lock);
                             send_subscriptions(lock);
                         }
+                    }
+
+                    // 持 mutex_ 调：发登录请求。状态先改好，放锁调柜台（有的包装层在 ReqUserLogin 里就同步回应答，应答要拿这把锁）。
+                    // 没发出去（断线中、流控）的按登录失败处理
+                    void send_login(std::unique_lock<std::recursive_mutex>& lock)
+                    {
+                        login_in_flight_ = true;
+                        login_sent_at_ = std::chrono::steady_clock::now();
+                        lock.unlock();
+                        const int rc = phost_->ReqUserLogin(&login_, 0);
+                        lock.lock();
+                        if (rc != 0) login_failed("not_sent", rc);
+                    }
+
+                    // 持 mutex_ 调：记一次登录失败。cause：rejected（被拒，code 为 ErrorID）、not_sent（请求没发出去，code 为返回码）、
+                    // no_answer（answer_timeout 内没应答，code 为 0）。重试没超过 max_retries 次的排下一次重发，间隔翻倍；
+                    // 超过的放弃：这条连接上不再重发，报 md_login_gave_up，等柜台 API 重连后 OnFrontConnected 从头再来，或人工重启
+                    void login_failed(const char* cause, const int code)
+                    {
+                        if (login_gave_up_) return;   // 放弃后才到的迟到应答不再计数、不再告警
+
+                        login_in_flight_ = false;
+                        logged_in_ = false;
+                        ++login_failures_;
+                        cv_.notify_all();   // 叫醒构造函数看结果、订阅线程按新的重试时间睡
+                        const login_retry_policy_t policy = login_retry_policy();
+                        if (login_failures_ > policy.max_retries)
+                        {
+                            login_gave_up_ = true;
+                            PLOUTUS_LOGE("[ftdc_md] login gave up server={} cause={} code={} attempts={}", ip_, cause, code, login_failures_);
+                            monitor::raise_alert(monitor::severity_t::critical, "md:" + ip_, "md_login_gave_up",
+                                fmt::format("market data login gave up, no ticks until reconnect or restart cause={} code={} attempts={}", cause, code,
+                                    login_failures_));
+                            return;
+                        }
+
+                        const auto delay = policy.first_delay * (1u << (login_failures_ - 1));
+                        next_login_attempt_ = std::chrono::steady_clock::now() + delay;
+                        PLOUTUS_LOGE("[ftdc_md] login failed server={} cause={} code={} failures={} retry_in_ms={}", ip_, cause, code, login_failures_,
+                            delay.count());
+                        monitor::raise_alert(monitor::severity_t::critical, "md:" + ip_, "md_login_failed",
+                            fmt::format("market data login failed, no ticks until logged in cause={} code={} retry_in_ms={}", cause, code, delay.count()));
+                    }
+
+                    // 持 mutex_ 调：下一次要看登录的时间（到点重发，或查应答超时），不用看或比 fallback 晚的返回 fallback
+                    std::chrono::steady_clock::time_point next_login_check(const std::chrono::steady_clock::time_point fallback) const
+                    {
+                        if (!front_connected_ || logged_in_ || login_gave_up_) return fallback;
+
+                        const auto due = login_in_flight_ ? login_sent_at_ + login_retry_policy().answer_timeout : next_login_attempt_;
+                        return std::min(fallback, due);
+                    }
+
+                    // 持 mutex_ 调（订阅线程，构造函数等登录时也调）：连着前置却没登录上、还没放弃的，到了重试时间就重发登录；
+                    // 登录请求发出后 answer_timeout 内没应答也算失败。断线中不发，等柜台 API 重连后 OnFrontConnected 再登录
+                    void retry_login(std::unique_lock<std::recursive_mutex>& lock)
+                    {
+                        if (!front_connected_ || logged_in_ || login_gave_up_) return;
+
+                        const auto now = std::chrono::steady_clock::now();
+                        if (login_in_flight_)
+                        {
+                            if (now - login_sent_at_ >= login_retry_policy().answer_timeout) login_failed("no_answer", 0);
+
+                            return;
+                        }
+
+                        if (now < next_login_attempt_) return;
+
+                        PLOUTUS_LOGW("[ftdc_md] retry login server={} failures={}", ip_, login_failures_);
+                        send_login(lock);
                     }
 
                     // 订阅线程上调（持 mutex_）：待订阅的合约每批最多 kSubscribeBatch 个发出去，转入「订阅中」。
@@ -995,9 +1108,15 @@ namespace ploutus
                     cpu_set_t host_cpus_;                      // 柜台回调线程绑的核（OnFrontConnected 里设）；空集不绑
                     std::recursive_mutex mutex_;               // 订阅状态。回 ACK、调 SubscribeMarketData 时不持锁；可重入是为了 ACK 嵌在别的持锁调用里的情况
                     std::condition_variable_any cv_;           // 登录应答、待订阅攒够一批、关停时叫醒
-                    std::atomic<bool> login_ok_{ false };      // 最近一次登录应答是否成功
-                    std::atomic<bool> login_done_{ false };    // 收到过登录应答（构造函数等它）
                     std::atomic<bool> resubscribe_after_login_{ false };  // 断过线：下次登录成功后补订
+                    // 登录状态（持 mutex_ 读写）：连着前置却没登录上时按 login_retry_policy() 重发
+                    bool front_connected_ = false;             // 前置连着（OnFrontConnected 之后、OnFrontDisconnected 之前）
+                    bool logged_in_ = false;                   // 当前连接上已登录成功
+                    bool login_in_flight_ = false;             // 登录请求已发出、还没应答
+                    bool login_gave_up_ = false;               // 当前连接上重试超限、不再重发
+                    unsigned login_failures_ = 0;              // 当前连接上连续失败的登录次数
+                    std::chrono::steady_clock::time_point login_sent_at_{};       // 最近一次登录请求发出的时间
+                    std::chrono::steady_clock::time_point next_login_attempt_{};  // 下一次重发登录的时间
                     std::atomic<bool> subscribe_thread_running_{ false }; // 持 mutex_ 改
                     std::atomic<bool> shut_down_{ false };     // 见 shutdown()
                     std::atomic<uint64_t> queue_full_count_{ 0 };      // 上次告警以来分发队列满的次数
