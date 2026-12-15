@@ -527,7 +527,7 @@ Bar / TOP / losswin 系、`DAILY_PLAIN`、`INTRADAY_VOLUME` **无** bigsig。
 - **进程要在 `open_volume_time` 之前启动。** 晚于它启动，open_volume 取的是启动后第一个 tick，基准量偏小；晚于 `base_volume_time` 才启动、又没配 `base_volume`，基准量是 0，放量条件恒成立。
 - **每天最多开一次仓。** 某个检查点条件满足就按各档开仓，当天不再开新仓。开仓单是被动挂单：开多挂买一价、开空挂卖一价，行情直接跑走时可能不成交，到 `flat_time` 撤掉。
 - 用日盘配置时，进程不要跨夜盘运行：夜盘的每个 tick 都在 `stime`～`etime` 之外，会各打一条 WARN。
-- **账户风控里这个合约的 `close_order` 要配 3（平今优先）。** 这个模式当天开仓、当天止损或收盘平仓，平的都是今仓。配 2（有昨仓才平昨）或缺省 0 时，Ts 把止损和收盘的卖单（买单）落成反向开仓，账户留下多空锁仓：一天一次 2 手的交易收盘后是多 2 手、空 2 手，手续费和保证金都多一份。见 [`close_order`](#riskconf)。
+- **账户风控里这个合约的 `close_order` 要配 3（平今优先）。** 这个模式当天开仓、当天止损或收盘平仓，平的都是今仓。配 2（有昨仓才平昨）或缺省 0 时，Ts 把止损和收盘的卖单（买单）落成反向开仓，账户留下多空锁仓：一天一次 2 手的交易收盘后是多 2 手、空 2 手，手续费和保证金都多一份。仓库里的 [`config/risk.conf`](../config/risk.conf) 已给 rb 配 3；多账户时每个账户的风控文件要各自改。见 [`close_order` 取值](#close_order-取值)。
 
 示例：[`config/strategy_info.conf`](../config/strategy_info.conf) 里的 `rb.intraday_volume`（rb 日盘，基准量取 09:00～09:30，之后每 30 分钟交易时间判断一次，倍数 1.0 只是起步值，未经回测）。可以用 `PLOUTUS_STRATEGY=rb.intraday_volume` 跑 `demo_historical_tick_replay` 回放一天 tick，看开仓、止损、收盘平仓的委托和回报。
 
@@ -640,6 +640,8 @@ JSON **对象**；由 [`risk_config_t::parse`](../src/core/trade/risk/risk_confi
 | `3` | 先平今、再平昨 | 平今 |
 | `10` | 不改方向 | 不改方向 |
 
+2 的用意是本合约今天开过仓后不再平今、改为锁仓，适合隔夜持仓、平今手续费高的品种；当天开仓当天平仓的策略（日内止损、收盘平仓）要用 3，否则卖单（买单）会落成反向开仓，留下锁仓。
+
 反向持仓平不完整笔时，Ts 把单拆成平仓段和开仓段（反手拆单），策略仍只看到一笔单；`max_size` 和保证金只按开仓段算。拆法、回报和撤单见 [TRADE_SERVER.md § 开平方向与反手拆单](TRADE_SERVER.md#开平方向与反手拆单)。
 
 > 缺 `default_max_*` 或未出现在 `max_size` map 中的 port → **max_size=0 → 拒单**（`EXCEED_MAX_POS`）。回测 PnL=0 常见原因之一。详见 [`risk.example.conf`](../config/risk.example.conf) 的 `_meta.note_*`。
@@ -653,10 +655,10 @@ JSON **对象**；由 [`risk_config_t::parse`](../src/core/trade/risk/risk_confi
 ```json
 {
     "total_margin": 600000,
-    "default_max_size": 60,
+    "default_max_size": 50,
     "default_max_net_size": 50,
-    "max_size": { "rb": 30 },
-    "close_order": { "rb": 2 },
+    "max_size": { "rb": 20 },
+    "close_order": { "rb": 3 },
     "margin": { "rb": 0.1 }
 }
 ```
