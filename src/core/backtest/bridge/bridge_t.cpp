@@ -38,6 +38,7 @@ void bridge_t::shutdown()
     {
         strat->shutdown();
     }
+
     for (const auto& ts : trade_servers_)
     {
         ts->shutdown();

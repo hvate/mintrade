@@ -6,7 +6,6 @@
  */
 
 #include "alert_center_t.h"
-
 #include "ploutus/log/logger_t.h"
 
 #include <cerrno>
@@ -35,16 +34,16 @@ namespace ploutus
         {
             switch (alert.severity)
             {
-                case severity_t::critical:
-                    PLOUTUS_LOGC("[alert] CRITICAL source={} code={} suppressed={} {}", alert.source, alert.code, alert.suppressed, alert.message);
+                case severity_t::info:
+                    PLOUTUS_LOGI("[alert] INFO source={} code={} suppressed={} {}", alert.source, alert.code, alert.suppressed, alert.message);
                     return;
 
                 case severity_t::warning:
                     PLOUTUS_LOGW("[alert] WARNING source={} code={} suppressed={} {}", alert.source, alert.code, alert.suppressed, alert.message);
                     return;
 
-                case severity_t::info:
-                    PLOUTUS_LOGI("[alert] INFO source={} code={} suppressed={} {}", alert.source, alert.code, alert.suppressed, alert.message);
+                case severity_t::critical:
+                    PLOUTUS_LOGC("[alert] CRITICAL source={} code={} suppressed={} {}", alert.source, alert.code, alert.suppressed, alert.message);
                     return;
             }
         }
@@ -76,6 +75,7 @@ namespace ploutus
                     case '\n': out += "\\n";  break;
                     case '\r': out += "\\r";  break;
                     case '\t': out += "\\t";  break;
+
                     default:
                         if (static_cast<unsigned char>(c) < 0x20)
                         {

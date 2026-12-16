@@ -12,9 +12,9 @@
 #ifndef __PLOUTUS_BRIDGE_BRIDGE_T__
 #define __PLOUTUS_BRIDGE_BRIDGE_T__
 
-#include "ploutus/backtest/exchange/td_sim_i.h"
-#include "ploutus/interface/lifecycle_i.h"
 #include "pricer/strategy/regression_t.h"
+#include "ploutus/interface/lifecycle_i.h"
+#include "ploutus/backtest/exchange/td_sim_i.h"
 
 #include <string>
 #include <memory>
@@ -70,8 +70,8 @@ namespace ploutus
                 /* 新建一个归本桥持有的 Ts，shutdown 时关停。 */
                 std::shared_ptr<trade::trade_server_t> new_trade_server();
 
-                std::vector<std::shared_ptr<strat_t>> strats_;          // add_strategy 注册的 regression_t 列表
-                std::shared_ptr<ploutus::exchange::td_sim_i> td_;       // 共享仿真柜台；所有策略共用撮合
+                std::vector<std::shared_ptr<strat_t>> strats_;                        // add_strategy 注册的 regression_t 列表
+                std::shared_ptr<ploutus::exchange::td_sim_i> td_;                     // 共享仿真柜台；所有策略共用撮合
                 std::vector<std::shared_ptr<trade::trade_server_t>> trade_servers_;   // new_trade_server 建的 Ts
         };
     }

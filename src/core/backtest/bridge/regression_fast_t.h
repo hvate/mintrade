@@ -9,9 +9,9 @@
 #ifndef __PLOUTUS_BRIDGE_REGRESSION_FAST_T__
 #define __PLOUTUS_BRIDGE_REGRESSION_FAST_T__
 
-#include "ploutus/backtest/exchange/td_sim_i.h"
-#include "ploutus/interface/lifecycle_i.h"
 #include "pricer/strategy/regression_t.h"
+#include "ploutus/interface/lifecycle_i.h"
+#include "ploutus/backtest/exchange/td_sim_i.h"
 
 #include <memory>
 #include <string>
@@ -76,11 +76,11 @@ namespace ploutus
                 using strategy_t = ploutus::pricer::strategy::regression_t;
 
             private:
-                std::string trading_day_;                              // update 文件交易日过滤
-                std::shared_ptr<market_update_replay_t> replay_feed_;                            // 内嵌 Ss；回放 MKT+SIG 至 strategy_
-                std::shared_ptr<strategy_t> strategy_;                        // 单策略 regression_t
-                std::shared_ptr<trade::trade_server_t> trade_server_;          // strategy_ 用的 Ts；换策略前先关停
-                std::shared_ptr<ploutus::exchange::td_sim_i> simulated_td_;     // 共享仿真柜台
+                std::string trading_day_;                                   // update 文件交易日过滤
+                std::shared_ptr<market_update_replay_t> replay_feed_;       // 内嵌 Ss；回放 MKT+SIG 至 strategy_
+                std::shared_ptr<strategy_t> strategy_;                      // 单策略 regression_t
+                std::shared_ptr<trade::trade_server_t> trade_server_;       // strategy_ 用的 Ts；换策略前先关停
+                std::shared_ptr<ploutus::exchange::td_sim_i> simulated_td_; // 共享仿真柜台
         };
     }
 }

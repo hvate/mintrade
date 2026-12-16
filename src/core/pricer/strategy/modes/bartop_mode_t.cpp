@@ -11,12 +11,12 @@
 
 #include "pricer_modes.h"
 #include "../regression_t.h"
+#include "../signal_logic.h"
 #include "ploutus/time/utils.h"
 #include "ploutus/log/logger_t.h"
 #include "ploutus/utils/signal_parser_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
-#include "../signal_logic.h"
 
 using ploutus::utils::strategy_parser_t;
 using namespace ploutus::pricer::strategy;

@@ -14,19 +14,19 @@
  * 配置见 init_top_param（本文件）。
  */
 
-#include "pricer_modes.h"
 #include "../utils.h"
+#include "pricer_modes.h"
+#include "../signal_logic.h"
 #include "../regression_t.h"
 #include "ploutus/utils/signal_parser_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
-#include "../signal_logic.h"
 
 using namespace ploutus::pricer::strategy;
-using ploutus::utils::strategy_parser_t;
 using ploutus::time::str2nano;
 using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
+using ploutus::utils::strategy_parser_t;
 
 // 解析 TOP 策略 conf；trade_logic 缺省时 standardized=true→Std，否则 Top。
 void top_mode_t::init_top_param(const std::string& strategy, top_param_t& param)

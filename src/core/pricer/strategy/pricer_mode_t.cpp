@@ -5,12 +5,12 @@
  * pricer_mode_t 基类实现 — regression_t 状态的别名绑定、公共操作转发、按 pricer_type 建模式。
  */
 
-#include "pricer_mode_t.h"
 #include "regression_t.h"
+#include "pricer_mode_t.h"
 #include "modes/pricer_modes.h"
 
-#include <stdexcept>
 #include <string>
+#include <stdexcept>
 
 using namespace ploutus::pricer::strategy;
 

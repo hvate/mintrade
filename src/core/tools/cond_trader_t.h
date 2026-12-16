@@ -18,13 +18,13 @@
 #define __PLOUTUS_PRICER_COND_TRADER_T__
 
 #include "protobuf/order_t.pb.h"
-#include "protobuf/market_data_t.pb.h"
 #include "ploutus/protobuf/msg_t.h"
+#include "protobuf/market_data_t.pb.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
 
-#include <atomic>
 #include <mutex>
+#include <atomic>
 #include <string>
 #include <boost/filesystem.hpp>
 

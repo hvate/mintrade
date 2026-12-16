@@ -11,16 +11,16 @@
 #include "pricer_modes.h"
 #include "../utils.h"
 #include "../regression_t.h"
+#include "../signal_logic.h"
 #include "ploutus/utils/signal_parser_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
-#include "../signal_logic.h"
 
-using ploutus::time::str2nano;
-using ploutus::utils::strategy_parser_t;
 using namespace ploutus::pricer::strategy;
+using ploutus::time::str2nano;
 using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
+using ploutus::utils::strategy_parser_t;
 
 void bar_interval_mode_t::init_bar_interval_param(const std::string& strategy, bar_interval_param_t& param)
 {

@@ -7,8 +7,8 @@
 #ifndef __PLOUTUS_UTILS_STRATEGY_PARSER_T__
 #define __PLOUTUS_UTILS_STRATEGY_PARSER_T__
 
-#include <cstdint>
 #include <map>
+#include <cstdint>
 #include <string>
 #include <vector>
 

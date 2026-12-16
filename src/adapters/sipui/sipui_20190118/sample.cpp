@@ -2,47 +2,31 @@
  * 2026 Hvate
  * All rights reserved.
  */
-#include <iostream>
-#include <fstream>
 #include "sipui2wap.h"
-
-
-
 #include "tshmarket.h"
 #include "tszmarket.h"
+#include "thkmarket.h"
+#include "tnqmarket.h"
+#include "tinemarket.h"
+#include "tdcemarket.h"
 #include "tshfemarket.h"
 #include "tshopmarket.h"
 #include "tszopmarket.h"
-#include "tinemarket.h"
-#include "tdcemarket.h"
-#include "tcffexmarket.h"
 #include "tczcemarket.h"
-#include "thkmarket.h"
 #include "tshhkmarket.h"
 #include "tszhkmarket.h"
 #include "tzzzsmarket.h"
-#include "tnqmarket.h"
+#include "tcffexmarket.h"
 
-
-
-#include <string>
-#include <string.h>
 #include <map>
-//#include <algorithm>
-//#include <sstream>
+#include <string>
+#include <vector>
+#include <fstream>
+#include <iostream>
+#include <string.h>
+
 #include <time.h>
 #include <assert.h>
-#include <vector>
-//#include <io.h>
-//#include <direct.h>
-
-
-#ifndef _WIN32
-//#include <dlfcn.h>
-#endif // !_WIN32
-
-using namespace std;
-
 
 std::string tstoHex(const char* s, const int iLen, int iSplit = 16)
 {
@@ -61,19 +45,17 @@ std::string tstoHex(const char* s, const int iLen, int iSplit = 16)
 }
 
 
-
-vector<string> sepstr(const string &sStr, const string& sSep, bool withEmpty = false)
+std::vector<std::string> sepstr(const std::string& sStr, const std::string& sSep, bool withEmpty = false)
 {
-    vector<string> vt;
-
-    string::size_type pos = 0;
-    string::size_type pos1 = 0;
+    std::vector<std::string> vt;
+    std::string::size_type pos = 0;
+    std::string::size_type pos1 = 0;
 
     while (true)
     {
-        string s;
+        std::string s;
         pos1 = sStr.find_first_of(sSep, pos);
-        if (pos1 == string::npos)
+        if (pos1 == std::string::npos)
         {
             if (pos + 1 <= sStr.length())
             {
@@ -112,11 +94,10 @@ vector<string> sepstr(const string &sStr, const string& sSep, bool withEmpty = f
     return vt;
 }
 
-string to_upper(const string &s)
+std::string to_upper(const std::string &s)
 {
-    string sString = s;
-
-    for (string::iterator iter = sString.begin(); iter != sString.end(); ++iter)
+    std::string sString = s;
+    for (auto iter = sString.begin(); iter != sString.end(); ++iter)
     {
         *iter = toupper(*iter);
     }
@@ -162,8 +143,6 @@ void _cdecl DoMsg(T_SIPTAGMSG* ptag, void* pParam);//������Ϣ�Ĵ�
 void _cdecl OnReadSc(T_SCITEMEX scs[], unsigned int uitems, void* pParam);//������Ļص���������
 
 
-
-
 //todo
 struct stdParam
 {
@@ -179,9 +158,7 @@ std::map<int, std::vector<stdParam> > mTickFormat;
 
 class SipV2UITest : public CSipUi2 {
 public:
-    SipV2UITest(const char* address, int port, int heartbeat,
-        const char* user, const char* password,
-        int mode, bool asyn)
+    SipV2UITest(const char* address, int port, int heartbeat, const char* user, const char* password, int mode, bool asyn)
         : address_(address)
         , port_(port)
         , user_(user)
@@ -203,34 +180,36 @@ public:
         const std::string sDllPath = "libsipui2x64.so";
 #endif
 
-
-
-        if (!Load(sDllPath.c_str())) {
-            std::cout << "load " << sDllPath << "  failed!" << std::endl;
-        }
-        else {
+        if (Load(sDllPath.c_str())) 
+        {
             std::cout << "load:" << sDllPath << std::endl;
         }
+        else 
+        {
+            std::cout << "load " << sDllPath << "  failed!" << std::endl;
+        }
 
     }
-    ~SipV2UITest() {
-        //nothing
-    }
-    int Start() {
-        if (!UIOpen(OnNotifyMsg, this)) {
+
+    ~SipV2UITest() { }
+
+    int Start() 
+    {
+        if (!UIOpen(OnNotifyMsg, this)) 
+        {
             std::cout << "ui open error!" << std::endl;
             return -1;
         }
 
-
-
-        SIPRET rt = UISetKeepAlive(heartbeat_,30,1,3);
+        SIPRET rt = UISetKeepAlive(heartbeat_, 30, 1, 3);
         std::cout << "set keepalive heartbeat:" << heartbeat_ << ",ret:" << rt << "," << GetErrDes(rt) << std::endl;
 
         rt = UIConnect(address_.c_str(), port_, user_.c_str(), password_.c_str(), mode_, asyn_);
         std::cout << "connect ret:" << rt << "," << GetErrDes(rt) << ",asyn_:" << (asyn_?"true":"false") << std::endl;
         if (rt != SIPE_OK)
+        {
             std::cout << "ui login error! code: " << GetErrDes(rt) << std::endl;
+        }
         return 0;
     }
 
@@ -251,6 +230,7 @@ public:
     inline void setConsistantPositionPrint(bool b) { bConstantPosPrint_ = b; }
     inline bool getConsistantPositionPrint() { return bConstantPosPrint_; }
     inline bool getAsynStatus() { return asyn_; };
+
 private:
     std::string address_;
     int port_;
@@ -264,7 +244,8 @@ private:
 
 };
 
-static const char* GetErrDes(T_I32 icode) {
+static const char* GetErrDes(T_I32 icode) 
+{
     static const char* pnull = "NULL";
     static const struct MSGCODE {
         T_I32		icode;	///< ������
@@ -978,15 +959,13 @@ static void __stdcall OnNotifyMsg(TPKG_SIP* pPkg, CBPARAM pParam) {
         TPKG_SIP_TAGERR* p = (TPKG_SIP_TAGERR*)pPkg;
         T_U16 i;
         for (i = 0; i < p->TagNum; i++)
+        {
             printf("OnNotify:Tag = %s,errcode = %d,errdes = %s\n", p->TagErr[i].TagCode, p->TagErr[i].Errcode, GetErrDes(p->TagErr[i].Errcode));
+        }
     }
     else
         printf("OnNotify PkgCode = %d,PkgSize = %d\n", pPkg->PkgCode, pPkg->PkgSize);
 }
-
-
-
-
 
 
 std::string safecode(const std::string& code)
@@ -1005,27 +984,24 @@ void PrtLine()
 void help(bool clear = true)
 {
 
-    printf("help                      :help or h\n");
-    printf("exit/ver                  :exit/ver\n");
-    printf("set                       :set ip [port user pass ]\n");
-    printf("clear                     :clear/cls/stop\n");
-    printf("view                      :view sh.600004.L2 sh.600600.zc\n");
-    printf("grep                      :grep key\n");
-    printf("code demo                 :SZ.000002.L2/ZC/ZW/WD/L1 \n");
-    printf("code demo                 :SH.600600.L2/ZC/WD  SHOP.10001234.L1\n");
-    printf("code demo                 :SHFE.rb1810.L1  DCE.m1809.L1 CFE.IF1809.L1 CZCE.AP901.L1 INE.sc1809.L1 PT.831550.L1 ZZZS.000001.ZK\n");
-    printf("code demo                 :SZHK/SHHK.00700.L1 HK.00700.L2\n");
+    printf("help          :help or h\n");
+    printf("exit/ver      :exit/ver\n");
+    printf("set           :set ip [port user pass ]\n");
+    printf("clear         :clear/cls/stop\n");
+    printf("view          :view sh.600004.L2 sh.600600.zc\n");
+    printf("grep          :grep key\n");
+    printf("code demo     :SZ.000002.L2/ZC/ZW/WD/L1 \n");
+    printf("code demo     :SH.600600.L2/ZC/WD  SHOP.10001234.L1\n");
+    printf("code demo     :SHFE.rb1810.L1  DCE.m1809.L1 CFE.IF1809.L1 CZCE.AP901.L1 INE.sc1809.L1 PT.831550.L1 ZZZS.000001.ZK\n");
+    printf("code demo     :SZHK/SHHK.00700.L1 HK.00700.L2\n");
 
     PrtLine();
 }
 
 
-
-int main(int argc, char* argv[]) {
-
+int main(int argc, char* argv[]) 
+{
     SipV2UITest* test = new SipV2UITest("127.0.0.1", 10052, 0, "jytest","admin", LOGIN_NR, false);
-
-
 
     help(false);
     std::string input;
@@ -1035,13 +1011,11 @@ int main(int argc, char* argv[]) {
         {
             input += std::string(argv[i]) + " ";
         }
-
         std::cout << "use command param:[" << input << "]" << std::endl;
     }
 
     while( std::getline(std::cin,input))
     {
-
         if (input == "vv")
         {
             input = "set 172.24.151.179";
@@ -1085,8 +1059,6 @@ int main(int argc, char* argv[]) {
                 return -1;
             }
         }
-
-
         else if (sCommand == "grep")
         {
             g_sGrepKey = vIn.size() >= 2 ?vIn[1] :"";
@@ -1104,29 +1076,24 @@ int main(int argc, char* argv[]) {
                 std::cout << "<" << j << "> sub:" << sCode << std::endl;
             }
 
-            //�����ǰ�Ķ���
             test->UIUnSubscribeAll();
-
             g_SubTagCount = vIn.size() - 1;
-
             SIPRET rt = test->UISubscribeTags(&g_subTags[0], g_SubTagCount);
             if (rt)
             {
                 std::cout << "sub faild." << rt << std::endl;
             }
         }
-
-
         else
         {
             help();
         }
 
-
     }//end while
 
     test->UIUnSubscribeAll();
     test->Stop();
+
     return 0;
 }
 

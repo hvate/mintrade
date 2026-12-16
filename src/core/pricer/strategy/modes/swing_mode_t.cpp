@@ -11,8 +11,8 @@
 
 #include "pricer_modes.h"
 #include "../regression_t.h"
-#include "ploutus/utils/strategy_parser_t.h"
 #include "../signal_logic.h"
+#include "ploutus/utils/strategy_parser_t.h"
 
 using ploutus::time::nano_to_string;
 using ploutus::utils::strategy_parser_t;

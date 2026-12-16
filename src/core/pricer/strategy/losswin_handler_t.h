@@ -318,7 +318,7 @@ namespace ploutus
 
                     double multiplier_;                                  // 合约乘数；盈亏和价位、tick 的换算
                     std::string contract_;                               // trade_symbol 合约名
-                    types::market_data_t* market_data_;                 // ACK_MKT 绑定；flat/market 定价来源
+                    types::market_data_t* market_data_;                  // ACK_MKT 绑定；flat/market 定价来源
                     std::map<uint64_t, order_stat_t> removed_orders_;    // 已终态移除的 bracket 统计缓存
 
                     std::string tag_;                                    // 日志前缀

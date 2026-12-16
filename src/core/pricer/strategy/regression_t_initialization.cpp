@@ -254,7 +254,6 @@ static inline void init_trading_hours(const std::string& strategy, trading_hours
         std::vector<std::string> force_flat_times = strategy_parser_t::get_str_vec_param(strategy, "force_flat_times");
         trading_hours.set_trading_hours(hours, stime, etime, force_flat_times, force_flat_seconds);
     }
-
 }
 
 // 策略总初始化：由 new_strategy() 在构造后立即调用。

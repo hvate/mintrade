@@ -8,15 +8,15 @@
 #include "cond_trader_t.h"
 #include "ploutus/utils/csv_t.h"
 #include "ploutus/log/logger_t.h"
-#include "ploutus/trade/self_trade/self_trader_t.h"
-#include "ploutus/trade/server/trade_server_t.h"
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
+#include "ploutus/utils/parse_number.h"
 #include "ploutus/time/calendar_time_t.h"
+#include "ploutus/trade/server/trade_server_t.h"
+#include "ploutus/trade/self_trade/self_trader_t.h"
 
 #include <cctype>
 #include <cstdlib>
-#include <ploutus/utils/parse_number.h>
 
 using namespace ploutus::pricer;
 using ploutus::utils::csv_t;
@@ -46,9 +46,11 @@ void cond_trader_t::do_parse_mode(const std::string& mode)
         case 'B':
             flags_ |= BUY_BIT;
             break;
+
         case 'S':
             flags_ &= ~BUY_BIT;
             break;
+
         default:
             PLOUTUS_LOGW("{} unknown side '{}' in mode '{}', expect B or S", k_log_tag, mode[0], mode);
             return;
@@ -61,22 +63,27 @@ void cond_trader_t::do_parse_mode(const std::string& mode)
             case 'I':
                 flags_ |= IMMEDIATE_BIT;
                 break;
+
             case 'O':
                 direction_ = place_order_t::OPEN;
                 direction_set_ = true;
                 break;
+
             case 'C':
                 direction_ = place_order_t::CLOSE;
                 direction_set_ = true;
                 break;
+
             case 'T':
                 direction_ = place_order_t::CLOSE_TODAY;
                 direction_set_ = true;
                 break;
+
             case 'Y':
                 direction_ = place_order_t::CLOSE_YESTERDAY;
                 direction_set_ = true;
                 break;
+
             default:
                 PLOUTUS_LOGW("{} ignore unknown flag '{}' in mode '{}'", k_log_tag, mode[i], mode);
                 break;

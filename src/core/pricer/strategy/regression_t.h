@@ -36,9 +36,9 @@
 #include "ploutus/signal/signal_t.h"
 #include "protobuf/market_data_t.pb.h"
 #include "ploutus/interface/sender_i.h"
+#include "ploutus/time/trading_hours_t.h"
 #include "ploutus/interface/receptor_i.h"
 #include "ploutus/interface/lifecycle_i.h"
-#include "ploutus/time/trading_hours_t.h"
 
 #include <map>
 #include <mutex>

@@ -5,13 +5,12 @@
  * md_exchange_t — 把中金所 L2 行情接口（MdPcap.h）包成 FTDC 行情模板要的 API / SPI，再实例化模板（五档映射用 to_l5_market_data_t）。
  */
 
-#include <ploutus/utils/cstr_copy.h>
-#include "md_exchange_t.h"
-
 #include <MdPcap.h>
+#include "md_exchange_t.h"
 #include "CffexApiStruct.h"
 
 #include <ploutus/log/logger_t.h>
+#include <ploutus/utils/cstr_copy.h>
 #include <ploutus/exchange/ftdc/md_exchange_imp_t.h>
 
 #include <sstream>
@@ -49,6 +48,7 @@ namespace ploutus
                     return oss.str();
                 }
             };
+
             template<>
             struct md_day_traits<CUstpFtdcDepthMarketDataField>
             {
@@ -64,29 +64,29 @@ namespace ploutus
                 void operator()(market_data_t& to, const CUstpFtdcDepthMarketDataField& from, uint64_t nano_since_epoch) 
                 {
                     to_ex_market_data_t<CUstpFtdcDepthMarketDataField>::operator()(to, from, nano_since_epoch);
-                    auto bid2 = to.bid_size() >1 ? to.mutable_bid(1) : to.add_bid();
-                    auto ask2 = to.ask_size() >1 ? to.mutable_ask(1) : to.add_ask();
+                    auto bid2 = to.bid_size() > 1 ? to.mutable_bid(1) : to.add_bid();
+                    auto ask2 = to.ask_size() > 1 ? to.mutable_ask(1) : to.add_ask();
                     bid2->set_price(from.BidPrice2);
                     bid2->set_volume(from.BidVolume2);
                     ask2->set_price(from.AskPrice2);
                     ask2->set_volume(from.AskVolume2);
 
-                    auto bid3 = to.bid_size() >2 ? to.mutable_bid(2) : to.add_bid();
-                    auto ask3 = to.ask_size() >2 ? to.mutable_ask(2) : to.add_ask();
+                    auto bid3 = to.bid_size() > 2 ? to.mutable_bid(2) : to.add_bid();
+                    auto ask3 = to.ask_size() > 2 ? to.mutable_ask(2) : to.add_ask();
                     bid3->set_price(from.BidPrice3);
                     bid3->set_volume(from.BidVolume3);
                     ask3->set_price(from.AskPrice3);
                     ask3->set_volume(from.AskVolume3);
 
-                    auto bid4 = to.bid_size() >3 ? to.mutable_bid(3) : to.add_bid();
-                    auto ask4 = to.ask_size() >3 ? to.mutable_ask(3) : to.add_ask();
+                    auto bid4 = to.bid_size() > 3 ? to.mutable_bid(3) : to.add_bid();
+                    auto ask4 = to.ask_size() > 3 ? to.mutable_ask(3) : to.add_ask();
                     bid4->set_price(from.BidPrice4);
                     bid4->set_volume(from.BidVolume4);
                     ask4->set_price(from.AskPrice4);
                     ask4->set_volume(from.AskVolume4);
 
-                    auto bid5 = to.bid_size() >4 ? to.mutable_bid(4) : to.add_bid();
-                    auto ask5 = to.ask_size() >4 ? to.mutable_ask(4) : to.add_ask();
+                    auto bid5 = to.bid_size() > 4 ? to.mutable_bid(4) : to.add_bid();
+                    auto ask5 = to.ask_size() > 4 ? to.mutable_ask(4) : to.add_ask();
                     bid5->set_price(from.BidPrice5);
                     bid5->set_volume(from.BidVolume5);
                     ask5->set_price(from.AskPrice5);

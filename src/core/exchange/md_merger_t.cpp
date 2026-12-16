@@ -13,29 +13,29 @@
 
 #include "md_merger_t.h"
 #include "ploutus/log/logger_t.h"
-#include "ploutus/monitor/alert_center_t.h"
 #include "protobuf/market_data_t.pb.h"
 #include "protobuf/subscription_t.pb.h"
+#include "ploutus/monitor/alert_center_t.h"
 
-#include <algorithm>
+#include <ctime>
 #include <atomic>
 #include <cstdlib>
-#include <ctime>
-#include <deque>
-#include <exception>
 #include <map>
+#include <deque>
 #include <mutex>
+#include <algorithm>
+#include <exception>
 #include <stdexcept>
 
-using namespace ploutus::exchange;
 using namespace std::chrono;
-using ploutus::i::receptor_i;
+using namespace ploutus::exchange;
 using ploutus::i::sender_i;
+using ploutus::i::receptor_i;
 using ploutus::protobuf::msg_t;
 using ploutus::protobuf::market_data_t;
 using ploutus::protobuf::subscription_t;
-using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::unsubscription_t;
+using ploutus::protobuf::subscription_result_t;
 using ploutus::protobuf::unsubscription_result_t;
 
 namespace
@@ -92,10 +92,10 @@ namespace
     {
         int64_t session_ms = 0;
         int64_t volume = 0;
-        double last_price = 0;
-        double bid_price = 0;
+        double  last_price = 0;
+        double  bid_price = 0;
         int64_t bid_volume = 0;
-        double ask_price = 0;
+        double  ask_price = 0;
         int64_t ask_volume = 0;
 
         bool operator==(const tick_key_t& other) const
@@ -267,17 +267,19 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
 
         void send(msg_t& req, const std::shared_ptr<receptor_i>& receptor)
         {
-            if (req.type == msg_t::SUB_MKT)
+            switch (req.type)
             {
-                subscribe(*static_cast<const subscription_t*>(req.buf), receptor);
-            }
-            else if (req.type == msg_t::UNS_MKT)
-            {
-                unsubscribe(*static_cast<const unsubscription_t*>(req.buf), receptor);
-            }
-            else
-            {
-                PLOUTUS_LOGE("{} unsupported request type={}", k_log_tag, static_cast<int>(req.type));
+                case msg_t::SUB_MKT:
+                    subscribe(*static_cast<const subscription_t*>(req.buf), receptor);
+                    break;
+
+                case msg_t::UNS_MKT:
+                    unsubscribe(*static_cast<const unsubscription_t*>(req.buf), receptor);
+                    break;
+
+                default:
+                    PLOUTUS_LOGE("{} unsupported request type={}", k_log_tag, static_cast<int>(req.type));
+                    break;
             }
         }
 
@@ -554,13 +556,9 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
             }
 
             if (result.is_accept())
-            {
                 PLOUTUS_LOGI("{} source accepted name={} source={}", k_log_tag, feed.sub.name(), sources_[source]->name);
-            }
             else
-            {
                 PLOUTUS_LOGW("{} source rejected name={} source={} (no backup from this source)", k_log_tag, feed.sub.name(), sources_[source]->name);
-            }
 
             if (reject_now)
             {
@@ -801,13 +799,13 @@ class md_merger_t::impl_t : public std::enable_shared_from_this<impl_t>
         }
 
     private:
+        std::mutex table_mutex_;
         const options_t options_;
         const int64_t utc_offset_ms_;
-        std::vector<std::unique_ptr<source_state_t>> sources_;
-        std::mutex table_mutex_;
-        std::map<std::string, std::shared_ptr<feed_t>> feeds_;
-        std::atomic<int64_t> last_any_tick_ns_{ 0 };
         std::atomic<int64_t> active_since_ns_{ 0 };
+        std::atomic<int64_t> last_any_tick_ns_{ 0 };
+        std::vector<std::unique_ptr<source_state_t>> sources_;
+        std::map<std::string, std::shared_ptr<feed_t>> feeds_;
 };
 
 md_merger_t::md_merger_t(std::vector<source_t> sources)

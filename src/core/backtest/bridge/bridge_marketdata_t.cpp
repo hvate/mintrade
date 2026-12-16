@@ -9,10 +9,10 @@
 #include "bridge_marketdata_t.h"
 #include "ploutus/protobuf/storage_t.h"
 #include "protobuf/subscription_t.pb.h"
-#include "ploutus/trade/server/trade_server_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/signal_parser_t.h"
 #include "ploutus/exchange/md_monitor_t.h"
+#include "ploutus/trade/server/trade_server_t.h"
 
 using boost::filesystem::path;
 
@@ -47,61 +47,66 @@ class bridge_marketdata_t::tick_replay_feed_t : public ploutus::i::sender_i, pub
 
         virtual void send(msg_t& msg, std::shared_ptr<ploutus::i::receptor_i> receptor) final
         {
-            if (msg.type == msg_t::SUB_SYM)
+            switch (msg.type)
             {
-                auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);
-                PLOUTUS_LOGD("[bridge_marketdata] sub sym {}", sub_mkt.name());
+                case msg_t::UNS_SIG:
+                    break;
 
-                if (!sub_mkt.is_local())
+                case msg_t::SUB_SIG:
+                    break;
+                
+                case msg_t::UNS_SYM:
                 {
-                    PLOUTUS_LOGW("[bridge_marketdata] reject non-local symbol subscription {}", sub_mkt.name());
-                    market_data_t md;
-                    md.contract = sub_mkt.name();
-                    md.is_accept = false;
-                    msg_t ack = { msg_t::ACK_MKT, &md };
-                    receptor->recv(ack);
-                    return;
-                }
+                    PLOUTUS_LOGI("[bridge_marketdata] unsubscribe symbol");
+                    std::set<std::string> unused_contracts;
+                    unregister_receptor(receptor, unused_contracts);
 
-                if (!symbol_parser_t::has_contract(sub_mkt.name()))
+                    unsubscription_result_t result;
+                    result.set_is_complete(true);
+                    msg_t ack = { msg_t::AKU_MKT, &result };
+                    receptor->recv(ack);
+                }
+                break;
+
+                case msg_t::SUB_SYM:
                 {
-                    PLOUTUS_LOGW("[bridge_marketdata] reject invalid symbol subscription {}", sub_mkt.name());
-                    market_data_t md;
-                    md.contract = sub_mkt.name();
-                    md.is_accept = false;
-                    msg_t ack = { msg_t::ACK_MKT, &md };
+                    auto& sub_mkt = *static_cast<subscription_t*>(msg.buf);
+                    PLOUTUS_LOGD("[bridge_marketdata] sub sym {}", sub_mkt.name());
+
+                    if (!sub_mkt.is_local())
+                    {
+                        PLOUTUS_LOGW("[bridge_marketdata] reject non-local symbol subscription {}", sub_mkt.name());
+                        market_data_t md;
+                        md.contract = sub_mkt.name();
+                        md.is_accept = false;
+                        msg_t ack = { msg_t::ACK_MKT, &md };
+                        receptor->recv(ack);
+                        return;
+                    }
+
+                    if (!symbol_parser_t::has_contract(sub_mkt.name()))
+                    {
+                        PLOUTUS_LOGW("[bridge_marketdata] reject invalid symbol subscription {}", sub_mkt.name());
+                        market_data_t md;
+                        md.contract = sub_mkt.name();
+                        md.is_accept = false;
+                        msg_t ack = { msg_t::ACK_MKT, &md };
+                        receptor->recv(ack);
+                        return;
+                    }
+
+                    auto contract = symbol_parser_t::get_contract(sub_mkt.name());
+                    add_md(contract);
+                    msg_t ack = { msg_t::ACK_MKT, &market_data_by_contract_[contract] };
+                    td_->recv(ack);
                     receptor->recv(ack);
-                    return;
+                    register_receptor(contract, receptor);
                 }
+                break;
 
-                auto contract = symbol_parser_t::get_contract(sub_mkt.name());
-                add_md(contract);
-                msg_t ack = { msg_t::ACK_MKT, &market_data_by_contract_[contract] };
-                td_->recv(ack);
-                receptor->recv(ack);
-                register_receptor(contract, receptor);
-            }
-            else if (msg.type == msg_t::SUB_SIG)
-            {
-            }
-            else if (msg.type == msg_t::UNS_SYM)
-            {
-                PLOUTUS_LOGI("[bridge_marketdata] unsubscribe symbol");
-                std::set<std::string> unused_contracts;
-                unregister_receptor(receptor, unused_contracts);
-
-                unsubscription_result_t result;
-                result.set_is_complete(true);
-                msg_t ack = { msg_t::AKU_MKT, &result };
-                receptor->recv(ack);
-            }
-            else if (msg.type == msg_t::UNS_SIG)
-            {
-            }
-            else
-            {
-                PLOUTUS_LOGD("[bridge_marketdata] msg type {}", msg.type);
-                return;
+                default:
+                    PLOUTUS_LOGD("[bridge_marketdata] msg type {}", msg.type);
+                    return;
             }
         }
 

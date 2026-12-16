@@ -4,11 +4,12 @@
  *
  * td_exchange_t — 用 USTP 的 TraderApi 实例化 FTDC 交易模板：报单字段转换、本地报单号、委托状态映射、持仓查询。
  */
-#include <ploutus/utils/cstr_copy.h>
 #include "td_exchange_t.h"
 #include "USTPFtdcTraderApi.h"
-#include "ploutus/log/logger_t.h"
-#include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
+
+#include <ploutus/log/logger_t.h>
+#include <ploutus/utils/cstr_copy.h>
+#include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
 
 #include <math.h>
 
@@ -123,33 +124,18 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
           ploutus::utils::copy_cstr(to.UserOrderActionLocalID, format_local_id(calendar_time_t::local_time().nano_since_epoch()));
 
-          PLOUTUS_LOGD(
-                  "[ustp] Send CUstpFtdcOrderActionField: ("
-                  "{} {} {} {} {} {} {} {} {} {} {})",
-                  to.ExchangeID,
-                  to.OrderSysID,
-                  to.BrokerID,
-                  to.InvestorID,
-                  to.UserID,
-                  to.UserOrderActionLocalID,
-                  to.UserOrderLocalID,
-                  to.ActionFlag,
-                  to.LimitPrice,
-                  to.VolumeChange,
-                  to.BusinessLocalID);
+          PLOUTUS_LOGD("[ustp] Send CUstpFtdcOrderActionField: ({} {} {} {} {} {} {} {} {} {} {})", 
+            to.ExchangeID, to.OrderSysID, to.BrokerID, to.InvestorID, to.UserID,
+            to.UserOrderActionLocalID, to.UserOrderLocalID, to.ActionFlag, to.LimitPrice, to.VolumeChange, to.BusinessLocalID);
       }
 
       virtual std::string do_proto2td_order(const place_order_t& from, CUstpFtdcInputOrderField& to) override final
       {
           ploutus::utils::copy_field(to.InstrumentID, from.contract(), "InstrumentID");
-          if (investor_.empty())
-          {
-              ploutus::utils::copy_cstr(to.InvestorID, to.UserID + strlen(to.BrokerID));
-          }
-          else
-          {
+          if (!investor_.empty())
               ploutus::utils::copy_cstr(to.InvestorID, investor_);
-          }
+          else
+              ploutus::utils::copy_cstr(to.InvestorID, to.UserID + strlen(to.BrokerID));
 
           const double ZERO = 0.0;
           to.OrderPriceType = USTP_FTDC_OPT_LimitPrice;
@@ -337,6 +323,26 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 
           switch(order.OrderStatus)
           {
+              case USTP_FTDC_OS_AllTraded:
+              case USTP_FTDC_OS_PartTradedQueueing:
+                  return false;
+
+              case USTP_FTDC_OS_PartTradedNotQueueing:
+                  // 不置 done：这笔委托要由之后的成交回报收尾；
+                  // 这里置了 done，Td 会删掉委托结果，后到的成交回报就找不到它了
+                  result.set_remain_volume(order.VolumeTraded * sign);
+                  result.set_cancel_volume(order.VolumeRemain * sign);
+                  result.set_cancel(order.VolumeRemain * sign);
+                  break;
+
+              case USTP_FTDC_OS_NoTradeNotQueueing:
+                  result.set_status(order_result_t::CANCEL);
+                  result.set_cancel(order.VolumeRemain * sign);
+                  result.set_cancel_volume(order.VolumeRemain * sign);
+                  result.set_remain_volume(0);
+                  result.set_done(true);
+                  break;
+
               case USTP_FTDC_OS_Canceled:
                   if (order.VolumeTraded == 0)
                   {
@@ -356,23 +362,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
                       result.set_remain_volume(result.remain_volume() - result.cancel());
                       break;
                   }
-              case USTP_FTDC_OS_PartTradedNotQueueing:
-                  // 不置 done：这笔委托要由之后的成交回报收尾；
-                  // 这里置了 done，Td 会删掉委托结果，后到的成交回报就找不到它了
-                  result.set_remain_volume(order.VolumeTraded * sign);
-                  result.set_cancel_volume(order.VolumeRemain * sign);
-                  result.set_cancel(order.VolumeRemain * sign);
-                  break;
-              case USTP_FTDC_OS_NoTradeNotQueueing:
-                  result.set_status(order_result_t::CANCEL);
-                  result.set_cancel(order.VolumeRemain * sign);
-                  result.set_cancel_volume(order.VolumeRemain * sign);
-                  result.set_remain_volume(0);
-                  result.set_done(true);
-                  break;
-              case USTP_FTDC_OS_AllTraded:
-              case USTP_FTDC_OS_PartTradedQueueing:
-                  return false;
+
               default:
                   break;
           }

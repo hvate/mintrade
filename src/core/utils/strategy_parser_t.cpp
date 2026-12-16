@@ -10,8 +10,8 @@
 #include "ploutus/log/logger_t.h"
 
 #include <cmath>
-#include <stdexcept>
 #include <vector>
+#include <stdexcept>
 
 using ploutus::conf::conf_t;
 using namespace ploutus::utils;

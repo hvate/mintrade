@@ -110,9 +110,9 @@ namespace ploutus
                     static void fast_trading_logic(fast_mode_t* mode, std::string tag,
                         regression_stat_t stat, symbol_info_t symbol, take_param_t param, uint64_t md_time);
 
-                    fast_quote_t fast_quote_;                  // 末次 PUB_MKT 时的买卖一档；snapshot_mutex_ 保护
-                    std::atomic<bool> fast_in_flight_{false};  // 延迟单已登记、尚未发完；期间不再登记新的
-                    std::atomic<bool> fast_tradable_{false};   // TRADING + 交易时段 + 行情正常
+                    fast_quote_t fast_quote_;                     // 末次 PUB_MKT 时的买卖一档；snapshot_mutex_ 保护
+                    std::atomic<bool> fast_in_flight_{false};     // 延迟单已登记、尚未发完；期间不再登记新的
+                    std::atomic<bool> fast_tradable_{false};      // TRADING + 交易时段 + 行情正常
                     runtime::actor_t executor_{ "[fast_mode]" };  // 延迟单执行器；须最后声明（最先析构并 join）
             };
 

@@ -11,16 +11,16 @@
 #include "pricer_modes.h"
 #include "../utils.h"
 #include "../regression_t.h"
+#include "../signal_logic.h"
 #include "ploutus/utils/signal_parser_t.h"
 #include "ploutus/utils/symbol_parser_t.h"
 #include "ploutus/utils/strategy_parser_t.h"
-#include "../signal_logic.h"
 
 using namespace ploutus::pricer::strategy;
 using ploutus::time::str2nano;
-using ploutus::utils::strategy_parser_t;
 using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
+using ploutus::utils::strategy_parser_t;
 
 void volume_bar_mode_t::init_volume_bar_param(const std::string& strategy, volume_bar_param_t& param)
 {

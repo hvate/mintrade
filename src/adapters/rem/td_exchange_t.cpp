@@ -5,10 +5,10 @@
  * td_exchange_t — 把 REM 的 EesTraderApi 包成 FTDC 交易模板要的 API / SPI，再实例化模板；应答不带请求号的查询按发查询时记下的请求号归位。
  */
 
-#include <ploutus/utils/cstr_copy.h>
 #include "EesTraderApi.h"
 #include "td_exchange_t.h"
-#include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
+#include <ploutus/utils/cstr_copy.h>
+#include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
 
 #include <mutex>
 #include <math.h>
@@ -52,9 +52,9 @@ namespace ploutus
 
 namespace
 {
-    std::string rem_uint_date(unsigned int d)
+    std::string rem_uint_date(unsigned int date)
     {
-        return d ? std::to_string(d) : std::string();
+        return date ? std::to_string(date) : std::string();
     }
 
     int rem_order_sign(EES_SideType side)
@@ -152,7 +152,6 @@ namespace
             {
                 PLOUTUS_LOGI("[rem] RegisterFront {}", pszFrontAddress);
                 getIpAndPortFromAddr(pszFrontAddress, ip_, &port_);
-               
             }
 
             void RegisterSpi(EESTraderEvent* pSpi)
@@ -699,7 +698,6 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               std::unique_lock<std::mutex> lock(mutex_);
               client2market_[order.m_ClientOrderToken] = order.m_CustomField;
           }
-
           return std::to_string(order.m_ClientOrderToken);
       }
 

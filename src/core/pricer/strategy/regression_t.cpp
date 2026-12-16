@@ -20,8 +20,8 @@
 #include "regression_t.h"
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/utils/symbol_parser_t.h"
-#include "ploutus/utils/strategy_parser_t.h"
 #include "ploutus/monitor/alert_center_t.h"
+#include "ploutus/utils/strategy_parser_t.h"
 
 using namespace ploutus::pricer::strategy;
 
@@ -334,10 +334,9 @@ void regression_t::on_pub_mkt(const ploutus::types::market_snapshot_t* tick)
         PLOUTUS_LOGW("[regression] market_data_ is null, skipping PUB_MKT");
         return;
     }
-    refresh_market(tick);
 
+    refresh_market(tick);
     const uint64_t md_time = uint64_t(market_data_->timestamps.exchange);
-    PLOUTUS_LOGD("{} recv PUB_MKT msg contract {} timestamp {}", tag_, market_data_->contract, nano_to_string(md_time));
 
     print_md();
     forward_to_order_chain(msg_t{ msg_t::PUB_MKT, nullptr });

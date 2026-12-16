@@ -19,8 +19,8 @@
 #include "ploutus/log/logger_t.h"
 #include "ploutus/monitor/alert_center_t.h"
 
-#include "Disruptor/RingBuffer.h"
 #include "Disruptor/Sequence.h"
+#include "Disruptor/RingBuffer.h"
 #include "Disruptor/AlertException.h"
 #include "Disruptor/ISequenceBarrier.h"
 #include "Disruptor/BusySpinWaitStrategy.h"
@@ -38,13 +38,13 @@
 #include <sched.h>
 #include <pthread.h>
 
-using ploutus::protobuf::msg_t;
-using ploutus::signal::signal_t;
 using ploutus::types::market_data_t;
-using ploutus::protobuf::td_session_t;
-using ploutus::signal::signal_snapshot_t;
-using ploutus::protobuf::order_result_t;
 using ploutus::types::market_snapshot_t;
+using ploutus::signal::signal_t;
+using ploutus::signal::signal_snapshot_t;
+using ploutus::protobuf::msg_t;
+using ploutus::protobuf::td_session_t;
+using ploutus::protobuf::order_result_t;
 
 namespace ploutus
 {
@@ -113,7 +113,7 @@ namespace ploutus
                         enum class kind_t : uint8_t { feed, report, job };
 
                         kind_t kind = kind_t::feed;
-                        msg_t msg{ msg_t::PUB_MKT, nullptr };   // ACK_* 的 buf 原样保留；回报的 buf 指向下面的副本
+                        msg_t msg{ msg_t::PUB_MKT, nullptr };    // ACK_* 的 buf 原样保留；回报的 buf 指向下面的副本
                         bool has_tick = false;                   // tick 有效
                         market_snapshot_t tick;                  // PUB_MKT / PUB_SIG 入队时的行情
                         std::vector<const signal_t*> signals;    // PUB_SIG 入队时已接受的因子
@@ -384,6 +384,14 @@ namespace ploutus
                             {
                                 switch (event.kind)
                                 {
+                                    case event_t::kind_t::report:
+                                        sink_->on_report_event(event.msg);
+                                        break;
+
+                                    case event_t::kind_t::job:
+                                        if (event.job) sink_->on_job_event(event.job);
+                                        break;
+
                                     case event_t::kind_t::feed:
                                     {
                                         strategy_feed_frame_t frame;
@@ -394,14 +402,6 @@ namespace ploutus
                                         sink_->on_feed_event(event.msg, frame);
                                         break;
                                     }
-
-                                    case event_t::kind_t::report:
-                                        sink_->on_report_event(event.msg);
-                                        break;
-
-                                    case event_t::kind_t::job:
-                                        if (event.job) sink_->on_job_event(event.job);
-                                        break;
                                 }
                             }
                             catch (const std::exception& e)

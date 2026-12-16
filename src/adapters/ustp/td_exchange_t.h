@@ -7,10 +7,11 @@
 #ifndef __USTP_TD_EXCHANGE_T__
 #define __USTP_TD_EXCHANGE_T__
 
+#include <ploutus/protobuf/msg_t.h>
 #include <ploutus/interface/sender_i.h>
 #include <ploutus/interface/lifecycle_i.h>
 #include <ploutus/interface/td_session_source_i.h>
-#include <ploutus/protobuf/msg_t.h>
+
 #include <memory>
 #include <string>
 

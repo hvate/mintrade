@@ -14,25 +14,25 @@
 #include "protobuf/order_t.pb.h"
 #include "protobuf/query_t.pb.h"
 #include "ploutus/log/logger_t.h"
-#include "ploutus/utils/gbk_to_utf8.h"
 #include "ploutus/protobuf/msg_t.h"
+#include "ploutus/utils/gbk_to_utf8.h"
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/interface/receptor_i.h"
 
 #include <map>
 #include <mutex>
-#include <optional>
-#include <string>
-#include <unordered_map>
-#include <unordered_set>
-#include <chrono>
 #include <atomic>
+#include <string>
+#include <chrono>
+#include <thread>
+#include <optional>
+#include <algorithm>
 #include <stdexcept>
 #include <functional>
 #include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
 #include <condition_variable>
-#include <algorithm>
-#include <thread>
 
 template <typename>
 struct function_first_param;
@@ -97,16 +97,13 @@ namespace ploutus
              * ORDER  委托状态变化，主回报流
              * TRADE  逐笔成交
              * ACTION 撤单请求响应
+             * 
+             * 模板参数里的 td_*_field 必须是 trivially copyable 的 C 结构体（CTP 结构体满足）；
+             * union 内按成员赋值，非 POD 类型会 UB。
              */
             struct report_handle_t
             {
                 report_handle_t() = default;
-                report_handle_t(const td_input_order_field_t& order, const td_rsp_field_t& resp, uint64_t now)
-                  : time(now)
-                {
-                    type = PLACE;
-                    data.placed = { order, resp };
-                }
 
                 report_handle_t(const td_trade_field_t& trade, uint64_t now)
                   : time(now)
@@ -120,6 +117,13 @@ namespace ploutus
                 {
                     type = ORDER;
                     data.order = order;
+                }
+
+                report_handle_t(const td_input_order_field_t& order, const td_rsp_field_t& resp, uint64_t now)
+                  : time(now)
+                {
+                    type = PLACE;
+                    data.placed = { order, resp };
                 }
 
                 report_handle_t(const td_input_order_action_t& action, const td_rsp_field_t& resp, uint64_t now)
@@ -219,14 +223,6 @@ namespace ploutus
                 {
                     return data.depth;
                 }
-                else if constexpr (std::is_same_v<result_t, query_instrument_result>)
-                {
-                    return data.instru;
-                }
-                else if constexpr (std::is_same_v<result_t, query_commission_result>)
-                {
-                    return data.commission;
-                }
                 else if constexpr (std::is_same_v<result_t, query_position_t>)
                 {
                     return data.position;
@@ -234,6 +230,14 @@ namespace ploutus
                 else if constexpr (std::is_same_v<result_t, query_placeorder_t>)
                 {
                     return data.placeorder;
+                }
+                else if constexpr (std::is_same_v<result_t, query_instrument_result>)
+                {
+                    return data.instru;
+                }
+                else if constexpr (std::is_same_v<result_t, query_commission_result>)
+                {
+                    return data.commission;
                 }
                 else
                 {
@@ -374,6 +378,8 @@ namespace ploutus
                         }
 
                         if (rep.type != report_t::ORDER) return;
+                        // 外部成交回报不推给 Ts；自成交检查目前只依赖 ORDER 里的累计成交量。
+                        // 如果 Ts 需要逐笔外部成交，在这里补 TRADE 分支并推给 listener。
 
                         const std::string exch_id = do_get_exch_order_id(rep.data.order);
                         const auto receptor = find_external_receptor(exch_id);
@@ -461,22 +467,30 @@ namespace ploutus
 
                     virtual void OnRspOrderAction(td_input_order_action_t* pInputAction, td_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
                     {
-                        if (!pInputAction || !pRspInfo)
+                        if (!pInputAction)
                         {
                             PLOUTUS_LOGE("[ftdc_td] OnRspOrderAction null field request_id={}", nRequestID);
                             return;
                         }
 
-                        if (do_handle_action()) handle(report_t(*pInputAction, *pRspInfo, now_ns()));
-
-                        if (pRspInfo->ErrorID != 0) 
+                        td_rsp_field_t error{};
+                        const td_rsp_field_t* resp = pRspInfo;
+                        if (!resp)
                         {
-                            PLOUTUS_LOGW("[ftdc_td][cancel_order] cancel rejected error_id={} error_msg={}", pRspInfo->ErrorID,
-                                ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg));
+                            error.ErrorID = -1;
+                            resp = &error;
+                            PLOUTUS_LOGW("[ftdc_td] OnRspOrderAction null rsp_info request_id={}, treating as error", nRequestID);
+                        }
+
+                        if (do_handle_action()) handle(report_t(*pInputAction, *resp, now_ns()));
+
+                        if (pRspInfo->ErrorID == 0) 
+                        {
+                            PLOUTUS_LOGD("[ftdc_td][cancel_order] cancel accepted request_id={}", nRequestID);
                         }
                         else 
                         {
-                            PLOUTUS_LOGD("[ftdc_td][cancel_order] cancel accepted request_id={}", nRequestID);
+                            PLOUTUS_LOGW("[ftdc_td][cancel_order] cancel rejected error_id={} error_msg={}", pRspInfo->ErrorID, ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg));
                         }
                     }
 
@@ -486,6 +500,15 @@ namespace ploutus
                         {
                             PLOUTUS_LOGE("[ftdc_td] OnRspOrderInsert null field request_id={}", nRequestID);
                             return;
+                        }
+
+                        td_rsp_field_t error{};
+                        const td_rsp_field_t* resp = pRspInfo;
+                        if (!resp)
+                        {
+                            error.ErrorID = -1;
+                            resp = &error;
+                            PLOUTUS_LOGW("[ftdc_td] OnRspOrderInsert null rsp_info request_id={}, treating as error", nRequestID);
                         }
 
                         handle(report_t(*pInputOrder, *pRspInfo, now_ns()));
@@ -547,9 +570,9 @@ namespace ploutus
 
                     virtual void OnRspUserLogin(td_loginrsp_field_t* pRspUserLogin, td_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override
                     {
-                        const bool ok = (pRspInfo) && (pRspInfo->ErrorID == 0);
                         std::string trading_day;
-                        if (ok && pRspUserLogin)
+                        const bool is_ok = !(pRspInfo) && (pRspInfo->ErrorID != 0);
+                        if (is_ok && pRspUserLogin)
                         {
                             {
                                 std::unique_lock<std::mutex> lock(mutex_);
@@ -563,10 +586,10 @@ namespace ploutus
                             PLOUTUS_LOGE("[ftdc_td] login failed error_id={} error_msg={}",
                                 pRspInfo ? pRspInfo->ErrorID : -1, pRspInfo ? ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg) : std::string("null pRspInfo"));
                         }
-                        complete_login_attempt(ok);
+                        complete_login_attempt(is_ok);
 
                         // 解锁后再推：监听者可能在回调里调回本对象
-                        if (ok)
+                        if (is_ok)
                         {
                             publish_session(ploutus::protobuf::td_session_t::LOGGED_IN, 0, "login succeeded", trading_day);
                         }
@@ -590,12 +613,14 @@ namespace ploutus
                         std::unique_lock<std::mutex> lock(mutex_);
                         if (!login_cv_.wait_for(lock, std::chrono::seconds(30), [this] { return login_done_.load(); }))
                         {
+                            //TODO 注意死锁
                             abort_run("td_exchange_imp_t: login timeout");
                         }
 
                         if (!login_ok_.load())
                         {
                             PLOUTUS_LOGE("[ftdc_td] TD login failed");
+                            //TODO 注意死锁
                             abort_run("td_exchange_imp_t: login failed");
                         }
 
@@ -667,28 +692,28 @@ namespace ploutus
 
                         switch (req.type)
                         {
-                            case msg_t::PLC_ORD:
-                                send_place_order(*static_cast<const place_order_t*>(req.buf), receptor);
-                                break;
-
-                            case msg_t::BAT_PLC_ORD:
-                                send_batch_order(*static_cast<const batch_place_order_t*>(req.buf), receptor);
-                                break;
-
                             case msg_t::ABT_ORD:
                                 send_cancel(*static_cast<cancel_order_t*>(req.buf));
-                                break;
-
-                            case msg_t::EXT_ABT:
-                                send_external_cancel(*static_cast<cancel_order_t*>(req.buf), receptor);
                                 break;
 
                             case msg_t::QUE_ORD:
                                 send_query(*static_cast<query_order_t*>(req.buf), receptor);
                                 break;
 
+                            case msg_t::EXT_ABT:
+                                send_external_cancel(*static_cast<cancel_order_t*>(req.buf), receptor);
+                                break;
+
                             case msg_t::MONEY_TRANS_ORD:
                                 do_money_trans_action(*static_cast<money_transfer_t*>(req.buf), phost_);
+                                break;
+
+                            case msg_t::PLC_ORD:
+                                send_place_order(*static_cast<const place_order_t*>(req.buf), receptor);
+                                break;
+
+                            case msg_t::BAT_PLC_ORD:
+                                send_batch_order(*static_cast<const batch_place_order_t*>(req.buf), receptor);
                                 break;
 
                             default:
@@ -710,6 +735,9 @@ namespace ploutus
                         std::string id;
                         int submit_error = 0;
                         {
+                            // plc_mutex_ 覆盖 do_proto2td_order → track_order → recv → do_submit_order：
+                            // 保证 OrderRef 递增且先登记的单先发出。receptor_i::recv 必须是异步投递，
+                            // 否则策略在 NEW 回调里重入 send() 会死锁。
                             std::unique_lock<std::mutex> lock(plc_mutex_);
                             try
                             {
@@ -764,8 +792,19 @@ namespace ploutus
                         }
                         cancel_order.set_exchange_id(tracked->exch_id);
 
+                        int submit_error = 0;
                         td_input_order_action_t action;
-                        const int submit_error = submit_cancel(cancel_order, action);
+
+                        try
+                        {
+                            submit_error = submit_cancel(cancel_order, action);
+                        }
+                        catch (const std::exception& e)
+                        {
+                            submit_error = -1;
+                            PLOUTUS_LOGE("[ftdc_td][cancel_order] build action failed local_id={} err={}", cancel_order.local_id(), e.what());
+                        }
+
                         if (submit_error != 0)
                         {
                             PLOUTUS_LOGW("[ftdc_td][cancel_order] request failed local_id={} error={}", cancel_order.local_id(), submit_error);
@@ -803,8 +842,19 @@ namespace ploutus
                             add_external_receptor(exch_id, receptor);
                         }
 
+                        int submit_error = 0; 
                         td_input_order_action_t action;
-                        const int submit_error = submit_cancel(cancel_order, action);
+                        
+                        try
+                        {
+                            submit_error = submit_cancel(cancel_order, action);
+                        }
+                        catch (const std::exception& e)
+                        {
+                            submit_error = -1;
+                            PLOUTUS_LOGE("[ftdc_td][external_cancel] build action failed exch_id={} err={}", exch_id, e.what());
+                        }
+
                         if (submit_error != 0)
                         {
                             PLOUTUS_LOGW("[ftdc_td][external_cancel] request failed exch_id={} error={}", exch_id, submit_error);
@@ -839,7 +889,17 @@ namespace ploutus
                             pending_queries_[req_id] = pending_query_t{ receptor, query_order, std::move(result) };
                         }
 
-                        const int send_rc = do_query_action_with_id(query_order, phost_, req_id);
+                        int send_rc = 0; 
+                        try
+                        {
+                            send_rc = do_query_action_with_id(query_order, phost_, req_id);
+                        }
+                        catch (const std::exception& e)
+                        {
+                            send_rc = -1;
+                            PLOUTUS_LOGE("[ftdc_td][query] send failed kind={} id={} err={}", static_cast<int>(query_order.kind()), req_id, e.what());
+                        }
+
                         if (send_rc != 0) fail_query_rsp(req_id, send_rc);
                     }
 
@@ -1109,14 +1169,14 @@ namespace ploutus
                     {
                         switch (rep.type)
                         {
-                            case report_t::PLACE:
-                                return do_get_td_place_id(rep.data.placed.order);
-
                             case report_t::TRADE:
                                 return do_get_td_trade_id(rep.data.traded);
 
                             case report_t::ORDER:
                                 return do_get_td_order_id(rep.data.order);
+
+                            case report_t::PLACE:
+                                return do_get_td_place_id(rep.data.placed.order);
 
                             case report_t::ACTION:
                                 return do_get_td_order_id(rep.data.action.action);
@@ -1169,9 +1229,19 @@ namespace ploutus
                                 if (current != 0)
                                 {
                                     const int64_t filled = result.filled_volume();
-                                    const double total_price = previous_avg * previous_filled
-                                        + result.price() * current;
-                                    result.set_avg_filled_px(filled == 0 ? 0.0 : total_price / filled);
+                                    if (filled == 0)
+                                    {
+                                        result.set_avg_filled_px(0.0);
+                                    }
+                                    else if ((filled > 0 && previous_filled < 0) || (filled < 0 && previous_filled > 0))
+                                    {
+                                        result.set_avg_filled_px(result.price());
+                                    }
+                                    else
+                                    {
+                                        const double total_price = previous_avg * previous_filled + result.price() * current;
+                                        result.set_avg_filled_px(total_price / filled);
+                                    }
                                 }
                                 return true;
                             }
@@ -1193,6 +1263,10 @@ namespace ploutus
                         const uint64_t local_id = do_get_local_id(order_id);
                         result->set_local_id(local_id);
                         std::unique_lock<std::mutex> lock(mutex_);
+                        if (tracked_orders_.count(order_id))
+                        {
+                            PLOUTUS_LOGD("[ftdc_td][place_order] duplicate order_id={} local_id={}", order_id, local_id);
+                        }
                         PLOUTUS_LOGD("[ftdc_td][place_order] track order_id={} local_id={}", order_id, local_id);
                         tracked_orders_[order_id] = tracked_order_t{ local_id, result, receptor, {} };
                         order_ids_[local_id] = order_id;
@@ -1378,9 +1452,9 @@ namespace ploutus
                         }
 
                         auto& data = *pending.result;
-                        if (data.commission) data.commission->set_succeed(true);
-
                         if (data.position) data.position->set_succeed(true);
+
+                        if (data.commission) data.commission->set_succeed(true);
 
                         if (data.placeorder) data.placeorder->set_succeed(true);
 
@@ -1606,11 +1680,11 @@ namespace ploutus
                     std::condition_variable login_cv_;         // run() 等首次登录有结果
                     std::atomic<bool> login_ok_{ false };      // 最近一次认证 / 登录是否成功
                     std::atomic<bool> login_done_{ false };    // 首次登录已有结果（成功或失败）
-                    std::atomic<bool> shut_down_{ false };      // 见 shutdown()
+                    std::atomic<bool> shut_down_{ false };     // 见 shutdown()
                     std::unordered_map<std::string, tracked_order_t> tracked_orders_;  // 柜台单号 → 在途委托
                     std::unordered_map<uint64_t, std::string> order_ids_;              // local_id → 柜台单号
                     std::unordered_map<std::string, std::weak_ptr<receptor_i>> ext2receptor_;  // 交易所单号 → 外部撤单发起方
-                    std::weak_ptr<receptor_i> external_order_receptor_;              // 外部委托监听者（Ts）
+                    std::weak_ptr<receptor_i> external_order_receptor_;                // 外部委托监听者（Ts）
                     std::mutex session_mutex_;                                         // 只护 session_ / session_receptor_
                     ploutus::protobuf::td_session_t session_;                          // 最近一次连接状态
                     std::weak_ptr<receptor_i> session_receptor_;                       // 连接状态监听者（Ts）
@@ -1618,7 +1692,7 @@ namespace ploutus
                     std::condition_variable reconnect_cv_;                             // 断线、登录成功、shutdown 时叫醒重连线程
                     bool reconnect_wanted_ = false;                                    // 还没处理的断线
                     std::thread reconnect_thread_;                                     // 重连线程（needs_reconnect() 的柜台才有）
-                    std::map<int, pending_query_t> pending_queries_;                     // 请求号 → 进行中的查询
+                    std::map<int, pending_query_t> pending_queries_;                   // 请求号 → 进行中的查询
                     std::mutex report_mutex_;                  // 回报更新在途快照，与撤单前读快照里的交易所单号串行
             };
         }

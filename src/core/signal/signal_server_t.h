@@ -23,9 +23,9 @@
 #include "pinger_t.h"
 #include "map_reducer_t.h"
 #include "ploutus/protobuf/msg_t.h"
+#include "protobuf/subscription_t.pb.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/lifecycle_i.h"
-#include "protobuf/subscription_t.pb.h"
 
 #include <map>
 #include <set>

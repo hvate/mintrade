@@ -13,8 +13,8 @@
 #include "ploutus/protobuf/order_result_ops.h"
 
 #include <cmath>
-#include <utility>
 #include <vector>
+#include <utility>
 
 using namespace ploutus::bridge;
 using ploutus::protobuf::msg_t;
@@ -114,8 +114,8 @@ class regression_host_t::injected_market_feed_t : public i::sender_i
         }
 
     private:
-        std::map<std::string, native_md_t> market_data_by_symbol_;
         std::map<std::string, signal_t> signals_by_name_;
+        std::map<std::string, native_md_t> market_data_by_symbol_;
 };
 
 class regression_host_t::simulated_order_gateway_t : public i::sender_i
@@ -219,38 +219,43 @@ std::string regression_host_t::take_serialized_order()
 
 void regression_host_t::feed(int type, const std::string& buffer)
 {
-    if (type == msg_t::PUB_MKT)
+    switch (type)
     {
-        market_data_t market_update;
-        market_update.ParseFromString(buffer);
-        market_feed_->update_market_data(market_update);
-        strategy_->recv(msg_t{msg_t::PUB_SIG, nullptr});
-        strategy_->recv(msg_t{msg_t::PUB_MKT, nullptr});
-        order_gateway_->fill_pending_orders();
-    }
-    else if (type == msg_t::PUB_SIG)
-    {
-        protobuf::signal_t signal_update;
-        signal_update.ParseFromString(buffer);
-        const auto* signal = &signal_update;
+        case msg_t::ORD_STS:
+            forward_serialized_report<order_result_t>(type, buffer);
+            break;
 
-        for (;;)
+        case msg_t::PUB_MKT:
         {
-            market_feed_->update_signal(signal->name(), signal->value(), signal->time());
-            if (!signal->has_more()) break;
-
-            signal = &signal->more();
+            market_data_t market_update;
+            market_update.ParseFromString(buffer);
+            market_feed_->update_market_data(market_update);
+            strategy_->recv(msg_t{msg_t::PUB_SIG, nullptr});
+            strategy_->recv(msg_t{msg_t::PUB_MKT, nullptr});
+            order_gateway_->fill_pending_orders();
         }
+        break;
 
-        strategy_->recv(msg_t{msg_t::PUB_SIG, nullptr});
-    }
-    else if (type == msg_t::ORD_STS)
-    {
-        forward_serialized_report<order_result_t>(type, buffer);
-    }
-    else
-    {
-        PLOUTUS_UNREACHABLE("bridge::regression_host_t::feed: unexpected msg type {}", type);
+        case msg_t::PUB_SIG:
+        {
+            protobuf::signal_t signal_update;
+            signal_update.ParseFromString(buffer);
+            const auto* signal = &signal_update;
+
+            for (;;)
+            {
+                market_feed_->update_signal(signal->name(), signal->value(), signal->time());
+                if (!signal->has_more()) break;
+
+                signal = &signal->more();
+            }
+            strategy_->recv(msg_t{msg_t::PUB_SIG, nullptr});
+        }
+        break;
+
+        default:
+            PLOUTUS_UNREACHABLE("bridge::regression_host_t::feed: unexpected msg type {}", type);
+            break;
     }
 }
 

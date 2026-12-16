@@ -58,14 +58,14 @@ namespace ploutus
                 }
 
             private:
-                class simulated_order_gateway_t;
                 class injected_market_feed_t;
+                class simulated_order_gateway_t;
                 using strategy_t = pricer::strategy::regression_t;
 
             private:
-                std::shared_ptr<simulated_order_gateway_t> order_gateway_;     // 模拟的 Ts：feed 注入 ORD_STS
-                std::shared_ptr<injected_market_feed_t> market_feed_;     // 模拟的 Ss：feed 注入 PUB_MKT / PUB_SIG
-                std::shared_ptr<strategy_t> strategy_; // 实际 pricer::regression_t 策略实例
+                std::shared_ptr<simulated_order_gateway_t> order_gateway_; // 模拟的 Ts：feed 注入 ORD_STS
+                std::shared_ptr<injected_market_feed_t> market_feed_;      // 模拟的 Ss：feed 注入 PUB_MKT / PUB_SIG
+                std::shared_ptr<strategy_t> strategy_;                     // 实际 pricer::regression_t 策略实例
         };
     }
 }

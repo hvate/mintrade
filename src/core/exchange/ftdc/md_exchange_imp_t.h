@@ -11,36 +11,36 @@
 #define __PLOUTUS_EXCHANGE_FTDC_MD_EXCHANGE_IMP_T__
 
 #include "ploutus/log/logger_t.h"
-#include "ploutus/utils/gbk_to_utf8.h"
-#include "ploutus/monitor/alert_center_t.h"
-#include "ploutus/utils/cstr_copy.h"
 #include "ploutus/protobuf/msg_t.h"
+#include "ploutus/utils/cstr_copy.h"
+#include "ploutus/utils/gbk_to_utf8.h"
 #include "protobuf/market_data_t.pb.h"
+#include "ploutus/utils/worker_count.h"
 #include "protobuf/subscription_t.pb.h"
 #include "ploutus/time/calendar_time_t.h"
 #include "ploutus/exchange/md_monitor_t.h"
-#include "ploutus/exchange/md_dispatch_options_t.h"
-#include "ploutus/utils/worker_count.h"
+#include "ploutus/monitor/alert_center_t.h"
 #include "ploutus/utils/spsc_dispatch_pool.h"
+#include "ploutus/exchange/md_dispatch_options_t.h"
 
 #include <map>
 #include <set>
-#include <algorithm>
 #include <mutex>
 #include <atomic>
 #include <chrono>
 #include <vector>
 #include <thread>
+#include <cstring>
 #include <cassert>
 #include <sstream>      // 适配器里特化的 md_traits 有的用 ostringstream，靠这里带进来
 #include <iomanip>
+#include <unistd.h>
+#include <algorithm>
 #include <stdexcept>
 #include <functional>
-#include <condition_variable>
-#include <cstring>
-#include <string_view>
 #include <type_traits>
-#include <unistd.h>
+#include <string_view>
+#include <condition_variable>
 
 namespace ploutus
 {
@@ -443,7 +443,7 @@ namespace ploutus
                             if (pinned != 0) PLOUTUS_LOGW("[ftdc_md] cannot pin the md callback thread to its cores: {}", std::strerror(pinned));
                         }
 
-                        PLOUTUS_LOGI("[ftdc_md] front connected server={}, login", ip_);
+                        PLOUTUS_LOGI("[ftdc_md] front connected server {}", ip_);
                         std::unique_lock<std::recursive_mutex> lock(mutex_);
                         front_connected_ = true;
                         logged_in_ = false;
@@ -458,7 +458,7 @@ namespace ploutus
                     // 包装层的 SPI 能拿到断线通知的转到这里；拿不到的（组播行情等）不调。
                     virtual void OnFrontDisconnected(int nReason) override final
                     {
-                        PLOUTUS_LOGW("[ftdc_md] front disconnected server={} reason={}", ip_, nReason);
+                        PLOUTUS_LOGW("[ftdc_md] front disconnected server {} reason {}", ip_, nReason);
                         {
                             std::lock_guard<std::recursive_mutex> lock(mutex_);
                             front_connected_ = false;
@@ -467,7 +467,7 @@ namespace ploutus
                         }
                         resubscribe_after_login_.store(true);
                         monitor::raise_alert(monitor::severity_t::warning, "md:" + ip_, "md_disconnected",
-                            fmt::format("market data front disconnected, waiting for reconnect reason={}", nReason));
+                            fmt::format("market data front disconnected, waiting for reconnect, reason {}", nReason));
                     }
 
                     virtual void OnRspUserLogin(md_loginrsp_field_t* pRspUserLogin, md_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override final
@@ -534,12 +534,12 @@ namespace ploutus
                         phost_ = create_phost_func();
                         if (!phost_)
                         {
-                            PLOUTUS_LOGE("[ftdc_md] failed to create the md api server={}", ip_);
+                            PLOUTUS_LOGE("[ftdc_md] failed to create the md api serve {}", ip_);
                             throw std::runtime_error("md_exchange_imp_t: failed to create the md api");
                         }
 
                         phost_->RegisterSpi(this);
-                        PLOUTUS_LOGI("[ftdc_md] Connect to MD server={}", ip_);
+                        PLOUTUS_LOGI("[ftdc_md] connect to md serve {}", ip_);
                         phost_->RegisterFront(const_cast<char*>(ip_.c_str()));
                         phost_->Init();
 
@@ -1119,9 +1119,9 @@ namespace ploutus
                     std::chrono::steady_clock::time_point login_sent_at_{};       // 最近一次登录请求发出的时间
                     std::chrono::steady_clock::time_point next_login_attempt_{};  // 下一次重发登录的时间
                     std::atomic<bool> subscribe_thread_running_{ false }; // 持 mutex_ 改
-                    std::atomic<bool> shut_down_{ false };     // 见 shutdown()
-                    std::atomic<uint64_t> queue_full_count_{ 0 };      // 上次告警以来分发队列满的次数
-                    std::atomic<int64_t> last_queue_full_warn_ms_{ 0 }; // 上次「分发队列满」告警的时间（steady_clock 毫秒）
+                    std::atomic<bool> shut_down_{ false };                // 见 shutdown()
+                    std::atomic<uint64_t> queue_full_count_{ 0 };         // 上次告警以来分发队列满的次数
+                    std::atomic<int64_t> last_queue_full_warn_ms_{ 0 };   // 上次「分发队列满」告警的时间（steady_clock 毫秒）
                     std::atomic<int> depth_callbacks_{ 0 };    // 正在 OnRtnDepthMarketData 里的线程数，只在 Debug 构建里检查（应当最多 1 个）
                     std::thread subscribe_thread_;             // 订阅线程：发订阅、补订
                     std::set<std::string> subscribed_;         // 已订上的合约

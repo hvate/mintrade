@@ -43,8 +43,8 @@ namespace ploutus
                 class tick_replay_feed_t;
 
             private:
-                std::string trading_day_;           // 仅回放该交易日 tick（YYYYMMDD）
-                std::shared_ptr<tick_replay_feed_t> tick_feed_;         // 内嵌的 Ss：处理 SUB_SYM，推送 PUB_MKT
+                std::string trading_day_;                        // 仅回放该交易日 tick（YYYYMMDD）
+                std::shared_ptr<tick_replay_feed_t> tick_feed_;  // 内嵌的 Ss：处理 SUB_SYM，推送 PUB_MKT
         };
     }
 }

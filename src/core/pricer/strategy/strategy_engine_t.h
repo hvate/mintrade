@@ -69,10 +69,10 @@ namespace ploutus
              */
             struct strategy_feed_frame_t
             {
-                const ploutus::types::market_snapshot_t* tick = nullptr;  // 入队时的整条 tick
-                const ploutus::signal::signal_t* const* signals = nullptr; // 入队时已接受的因子
+                const ploutus::types::market_snapshot_t* tick = nullptr;    // 入队时的整条 tick
+                const ploutus::signal::signal_t* const* signals = nullptr;  // 入队时已接受的因子
                 const ploutus::signal::signal_snapshot_t* values = nullptr; // 与 signals 同序的因子值
-                std::size_t count = 0;                                     // signals / values 的个数
+                std::size_t count = 0;                                      // signals / values 的个数
 
                 /* signal 在本帧里的值；hint 是调用方猜的下标（通常就是它在自己列表里的位置），不在本帧里返回 nullptr。 */
                 const ploutus::signal::signal_snapshot_t* find(const ploutus::signal::signal_t* signal, std::size_t hint) const noexcept
@@ -143,6 +143,7 @@ namespace ploutus
                     bool started() const noexcept;
                     bool stopped() const noexcept;
                     const strategy_engine_config_t& config() const noexcept;
+
                     /* 已入队 / 已处理（含停后跳过）的事件数，及队列满导致生产者等待的次数。 */
                     uint64_t published() const noexcept;
                     uint64_t processed() const noexcept;

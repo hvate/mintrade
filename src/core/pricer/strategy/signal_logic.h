@@ -127,17 +127,11 @@ namespace ploutus
                 PLOUTUS_LOGW("{}[get_px_signal] start_px/end_px {}/{} signal_value{} take {}", tag, start_px, end_px, signal_value, take);
 
                 if (signal_value > take)
-                {
                     return 1;
-                }
                 else if (signal_value < -take)
-                {
                     return -1;
-                }
                 else
-                {
                     return 0;
-                }
             }
 
             /* Top-N 极值样本比 + 趋势/阈值过滤（top_md_logic）。 */

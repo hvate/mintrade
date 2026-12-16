@@ -21,10 +21,10 @@
 #include "ploutus/utils/strategy_parser_t.h"
 #include "ploutus/trade/server/trade_server_t.h"
 
-#include <algorithm>
-#include <cstdint>
 #include <cmath>
 #include <vector>
+#include <cstdint>
+#include <algorithm>
 
 using namespace ploutus::pricer::strategy;
 using ploutus::i::sender_i;
@@ -257,13 +257,16 @@ void order_handler_t::recv(const msg_t& msg)
 {
     switch (msg.type)
     {
-        case msg_t::ACK_MKT:
-            market_data_ = static_cast<market_data_t*>(msg.buf);
-            PLOUTUS_LOGI("{} ACK_MKT {}", tag_, market_data_->contract);
-            return;
+        case msg_t::ORD_STS:
+            break;
 
         case msg_t::AKU_MKT:
             PLOUTUS_LOGI("{} unsubscribe_market_data", tag_);
+            return;
+
+        case msg_t::ACK_MKT:
+            market_data_ = static_cast<market_data_t*>(msg.buf);
+            PLOUTUS_LOGI("{} ACK_MKT {}", tag_, market_data_->contract);
             return;
 
         case msg_t::PUB_MKT:
@@ -279,9 +282,6 @@ void order_handler_t::recv(const msg_t& msg)
         case msg_t::TD_SESSION:
             on_td_session(*static_cast<const ploutus::protobuf::td_session_t*>(msg.buf));
             return;
-
-        case msg_t::ORD_STS:
-            break;
 
         default:
             return;
@@ -497,6 +497,7 @@ void order_handler_t::on_ord_terminal(const msg_t& msg, const order_result_t& re
             if (result.done())
                 record_trade(result, result.filled_volume(), result.cancel_volume(), result.avg_filled_px());
             break;
+
         case place_order_t::GFD:
         {
             // GFD 每条回报记本次增量；有逐笔成交价就用它
@@ -506,9 +507,9 @@ void order_handler_t::on_ord_terminal(const msg_t& msg, const order_result_t& re
             record_trade(result, result.volume(), result.cancel(), fill_price);
             break;
         }
+
         default:
-            PLOUTUS_UNREACHABLE("order_handler_t: unexpected time_condition {}",
-                static_cast<int>(result.time_condition()));
+            PLOUTUS_UNREACHABLE("order_handler_t: unexpected time_condition {}", static_cast<int>(result.time_condition()));
     }
 
     if (cancel_now)

@@ -9,10 +9,10 @@
 #ifndef __PLOUTUS_BRIDGE_REGRESSIONV3_T__
 #define __PLOUTUS_BRIDGE_REGRESSIONV3_T__
 
-#include "ploutus/backtest/exchange/td_sim_i.h"
 #include "ploutus/interface/sender_i.h"
-#include "ploutus/interface/lifecycle_i.h"
 #include "pricer/strategy/regression_t.h"
+#include "ploutus/interface/lifecycle_i.h"
+#include "ploutus/backtest/exchange/td_sim_i.h"
 
 #include <memory>
 #include <string>
@@ -65,7 +65,7 @@ namespace ploutus
                 using core_t = pricer::strategy::regression_t;
 
             private:
-                std::shared_ptr<trade::trade_server_t> trade_server_;   // core_ 用的 Ts；须先于 core_ 声明（构造顺序）
+                std::shared_ptr<trade::trade_server_t> trade_server_; // core_ 用的 Ts；须先于 core_ 声明（构造顺序）
                 std::shared_ptr<core_t> core_;                        // 加载的 regression_t 策略实例
                 std::shared_ptr<ploutus::exchange::td_sim_i> td_;     // 外接仿真柜台；与外部 Ss 联调
         };

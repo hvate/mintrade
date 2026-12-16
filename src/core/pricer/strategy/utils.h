@@ -12,8 +12,8 @@
 
 #include "market_stat_t.h"
 #include "ploutus/time/utils.h"
-#include "ploutus/log/logger_t.h"
 #include "types/market_data_t.h"
+#include "ploutus/log/logger_t.h"
 
 #include <cmath>
 #include <string>

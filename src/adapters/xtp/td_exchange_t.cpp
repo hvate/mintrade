@@ -5,10 +5,10 @@
  * td_exchange_t — 把 XTP 的 TraderApi 包成 FTDC 交易模板要的 API / SPI，再实例化模板；断线后由模板的重连线程重新 Login。
  */
 
-#include <ploutus/utils/cstr_copy.h>
 #include "td_exchange_t.h"
 #include "xtp_trader_api.h"
-#include "ploutus/exchange/ftdc/td_exchange_imp_t.h"
+#include <ploutus/utils/cstr_copy.h>
+#include <ploutus/exchange/ftdc/td_exchange_imp_t.h>
 
 #include <atomic>
 #include <math.h>
@@ -277,11 +277,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       {
           switch (status)
           {
-              case XTP_ORDER_STATUS_ALLTRADED:
-              case XTP_ORDER_STATUS_PARTTRADEDNOTQUEUEING:
               case XTP_ORDER_STATUS_CANCELED:
               case XTP_ORDER_STATUS_REJECTED:
+              case XTP_ORDER_STATUS_ALLTRADED:
+              case XTP_ORDER_STATUS_PARTTRADEDNOTQUEUEING:
                   return true;
+
               default:
                   return false;
           }

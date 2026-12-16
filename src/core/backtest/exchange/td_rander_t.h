@@ -18,18 +18,18 @@
 #ifndef __PLOUTUS_EXCHANGE_TD_RANDER_T__
 #define __PLOUTUS_EXCHANGE_TD_RANDER_T__
 
+#include "protobuf/order_t.pb.h"
 #include "ploutus/protobuf/msg_t.h"
 #include "ploutus/interface/sender_i.h"
 #include "ploutus/interface/receptor_i.h"
-#include "protobuf/order_t.pb.h"
 
 #include <map>
 #include <mutex>
 #include <memory>
 #include <random>
 #include <string>
-#include <unordered_map>
 #include <vector>
+#include <unordered_map>
 
 namespace ploutus
 {
@@ -99,15 +99,15 @@ namespace ploutus
                 /* 依次回调；不持锁调用。 */
                 static void deliver(std::vector<report_t>& reports);
 
-                double pass_;                              // 下单放行概率 [0,1]；低于则最终 CANCEL
-                double reject_;                            // 拒单概率 [0,1]；默认 0
-                std::default_random_engine engine_;        // 可复现随机源（seed 构造参数）；只在 send 里用
-                std::uniform_real_distribution<> dist_;    // [0,1) 均匀分布；与 pass_ 比较
-
-                std::mutex mutex_;                                  // 保护下面三项
-                std::unordered_map<std::string, book_t> books_;     // 合约 → 最新买一卖一；只有收到过 tick 的合约才在表里
-                std::map<uint64_t, resting_t> resting_;             // 本单号 → 挂着的 GFD 单
-                uint64_t last_id_ = 0;                              // 上一个发出的本单号
+            private:
+                double pass_;                                    // 下单放行概率 [0,1]；低于则最终 CANCEL
+                double reject_;                                  // 拒单概率 [0,1]；默认 0
+                std::default_random_engine engine_;              // 可复现随机源（seed 构造参数）；只在 send 里用
+                std::uniform_real_distribution<> dist_;          // [0,1) 均匀分布；与 pass_ 比较
+                std::mutex mutex_;                               // 保护下面三项
+                std::unordered_map<std::string, book_t> books_;  // 合约 → 最新买一卖一；只有收到过 tick 的合约才在表里
+                std::map<uint64_t, resting_t> resting_;          // 本单号 → 挂着的 GFD 单
+                uint64_t last_id_ = 0;                           // 上一个发出的本单号
         };
     }
 }
