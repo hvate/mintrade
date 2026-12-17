@@ -484,7 +484,7 @@ namespace ploutus
 
                         if (do_handle_action()) handle(report_t(*pInputAction, *resp, now_ns()));
 
-                        if (pRspInfo->ErrorID == 0) 
+                        if (resp->ErrorID == 0) 
                         {
                             PLOUTUS_LOGD("[ftdc_td][cancel_order] cancel accepted request_id={}", nRequestID);
                         }
@@ -498,17 +498,9 @@ namespace ploutus
                     {
                         if (!pInputOrder || !pRspInfo)
                         {
-                            PLOUTUS_LOGE("[ftdc_td] OnRspOrderInsert null field request_id={}", nRequestID);
+                            PLOUTUS_LOGE("[ftdc_td] incomplete order response request_id={} has_order={} "
+                                "has_rsp_info={}", nRequestID, pInputOrder != nullptr, pRspInfo != nullptr);
                             return;
-                        }
-
-                        td_rsp_field_t error{};
-                        const td_rsp_field_t* resp = pRspInfo;
-                        if (!resp)
-                        {
-                            error.ErrorID = -1;
-                            resp = &error;
-                            PLOUTUS_LOGW("[ftdc_td] OnRspOrderInsert null rsp_info request_id={}, treating as error", nRequestID);
                         }
 
                         handle(report_t(*pInputOrder, *pRspInfo, now_ns()));
@@ -571,7 +563,7 @@ namespace ploutus
                     virtual void OnRspUserLogin(td_loginrsp_field_t* pRspUserLogin, td_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override
                     {
                         std::string trading_day;
-                        const bool is_ok = !(pRspInfo) && (pRspInfo->ErrorID != 0);
+                        const bool is_ok = (pRspInfo) && (pRspInfo->ErrorID == 0);
                         if (is_ok && pRspUserLogin)
                         {
                             {
@@ -790,24 +782,15 @@ namespace ploutus
                             PLOUTUS_LOGE("[ftdc_td][cancel_order] unknown local_id={}", cancel_order.local_id());
                             return;
                         }
+
                         cancel_order.set_exchange_id(tracked->exch_id);
 
-                        int submit_error = 0;
-                        td_input_order_action_t action;
-
-                        try
-                        {
-                            submit_error = submit_cancel(cancel_order, action);
-                        }
-                        catch (const std::exception& e)
-                        {
-                            submit_error = -1;
-                            PLOUTUS_LOGE("[ftdc_td][cancel_order] build action failed local_id={} err={}", cancel_order.local_id(), e.what());
-                        }
+                        td_input_order_action_t action{};
+                        int submit_error = submit_cancel(cancel_order, action);
 
                         if (submit_error != 0)
                         {
-                            PLOUTUS_LOGW("[ftdc_td][cancel_order] request failed local_id={} error={}", cancel_order.local_id(), submit_error);
+                            PLOUTUS_LOGE("[ftdc_td] cancel submit failed local_id={} err={}", cancel_order.local_id(), submit_error);
                             report_send_failure(tracked->order_id, action, submit_error);
                             return;
                         }
@@ -833,31 +816,21 @@ namespace ploutus
                         const auto tracked = find_tracked_by_exch_id(exch_id);
                         if (tracked)
                         {
-                            PLOUTUS_LOGD("[ftdc_td][external_cancel] reconnect exch_id={} local_id={}", exch_id, tracked->local_id);
                             cancel_order.set_local_id(tracked->local_id);
+                            PLOUTUS_LOGD("[ftdc_td][external_cancel] reconnect exch_id={} local_id={}", exch_id, tracked->local_id);
                         }
                         else
                         {
-                            PLOUTUS_LOGD("[ftdc_td][external_cancel] add receptor exch_id={}", exch_id);
                             add_external_receptor(exch_id, receptor);
+                            PLOUTUS_LOGD("[ftdc_td][external_cancel] add receptor exch_id={}", exch_id);
                         }
 
-                        int submit_error = 0; 
-                        td_input_order_action_t action;
-                        
-                        try
-                        {
-                            submit_error = submit_cancel(cancel_order, action);
-                        }
-                        catch (const std::exception& e)
-                        {
-                            submit_error = -1;
-                            PLOUTUS_LOGE("[ftdc_td][external_cancel] build action failed exch_id={} err={}", exch_id, e.what());
-                        }
+                        td_input_order_action_t action{};
 
+                        int submit_error = submit_cancel(cancel_order, action);
                         if (submit_error != 0)
                         {
-                            PLOUTUS_LOGW("[ftdc_td][external_cancel] request failed exch_id={} error={}", exch_id, submit_error);
+                            PLOUTUS_LOGW("[ftdc_td]external cancel submit failed exch_id={} error={}", exch_id, submit_error);
                             if (tracked)
                             {
                                 report_send_failure(tracked->order_id, action, submit_error);
@@ -869,7 +842,7 @@ namespace ploutus
                             return;
                         }
 
-                        PLOUTUS_LOGD("[ftdc_td][external_cancel] cancel placed exch_id={}", exch_id);
+                        PLOUTUS_LOGD("[ftdc_td] external cancel submitted exch_id={}", exch_id);
                     }
 
                     /* QUE_ORD：按种类建好结果缓冲、按请求号登记，再发请求；没发出去按失败交付 */
@@ -923,14 +896,39 @@ namespace ploutus
                         return result;
                     }
 
-                    /* 组装撤单结构并发给柜台（abt_mutex_ 串行），返回 API 的同步返回码；action 留给发送失败时回报用 */
+                    /* 构造撤单请求，串行提交柜台。提交阶段的异常交给上层核对 */
                     int submit_cancel(const cancel_order_t& cancel_order, td_input_order_action_t& action)
                     {
-                        memset(&action, 0, sizeof(action));
-                        order_traits<td_input_order_action_t>::from_login(action, login_);
-                        const auto login = login_response();
-                        std::unique_lock<std::mutex> lock(abt_mutex_);
-                        do_proto2td_action(login, cancel_order, action);
+                        /*
+                         * - 使用 std::defer_lock 保持原来的加锁顺序。
+                         * - 只捕获提交柜台前的异常。
+                         * - do_submit_cancel() 抛出的异常继续向上传递。
+                         */
+                        std::unique_lock<std::mutex> lock(abt_mutex_, std::defer_lock);
+
+                        try
+                        {
+                            order_traits<td_input_order_action_t>::from_login(action, login_);
+
+                            const auto login = login_response();
+
+                            lock.lock();
+
+                            do_proto2td_action(login, cancel_order, action);
+                        }
+                        catch (const std::exception& err)
+                        {
+                            PLOUTUS_LOGE("[ftdc_td] build cancel action failed local_id={} exch_id={} error={}",
+                                cancel_order.local_id(), cancel_order.exchange_id(), error.what());
+                            return -1;
+                        }
+                        catch (...)
+                        {
+                            PLOUTUS_LOGE("[ftdc_td] build cancel action failed local_id={} exch_id={}",
+                                cancel_order.local_id(), cancel_order.exchange_id());
+                            return -1;
+                        }
+                        // 从这里开始，异常意味着柜台是否收到请求无法确定
                         return do_submit_cancel(action, next_request_id());
                     }
 

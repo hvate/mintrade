@@ -52,10 +52,6 @@ namespace ploutus
 
                     switch (role_)
                     {
-                        case role_t::order:
-                            if (message.type == protobuf::msg_t::ORD_STS) server->post_order_report(ts_id_, report_of(message));
-                            break;
-
                         case role_t::snapshot:
                             on_snapshot_message(*server, message);
                             break;
@@ -67,6 +63,10 @@ namespace ploutus
                                 auto copy = std::make_shared<protobuf::order_result_t>(report_of(message));
                                 server->post([raw = server.get(), copy] { raw->handle_adopted_cancel_rejected(*copy); });
                             }
+                            break;
+
+                        case role_t::order:
+                            if (message.type == protobuf::msg_t::ORD_STS) server->post_order_report(ts_id_, report_of(message));
                             break;
                     }
                 }

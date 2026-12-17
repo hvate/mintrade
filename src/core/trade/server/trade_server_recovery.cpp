@@ -425,6 +425,7 @@ void trade_server_t::handle_adopted_report(const uint64_t ts_id, order_result_t 
     }
 }
 
+/* 撤销启动恢复时接管的委托。 */
 void trade_server_t::cancel_adopted_order(const uint64_t ts_id, order_state_t&)
 {
     const auto adopted = adopted_orders_.find(ts_id);
@@ -436,19 +437,8 @@ void trade_server_t::cancel_adopted_order(const uint64_t ts_id, order_state_t&)
     cancel.set_local_id(0);
     cancel.set_exchange_id(adopted->second.exch_id);
     note_cancel_sent(ts_id, adopted->second.contract);
-    msg_t request = { msg_t::EXT_ABT, &cancel };
-    try
-    {
-        td_adapter_->send(request, adopted_cancel_receptor_);
-    }
-    catch (const std::exception& error)
-    {
-        PLOUTUS_LOGE("{} cancel of adopted order failed ts_id={} error={}", tag_, ts_id, error.what());
-    }
-    catch (...)
-    {
-        PLOUTUS_LOGE("{} cancel of adopted order failed ts_id={}", tag_, ts_id);
-    }
+
+    send_external_cancel_to_td(cancel, adopted_cancel_receptor_);
 }
 
 void trade_server_t::handle_adopted_cancel_rejected(const order_result_t& report)

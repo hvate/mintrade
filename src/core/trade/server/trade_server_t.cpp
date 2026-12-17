@@ -499,12 +499,34 @@ void trade_server_t::send_to_td(uint64_t ts_id, msg_t& request, const order_stat
     arm_reconciliation(std::max(std::chrono::steady_clock::now(), next_reconciliation_));
 }
 
+/* 提交外部撤单。结果未知时保留原状态并告警。 */
+void trade_server_t::send_external_cancel_to_td(cancel_order_t& cancel, const std::shared_ptr<receptor_i>& receptor)
+{
+    msg_t request{ msg_t::EXT_ABT, &cancel };
+
+    try
+    {
+        td_adapter_->send(request, receptor);
+        return;
+    }
+    catch (const std::exception& error)
+    {
+        PLOUTUS_LOGE("{} external cancel outcome unknown exch_id={} error={}", tag_, cancel.exchange_id(), error.what());
+    }
+    catch (...)
+    {
+        PLOUTUS_LOGE("{} external cancel outcome unknown exch_id={}", tag_, cancel.exchange_id());
+    }
+
+    alert(monitor::severity_t::warning, "request_outcome_unknown", 
+        fmt::format("External cancel outcome unknown, verify order exch_id={}", cancel.exchange_id()));
+}
+
 void trade_server_t::handle_cancel_request(cancel_order_t& cancel, std::shared_ptr<receptor_i> receptor, const bool external)
 {
     if (external)
     {
-        msg_t out = { msg_t::EXT_ABT, &cancel };
-        td_adapter_->send(out, receptor);
+        send_external_cancel_to_td(cancel, receptor);
         return;
     }
 

@@ -15,18 +15,19 @@
 #ifndef __PLOUTUS_OMS_TRADE_SERVER_T__
 #define __PLOUTUS_OMS_TRADE_SERVER_T__
 
-
 #include "ploutus/runtime/actor_t.h"
 #include "ploutus/log/log_throttle_t.h"
 #include "ploutus/monitor/alert_center_t.h"
+#include "ploutus/trade/risk/order_rules_t.h"
 #include "ploutus/trade/risk/account_guard_t.h"
 #include "ploutus/trade/ledger/order_types_t.h"
-#include "ploutus/trade/risk/order_rules_t.h"
 #include "ploutus/trade/ledger/order_ledger_t.h"
-#include "ploutus/trade/order/order_router_t.h"
-#include "ploutus/trade/order/order_journal_t.h"
-#include "ploutus/trade/order/order_manager_t.h"
+
 #include "ploutus/trade/order/split_order_t.h"
+#include "ploutus/trade/order/order_router_t.h"
+#include "ploutus/trade/order/order_manager_t.h"
+#include "ploutus/trade/order/order_journal_t.h"
+
 #include "protobuf/msg_t.h"
 #include "protobuf/order_t.pb.h"
 #include "protobuf/query_t.pb.h"
@@ -370,10 +371,12 @@ namespace ploutus
                 /* 以本 Ts 的来源名报一条告警（工作线程上调用） */
                 void alert(monitor::severity_t severity, const char* code, std::string message);
 
+                void send_external_cancel_to_td(cancel_order_t& cancel, const std::shared_ptr<receptor_i>& recepto);
+
             private:
-                std::string tag_ = "[trade_server]";        // 日志标签，构造时带上账户名，之后不变
+                std::string tag_ = "[trade_server]";              // 日志标签，构造时带上账户名，之后不变
                 std::shared_ptr<i::sender_i> td_adapter_;
-                i::order_ref_source_i* order_refs_ = nullptr;   // td_adapter_ 能预取柜台单号时指向它，否则为空
+                i::order_ref_source_i* order_refs_ = nullptr;     // td_adapter_ 能预取柜台单号时指向它，否则为空
                 std::string reserved_session_;                    // 预取单号时取回的会话，只在工作线程用，复用不重新分配
                 risk_config_source_t risk_config_source_;
 
@@ -422,7 +425,7 @@ namespace ploutus
                 bool recovery_pending_ = false;
                 std::vector<journal_order_t> recovery_candidates_;
                 std::map<uint64_t, adopted_order_t> adopted_orders_;
-                std::map<std::string, uint64_t> adopted_by_exch_;                  // 合约|交易所编号 → Ts 单号
+                std::map<std::string, uint64_t> adopted_by_exch_;                       // 合约|交易所编号 → Ts 单号
                 std::map<std::string, strategy_position_state_t> recovered_positions_;  // 策略名|合约 → 当日持仓
                 std::vector<pending_claim_t> pending_claims_;
                 std::shared_ptr<receptor_i> adopted_cancel_receptor_;   // 接管旧单撤单（EXT_ABT）的应答方
