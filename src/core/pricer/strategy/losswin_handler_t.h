@@ -44,6 +44,25 @@ namespace ploutus
              */
             class losswin_handler_t : public i::receptor_wchain_i, public std::enable_shared_from_this<losswin_handler_t>
             {
+                private:
+                    /* 单笔 bracket 组：target + profit/loss 关联单及 Ts local_id/rid 映射。 */
+                    struct record_t
+                    {
+                        uint64_t rid = 0;                  // 组内关联键；同 bracket 各腿共享，dual_unique_index 反查用
+                        uint64_t lid = 0;                  // 本腿 Ts 分配的策略 local_id
+                        bool     is_term = false;          // 是否 flatten/终止腿（非 target/profit/loss 主逻辑）
+                        bool     is_profit = false;        // true 止盈腿；false 为止损或 target 主单
+                        bool     is_stopped = false;       // 已发起撤单（stop_order 标记）
+                        bool     is_market = false;        // 主单是否 IOC/市价路径（影响 flat 定价）
+                        int64_t  volume = 0;               // 剩余目标量（手）；回报后递减
+                        double   target_px = 0.0;          // 主单目标价
+                        double   profit_px = 0.0;          // 止盈限价
+                        double   loss_px = 0.0;            // 止损限价
+                        bool     cancel_on_report = false; // 新增：pending 时被 stop_order 标记
+
+                        std::vector<uint64_t> related_ids;         // 同组其他腿 local_id 列表
+                        ploutus::protobuf::order_result_t result;  // 合并后的柜台回报快照
+                    };
                 
                 public:
                     /* 一组 bracket 单的价位/数量快照，供 log_summary 输出。 */
@@ -149,26 +168,6 @@ namespace ploutus
                     bool handle_result(const ploutus::protobuf::order_result_t& result, ploutus::protobuf::order_result_t& local_result);
                     /* 主单（base）回报处理；@return 是否新建了 profit/loss 子单。 */
                     bool handle_base_order(const ploutus::protobuf::order_result_t& result, ploutus::protobuf::order_result_t& local_result);
-
-                private:
-                    /* 单笔 bracket 组：target + profit/loss 关联单及 Ts local_id/rid 映射。 */
-                    struct record_t
-                    {
-                        uint64_t rid = 0;                  // 组内关联键；同 bracket 各腿共享，dual_unique_index 反查用
-                        uint64_t lid = 0;                  // 本腿 Ts 分配的策略 local_id
-                        bool     is_term = false;          // 是否 flatten/终止腿（非 target/profit/loss 主逻辑）
-                        bool     is_profit = false;        // true 止盈腿；false 为止损或 target 主单
-                        bool     is_stopped = false;       // 已发起撤单（stop_order 标记）
-                        bool     is_market = false;        // 主单是否 IOC/市价路径（影响 flat 定价）
-                        int64_t  volume = 0;               // 剩余目标量（手）；回报后递减
-                        double   target_px = 0.0;          // 主单目标价
-                        double   profit_px = 0.0;          // 止盈限价
-                        double   loss_px = 0.0;            // 止损限价
-                        bool     cancel_on_report = false; // 新增：pending 时被 stop_order 标记
-
-                        std::vector<uint64_t> related_ids;         // 同组其他腿 local_id 列表
-                        ploutus::protobuf::order_result_t result;  // 合并后的柜台回报快照
-                    };
 
                 private:
                     /*

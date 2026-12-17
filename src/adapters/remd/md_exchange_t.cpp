@@ -5,11 +5,11 @@
  * md_exchange_t — 把 REMD 证券 L2 接口包成 FTDC 行情模板要的 API / SPI：快照、指数等消息转成统一行情结构，再实例化模板。
  */
 
-#include <ploutus/utils/cstr_copy.h>
 #include "REMDApi.h"
 #include "REMDApiStruct.h"
 #include "md_exchange_t.h"
 #include "ploutus/log/logger_t.h"
+#include "ploutus/utils/cstr_copy.h"
 #include "ploutus/exchange/ftdc/md_exchange_imp_t.h"
 
 #include <map>

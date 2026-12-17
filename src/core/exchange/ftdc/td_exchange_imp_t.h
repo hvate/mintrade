@@ -916,7 +916,7 @@ namespace ploutus
 
                             do_proto2td_action(login, cancel_order, action);
                         }
-                        catch (const std::exception& err)
+                        catch (const std::exception& error)
                         {
                             PLOUTUS_LOGE("[ftdc_td] build cancel action failed local_id={} exch_id={} error={}",
                                 cancel_order.local_id(), cancel_order.exchange_id(), error.what());

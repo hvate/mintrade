@@ -85,16 +85,8 @@ class td_exchange_t::exchange_imp_t : private _imp_t
             const std::string& flow_dir)
               : exchange_imp_t(ip, broker, user, password, create_trader_api(broker, user, flow_dir))
         {
-            try
-            {
-                appid_ = appid;
-                authcode_ = authcode;
-            }
-            catch (...)
-            {
-                if (phost_) phost_->Release();
-                throw;
-            }
+            appid_ = appid;
+            authcode_ = authcode;
         }
 
         using _imp_t::run;
