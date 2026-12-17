@@ -30,33 +30,34 @@ using ploutus::utils::strategy_parser_t;
 void daily_mode_t::init_daily_param(const std::string& strategy, daily_param_t& param)
 {
     strategy_parser_t::require_param(strategy, "ma5");
+    strategy_parser_t::require_param(strategy, "pos");
+    strategy_parser_t::require_param(strategy, "take");
+    strategy_parser_t::require_param(strategy, "capital");
     strategy_parser_t::require_param(strategy, "mr_ratio");
     strategy_parser_t::require_param(strategy, "ma_ratio");
+    strategy_parser_t::require_param(strategy, "low_take");
+    strategy_parser_t::require_param(strategy, "px_enter");
+    strategy_parser_t::require_param(strategy, "stop_loss");
+    strategy_parser_t::require_param(strategy, "fund_bias");
     strategy_parser_t::require_param(strategy, "volume_prev1");
     strategy_parser_t::require_param(strategy, "volume_prev2");
     strategy_parser_t::require_param(strategy, "volume_ratio");
-    strategy_parser_t::require_param(strategy, "take");
-    strategy_parser_t::require_param(strategy, "low_take");
-    strategy_parser_t::require_param(strategy, "capital");
-    strategy_parser_t::require_param(strategy, "stop_loss");
-    strategy_parser_t::require_param(strategy, "px_enter");
-    strategy_parser_t::require_param(strategy, "pos");
-    strategy_parser_t::require_param(strategy, "fund_bias");
 
-    param.ma5 = strategy_parser_t::get_double_param(strategy, "ma5");
-    param.ma_ratio = strategy_parser_t::get_double_param(strategy, "ma_ratio");
-    param.mr_ratio = strategy_parser_t::get_double_param(strategy, "mr_ratio");
+    param.pos          = strategy_parser_t::get_int_param(strategy, "pos");
+    param.ma5          = strategy_parser_t::get_double_param(strategy, "ma5");
+    param.take         = strategy_parser_t::get_double_param(strategy, "take");
+    param.capital      = strategy_parser_t::get_double_param(strategy, "capital");
+    param.low_take     = strategy_parser_t::get_double_param(strategy, "low_take");
+    param.ma_ratio     = strategy_parser_t::get_double_param(strategy, "ma_ratio");
+    param.mr_ratio     = strategy_parser_t::get_double_param(strategy, "mr_ratio");
+    param.px_enter     = strategy_parser_t::get_double_param(strategy, "px_enter");
+    param.stop_loss    = strategy_parser_t::get_double_param(strategy, "stop_loss");
     param.volume_prev1 = strategy_parser_t::get_uint64_param(strategy, "volume_prev1");
     param.volume_prev2 = strategy_parser_t::get_uint64_param(strategy, "volume_prev2");
     param.volume_ratio = strategy_parser_t::get_double_param(strategy, "volume_ratio");
-    param.take = strategy_parser_t::get_double_param(strategy, "take");
-    param.low_take = strategy_parser_t::get_double_param(strategy, "low_take");
-    param.capital = strategy_parser_t::get_double_param(strategy, "capital");
-    param.stop_loss = strategy_parser_t::get_double_param(strategy, "stop_loss");
-    param.px_enter = strategy_parser_t::get_double_param(strategy, "px_enter");
-    param.px_exit = NAN;
     param.score = NAN;
-    param.pos = strategy_parser_t::get_int_param(strategy, "pos");
+    param.px_exit = NAN;
+
     if (param.pos == 0) param.stop_loss = NAN;
 
     param.fund_bias = strategy_parser_t::get_int_param(strategy, "fund_bias");
@@ -93,11 +94,11 @@ static int64_t _get_target_qty(double px_enter, double capital, double multiplie
 void daily_mode_t::daily_plain_md_logic()
 {
     daily_param_t& param = mode_param_;
-    double bid = market_data_->bid[0].price;
-    double ask = market_data_->ask[0].price;
-    double last_px = market_data_->lastprice;
-    double px_low = market_data_->lowest_price;
-    double px_high = market_data_->highest_price;
+    double   bid = market_data_->bid[0].price;
+    double   ask = market_data_->ask[0].price;
+    double   last_px = market_data_->lastprice;
+    double   px_low  = market_data_->lowest_price;
+    double   px_high = market_data_->highest_price;
     uint64_t md_time = uint64_t(market_data_->timestamps.exchange);
     
     PLOUTUS_LOGD("{}[daily_plain_debug] exch_time {} md_time {} high {} low {} last {} done {} ex_in_day {} md_in_day {} is_day {}",

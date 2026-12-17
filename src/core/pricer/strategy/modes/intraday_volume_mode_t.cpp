@@ -107,8 +107,8 @@ void intraday_volume_mode_t::init_intraday_volume_param(const std::string& strat
 void intraday_volume_mode_t::intraday_volume_md_logic()
 {
     auto& param = mode_param_;
-    uint64_t md_time = market_data_->timestamps.exchange;
     auto position = order_handler_->get_position();
+    uint64_t md_time = market_data_->timestamps.exchange;
 
     if (stat_.trading_status == regression_stat_t::STOPPED)
     {
@@ -181,8 +181,8 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
     // 到了检查点时刻：执行检查点逻辑
     if (nano_in_day(md_time) == nano_in_day(param.check_points[param.stage-1]))
     {
-        param.px_close = market_data_->lastprice;
-        param.oi_close = market_data_->openinterest;
+        param.px_close   = market_data_->lastprice;
+        param.oi_close   = market_data_->openinterest;
         param.end_volume = market_data_->volume;
     }
     PLOUTUS_LOGW("{} contract {} timestamp {} pxoi {}/{} {}/{} current_volume {} base_volume {} thresh {}",
@@ -194,12 +194,11 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
 
     if (param.stage > 1 && param.end_volume - param.start_volume > param.volume_thresh[param.stage-1] * param.base_volume && param.oi_close > param.oi_open && param.px_close != param.px_open)
     {
-        double bid = market_data_->bid[0].price;
-        double ask = market_data_->ask[0].price;
+        double  bid     = market_data_->bid[0].price;
+        double  ask     = market_data_->ask[0].price;
         int64_t bid_qty = market_data_->bid[0].volume;
         int64_t ask_qty = market_data_->ask[0].volume;
-        PLOUTUS_LOGW("{}[intraday_volume] {} exch_time {} current_volume {} start_volume {} "
-            "volume_thresh {} base_volume {} pxoi {}/{} {}/{}",
+        PLOUTUS_LOGW("{}[intraday_volume] {} exch_time {} current_volume {} start_volume {} volume_thresh {} base_volume {} pxoi {}/{} {}/{}",
             tag_, symbol_.contract, nano_to_string(md_time),
             market_data_->volume, param.start_volume,
             param.volume_thresh[param.stage-1], param.base_volume,
@@ -210,16 +209,15 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
             if (param.size[i] == 0) continue;
 
             int64_t target_qty = (param.px_close > param.px_open ? param.size[i] : -param.size[i]);
-            double target_px = (target_qty > 0 ? bid : ask);
-            double profit_px = (target_qty > 0 ? std::min(symbol_.max_price, target_px+symbol_.ticksize * param.take_profit[i]) : std::max(symbol_.min_price, target_px-symbol_.ticksize * param.take_profit[i]));
-            double loss_px = (target_qty > 0 ? std::max(symbol_.min_price, target_px-symbol_.ticksize * param.stop_loss[i]) : std::min(symbol_.max_price, target_px+symbol_.ticksize * param.stop_loss[i]));
+            double target_px   = (target_qty > 0 ? bid : ask);
+            double profit_px   = (target_qty > 0 ? std::min(symbol_.max_price, target_px+symbol_.ticksize * param.take_profit[i]) 
+                : std::max(symbol_.min_price, target_px-symbol_.ticksize * param.take_profit[i]));
+            double loss_px     = (target_qty > 0 ? std::max(symbol_.min_price, target_px-symbol_.ticksize * param.stop_loss[i]) 
+                : std::min(symbol_.max_price, target_px+symbol_.ticksize * param.stop_loss[i]));
 
-            PLOUTUS_LOGW("{}[intraday_volume] {} exch_time {} bid {}@{} ask {}@{} {} SIGNAL "
-                "{}@{} profit_px {} loss_px {}",
-                tag_, symbol_.contract, nano_to_string(md_time),
-                bid_qty, bid, ask_qty, ask,
-                (target_qty == 0 ? "NO" : (target_qty > 0) ? "LONG":"SHORT"),
-                target_qty, target_px, profit_px, loss_px);
+            PLOUTUS_LOGW("{}[intraday_volume] {} exch_time {} bid {}@{} ask {}@{} {} SIGNAL {}@{} profit_px {} loss_px {}",
+                tag_, symbol_.contract, nano_to_string(md_time), bid_qty, bid, ask_qty, ask,
+                (target_qty == 0 ? "NO" : (target_qty > 0) ? "LONG" : "SHORT"), target_qty, target_px, profit_px, loss_px);
                 
             uint64_t order_id = losswin_handler_->place_limit_order(md_time, target_qty, target_px, profit_px, loss_px);
             losswin_order_id_.push_back(order_id);
@@ -229,11 +227,11 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
 
     // 为下一个检查点重新取起点：成交量、开盘价、持仓量
     param.start_volume = market_data_->volume;
-    param.px_open = market_data_->lastprice;
-    param.oi_open = market_data_->openinterest;
-    param.oi_close = market_data_->openinterest;
-    param.px_close = market_data_->lastprice;
-    param.end_volume = market_data_->volume;
+    param.px_open      = market_data_->lastprice;
+    param.oi_open      = market_data_->openinterest;
+    param.oi_close     = market_data_->openinterest;
+    param.px_close     = market_data_->lastprice;
+    param.end_volume   = market_data_->volume;
 }
 
 void intraday_volume_mode_t::print_param(const intraday_volume_param_t& param)

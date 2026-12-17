@@ -14,6 +14,7 @@
 #include "order_handler_t.h"
 #include "types/market_data_t.h"
 #include "protobuf/order_t.pb.h"
+#include "ploutus/log/logger_t.h"
 #include "ploutus/interface/receptor_i.h"
 
 #include <map>
@@ -43,24 +44,7 @@ namespace ploutus
              */
             class losswin_handler_t : public i::receptor_wchain_i, public std::enable_shared_from_this<losswin_handler_t>
             {
-                private:
-                    /* 单笔 bracket 组：target + profit/loss 关联单及 Ts local_id/rid 映射。 */
-                    struct record_t
-                    {
-                        uint64_t rid = 0;                // 组内关联键；同 bracket 各腿共享，dual_unique_index 反查用
-                        uint64_t lid = 0;                // 本腿 Ts 分配的策略 local_id
-                        bool     is_term = false;        // 是否 flatten/终止腿（非 target/profit/loss 主逻辑）
-                        bool     is_profit = false;      // true 止盈腿；false 为止损或 target 主单
-                        bool     is_stopped = false;     // 已发起撤单（stop_order 标记）
-                        bool     is_market = false;      // 主单是否 IOC/市价路径（影响 flat 定价）
-                        int64_t  volume = 0;             // 剩余目标量（手）；回报后递减
-                        double   target_px = 0.0;        // 主单目标价
-                        double   profit_px = 0.0;        // 止盈限价
-                        double   loss_px = 0.0;          // 止损限价
-                        std::vector<uint64_t> related_ids;         // 同组其他腿 local_id 列表
-                        ploutus::protobuf::order_result_t result;  // 合并后的柜台回报快照
-                    };
-
+                
                 public:
                     /* 一组 bracket 单的价位/数量快照，供 log_summary 输出。 */
                     struct order_stat_t
@@ -114,7 +98,7 @@ namespace ploutus
                     /* 设置 term_ticks_：N tick 后强制 flatten 全部 bracket。 */
                     void terminate(uint64_t ticks);
                     /* 按 base_id 列表汇总各组 order_stat_t 并写日志。 */
-                    void log_summary(std::vector<uint64_t>& base_id);
+                    void log_summary(const std::vector<uint64_t>& base_id);
                     std::shared_ptr<order_handler_t> get_order_handler();
                     /* 导出指定 local_id 的 order_stat_t（含已 remove 的缓存）。 */
                     void log_order(uint64_t local_id, order_stat_t& stat);
@@ -146,10 +130,10 @@ namespace ploutus
                     {
                         enum kind_t { MARKET, GFD, IOC, CANCEL };
                         kind_t   kind = MARKET;
-                        uint64_t timestamp = 0;
-                        int64_t  volume = 0;
-                        double   price = 0;
-                        uint64_t order_id = 0;   // CANCEL：要撤的 Ts local_id
+                        uint64_t timestamp  = 0;
+                        int64_t  volume     = 0;
+                        double   price      = 0;
+                        uint64_t order_id   = 0; // CANCEL：要撤的 Ts local_id
                         int32_t  logical_id = 0; // 下单：登记 pending 时取的号，随单发出
                     };
                     /* 登记一笔下单：取 logical_id，pending 与 outbox 同在 mutex_ 内入队。须持 mutex_。 */
@@ -167,34 +151,97 @@ namespace ploutus
                     bool handle_base_order(const ploutus::protobuf::order_result_t& result, ploutus::protobuf::order_result_t& local_result);
 
                 private:
-                    class dual_unique_index_t 
+                    /* 单笔 bracket 组：target + profit/loss 关联单及 Ts local_id/rid 映射。 */
+                    struct record_t
+                    {
+                        uint64_t rid = 0;                  // 组内关联键；同 bracket 各腿共享，dual_unique_index 反查用
+                        uint64_t lid = 0;                  // 本腿 Ts 分配的策略 local_id
+                        bool     is_term = false;          // 是否 flatten/终止腿（非 target/profit/loss 主逻辑）
+                        bool     is_profit = false;        // true 止盈腿；false 为止损或 target 主单
+                        bool     is_stopped = false;       // 已发起撤单（stop_order 标记）
+                        bool     is_market = false;        // 主单是否 IOC/市价路径（影响 flat 定价）
+                        int64_t  volume = 0;               // 剩余目标量（手）；回报后递减
+                        double   target_px = 0.0;          // 主单目标价
+                        double   profit_px = 0.0;          // 止盈限价
+                        double   loss_px = 0.0;            // 止损限价
+                        bool     cancel_on_report = false; // 新增：pending 时被 stop_order 标记
+
+                        std::vector<uint64_t> related_ids;         // 同组其他腿 local_id 列表
+                        ploutus::protobuf::order_result_t result;  // 合并后的柜台回报快照
+                    };
+
+                private:
+                    /*
+                     * 双键索引：by_lid_ 存 record（主索引，lid 唯一），by_rid_ 存 rid → lid（反查）。
+                     *   
+                     * 契约：
+                     *    - record.lid 唯一。insert 时 lid 已存在会先清旧 rid 映射再覆盖。
+                     *    - record.rid 应为 Ts local_id（全局唯一）；冲突时 by_rid_ 覆盖旧映射并打 WARN。
+                     *    - modify_* 的 fn 不得修改 record.lid（by_lid_ 的 key）。
+                     *    - 不加锁，调用方持 losswin_handler_t::mutex_。
+                     *    - begin/end 遍历顺序按 lid 的 hash 序，与 rid 无关；遍历中不得 insert / erase_lid。
+                     */
+                    class dual_key_index_t 
                     {
                         public:
-                            void insert(const record_t& record) 
+                            using const_iterator = std::unordered_map<uint64_t, record_t>::const_iterator;
+
+                        public:
+                            const_iterator begin() const { return by_lid_.begin(); }
+                            const_iterator end()   const { return by_lid_.end(); }
+
+                            bool empty()  const { return by_lid_.empty(); }
+                            size_t size() const { return by_lid_.size(); }
+                            
+                            // 只读查询：返回 const 指针；修改走 modify_*，删除走 erase_lid
+                            const record_t* find_lid(uint64_t lid) const 
                             {
-                                // rid 在入表前已由回报确定（Ts 单号可以为 0，不能用 0 表示未分配）
-                                by_lid_[record.lid] = record;
-                                by_rid_[record.rid] = record.lid;
+                                auto it = by_lid_.find(lid);
+                                return it == by_lid_.end() ? nullptr : &it->second;
                             }
 
-                            void erase_by_lid(uint64_t lid) 
+                            const record_t* find_rid(uint64_t rid) const
                             {
-                                const auto it = by_lid_.find(lid);
-                                if (it == by_lid_.end()) {
-                                    return;
-                                }
+                                auto it = by_rid_.find(rid);
+                                return it == by_rid_.end() ? nullptr : find_lid(it->second);
+                            }
+                            
+                            // lid 已存在先清旧 rid；rid 冲突打 WARN
+                            void insert(record_t record) 
+                            {
+                                const uint64_t lid = record.lid;
+                                const uint64_t rid = record.rid;
                                 
-                                const auto rid_it = by_rid_.find(it->second.rid);
-                                if (rid_it != by_rid_.end() && rid_it->second == lid) {
-                                    by_rid_.erase(rid_it);
+                                erase_by_lid(lid);
+
+                                if (auto it = by_rid_.find(rid); it != by_rid_.end())
+                                {
+                                    PLOUTUS_LOGW("[dual_key_index] rid {} collision, prev lid {}, new lid {}", rid, it->second, lid);
+                                }
+
+                                by_rid_[rid] = lid;
+                                by_lid_.emplace(lid, std::move(record));
+                            }
+                            
+                            // 按 lid 删；返回是否删除了
+                            bool erase_by_lid(uint64_t lid) 
+                            {
+                                auto it = by_lid_.find(lid);
+                                if (it == by_lid_.end())   return false;
+                                
+                                if (auto rit = by_rid_.find(it->second.rid); rit != by_rid_.end() && rit->second == lid) 
+                                {
+                                    by_rid_.erase(rit);
                                 }
                                 by_lid_.erase(it);
+                                return true;
                             }
 
+                            // 按 lid 改；fn 不得改 record.lid
                             template <typename Fn>
-                            void modify_by_lid(uint64_t lid, Fn fn) 
+                            void modify_lid(uint64_t lid, Fn fn) 
                             {
-                                const auto it = by_lid_.find(lid);
+                                auto it = by_lid_.find(lid);
                                 if (it == by_lid_.end()) return;
 
                                 uint64_t old_rid = it->second.rid;
@@ -202,115 +249,38 @@ namespace ploutus
 
                                 if (it->second.rid != old_rid) 
                                 {
-                                    const auto rid_it = by_rid_.find(old_rid);
-                                    if (rid_it != by_rid_.end() && rid_it->second == lid) by_rid_.erase(rid_it);
-                                    by_rid_[it->second.rid] = it->second.lid;
+                                    if (auto rit = by_rid_.find(old_rid); rit != by_rid_.end() && rit->second == lid) 
+                                    {
+                                        by_rid_.erase(rit);
+                                    }
+
+                                    if (auto rit = by_rid_.find(it->second.rid); rit != by_rid_.end() && rit->second != lid)
+                                    {
+                                        PLOUTUS_LOGW("[dual_key_index] modify rid {} collision, prev lid {}, new lid {}", it->second.rid, rit->second, lid);
+                                    }
+                                    by_rid_[it->second.rid] = lid;
                                 }
                             }
-
+                            
+                            // 按 rid 改
                             template <typename Fn>
-                            void modify_by_rid(uint64_t rid_key, Fn fn) 
+                            void modify_rid(uint64_t rid_key, Fn fn) 
                             {
-                                const auto rid_it = by_rid_.find(rid_key);
+                                auto rid_it = by_rid_.find(rid_key);
                                 if (rid_it == by_rid_.end()) return;
 
-                                modify_by_lid(rid_it->second, fn);
+                                modify_lid(rid_it->second, std::move(fn));
                             }
-
-                            struct lid_index 
-                            {
-                                dual_unique_index_t& parent;
-
-                                struct iterator 
-                                {
-                                    std::unordered_map<uint64_t, record_t>::iterator it;
-
-                                    record_t& operator*() const { return it->second; }
-                                    record_t* operator->() const { return &it->second; }
-                                    friend bool operator==(const iterator& lhs, const iterator& rhs) 
-                                    {
-                                        return lhs.it == rhs.it;
-                                    }
-
-                                    friend bool operator!=(const iterator& lhs, const iterator& rhs) 
-                                    {
-                                        return !(lhs == rhs);
-                                    }
-
-                                    iterator& operator++() 
-                                    {
-                                        ++it;
-                                        return *this;
-                                    }
-                                };
-
-                                void erase(uint64_t lid) { parent.erase_by_lid(lid); }
-                                void erase(iterator it)  { parent.erase_by_lid(it.it->first); }
-
-                                iterator end()   { return iterator{parent.by_lid_.end()}; }
-                                iterator begin() { return iterator{parent.by_lid_.begin()}; }
-                                iterator find(uint64_t lid) { return iterator{parent.by_lid_.find(lid)}; }
-
-                                template <typename Fn>
-                                void modify(iterator it, Fn fn) { parent.modify_by_lid(it.it->first, fn); }
-                            };
-
-                            struct rid_index 
-                            {
-                                dual_unique_index_t& parent;
-
-                                struct iterator 
-                                {
-                                    std::unordered_map<uint64_t, record_t>::iterator it;
-
-                                    record_t& operator*() const { return it->second; }
-                                    record_t* operator->() const { return &it->second; }
-
-                                    friend bool operator==(const iterator& lhs, const iterator& rhs) 
-                                    {
-                                        return lhs.it == rhs.it;
-                                    }
-
-                                    friend bool operator!=(const iterator& lhs, const iterator& rhs) 
-                                    {
-                                        return !(lhs == rhs);
-                                    }
-
-                                    iterator& operator++() 
-                                    {
-                                        ++it;
-                                        return *this;
-                                    }
-                                };
-
-                                iterator find(uint64_t rid_key) 
-                                {
-                                    const auto rid_it = parent.by_rid_.find(rid_key);
-                                    if (rid_it == parent.by_rid_.end()) 
-                                    {
-                                        return iterator{parent.by_lid_.end()};
-                                    }
-                                    return iterator{parent.by_lid_.find(rid_it->second)};
-                                }
-
-                                iterator end() { return iterator{parent.by_lid_.end()}; }
-                                iterator begin() { return iterator{parent.by_lid_.begin()}; }
-
-                                template <typename Fn>
-                                void modify(iterator it, Fn fn) { parent.modify_by_lid(it.it->first, fn); }
-                            };
-
-                            lid_index by_lid() { return lid_index{*this}; }
-                            rid_index by_rid() { return rid_index{*this}; }
 
                         private:
                             std::unordered_map<uint64_t, record_t> by_lid_;  // local_id → bracket 记录（主索引）
                             std::unordered_map<uint64_t, uint64_t> by_rid_;  // rid → 组内任一 lid（关联反查）
                     };
 
+                private:
                     uint64_t local_id_;                                  // 当前处理中的 local_id 上下文
                     std::recursive_mutex mutex_;
-                    dual_unique_index_t records_;                        // 活跃 bracket 双索引；remove 时 erase
+                    dual_key_index_t records_;                           // 活跃 bracket 双索引；remove 时 erase
                     std::set<uint64_t> to_places_;                       // 下一 tick handle_market 待下单的 lid 集合
                     std::deque<action_t> outbox_;                        // 待发动作，按登记顺序
                     bool flushing_ = false;                              // 有线程正在 flush_orders 发单（mutex_ 保护）

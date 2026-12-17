@@ -82,7 +82,7 @@ order_handler_t::order_handler_t(
 {
     // 同时在途的未确认单通常只有几张，预留后发单路径不再分配内存
     unconfirmed_.reserve(16);
-    PLOUTUS_LOGI("{} find ticksize={}->{}", tag_, contract, ticksize);
+    PLOUTUS_LOGI("{} find {} ticksize {}", tag_, contract, ticksize);
 }
 
 // 策略工厂入口：从 strategy_name 解析 trade_symbol 并新建独立 position_monitor_。
@@ -556,7 +556,7 @@ bool order_handler_t::remove_order(uint64_t local_id)
         return true;
     }
 
-    PLOUTUS_LOGE("[order_handler][remove_order] CANNOT find local id {}", local_id);
+    PLOUTUS_LOGW("[order_handler][remove_order] CANNOT find local id {}", local_id);
     return false;
 }
 
@@ -848,7 +848,7 @@ bool order_handler_t::smart_market_order(uint64_t timestamp, int64_t volume, int
     // 涨跌停在 place_limit_order 里截
     auto adjust_price = _pick_price(volume, md, ticksize_);
     PLOUTUS_LOGI("[order_handler][smart_order_market] orderNum={} symbol={} "
-        "side={} mktPrice={} adjustPrice={} tragetQty={} md_timestamp={}",
+        "side={} mktPrice={} adjustPrice={} targetQty={} md_timestamp={}",
         order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), 
         get_mid_px(md), adjust_price, volume, nano_to_string(timestamp));
 
@@ -859,7 +859,7 @@ bool order_handler_t::smart_market_order(uint64_t timestamp, int64_t volume, int
 bool order_handler_t::smart_limit_order(uint64_t timestamp, int64_t volume)
 {
     auto price = _pick_price(volume, market_data_->snapshot(), ticksize_);
-    PLOUTUS_LOGI("[order_handler][smart_limit_order] orderNum={} symbol={} side={} targetPrice={} tragetQty={} md_timestamp={}",
+    PLOUTUS_LOGI("[order_handler][smart_limit_order] orderNum={} symbol={} side={} targetPrice={} targetQty={} md_timestamp={}",
         order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), price, volume, nano_to_string(timestamp));
 
     return place_limit_order(timestamp, volume, price, place_order_t::IOC);
@@ -870,16 +870,17 @@ bool order_handler_t::smart_limit_order(uint64_t timestamp, int64_t volume)
 bool order_handler_t::aggressive_limit_order(uint64_t timestamp, int64_t volume)
 {
     const auto md = market_data_->snapshot();
-    int bv = md.bid[0].volume;
-    int av = md.ask[0].volume;
-    double bp = md.bid[0].price;
-    double ap = md.ask[0].price;
-    bool one_more_tick_sell = (abs(volume) > bv || abs(volume) > (bv * bv) / av);
-    bool one_more_tick_buy  = (abs(volume) > av || abs(volume) > (av * av) / bv);
+    double  bp = md.bid[0].price;
+    double  ap = md.ask[0].price;
+    int64_t bv = md.bid[0].volume;
+    int64_t av = md.ask[0].volume;
+
+    bool one_more_tick_sell = av == 0 ? false : (std::abs(volume) > bv || std::abs(volume) > (bv * bv) / av);
+    bool one_more_tick_buy  = bv == 0 ? false : (std::abs(volume) > av || std::abs(volume) > (av * av) / bv);
     double adjust_price = (volume > 0) ? ((one_more_tick_buy) ? ap+ticksize_ : ap) : ((one_more_tick_sell) ? bp-ticksize_ : bp);
 
     PLOUTUS_LOGI("[order_handler][aggresive_limit_order] orderNum={} symbol={} "
-        "side={} mktPrice={} adjustPrice={} tragetQty={} md_timestamp={}",
+        "side={} mktPrice={} adjustPrice={} targetQty={} md_timestamp={}",
         order_number_, contract_,(volume > 0 ? "BUY" : "SELL"),
         _pick_price(volume, md, ticksize_), adjust_price,
         volume, nano_to_string(timestamp));
@@ -938,6 +939,7 @@ bool order_handler_t::place_limit_order(uint64_t timestamp, int64_t volume, doub
     new_order.set_timestamp(timestamp);
     new_order.set_time_condition(time_cond);
     new_order.set_market_order(false);
+
     if (logical_id <= 0) logical_id = new_logical_id();
     new_order.set_logical_id(logical_id);
 

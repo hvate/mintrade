@@ -64,8 +64,7 @@ namespace ploutus
              *   ORD_STS ACCEPT local_id=1000000000 → bid_orders_[1000000000]
              *   部分成交后 FILLED done → remove_order → position_monitor_ 更新 → chain → regression
              */
-            class order_handler_t : public i::receptor_wchain_i, public i::order_owner_name_i,
-                public std::enable_shared_from_this<order_handler_t>
+            class order_handler_t : public i::receptor_wchain_i, public i::order_owner_name_i, public std::enable_shared_from_this<order_handler_t>
             {
                 public:
                     typedef protobuf::place_order_t_time_condition_t time_cond_t;
@@ -233,7 +232,7 @@ namespace ploutus
                     struct unconfirmed_order_t
                     {
                         int32_t logical_id;     // 发单时取的号，Ts 在回报里带回
-                        int64_t volume;         // 带符号手数（买正卖负）
+                        int64_t volume;         // 剩余量(remain_volume)，带符号手数（买正卖负）
                         bool    cancel_pending; // 确认前就被要求撤：第一条回报一到就撤
                     };
 
