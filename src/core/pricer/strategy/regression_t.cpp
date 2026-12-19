@@ -919,6 +919,22 @@ bool regression_t::is_stop()
     return (stat_.trading_status == regression_stat_t::STOPPED);
 }
 
+// 只读 order_handler_ 的持仓拷贝和挂单表（各自加自己的锁），不拿策略锁，不和策略线程抢
+int64_t regression_t::get_position()
+{
+    return order_handler_ ? order_handler_->get_position().current_position : 0;
+}
+
+bool regression_t::has_working_orders()
+{
+    return order_handler_ && order_handler_->has_working_orders();
+}
+
+bool regression_t::is_flat()
+{
+    return get_position() == 0 && !has_working_orders();
+}
+
 void regression_t::print_md()
 {
     PLOUTUS_LOGI("{}[marketdata] contract {} timestamp {} open {} high {} low {} last {} volume {} bid {}@{} ask {}@{}",

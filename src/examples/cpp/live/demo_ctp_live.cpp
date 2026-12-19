@@ -28,6 +28,7 @@
  *   PLOUTUS_STRATEGY          策略名（默认 regression.smoke；只用于没写 strategies 的单账户）
  *   PLOUTUS_TRADING_DAY       交易日（不设时取本机当天；以 CTP 登录给的为准，不一致时提示）
  *   PLOUTUS_STATUS_INTERVAL   状态打印间隔（秒，默认 60）
+ *   PLOUTUS_FLAT_WAIT         策略都停下后等收盘平仓走完的最长秒数（默认 30；0 = 不等）
  *   PLOUTUS_STRATEGY_THREAD   策略事件线程（默认 1 开；0 关，行情 / 回报在 Ss / Ts 线程上直接处理）
  *   PLOUTUS_STRATEGY_WAIT     事件线程空闲等待方式：blocking（默认）/ phased / yielding / busy_spin
  *   PLOUTUS_STRATEGY_CPU      第一个策略事件线程绑的核，后面的策略依次加 1；不设不绑
@@ -42,6 +43,7 @@
 #include <ploutus/signal/signal_server_t.h>
 #include <ploutus/pricer/strategy/regression_t.h>
 #include <ploutus/runtime/engine_t.h>
+#include <ploutus/log/logger_t.h>
 
 #include "md_exchange_t.h"
 #include "td_exchange_t.h"
@@ -152,6 +154,45 @@ namespace
         return true;
     }
 
+    // 每个策略都已平：实际持仓为 0、没有挂单和未确认单
+    bool all_flat(const std::vector<account_run_t>& accounts)
+    {
+        for (const auto& account : accounts)
+        {
+            for (const auto& run : account.strategies)
+            {
+                if (!run.strat->is_flat()) return false;
+            }
+        }
+        return true;
+    }
+
+    // 策略停下（STOPPED）时收盘平仓单可能还没发出或还没成交：等它走完再关停，
+    // 否则 Td 先断开，平仓结果收不到。超时还没平的逐个打 ERROR，交给人工处理。
+    void wait_flat(const std::vector<account_run_t>& accounts, int wait_seconds)
+    {
+        if (wait_seconds <= 0) return;
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(wait_seconds);
+        while (!all_flat(accounts) && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+
+        for (const auto& account : accounts)
+        {
+            for (const auto& run : account.strategies)
+            {
+                if (run.strat->is_flat()) continue;
+
+                PLOUTUS_LOGE("[demo_ctp_live] {} {} not flat after {}s: position={} working_orders={}, check the counter",
+                    account.name, run.name, wait_seconds, run.strat->get_position(), run.strat->has_working_orders());
+                std::cout << "NOT FLAT       : [" << account.name << "] " << run.name << " position=" << run.strat->get_position()
+                          << " working_orders=" << (run.strat->has_working_orders() ? "yes" : "no") << "\n";
+            }
+        }
+    }
+
     void print_signal_summary(const std::shared_ptr<regression_t>& strat)
     {
         const double pos = strat->get_pos_signal();
@@ -218,6 +259,7 @@ namespace
 
         const int run_seconds = std::atoi(getenv_or("PLOUTUS_RUN_SECONDS", "0").c_str());
         const int status_interval = std::atoi(getenv_or("PLOUTUS_STATUS_INTERVAL", "60").c_str());
+        const int flat_wait_seconds = std::atoi(getenv_or("PLOUTUS_FLAT_WAIT", "30").c_str());
         if (run_seconds > 0)
         {
             std::cout << "run duration   : " << run_seconds << " s (then stop)\n";
@@ -377,9 +419,12 @@ namespace
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }
 
+        // 策略停下后行情和回报还在走：等收盘平仓单发出并成交
+        wait_flat(accounts, flat_wait_seconds);
+
         // 先把各 Ts 队列里的单和回报处理完，再按 策略 → Md → Ss → Ts → Td 关停；
         // 之后不再有行情和回报进来，下面的汇总是静止快照。
-        // 注意：shutdown 不平仓、不撤单，需要的话在这之前自己做
+        // 注意：shutdown 不平仓、不撤单；上面 wait_flat 只等策略自己的收盘平仓，超时不代平
         for (const auto& account : accounts)
         {
             account.ts->wait_idle();

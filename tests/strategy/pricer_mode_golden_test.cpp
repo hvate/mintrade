@@ -352,6 +352,8 @@ namespace
         {
             const bool more_a = static_cast<bool>(std::getline(a, actual_line));
             const bool more_e = static_cast<bool>(std::getline(e, expected_line));
+            // 金标准文件在 Windows 检出或转成 CRLF 后行尾带 \r，比较前去掉
+            if (!expected_line.empty() && expected_line.back() == '\r') expected_line.pop_back();
             ++line;
             if (!more_a && !more_e) break;
 

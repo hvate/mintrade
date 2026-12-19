@@ -200,6 +200,13 @@ namespace ploutus
                         return position_monitor_->get_position();
                     }
 
+                    /* 还有挂着的单或已发出未确认的单。退出前判断收盘平仓走没走完用，不在发单路径上。 */
+                    bool has_working_orders()
+                    {
+                        std::unique_lock<std::recursive_mutex> lock(mutex_);
+                        return !bid_orders_.empty() || !ask_orders_.empty() || !unconfirmed_.empty();
+                    }
+
                     void log_position()
                     {
                         position_monitor_->log(tag_);

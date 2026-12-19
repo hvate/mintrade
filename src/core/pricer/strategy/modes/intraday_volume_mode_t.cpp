@@ -26,6 +26,9 @@ using ploutus::time::nano_in_day;
 using ploutus::time::nano_to_string;
 using ploutus::utils::strategy_parser_t;
 
+// 第一笔 tick 晚于 open_volume_time 超过这么久，算开盘后才启动
+static constexpr uint64_t late_start_tolerance_ns = 60ULL * 1000000000ULL;
+
 void intraday_volume_mode_t::init_intraday_volume_param(const std::string& strategy, intraday_volume_param_t& param)
 {
     strategy_parser_t::require_param(strategy, "flat_time");
@@ -144,18 +147,41 @@ void intraday_volume_mode_t::intraday_volume_md_logic()
     {
         param.open_volume = market_data_->volume;
         PLOUTUS_LOGW("{} contract {} timestamp {} initialize open_volume {}", tag_, market_data_->contract, nano_to_string(md_time), param.open_volume);
+
+        // 开盘后才启动：open_volume 取成了启动时的累计量，base_volume 量不全。
+        // 配了 base_volume 就用配置值；没配就本时段不交易，免得 base_volume 偏小（甚至为 0）让成交量条件一直成立
+        if (nano_in_day(md_time) > nano_in_day(param.open_volume_time) + late_start_tolerance_ns)
+        {
+            param.base_volume_done = true;
+            if (param.base_volume > 0)
+            {
+                PLOUTUS_LOGW("{} contract {} timestamp {} started after open_volume_time, use configured base_volume {}",
+                    tag_, market_data_->contract, nano_to_string(md_time), param.base_volume);
+            }
+            else
+            {
+                param.done = true;
+                PLOUTUS_LOGE("{} contract {} timestamp {} started after open_volume_time {} without configured base_volume, no trading this session",
+                    tag_, market_data_->contract, nano_to_string(md_time), nano_to_string(param.open_volume_time));
+            }
+        }
         return;
     }
 
-    if (nano_in_day(md_time) <= nano_in_day(param.base_volume_time))
+    if (!param.base_volume_done && nano_in_day(md_time) <= nano_in_day(param.base_volume_time))
     {
         param.base_volume = market_data_->volume - param.open_volume;
         return;
     }
     else if (!param.base_volume_done)
     {
-        PLOUTUS_LOGW("{} contract {} timestmap {} base_volume {}", tag_, market_data_->contract, nano_to_string(md_time), param.base_volume);
+        PLOUTUS_LOGW("{} contract {} timestamp {} base_volume {}", tag_, market_data_->contract, nano_to_string(md_time), param.base_volume);
         param.base_volume_done = true;
+        if (param.base_volume == 0)
+        {
+            param.done = true;
+            PLOUTUS_LOGE("{} contract {} timestamp {} base_volume is 0, no trading this session", tag_, market_data_->contract, nano_to_string(md_time));
+        }
         return;
     }
 

@@ -135,6 +135,13 @@ namespace ploutus
                     std::string get_trade_contract();
                     /* stat_.trading_status 是否为 STOPPED。 */
                     bool is_stop();
+
+                    /* 实际持仓为 0 且没有挂单、未确认单。进程退出前确认收盘平仓已走完。 */
+                    bool is_flat();
+
+                    /* 实际持仓（手）和是否还有挂单，退出时打日志用。 */
+                    int64_t get_position();
+                    bool has_working_orders();
                     /* 累计滑点均值（取自 position_monitor 的 avg_slippage）。 */
                     double get_slippage();
                     /* 已处理 tick 计数（stat_.count）。 */

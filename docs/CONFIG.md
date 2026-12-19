@@ -524,7 +524,7 @@ Bar / TOP / losswin 系、`DAILY_PLAIN`、`INTRADAY_VOLUME` **无** bigsig。
 
 - **一次运行只管一个时段。** 到 `flat_time` 停止只比较一天里的时刻：日盘写 `flat_time = "14:55:00"`，如果 `trading_hours` 里也有夜盘，21:00 的行情一来就算"已过 14:55"，策略直接停止，第二天日盘也不交易。所以要么只写日盘时段，要么所有时刻（`open_volume_time`、`base_volume_time`、`checkpoints`、`flat_time`）都按夜盘写。
 - **不要只配 `force_flat_seconds` 不配 `force_flat_times`。** 那样每段交易时间的收盘（如 10:15、11:30）前都会进入 CLOSE_TIME，这个模式遇到 CLOSE_TIME 就平仓停止，10:15 之前就停了。收盘平仓交给 `flat_time` 即可。
-- **进程要在 `open_volume_time` 之前启动。** 晚于它启动，open_volume 取的是启动后第一个 tick，基准量偏小；晚于 `base_volume_time` 才启动、又没配 `base_volume`，基准量是 0，放量条件恒成立。
+- **进程要在 `open_volume_time` 之前启动。** 第一笔 tick 比 `open_volume_time` 晚 60 秒以上就算开盘后才启动，这时 open_volume 取的是启动时的累计量，基准量量不全：配了 `base_volume` 就用配置值；没配就打 ERROR（`started after open_volume_time ... no trading this session`），本时段不开仓。取完基准量发现是 0 时也一样不开仓。
 - **每天最多开一次仓。** 某个检查点条件满足就按各档开仓，当天不再开新仓。开仓单是被动挂单：开多挂买一价、开空挂卖一价，行情直接跑走时可能不成交，到 `flat_time` 撤掉。
 - 用日盘配置时，进程不要跨夜盘运行：夜盘的每个 tick 都在 `stime`～`etime` 之外，会各打一条 WARN。
 - **账户风控里这个合约的 `close_order` 要配 3（平今优先）。** 这个模式当天开仓、当天止损或收盘平仓，平的都是今仓。配 2（有昨仓才平昨）或缺省 0 时，Ts 把止损和收盘的卖单（买单）落成反向开仓，账户留下多空锁仓：一天一次 2 手的交易收盘后是多 2 手、空 2 手，手续费和保证金都多一份。仓库里的 [`config/risk.conf`](../config/risk.conf) 已给 rb 配 3；多账户时每个账户的风控文件要各自改。见 [`close_order` 取值](#close_order-取值)。

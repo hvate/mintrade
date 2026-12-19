@@ -437,6 +437,7 @@ cd build/ploutus && ./demo_zmqsvr_ctp   # 终端 1
 | `PLOUTUS_REPLAY_FILE` | `rb<day>.new` | `demo_zmqsvr` 录播 tick 路径 |
 | `PLOUTUS_REPLAY_PASSES` | `0`（即默认 10000 遍） | `demo_zmqsvr` 录播循环次数 |
 | `PLOUTUS_STATUS_INTERVAL` | `60` | demo 心跳打印间隔（秒） |
+| `PLOUTUS_FLAT_WAIT` | `30` | demo_ctp_live：策略都停下后等收盘平仓走完的最长秒数，超时仍有持仓或挂单的打 ERROR；`0` 不等 |
 | `PLOUTUS_CTP_CONFIG` | — | CTP JSON（`demo_zmqsvr_ctp`；见 `ctp_config.example.json`） |
 | `PLOUTUS_CTP_MD_IP` / `BROKER` / `USER` / `PASSWORD` | — | 无 JSON 时的 CTP Md 连接参数 |
 
