@@ -264,6 +264,12 @@ class td_exchange_t::exchange_imp_t : private _imp_t
           }
           return false;
       }
+      uint64_t order_id(int32_t logical_id)
+      {
+          std::lock_guard<std::mutex> lock(queue_mutex_);
+          return order_ids_by_logical_.at(logical_id);
+      }
+
       using _imp_t::run;
 
    private:
@@ -272,6 +278,7 @@ class td_exchange_t::exchange_imp_t : private _imp_t
       queue<cancel_order_t> aborts_;
       bool auto_accept_;
       uint64_t id_;
+      std::map<int32_t, uint64_t> order_ids_by_logical_;
       std::map<uint64_t, int64_t> cumulative_traded_;
       std::map<uint64_t, int64_t> cumulative_cancel_;
 
@@ -287,7 +294,9 @@ class td_exchange_t::exchange_imp_t : private _imp_t
               const place_order_t& from,
               order_t& to) override final
       {
+          std::lock_guard<std::mutex> lock(queue_mutex_);
           to.UserOrderLocalID = id_++;
+          if (from.logical_id() > 0) order_ids_by_logical_[from.logical_id()] = to.UserOrderLocalID;
           return std::to_string(to.UserOrderLocalID);
       }
       virtual string do_get_exch_order_id(
@@ -347,6 +356,11 @@ class td_exchange_t::exchange_imp_t : private _imp_t
 void td_exchange_t::send(msg_t& req, shared_ptr<receptor_i> recptor)
 {
    return impl_->send(req, recptor);
+}
+
+uint64_t td_exchange_t::order_id(int32_t logical_id)
+{
+    return impl_->order_id(logical_id);
 }
 
 bool td_exchange_t::dequeue(place_order_t& place)

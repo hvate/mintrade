@@ -718,3 +718,47 @@ TEST_CASE("ftdc td: queries still waiting for an answer fail when the front disc
     CHECK(receptor->results[2].succeed());
     CHECK(receptor->results[2].info_size() == 1);
 }
+
+TEST_CASE("ftdc td: incomplete login cannot publish LOGGED_IN", "[ftdc][td]")
+{
+    api_state_t api;
+    fake_td_t td(api);
+    auto sink = std::make_shared<session_sink_t>();
+    td.set_session_receptor(sink);
+    rsp_t info{};
+    rsp_login_t login{};
+    td.OnRspUserLogin(nullptr, &info, 1, true);
+    REQUIRE(sink->sessions.size() == 2);
+    CHECK(sink->sessions.back().state() == td_session_t::LOGIN_FAILED);
+    CHECK(sink->sessions.back().code() == -1);
+    td.OnRspUserLogin(&login, nullptr, 2, true);
+    REQUIRE(sink->sessions.size() == 3);
+    CHECK(sink->sessions.back().state() == td_session_t::LOGIN_FAILED);
+    info.ErrorID = 12;
+    td.OnRspUserLogin(nullptr, &info, 3, true);
+    CHECK(sink->sessions.back().code() == 12);
+    info.ErrorID = 0;
+    td.OnRspUserLogin(&login, &info, 4, true);
+    CHECK(sink->sessions.back().state() == td_session_t::LOGGED_IN);
+}
+
+TEST_CASE("ftdc td: missing cancel info keeps the order tracked without fabricating a reject", "[ftdc][td]")
+{
+    api_state_t api;
+    fake_td_t td(api);
+    auto sink = std::make_shared<order_sink_t>();
+    place(td, sink, 2);
+    REQUIRE(sink->reports.size() == 1);
+    action_t action{};
+    action.Ref = sink->reports.front().local_id();
+    cancel(td, sink, false, action.Ref);
+    td.OnRspOrderAction(&action, nullptr, 1, true);
+    REQUIRE(sink->reports.size() == 1);
+    order_status_t done{};
+    done.Ref = action.Ref;
+    done.Status = order_result_t::CANCEL;
+    done.Done = true;
+    td.OnRtnOrder(&done);
+    REQUIRE(sink->reports.size() == 2);
+    CHECK(sink->reports.back().status() == order_result_t::CANCEL);
+}

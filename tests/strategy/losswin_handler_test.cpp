@@ -48,6 +48,11 @@ namespace
                     result.set_done(true);
                     result.set_reason(order_result_t::SELF_TRADE);
                     result.set_logical_id(static_cast<place_order_t*>(msg.buf)->logical_id());
+                    const auto& order = *static_cast<place_order_t*>(msg.buf);
+                    result.set_target_vo(order.volume());
+                    result.set_target_px(order.price());
+                    result.set_time_condition(order.time_condition());
+                    result.set_local_id(rejection_id_--);
                     msg_t rsp = { msg_t::ORD_STS, &result };
                     receptor->recv(rsp);
                     reject_next_ = false;
@@ -63,6 +68,7 @@ namespace
             }
         private:
             bool reject_next_ = false;
+            uint64_t rejection_id_ = ~uint64_t{0};
     };
 
     // 每次下单 / 撤单时，从另一个线程去拿 losswin 的锁（stop_order 一个不存在的单只加锁就返回）。
@@ -152,24 +158,26 @@ TEST_CASE("losswin handler test", "[losswin]")
         // simple cancel
         auto id = losswin->place_limit_order(0, 10, 10, 20, 5);
         REQUIRE(td->dequeue(place));
+        const auto cancel_id = td->order_id(place.logical_id());
         REQUIRE(place.price() == 10);
         REQUIRE(place.volume() == 10);
         REQUIRE(place.time_condition() == place_order_t::GFD);
         REQUIRE(!test->dequeue(result));
-        td->on_order(id, order_result_t::ACCEPT, 0, 0, 0, false);
+        td->on_order(cancel_id, order_result_t::ACCEPT, 0, 0, 0, false);
         REQUIRE(!test->dequeue(result));
 
         losswin->stop_order(id);
         REQUIRE(td->dequeue(abort));
-        REQUIRE(abort.local_id() == id);
-        td->on_order(id, order_result_t::CANCEL, 0, 0, 0, true);
+        REQUIRE(abort.local_id() == cancel_id);
+        td->on_order(cancel_id, order_result_t::CANCEL, 0, 0, 0, true);
         REQUIRE(test->dequeue(result));
         REQUIRE(result.status() == order_result_t::CANCEL);
 
         // simple reject
         id = losswin->place_limit_order(0, 10, 10, 20, 5);
         REQUIRE(td->dequeue(place));
-        td->on_order(id, order_result_t::REJECT, 0, 0, 0, true);
+        const auto reject_id = td->order_id(place.logical_id());
+        td->on_order(reject_id, order_result_t::REJECT, 0, 0, 0, true);
         REQUIRE(test->dequeue(result));
         REQUIRE(result.status() == order_result_t::REJECT);
         REQUIRE(result.local_id() == id);
@@ -177,27 +185,30 @@ TEST_CASE("losswin handler test", "[losswin]")
         // simple profit success
         id = losswin->place_limit_order(0, 10, 10, 20, 5);
         REQUIRE(td->dequeue(place));
-        td->on_order(id, order_result_t::ACCEPT, 0, 0, 0, false);
-        td->on_order(id, order_result_t::PARTIAL, 5, false);
+        const auto entry_id = td->order_id(place.logical_id());
+        td->on_order(entry_id, order_result_t::ACCEPT, 0, 0, 0, false);
+        td->on_order(entry_id, order_result_t::PARTIAL, 5, false);
         REQUIRE(test->dequeue(result));
         REQUIRE(result.status() == order_result_t::PARTIAL);
         REQUIRE(result.local_id() == id);
         REQUIRE(!result.done());
         REQUIRE(td->dequeue(place));
+        const auto profit_a = td->order_id(place.logical_id());
         REQUIRE(place.price() == 20);
         REQUIRE(place.volume() == -5);
         REQUIRE(place.time_condition() == place_order_t::GFD);
-        td->on_order(id, order_result_t::PARTIAL, 8, true);
+        td->on_order(entry_id, order_result_t::PARTIAL, 8, true);
         REQUIRE(test->dequeue(result));
         REQUIRE(result.done());
         REQUIRE(result.status() == order_result_t::PARTIAL);
         REQUIRE(td->dequeue(place));
+        const auto profit_b = td->order_id(place.logical_id());
         REQUIRE(place.price() == 20);
         REQUIRE(place.volume() == -3);
-        td->on_order(id + 1, order_result_t::ACCEPT, 0, false);
-        td->on_order(id + 2, order_result_t::ACCEPT, 0, false);
-        td->on_order(id + 1, order_result_t::FILLED, -5, true);
-        td->on_order(id + 2, order_result_t::FILLED, -3, true);
+        td->on_order(profit_a, order_result_t::ACCEPT, 0, false);
+        td->on_order(profit_b, order_result_t::ACCEPT, 0, false);
+        td->on_order(profit_a, order_result_t::FILLED, -5, true);
+        td->on_order(profit_b, order_result_t::FILLED, -3, true);
 
         losswin->stop_order(id);
         REQUIRE(!test->dequeue(result));
@@ -209,29 +220,31 @@ TEST_CASE("losswin handler test", "[losswin]")
         {
             id = losswin->place_limit_order(0, 10, 10, 20, 5);
             REQUIRE(td->dequeue(place));
-            td->on_order(id + 2, order_result_t::ACCEPT, 0, false);
-            td->on_order(id + 2, order_result_t::PARTIAL, 5, false);
+            const auto next_entry = td->order_id(place.logical_id());
+            td->on_order(next_entry, order_result_t::ACCEPT, 0, false);
+            td->on_order(next_entry, order_result_t::PARTIAL, 5, false);
 
             REQUIRE(test->dequeue(result));
             REQUIRE(result.status() == order_result_t::PARTIAL);
             REQUIRE(result.local_id() == id);
             REQUIRE(!result.done());
             REQUIRE(td->dequeue(place));
+            const auto next_profit = td->order_id(place.logical_id());
             REQUIRE(place.price() == 20);
             REQUIRE(place.volume() == -5);
             REQUIRE(place.time_condition() == place_order_t::GFD);
 
-            td->on_order(id + 3, order_result_t::ACCEPT, 0, false);
+            td->on_order(next_profit, order_result_t::ACCEPT, 0, false);
             losswin->terminate(5);
 
             REQUIRE(td->dequeue(abort));
-            REQUIRE(abort.local_id() == id + 2);
+            REQUIRE(abort.local_id() == next_entry);
             REQUIRE(td->dequeue(abort));
-            REQUIRE(abort.local_id() == id + 3);
+            REQUIRE(abort.local_id() == next_profit);
 
-            td->on_order(id + 2, order_result_t::PARTIAL, 5, true);
+            td->on_order(next_entry, order_result_t::PARTIAL, 5, true);
             REQUIRE(test->dequeue(result));
-            td->on_order(id + 3, order_result_t::CANCEL, 0, true);
+            td->on_order(next_profit, order_result_t::CANCEL, 0, true);
 
             md.bid[0].price = 4.5;
             md.ask[0].price = 5.5;
@@ -240,6 +253,7 @@ TEST_CASE("losswin handler test", "[losswin]")
             REQUIRE(!test->dequeue(result));
             REQUIRE(!td->dequeue(abort));
             REQUIRE(td->dequeue(place));
+            const auto term_a = td->order_id(place.logical_id());
             REQUIRE(place.volume() == -1);
             REQUIRE(place.price() == 4.5);
             REQUIRE(place.time_condition() == place_order_t::IOC);
@@ -249,6 +263,7 @@ TEST_CASE("losswin handler test", "[losswin]")
             REQUIRE(!test->dequeue(result));
             REQUIRE(!td->dequeue(abort));
             REQUIRE(td->dequeue(place));
+            const auto term_b = td->order_id(place.logical_id());
             REQUIRE(place.volume() == -1);
             REQUIRE(place.price() == 4.5);
             REQUIRE(place.time_condition() == place_order_t::IOC);
@@ -258,16 +273,17 @@ TEST_CASE("losswin handler test", "[losswin]")
             REQUIRE(!test->dequeue(result));
             REQUIRE(!td->dequeue(abort));
             REQUIRE(td->dequeue(place));
+            const auto term_c = td->order_id(place.logical_id());
             REQUIRE(place.volume() == -1);
             REQUIRE(place.price() == 4.5);
             REQUIRE(place.time_condition() == place_order_t::IOC);
 
-            td->on_order(id + 4, order_result_t::ACCEPT, 0, false);
-            td->on_order(id + 4, order_result_t::CANCEL, 0, -1, 0,  true);
-            td->on_order(id + 5, order_result_t::ACCEPT, 0, false);
-            td->on_order(id + 5, order_result_t::CANCEL, 0, -1, 0, true);
-            td->on_order(id + 6, order_result_t::ACCEPT, 0, false);
-            td->on_order(id + 6, order_result_t::CANCEL, 0, -1, 0, true);
+            td->on_order(term_a, order_result_t::ACCEPT, 0, false);
+            td->on_order(term_a, order_result_t::CANCEL, 0, -1, 0,  true);
+            td->on_order(term_b, order_result_t::ACCEPT, 0, false);
+            td->on_order(term_b, order_result_t::CANCEL, 0, -1, 0, true);
+            td->on_order(term_c, order_result_t::ACCEPT, 0, false);
+            td->on_order(term_c, order_result_t::CANCEL, 0, -1, 0, true);
 
             losswin->recv(msg);
 
@@ -297,20 +313,22 @@ TEST_CASE("losswin handler test", "[losswin]")
         {
             id = losswin->place_limit_order(0, 10, 10, 20, 5);
             REQUIRE(td->dequeue(place));
-            td->on_order(id + 2, order_result_t::ACCEPT, 0, false);
-            td->on_order(id + 2, order_result_t::PARTIAL, 5, false);
+            const auto next_entry = td->order_id(place.logical_id());
+            td->on_order(next_entry, order_result_t::ACCEPT, 0, false);
+            td->on_order(next_entry, order_result_t::PARTIAL, 5, false);
 
             REQUIRE(test->dequeue(result));
             REQUIRE(result.status() == order_result_t::PARTIAL);
             REQUIRE(result.local_id() == id);
             REQUIRE(!result.done());
             REQUIRE(td->dequeue(place));
+            const auto next_profit = td->order_id(place.logical_id());
             REQUIRE(place.price() == 20);
             REQUIRE(place.volume() == -5);
             REQUIRE(place.time_condition() == place_order_t::GFD);
 
-            td->on_order(id + 3, order_result_t::ACCEPT, 0, false);
-            td->on_order(id + 3, order_result_t::PARTIAL, -3, false);
+            td->on_order(next_profit, order_result_t::ACCEPT, 0, false);
+            td->on_order(next_profit, order_result_t::PARTIAL, -3, false);
             REQUIRE(!test->dequeue(result));
             REQUIRE(!td->dequeue(place));
             REQUIRE(!td->dequeue(abort));
@@ -327,34 +345,36 @@ TEST_CASE("losswin handler test", "[losswin]")
 
             losswin->recv(msg);
             REQUIRE(td->dequeue(abort));
-            REQUIRE(abort.local_id() == id + 2);
+            REQUIRE(abort.local_id() == next_entry);
             REQUIRE(td->dequeue(abort));
-            REQUIRE(abort.local_id() == id + 3);
+            REQUIRE(abort.local_id() == next_profit);
 
-            td->on_order(id + 2, order_result_t::PARTIAL, 5, true);
+            td->on_order(next_entry, order_result_t::PARTIAL, 5, true);
             REQUIRE(test->dequeue(result));
             REQUIRE(result.local_id() == id);
             REQUIRE(!td->dequeue(place));
             REQUIRE(!td->dequeue(abort));
-            td->on_order(id + 3, order_result_t::PARTIAL, -3, true);
+            td->on_order(next_profit, order_result_t::PARTIAL, -3, true);
             losswin->recv(msg);
             REQUIRE(!test->dequeue(result));
             REQUIRE(!td->dequeue(abort));
             REQUIRE(td->dequeue(place));
+            const auto flat_a = td->order_id(place.logical_id());
             REQUIRE(place.price() == .5);
             REQUIRE(place.volume() == -2);
             REQUIRE(place.time_condition() == place_order_t::IOC);
-            td->on_order(id + 4, order_result_t::ACCEPT, 0, false);
-            td->on_order(id + 4, order_result_t::PARTIAL, -1, true);
+            td->on_order(flat_a, order_result_t::ACCEPT, 0, false);
+            td->on_order(flat_a, order_result_t::PARTIAL, -1, true);
             losswin->recv(msg);
             REQUIRE(!test->dequeue(result));
             REQUIRE(!td->dequeue(abort));
             REQUIRE(td->dequeue(place));
+            const auto flat_b = td->order_id(place.logical_id());
             REQUIRE(place.price() == .5);
             REQUIRE(place.volume() == -1);
             REQUIRE(place.time_condition() == place_order_t::IOC);
-            td->on_order(id + 5, order_result_t::ACCEPT, 0, false);
-            td->on_order(id + 5, order_result_t::FILLED, -1, true);
+            td->on_order(flat_b, order_result_t::ACCEPT, 0, false);
+            td->on_order(flat_b, order_result_t::FILLED, -1, true);
         }
     }
 
@@ -362,13 +382,14 @@ TEST_CASE("losswin handler test", "[losswin]")
     {
         auto id = losswin->place_win_order(0, 10, 10, 20, 5);
         REQUIRE(td->dequeue(place));
+        const auto profit_id = td->order_id(place.logical_id());
         REQUIRE(!test->dequeue(result));
         REQUIRE(!td->dequeue(place));
         REQUIRE(place.price() == 20);
         REQUIRE(place.volume() == -10);
         REQUIRE(place.time_condition() == place_order_t::GFD);
-        td->on_order(id, order_result_t::ACCEPT, 0, false);
-        td->on_order(id, order_result_t::FILLED, -10, true);
+        td->on_order(profit_id, order_result_t::ACCEPT, 0, false);
+        td->on_order(profit_id, order_result_t::FILLED, -10, true);
         REQUIRE(!test->dequeue(result));
         losswin->stop_order(id);
         REQUIRE(!test->dequeue(result));
@@ -378,24 +399,26 @@ TEST_CASE("losswin handler test", "[losswin]")
 
     SECTION("place loss order")
     {
-        auto id = losswin->place_loss_order(0, 10, 10, 5);
+        losswin->place_loss_order(0, 10, 10, 5);
         REQUIRE(td->dequeue(place));
+        const auto flat_a = td->order_id(place.logical_id());
         REQUIRE(!test->dequeue(result));
         REQUIRE(!td->dequeue(place));
         REQUIRE(place.price() == 1);
         REQUIRE(place.volume() == -10);
         REQUIRE(place.time_condition() == place_order_t::IOC);
-        td->on_order(id, order_result_t::ACCEPT, 0, false);
-        td->on_order(id, order_result_t::PARTIAL, -6, true);
+        td->on_order(flat_a, order_result_t::ACCEPT, 0, false);
+        td->on_order(flat_a, order_result_t::PARTIAL, -6, true);
         losswin->recv(msg);
         REQUIRE(td->dequeue(place));
+        const auto flat_b = td->order_id(place.logical_id());
         REQUIRE(!test->dequeue(result));
         REQUIRE(!td->dequeue(place));
         REQUIRE(place.price() == 1);
         REQUIRE(place.volume() == -4);
         REQUIRE(place.time_condition() == place_order_t::IOC);
-        td->on_order(id + 1, order_result_t::ACCEPT, 0, false);
-        td->on_order(id + 1, order_result_t::FILLED, -1, true);
+        td->on_order(flat_b, order_result_t::ACCEPT, 0, false);
+        td->on_order(flat_b, order_result_t::FILLED, -4, true);
     }
 }
 
@@ -427,7 +450,7 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
     order_result_t result;
     cancel_order_t abort;
 
-    SECTION("place order & cancle by stop price")
+    SECTION("stop entry before self-trade retry")
     {
         // simple cancel
         td->reject_next();
@@ -437,7 +460,7 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
         REQUIRE(!td->dequeue(place));
     }
 
-    SECTION("place order & cancle by stop price")
+    SECTION("retry after self-trade then cancel at stop price")
     {
         td->reject_next();
         auto id = losswin->place_limit_order(0, 10, 10, 20, 5);
@@ -446,24 +469,26 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
         md.bid[0].price = md.ask[0].price = 10;
         losswin->recv(msg);
         REQUIRE(td->dequeue(place));
+        const auto cancel_id = td->order_id(place.logical_id());
         REQUIRE(place.price() == 10);
         REQUIRE(place.volume() == 10);
         REQUIRE(place.time_condition() == place_order_t::GFD);
         REQUIRE(!test->dequeue(result));
-        td->on_order(id, order_result_t::ACCEPT, 0, 0, 0, false);
+        td->on_order(cancel_id, order_result_t::ACCEPT, 0, 0, 0, false);
         REQUIRE(!test->dequeue(result));
 
         losswin->stop_order(id);
         REQUIRE(td->dequeue(abort));
-        REQUIRE(abort.local_id() == id);
-        td->on_order(id, order_result_t::CANCEL, 0, 0, 0, true);
+        REQUIRE(abort.local_id() == cancel_id);
+        td->on_order(cancel_id, order_result_t::CANCEL, 0, 0, 0, true);
         REQUIRE(test->dequeue(result));
         REQUIRE(result.status() == order_result_t::CANCEL);
 
         // simple reject
         id = losswin->place_limit_order(0, 10, 10, 20, 5);
         REQUIRE(td->dequeue(place));
-        td->on_order(id, order_result_t::REJECT, 0, 0, 0, true);
+        const auto reject_id = td->order_id(place.logical_id());
+        td->on_order(reject_id, order_result_t::REJECT, 0, 0, 0, true);
         REQUIRE(test->dequeue(result));
         REQUIRE(result.status() == order_result_t::REJECT);
         REQUIRE(result.local_id() == id);
@@ -471,9 +496,10 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
         // simple profit success
         id = losswin->place_limit_order(0, 10, 10, 20, 5);
         REQUIRE(td->dequeue(place));
-        td->on_order(id, order_result_t::ACCEPT, 0, 0, 0, false);
+        const auto entry_id = td->order_id(place.logical_id());
+        td->on_order(entry_id, order_result_t::ACCEPT, 0, 0, 0, false);
         td->reject_next();
-        td->on_order(id, order_result_t::PARTIAL, 5, false);
+        td->on_order(entry_id, order_result_t::PARTIAL, 5, false);
         REQUIRE(test->dequeue(result));
         REQUIRE(result.status() == order_result_t::PARTIAL);
         REQUIRE(result.local_id() == id);
@@ -481,20 +507,22 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
         REQUIRE(!td->dequeue(place));
         losswin->recv(msg);
         REQUIRE(td->dequeue(place));
+        const auto profit_a = td->order_id(place.logical_id());
         REQUIRE(place.price() == 20);
         REQUIRE(place.volume() == -5);
         REQUIRE(place.time_condition() == place_order_t::GFD);
-        td->on_order(id, order_result_t::PARTIAL, 8, true);
+        td->on_order(entry_id, order_result_t::PARTIAL, 8, true);
         REQUIRE(test->dequeue(result));
         REQUIRE(result.done());
         REQUIRE(result.status() == order_result_t::PARTIAL);
         REQUIRE(td->dequeue(place));
+        const auto profit_b = td->order_id(place.logical_id());
         REQUIRE(place.price() == 20);
         REQUIRE(place.volume() == -3);
-        td->on_order(id + 1, order_result_t::ACCEPT, 0, false);
-        td->on_order(id + 2, order_result_t::ACCEPT, 0, false);
-        td->on_order(id + 1, order_result_t::FILLED, -5, true);
-        td->on_order(id + 2, order_result_t::FILLED, -3, true);
+        td->on_order(profit_a, order_result_t::ACCEPT, 0, false);
+        td->on_order(profit_b, order_result_t::ACCEPT, 0, false);
+        td->on_order(profit_a, order_result_t::FILLED, -5, true);
+        td->on_order(profit_b, order_result_t::FILLED, -3, true);
 
         losswin->stop_order(id);
         REQUIRE(!test->dequeue(result));
@@ -504,20 +532,22 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
         // simple profit partial done stopped.
         id = losswin->place_limit_order(0, 10, 10, 20, 5);
         REQUIRE(td->dequeue(place));
-        td->on_order(id + 2, order_result_t::ACCEPT, 0, false);
-        td->on_order(id + 2, order_result_t::PARTIAL, 5, false);
+        const auto next_entry = td->order_id(place.logical_id());
+        td->on_order(next_entry, order_result_t::ACCEPT, 0, false);
+        td->on_order(next_entry, order_result_t::PARTIAL, 5, false);
 
         REQUIRE(test->dequeue(result));
         REQUIRE(result.status() == order_result_t::PARTIAL);
         REQUIRE(result.local_id() == id);
         REQUIRE(!result.done());
         REQUIRE(td->dequeue(place));
+        const auto next_profit = td->order_id(place.logical_id());
         REQUIRE(place.price() == 20);
         REQUIRE(place.volume() == -5);
         REQUIRE(place.time_condition() == place_order_t::GFD);
 
-        td->on_order(id + 3, order_result_t::ACCEPT, 0, false);
-        td->on_order(id + 3, order_result_t::PARTIAL, -3, false);
+        td->on_order(next_profit, order_result_t::ACCEPT, 0, false);
+        td->on_order(next_profit, order_result_t::PARTIAL, -3, false);
         REQUIRE(!test->dequeue(result));
         REQUIRE(!td->dequeue(place));
         REQUIRE(!td->dequeue(abort));
@@ -534,34 +564,36 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
 
         losswin->recv(msg);
         REQUIRE(td->dequeue(abort));
-        REQUIRE(abort.local_id() == id + 2);
+        REQUIRE(abort.local_id() == next_entry);
         REQUIRE(td->dequeue(abort));
-        REQUIRE(abort.local_id() == id + 3);
+        REQUIRE(abort.local_id() == next_profit);
 
-        td->on_order(id + 2, order_result_t::PARTIAL, 5, true);
+        td->on_order(next_entry, order_result_t::PARTIAL, 5, true);
         REQUIRE(test->dequeue(result));
         REQUIRE(result.local_id() == id);
         REQUIRE(!td->dequeue(place));
         REQUIRE(!td->dequeue(abort));
-        td->on_order(id + 3, order_result_t::PARTIAL, -3, true);
+        td->on_order(next_profit, order_result_t::PARTIAL, -3, true);
         losswin->recv(msg);
         REQUIRE(!test->dequeue(result));
         REQUIRE(!td->dequeue(abort));
         REQUIRE(td->dequeue(place));
+        const auto flat_a = td->order_id(place.logical_id());
         REQUIRE(place.price() == .5);
         REQUIRE(place.volume() == -2);
         REQUIRE(place.time_condition() == place_order_t::IOC);
-        td->on_order(id + 4, order_result_t::ACCEPT, 0, false);
-        td->on_order(id + 4, order_result_t::PARTIAL, -1, true);
+        td->on_order(flat_a, order_result_t::ACCEPT, 0, false);
+        td->on_order(flat_a, order_result_t::PARTIAL, -1, true);
         losswin->recv(msg);
         REQUIRE(!test->dequeue(result));
         REQUIRE(!td->dequeue(abort));
         REQUIRE(td->dequeue(place));
+        const auto flat_b = td->order_id(place.logical_id());
         REQUIRE(place.price() == .5);
         REQUIRE(place.volume() == -1);
         REQUIRE(place.time_condition() == place_order_t::IOC);
-        td->on_order(id + 5, order_result_t::ACCEPT, 0, false);
-        td->on_order(id + 5, order_result_t::FILLED, -1, true);
+        td->on_order(flat_b, order_result_t::ACCEPT, 0, false);
+        td->on_order(flat_b, order_result_t::FILLED, -1, true);
     }
 
     SECTION("place win order")
@@ -573,13 +605,14 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
         md.bid[0].price = md.ask[0].price = 10;
         losswin->recv(msg);
         REQUIRE(td->dequeue(place));
+        const auto profit_id = td->order_id(place.logical_id());
         REQUIRE(!test->dequeue(result));
         REQUIRE(!td->dequeue(place));
         REQUIRE(place.price() == 20);
         REQUIRE(place.volume() == -10);
         REQUIRE(place.time_condition() == place_order_t::GFD);
-        td->on_order(id, order_result_t::ACCEPT, 0, false);
-        td->on_order(id, order_result_t::FILLED, -10, true);
+        td->on_order(profit_id, order_result_t::ACCEPT, 0, false);
+        td->on_order(profit_id, order_result_t::FILLED, -10, true);
         REQUIRE(!test->dequeue(result));
         losswin->stop_order(id);
         REQUIRE(!test->dequeue(result));
@@ -596,7 +629,10 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
         md.bid[0].volume = md.ask[0].volume = 1;
         md.bid[0].price = md.ask[0].price = 10;
         losswin->recv(msg);
-        REQUIRE(!td->dequeue(place));
+        // 止盈尚未发出时停止，仍需平掉已有仓位。
+        REQUIRE(td->dequeue(place));
+        REQUIRE(place.time_condition() == place_order_t::IOC);
+        REQUIRE(place.volume() == -10);
         REQUIRE(!test->dequeue(result));
         REQUIRE(!td->dequeue(place));
     }
@@ -604,29 +640,31 @@ TEST_CASE("losswin handler test reject once", "[losswin_r]")
     SECTION("place loss order")
     {
         td->reject_next();
-        auto id = losswin->place_loss_order(0, 10, 10, 5);
+        losswin->place_loss_order(0, 10, 10, 5);
         REQUIRE(!td->dequeue(place));
         losswin->recv(msg);
         REQUIRE(td->dequeue(place));
+        const auto flat_a = td->order_id(place.logical_id());
         REQUIRE(!test->dequeue(result));
         REQUIRE(!td->dequeue(place));
         REQUIRE(place.price() == 1);
         REQUIRE(place.volume() == -10);
         REQUIRE(place.time_condition() == place_order_t::IOC);
-        td->on_order(id, order_result_t::ACCEPT, 0, false);
-        td->on_order(id, order_result_t::PARTIAL, -6, true);
+        td->on_order(flat_a, order_result_t::ACCEPT, 0, false);
+        td->on_order(flat_a, order_result_t::PARTIAL, -6, true);
         td->reject_next();
         losswin->recv(msg);
         REQUIRE(!td->dequeue(place));
         losswin->recv(msg);
         REQUIRE(td->dequeue(place));
+        const auto flat_b = td->order_id(place.logical_id());
         REQUIRE(!test->dequeue(result));
         REQUIRE(!td->dequeue(place));
         REQUIRE(place.price() == 1);
         REQUIRE(place.volume() == -4);
         REQUIRE(place.time_condition() == place_order_t::IOC);
-        td->on_order(id + 1, order_result_t::ACCEPT, 0, false);
-        td->on_order(id + 1, order_result_t::FILLED, -1, true);
+        td->on_order(flat_b, order_result_t::ACCEPT, 0, false);
+        td->on_order(flat_b, order_result_t::FILLED, -4, true);
     }
 }
 
@@ -681,6 +719,7 @@ namespace
                 result.set_reason(reason);
                 result.set_target_px(order.price());
                 result.set_target_vo(order.volume());
+                result.set_time_condition(order.time_condition());
                 result.set_filled_volume(filled);
                 result.set_cancel_volume(done ? order.volume() - filled : 0);
                 result.set_remain_volume(done ? 0 : order.volume() - filled);
@@ -692,7 +731,7 @@ namespace
             }
 
         private:
-            uint64_t next_id_ = 1;
+            uint64_t next_id_ = 1001;
             map<uint64_t, pair<place_order_t, shared_ptr<receptor_i>>> orders_;
             queue<uint64_t> placed_;
             queue<uint64_t> canceled_;
@@ -845,16 +884,18 @@ TEST_CASE("losswin handler does not hold its lock while sending orders", "[lossw
     cancel_order_t abort;
 
     // 主单
-    const auto id = losswin->place_limit_order(0, 10, 10, 20, 5);
+    losswin->place_limit_order(0, 10, 10, 20, 5);
     REQUIRE(td->dequeue(place));
-    td->on_order(id, order_result_t::ACCEPT, 0, 0, 0, false);
+    const auto entry_id = td->order_id(place.logical_id());
+    td->on_order(entry_id, order_result_t::ACCEPT, 0, 0, 0, false);
 
     // 成交回报里补止盈腿（不在 handle_result 的锁里下单）
-    td->on_order(id, order_result_t::PARTIAL, 4, false);
+    td->on_order(entry_id, order_result_t::PARTIAL, 4, false);
     REQUIRE(td->dequeue(place));
+    const auto profit_id = td->order_id(place.logical_id());
     REQUIRE(place.price() == 20);
     REQUIRE(place.volume() == -4);
-    td->on_order(id + 1, order_result_t::ACCEPT, 0, false);
+    td->on_order(profit_id, order_result_t::ACCEPT, 0, false);
 
     // 行情跌破止损价：handle_market 撤主单和止盈腿（不在 PUB_MKT 的锁里撤单）
     md.bid[0].price = md.ask[0].price = 4;
@@ -864,23 +905,25 @@ TEST_CASE("losswin handler does not hold its lock while sending orders", "[lossw
     {
         canceled.insert(abort.local_id());
     }
-    REQUIRE((canceled == std::set<uint64_t>{ id, id + 1 }));
+    REQUIRE((canceled == std::set<uint64_t>{ entry_id, profit_id }));
 
     // 撤完后补平仓单（下一笔行情时发出）
-    td->on_order(id + 1, order_result_t::CANCEL, 0, 0, 0, true);
-    td->on_order(id, order_result_t::PARTIAL, 4, 6, 10, true);
+    td->on_order(profit_id, order_result_t::CANCEL, 0, 0, 0, true);
+    td->on_order(entry_id, order_result_t::PARTIAL, 4, 6, 10, true);
     losswin->recv(msg);
     REQUIRE(td->dequeue(place));
+    const auto flat_id = td->order_id(place.logical_id());
     REQUIRE(place.volume() == -4);
-    td->on_order(id + 2, order_result_t::ACCEPT, 0, 0, 0, false);   // 柜台单号：主单 id、止盈 id+1、平仓 id+2
+    td->on_order(flat_id, order_result_t::ACCEPT, 0, 0, 0, false);
 
     // 新开一单后 terminate：撤单也在锁外
     losswin->place_limit_order(0, 10, 3, 20, 1);
     REQUIRE(td->dequeue(place));
-    td->on_order(id + 3, order_result_t::ACCEPT, 0, 0, 0, false);
+    const auto next_entry = td->order_id(place.logical_id());
+    td->on_order(next_entry, order_result_t::ACCEPT, 0, 0, 0, false);
     losswin->terminate(1);
     REQUIRE(td->dequeue(abort));
-    REQUIRE(abort.local_id() == id + 3);
+    REQUIRE(abort.local_id() == next_entry);
 
     for (auto& done : td->pending_)
     {
@@ -889,4 +932,151 @@ TEST_CASE("losswin handler does not hold its lock while sending orders", "[lossw
 
     REQUIRE(td->sends_ >= 7);
     REQUIRE(td->held_ == 0);
+}
+
+TEST_CASE("losswin keeps the role and signed volume across late reports", "[losswin]")
+{
+    auto ts = make_shared<ts_without_new_t>();
+    auto fake_md = make_shared<fake_md_t>();
+    shared_ptr<position_monitor_t> pm(new position_monitor_t("c", "fixed", 0.02, 2, 3));
+    auto poh = make_shared<order_handler_t>("c", "c log", 2, pm, ts, fake_md);
+    auto losswin = make_shared<losswin_handler_t>(poh, 2);
+    auto test = make_shared<test_t>();
+    poh->set_chain(losswin, false);
+    losswin->set_chain(test);
+
+    ploutus::types::market_data_t md;
+    msg_t msg{msg_t::ACK_MKT, &md};
+    losswin->recv(msg);
+    md.bid[0].volume = md.ask[0].volume = 1;
+    md.bid[0].price = md.ask[0].price = 10;
+    msg.type = msg_t::PUB_MKT;
+    losswin->recv(msg);
+
+    place_order_t place;
+    uint64_t canceled = 0;
+    SECTION("stop price before first partial cancels the entry exactly once")
+    {
+        const auto lid = losswin->place_limit_order(0, 10, 10, 20, 5);
+        const auto entry = ts->take_placed(place);
+        REQUIRE(lid != entry);
+        md.bid[0].price = md.ask[0].price = 5;
+        losswin->recv(msg);
+        ts->report(entry, order_result_t::PARTIAL, 3, 10, false);
+        REQUIRE(ts->take_canceled(canceled));
+        REQUIRE(canceled == entry);
+        REQUIRE(!ts->take_canceled(canceled));
+        REQUIRE(!ts->has_placed());
+        ts->report(entry, order_result_t::PARTIAL, 4, 10, true);
+        losswin->recv(msg);
+        ts->take_placed(place);
+        REQUIRE(place.volume() == -4);
+        REQUIRE(place.time_condition() == place_order_t::IOC);
+        REQUIRE(!ts->has_placed());
+    }
+
+    SECTION("manual stop before first terminal fill does not post profit or cancel")
+    {
+        const auto lid = losswin->place_limit_order(0, -3, 10, 5, 15);
+        const auto entry = ts->take_placed(place);
+        losswin->stop_order(lid);
+        ts->report(entry, order_result_t::FILLED, -3, 10, true);
+        REQUIRE(!ts->take_canceled(canceled));
+        REQUIRE(!ts->has_placed());
+        losswin->recv(msg);
+        ts->take_placed(place);
+        REQUIRE(place.volume() == 3);
+        REQUIRE(place.time_condition() == place_order_t::IOC);
+    }
+
+    SECTION("a pending sell profit does not trigger its own stop")
+    {
+        losswin->place_win_order(0, 3, 10, 20, 5);
+        const auto profit = ts->take_placed(place);
+        losswin->recv(msg);
+        ts->report(profit, order_result_t::ACCEPT, 0, 0, false);
+        REQUIRE(!ts->take_canceled(canceled));
+        REQUIRE(!ts->has_placed());
+    }
+
+    SECTION("NEW is too early to cancel")
+    {
+        const auto lid = losswin->place_limit_order(0, 3, 10, 20, 5);
+        const auto entry = ts->take_placed(place);
+        ts->report(entry, order_result_t::NEW, 0, 0, false);
+        losswin->stop_order(lid);
+        REQUIRE(!ts->take_canceled(canceled));
+        ts->report(entry, order_result_t::ACCEPT, 0, 0, false);
+        REQUIRE(ts->take_canceled(canceled));
+        REQUIRE(canceled == entry);
+        REQUIRE(!ts->take_canceled(canceled));
+    }
+
+    SECTION("termination covers late entry fills and retries the signed residual only")
+    {
+        losswin->place_limit_order(0, 7, 10, 20, 5);
+        const auto entry = ts->take_placed(place);
+        losswin->terminate(0);
+        losswin->recv(msg);
+        ts->report(entry, order_result_t::FILLED, 7, 10, true);
+        REQUIRE(!ts->has_placed());
+        losswin->recv(msg);
+        const auto term = ts->take_placed(place);
+        REQUIRE(place.volume() == -7);
+        REQUIRE(place.time_condition() == place_order_t::IOC);
+        losswin->recv(msg);
+        ts->report(term, order_result_t::ACCEPT, 0, 0, false);
+        REQUIRE(!ts->take_canceled(canceled));
+        REQUIRE(!ts->has_placed());
+        ts->report(term, order_result_t::PARTIAL, -4, 10, true);
+        for (int i = 0; i < 3; ++i)
+        {
+            losswin->recv(msg);
+            const auto retry = ts->take_placed(place);
+            REQUIRE(place.volume() == -3);
+            REQUIRE(!ts->has_placed());
+            if (i == 0)
+                ts->report(retry, order_result_t::REJECT, 0, 0, true, order_result_t::SELF_TRADE);
+            else
+                ts->report(retry, order_result_t::CANCEL, 0, 0, true);
+        }
+        losswin->recv(msg);
+        REQUIRE(!ts->has_placed());
+    }
+
+    SECTION("termination retries after a send was blocked before reaching the counter")
+    {
+        losswin->place_limit_order(0, 6, 10, 20, 5);
+        const auto entry = ts->take_placed(place);
+        losswin->terminate(1);
+        ts->report(entry, order_result_t::FILLED, 6, 10, true);
+        td_session_t session;
+        msg_t state{msg_t::TD_SESSION, &session};
+        session.set_state(td_session_t::DISCONNECTED);
+        poh->recv(state);
+        losswin->recv(msg);
+        REQUIRE(!ts->has_placed());
+        session.set_state(td_session_t::LOGGED_IN);
+        poh->recv(state);
+        losswin->recv(msg);
+        const auto term = ts->take_placed(place);
+        REQUIRE(place.volume() == -6);
+        ts->report(term, order_result_t::FILLED, -6, 10, true);
+        losswin->recv(msg);
+        REQUIRE(!ts->has_placed());
+    }
+
+    SECTION("a backward cumulative fill cannot trigger a second exit")
+    {
+        losswin->place_limit_order(0, 6, 10, 20, 5);
+        const auto entry = ts->take_placed(place);
+        losswin->terminate(1);
+        ts->report(entry, order_result_t::FILLED, 6, 10, true);
+        losswin->recv(msg);
+        const auto term = ts->take_placed(place);
+        ts->report(term, order_result_t::PARTIAL, -3, 10, false);
+        ts->report(term, order_result_t::CANCEL, 0, 0, true);
+        losswin->recv(msg);
+        REQUIRE(!ts->has_placed());
+    }
 }

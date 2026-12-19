@@ -473,24 +473,22 @@ namespace ploutus
                             return;
                         }
 
-                        td_rsp_field_t error{};
-                        const td_rsp_field_t* resp = pRspInfo;
-                        if (!resp)
+                        if (!pRspInfo)
                         {
-                            error.ErrorID = -1;
-                            resp = &error;
-                            PLOUTUS_LOGW("[ftdc_td] OnRspOrderAction null rsp_info request_id={}, treating as error", nRequestID);
+                            // 缺少应答时，撤单结果未知。保留在途单，等待真实委托回报。
+                            PLOUTUS_LOGE("[ftdc_td] cancel outcome unknown, reconcile order request_id={}", nRequestID);
+                            return;
                         }
 
-                        if (do_handle_action()) handle(report_t(*pInputAction, *resp, now_ns()));
-
-                        if (resp->ErrorID == 0) 
+                        if (do_handle_action()) handle(report_t(*pInputAction, *pRspInfo, now_ns()));
+                        if (pRspInfo->ErrorID == 0)
                         {
                             PLOUTUS_LOGD("[ftdc_td][cancel_order] cancel accepted request_id={}", nRequestID);
                         }
-                        else 
+                        else
                         {
-                            PLOUTUS_LOGW("[ftdc_td][cancel_order] cancel rejected error_id={} error_msg={}", pRspInfo->ErrorID, ploutus::utils::gbk_to_utf8(resp->ErrorMsg));
+                            PLOUTUS_LOGW("[ftdc_td][cancel_order] cancel rejected error_id={} error_msg={}",
+                                pRspInfo->ErrorID, ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg));
                         }
                     }
 
@@ -563,8 +561,9 @@ namespace ploutus
                     virtual void OnRspUserLogin(td_loginrsp_field_t* pRspUserLogin, td_rsp_field_t* pRspInfo, int nRequestID, bool bIsLast) override
                     {
                         std::string trading_day;
-                        const bool is_ok = (pRspInfo) && (pRspInfo->ErrorID == 0);
-                        if (is_ok && pRspUserLogin)
+                        const bool is_ok = pRspUserLogin && pRspInfo && pRspInfo->ErrorID == 0;
+                        const int error_id = pRspInfo && pRspInfo->ErrorID != 0 ? pRspInfo->ErrorID : -1;
+                        if (is_ok)
                         {
                             {
                                 std::unique_lock<std::mutex> lock(mutex_);
@@ -575,8 +574,10 @@ namespace ploutus
                         }
                         else
                         {
-                            PLOUTUS_LOGE("[ftdc_td] login failed error_id={} error_msg={}",
-                                pRspInfo ? pRspInfo->ErrorID : -1, pRspInfo ? ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg) : std::string("null pRspInfo"));
+                            const std::string reason = !pRspInfo ? "missing login response info"
+                                : pRspInfo->ErrorID == 0 ? "missing login response body"
+                                : ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg);
+                            PLOUTUS_LOGE("[ftdc_td] login failed error_id={} error_msg={}", error_id, reason);
                         }
                         complete_login_attempt(is_ok);
 
@@ -587,8 +588,7 @@ namespace ploutus
                         }
                         else
                         {
-                            publish_session(ploutus::protobuf::td_session_t::LOGIN_FAILED, pRspInfo ? pRspInfo->ErrorID : -1,
-                                "login failed");
+                            publish_session(ploutus::protobuf::td_session_t::LOGIN_FAILED, error_id, "login failed");
                         }
                     }
                 

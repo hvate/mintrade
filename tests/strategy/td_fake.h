@@ -29,6 +29,8 @@ namespace strategy
                         std::shared_ptr<ploutus::i::receptor_i> receptor) override;
                 void on_order(uint64_t id, int status, int64_t volume, int64_t cancel, double price, bool done);
                 void on_order(uint64_t id, int status, int64_t filled_volume, bool done);
+                /* 返回该次委托对应的实际模拟柜台编号。 */
+                uint64_t order_id(int32_t logical_id);
                 bool dequeue(ploutus::protobuf::place_order_t& place);
                 bool dequeue(ploutus::protobuf::cancel_order_t& abort);
             private:

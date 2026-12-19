@@ -17,11 +17,11 @@
 #include "ploutus/log/logger_t.h"
 #include "ploutus/interface/receptor_i.h"
 
+#include <cstdint>
 #include <map>
 #include <set>
 #include <mutex>
 #include <deque>
-#include <atomic>
 #include <memory>
 #include <vector>
 #include <unordered_map>
@@ -48,19 +48,21 @@ namespace ploutus
                     /* 单笔 bracket 组：target + profit/loss 关联单及 Ts local_id/rid 映射。 */
                     struct record_t
                     {
-                        uint64_t rid = 0;                  // 组内关联键；同 bracket 各腿共享，dual_key_index_t 反查用
-                        uint64_t lid = 0;                  // 本腿 Ts 分配的策略 local_id
-                        bool     is_term = false;          // 是否 flatten/终止腿（非 target/profit/loss 主逻辑）
-                        bool     is_profit = false;        // true 止盈腿；false 为止损或 target 主单
-                        bool     is_stopped = false;       // 已发起撤单（stop_order 标记）
+                        uint64_t rid = 0;                  // 本腿的报单号，用于回报和撤单
+                        uint64_t lid = 0;                  // bracket 组号，主单与子腿共享
+                        bool     is_term = false;          // 汇总终止单
+                        bool     is_profit = false;        // 止盈子单
+                        bool     is_flat = false;          // 普通平仓子单
+                        bool     is_stopped = false;       // 主单已停止，不再补止盈
+                        bool     terminating = false;      // 迟到的成交也并入本轮终止
                         bool     is_market = false;        // 主单是否 IOC/市价路径（影响 flat 定价）
                         int64_t  volume = 0;               // 剩余目标量（手）；回报后递减
                         double   target_px = 0.0;          // 主单目标价
                         double   profit_px = 0.0;          // 止盈限价
                         double   loss_px = 0.0;            // 止损限价
-                        bool     cancel_on_report = false; // 新增：pending 时被 stop_order 标记
+                        bool     cancel_on_report = false; // 等可撤的非终态回报到达后再撤
 
-                        std::vector<uint64_t> related_ids;         // 同组其他腿 local_id 列表
+                        std::vector<uint64_t> related_ids;         // 主单记录关联子单的报单号
                         ploutus::protobuf::order_result_t result;  // 合并后的柜台回报快照
                     };
                 
@@ -95,7 +97,7 @@ namespace ploutus
                     void unsubscribe();
                     /*
                      * 下 target GFD + 关联 profit/loss 限价单。
-                     * @return 主单 local_id（Ts 分配）
+                     * @return bracket 组号（本处理器分配）
                      */
                     uint64_t place_limit_order(uint64_t timestamp, int64_t volume, double target_px, double profit_px, double loss_px);
 
@@ -114,7 +116,7 @@ namespace ploutus
                     void place_adjust_orders(uint64_t timestamp, int64_t volume, double target_px, double take_profit, double stop_loss, double ticksize, double (&adjust)[5], std::vector<uint64_t>& order_id, const std::string& tag);
                     /* 撤销指定 local_id 及其关联 profit/loss 单。 */
                     void stop_order(uint64_t local_id);
-                    /* 设置 term_ticks_：N tick 后强制 flatten 全部 bracket。 */
+                    /* 按行情分批平仓，传 0 时下一笔行情一次发出。 */
                     void terminate(uint64_t ticks);
                     /* 按 base_id 列表汇总各组 order_stat_t 并写日志。 */
                     void log_summary(const std::vector<uint64_t>& base_id);
@@ -134,6 +136,8 @@ namespace ploutus
                     void place_profit(const record_t& base, int64_t volume);
                     /* term_ticks_ 到期：批量 flatten 所有未终止 record。 */
                     void place_terminate(void);
+                    /* 仅退回已确认未成交的终止量。调用方持有 mutex_。 */
+                    void restore_term_volume(int64_t volume);
                     void stop_order_nolock(uint64_t local_id);
                     /* 该 local_id 对应 bracket 是否已全部终态。 */
                     void remove_order(uint64_t local_id);
@@ -277,7 +281,7 @@ namespace ploutus
                     };
 
                 private:
-                    uint64_t local_id_;                                           // 当前处理中的 local_id 上下文
+                    uint64_t local_id_;                                           // 下一个 bracket 组号，0 表示失败
                     std::recursive_mutex mutex_;                                  // 保护发单/撤单
                     dual_key_index_t records_;                                    // 活跃 bracket 双索引；remove 时 erase
                     std::set<uint64_t> to_places_;                                // 下一 tick handle_market 待下单的 lid 集合
@@ -293,9 +297,11 @@ namespace ploutus
                     std::string tag_;                                             // 日志前缀
                     int64_t term_vol_{0};                                         // 终止 flatten 累计成交量（统计）
                     double term_turnover_{0};                                     // 终止 flatten 累计成交额
-                    std::set<uint64_t> terms_;                                    // 已进入终止流程的 rid 集合
-                    std::atomic<int64_t> term_flat_{0};                           // 终止 flatten 在途标志
-                    std::atomic<uint64_t> term_ticks_{0};                         // terminate(N) 设置；N tick 后 place_terminate
+                    std::unordered_map<uint64_t, record_t> terms_;                // 终止单原始数量和最新回报
+                    int64_t term_flat_{0};                                        // 未发出的终止量，读写均持 mutex_
+                    uint64_t term_ticks_{0};                                      // 剩余分批次数
+                    static constexpr unsigned max_term_retries = 3;
+                    unsigned term_retries_left_{0};                               // 最后一批之后的补发次数
                     std::map<int32_t, record_t> pending_orders_;                  // 已登记、待第一条回报绑定的单（key=logical_id，有序：回报不带号时取最早的）
                     bool logical_id_missing_logged_ = false;                      // 已打过"回报不带 logical_id"的 WARN
                     std::unordered_map<uint64_t, record_t> profits_, flats_;      // 已 spawn 的止盈/flatten 腿缓存（按 lid）

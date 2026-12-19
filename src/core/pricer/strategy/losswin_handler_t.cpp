@@ -11,6 +11,7 @@
  */
 
 #include "losswin_handler_t.h"
+#include <algorithm>
 #include "ploutus/time/utils.h"
 #include "ploutus/utils/symbol_parser_t.h"
 
@@ -20,8 +21,6 @@ using ploutus::time::nano_to_string;
 using ploutus::utils::symbol_parser_t;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
-
-static constexpr unsigned max_term_retries = 3;
 
 losswin_handler_t::losswin_handler_t(std::shared_ptr<order_handler_t> order_handler, double multiplier)
   : local_id_(1),
@@ -125,11 +124,10 @@ void losswin_handler_t::place_adjust_orders(uint64_t timestamp, int64_t volume, 
 
 uint64_t losswin_handler_t::place_market_order(uint64_t timestamp, int64_t volume, double profit_px, double loss_px)
 {
-    if (!market_data_) return 0;
-
     uint64_t lid = 0;
     {
         std::unique_lock<std::recursive_mutex> lock(mutex_);
+        if (!market_data_) return 0;
         record_t record;
         record.lid = local_id_++;
         record.is_market = true;
@@ -225,14 +223,30 @@ uint64_t losswin_handler_t::place_loss_order(uint64_t timestamp, int64_t volume,
 
 void losswin_handler_t::terminate(uint64_t ticks)
 {
-    if (!market_data_) return;
-
-    PLOUTUS_LOGW("{} {} {}", tag_, nano_to_string(market_data_->timestamps.exchange), ticks);
     {
         std::unique_lock<std::recursive_mutex> lock(mutex_);
-        term_ticks_ = ticks;
+        if (!market_data_) return;
 
-        // stop_order_nolock 可能 erase 当前 record（待重下的主单），先拷出 lid
+        PLOUTUS_LOGW("{} {} {}", tag_, nano_to_string(market_data_->timestamps.exchange), ticks);
+        if (!term_ticks_)
+        {
+            const bool in_flight = !terms_.empty() || std::any_of(pending_orders_.begin(), pending_orders_.end(),
+                [](const auto& item) { return item.second.is_term; });
+            if (!in_flight)
+            {
+                term_retries_left_ = max_term_retries;
+                term_ticks_ = ticks ? ticks : 1;
+            }
+        }
+
+        for (auto& [logical_id, pending] : pending_orders_)
+        {
+            if (pending.is_term || pending.is_flat) continue;
+            pending.cancel_on_report = true;
+            pending.terminating = true;
+        }
+
+        // stop_order_nolock 可能删除记录，先拷出组号。
         std::vector<uint64_t> lids;
         for (const auto& record : records_)
         {
@@ -241,6 +255,7 @@ void losswin_handler_t::terminate(uint64_t ticks)
 
         for (auto lid : lids)
         {
+            records_.modify_lid(lid, [](record_t& r) { r.terminating = true; });
             stop_order_nolock(lid);
         }
     }
@@ -252,20 +267,6 @@ void losswin_handler_t::stop_order(uint64_t local_id)
 {
     {
         std::unique_lock<std::recursive_mutex> lock(mutex_);
-        if (!records_.find_lid(local_id))
-        {
-            for (auto& [logical_id, pending] : pending_orders_)
-            {
-                if (pending.lid == local_id)
-                {
-                    pending.cancel_on_report = true;
-                    PLOUTUS_LOGI("{}[stop_order] local_id {} pending, cancel on first report", tag_, local_id);
-                    return;
-                }
-            }
-            return;
-        }
-
         stop_order_nolock(local_id);
     }
 
@@ -274,17 +275,15 @@ void losswin_handler_t::stop_order(uint64_t local_id)
 
 void losswin_handler_t::stop_order_nolock(uint64_t local_id)
 {
-    // 主单与止盈腿共享组号，停止意图覆盖尚未绑定柜台单号的所有相关委托   
+    // 只撤主单和止盈腿，平仓与汇总终止委托继续执行。
     for (auto& [logical_id, pending] : pending_orders_)
     {
-      if (pending.lid == local_id
-        && !pending.is_term
-        && !pending.is_stopped)
-      {
-        pending.cancel_on_report = true;
-      }
+        if (pending.lid == local_id && !pending.is_term && !pending.is_flat)
+        {
+            pending.cancel_on_report = true;
+        }
     }
-    
+
     const record_t* record = records_.find_lid(local_id);
     if (!record) return;
 
@@ -298,22 +297,32 @@ void losswin_handler_t::stop_order_nolock(uint64_t local_id)
     if (record->is_stopped) return;
 
     to_profits_.erase(local_id);
-    records_.modify_lid(local_id, [](record_t& r) { r.is_stopped = true; });
+    // NEW 只分配了编号，order_handler 要到 ACCEPT / PARTIAL 才能撤。
+    const auto stop_live = [this](record_t& leg)
+    {
+        if (leg.result.done()) return;
+        if (leg.result.status() == order_result_t::NEW)
+            leg.cancel_on_report = true;
+        else
+            queue_cancel(leg.rid);
+    };
+    records_.modify_lid(local_id, [&](record_t& r)
+    {
+        r.is_stopped = true;
+        stop_live(r);
+    });
 
-    if (!record->result.done()) queue_cancel(record->rid);
-
-    for (auto& id : record->related_ids)
+    for (auto id : record->related_ids)
     {
         auto profit = profits_.find(id);
-        if (profit != profits_.end() && !profit->second.result.done()) queue_cancel(id);
+        if (profit != profits_.end()) stop_live(profit->second);
     }
     
     // 撤销尚待补发的止盈单后，可能已无回报会再次触发平仓检查。
     check_and_flat_order(local_id);
 }
 
-void losswin_handler_t::restore_term_volume(
-    const int64_t volume)
+void losswin_handler_t::restore_term_volume(int64_t volume)
 {
     if (!volume) return;
 
@@ -336,8 +345,8 @@ void losswin_handler_t::restore_term_volume(
 
 void losswin_handler_t::log_summary(const std::vector<uint64_t>& base_id)
 {
-    if (!market_data_)
-        return;
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    if (!market_data_) return;
 
     const auto md = market_data_->snapshot();
     double bid = md.bid[0].price;
@@ -355,7 +364,7 @@ void losswin_handler_t::log_summary(const std::vector<uint64_t>& base_id)
     {
         // 已移除的订单跳过
         if (removed_orders_.find(id) != removed_orders_.end()) continue;
-        order_stat_t new_stat;
+        order_stat_t new_stat{};
         log_order(id, new_stat);
 
         target_vol += new_stat.target_qty;
@@ -392,6 +401,14 @@ void losswin_handler_t::log_summary(const std::vector<uint64_t>& base_id)
 
 void losswin_handler_t::log_order(uint64_t local_id, order_stat_t& stat)
 {
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    stat = {};
+    if (auto it = removed_orders_.find(local_id); it != removed_orders_.end())
+    {
+        stat = it->second;
+        return;
+    }
+
     const record_t* record = records_.find_lid(local_id);
     if (!record)
     {
@@ -443,7 +460,7 @@ void losswin_handler_t::handle_market()
     double price  = (bid + ask) / 2;
     uint64_t timestamp = md.timestamps.exchange;
 
-    // 1. 终止流程（不变）
+    // 1. 分批终止，先取出已经确认的待平量。
     if (term_ticks_)
     {
         std::unordered_map<uint64_t, int64_t> flats;
@@ -461,7 +478,7 @@ void losswin_handler_t::handle_market()
         return;
     }
     
-    // 2. 止损触发（不变）
+    // 2. 止损只检查主单。
     std::set<uint64_t> to_stops{};
     for (const auto& kv : records_)
     {
@@ -471,14 +488,12 @@ void losswin_handler_t::handle_market()
         if ((record.volume > 0 && price <= record.loss_px) || (record.volume < 0 && price >= record.loss_px)) to_stops.insert(record.lid);
     }
 
-    // pending 里的也扫，标记"回报到达即撤
     for (auto& [logical_id, pending] : pending_orders_)
     {
-        if (pending.is_stopped) continue;
-        if ((pending.volume >0 && price <= pending.loss_px) || (pending.volume < 0 && price >= pending.loss_px))
+        if (pending.is_profit || pending.is_flat || pending.is_term || pending.cancel_on_report) continue;
+        if ((pending.volume > 0 && price <= pending.loss_px) || (pending.volume < 0 && price >= pending.loss_px))
         {
-            pending.is_stopped = true;       // 同步标记，进 records_ 后 handle_market 不再重复触发
-            pending.cancel_on_report = true; // 第一条回报到达后 handle_new_order 立刻撤
+            pending.cancel_on_report = true;
         }
     }
 
@@ -501,6 +516,8 @@ void losswin_handler_t::handle_market()
         }
 
         record_t record = *it;
+        // 原单已拒绝，等待新单确认期间只在 pending_orders_ 跟踪。
+        records_.erase_by_lid(local_id);
         const int64_t volume = record.volume;
         if (record.is_market) record.target_px = (volume > 0 ? ask : bid);
         const auto kind = record.is_market ? action_t::MARKET : action_t::GFD;
@@ -628,8 +645,23 @@ void losswin_handler_t::flush_orders()
         {
             // order_handler 没发出去（关停、重启认领未完成、柜台未登录）：不会有回报，pending 留着就永远绑不上
             std::unique_lock<std::recursive_mutex> lock(mutex_);
-            pending_orders_.erase(action.logical_id);
-            PLOUTUS_LOGW("{} order not sent, drop pending logical_id={} volume={}", tag_, action.logical_id, action.volume);
+            auto it = pending_orders_.find(action.logical_id);
+            if (it == pending_orders_.end()) continue;
+            const auto record = std::move(it->second);
+            pending_orders_.erase(it);
+            if (record.is_term)
+            {
+                restore_term_volume(record.volume);
+            }
+            else if (record.is_flat || record.is_profit)
+            {
+                const auto* base = records_.find_lid(record.lid);
+                if (base && record.is_profit && !base->is_stopped)
+                    to_profits_[record.lid] += record.volume;
+                else if (base)
+                    check_and_flat_order(record.lid);
+            }
+            PLOUTUS_LOGW("{} order not sent logical_id={} volume={}", tag_, action.logical_id, action.volume);
         }
     }
 }
@@ -663,34 +695,22 @@ void losswin_handler_t::handle_new_order(const order_result_t& result)
     record_t record = std::move(it->second);
     pending_orders_.erase(it);
 
-    const bool cancel_on_report = record.cancel_on_report;
-    record.cancel_on_report = false;
-
     record.rid = result.local_id();
     record.result = result;
 
-    if (result.done() && (result.reason() == order_result_t::SELF_TRADE))
+    if (result.done() && result.reason() == order_result_t::SELF_TRADE && !result.filled_volume())
     {
         if (record.is_term)
         {
-            term_flat_ += record.volume;
-            PLOUTUS_LOGW("{} term order SELF_TRADE, add back {} to term_flat_", tag_, record.volume);
-            return;
+            restore_term_volume(record.volume);
         }
-        
-        if (cancel_on_report)
+        else if (record.is_flat || record.cancel_on_report)
         {
-            PLOUTUS_LOGI("{} local_id {} SELF_TRADE while stop pending, drop", tag_, record.lid);
-            return;
+            if (records_.find_lid(record.lid)) check_and_flat_order(record.lid);
         }
-
-        if (record.is_profit)
+        else if (record.is_profit)
         {
             to_profits_[record.lid] += record.volume;
-        }
-        else if (record.is_stopped)
-        {
-            to_flats_[record.lid] = record.volume;
         }
         else
         {
@@ -700,45 +720,20 @@ void losswin_handler_t::handle_new_order(const order_result_t& result)
         return;
     }
 
-    if (record.is_profit)
+    if (record.is_term)
     {
-        profits_[record.rid] = record;
-        records_.modify_lid(record.lid, [rid = record.rid] (record_t& r) { r.related_ids.push_back(rid); });
-        if (cancel_on_report && !result.done())
-        {
-            queue_cancel(record.rid);
-        }
+        terms_[record.rid] = std::move(record);
     }
-    else if (record.is_stopped)
+    else if (record.is_profit || record.is_flat)
     {
-        flats_[record.rid] = record;
-        records_.modify_lid(record.lid, [rid = record.rid] (record_t& r){ r.related_ids.push_back(rid); });
-    }
-    else if (record.is_term)
-    {
-        terms_.insert(record.rid);
-        if (cancel_on_report && !result.done())
-        {
-            queue_cancel(record.rid);
-        }
+        records_.modify_lid(record.lid, [rid = record.rid](record_t& r) { r.related_ids.push_back(rid); });
+        auto& legs = record.is_profit ? profits_ : flats_;
+        legs[record.rid] = std::move(record);
     }
     else
     {
-        if (result.done())
-        {
-            order_stat_t stat{};
-            removed_orders_[record.lid] = stat;
-            PLOUTUS_LOGW("{} base order rejected, skip active tracking local_id={} logical_id={} reason={}", tag_, result.local_id(), result.logical_id(), result.reason());
-            return;
-        }
-        
-        records_.erase_by_lid(record.lid);
+        record.is_stopped = record.cancel_on_report;
         records_.insert(std::move(record));
-
-        if (cancel_on_report && !result.done())
-        {
-            queue_cancel(record.rid);
-        }
     }
 }
 
@@ -755,7 +750,6 @@ void losswin_handler_t::place_profit(const record_t& base, int64_t volume)
     record.volume = volume;
     record.is_profit = true;
     record.is_stopped = false;
-    record.related_ids.push_back(base.lid);
     record.profit_px = profit_px;
     queue_order(std::move(record), action_t::GFD, timestamp, volume, profit_px);
 
@@ -776,7 +770,12 @@ bool losswin_handler_t::handle_base_order(const order_result_t& result, order_re
     local_result = result;
     local_result.set_local_id(last_record->lid);
     auto volume = result.filled_volume() - last_record->result.filled_volume();
-    records_.modify_rid(local_id, [&local_result](record_t& r) { r.result = local_result; });
+    records_.modify_rid(local_id, [&](record_t& r)
+    {
+        if (r.cancel_on_report && !result.done()) queue_cancel(r.rid);
+        r.cancel_on_report = false;
+        r.result = local_result;
+    });
 
     bool ret = false;
     if (volume && !last_record->is_stopped)
@@ -797,7 +796,7 @@ bool losswin_handler_t::is_order_done(uint64_t local_id)
         return false;
     }
 
-    if (!record->result.done()) return false;
+    if (!record->result.done() || to_profits_.count(local_id) || to_places_.count(local_id)) return false;
 
     // pending 子腿阻塞"组完成"
     for (const auto& [logical_id, pending] : pending_orders_)
@@ -878,9 +877,7 @@ void losswin_handler_t::place_flat(const record_t& base, int64_t volume)
     record_t record;
     record.lid = base.lid;  // 子腿归属主单，沿用主单 lid
     record.volume = volume;
-    record.is_stopped = true;
-    record.is_profit = false;
-    record.related_ids.push_back(base.lid);
+    record.is_flat = true;
     queue_order(std::move(record), action_t::MARKET, timestamp, volume, 0);
 }
 
@@ -910,7 +907,8 @@ void losswin_handler_t::place_terminate()
     }
     else
     {
-        int64_t volume = term_flat_ / static_cast<int64_t>(term_ticks_.load());
+        const int64_t volume = term_ticks_ > static_cast<uint64_t>(INT64_MAX)
+            ? 0 : term_flat_ / static_cast<int64_t>(term_ticks_);
         term_flat_ -= volume;
         PLOUTUS_LOGI("{} {} place term={}, remain term {}, ticks {}", tag_, nano_to_string(timestamp), volume, term_flat_, term_ticks_);
         --term_ticks_;
@@ -933,19 +931,27 @@ void losswin_handler_t::check_and_flat_order(uint64_t local_id)
         const record_t* record = records_.find_lid(local_id);
         if (!record) return;
 
-        if (!record->is_stopped)
+        const auto flat_volume = -calc_order_position(local_id);
+        if (flat_volume == 0)
         {
             remove_order(local_id);
             return;
         }
 
-        auto flat_volume = -calc_order_position(local_id);
-        if (flat_volume == 0)
+        // 止盈被拒或被撤后仍有持仓，保留止损跟踪。
+        if (!record->is_stopped) return;
+        if (record->terminating || term_ticks_)
         {
-            remove_order(local_id);
-        }
-        else if (term_ticks_)
-        {
+            // 首次确认的净仓不是补发，不消耗重试次数。
+            if (!term_ticks_ && term_flat_ && !term_retries_left_)
+            {
+                PLOUTUS_LOGE("{} retry budget exhausted, reconcile remaining={} and new flat={}",
+                    tag_, term_flat_, flat_volume);
+            }
+            else if (!term_ticks_)
+            {
+                term_ticks_ = 1;
+            }
             remove_order(local_id);
             term_flat_ += flat_volume;
             PLOUTUS_LOGI("{} {} term flat={} after + {}", tag_, nano_to_string(market_data_->timestamps.exchange), term_flat_, flat_volume);
@@ -954,24 +960,6 @@ void losswin_handler_t::check_and_flat_order(uint64_t local_id)
         {
             to_flats_[local_id] = flat_volume;
         }
-    }
-}
-
-static bool is_risk_control_reject(const order_result_t& result)
-{
-    if (result.status() != order_result_t::REJECT || !result.done()) return false;
-
-    switch (result.reason())
-    {
-        case order_result_t::SELF_TRADE:
-        case order_result_t::EXCEED_MARGIN:
-        case order_result_t::EXCEED_MAX_POS:
-        case order_result_t::POSITION_MISMATCH:
-        case order_result_t::EXCEED_PRICE_LIMIT:
-            return true;
-
-        default:
-            return false;
     }
 }
 
@@ -1000,25 +988,28 @@ void losswin_handler_t::bind_if_first_report(const order_result_t& result)
 
 bool losswin_handler_t::handle_result(const order_result_t& result, order_result_t& local_result)
 {
-    if (!market_data_)
-        return false;
-
-    if (result.status() == order_result_t::NEW)
-    {
-        handle_new_order(result);
-        return false;
-    }
-
-    if (is_risk_control_reject(result))
-    {
-        handle_new_order(result);
-        return false;
-    }
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    if (!market_data_) return false;
 
     auto local_id = result.local_id();
-    uint64_t timestamp = market_data_->timestamps.exchange;
-    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    const uint64_t timestamp = market_data_->timestamps.exchange;
+
+    // 无对应委托的撤单拒绝不能用来绑定新单，也不能覆盖累计成交量。
+    if (result.status() == order_result_t::CANCEL_REJECTED
+        || (result.status() == order_result_t::REJECT && !result.target_vo() && result.logical_id() <= 0))
+        return false;
+
+    const bool self_reject = result.done() && result.reason() == order_result_t::SELF_TRADE
+        && !result.filled_volume() && (result.status() == order_result_t::REJECT || result.status() == order_result_t::NEW);
+    if (self_reject && result.logical_id() > 0 && pending_orders_.count(result.logical_id()))
+    {
+        handle_new_order(result);
+        return false;
+    }
+
     bind_if_first_report(result);
+    if (result.status() == order_result_t::NEW && !result.done()) return false;
+
     bool base_order = false;
     if (records_.find_rid(local_id))
     {
@@ -1037,28 +1028,51 @@ bool losswin_handler_t::handle_result(const order_result_t& result, order_result
             PLOUTUS_LOGW("{}[profit_order] {} {} {}/{} FILLED {} remain {}",
                 tag_, nano_to_string(timestamp), contract_, double(market_data_->bid[0].price), double(market_data_->ask[0].price), volume, remain);
         }
+        if (profit.cancel_on_report && !result.done()) queue_cancel(profit.rid);
+        profit.cancel_on_report = false;
         profit.result = result;
-        local_id = profit.related_ids[0];
+        local_id = profit.lid;
     }
     else if (flats_.find(local_id) != flats_.end())
     {
         auto& flat = flats_[local_id];
         flat.result = result;
-        local_id = flat.related_ids[0];
+        local_id = flat.lid;
     }
-    else if (terms_.find(local_id) != terms_.end())
+    else if (auto it = terms_.find(local_id); it != terms_.end())
     {
-        if (result.done())
+        const auto& term = it->second;
+        const int64_t requested = term.volume;
+        const int64_t previous = term.result.filled_volume();
+        const int64_t filled = result.filled_volume();
+        if ((requested > 0 && (filled < previous || filled > requested))
+            || (requested < 0 && (filled > previous || filled < requested))
+            || (result.target_vo() && result.target_vo() != requested)
+            || (result.status() == order_result_t::FILLED && filled != requested)
+            || (result.done() && result.cancel_volume() && result.cancel_volume() != requested - filled))
         {
-            term_flat_ += result.cancel_volume();
-            PLOUTUS_LOGI("{} {} term_flat_ {} after - cancel={}", tag_, nano_to_string(timestamp), term_flat_, result.cancel_volume());
-            terms_.erase(local_id);
-            if (result.filled_volume() != 0)
-            {
-                term_vol_ += result.filled_volume();
-                term_turnover_ += result.avg_filled_px()*result.filled_volume();
-            }
+            PLOUTUS_LOGE("{} inconsistent term report rid={} requested={} previous={} filled={}, reconcile before retry",
+                tag_, local_id, requested, previous, filled);
+            return false;
         }
+        if (!result.done())
+        {
+            it->second.result = result;
+            return false;
+        }
+        // 本地拒单可能没有 cancel_volume。用原委托量减累计成交量，保留买卖方向。
+        terms_.erase(it);
+        restore_term_volume(requested - filled);
+        if (result.filled_volume() != 0)
+        {
+            term_vol_ += result.filled_volume();
+            term_turnover_ += result.avg_filled_px()*result.filled_volume();
+        }
+        return false;
+    }
+    else
+    {
+        // 陌生或重复终态的报单号可能与另一组的组号相同。
         return false;
     }
 
@@ -1088,8 +1102,12 @@ void losswin_handler_t::recv(const msg_t& msg)
 
         case msg_t::ACK_MKT:
         {
-            market_data_ = static_cast<ploutus::types::market_data_t*>(msg.buf);
-            PLOUTUS_LOGI("{} ACK_MKT {}", tag_, market_data_->contract);
+            {
+                std::unique_lock<std::recursive_mutex> lock(mutex_);
+                market_data_ = static_cast<ploutus::types::market_data_t*>(msg.buf);
+                if (!market_data_) return;
+                PLOUTUS_LOGI("{} ACK_MKT {}", tag_, market_data_->contract);
+            }
             order_handler_->recv(msg);
         }
         break;
