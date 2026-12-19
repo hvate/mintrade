@@ -202,6 +202,24 @@ namespace
             order.set_price(price);
             order.set_volume(volume);
             order.set_time_condition(condition);
+            // 按 Ts 的做法先预取 OrderRef 再发：CTP 适配器只发带预取号的单
+            uint64_t td_ref = 0;
+            std::string session;
+            REQUIRE(td->reserve_order_ref(td_ref, session));
+            order.set_td_ref(td_ref);
+            msg_t msg = { msg_t::PLC_ORD, &order };
+            td->send(msg, owner);
+        }
+
+        // 不带预取号直接发：适配器应在本地拒掉，不发到柜台
+        void place_without_ref(int64_t volume)
+        {
+            place_order_t order;
+            order.set_timestamp(0);
+            order.set_contract("rb2610");
+            order.set_price(3500.0);
+            order.set_volume(volume);
+            order.set_time_condition(place_order_t::GFD);
             msg_t msg = { msg_t::PLC_ORD, &order };
             td->send(msg, owner);
         }
@@ -350,7 +368,7 @@ TEST_CASE("ctp td: a reserved order ref is sent as the OrderRef, out-of-order or
     CHECK(f.owner->orders[0].local_id() == 101);
     CHECK(f.owner->orders[0].broker_session() == session);
 
-    // 不带预取号的单接着往后取
+    // 下一张单预取到的号接着往后
     f.place(1);
     CHECK(std::string(f.counter.inserts.back().OrderRef) == "         102");
 
@@ -391,6 +409,24 @@ TEST_CASE("ctp td: a reserved order ref is sent as the OrderRef, out-of-order or
         REQUIRE(f.counter.inserts.size() == 3);
         CHECK(std::string(f.counter.inserts.back().OrderRef) == "         104");
     }
+}
+
+// 适配器只发 Ts 预取过 OrderRef 的单；没带号的单在本地拒掉，不发到柜台，也不占号
+TEST_CASE("ctp td: an order without a reserved order ref is rejected locally and not sent", "[ctp][td]")
+{
+    fixture_t f;
+
+    f.place_without_ref(1);
+    CHECK(f.counter.inserts.empty());
+    REQUIRE(f.owner->orders.size() == 1);
+    CHECK(f.owner->orders[0].status() == order_result_t::REJECT);
+    CHECK(f.owner->orders[0].done());
+    CHECK(f.owner->orders[0].remain_volume() == 0);
+
+    // 之后带预取号的单照常发出，号从 101 开始
+    f.place(1);
+    REQUIRE(f.counter.inserts.size() == 1);
+    CHECK(std::string(f.counter.inserts[0].OrderRef) == "         101");
 }
 
 TEST_CASE("ctp td: accepted order is cancelled with its exchange code and OrderSysID", "[ctp][td]")
