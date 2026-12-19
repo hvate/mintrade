@@ -48,7 +48,7 @@ namespace ploutus
                     /* 单笔 bracket 组：target + profit/loss 关联单及 Ts local_id/rid 映射。 */
                     struct record_t
                     {
-                        uint64_t rid = 0;                  // 组内关联键；同 bracket 各腿共享，dual_unique_index 反查用
+                        uint64_t rid = 0;                  // 组内关联键；同 bracket 各腿共享，dual_key_index_t 反查用
                         uint64_t lid = 0;                  // 本腿 Ts 分配的策略 local_id
                         bool     is_term = false;          // 是否 flatten/终止腿（非 target/profit/loss 主逻辑）
                         bool     is_profit = false;        // true 止盈腿；false 为止损或 target 主单
@@ -273,29 +273,29 @@ namespace ploutus
 
                         private:
                             std::unordered_map<uint64_t, record_t> by_lid_;  // local_id → bracket 记录（主索引）
-                            std::unordered_map<uint64_t, uint64_t> by_rid_;  // rid → 组内任一 lid（关联反查）
+                            std::unordered_map<uint64_t, uint64_t> by_rid_;  // rid → 组内任一 local_idd（关联反查）
                     };
 
                 private:
-                    uint64_t local_id_;                                  // 当前处理中的 local_id 上下文
-                    std::recursive_mutex mutex_;
-                    dual_key_index_t records_;                           // 活跃 bracket 双索引；remove 时 erase
-                    std::set<uint64_t> to_places_;                       // 下一 tick handle_market 待下单的 lid 集合
-                    std::deque<action_t> outbox_;                        // 待发动作，按登记顺序
-                    bool flushing_ = false;                              // 有线程正在 flush_orders 发单（mutex_ 保护）
-                    std::shared_ptr<order_handler_t> order_handler_;     // 实际发单与行情订阅代理
+                    uint64_t local_id_;                                           // 当前处理中的 local_id 上下文
+                    std::recursive_mutex mutex_;                                  // 保护发单/撤单
+                    dual_key_index_t records_;                                    // 活跃 bracket 双索引；remove 时 erase
+                    std::set<uint64_t> to_places_;                                // 下一 tick handle_market 待下单的 lid 集合
+                    std::deque<action_t> outbox_;                                 // 待发动作，按登记顺序
+                    bool flushing_ = false;                                       // 有线程正在 flush_orders 发单（mutex_ 保护）
+                    std::shared_ptr<order_handler_t> order_handler_;              // 实际发单与行情订阅代理
 
-                    double multiplier_;                                  // 合约乘数；盈亏和价位、tick 的换算
-                    std::string contract_;                               // trade_symbol 合约名
-                    types::market_data_t* market_data_;                  // ACK_MKT 绑定；flat/market 定价来源
-                    std::map<uint64_t, order_stat_t> removed_orders_;    // 已终态移除的 bracket 统计缓存
+                    double multiplier_;                                           // 合约乘数；盈亏和价位、tick 的换算
+                    std::string contract_;                                        // 将要交易的合约名
+                    types::market_data_t* market_data_;                           // ACK_MKT 绑定；flat/market 定价来源
+                    std::map<uint64_t, order_stat_t> removed_orders_;             // 已终态移除的 bracket 统计缓存
 
-                    std::string tag_;                                    // 日志前缀
-                    int64_t term_vol_{0};                                // 终止 flatten 累计成交量（统计）
-                    double term_turnover_{0};                            // 终止 flatten 累计成交额
-                    std::set<uint64_t> terms_;                           // 已进入终止流程的 rid 集合
-                    std::atomic<int64_t> term_flat_{0};                  // 终止 flatten 在途标志
-                    std::atomic<uint64_t> term_ticks_{0};                // terminate(N) 设置；N tick 后 place_terminate
+                    std::string tag_;                                             // 日志前缀
+                    int64_t term_vol_{0};                                         // 终止 flatten 累计成交量（统计）
+                    double term_turnover_{0};                                     // 终止 flatten 累计成交额
+                    std::set<uint64_t> terms_;                                    // 已进入终止流程的 rid 集合
+                    std::atomic<int64_t> term_flat_{0};                           // 终止 flatten 在途标志
+                    std::atomic<uint64_t> term_ticks_{0};                         // terminate(N) 设置；N tick 后 place_terminate
                     std::map<int32_t, record_t> pending_orders_;                  // 已登记、待第一条回报绑定的单（key=logical_id，有序：回报不带号时取最早的）
                     bool logical_id_missing_logged_ = false;                      // 已打过"回报不带 logical_id"的 WARN
                     std::unordered_map<uint64_t, record_t> profits_, flats_;      // 已 spawn 的止盈/flatten 腿缓存（按 lid）

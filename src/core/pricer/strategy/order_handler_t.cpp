@@ -847,10 +847,8 @@ bool order_handler_t::smart_market_order(uint64_t timestamp, int64_t volume, int
     const auto md = market_data_->snapshot();
     // 涨跌停在 place_limit_order 里截
     auto adjust_price = _pick_price(volume, md, ticksize_);
-    PLOUTUS_LOGI("[order_handler][smart_order_market] orderNum={} symbol={} "
-        "side={} mktPrice={} adjustPrice={} targetQty={} md_timestamp={}",
-        order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), 
-        get_mid_px(md), adjust_price, volume, nano_to_string(timestamp));
+    PLOUTUS_LOGI("[order_handler][smart_order_market] orderNum={} symbol={} side={} mktPrice={} adjustPrice={} targetQty={} md_timestamp={}",
+        order_number_, contract_, (volume > 0 ? "BUY" : "SELL"), get_mid_px(md), adjust_price, volume, nano_to_string(timestamp));
 
     return place_limit_order(timestamp, volume, adjust_price, place_order_t::IOC, logical_id);
 }

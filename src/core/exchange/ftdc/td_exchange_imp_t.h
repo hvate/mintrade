@@ -490,7 +490,7 @@ namespace ploutus
                         }
                         else 
                         {
-                            PLOUTUS_LOGW("[ftdc_td][cancel_order] cancel rejected error_id={} error_msg={}", pRspInfo->ErrorID, ploutus::utils::gbk_to_utf8(pRspInfo->ErrorMsg));
+                            PLOUTUS_LOGW("[ftdc_td][cancel_order] cancel rejected error_id={} error_msg={}", pRspInfo->ErrorID, ploutus::utils::gbk_to_utf8(resp->ErrorMsg));
                         }
                     }
 

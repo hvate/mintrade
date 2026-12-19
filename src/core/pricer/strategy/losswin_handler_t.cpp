@@ -21,8 +21,10 @@ using ploutus::utils::symbol_parser_t;
 using ploutus::protobuf::place_order_t;
 using ploutus::protobuf::order_result_t;
 
+static constexpr unsigned max_term_retries = 3;
+
 losswin_handler_t::losswin_handler_t(std::shared_ptr<order_handler_t> order_handler, double multiplier)
-  : local_id_(0),
+  : local_id_(1),
     order_handler_(order_handler),
     multiplier_(multiplier),
     contract_(order_handler->get_contract()),
@@ -213,6 +215,7 @@ uint64_t losswin_handler_t::place_loss_order(uint64_t timestamp, int64_t volume,
         base.result.set_filled_volume(base.volume);
         base.result.set_avg_filled_px(filled_px);
         records_.insert(base);
+        lid = base.lid;
         place_flat(base, -volume);
     }
 
@@ -224,7 +227,7 @@ void losswin_handler_t::terminate(uint64_t ticks)
 {
     if (!market_data_) return;
 
-    PLOUTUS_LOGW("{}[terminate] {} {}", tag_, nano_to_string(market_data_->timestamps.exchange), ticks);
+    PLOUTUS_LOGW("{} {} {}", tag_, nano_to_string(market_data_->timestamps.exchange), ticks);
     {
         std::unique_lock<std::recursive_mutex> lock(mutex_);
         term_ticks_ = ticks;
@@ -271,18 +274,19 @@ void losswin_handler_t::stop_order(uint64_t local_id)
 
 void losswin_handler_t::stop_order_nolock(uint64_t local_id)
 {
-    if (!market_data_)
-        return;
-
-    const auto md = market_data_->snapshot();
-    double bid = md.bid[0].price;
-    double ask = md.ask[0].price;
-    uint64_t timestamp = md.timestamps.exchange;
-
-    PLOUTUS_LOGI("{}[stop_order] {} {} {}/{}", tag_, nano_to_string(timestamp), contract_, bid, ask);
-
+    // 主单与止盈腿共享组号，停止意图覆盖尚未绑定柜台单号的所有相关委托   
+    for (auto& [logical_id, pending] : pending_orders_)
+    {
+      if (pending.lid == local_id
+        && !pending.is_term
+        && !pending.is_stopped)
+      {
+        pending.cancel_on_report = true;
+      }
+    }
+    
     const record_t* record = records_.find_lid(local_id);
-    if (record) return;
+    if (!record) return;
 
     if (to_places_.find(local_id) != to_places_.end())
     {
@@ -303,6 +307,31 @@ void losswin_handler_t::stop_order_nolock(uint64_t local_id)
         auto profit = profits_.find(id);
         if (profit != profits_.end() && !profit->second.result.done()) queue_cancel(id);
     }
+    
+    // 撤销尚待补发的止盈单后，可能已无回报会再次触发平仓检查。
+    check_and_flat_order(local_id);
+}
+
+void losswin_handler_t::restore_term_volume(
+    const int64_t volume)
+{
+    if (!volume) return;
+
+    term_flat_ += volume;
+
+    if (term_ticks_ || !term_flat_) return;
+
+    if (!term_retries_left_)
+    {
+        PLOUTUS_LOGE(
+            "{} termination incomplete, check remaining volume={}",
+            tag_, term_flat_);
+
+        return;
+    }
+
+    --term_retries_left_;
+    term_ticks_ = 1;
 }
 
 void losswin_handler_t::log_summary(const std::vector<uint64_t>& base_id)
@@ -356,7 +385,7 @@ void losswin_handler_t::log_summary(const std::vector<uint64_t>& base_id)
     double target_px = (target_vol != 0 ? target_turnover / target_vol : NAN);
     double profit_px = (profit_vol != 0 ? profit_turnover / profit_vol : NAN);
 
-    if (vol != 0) pnl += vol * (bid+ask)/2;
+    if (vol != 0) pnl += vol * (bid + ask)/2;
     pnl = pnl * multiplier_;
     PLOUTUS_LOGI("{}[summary_end] {} {}/{} target {}@{} profit {}@{} flat {}@{} pnl {}", tag_, contract_, bid, ask, target_vol, target_px, profit_vol, profit_px, flat_vol, flat_px,  pnl);
 }
@@ -418,7 +447,7 @@ void losswin_handler_t::handle_market()
     if (term_ticks_)
     {
         std::unordered_map<uint64_t, int64_t> flats;
-        to_profits_.swap(flats);
+        to_flats_.swap(flats);
         for (auto& it : flats)
         {
             auto local_id = it.first;
@@ -440,6 +469,17 @@ void losswin_handler_t::handle_market()
         if (record.is_stopped) continue;
 
         if ((record.volume > 0 && price <= record.loss_px) || (record.volume < 0 && price >= record.loss_px)) to_stops.insert(record.lid);
+    }
+
+    // pending 里的也扫，标记"回报到达即撤
+    for (auto& [logical_id, pending] : pending_orders_)
+    {
+        if (pending.is_stopped) continue;
+        if ((pending.volume >0 && price <= pending.loss_px) || (pending.volume < 0 && price >= pending.loss_px))
+        {
+            pending.is_stopped = true;       // 同步标记，进 records_ 后 handle_market 不再重复触发
+            pending.cancel_on_report = true; // 第一条回报到达后 handle_new_order 立刻撤
+        }
     }
 
     for (auto& lid: to_stops)
@@ -512,9 +552,9 @@ void losswin_handler_t::queue_order(record_t record, action_t::kind_t kind, uint
 {
     action_t action;
     action.kind = kind;
-    action.timestamp = timestamp;
-    action.volume = volume;
     action.price = price;
+    action.volume = volume;
+    action.timestamp = timestamp;
     action.logical_id = order_handler_->new_logical_id();
     pending_orders_.emplace(action.logical_id, std::move(record));
     outbox_.push_back(action);

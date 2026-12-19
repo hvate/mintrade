@@ -28,10 +28,10 @@ using ploutus::utils::strategy_parser_t;
 
 void intraday_volume_mode_t::init_intraday_volume_param(const std::string& strategy, intraday_volume_param_t& param)
 {
-    strategy_parser_t::require_param(strategy, "volume_thresholds");
     strategy_parser_t::require_param(strategy, "flat_time");
-    strategy_parser_t::require_param(strategy, "stops_sizes");
     strategy_parser_t::require_param(strategy, "terminate");
+    strategy_parser_t::require_param(strategy, "stops_sizes");
+    strategy_parser_t::require_param(strategy, "volume_thresholds");
     param.terminate = strategy_parser_t::get_uint64_param(strategy, "terminate");
     std::map<std::string, double> stop2size = strategy_parser_t::get_map_param(strategy, "stops_sizes");
 
@@ -40,6 +40,7 @@ void intraday_volume_mode_t::init_intraday_volume_param(const std::string& strat
         PLOUTUS_LOGE("[regression:{}] stops_sizes must have 1..5 entries, got {}", strategy, stop2size.size());
         throw std::runtime_error("intraday_volume: stops_sizes must have 1..5 entries");
     }
+
     for (unsigned int i = 0; i < 5; i++)
     {
         param.size[i] = 0;
@@ -62,11 +63,11 @@ void intraday_volume_mode_t::init_intraday_volume_param(const std::string& strat
     param.base_volume = 0;
     if (strategy_parser_t::has_param(strategy, "base_volume")) param.base_volume = strategy_parser_t::get_uint64_param(strategy, "base_volume");
 
-    param.px_open = NAN;
-    param.px_close = NAN;
+    param.stage = 0;
     param.oi_open = 0L;
     param.oi_close = 0L;
-    param.stage = 0;
+    param.px_open = NAN;
+    param.px_close = NAN;
 
     param.open_volume_time = str2nano("09:00:00");
     if (strategy_parser_t::has_param(strategy, "open_volume_time"))
